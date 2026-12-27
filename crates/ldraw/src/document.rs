@@ -324,9 +324,13 @@ impl Document {
         if only_replaces {
             // Changing many lines of a tree one by one is slower than making a new one.
             let mut all = (edit.changes.len() > self.len() / 8).then(|| self.lines.iter().cloned().collect::<Vec<_>>());
+            let mut following = 0;
             for change in &edit.changes {
                 let (Change::Replace(id, _) | Change::Reshape(id, _)) = change else { continue };
-                let at = known(*id)?;
+                // Mostly it is the line behind the one before, which is quicker to see than to look up.
+                let is_following = self.lines.get(following).is_some_and(|line| line.id == *id);
+                let at = if is_following { following } else { known(*id)? };
+                following = at + 1;
                 let before = &self.lines[at];
                 let line = match change {
                     Change::Reshape(_, shape) => before.drawing(shape),

@@ -19,6 +19,9 @@ const LARGEST_SCALE: i32 = 1_000;
 /// Trailing zeros are kept, as `1.50` is a different spelling of `1.5`; comparing ignores them.
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
+// Without gaps it takes 24 bytes instead of 32. Parts hold hundreds of thousands of these, and moving them all is mostly
+// a matter of reaching the memory.
+#[repr(Rust, packed(8))]
 pub struct Decimal {
     mantissa: i128,
     scale: i32,
@@ -112,8 +115,9 @@ impl Decimal {
             1e19, 1e20, 1e21, 1e22,
         ];
         if self.mantissa.unsigned_abs() < 1 << 53 {
-            // Both sides are exact floats, so one operation rounds once and correctly.
-            let mantissa = self.mantissa as f64;
+            // Both sides are exact floats, so one operation rounds once and correctly. Processors turn 64 bits into a
+            // float much quicker than 128.
+            let mantissa = self.mantissa as i64 as f64;
             if let Some(power) = EXACT.get(self.scale.unsigned_abs() as usize) {
                 return if self.scale >= 0 { mantissa / power } else { mantissa * power };
             }
@@ -130,7 +134,7 @@ impl Decimal {
     }
 
     fn reparsed<F: FromStr + Default>(self) -> F {
-        format!("{}e{}", self.mantissa, -self.scale).parse().unwrap_or_default()
+        format!("{}e{}", { self.mantissa }, -self.scale).parse().unwrap_or_default()
     }
 
     /// Rounded to this many digits behind the point, halves away from zero.
@@ -350,9 +354,9 @@ impl Mul for Decimal {
 impl Ord for Decimal {
     fn cmp(&self, other: &Self) -> Ordering {
         if self.scale == other.scale {
-            return self.mantissa.cmp(&other.mantissa);
+            return { self.mantissa }.cmp(&{ other.mantissa });
         }
-        (*self - *other).mantissa.cmp(&0)
+        { (*self - *other).mantissa }.cmp(&0)
     }
 }
 
