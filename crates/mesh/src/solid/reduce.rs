@@ -8,6 +8,9 @@ const FLAT: f64 = 1.0 - 1e-7;
 /// Triangles lower than this part of their longest side are none.
 const THINNEST: f64 = 1e-9;
 
+/// Smaller differences come from the calculation itself.
+const SMALLEST: f64 = 1e-6;
+
 /// Describes the same body with fewer triangles: every corner goes that isn't needed for its shape and its marks.
 #[derive(Clone, Copy, Debug)]
 pub struct Reduction {
@@ -43,8 +46,7 @@ impl Reduction {
 
 /// Numbers the corners of surfaces; close ones get the same number. No surface has one twice in a row.
 fn weld<T>(faces: &[Face<T>], distance: f64) -> (Vec<Vector>, Vec<Vec<usize>>) {
-    // What the calculation makes differ by itself is never a difference.
-    let distance = distance.max(1e-6);
+    let distance = distance.max(SMALLEST);
     let mut points: Vec<Vector> = Vec::new();
     let mut cells: HashMap<[i64; 3], Vec<usize>> = HashMap::new();
     let mut number = |point: Vector| {
@@ -242,7 +244,9 @@ impl<T: Copy + PartialEq> Net<T> {
         let mut is_joined = false;
         for region in &regions {
             let (ring, is_closed) = region.ring()?;
-            if ring.iter().any(|corner| region.normal.dot(self.points[*corner] - at).abs() > limits.gap.max(1e-6)) {
+            // Joining may have moved corners a little out of the plane.
+            let flat = limits.gap.max(limits.join).max(SMALLEST);
+            if ring.iter().any(|corner| region.normal.dot(self.points[*corner] - at).abs() > flat) {
                 return None;
             }
             if is_closed && regions.len() > 1 {

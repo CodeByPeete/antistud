@@ -164,6 +164,22 @@ impl Operation {
 }
 
 impl Solid {
+    /// Where the line puts its body, to change it. Nothing for lines that don't put one anywhere.
+    pub const fn placement_mut(&mut self) -> Option<&mut Placement<Decimal>> {
+        match self {
+            Self::Body { placement, .. } | Self::Copy { placement, .. } => Some(placement),
+            _ => None,
+        }
+    }
+
+    /// The colour that the line gives its body, to change it. Nothing for lines that don't give one.
+    pub const fn colour_mut(&mut self) -> Option<&mut Colour> {
+        match self {
+            Self::Body { colour, .. } | Self::Copy { colour, .. } => Some(colour),
+            _ => None,
+        }
+    }
+
     /// Reads the words after `0 !LPE CSG_`. Commands are known by their beginning; a wrong line says nothing.
     pub(crate) fn parse(words: &[&str], number: impl Fn(&str) -> Option<Decimal>) -> Option<Self> {
         let (command, rest) = words.split_first()?;

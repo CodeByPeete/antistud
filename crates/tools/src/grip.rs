@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, Document, Edit, LineId, Meaning, Point, Reference, Shape, ShapeKind};
+use ldraw::{Change, Document, Edit, LineId, Meaning, Point, Reference, Shape, ShapeKind, Solid};
 use mesh::{Matrix, Placement, VertexKey};
 
 use crate::sound::sound;
@@ -14,6 +14,8 @@ pub struct Grip {
     /// Lines with shapes, and which of their points move.
     shapes: Vec<(LineId, Shape, [bool; 4])>,
     references: Vec<(LineId, Reference)>,
+    /// Lines that put a solid body somewhere.
+    solids: Vec<(LineId, Solid)>,
 }
 
 impl Grip {
@@ -30,7 +32,7 @@ impl Grip {
             });
             held.extend(shapes.flat_map(|shape| ends(shape).iter().map(|point| VertexKey::new(*point))));
         }
-        let mut grip = Self { shapes: Vec::new(), references: Vec::new() };
+        let mut grip = Self { shapes: Vec::new(), references: Vec::new(), solids: Vec::new() };
         for line in document.lines() {
             let is_selected = selection.lines.contains(&line.id());
             match line.meaning() {
@@ -48,6 +50,12 @@ impl Grip {
                 Meaning::Reference(reference) if is_selected => {
                     grip.references.push((line.id(), (**reference).clone()));
                 }
+                Meaning::Solid(solid) if is_selected => {
+                    let mut solid = (**solid).clone();
+                    if solid.placement_mut().is_some() {
+                        grip.solids.push((line.id(), solid));
+                    }
+                }
                 _ => {}
             }
         }
@@ -56,7 +64,7 @@ impl Grip {
 
     /// Whether nothing would move.
     pub fn is_empty(&self) -> bool {
-        self.shapes.is_empty() && self.references.is_empty()
+        self.shapes.is_empty() && self.references.is_empty() && self.solids.is_empty()
     }
 
     /// The Edit that puts everything somewhere else, starting from where it was when the grip was made. Surfaces that
@@ -65,7 +73,7 @@ impl Grip {
         self.flattened(by, by.matrix)
     }
 
-    /// Like [`Grip::moved`], but files are turned and stretched by another matrix, as they must not become flat.
+    /// Like [`Grip::moved`], but files and solid bodies are turned and stretched by another matrix, as they must not become flat.
     pub fn flattened(&self, by: &Placement<Decimal>, files: Matrix<Decimal>) -> Edit {
         // Cleaning up would undo the very smallest steps.
         let is_tiny = |value: &Decimal| !value.is_zero() && value.abs() < Decimal::new(1, 3);
@@ -77,8 +85,8 @@ impl Grip {
         )
     }
 
-    /// The Edit that changes every point that is held with one function and every reference with another. Shapes that
-    /// become a point or a line go away.
+    /// The Edit that changes every point that is held with one function and the place of every file and solid body with
+    /// another. Shapes that become a point or a line go away.
     pub(crate) fn changed(
         &self,
         mirrors: bool,
@@ -101,7 +109,14 @@ impl Grip {
             let reference = Reference { placement: placement(reference.placement), ..reference.clone() };
             Change::Replace(*line, reference.to_string())
         });
-        shapes.chain(references).collect()
+        let solids = self.solids.iter().map(|(line, solid)| {
+            let mut solid = solid.clone();
+            if let Some(own) = solid.placement_mut() {
+                *own = placement(*own);
+            }
+            Change::Replace(*line, solid.to_string())
+        });
+        shapes.chain(references).chain(solids).collect()
     }
 
     /// The selection after the same movement: selected points are at their new places.

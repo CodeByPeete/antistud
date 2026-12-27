@@ -7,3 +7,28 @@ surface.xz.swap	fronts	swapping two axes mirrors, which the original forgets for
 cw.local.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 cw.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 fulltest.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+fulltest.xz.solid-swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+csg_mesh_csg_extrude.solids	only theirs in colour 16	where two joined bodies touch, the original keeps the walls between them inside the result
+csg_mesh_csg_extrude.solids	only theirs in colour 42	where two joined bodies touch, the original keeps the walls between them inside the result
+csg_mesh_csg_extrude.solids	only ours in colour 42	the original leaves holes where the fronts of two joined bodies lie on each other
+csg_mesh_csg_extrude.reduced.solids	only theirs in colour 16	where two joined bodies touch, the original keeps the walls between them inside the result
+csg_mesh_csg_extrude.reduced.solids	only theirs in colour 42	where two joined bodies touch, the original keeps the walls between them inside the result
+csg_mesh_csg_extrude.reduced.solids	only ours in colour 42	the original leaves holes where the fronts of two joined bodies lie on each other
+solid.union-same.solids	only ours in colour 1	the original leaves holes where the fronts of two joined bodies lie on each other; two equal bodies leave nothing
+solid.union-flush.solids	only ours in colour 1	the original leaves holes where the fronts of two joined bodies lie on each other
+solid.union-touching.solids	only theirs in colour 1	where two joined bodies touch, the original keeps the walls between them inside the result
+solid.union-touching.solids	only theirs in colour 2	where two joined bodies touch, the original keeps the walls between them inside the result
+solid.union-inside.solids	only theirs in colour 2	the original ignores a body that is around the whole other one without touching it
+solid.union-around.solids	only theirs in colour 1	the original ignores a body that is around the whole other one without touching it
+solid.difference-around.solids	only theirs in colour 1	the original ignores a body that is around the whole other one without touching it
+solid.quality-7.solids	only ours in colour 2	an ellipsoid with a quality that four doesn't divide is torn open in the original
+solid.quality-7.solids	only theirs in colour 2	an ellipsoid with a quality that four doesn't divide is torn open in the original
+solid.quality-18.solids	only ours in colour 2	an ellipsoid with a quality that four doesn't divide is torn open in the original
+solid.quality-18.solids	only theirs in colour 2	an ellipsoid with a quality that four doesn't divide is torn open in the original
+solid.quality-2.solids	other lines	making a ringed ellipsoid with a quality of 2 or 3 stops the original with an error; ours is an empty body
+solid.quality-3.solids	other lines	making a ringed ellipsoid with a quality of 2 or 3 stops the original with an error; ours is an empty body
+solid.order.solids	only theirs in colour 2	a line that shows a body before it is made gets one that the original left over from calculating the file before
+solid.order.solids	other lines	a line that shows a body before it is made gets one that the original left over from calculating the file before
+sweep.ridge-before-end.sweep	only ours:   2 24 -3 3 0 -3 3 10	the original ignores the start of the last line of a shape when it looks for points that leave an edge
+sweep.ridge-before-end.sweep	only ours:   2 24 -3 3 10 -2.771639 8 21.14805	the original ignores the start of the last line of a shape when it looks for points that leave an edge
+sweep.ridge-before-end.sweep	only ours:   2 24 -2.771639 8 21.14805 7.87868 8 32.12132	the original ignores the start of the last line of a shape when it looks for points that leave an edge

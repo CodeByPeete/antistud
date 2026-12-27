@@ -1,0 +1,167 @@
+//! Calculating with solid bodies and leading shapes along paths.
+#![allow(clippy::unwrap_used, reason = "a test may stop")]
+
+use std::collections::HashMap;
+
+use mesh::{Matrix, Placement, Profile, Reduction, Solid, Sweep, Triangle, Vector};
+
+const TOLERANCE: f64 = 1e-3;
+const REDUCTION: Reduction = Reduction { join: 0.1, gap: 0.1, straightness: 0.9999 };
+
+fn volume(triangles: impl IntoIterator<Item = (Triangle, char)>) -> f64 {
+    triangles.into_iter().map(|([a, b, c], _)| a.dot(b.cross(c)) / 6.0).sum()
+}
+
+/// How many sides of triangles have no other triangle that goes along them the other way.
+fn open_sides(triangles: &[(Triangle, char)]) -> usize {
+    let mut sides: HashMap<[[u64; 3]; 2], i32> = HashMap::new();
+    let key = |point: Vector| point.0.map(|value| (value + 0.0).to_bits());
+    for (corners, _) in triangles {
+        for at in 0..3 {
+            let [a, b] = [corners[at], corners[(at + 1) % 3]].map(key);
+            let (side, step) = if a < b { ([a, b], 1) } else { ([b, a], -1) };
+            *sides.entry(side).or_default() += step;
+        }
+    }
+    sides.values().filter(|count| **count != 0).count()
+}
+
+fn cube(middle: [f64; 3], reach: f64, mark: char) -> Solid<char> {
+    Solid::cuboid(Vector([reach; 3]), mark).placed(&Placement::at(Vector(middle)))
+}
+
+fn reduced(solid: &Solid<char>) -> Vec<(Triangle, char)> {
+    REDUCTION.triangles(solid)
+}
+
+/// proves: GEB-087
+///
+/// The cases in which the original's result isn't what is in one of the bodies or in both.
+#[test]
+fn joined_bodies_have_neither_holes_nor_inner_walls() {
+    let large = cube([0.0; 3], 1000.0, 'a');
+    for (other, size, triangles) in [
+        (cube([0.0; 3], 1000.0, 'b'), 8.0, 12),
+        (cube([2000.0, 0.0, 0.0], 1000.0, 'b'), 16.0, 20),
+        (cube([500.0, 0.0, 500.0], 1000.0, 'b'), 11.5, 32),
+        (cube([0.0; 3], 500.0, 'b'), 8.0, 12),
+        (cube([0.0; 3], 1500.0, 'b'), 27.0, 12),
+        // They only share an edge.
+        (cube([2000.0, 2000.0, 0.0], 1000.0, 'b'), 16.0, 24),
+    ] {
+        let joined = reduced(&large.union(&other, TOLERANCE).unwrap());
+        assert!((volume(joined.clone()) - size * 1e9).abs() < 1.0);
+        assert_eq!((joined.len(), open_sides(&joined)), (triangles, 0));
+    }
+}
+
+/// Pairs of bodies in all kinds of positions, always the same ones.
+fn pairs() -> impl Iterator<Item = [Solid<char>; 2]> {
+    let mut state = 7_u64;
+    let mut number = move |least: f64, most: f64| {
+        state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        least + (most - least) * (state >> 40) as f64 / (1_u64 << 24) as f64
+    };
+    (0..60).map(move |at| {
+        ['a', 'b'].map(|mark| {
+            let form = match (at + usize::from(mark == 'b') * at / 5) % 5 {
+                0 => Solid::cuboid(Vector([1000.0; 3]), mark),
+                1 => Solid::ball(12, 1000.0, mark),
+                2 => Solid::ringed_ball(9, 1000.0, mark),
+                3 => Solid::cone(11, [1000.0; 2], 1000.0, mark),
+                _ => Solid::cone(7, [0.0, 1000.0], 1000.0, mark),
+            };
+            let around = Vector([number(-1.0, 1.0), number(-1.0, 1.0), number(-1.0, 1.0)]);
+            let turned = Matrix::rotation(around, number(0.0, 360.0));
+            let stretched = Matrix::scale(Vector([number(0.3, 2.0), number(0.3, 2.0), -number(0.3, 2.0)]));
+            let offset = Vector([number(-900.0, 900.0), number(-900.0, 900.0), number(-900.0, 900.0)]);
+            form.placed(&Placement { matrix: turned * stretched, offset })
+        })
+    })
+}
+
+/// proves: GEB-087 GEB-088 GEB-089
+#[test]
+fn volumes_add_up_and_nothing_is_open() {
+    let mut open_before = 0;
+    for [a, b] in pairs() {
+        let [joined, cut, shared] =
+            [Solid::union, Solid::difference, Solid::intersection].map(|make| make(&a, &b, TOLERANCE).unwrap());
+        let [of_a, of_b, joined_size, cut_size, shared_size] =
+            [&a, &b, &joined, &cut, &shared].map(|solid| volume(solid.triangles()));
+        assert!(of_a > 0.0 && of_b > 0.0);
+        assert!((joined_size + shared_size - of_a - of_b).abs() < 1e-6 * (of_a + of_b));
+        assert!((cut_size + shared_size - of_a).abs() < 1e-6 * (of_a + of_b));
+        for solid in [joined, cut, shared] {
+            open_before += open_sides(&solid.triangles().collect::<Vec<_>>());
+            let fewer = reduced(&solid);
+            assert!(fewer.len() <= solid.triangles().count() + 4);
+            assert!((volume(fewer.clone()) - volume(solid.triangles())).abs() < 1e-5 * (of_a + of_b));
+            assert_eq!(open_sides(&fewer), 0);
+        }
+    }
+    assert!(open_before > 0, "there was nothing to close");
+}
+
+#[test]
+fn reducing_keeps_marks_apart() {
+    let row = cube([0.0; 3], 1000.0, 'a').union(&cube([2000.0, 0.0, 0.0], 1000.0, 'a'), TOLERANCE).unwrap();
+    let row = row.union(&cube([4000.0, 0.0, 0.0], 1000.0, 'b'), TOLERANCE).unwrap();
+    let triangles = reduced(&row);
+    assert_eq!(triangles.len(), 20);
+    let area = |of: char| -> f64 {
+        let own = triangles.iter().filter(|(_, mark)| *mark == of);
+        own.map(|([a, b, c], _)| (*b - *a).cross(*c - *a).length() / 2.0).sum()
+    };
+    assert_eq!((area('a').round(), area('b').round()), (36e6, 20e6));
+}
+
+#[test]
+fn any_tolerance_comes_to_an_end() {
+    let [a, b] = pairs().nth(7).unwrap();
+    for tolerance in [1e-300, 1e-12, 1.0, 500.0, 1e9] {
+        assert!(a.union(&b, tolerance).is_some());
+        assert!(a.difference(&b, tolerance).is_some());
+    }
+}
+
+const SWEEP: Sweep = Sweep {
+    longest: 100_000.0,
+    changes: 1,
+    curve: 10.0,
+    centre: 0.5,
+    crease: 180.0,
+    turn: 0.0,
+    widened: false,
+    inverted: false,
+};
+
+/// proves: GEA-147
+///
+/// The original stops with an error on straight pieces, as their angle isn't a number for it.
+#[test]
+fn straight_paths_can_be_widened() {
+    let paths = [[[0.0, 0.0, 0.0], [0.3, 0.1, 9.7]], [[0.0, -1.0, 0.0], [0.3, -0.9, 9.7]]];
+    let [first, second] = paths.map(|path| [path.map(Vector)]);
+    let shape = [[Vector([-1.0, 0.0, 0.0]), Vector([1.0, 0.0, 0.0])]];
+    let shape = Profile { segments: &shape, direction: [Vector::ZERO, Vector([0.0, -1.0, 0.0])] };
+    for longest in [0.7, 1.1, 3.0] {
+        let sweep = Sweep { longest, widened: true, crease: -1.0, ..SWEEP };
+        let swept = sweep.along([&first, &second], [shape; 2], &[]).unwrap();
+        let count = (first[0][1].length() / longest) as usize + 1;
+        assert_eq!((swept.faces.len(), swept.edges.len()), (count, count + 1));
+        assert!(swept.edges.iter().all(|[a, b]| ((*b - *a).length() - 2.0).abs() < 1e-9));
+    }
+}
+
+#[test]
+fn what_cannot_be_swept_is_nothing() {
+    let path = [[Vector::ZERO, Vector([0.0, 0.0, 1e5])]];
+    let other = [[Vector([0.0, 1.0, 0.0]), Vector([0.0, 1.0, 1e5])]];
+    let shape = Profile { segments: &path, direction: other[0] };
+    assert!(SWEEP.along([&path, &other], [shape; 2], &[]).is_some());
+    assert!(Sweep { longest: 1e-4, ..SWEEP }.along([&path, &other], [shape; 2], &[]).is_none());
+    assert!(SWEEP.along([&path, &[]], [shape; 2], &[]).is_none());
+    let nowhere = Profile { direction: [Vector::ZERO; 2], ..shape };
+    assert!(SWEEP.along([&path, &other], [shape, nowhere], &[]).is_none());
+}

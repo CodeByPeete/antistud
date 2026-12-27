@@ -1,10 +1,11 @@
 use decimal::Decimal;
-use ldraw::{Change, Colour, Edit, Shape, ShapeKind, swept};
-use mesh::Vector;
+use ldraw::{Change, Colour, Edit, Point, Shape, ShapeKind, swept};
+use mesh::{Vector, VertexKey};
 
 use crate::settings::{Kind, Unit, settings};
-use crate::sound::{rounded, sound};
+use crate::sound::{rounded_point, sound};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::{Grip, Selection, keyed};
 
 /// Places of the points that are made.
 const PLACES: i32 = 6;
@@ -59,19 +60,26 @@ impl Operation for Sweep {
         let sweep = mesh::Sweep { longest, changes, curve, centre, crease, turn, widened, inverted };
         let made = swept(shapes, &sweep).map_err(|fault| Refusal::Impossible(fault.to_string().into()))?;
 
-        // Judged before and after rounding, as either can show that nothing is left of a shape.
-        let finished = |shape: Shape| sound(sound(shape)?.map(|point| point.map(|value| rounded(value, PLACES))));
         let edges = made.edges.into_iter().map(|ends| Shape::line(Colour::EDGE, ends.map(exact)));
-        let edges: Vec<_> = edges.filter_map(finished).collect();
         let faces = made.faces.into_iter().filter_map(|corners| {
             let corners: Vec<_> = corners.into_iter().map(exact).collect();
             let kind = if corners.len() == 3 { ShapeKind::Triangle } else { ShapeKind::Quad };
             Shape::new(kind, Colour::MAIN, &corners)
         });
-        let faces: Vec<_> = faces.filter_map(finished).collect();
-        let counts = vec![Count::new(faces.len(), "surface", "surfaces"), Count::new(edges.len(), "edge", "edges")];
-        let texts: Vec<_> = edges.iter().chain(&faces).map(Shape::to_string).collect();
-        let changes = if texts.is_empty() { vec![] } else { vec![Change::Insert(input.place, texts)] };
+        let made: Vec<_> = edges.chain(faces).filter_map(sound).collect();
+        let round = |point: Point| rounded_point(point, PLACES);
+        // Lines that share a point with the result follow where rounding moves it, so that they still do.
+        let points = made.iter().flat_map(Shape::points).copied();
+        let shared = keyed(points.filter(|point| VertexKey::new(*point) != VertexKey::new(round(*point))));
+        let shared = Selection { points: shared, ..Selection::default() };
+        let mut changes = Grip::new(input.document, &shared, true).changed(false, round, |placement| placement).changes;
+
+        let made: Vec<_> = made.into_iter().filter_map(|shape| sound(shape.map(round))).collect();
+        let edges = made.iter().filter(|shape| shape.kind() == ShapeKind::Line).count();
+        let counts = vec![Count::new(made.len() - edges, "surface", "surfaces"), Count::new(edges, "edge", "edges")];
+        if !made.is_empty() {
+            changes.push(Change::Insert(input.place, made.iter().map(Shape::to_string).collect()));
+        }
         Ok(Output { edit: Edit { changes }, select: Select::Added, counts })
     }
 }
