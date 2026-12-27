@@ -26,8 +26,8 @@ pub struct Viewing {
 pub struct Writing {
     /// Which side of what is written.
     pub tab: Tab,
-    /// Whether text can be found and replaced.
-    pub finds: bool,
+    /// The how manieth search for text this is, if one is open.
+    pub search: Option<u32>,
     /// What the page has to show next. It forgets this once it is done.
     pub show: Option<Show>,
 }
@@ -49,14 +49,25 @@ pub enum Tab {
 pub struct Show {
     /// Where it is.
     pub span: Span,
-    /// Whether to offer what can be written there.
-    pub suggests: bool,
+    /// Where the keys go then.
+    pub keys: Keys,
+}
+
+/// Where the keys go when some text is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keys {
+    /// Where they went before.
+    Stay,
+    /// To the text.
+    Text,
+    /// To the text, with a list of what can be written there.
+    Suggestions,
 }
 
 impl Show {
     /// The start of a line.
     pub const fn line(line: usize) -> Self {
-        Self { span: Span::at(line, 0), suggests: false }
+        Self { span: Span::at(line, 0), keys: Keys::Text }
     }
 }
 

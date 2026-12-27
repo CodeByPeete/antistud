@@ -455,7 +455,7 @@ impl Document {
     /// The positions of lines in `before` that say something else now, each with the positions of the lines that are
     /// there instead. Both are in order and none touches another.
     pub fn changed_ranges(&self, before: &Self) -> Vec<(Range<usize>, Range<usize>)> {
-        let same = |pair: &(&Arc<Line>, &Arc<Line>)| Arc::ptr_eq(pair.0, pair.1);
+        let same = |pair: &(&Arc<Line>, &Arc<Line>)| Arc::ptr_eq(pair.0, pair.1) || pair.0.text == pair.1.text;
         if self.len() != before.len() {
             let start = self.lines.iter().zip(&before.lines).take_while(same).count();
             let longest = self.len().min(before.len()) - start;

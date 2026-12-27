@@ -114,7 +114,7 @@ impl Editor {
         let line = part.document().line_at(position);
         let is_empty = line.is_none_or(|line| *line.meaning() == Meaning::Blank);
         let position = position + usize::from(!is_empty);
-        self.write(position..position + usize::from(is_empty), &[text], Step::New)?;
+        self.write(&[(position..position + usize::from(is_empty), vec![text])], Step::New)?;
         self.put_cursor(position..position + 1, text.len())?;
         Ok(Span::at(position, text.len()))
     }

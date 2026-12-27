@@ -1,14 +1,17 @@
 //! The part editor on the command line: the same commands as on the page, for files, scripts and agents.
 #![allow(clippy::print_stdout, reason = "this is how it answers")]
 
+mod desk;
 mod disk;
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use desk::{Desk, split};
 use disk::Disk;
 use editor::{Editor, FaceStyle, Stage, Store, Theme, Viewing, commands};
-use ldraw::{Document, FileKey, Layer, Palette};
+use ldraw::IssueKind;
 use serde_json::{Value, json};
 use viewport::{Area, Camera, Frame, Renderer};
 
@@ -16,6 +19,8 @@ const HELP: &str = "\
 Usage:
   cli commands                             all commands and their settings, as JSON
   cli run COMMAND PART [NAME=VALUE]...     does something with a part and writes it back
+  cli check PATH...                        what is wrong with parts, or with all parts in folders
+  cli fix PART [KIND]...                   repairs these kinds of problems, or all that need no decision
   cli picture PART PICTURE.png             draws a part
 Options:
   --library FOLDER   the LDraw library (else the folder in the variable LDRAWDIR)
@@ -73,6 +78,8 @@ async fn answer(words: &[String]) -> Result<Value, Failure> {
     match &request.words[..] {
         ["commands"] => Ok(list()),
         ["run", command, part, settings @ ..] => run(&request, command, Path::new(part), settings).await,
+        ["check", first, rest @ ..] => check(&request, &[&[*first], rest].concat()).await,
+        ["fix", part, kinds @ ..] => fix(&request, Path::new(part), kinds).await,
         ["picture", part, picture] => draw(&request, Path::new(part), Path::new(picture)).await,
         _ => Err(HELP.into()),
     }
@@ -104,38 +111,82 @@ fn list() -> Value {
 
 /// An editor with the part and all files it needs.
 async fn open(request: &Request<'_>, path: &Path) -> Result<Editor, Failure> {
-    let folder = request.option("library").map(PathBuf::from).or_else(|| std::env::var_os("LDRAWDIR").map(Into::into));
-    let library = Disk::new(folder.ok_or("Say where the library is: --library FOLDER")?);
-    let beside = Disk::new(path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new(".")));
-    let name = path.file_name().ok_or("Name a part file")?.to_string_lossy();
-    let document = Document::read(&beside.read(&name).await?);
+    let mut desk = Desk::new(request).await?;
+    let (folder, name) = split(path)?;
+    desk.turn_to(folder).await?;
+    desk.open(&name, None).await?;
+    Ok(desk.editor)
+}
 
-    let mut editor = Editor::new();
-    editor.set_palette(Palette::read(&String::from_utf8_lossy(&library.read("LDConfig.ldr").await?)));
-    let is_part = |path: &&String| path.to_ascii_lowercase().ends_with(".dat");
-    let places = [(Layer::Official, &library, library.list().await?), (Layer::Beside, &beside, beside.top().await?)];
-    editor.update_library(|known| {
-        for (layer, _, files) in &places {
-            files.iter().filter(is_part).for_each(|file| known.list(FileKey::new(*layer, file)));
+/// All parts at some places, by folder.
+fn parts_at(paths: &[&str]) -> Result<BTreeSet<PathBuf>, Failure> {
+    let mut found = BTreeSet::new();
+    let mut open: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+    while let Some(path) = open.pop() {
+        if !path.is_dir() {
+            found.insert(path);
+            continue;
         }
-    });
-    loop {
-        let wanted = editor.library().wanted_by(&document);
-        if wanted.is_empty() {
-            break;
-        }
-        for file in wanted {
-            let content = places.iter().filter(|(layer, ..)| *layer == file.layer).find_map(|(_, store, files)| {
-                let path = files.iter().find(|path| FileKey::new(file.layer, path) == file)?;
-                Some((store, path))
-            });
-            let Some((store, path)) = content else { return Err(format!("{} is gone", file.path).into()) };
-            let content = Document::read(&store.read(path).await?);
-            editor.update_library(|known| known.insert(file, content));
+        for entry in std::fs::read_dir(path)? {
+            let path = entry?.path();
+            if path.is_dir() || path.extension().is_some_and(|end| end.eq_ignore_ascii_case("dat")) {
+                open.push(path);
+            }
         }
     }
-    editor.open(name, None, document);
-    Ok(editor)
+    Ok(found)
+}
+
+/// What is wrong with parts.
+async fn check(request: &Request<'_>, paths: &[&str]) -> Result<Value, Failure> {
+    let mut desk = Desk::new(request).await?;
+    let mut last = None;
+    let mut problems = Vec::new();
+    let paths = parts_at(paths)?;
+    for path in &paths {
+        let (folder, name) = split(path)?;
+        if last != Some(folder) {
+            desk.turn_to(folder).await?;
+            last = Some(folder);
+        }
+        desk.open(&name, desk.place(path)).await?;
+        let Some(part) = desk.editor.part() else { continue };
+        problems.extend(desk.editor.issues().iter().map(|issue| {
+            json!({ "file": path, "line": issue.line.and_then(|line| part.document().position(line)).map(|at| at + 1),
+                "severity": issue.kind.severity(), "kind": issue.kind.id(), "problem": issue.words(part.document()),
+                "fix": issue.kind.repair().words() })
+        }));
+        let id = part.id();
+        desk.editor.close(id);
+    }
+    Ok(json!({ "parts": paths.len(), "problems": problems }))
+}
+
+/// Repairs some kinds of problems of a part, or all that need no decision.
+async fn fix(request: &Request<'_>, path: &Path, kinds: &[&str]) -> Result<Value, Failure> {
+    if kinds.is_empty() {
+        return run(request, "fix-all", path, &[]).await;
+    }
+    if let Some(kind) = kinds.iter().find(|kind| IssueKind::ALL.iter().all(|known| known.id() != **kind)) {
+        return Err(format!("There is no kind of problem {kind}").into());
+    }
+    let mut editor = open(request, path).await?;
+    let mut issues = editor.issues().to_vec();
+    issues.retain(|issue| kinds.contains(&issue.kind.id()));
+    editor.fix(&issues)?;
+    let changed = save(request, path, &editor).await?;
+    Ok(json!({ "changed": changed, "fixed": issues.len(), "left": editor.issues().len() }))
+}
+
+/// Writes the changed part back, or where `--out` says. Says whether it is changed.
+async fn save(request: &Request<'_>, path: &Path, editor: &Editor) -> Result<bool, Failure> {
+    let part = editor.part().ok_or("The part is gone")?;
+    let out = request.option("out").map_or(path, Path::new);
+    if part.is_changed() || out != path {
+        let (folder, name) = split(out)?;
+        Disk::new(folder).write(&name, &part.document().write()).await?;
+    }
+    Ok(part.is_changed())
 }
 
 async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str]) -> Result<Value, Failure> {
@@ -150,14 +201,8 @@ async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str
         editor.answer(job.run(&|_| {}))?;
         counts = editor.apply_tool()?.output.counts.iter().map(ToString::to_string).collect();
     }
-    let part = editor.part().ok_or("The part is gone")?;
-    let out = request.option("out").map_or(path, Path::new);
-    if part.is_changed() || out != path {
-        let folder = out.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
-        let name = out.file_name().ok_or("Name a file for --out")?.to_string_lossy();
-        Disk::new(folder).write(&name, &part.document().write()).await?;
-    }
-    Ok(json!({ "changed": part.is_changed(), "message": done.message, "result": counts }))
+    let changed = save(request, path, &editor).await?;
+    Ok(json!({ "changed": changed, "message": done.message, "result": counts }))
 }
 
 async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Value, Failure> {

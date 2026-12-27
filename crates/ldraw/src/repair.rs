@@ -9,7 +9,7 @@ use crate::flatten::DEEPEST;
 use crate::header;
 use crate::issue::{Detail, Issue, IssueKind};
 use crate::library::Found;
-use crate::meaning::{Fault, Meaning, Reference, Shape, ShapeKind};
+use crate::meaning::{Fault, Meaning, Reference, Shape, ShapeKind, lost_axes};
 use crate::outline::Drawn;
 use crate::parse::{FLATTENED, placement};
 use crate::words::with_words;
@@ -162,12 +162,10 @@ fn restored(line: &Line) -> Option<String> {
     let words: Vec<&str> = line.text().split_ascii_whitespace().collect();
     let Meaning::Faulty(Fault::Flattened) = line.meaning() else { return None };
     let matrix = placement(words.get(2..14)?, |word| word.parse().ok())?.matrix;
-    let is_empty = |vector: Vector<Decimal>| vector.0.iter().all(|value| value.is_zero());
-    let columns = matrix.columns();
-    let is_lost = |axis: usize| is_empty(matrix[axis]) || matrix[axis][axis].is_zero() && is_empty(columns[axis]);
+    let lost = lost_axes(&matrix);
     let text = with_words(line.text(), |at, _| {
         let axis = [5, 9, 13].iter().position(|diagonal| *diagonal == at)?;
-        is_lost(axis).then(|| "1".to_owned())
+        lost[axis].then(|| "1".to_owned())
     });
     (text != line.text()).then_some(text)
 }

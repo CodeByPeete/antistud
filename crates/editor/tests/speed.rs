@@ -55,12 +55,12 @@ fn large_parts_answer_within_a_frame() {
     best("type a character, check and paint", frame, || {
         at += 1;
         let text = format!("{} ", editor.part().unwrap().document().line_at(at).unwrap().text());
-        editor.write(at..at + 1, &[&text], Step::New).unwrap();
+        editor.write(&[(at..at + 1, vec![&text])], Step::New).unwrap();
         stage.refresh(&editor);
         editor.issues();
     });
     best("add a line and paint", frame, || {
-        editor.write(at..at, &["2 24 0 0 0 1 1 1"], Step::New).unwrap();
+        editor.write(&[(at..at, vec!["2 24 0 0 0 1 1 1"])], Step::New).unwrap();
         stage.refresh(&editor);
     });
     let point = editor.part().unwrap().document().lines().find_map(|line| match line.meaning() {

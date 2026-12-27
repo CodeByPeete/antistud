@@ -4,7 +4,7 @@ use ldraw::{Change, Edit, Inlining, LineId, Meaning, Repair, inline, restore};
 use tools::Select;
 
 use super::{Action, Command, Done, Group};
-use crate::{Editor, Mark, Part, Places, Problem, Show, Span, Step, Tab, Viewing};
+use crate::{Editor, Keys, Mark, Part, Places, Problem, Show, Span, Step, Tab, Viewing};
 
 /// A command for the text. Its keys count while somebody writes there.
 const fn text(
@@ -48,7 +48,7 @@ pub(super) const COMMANDS: &[Command] = &[
         |editor| editor.part().is_some(),
         |_, viewing| {
             show(viewing, Tab::Text);
-            viewing.writing.finds = true;
+            viewing.writing.search = Some(viewing.writing.search.map_or(0, |search| search.wrapping_add(1)));
             Ok(Done::default())
         },
     ),
@@ -282,7 +282,7 @@ fn marked(part: &Part) -> BTreeSet<LineId> {
 fn insert(editor: &mut Editor, viewing: &mut Viewing, line: &str) -> Result<Done, Problem> {
     let span = editor.insert_line(line)?;
     show(viewing, Tab::Text);
-    viewing.writing.show = Some(Show { span, suggests: true });
+    viewing.writing.show = Some(Show { span, keys: Keys::Suggestions });
     Ok(Done::default())
 }
 
@@ -311,7 +311,7 @@ fn show_block(viewing: &mut Viewing, part: &Part) {
         let start = if block.start() == block.end() { end } else { 0 };
         let span =
             Span { start: Mark { line: *block.start(), column: start }, end: Mark { line: *block.end(), column: end } };
-        viewing.writing.show = Some(Show { span, suggests: false });
+        viewing.writing.show = Some(Show { span, keys: Keys::Text });
     }
 }
 

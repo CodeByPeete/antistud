@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, reason = "a test may stop")]
 
 use decimal::Decimal;
-use editor::{Editor, Problem, Query, Span, Step, Tab, Viewing};
+use editor::{Editor, Keys, Problem, Query, Span, Step, Tab, Viewing};
 use ldraw::{Document, FileKey, HeaderField, IssueKind, Layer, Palette};
 use mesh::{Matrix, Placement, Vector};
 use tools::{Selection, keyed};
@@ -90,19 +90,19 @@ fn lines_are_added_at_the_cursor() {
     editor.put_cursor(0..1, 0).unwrap();
     editor.run(&mut viewing, "insert-line").unwrap();
     let show = viewing.writing.show.unwrap();
-    assert!(show.suggests && show.span == Span::at(1, 0));
+    assert!(show.keys == Keys::Suggestions && show.span == Span::at(1, 0));
 
     // What other commands add goes to the end, or below the cursor, one after the other.
     let place = |editor: &Editor| editor.part().unwrap().document().clone().apply(&add(editor)).unwrap().document;
     fn add(editor: &Editor) -> ldraw::Edit {
         std::iter::once(ldraw::Change::Insert(editor.place(), vec!["0 new".into()])).collect()
     }
-    editor.write(1..2, &[], Step::New).unwrap();
+    editor.write(&[(1..2, vec![])], Step::New).unwrap();
     assert_eq!(place(&editor).text().replace('\r', ""), "0 a\n0 b\n0 new");
     editor.run(&mut viewing, "insert-at-cursor").unwrap();
     editor.put_cursor(0..1, 0).unwrap();
     assert_eq!(place(&editor).text().replace('\r', ""), "0 a\n0 new\n0 b");
-    editor.write(1..1, &[""], Step::New).unwrap();
+    editor.write(&[(1..1, vec![""])], Step::New).unwrap();
     editor.put_cursor(1..2, 0).unwrap();
     assert_eq!(place(&editor).text().replace('\r', ""), "0 a\n0 new\n\n0 b");
 }
@@ -117,7 +117,7 @@ fn a_point_changes_in_all_lines() {
     open.put_cursor(0..1, EDGE.len()).unwrap();
     open.run(&mut viewing, "tie-point").unwrap();
     let mut write = |text: &str| {
-        open.write(0..1, &[text], Step::New).unwrap();
+        open.write(&[(0..1, vec![text])], Step::New).unwrap();
         open.put_cursor(0..1, text.len()).unwrap();
         crate::text(&open)
     };
@@ -132,14 +132,14 @@ fn a_point_changes_in_all_lines() {
     open.run(&mut viewing, "undo").unwrap();
     assert!(crate::text(&open).ends_with("2 24 1 0 .5 5 5 5"));
     open.run(&mut viewing, "untie-point").unwrap();
-    open.write(0..1, &["2 24 0 0 0 9 9 9"], Step::New).unwrap();
+    open.write(&[(0..1, vec!["2 24 0 0 0 9 9 9"])], Step::New).unwrap();
     assert!(crate::text(&open).ends_with("2 24 1 0 .5 5 5 5"));
 
     // Selecting one point is enough, and selecting something else ends it.
     let mut open = editor(&part);
     let point = Vector([Decimal::ONE, Decimal::ZERO, Decimal::ZERO]);
     open.select(Selection { points: keyed([point]), ..Selection::default() }).unwrap();
-    assert_eq!(open.part().unwrap().tied_lines().count(), 4);
+    assert_eq!(open.part().unwrap().tied_points().len(), 4);
     open.put_cursor(3..4, 6).unwrap();
     assert!(open.part().unwrap().ties_point());
     open.select(Selection::default()).unwrap();
@@ -221,7 +221,7 @@ fn library_files_can_only_be_looked_at() {
     let query = Query { find: "24".into(), replacement: "25".into(), ..Query::default() };
     assert_eq!(editor.replace_all(&query), Err(Problem::ReadOnly));
     assert_eq!(editor.replace(&query, Span::within(0, 2..4)), Err(Problem::ReadOnly));
-    assert_eq!(editor.write(0..1, &["0"], Step::New), Err(Problem::ReadOnly));
+    assert_eq!(editor.write(&[(0..1, vec!["0"])], Step::New), Err(Problem::ReadOnly));
     editor.put_cursor(0..1, 6).unwrap();
     assert_eq!(editor.grab(), Err(Problem::ReadOnly));
     let mut viewing = Viewing::default();
@@ -358,7 +358,7 @@ fn parts_and_their_lines_are_shown() {
     editor.move_part(first, second);
     assert_eq!((ids(&editor), editor.part().unwrap().id()), (vec![third, second, first], first));
     // A part with changes can be brought back with its history.
-    editor.write(0..1, &["0 changed"], Step::New).unwrap();
+    editor.write(&[(0..1, vec!["0 changed"])], Step::New).unwrap();
     let done = editor.run(&mut viewing, "close").unwrap();
     assert!(done.message.unwrap().contains("aren't saved"));
     assert_eq!(ids(&editor), [third, second]);
@@ -374,9 +374,9 @@ fn parts_and_their_lines_are_shown() {
 #[test]
 fn typing_can_be_undone_step_by_step() {
     let mut editor = editor("0 a");
-    editor.write(0..1, &["0 ab"], Step::New).unwrap();
-    editor.write(0..1, &["0 abc"], Step::Same).unwrap();
-    editor.write(0..1, &["0 abc", "0 d"], Step::New).unwrap();
+    editor.write(&[(0..1, vec!["0 ab"])], Step::New).unwrap();
+    editor.write(&[(0..1, vec!["0 abc"])], Step::Same).unwrap();
+    editor.write(&[(0..1, vec!["0 abc", "0 d"])], Step::New).unwrap();
     editor.set_header(HeaderField::Author, &["Ann".into()]).unwrap();
     let mut viewing = Viewing::default();
     let mut texts = Vec::new();

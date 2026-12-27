@@ -67,6 +67,11 @@ macro_rules! kinds {
                 match self { $(Self::$kind => $repair,)* }
             }
 
+            /// What people read about several of them.
+            pub fn summary(self) -> String {
+                self.words().replace("{}", "…")
+            }
+
             /// What people read, with `{}` where the detail goes.
             const fn words(self) -> &'static str {
                 match self { $(Self::$kind => $words,)* }

@@ -225,10 +225,12 @@ impl Editor {
         Ok(())
     }
 
-    /// Puts other lines in the place of those at some positions, as when somebody types.
-    pub fn write(&mut self, positions: Range<usize>, texts: &[&str], step: Step) -> Result<(), Problem> {
+    /// Puts other lines in the place of those at some positions, as when somebody types. All positions are those before
+    /// the change, and none is there twice.
+    pub fn write(&mut self, changes: &[(Range<usize>, Vec<&str>)], step: Step) -> Result<(), Problem> {
         let part = self.part_mut()?;
-        let edit = part.tied(part.document().splice(positions, texts));
+        let splices = changes.iter().flat_map(|(at, texts)| part.document().splice(at.clone(), texts).changes);
+        let edit = part.tied(splices.collect());
         self.edit(&edit, Select::Same, step)
     }
 

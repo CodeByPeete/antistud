@@ -29,4 +29,4 @@ pub use search::{Mark, Query, Span};
 pub use settings::Settings;
 pub use stage::{Aim, Display, FaceStyle, Stage, Target, Theme};
 pub use store::{Store, StoreError};
-pub use viewing::{Places, Show, Tab, Viewing, Writing};
+pub use viewing::{Keys, Places, Show, Tab, Viewing, Writing};

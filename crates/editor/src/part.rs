@@ -121,9 +121,9 @@ impl Part {
         !self.together.is_empty()
     }
 
-    /// The lines with that point.
-    pub fn tied_lines(&self) -> impl Iterator<Item = LineId> {
-        self.together.iter().map(|(line, _)| *line)
+    /// The lines with that point, and as which point of their shape.
+    pub fn tied_points(&self) -> &[(LineId, usize)] {
+        &self.together
     }
 
     /// The part as it is now.
