@@ -1,6 +1,6 @@
-use tools::Selection;
+use tools::{Kind, Selection, Settings, settings};
 
-use super::{Action, Command, Done, Group};
+use super::{Action, Command, Done, Form, Group};
 use crate::{Adding, Addition, Editor, Problem, Viewing};
 
 /// A command that starts to add something by pressing points.
@@ -45,6 +45,22 @@ pub(super) const COMMANDS: &[Command] = &[
     add!("add-conditional", "Add conditional lines", ["Create a new conditional line…"], "9", Conditional),
     add!("add-distance", "Measure distances", ["Create a new distance meter…"], "D", Distance),
     add!("add-angle", "Measure angles", ["Create a new angle protractor…"], "P", Angle),
+    Command {
+        id: "add-subpart",
+        title: "Add a subpart",
+        formerly: &["Create a Subpart"],
+        group: Group::Add,
+        keys: &[],
+        ready: |editor| editor.part().is_some(),
+        action: Action::Ask(Form {
+            fields: Subpart::FIELDS,
+            usual: |_, _| Subpart::default().write(),
+            run: |editor, viewing, setup| {
+                let Subpart { file } = Subpart::read(setup)?;
+                if file.is_empty() { Ok(Done::default()) } else { start(editor, viewing, Addition::Subpart(file)) }
+            },
+        }),
+    },
     rule!("turn-new-surfaces", "New surfaces show their back", ["Toggle BFC Winding (for new surfaces)"], |viewing| {
         &mut viewing.rules.turns_away
     }),
@@ -61,6 +77,14 @@ pub(super) const COMMANDS: &[Command] = &[
         |viewing| &mut viewing.mouse.cancels_adding
     ),
 ];
+
+settings! {
+    /// Which file to add.
+    pub struct Subpart {
+        /// Its name in a line of type 1.
+        file: String = String::new(), "File", Kind::Text, "";
+    }
+}
 
 /// Whether what a command switches or chooses is so, or nothing for other commands.
 pub(super) fn is_on(id: &str, viewing: &Viewing) -> Option<bool> {

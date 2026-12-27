@@ -129,6 +129,15 @@ pub(super) const COMMANDS: &[Command] = &[
         ready: |_| true,
         action: Action::Do(|_, _| Ok(Done::asked(Request::SaveLayout))),
     },
+    Command {
+        id: "convert-units",
+        title: "Unit converter",
+        formerly: &["Unit Converter"],
+        group: Group::View,
+        keys: &[],
+        ready: |_| true,
+        action: Action::Do(|_, _| Ok(Done::asked(Request::ConvertUnits))),
+    },
     view!("faces-own", "Faces: own colours", ["No Backface Culling"], [], |viewing| viewing.eye_mut().display.faces =
         FaceStyle::Own),
     view!("faces-random", "Faces: random colours", ["Random Colours"], [], |viewing| viewing.eye_mut().display.faces =

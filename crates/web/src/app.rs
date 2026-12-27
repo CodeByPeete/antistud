@@ -108,6 +108,9 @@ impl App {
             Some(Request::Open) => spawn_local(folder::open(self)),
             Some(Request::Save(part)) => spawn_local(folder::save(self, part)),
             Some(Request::Copy(text)) => spawn_local(give(self, text)),
+            Some(Request::ConvertUnits) => {
+                self.overlay.set(Popover::over(Menu::Units, ".status").map(Overlay::Popover));
+            }
             Some(Request::SaveLayout) => {
                 let viewing = self.viewing.peek().clone();
                 self.settings.with_mut(|settings| settings.save_layout(&viewing));

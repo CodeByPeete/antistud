@@ -3,6 +3,7 @@ use dioxus::prelude::*;
 use editor::{
     Command, FaceStyle, Group, Layout, LineStyle, SnapSize, SnapValue, TextSide, ViewCount, Viewing, Viewpoint,
 };
+use tools::measure::Lengths;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlCanvasElement;
 
@@ -128,7 +129,10 @@ pub fn LayoutMenu() -> Element {
 /// What the view that was used last shows, with small pictures of the part.
 #[component]
 pub fn DisplayMenu() -> Element {
-    let app = use_app();
+    let mut app = use_app();
+    let width = use_viewing(|viewing| viewing.line_width);
+    let unit = use_viewing(|viewing| viewing.unit);
+    let grid = USUAL_GRID * unit().per_ldu();
     let display = use_viewing(|viewing| viewing.eye().display.clone());
     let shown = display.read();
     let faces = FaceStyle::ALL.map(|(style, id)| (id, style == shown.faces));
@@ -138,6 +142,15 @@ pub fn DisplayMenu() -> Element {
     rsx! {
         Modes { title: "Faces", modes: faces.to_vec(), styles: faces_looks.to_vec() }
         Modes { title: "Lines", modes: lines.to_vec(), styles: lines_looks.to_vec() }
+        Number {
+            label: "Width of the lines",
+            note: "pixels",
+            value: decimal(width().into()),
+            step: Decimal::new(5, 1),
+            onchange: move |(value, _)| {
+                app.viewing.with_mut(|viewing| viewing.line_width = between(value, 0, WIDEST) as f32);
+            },
+        }
         h3 { "Also show" }
         div { class: "two",
             for command in editor::commands().filter(|command| command.id.starts_with("show-")) {
@@ -149,7 +162,33 @@ pub fn DisplayMenu() -> Element {
                 }
             }
         }
+        if shown.grid {
+            Number {
+                label: "Distance in the grid",
+                note: "{unit().name()} at 1 % to 10 %",
+                value: decimal(shown.grid_scale * grid),
+                step: Decimal::ONE,
+                onchange: move |(value, _)| {
+                    let scale = between(value, 0, 1_000) / grid;
+                    app.viewing.with_mut(|viewing| viewing.eye_mut().display.grid_scale = scale.max(0.1));
+                },
+            }
+        }
     }
+}
+
+/// The widest lines, in pixels.
+const WIDEST: i32 = 50;
+/// How far the lines of the grid are apart if nobody changes it, in units of a part.
+const USUAL_GRID: f64 = 50.0;
+
+fn between(value: Decimal, least: i32, most: i32) -> f64 {
+    value.clamp(least.into(), most.into()).to_f64()
+}
+
+/// A number for people, without traces of rounding.
+fn decimal(value: f64) -> Decimal {
+    Decimal::from_f64(value).round_places(4).stripped()
 }
 
 /// One way to draw a part.
@@ -173,10 +212,13 @@ impl Style {
 /// How large a small picture is, in pixels of the screen.
 const SAMPLE: [u32; 2] = [144, 108];
 
+/// The look that depends on what the part says about its surfaces.
+const STANDARD: &str = "faces-real";
+
 /// Ways to draw the part, each with a small picture of it.
 #[component]
 fn Modes(title: String, modes: Vec<(&'static str, bool)>, styles: Vec<Style>) -> Element {
-    let app = use_app();
+    let mut app = use_app();
     let canvas = use_context::<Canvas>();
     let mut places = use_signal(|| vec![None::<HtmlCanvasElement>; styles.len()]);
     // Turning the part turns the small pictures too.
@@ -200,7 +242,13 @@ fn Modes(title: String, modes: Vec<(&'static str, bool)>, styles: Vec<Style>) ->
                     key: "{id}",
                     class: if on { "on" },
                     aria_pressed: on,
-                    onclick: move |_| app.run(id),
+                    onclick: move |_| {
+                        app.run(id);
+                        if id == STANDARD && !app.settings.peek().knows_standard {
+                            app.say("Surfaces only look right here if the part says 0 BFC CERTIFY");
+                            app.settings.write().knows_standard = true;
+                        }
+                    },
                     canvas {
                         width,
                         height,
@@ -239,14 +287,21 @@ pub fn GroupMenu(group: Group) -> Element {
     }
 }
 
-/// What can be added.
+/// What can be added, and how.
 #[component]
 pub fn AddMenu() -> Element {
     let mut app = use_app();
+    let rules = use_viewing(|viewing| viewing.rules.clone());
+    let rules = rules.read();
+    let near = [
+        ("Merge near points", "pixels on the screen", decimal(rules.apart_on_screen)),
+        ("Merge near points in the part", "LDU", rules.apart),
+    ];
+    let of_group = || editor::commands().filter(|command| command.group == Group::Add);
     rsx! {
         div { class: "actions",
-            for command in editor::commands().filter(|command| command.group == Group::Add) {
-                if command.is_on(&app.editor.read(), &app.viewing.read()).is_none() {
+            for command in of_group() {
+                if command.id.starts_with("add-") {
                     button {
                         key: "{command.id}",
                         title: command.title,
@@ -255,13 +310,74 @@ pub fn AddMenu() -> Element {
                             app.run(command.id);
                         },
                         Icon { name: command.id.trim_start_matches("add-") }
-                        {capital(command.title.trim_start_matches("Add ").trim_start_matches("a ").trim_start_matches("an "))}
+                        {addition(command.title)}
                     }
                 }
             }
         }
+        hr {}
+        for command in of_group() {
+            if !command.id.starts_with("add-") {
+                Switch {
+                    key: "{command.id}",
+                    label: command.title,
+                    on: command.is_on(&app.editor.read(), &app.viewing.read()).unwrap_or_default(),
+                    onchange: move |_| app.run(command.id),
+                }
+            }
+        }
+        for (at, (label, note, value)) in near.into_iter().enumerate() {
+            Number {
+                key: "{at}",
+                label,
+                note,
+                value,
+                step: if at == 0 { Decimal::ONE } else { Decimal::new(1, 3) },
+                onchange: move |(value, _): (Decimal, _)| app.viewing.with_mut(|viewing| {
+                    let mut rules = viewing.rules.clone();
+                    match at {
+                        0 => rules.apart_on_screen = value.to_f64().round(),
+                        _ => rules.apart = value,
+                    }
+                    viewing.rules = rules.repaired();
+                }),
+            }
+        }
     }
 }
+
+/// The name of a thing in the title of the command that adds it.
+fn addition(title: &str) -> String {
+    let name = title.split_once(' ').map_or(title, |(_, name)| name);
+    capital(name.trim_start_matches("a ").trim_end_matches('s'))
+}
+
+/// A length in every unit. Changing one changes all.
+#[component]
+pub fn UnitsMenu() -> Element {
+    let mut lengths = use_signal(|| Lengths::from_ldu(Decimal::ZERO));
+    let shown = lengths();
+    let units = [
+        ("LDU", shown.ldu, Lengths::from_ldu as fn(Decimal) -> Lengths),
+        ("Millimetres", shown.mm, Lengths::from_mm),
+        ("Studs", shown.studs, Lengths::from_studs),
+        ("Inches", shown.inches, Lengths::from_inches),
+    ];
+    rsx! {
+        for (label, value, convert) in units {
+            Number {
+                key: "{label}",
+                label,
+                value: value.round_places(8).stripped(),
+                step: Decimal::ONE,
+                onchange: move |(value, _): (Decimal, _)| lengths.set(convert(value.clamp(-MOST_LENGTH, MOST_LENGTH))),
+            }
+        }
+    }
+}
+
+/// The longest length that can be converted.
+const MOST_LENGTH: Decimal = Decimal::new(999_999_999_999, 8);
 
 /// How far the steps of a movement go.
 #[component]

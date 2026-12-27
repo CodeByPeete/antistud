@@ -6,7 +6,7 @@ use wasm_bindgen::JsCast;
 
 use crate::app::{Overlay, use_app};
 use crate::controls::Icon;
-use crate::views::{AddMenu, DisplayMenu, GroupMenu, LayoutMenu, SnapMenu, ViewMenu};
+use crate::views::{AddMenu, DisplayMenu, GroupMenu, LayoutMenu, SnapMenu, UnitsMenu, ViewMenu};
 
 /// A menu beside the button that opened it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,6 +31,8 @@ pub enum Menu {
     Add,
     /// How far the steps of a movement go.
     Snap,
+    /// A length in every unit.
+    Units,
     /// Everything about one view: where it looks from, and its place.
     View(usize),
 }
@@ -52,6 +54,7 @@ impl Menu {
             Self::Handles => "place",
             Self::Add => "add",
             Self::Snap => "snap",
+            Self::Units => "units",
             Self::View(_) => "view",
         }
     }
@@ -64,6 +67,7 @@ impl Menu {
             Self::Handles => "Place of the handles",
             Self::Add => "Add",
             Self::Snap => "Snap",
+            Self::Units => "Unit converter",
             Self::View(_) => "View",
         }
     }
@@ -77,10 +81,16 @@ impl Popover {
         Some(Self { menu, anchor: Anchor([sides.left(), sides.top(), sides.right(), sides.bottom()]) })
     }
 
+    /// Beside the element that a selector finds.
+    pub fn over(menu: Menu, selector: &str) -> Option<Self> {
+        let sides = web_sys::window()?.document()?.query_selector(selector).ok()??.get_bounding_client_rect();
+        Some(Self { menu, anchor: Anchor([sides.left(), sides.top(), sides.right(), sides.bottom()]) })
+    }
+
     /// At a point of the views.
     pub fn over_views(menu: Menu, x: f64, y: f64) -> Option<Self> {
-        let views = web_sys::window()?.document()?.query_selector(".views").ok()??.get_bounding_client_rect();
-        let (x, y) = (views.left() + x, views.top() + y);
+        let Anchor([left, top, ..]) = Self::over(menu, ".views")?.anchor;
+        let (x, y) = (left + x, top + y);
         Some(Self { menu, anchor: Anchor([x, y, x, y]) })
     }
 
@@ -157,6 +167,7 @@ pub fn OpenPopover(popover: Popover) -> Element {
                 Menu::Handles => rsx! { GroupMenu { group: Group::Handles } },
                 Menu::Add => rsx! { AddMenu {} },
                 Menu::Snap => rsx! { SnapMenu {} },
+                Menu::Units => rsx! { UnitsMenu {} },
                 Menu::View(eye) => rsx! { ViewMenu { eye } },
             }
         }
