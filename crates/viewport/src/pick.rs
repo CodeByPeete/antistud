@@ -190,7 +190,7 @@ impl Scene {
             }
         }
         // A steep surface hides a stroke on it only if it is in front of the stroke itself, not of the pointer.
-        let covered = self.covers(view, hits.iter().map(|hit| hit.at), covering);
+        let covered = self.hides(view, hits.iter().map(|hit| view.frame.project(hit.at)).collect(), covering);
         let mut covered = covered.into_iter();
         hits.retain(|_| covered.next() == Some(false));
         hits.sort_by(|a, b| a.distance.total_cmp(&b.distance).then(a.depth.total_cmp(&b.depth)));
@@ -257,11 +257,6 @@ impl Scene {
             }
         }
         hits
-    }
-
-    /// Which of these points of the part are hidden behind a surface.
-    pub fn covers(&self, view: &View, points: impl Iterator<Item = Vector>, covering: Covering) -> Vec<bool> {
-        self.hides(view, points.map(|point| view.frame.project(point)).collect(), covering)
     }
 
     /// Which of these places, given as [`Frame::project`] does, are hidden behind a surface.
