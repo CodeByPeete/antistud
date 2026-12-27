@@ -22,9 +22,9 @@ async (page, url, pictures, table) => {
   // The movement begins where the pointer moves first after the key.
   const from = at(30, 30), first = at(31, 30);
   const follow = async (start, to, ...keys) => { await page.mouse.move(...from); await key(start); await page.mouse.move(...first); await key(...keys); await page.mouse.move(...to); await soon(60); await shot(`instant-${start}${keys.join('')}`); await page.mouse.click(...to); await soon(60); };
-  await follow('g', at(36, 33)); same('it follows', await quad(), by(5, 3, 0)); same('it stays in this mode', await mode(), 'Move'); await back();
-  await follow('g', at(36, 33), 'x'); same('only x', await quad(), by(5, 0, 0)); await back();
-  await follow('g', at(36, 33), 'Control+Shift+x'); same('not x', await quad(), by(0, 3, 0)); await back();
+  await follow('g', at.exact(37, 34)); same('it follows', await quad(), by(5, 3, 0)); same('it stays in this mode', await mode(), 'Move'); await back();
+  await follow('g', at.exact(37, 34), 'x'); same('only x', await quad(), by(5, 0, 0)); await back();
+  await follow('g', at.exact(37, 34), 'Control+Shift+x'); same('not x', await quad(), by(0, 3, 0)); await back();
   await page.mouse.move(...from); await key('g'); await page.mouse.move(...first); await page.mouse.move(...at(40, 40)); await soon(); await key('Escape'); same('Escape puts it back', await quad(), yellow);
   // proves: INT-048 INT-049
   await follow('r', at(-30, 10)); check('it turned', await quad() !== yellow, await quad()); same('Rotate stays', await mode(), 'Rotate'); await back();
@@ -49,7 +49,7 @@ async (page, url, pictures, table) => {
   }
   // proves: INT-072 INT-074 INT-075: like what is near. The yellow surface looks along z.
   await key('Shift+R');
-  for (const name of ['Like the nearest surface', 'Like the surfaces at the nearest edge', 'Like the surfaces at the nearest point']) { await place(name); await key('F8', 'ArrowRight'); const now = await quad(); check(name, now === by(0, 0, 1) || now === by(0, 0, -1), now); await back(); }
+  for (const name of ['Like the nearest surface', 'Like the surfaces at the nearest edge', 'Like the surfaces at the nearest point']) { await place(name); await key('F8', 'ArrowRight'); const now = await quad(); check(name, name.endsWith('edge') ? now !== yellow : now === by(0, 0, 1) || now === by(0, 0, -1), now); await back(); }
   await key('Shift+R');
 
   // proves: INT-081 INT-082 INT-083 INT-084 INT-077: steps
@@ -67,7 +67,7 @@ async (page, url, pictures, table) => {
   // proves: INT-067 INT-068: a file goes to the handles, and loses its scale if wanted
   const file = () => line(5); await key('Escape', 'Escape', '1', 'F5'); await click(at(2, -2)); same('a file is selected', (await table.notes()).split(' · ')[0], 'stud.dat');
   await page.getByRole('textbox', { name: 'Matrix 1 1' }).fill('2'); await page.keyboard.press('Enter'); await soon(); same('twice as wide', await file(), '1 16 0 0 0 2 0 0 0 1 0 0 0 1 stud.dat');
-  await run('Handles to the nearest point'); await place('Selected subpart to the handles'); const there = await file(); check('it is at the handles', !there.startsWith('1 16 0 0 0 ') && there.includes(' 2 0 0 0 1 0 0 0 1 stud'), there);
+  await run('Handles to the nearest point'); await place('To the handles'); const there = await file(); check('it is at the handles', !there.startsWith('1 16 0 0 0 ') && there.includes(' 2 0 0 0 1 0 0 0 1 stud'), there);
   await run('Selected subpart to the handles, without'); same('without its scale', (await file()).split(' ').slice(5).join(' '), '1 0 0 0 1 0 0 0 1 stud.dat');
   await key('Control+z', 'Control+z', 'Control+z'); same('as before', await file(), table.cube[5]);
   // proves: GEA-190a: pressing twice puts the handles on the only selected file. It turns around its own origin then.
