@@ -29,8 +29,8 @@ macro_rules! rule {
             keys: &[],
             ready: |_| true,
             action: Action::Do(|_, $viewing| {
-                let on = &mut $place;
-                *on = !*on;
+                let is_on: &mut bool = $place;
+                *is_on = !*is_on;
                 Ok(Done::default())
             }),
         }
@@ -46,19 +46,19 @@ pub(super) const COMMANDS: &[Command] = &[
     add!("add-distance", "Measure distances", ["Create a new distance meter…"], "D", Distance),
     add!("add-angle", "Measure angles", ["Create a new angle protractor…"], "P", Angle),
     rule!("turn-new-surfaces", "New surfaces show their back", ["Toggle BFC Winding (for new surfaces)"], |viewing| {
-        viewing.rules.turns_away
+        &mut viewing.rules.turns_away
     }),
     rule!(
         "allow-invalid",
         "New surfaces may be bent or flat as a line",
         ["Allow the creation of invalid triangles and quads (3D Editor)"],
-        |viewing| viewing.rules.allows_invalid
+        |viewing| &mut viewing.rules.allows_invalid
     ),
     rule!(
         "cancel-with-right-button",
         "The right button drops the points of a new shape",
         ["The opposite mouse click cancels the action to add a line/triangle/quad"],
-        |viewing| viewing.mouse.cancels_adding
+        |viewing| &mut viewing.mouse.cancels_adding
     ),
 ];
 
