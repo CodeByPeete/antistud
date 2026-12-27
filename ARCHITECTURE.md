@@ -14,6 +14,11 @@ LDPartEditor by Nils Schmidt (MIT). "The original" means that program, version 1
 - **Operation**: a tool, a pure function from Document, selection and typed settings to an Edit and a report. Its
   settings are declared once and give the form, the command line options and the checks.
 - **Command**: everything a user can do, in one list. Buttons, search, keys, command line and agents are made from it.
+- **Home**: the layer and the path of a part's file. Layers hide each other in this order: files beside the part, the
+  project, the unofficial library, the official one. A part is changed as soon as its Home or its text differs from what
+  its file last said; moving to another layer makes a version of its own there and leaves the old file.
+- **Preference**: something the user has chosen, declared once. The settings screen, the command line and the reader of
+  the original's settings are made from the list.
 - **Viewing**: how somebody looks at parts. It says nothing about the parts.
 
 ## Crates
@@ -35,7 +40,9 @@ Arrows only point down.
 
 ## Seams
 
-- `Store`: where files are (disk, a folder in the browser, the browser's own storage, a pack).
+- `Store`: where files are (disk, a folder in the browser, the browser's own storage, a pack, memory). A write replaces
+  a file whole or not at all; everything about lost files rests on that one promise. `Shelves` says which Store has the
+  files of which layer.
 - `Job`: work that may happen elsewhere. The page gives it to a worker, others do it at once. A worker is a second copy
   of the program without shared memory, so stable Rust is enough and cancelling always works: the worker ends.
 - `SurfaceTarget`: where drawing goes. Pictures and tests draw off-screen with the same code.
@@ -51,6 +58,15 @@ Arrows only point down.
 - **Colours are mixed as they are written**, without gamma, like in every other LDraw program.
 - **Content reaches the graphics chip through the queue**, as mapping memory fails if the chip went away. The page then
   gets it ready again.
+- **The editor never waits.** Whatever takes time is prepared by it, done with a Store, and noted by it again
+  (`saving` → `Saving::run` → `note_written`). What only the program around it can do, a Command asks for with a
+  `Request`.
+- **Saving looks before it writes**, and compares with what the file said last, so that nobody's work is replaced
+  unasked. No clock or date is trusted.
+- **Every change has a copy at once** (`Safety`): all of a part, then each change as a file of its own. Files are only
+  added, and removed in an order in which whatever is left fits together, so an end at any moment loses nothing.
+- **The library is a pack**: an index with titles and references, and compressed blocks, which never change under their
+  name. A part loads the index and the few blocks it needs. The command line makes packs.
 - **Settings of a tool are text**, which may be a formula, until the tool reads them. The page, the command line and
   stored settings share that form.
 
@@ -64,6 +80,7 @@ Arrows only point down.
 | `imbl` | persistent list behind Document and History |
 | `ethnum` | 256-bit steps of exact numbers |
 | `serde`, `serde_json` | jobs, settings, command line answers |
+| `miniz_oxide` | packs, archives and the original's settings, which are all Deflate |
 | `png` | pictures |
 | `tracing`, `tracing-wasm`, `console_error_panic_hook` | logs, never with contents of files |
 | `futures-channel`, `pollster` | waiting for the graphics chip and for files |

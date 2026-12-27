@@ -88,6 +88,7 @@ fn list() -> Value {
                         tools::Kind::Number { least, most, .. } => json!([least.to_string(), most.to_string()]),
                         tools::Kind::Switch => json!(["false", "true"]),
                         tools::Kind::Choice(choices) => choices.iter().map(|choice| choice.id).collect(),
+                        tools::Kind::Text => json!(null),
                     } })
             };
             tool.fields.iter().map(field).collect()

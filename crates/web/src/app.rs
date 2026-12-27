@@ -80,7 +80,8 @@ impl App {
         self.viewing.set(viewing);
         match done.request {
             Some(Request::Open) => spawn_local(folder::open(self)),
-            Some(Request::Save(part)) => spawn_local(folder::save(self, part)),
+            Some(Request::Save(parts)) => parts.into_iter().for_each(|part| spawn_local(folder::save(self, part))),
+            Some(_) => self.say("This doesn't work on the page yet"),
             None => {}
         }
     }

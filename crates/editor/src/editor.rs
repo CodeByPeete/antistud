@@ -4,24 +4,26 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use decimal::Decimal;
-use ldraw::{Change, Document, Edit, FileKey, Library, LineId, Palette, Place};
-use mesh::Placement;
+use ldraw::{Change, Colour, Document, Edit, FileKey, Layer, Library, LineId, Palette, Place, Reference};
+use mesh::{Placement, Vector};
 use tools::{Grip, Refusal, Select, Selection, Tool, WrongSetting};
 
-use crate::history::{Moment, Step};
+use crate::history::{History, Moment, Step};
 use crate::part::{Answer, Drag, Part, PartId, Trial};
-use crate::{Job, JobResult};
+use crate::{Author, Home, Job, JobResult, WrongName};
 
 /// All open parts and what they need: the whole app without a screen. Pages, the command line and agents only call it.
 #[derive(Debug, Default)]
 pub struct Editor {
-    parts: Vec<Part>,
-    active: usize,
-    opened: u32,
+    pub(crate) parts: Vec<Part>,
+    pub(crate) active: usize,
+    pub(crate) opened: u32,
     library: Arc<Library>,
     palette: Arc<Palette>,
     /// Whether shapes follow when a point they share is moved.
     pub moves_neighbours: bool,
+    /// Who is written into the header of new parts.
+    pub author: Author,
 }
 
 /// Why something can't be done.
@@ -35,6 +37,12 @@ pub enum Problem {
     UnknownCommand(String),
     /// The tool refused.
     Tool(Refusal),
+    /// A file or a project can't have this name.
+    Name(WrongName),
+    /// There is a file with this name already.
+    NameTaken(String),
+    /// The part has nothing of what the command needs. This says what.
+    Nothing(&'static str),
 }
 
 impl fmt::Display for Problem {
@@ -44,6 +52,9 @@ impl fmt::Display for Problem {
             Self::NothingSelected => out.write_str("Select something first"),
             Self::UnknownCommand(id) => write!(out, "There is no command {id}"),
             Self::Tool(refusal) => refusal.fmt(out),
+            Self::Name(wrong) => wrong.fmt(out),
+            Self::NameTaken(name) => write!(out, "There is a file with the name {name} already"),
+            Self::Nothing(what) => write!(out, "There is no {what} here"),
         }
     }
 }
@@ -53,6 +64,12 @@ impl std::error::Error for Problem {}
 impl From<Refusal> for Problem {
     fn from(refusal: Refusal) -> Self {
         Self::Tool(refusal)
+    }
+}
+
+impl From<WrongName> for Problem {
+    fn from(wrong: WrongName) -> Self {
+        Self::Name(wrong)
     }
 }
 
@@ -90,12 +107,11 @@ impl Editor {
 
     /// Opens a part and shows it. `file` is its place in the library, if it has one.
     pub fn open(&mut self, name: impl Into<String>, file: Option<FileKey>, document: Document) -> PartId {
-        self.opened += 1;
-        let id = PartId(self.opened);
-        tracing::debug!(?id, lines = document.len(), "opened a part");
-        self.parts.push(Part::new(id, name.into(), file, document));
-        self.show(id);
-        id
+        let home = match file {
+            Some(file) => Home { layer: file.layer, path: file.path.to_string() },
+            None => Home { layer: Layer::Beside, path: name.into() },
+        };
+        self.add(home, true, document)
     }
 
     /// All open parts in their order.
@@ -115,27 +131,12 @@ impl Editor {
     /// Works on another open part.
     pub fn show(&mut self, id: PartId) {
         // Other parts may use the one that was worked on until now, so they get to know what it says.
-        if let Some(part) = self.part()
-            && let Some(file) = part.file().cloned()
-        {
-            let document = part.document().clone();
+        if let Some(part) = self.part() {
+            let (file, document) = (part.home().key(), part.document().clone());
             self.update_library(|library| library.insert(file, document));
         }
         if let Some(at) = self.parts.iter().position(|part| part.id() == id) {
             self.active = at;
-        }
-    }
-
-    /// Closes a part, with everything in it that isn't saved.
-    pub fn close(&mut self, id: PartId) {
-        self.parts.retain(|part| part.id() != id);
-        self.active = self.active.min(self.parts.len().saturating_sub(1));
-    }
-
-    /// Notes that the file of a part has this content now.
-    pub fn note_saved(&mut self, id: PartId, document: Document) {
-        if let Some(part) = self.parts.iter_mut().find(|part| part.id() == id) {
-            part.note_saved(document);
         }
     }
 
@@ -205,6 +206,34 @@ impl Editor {
     pub fn release(&mut self) {
         if let Ok(part) = self.part_mut() {
             part.drag = None;
+        }
+    }
+
+    /// Shows a file of the library in the part while somebody carries it over a view. Everything until
+    /// [`Editor::put_down`] is one step for undo.
+    pub fn carry(&mut self, name: &str, to: Vector<Decimal>) -> Result<(), Problem> {
+        let place = self.place();
+        let part = self.part_mut()?;
+        let step = if part.carried.is_none() { Step::New } else { Step::Same };
+        let start = part.carried.get_or_insert_with(|| part.history.now().clone()).document.clone();
+        let placement = Placement { offset: to, ..Placement::IDENTITY };
+        let reference = Reference { colour: Colour::MAIN, placement, name: name.to_owned() };
+        let Ok(applied) = start.apply(&std::iter::once(Change::Insert(place, vec![reference.to_string()])).collect())
+        else {
+            return Ok(());
+        };
+        let selection = Selection { lines: applied.inserted.into_iter().collect(), ..Selection::default() };
+        part.change(Moment { document: applied.document, selection }, step);
+        Ok(())
+    }
+
+    /// Ends what [`Editor::carry`] began: the file stays where it is, or is taken away again.
+    pub fn put_down(&mut self, stays: bool) {
+        if let Ok(part) = self.part_mut()
+            && part.carried.take().is_some()
+            && !stays
+        {
+            part.travel(History::take_back);
         }
     }
 
@@ -286,7 +315,7 @@ impl Editor {
     }
 
     /// Where new lines go.
-    fn place(&self) -> Place {
+    pub(crate) fn place(&self) -> Place {
         Place::End
     }
 

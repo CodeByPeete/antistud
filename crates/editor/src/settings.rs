@@ -1,31 +1,139 @@
+//! What the user has chosen for good.
+
+mod appearance;
+mod keys;
+mod original;
+mod palette;
+mod preference;
+
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Command, Places};
+use crate::{Author, Home, Places};
+
+pub use appearance::Appearance;
+pub use keys::KeyInUse;
+pub use palette::OwnColours;
+pub(crate) use preference::whole;
+pub use preference::{PREFERENCES, Preference, Section};
 
 /// What the user has chosen and what is still there the next time. Whatever a stored version doesn't know gets its
-/// usual value.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// usual value. [`PREFERENCES`] lists everything in it that can be set by its name.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     /// The keys of commands by their id, where they differ from the usual ones.
     pub keys: BTreeMap<String, Vec<String>>,
     /// Which places of the page are open.
     pub places: Places,
+    /// Who makes the parts.
+    pub author: Author,
+    /// Whether the first questions were answered.
+    pub is_set_up: bool,
+    /// The language of all texts.
+    pub language: String,
+    /// Light, dark or something else.
+    pub appearance: Appearance,
+    /// How large pictures on buttons are, in points of the screen.
+    pub icon_size: u8,
+    /// How many points of a drawing there are for each of the screen.
+    pub sharpness: f64,
+    /// After how many minutes changed parts are saved by themselves. Never if it is 0.
+    pub autosave: u8,
+    /// Whether pasted shapes in a view are free of the points they touch.
+    pub pasted_is_free: bool,
+    /// The same for pasted text.
+    pub pasted_text_is_free: bool,
+    /// Whether changed blocks of subfiles go to their files at once.
+    pub compiles_subfiles: bool,
+    /// Whether the files of a review are kept.
+    pub keeps_reviews: bool,
+    /// How many views a review opens.
+    pub review_views: u8,
+    /// The own colours.
+    pub palette: OwnColours,
+    /// How large the pictures of the basic forms are: 3 to 20.
+    pub thumbnail_zoom: u8,
+    /// How far these pictures are turned: to the side and up, in degrees.
+    pub thumbnail_turn: [f64; 2],
+    /// The project that is open.
+    pub project: String,
+    /// What was open last, the newest first.
+    pub recent: Vec<Recent>,
+}
+
+/// Something that was open.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Recent {
+    /// A project.
+    Project(String),
+    /// A file, seen from a project.
+    File(String, Home),
+}
+
+/// The project that is there from the beginning.
+const FIRST_PROJECT: &str = "My parts";
+/// How much of what was open is kept.
+const MOST_RECENT: usize = 21;
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            keys: BTreeMap::new(),
+            places: Places::default(),
+            author: Author::default(),
+            is_set_up: false,
+            language: "en".into(),
+            appearance: Appearance::System,
+            icon_size: 16,
+            sharpness: 1.0,
+            autosave: 0,
+            pasted_is_free: true,
+            pasted_text_is_free: true,
+            compiles_subfiles: false,
+            keeps_reviews: true,
+            review_views: 4,
+            palette: OwnColours::default(),
+            thumbnail_zoom: 7,
+            thumbnail_turn: [30.0, 25.0],
+            project: FIRST_PROJECT.into(),
+            recent: Vec::new(),
+        }
+    }
 }
 
 impl Settings {
-    /// The keys for a command.
-    pub fn keys(&self, command: &Command) -> Vec<&str> {
-        match self.keys.get(command.id) {
-            Some(own) => own.iter().map(String::as_str).collect(),
-            None => command.keys.to_vec(),
-        }
+    /// Reads stored settings, or a file from the original program. Nothing if it is neither.
+    pub fn read(bytes: &[u8]) -> Option<Self> {
+        let own = serde_json::from_slice(bytes).inspect_err(|error| tracing::debug!(%error, "not our settings")).ok();
+        let mut settings: Self = own.or_else(|| original::read(bytes))?;
+        settings.repair();
+        Some(settings)
     }
 
-    /// Which command these keys stand for.
-    pub fn command(&self, keys: &str) -> Option<Command> {
-        crate::commands().find(|command| self.keys(command).contains(&keys))
+    /// The settings as they are stored.
+    pub fn write(&self) -> String {
+        serde_json::to_string_pretty(self).unwrap_or_default()
+    }
+
+    /// Puts what can't be right back to what is usual.
+    fn repair(&mut self) {
+        let usual = Self::default();
+        for preference in PREFERENCES {
+            if preference.write(self, &preference.read(self)).is_err() {
+                // The usual value always fits.
+                let _ = preference.write(self, &preference.read(&usual));
+            }
+        }
+        self.recent.truncate(MOST_RECENT);
+        self.repair_keys();
+    }
+
+    /// Notes that something was opened or saved.
+    pub fn note_recent(&mut self, recent: Recent) {
+        self.recent.retain(|known| *known != recent);
+        self.recent.insert(0, recent);
+        self.recent.truncate(MOST_RECENT);
     }
 }

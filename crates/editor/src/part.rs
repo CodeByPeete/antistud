@@ -4,6 +4,7 @@ use ldraw::{Document, FileKey, LineId};
 use serde::{Deserialize, Serialize};
 use tools::{Grip, Output, Selection, Setup, Tool};
 
+use crate::Home;
 use crate::history::{History, Moment, Step};
 
 /// Names an open part for as long as the program runs.
@@ -14,15 +15,20 @@ pub struct PartId(pub(crate) u32);
 #[derive(Debug)]
 pub struct Part {
     id: PartId,
-    name: String,
-    file: Option<FileKey>,
-    saved: Document,
+    home: Home,
+    file: FileKey,
+    /// Where it is in a file. Nothing if it never was in one.
+    saved: Option<Home>,
+    /// What that file says, or how a part without one began.
+    begun: Document,
     pub(crate) history: History,
     /// Goes up with every change, so that late answers can be told from fitting ones.
     pub(crate) version: u64,
     pub(crate) hidden: BTreeSet<LineId>,
     pub(crate) trial: Option<Trial>,
     pub(crate) drag: Option<Drag>,
+    /// How it was before the file that is carried over it.
+    pub(crate) carried: Option<Moment>,
 }
 
 /// A tool that shows what it would do.
@@ -61,17 +67,19 @@ pub(crate) struct Drag {
 }
 
 impl Part {
-    pub(crate) fn new(id: PartId, name: String, file: Option<FileKey>, document: Document) -> Self {
+    pub(crate) fn new(id: PartId, home: Home, is_saved: bool, document: Document) -> Self {
         Self {
             id,
-            name,
-            file,
-            saved: document.clone(),
+            file: home.key(),
+            saved: is_saved.then(|| home.clone()),
+            home,
+            begun: document.clone(),
             history: History::new(document),
             version: 0,
             hidden: BTreeSet::new(),
             trial: None,
             drag: None,
+            carried: None,
         }
     }
 
@@ -82,12 +90,42 @@ impl Part {
 
     /// The name of its file.
     pub fn name(&self) -> &str {
-        &self.name
+        self.home.name()
     }
 
-    /// Where it is in the library, if it has a place there.
+    /// Where its file is, or will be once it is saved.
+    pub const fn home(&self) -> &Home {
+        &self.home
+    }
+
+    /// How other files find it.
     pub const fn file(&self) -> Option<&FileKey> {
-        self.file.as_ref()
+        Some(&self.file)
+    }
+
+    /// Where it is saved now.
+    pub(crate) const fn saved(&self) -> Option<&Home> {
+        self.saved.as_ref()
+    }
+
+    /// What its file said the last time it was read or written, if it has one.
+    pub fn saved_document(&self) -> Option<&Document> {
+        self.saved.as_ref().map(|_| &self.begun)
+    }
+
+    /// Whether it was never saved.
+    pub const fn is_new(&self) -> bool {
+        self.saved.is_none()
+    }
+
+    /// Whether it is new and nobody has written anything yet, so that nothing is lost with it.
+    pub fn is_untouched(&self) -> bool {
+        self.is_new() && *self.document() == self.begun
+    }
+
+    /// Whether it is new and has a name that the program made up.
+    pub fn is_draft(&self) -> bool {
+        self.is_new() && crate::project::is_draft(self.name())
     }
 
     /// The part as it is now.
@@ -100,9 +138,10 @@ impl Part {
         &self.history.now().selection
     }
 
-    /// Whether there are changes that aren't in the file yet.
+    /// Whether its file is missing, has another name or says something else.
     pub fn is_changed(&self) -> bool {
-        !self.document().is_same(&self.saved) && *self.document() != self.saved
+        self.saved.as_ref() != Some(&self.home)
+            || !self.document().is_same(&self.begun) && *self.document() != self.begun
     }
 
     /// The tool that shows what it would do, if one does.
@@ -115,8 +154,20 @@ impl Part {
         self.trial.as_ref()?.answer.as_ref().filter(|answer| answer.version == self.version)
     }
 
-    pub(crate) fn note_saved(&mut self, document: Document) {
-        self.saved = document;
+    /// Notes that there is a file with this content.
+    pub(crate) fn note_saved(&mut self, home: Home, document: Document) {
+        (self.saved, self.begun) = (Some(home), document);
+    }
+
+    /// Notes that its file is gone.
+    pub(crate) fn note_gone(&mut self) {
+        self.saved = None;
+    }
+
+    /// Gives it another place.
+    pub(crate) fn move_to(&mut self, home: Home) {
+        self.file = home.key();
+        self.home = home;
     }
 
     /// The one way in which a part changes.

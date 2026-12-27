@@ -1,4 +1,14 @@
+mod memory;
+mod pack;
+mod packs;
+mod zip;
+
 use std::fmt;
+
+pub use memory::Memory;
+pub use pack::{Built, Pack, PackedFile, Shelf, build, inflate};
+pub use packs::Packs;
+pub use zip::{Entry, entries, zip};
 
 /// A place with files. The page has one for a folder the user picked and one for the browser's own storage; the
 /// command line has the disk.
@@ -12,7 +22,8 @@ pub trait Store {
     /// The content of a file.
     async fn read(&self, path: &str) -> Result<Vec<u8>, StoreError>;
 
-    /// Creates or replaces a file. If it fails, the old content is still there.
+    /// Creates or replaces a file, with the folders it is in. Whatever happens, and even if the program dies, the file
+    /// has either its old or its new content afterwards.
     async fn write(&self, path: &str, content: &[u8]) -> Result<(), StoreError>;
 
     /// Removes a file.
@@ -26,6 +37,8 @@ pub enum StoreError {
     Missing(String),
     /// The user or the system doesn't allow it.
     Forbidden(String),
+    /// It isn't what its name says.
+    Damaged(String),
     /// Something else went wrong; this is what the system says.
     Failed(String),
 }
@@ -35,9 +48,16 @@ impl fmt::Display for StoreError {
         match self {
             Self::Missing(path) => write!(out, "{path} doesn't exist"),
             Self::Forbidden(path) => write!(out, "{path} may not be used"),
+            Self::Damaged(path) => write!(out, "{path} is damaged"),
             Self::Failed(why) => out.write_str(why),
         }
     }
 }
 
 impl std::error::Error for StoreError {}
+
+/// Whether a path stays inside of a [`Store`].
+pub fn is_inside(path: &str) -> bool {
+    let is_name = |part: &str| !matches!(part, "" | "." | "..") && !part.contains(['\\', ':', '\0']);
+    path.split('/').all(is_name)
+}

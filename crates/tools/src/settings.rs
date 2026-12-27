@@ -46,6 +46,8 @@ pub enum Kind {
     Switch,
     /// One of these.
     Choice(&'static [Choice]),
+    /// Any words.
+    Text,
 }
 
 /// What there is to know about a setting in order to show and change it.
@@ -116,6 +118,37 @@ impl SettingValue for bool {
         text.parse().ok()
     }
 }
+
+impl SettingValue for String {
+    fn write(&self) -> String {
+        self.clone()
+    }
+
+    /// Every text is fine. For one of several values, those are only the usual ones.
+    fn read(text: &str, _: &Kind) -> Option<Self> {
+        Some(text.to_owned())
+    }
+}
+
+/// Numbers that need no exactness.
+macro_rules! rough {
+    ($($number:ty),*) => {
+        $(impl SettingValue for $number {
+            fn write(&self) -> String {
+                self.to_string()
+            }
+
+            fn read(text: &str, kind: &Kind) -> Option<Self> {
+                match kind {
+                    Kind::Choice(choices) if !choices.iter().any(|choice| choice.id == text) => None,
+                    Kind::Choice(_) => text.parse().ok(),
+                    _ => <Decimal as SettingValue>::read(text, kind)?.to_string().parse().ok(),
+                }
+            }
+        })*
+    };
+}
+rough!(u8, f64);
 
 /// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`.
 macro_rules! settings {

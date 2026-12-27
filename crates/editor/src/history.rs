@@ -67,6 +67,11 @@ impl History {
         true
     }
 
+    /// Goes back one step as if it never was there. Says whether there was one.
+    pub fn take_back(&mut self) -> bool {
+        self.undo() && self.future.pop().is_some()
+    }
+
     /// Goes forward again. Says whether there was a step.
     pub fn redo(&mut self) -> bool {
         let Some(after) = self.future.pop() else { return false };

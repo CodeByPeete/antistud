@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs jobs of the original program; see java/Oracle.java for the format of a job.
+# Runs jobs of the original program; see java/Oracle.java for the format of a job, or name another program in java/.
 # Its window toolkit insists on a screen, so it gets a hidden one of its own (sway without outputs).
 set -euo pipefail
 ref=$(cd "$(dirname "$0")/.." && pwd)/.reference
@@ -14,4 +14,4 @@ read -r -t 10 display < <(timeout 10 cat "$screen/ready")
 mkdir -p "$ref/home"
 env -u DISPLAY XDG_RUNTIME_DIR="$screen" WAYLAND_DISPLAY="$display" GDK_BACKEND=wayland \
   "$ref/jdk/bin/java" --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow -Xmx4g -Duser.home="$ref/home" \
-  -cp "$ref/harness:$ref/classes:$(cat "$ref/classpath")" Oracle "$ref/library"
+  -cp "$ref/harness:$ref/classes:$(cat "$ref/classpath")" "${1:-Oracle}" "$ref/library"

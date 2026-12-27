@@ -102,7 +102,7 @@ fn Setting(field: Field, value: String) -> Element {
                 onchange: move |value: f64| set(Decimal::from_f64(value).round_places(3).to_string()),
             }
         },
-        Kind::Number { .. } => rsx! {
+        Kind::Number { .. } | Kind::Text => rsx! {
             div { class: "field",
                 label { "{field.label}" }
                 Input { label: field.label, value, onchange: set }

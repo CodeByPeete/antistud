@@ -10,18 +10,26 @@ mod history;
 mod job;
 mod painter;
 mod part;
+mod project;
 mod settings;
 mod stage;
 mod store;
 mod viewing;
 
-pub use command::{Command, Done, Group, Request, commands};
+pub use command::{Command, Copying, Done, Group, Request, Screen, commands};
 pub use editor::{Editor, Problem};
 pub use history::Step;
 pub use job::{Job, JobResult};
 pub use painter::{Painter, Painting, Subject};
 pub use part::{Answer, Part, PartId, Trial};
-pub use settings::Settings;
+pub use project::{
+    Author, Extracted, Home, Imported, LICENCES, Needed, News, Rescued, Safety, Saved, Saving, Shelves, Splice,
+    Unsaved, WrongName, check_name, extract, file_content, needed_files, new_part, read_stl, sessions, shortcut_target,
+    spliced, splices, spread, users,
+};
+pub use settings::{Appearance, KeyInUse, OwnColours, PREFERENCES, Preference, Recent, Section, Settings};
 pub use stage::{Aim, Display, FaceStyle, Stage, Target, Theme};
-pub use store::{Store, StoreError};
+pub use store::{
+    Built, Entry, Memory, Pack, PackedFile, Packs, Shelf, Store, StoreError, build, entries, inflate, is_inside, zip,
+};
 pub use viewing::{Places, Viewing};
