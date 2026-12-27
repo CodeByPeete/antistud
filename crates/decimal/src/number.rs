@@ -287,9 +287,13 @@ impl Add for Decimal {
     fn add(self, other: Self) -> Self {
         let (fine, coarse) = if self.scale >= other.scale { (self, other) } else { (other, self) };
         let distance = (fine.scale - coarse.scale) as u32;
-        let sum = power_of_ten(distance)
-            .and_then(|power| coarse.mantissa.checked_mul(power))
-            .and_then(|aligned| aligned.checked_add(fine.mantissa));
+        // A zero can have any scale, however coarse, and is still nothing.
+        let aligned = if coarse.is_zero() {
+            Some(0)
+        } else {
+            power_of_ten(distance).and_then(|power| coarse.mantissa.checked_mul(power))
+        };
+        let sum = aligned.and_then(|aligned| aligned.checked_add(fine.mantissa));
         if let Some(sum) = sum {
             if let Some(result) = Self::short(sum, fine.scale) {
                 return result;
