@@ -59,5 +59,9 @@ fn sorts_lines() {
     // Nothing outside of the selected lines moves.
     let some = sorted(&[T16, E, T4, E, R].join("\n"), &[2, 3], &[("range", "selection")]).unwrap();
     assert_eq!(some.0, [T16, E, E, T4, R].join("\n"));
+    // But what is only for the first of them goes with it.
+    let turned =
+        sorted(&[TURN, R, E, R].join("\n"), &[1, 2], &[("range", "selection"), ("descending", "true")]).unwrap();
+    assert_eq!(turned.0, [E, TURN, R, R].join("\n"));
     assert!(matches!(sorted(&text, &[], &[("range", "selection")]), Err(Refusal::NeedsSelection(_))));
 }

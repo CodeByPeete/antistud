@@ -231,7 +231,11 @@ impl Editor {
         let part = self.part_mut()?;
         let splices = changes.iter().flat_map(|(at, texts)| part.document().splice(at.clone(), texts).changes);
         let edit = part.tied(splices.collect());
-        self.edit(&edit, Select::Same, step)
+        // The other lines may have to wait for the next letter.
+        let together = part.together.clone();
+        self.edit(&edit, Select::Same, step)?;
+        self.part_mut()?.together = together;
+        Ok(())
     }
 
     /// Lets a line say something else.
@@ -243,7 +247,8 @@ impl Editor {
     pub(crate) fn edit(&mut self, edit: &Edit, select: Select, step: Step) -> Result<(), Problem> {
         let inserts_at_cursor = self.inserts_at_cursor;
         let part = self.writable()?;
-        if edit.is_empty() {
+        let says = |line: LineId, text: &str| part.document().line(line).is_some_and(|line| line.text() == text);
+        if edit.changes.iter().all(|change| matches!(change, Change::Replace(line, text) if says(*line, text))) {
             return Ok(());
         }
         // Edits are made from the part as it is now, so they always fit.
@@ -252,12 +257,7 @@ impl Editor {
         if let Some(last) = applied.inserted.last().filter(|_| inserts_at_cursor) {
             part.cursor = Some((*last, 0));
         }
-        let selection = match select {
-            Select::Same => part.selection().clone(),
-            Select::Added => Selection { lines: applied.inserted.into_iter().collect(), ..Selection::default() },
-            Select::These(selection) => selection,
-        };
-        part.change(Moment { document: applied.document, selection }, step);
+        part.change_to(applied.document, &applied.inserted, select, step);
         Ok(())
     }
 
@@ -357,14 +357,9 @@ impl Editor {
     pub fn apply_tool(&mut self) -> Result<Answer, Problem> {
         let part = self.writable()?;
         let Some(answer) = part.answer().cloned() else { return Err(Problem::NothingSelected) };
-        let selection = match &answer.output.select {
-            Select::Same => part.selection().clone(),
-            Select::Added => Selection { lines: answer.added.iter().copied().collect(), ..Selection::default() },
-            Select::These(selection) => selection.clone(),
-        };
         part.trial = None;
         if !answer.output.edit.is_empty() {
-            part.change(Moment { document: answer.document.clone(), selection }, Step::New);
+            part.change_to(answer.document.clone(), &answer.added, answer.output.select.clone(), Step::New);
         }
         Ok(answer)
     }

@@ -13,6 +13,8 @@ pub struct Desk {
     pub editor: Editor,
     library: Disk,
     root: PathBuf,
+    /// The folder that parts are opened from.
+    folder: Option<PathBuf>,
     beside: Disk,
     /// The spelling of every known file on the disk.
     paths: HashMap<FileKey, String>,
@@ -28,7 +30,7 @@ impl Desk {
         editor.today = today;
         editor.set_palette(Palette::read(&String::from_utf8_lossy(&library.read("LDConfig.ldr").await?)));
         let files = library.list().await?;
-        let mut desk = Self { editor, library, root, beside: Disk::new("."), paths: HashMap::new() };
+        let mut desk = Self { editor, library, root, folder: None, beside: Disk::new("."), paths: HashMap::new() };
         desk.list(Layer::Official, files);
         Ok(desk)
     }
@@ -44,17 +46,16 @@ impl Desk {
         });
     }
 
-    /// Lets the parts that are opened next use the files of a folder.
-    pub async fn turn_to(&mut self, folder: &Path) -> Result<(), Failure> {
-        self.beside = Disk::new(folder);
-        let files = self.beside.top().await?;
-        self.list(Layer::Beside, files);
-        Ok(())
-    }
-
-    /// Opens a part with all files it needs. `file` is its place in the library, if it counts as a part of that.
-    pub async fn open(&mut self, name: &str, file: Option<FileKey>) -> Result<(), Failure> {
-        let document = Document::read(&self.beside.read(name).await?);
+    /// Opens a part with all files it needs. It can use those in its folder, and one of the library can't be changed.
+    pub async fn open(&mut self, path: &Path) -> Result<(), Failure> {
+        let (folder, name) = split(path)?;
+        if self.folder.as_deref() != Some(folder) {
+            self.beside = Disk::new(folder);
+            let files = self.beside.top().await?;
+            self.list(Layer::Beside, files);
+            self.folder = Some(folder.to_owned());
+        }
+        let document = Document::read(&self.beside.read(&name).await?);
         loop {
             let wanted = self.editor.library().wanted_by(&document);
             if wanted.is_empty() {
@@ -67,12 +68,12 @@ impl Desk {
                 self.editor.update_library(|known| known.insert(file, content));
             }
         }
-        self.editor.open(name, file, document);
+        self.editor.open(name, self.place(path), document);
         Ok(())
     }
 
     /// The place of a file in the library, if it is there.
-    pub fn place(&self, path: &Path) -> Option<FileKey> {
+    fn place(&self, path: &Path) -> Option<FileKey> {
         let (root, path) = (self.root.canonicalize().ok()?, path.canonicalize().ok()?);
         Some(FileKey::new(Layer::Official, &path.strip_prefix(root).ok()?.to_string_lossy()))
     }

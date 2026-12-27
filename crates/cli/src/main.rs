@@ -1,10 +1,10 @@
 //! The part editor on the command line: the same commands as on the page, for files, scripts and agents.
-#![allow(clippy::print_stdout, reason = "this is how it answers")]
 
 mod desk;
 mod disk;
 
 use std::collections::BTreeSet;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -29,20 +29,19 @@ Options:
   --view YAW,PITCH   from where the part is seen, in degrees (30,25)
   --wireframe        only edges and borders of surfaces";
 
+/// Pixels that a picture can be wide and high; every graphics chip can draw these.
+const SIZES: std::ops::RangeInclusive<f64> = 1.0..=8192.0;
+
 type Failure = Box<dyn std::error::Error>;
 
 fn main() -> ExitCode {
-    let words: Vec<String> = std::env::args().skip(1).collect();
-    match pollster::block_on(answer(&words)) {
-        Ok(answer) => {
-            println!("{answer}");
-            ExitCode::SUCCESS
-        }
-        Err(error) => {
-            println!("{}", json!({ "error": error.to_string() }));
-            ExitCode::FAILURE
-        }
-    }
+    let words: Vec<String> = std::env::args_os().skip(1).map(|word| word.to_string_lossy().into_owned()).collect();
+    let (answer, code) = match pollster::block_on(answer(&words)) {
+        Ok(answer) => (answer, ExitCode::SUCCESS),
+        Err(error) => (json!({ "error": error.to_string() }), ExitCode::FAILURE),
+    };
+    // Whoever asked may have stopped listening.
+    writeln!(std::io::stdout(), "{answer}").map_or(ExitCode::FAILURE, |()| code)
 }
 
 /// What was asked for: words and options.
@@ -112,13 +111,11 @@ fn list() -> Value {
 /// An editor with the part and all files it needs.
 async fn open(request: &Request<'_>, path: &Path) -> Result<Editor, Failure> {
     let mut desk = Desk::new(request).await?;
-    let (folder, name) = split(path)?;
-    desk.turn_to(folder).await?;
-    desk.open(&name, None).await?;
+    desk.open(path).await?;
     Ok(desk.editor)
 }
 
-/// All parts at some places, by folder.
+/// All parts at some places, by folder. Folders that are only linked have to be named themselves.
 fn parts_at(paths: &[&str]) -> Result<BTreeSet<PathBuf>, Failure> {
     let mut found = BTreeSet::new();
     let mut open: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
@@ -128,8 +125,11 @@ fn parts_at(paths: &[&str]) -> Result<BTreeSet<PathBuf>, Failure> {
             continue;
         }
         for entry in std::fs::read_dir(path)? {
-            let path = entry?.path();
-            if path.is_dir() || path.extension().is_some_and(|end| end.eq_ignore_ascii_case("dat")) {
+            let entry = entry?;
+            let path = entry.path();
+            // Links to folders may lead in circles.
+            let is_part = || path.extension().is_some_and(|end| end.eq_ignore_ascii_case("dat")) && !path.is_dir();
+            if entry.file_type()?.is_dir() || is_part() {
                 open.push(path);
             }
         }
@@ -140,16 +140,10 @@ fn parts_at(paths: &[&str]) -> Result<BTreeSet<PathBuf>, Failure> {
 /// What is wrong with parts.
 async fn check(request: &Request<'_>, paths: &[&str]) -> Result<Value, Failure> {
     let mut desk = Desk::new(request).await?;
-    let mut last = None;
     let mut problems = Vec::new();
     let paths = parts_at(paths)?;
     for path in &paths {
-        let (folder, name) = split(path)?;
-        if last != Some(folder) {
-            desk.turn_to(folder).await?;
-            last = Some(folder);
-        }
-        desk.open(&name, desk.place(path)).await?;
+        desk.open(path).await?;
         let Some(part) = desk.editor.part() else { continue };
         problems.extend(desk.editor.issues().iter().map(|issue| {
             json!({ "file": path, "line": issue.line.and_then(|line| part.document().position(line)).map(|at| at + 1),
@@ -173,9 +167,9 @@ async fn fix(request: &Request<'_>, path: &Path, kinds: &[&str]) -> Result<Value
     let mut editor = open(request, path).await?;
     let mut issues = editor.issues().to_vec();
     issues.retain(|issue| kinds.contains(&issue.kind));
-    editor.fix(&issues)?;
+    let fixed = editor.fix(&issues)?;
     let changed = save(request, path, &editor).await?;
-    Ok(json!({ "changed": changed, "fixed": issues.len(), "left": editor.issues().len() }))
+    Ok(json!({ "changed": changed, "fixed": fixed, "left": editor.issues().len() }))
 }
 
 /// Writes the changed part back, or where `--out` says. Says whether it is changed.
@@ -192,6 +186,9 @@ async fn save(request: &Request<'_>, path: &Path, editor: &Editor) -> Result<boo
 async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str]) -> Result<Value, Failure> {
     let mut editor = open(request, path).await?;
     let done = editor.run(&mut Viewing::default(), command)?;
+    if !settings.is_empty() && editor.part().is_none_or(|part| part.trial().is_none()) {
+        return Err(format!("{command} has no settings").into());
+    }
     for setting in settings {
         let (name, value) = setting.split_once('=').ok_or(format!("{setting} is not NAME=VALUE"))?;
         editor.set(name, value)?;
@@ -208,6 +205,9 @@ async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str
 async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Value, Failure> {
     let editor = open(request, path).await?;
     let size: f64 = request.option("size").unwrap_or("1024").parse()?;
+    if !SIZES.contains(&size) {
+        return Err(format!("--size goes from {} to {}", SIZES.start(), SIZES.end()).into());
+    }
     let (yaw, pitch) = request.option("view").unwrap_or("30,25").split_once(',').ok_or("--view needs YAW,PITCH")?;
     let mut stage = Stage::default();
     if request.option("wireframe").is_some() {

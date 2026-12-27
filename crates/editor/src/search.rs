@@ -52,21 +52,12 @@ impl Query {
     /// The next match behind some text, or before it. The last match has no next one.
     pub fn next(&self, document: &Document, from: Span) -> Option<Span> {
         let lines = self.lines(document);
-        if self.find.is_empty() {
-            return None;
-        }
-        let matches = |line: usize| document.line_at(line).map_or_else(Vec::new, |found| self.matches(found.text()));
         if self.backward {
-            let last = (from.start.line + 1).min(lines.end);
-            return (lines.start..last).rev().find_map(|line| {
-                let is_before = |found: &Range<usize>| line < from.start.line || found.end <= from.start.column;
-                Some(Span::within(line, matches(line).into_iter().rfind(is_before)?))
-            });
+            let end = lines.end.min(from.start.line + 1);
+            return self.matches(document, lines.start..end).rev().find(|found| found.end <= from.start);
         }
-        (from.end.line.max(lines.start)..lines.end).find_map(|line| {
-            let is_behind = |found: &Range<usize>| line > from.end.line || found.start >= from.end.column;
-            Some(Span::within(line, matches(line).into_iter().find(is_behind)?))
-        })
+        let start = lines.start.max(from.end.line);
+        self.matches(document, start..lines.end).find(|found| found.start >= from.end)
     }
 
     /// Where to go on when there is no next match, so that the next search begins again.
@@ -81,28 +72,29 @@ impl Query {
 
     /// Whether some text is a match.
     pub fn is_match(&self, document: &Document, span: Span) -> bool {
-        let line = document.line_at(span.start.line).filter(|_| span.start.line == span.end.line);
+        let is_inside = span.start.line == span.end.line && self.lines(document).contains(&span.start.line);
+        let line = document.line_at(span.start.line).filter(|_| is_inside);
         let text = line.and_then(|line| line.text().get(span.start.column..span.end.column));
         text.is_some_and(|text| self.match_at(text) == Some(text.len()))
     }
 
-    /// Replaces every match, and says how many there are. What is put there isn't searched again.
-    pub fn replace_all(&self, document: &Document) -> (Edit, usize) {
-        let lines = self.lines(document);
-        let mut count = 0;
-        let changed = document.lines().skip(lines.start).take(lines.len()).filter_map(|line| {
-            let matches = self.matches(line.text());
-            let mut text = String::new();
-            let mut done = 0;
-            for found in &matches {
-                text.push_str(&line.text()[done..found.start]);
-                text.push_str(&self.replacement);
-                done = found.end;
+    /// How many matches there are.
+    pub fn count(&self, document: &Document) -> usize {
+        self.matches(document, self.lines(document)).count()
+    }
+
+    /// Replaces every match. What is put there isn't searched again.
+    pub fn replace_all(&self, document: &Document) -> Edit {
+        let changed = self.lines(document).filter_map(|at| {
+            let line = document.line_at(at)?;
+            let mut text = line.text().to_owned();
+            // From the end, so that the places of the others stay.
+            for found in self.matches(document, at..at + 1).rev() {
+                text.replace_range(found.start.column..found.end.column, &self.replacement);
             }
-            count += matches.len();
-            (!matches.is_empty()).then(|| Change::Replace(line.id(), text + &line.text()[done..]))
+            (text != line.text()).then(|| Change::Replace(line.id(), text))
         });
-        (changed.collect(), count)
+        changed.collect()
     }
 
     fn lines(&self, document: &Document) -> Range<usize> {
@@ -110,20 +102,21 @@ impl Query {
         self.within.as_ref().map_or(all.clone(), |own| own.start.min(all.end)..own.end.min(all.end))
     }
 
-    /// All matches in a line that don't overlap.
-    fn matches(&self, text: &str) -> Vec<Range<usize>> {
-        let mut found = Vec::new();
-        let mut at = 0;
-        while let Some(first) = text[at..].chars().next() {
-            match self.match_at(&text[at..]).filter(|length| *length > 0) {
-                Some(length) => {
-                    found.push(at..at + length);
-                    at += length;
+    /// All matches in some lines that don't overlap.
+    fn matches(&self, document: &Document, lines: Range<usize>) -> impl DoubleEndedIterator<Item = Span> {
+        lines.flat_map(|line| {
+            let text = document.line_at(line).map_or("", |line| line.text());
+            let mut found = Vec::new();
+            let mut at = 0;
+            while let Some(first) = text[at..].chars().next() {
+                let length = self.match_at(&text[at..]).unwrap_or_default();
+                if length > 0 {
+                    found.push(Span::within(line, at..at + length));
                 }
-                None => at += first.len_utf8(),
+                at += if length > 0 { length } else { first.len_utf8() };
             }
-        }
-        found
+            found
+        })
     }
 
     /// The length of a match at the beginning of a text.

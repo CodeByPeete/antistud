@@ -132,14 +132,17 @@ impl Editor {
                 colours
             }
             (Some(kind @ ("1" | "2" | "3" | "4" | "5")), _) if !word.is_empty() && (kind != "1" || count < 14) => {
-                let lines = self.part().into_iter().flat_map(|part| part.document().lines().take(position));
-                let constants = lines.filter_map(|line| match line.meaning() {
-                    Meaning::Constant(constant) => {
-                        Some(Suggestion { text: constant.name.clone(), about: constant.value.clone() })
+                let mut constants: Vec<Suggestion> = Vec::new();
+                for line in self.part().into_iter().flat_map(|part| part.document().lines().take(position)) {
+                    if let Meaning::Constant(constant) = line.meaning()
+                        && is_wanted(&constant.name)
+                    {
+                        // The last value counts.
+                        constants.retain(|known| known.text != constant.name);
+                        constants.push(Suggestion { text: constant.name.clone(), about: constant.value.clone() });
                     }
-                    _ => None,
-                });
-                constants.filter(|constant| is_wanted(&constant.text)).collect()
+                }
+                constants
             }
             (Some("1" | "2" | "3" | "4" | "5"), _) => Vec::new(),
             _ => {

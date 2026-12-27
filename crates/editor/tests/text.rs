@@ -83,6 +83,10 @@ fn lines_are_added_at_the_cursor() {
     assert_eq!(after("0 a\n  \n0 b", 1..2, &["insert-history"]), "0 a\n0 !HISTORY 2024-12-31 [ann1] \n0 b");
     assert_eq!(after("0 a", 0..1, &["insert-reference"]), "0 a\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 ");
     assert_eq!(after("0 a", 0..1, &["insert-mirrored"]), "0 a\n1 16 0 0 0 -1 0 0 0 1 0 0 0 1 ");
+    // Without a cursor it goes behind the last text, and the break at the end stays.
+    let mut without = editor("0 a\n");
+    without.run(&mut Viewing::default(), "insert-keywords").unwrap();
+    assert_eq!(text(&without), "0 a\n0 !KEYWORDS \n");
     let mut editor = editor("0 a\n0 b");
     editor.author.user.clear();
     assert_eq!(editor.history_line(), "0 !HISTORY 2024-12-31 {Ann} ");
@@ -134,6 +138,17 @@ fn a_point_changes_in_all_lines() {
     open.run(&mut viewing, "untie-point").unwrap();
     open.write(&[(0..1, vec!["2 24 0 0 0 9 9 9"])], Step::New).unwrap();
     assert!(crate::text(&open).ends_with("2 24 1 0 .5 5 5 5"));
+
+    // Lines in another order are other lines: the tie ends, also when going back to an order from before it.
+    let mut open = editor(&part);
+    open.put_cursor(0..1, EDGE.len()).unwrap();
+    open.run(&mut viewing, "tie-point").unwrap();
+    open.run(&mut viewing, "move-down").unwrap();
+    assert!(!open.part().unwrap().ties_point());
+    open.put_cursor(1..2, EDGE.len()).unwrap();
+    open.run(&mut viewing, "tie-point").unwrap();
+    open.run(&mut viewing, "undo").unwrap();
+    assert!(!open.part().unwrap().ties_point());
 
     // Selecting one point is enough, and selecting something else ends it.
     let mut open = editor(&part);
@@ -196,8 +211,9 @@ fn text_is_found_and_replaced() {
     query.within = Some(1..2);
     assert_eq!(query.next(&document, Span::default()), Some(Span::within(1, 2..5)));
 
-    // Only a match is replaced, and what was put there isn't found again.
+    // Only a match in these lines is replaced, and what was put there isn't found again.
     assert_eq!(editor.replace(&query, Span::within(1, 0..3)).unwrap(), None);
+    assert_eq!(editor.replace(&query, Span::within(0, 6..9)).unwrap(), None);
     let placed = editor.replace(&query, Span::within(1, 2..5)).unwrap().unwrap();
     assert_eq!(placed, Span::within(1, 2..8));
     assert_eq!(query.next(editor.part().unwrap().document(), placed), Some(Span::within(1, 11..14)));
@@ -206,6 +222,11 @@ fn text_is_found_and_replaced() {
     assert_eq!(text(&editor), "0 one twotwo\n0 twotwotwotwo ätwotwo\n0 three");
     editor.run(&mut Viewing::default(), "undo").unwrap();
     assert_eq!(text(&editor), "0 one Two\n0 twotwo äTWO\n0 three", "all at once are one step");
+    // What says the same afterwards is no step.
+    let same = Query { find: "one".into(), replacement: "one".into(), ..Query::default() };
+    assert_eq!(editor.replace_all(&same), Ok(1));
+    editor.run(&mut Viewing::default(), "redo").unwrap();
+    assert!(text(&editor).ends_with("twotwotwotwo ätwotwo\n0 three"));
     // A match that only appears by removing another one stays.
     let mut other = crate::editor("0 aabb");
     let query = Query { find: "ab".into(), ..Query::default() };
@@ -277,6 +298,8 @@ fn every_line_can_be_composed() {
     }
     assert_eq!(suggestions(&editor, "4 bri"), (2, vec!["4".into()]));
     assert_eq!(suggestions(&editor, "2 24 wi"), (5, vec!["width".into()]));
+    let twice = self::editor("0 !LPE CONST w = 5\n0 !LPE CONST w = 7\n").complete(2, "2 24 w", 6).suggestions;
+    assert_eq!(twice.iter().map(|constant| &*constant.about).collect::<Vec<_>>(), ["7"]);
     let reference = "1 16 0 0 0 1 0 0 0 1 0 0 0 1 bo";
     assert_eq!(
         suggestions(&editor, reference),
@@ -298,6 +321,9 @@ fn issues_are_told_shown_and_fixed() {
     assert!(editor.describe(&issues).starts_with(" - There is no "));
     editor.inspect(&copies).unwrap();
     assert_eq!(editor.part().unwrap().selection().lines.len(), 2);
+    let missing: Vec<_> = issues.iter().filter(|issue| issue.kind == IssueKind::EdgeColour).cloned().collect();
+    assert_eq!((editor.fix(&missing), editor.fix(&missing)), (Ok(1), Ok(1)));
+    editor.run(&mut Viewing::default(), "undo").unwrap();
     // The missing file would be thrown away, so it stays while something else can be fixed.
     editor.run(&mut Viewing::default(), "fix-lines").unwrap();
     assert_eq!(text(&editor), [EDGE, "2 4 0 0 0 5 5 5", BOX].join("\n"));
@@ -330,6 +356,19 @@ fn text_lines_are_selected_in_the_part_and_can_be_moved() {
     editor.drag(&Placement { matrix: turn, offset: Vector::ZERO }).unwrap();
     editor.release();
     assert_eq!(text(&editor), ["0 a", "2 24 0 10 0 0 11 0", FACE, "0 !LPE VERTEX 5 5 5", BOX].join("\n"));
+}
+
+/// proves: GEA-177 GEA-179
+#[test]
+fn commands_follow_lines_that_a_tool_moved() {
+    let mut editor = editor(&[FACE, "3 4 5 5 5 6 6 6 9 9 1", EDGE].join("\n"));
+    editor.put_cursor(2..3, 0).unwrap();
+    editor.run(&mut Viewing::default(), "sort").unwrap();
+    let job = editor.job().unwrap();
+    editor.answer(job.run(&|_| {})).unwrap();
+    editor.apply_tool().unwrap();
+    editor.run(&mut Viewing::default(), "toggle-comment").unwrap();
+    assert_eq!(text(&editor), [&format!("0 // {EDGE}"), FACE, "3 4 5 5 5 6 6 6 9 9 1"].join("\n"));
 }
 
 /// proves: INT-151 TXT-079 TXT-083 INT-329 TXT-101

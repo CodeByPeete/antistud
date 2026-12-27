@@ -323,6 +323,11 @@ impl Document {
         self.line_at(self.position(id)?)
     }
 
+    /// Whether there is nothing at a position.
+    pub fn is_blank(&self, position: usize) -> bool {
+        self.line_at(position).is_none_or(|line| *line.meaning() == Meaning::Blank)
+    }
+
     /// The nearest line in front of a position that isn't empty, and its position.
     pub fn text_before(&self, position: usize) -> Option<(usize, &Arc<Line>)> {
         self.first_text((0..position).rev())
@@ -342,8 +347,8 @@ impl Document {
     }
 
     fn first_text(&self, mut positions: impl Iterator<Item = usize>) -> Option<(usize, &Arc<Line>)> {
-        let line = |at| self.line_at(at).filter(|line| *line.meaning() != Meaning::Blank);
-        positions.find_map(|at| Some((at, line(at)?)))
+        let position = positions.find(|at| !self.is_blank(*at))?;
+        Some((position, self.line_at(position)?))
     }
 
     /// Makes the next Document.

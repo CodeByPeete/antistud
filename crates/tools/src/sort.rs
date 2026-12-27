@@ -1,7 +1,8 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
+use std::ops::Range;
 
-use ldraw::{Change, Colour, Document, Drawn, Edit, LineId, Meaning, TextureLine};
+use ldraw::{Change, Colour, Document, Drawn, Edit, LineId};
 
 use crate::Selection;
 use crate::settings::{Kind, choice, settings};
@@ -21,7 +22,7 @@ choice! {
 
 choice! {
     /// Which lines are sorted.
-    pub enum Range {
+    pub enum Lines {
         /// All.
         Everything = "everything", "Whole part";
         /// Those from the first to the last that is selected.
@@ -37,7 +38,7 @@ settings! {
         /// Whether the largest comes first.
         descending: bool = false, "Largest first", Kind::Switch, "";
         /// Which lines.
-        range: Range = Range::Everything, "Lines", Range::KIND, "";
+        range: Lines = Lines::Everything, "Lines", Lines::KIND, "";
         /// Whether remarks and commands move too.
         mixed: bool = false, "Move remarks and commands too", Kind::Switch,
             "Otherwise they stay where they are, and only the lines between them are sorted.";
@@ -46,7 +47,7 @@ settings! {
 
 /// Lines that stay together: a command for the next line and that line.
 struct Block {
-    positions: Vec<usize>,
+    positions: Range<usize>,
     kind: char,
     /// Nothing comes first, then colours of the palette, then mixed ones.
     colour: Option<(bool, u32)>,
@@ -59,37 +60,27 @@ impl Block {
     }
 }
 
-fn blocks(document: &Document, range: std::ops::RangeInclusive<usize>) -> Vec<Block> {
+fn blocks(document: &Document, range: Range<usize>) -> Vec<Block> {
     let mut blocks: Vec<Block> = Vec::new();
-    let mut waiting: Vec<usize> = Vec::new();
-    for position in range {
-        let Some(line) = document.line_at(position) else { continue };
-        let alone = |position: usize| Block { positions: vec![position], kind: '0', colour: None };
-        match line.meaning() {
-            Meaning::InvertNext => waiting.push(position),
-            Meaning::Texture(command) if matches!(**command, TextureLine::Next(_)) => waiting.push(position),
-            Meaning::Blank if !waiting.is_empty() => waiting.push(position),
-            meaning => {
-                let kind = line.text().trim_start().chars().next().unwrap_or('0');
-                let colour = match Drawn::of(meaning) {
-                    Some(Drawn::Shape(shape)) if kind != '0' => Some(shape.colour),
-                    Some(Drawn::Reference(reference)) if kind != '0' => Some(reference.colour),
-                    _ => None,
-                };
-                let colour = colour.map(|colour| match colour {
-                    Colour::Code(code) => (false, code),
-                    Colour::Direct([red, green, blue]) => (true, u32::from_be_bytes([0, red, green, blue])),
-                });
-                // Only something that is drawn is worth waiting for.
-                if colour.is_none() {
-                    blocks.extend(waiting.drain(..).map(alone));
-                }
-                let positions = waiting.drain(..).chain([position]).collect();
-                blocks.push(Block { positions, kind, colour });
-            }
-        }
+    let mut end = range.end;
+    while end > range.start
+        && let Some(line) = document.line_at(end - 1)
+    {
+        let kind = line.text().trim_start().chars().next().unwrap_or('0');
+        let colour = match Drawn::of(line.meaning()) {
+            Some(Drawn::Shape(shape)) if kind != '0' => Some(shape.colour),
+            Some(Drawn::Reference(reference)) if kind != '0' => Some(reference.colour),
+            _ => None,
+        };
+        let colour = colour.map(|colour| match colour {
+            Colour::Code(code) => (false, code),
+            Colour::Direct([red, green, blue]) => (true, u32::from_be_bytes([0, red, green, blue])),
+        });
+        let start = if colour.is_some() { document.start_of(end - 1) } else { end - 1 };
+        blocks.push(Block { positions: start..end, kind, colour });
+        end = start;
     }
-    blocks.extend(waiting.into_iter().map(|position| Block { positions: vec![position], kind: '0', colour: None }));
+    blocks.reverse();
     blocks
 }
 
@@ -101,17 +92,15 @@ impl Operation for Sort {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let document = input.document;
         let range = match self.range {
-            Range::Everything => 0..=document.len().saturating_sub(1),
-            Range::Selection => {
-                let positions = input.selection.lines.iter().filter_map(|id| document.position(*id));
-                let (first, last) = positions.fold((usize::MAX, 0), |(first, last), at| (first.min(at), last.max(at)));
-                if first > last {
-                    return Err(Refusal::NeedsSelection("lines".into()));
-                }
-                first..=last
+            Lines::Everything => 0..document.len(),
+            Lines::Selection => {
+                let positions = || input.selection.lines.iter().filter_map(|id| document.position(*id));
+                let ends = positions().min().zip(positions().max());
+                let (first, last) = ends.ok_or_else(|| Refusal::NeedsSelection("lines".into()))?;
+                document.start_of(first)..last + 1
             }
         };
-        let start = *range.start();
+        let start = range.start;
         let mut blocks = blocks(document, range);
         for run in blocks.chunk_by_mut(|a, b| self.mixed || !a.is_fixed() && !b.is_fixed()) {
             let key = |block: &Block| match self.by {

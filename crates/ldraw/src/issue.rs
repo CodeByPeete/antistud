@@ -109,7 +109,7 @@ table! {
 }
 
 /// What else there is to say about an [`Issue`].
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Detail {
     /// Nothing.
     #[default]
@@ -127,7 +127,7 @@ pub enum Detail {
 }
 
 /// Something that is wrong with a part, or could be better.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Issue {
     /// What it is.
     pub kind: IssueKind,

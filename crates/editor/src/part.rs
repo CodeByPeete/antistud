@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 
 use ldraw::{Checks, Document, FileKey, Layer, LineId};
 use serde::{Deserialize, Serialize};
-use tools::{Grip, Output, Selection, Setup, Tool};
+use tools::{Grip, Output, Select, Selection, Setup, Tool};
 
 use crate::history::{History, Moment, Step};
 
@@ -155,12 +155,26 @@ impl Part {
         self.saved = document;
     }
 
+    /// Makes a change that says itself what is selected after it.
+    pub(crate) fn change_to(&mut self, document: Document, added: &[LineId], select: Select, step: Step) {
+        let selection = match select {
+            Select::Same => self.selection().clone(),
+            Select::Added => Selection { lines: added.iter().copied().collect(), ..Selection::default() },
+            Select::These(selection) => {
+                self.marked = selection.lines.iter().copied().collect();
+                selection
+            }
+        };
+        self.change(Moment { document, selection }, step);
+    }
+
     /// The one way in which a part changes.
     pub(crate) fn change(&mut self, mut next: Moment, step: Step) {
         let Moment { document, selection } = &mut next;
         selection.lines.retain(|id| document.position(*id).is_some());
         selection.inside.retain(|(id, _)| document.position(*id).is_some());
         self.history.change(next, step);
+        self.check_tie();
         self.version += 1;
     }
 
@@ -168,6 +182,7 @@ impl Part {
     pub(crate) fn travel(&mut self, go: impl FnOnce(&mut History) -> bool) -> bool {
         self.drag = None;
         let went = go(&mut self.history);
+        self.check_tie();
         self.version += u64::from(went);
         went
     }

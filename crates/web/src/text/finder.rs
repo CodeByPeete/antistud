@@ -22,7 +22,7 @@ pub fn Finder() -> Element {
     });
     let count = use_memo(move || {
         let editor = app.editor.read();
-        editor.part().map_or(0, |part| query.read().replace_all(part.document()).1)
+        editor.part().map_or(0, |part| query.read().count(part.document()))
     });
     let selection = {
         let writer = writer.clone();
