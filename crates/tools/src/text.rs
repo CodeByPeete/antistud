@@ -66,10 +66,10 @@ settings! {
 
 impl MakeText {
     /// The triangles of some letters and what is behind them, with the letters so many times larger. Their corners
-    /// are in the smallest steps between coordinates.
+    /// count in the smallest steps between coordinates.
     fn triangles(&self, letters: &[Letter], scale: f64) -> Vec<(Colour, [Flat; 3])> {
         let [least, most] = bounds(letters.iter().flat_map(|letter| &letter.outlines).flatten());
-        // Corners are whole numbers of the smallest step from here on, so that no triangle turns over by rounding.
+        // Corners count in the smallest steps between coordinates from here on, where all of them are whole numbers.
         let placed = |corner: Flat| corner.map(|value| (value * scale * STEPS).round());
         let letters = letters.iter().map(|letter| -> Vec<Vec<Flat>> {
             let outlines = letter.outlines.iter().filter(|outline| area(outline).abs() >= LEAST_AREA);
@@ -132,9 +132,9 @@ impl Operation for MakeText {
         }
         let groups = letters.chunks(if self.background == Background::One { letters.len() } else { 1 });
         let scale = self.height.to_f64() / highest;
-        // The front is where the text can be read.
         let shape = |(colour, corners): (Colour, [Flat; 3])| {
-            let point = |[x, y]: Flat| Vector([x, y, 0.0].map(f64::round)).to() * Decimal::new(1, PLACES);
+            let point = |[x, y]: Flat| Vector([x, y, 0.0]).to() * Decimal::new(1, PLACES);
+            // The front is where the text can be read.
             Shape::triangle(colour, corners.map(point)).flipped()
         };
         let shapes: Vec<Shape> = groups.flat_map(|group| self.triangles(group, scale)).map(shape).collect();

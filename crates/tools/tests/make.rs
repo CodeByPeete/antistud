@@ -693,6 +693,23 @@ fn a_text_needs_letters_and_a_font_that_is_there() {
     assert_eq!(wrong(&[("text", &"A".repeat(1001))]), "text");
 }
 
+/// Two accents cross each other, and the corners where they do are rounded.
+#[test]
+fn triangles_of_crossing_outlines_have_an_area() {
+    let accents = ["\u{300}", "\u{301}", "\u{302}", "\u{303}", "\u{308}", "\u{327}", "\u{328}", "\u{338}", "\u{335}"];
+    let pairs = accents.iter().flat_map(|first| accents.iter().map(move |second| format!("{first}{second}")));
+    for text in pairs.flat_map(|accents| ["A", "O", "Q"].map(|letter| format!("{letter}{accents}"))) {
+        for height in ["1", "2", "10", "50"] {
+            let (part, _) = added("text", &[("text", &text), ("height", height)], &[]).unwrap();
+            for line in part.lines() {
+                let Meaning::Shape(shape) = line.meaning() else { continue };
+                let [a, b, c] = [0, 1, 2].map(|at| shape.points()[at]);
+                assert!((b - a).cross(c - a)[2].is_negative(), "{text:?} {height}: {}", line.text());
+            }
+        }
+    }
+}
+
 /// The finest curves of a long text would be tens of millions of corners. Nobody waits for them to be refused.
 #[test]
 #[ignore = "needs a release build"]
