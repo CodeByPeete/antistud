@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 use mesh::{Placement, Vector};
 
-use crate::scene::{Face, FaceMode, Ink, Instance, Layer, Look, Model, Scene, Side, StrokeRule, Tag};
+use crate::scene::{Face, FaceMode, Ink, Instance, Layer, Look, Model, Occasion, Scene, Side, StrokeRule, Tag};
 use crate::{Frame, View};
 use rays::{Ray, Rays};
 use tree::{Extent, Tree};
@@ -38,6 +38,13 @@ pub struct Hit {
     pub depth: f64,
     /// How many pixels beside it the point is.
     pub distance: f64,
+}
+
+impl Hit {
+    /// Whether it was found at the same point of the part.
+    pub fn is_at(&self, point: Vector) -> bool {
+        (self.at - point).length() < SAME
+    }
 }
 
 /// Which surfaces hide what is behind them.
@@ -112,7 +119,7 @@ impl Model {
             HitKind::Stroke(layer) => &self.layer(layer)[at].ends,
             HitKind::Control => match &self.layer(Layer::Conditional)[at / 2].controls {
                 Some(controls) => &controls[at % 2..=at % 2],
-                None => &[],
+                None => &self.layer(Layer::Conditional)[at / 2].ends[at % 2..=at % 2],
             },
         }
     }
@@ -155,6 +162,13 @@ fn column([a, b]: [[f64; 2]; 2], margin: f64) -> Extent {
 }
 
 impl Scene {
+    /// What can be found in a view, with its place in the scene. Pictures behind everything are never in the way.
+    fn shown(&self, view: &View) -> impl Iterator<Item = (usize, &Instance)> {
+        let is_found =
+            |instance: &Instance| view.shows(instance) && !matches!(instance.occasion, Occasion::Backdrop(_));
+        self.instances.iter().enumerate().filter(move |(_, instance)| is_found(instance))
+    }
+
     /// The nearest surface at a point of the picture.
     pub fn face_at(&self, view: &View, x: f64, y: f64, covering: Covering) -> Option<Hit> {
         let rays = self.cast(view, &[Vector([x, y, f64::INFINITY])], covering, false);
@@ -173,7 +187,7 @@ impl Scene {
         covering: Covering,
     ) -> Vec<Hit> {
         let mut hits = Vec::new();
-        for instance in self.instances.iter().filter(|instance| view.shows(instance)) {
+        for instance in self.shown(view).map(|(_, instance)| instance) {
             let to_screen = to_screen(&view.frame, instance);
             for kind in kinds {
                 for at in instance.model.tree(*kind).near(&to_screen, &column([[x, y]; 2], reach)) {
@@ -190,7 +204,7 @@ impl Scene {
             }
         }
         // A steep surface hides a stroke on it only if it is in front of the stroke itself, not of the pointer.
-        let covered = self.covers(view, hits.iter().map(|hit| hit.at), covering);
+        let covered = self.hides(view, hits.iter().map(|hit| view.frame.project(hit.at)).collect(), covering);
         let mut covered = covered.into_iter();
         hits.retain(|_| covered.next() == Some(false));
         hits.sort_by(|a, b| a.distance.total_cmp(&b.distance).then(a.depth.total_cmp(&b.depth)));
@@ -204,7 +218,7 @@ impl Scene {
         // The places of all ends, one thing after the other.
         let mut ends: Vec<usize> = Vec::new();
         let mut found = Vec::new();
-        for instance in self.instances.iter().filter(|instance| view.shows(instance)) {
+        for instance in self.shown(view).map(|(_, instance)| instance) {
             let to_screen = to_screen(&view.frame, instance);
             for kind in kinds {
                 let near = instance.model.tree(*kind).near(&to_screen, &rectangle);
@@ -247,7 +261,7 @@ impl Scene {
         let around = Vector([SAME; 3]);
         let around = Extent { low: point - around, high: point + around };
         let mut hits = Vec::new();
-        for instance in self.instances.iter().filter(|instance| view.shows(instance)) {
+        for instance in self.shown(view).map(|(_, instance)| instance) {
             let placement: Placement = instance.placement.to();
             for kind in kinds {
                 let is_there = |end: &Vector<f32>| (placement * end.real() - point).length() < SAME;
@@ -257,11 +271,6 @@ impl Scene {
             }
         }
         hits
-    }
-
-    /// Which of these points of the part are hidden behind a surface.
-    pub fn covers(&self, view: &View, points: impl Iterator<Item = Vector>, covering: Covering) -> Vec<bool> {
-        self.hides(view, points.map(|point| view.frame.project(point)).collect(), covering)
     }
 
     /// Which of these places, given as [`Frame::project`] does, are hidden behind a surface.
@@ -280,7 +289,7 @@ impl Scene {
     fn cast(&self, view: &View, places: &[Vector], covering: Covering, is_any_enough: bool) -> Vec<Ray> {
         let Some(mut rays) = Rays::new(places) else { return Vec::new() };
         let extent = rays.extent();
-        for (number, instance) in self.instances.iter().enumerate().filter(|(_, instance)| view.shows(instance)) {
+        for (number, instance) in self.shown(view) {
             let to_screen = to_screen(&view.frame, instance);
             for at in instance.model.tree(HitKind::Face).near(&to_screen, &extent) {
                 let face = &instance.model.faces[at];
@@ -303,12 +312,13 @@ impl Scene {
         rays.all()
     }
 
-    /// All corners of surfaces and ends of strokes, to find the size of what is seen.
+    /// All corners of surfaces, ends of edges and distances, legs of angles and points, to find the size of what is seen.
     pub fn points(&self) -> impl Iterator<Item = Vector<f64>> {
+        const LAYERS: [Layer; 5] = [Layer::Edge, Layer::Conditional, Layer::Distance, Layer::Angle, Layer::Point];
         self.instances.iter().flat_map(|instance| {
             let faces = instance.model.faces.iter().flat_map(|face| face.corners);
-            let edges = [Layer::Edge, Layer::Conditional].map(|layer| instance.model.layer(layer)).into_iter();
-            let ends = edges.flatten().flat_map(|stroke| stroke.ends);
+            let ends =
+                LAYERS.map(|layer| instance.model.layer(layer)).into_iter().flatten().flat_map(|stroke| stroke.ends);
             faces.chain(ends).map(|point| (instance.placement * point).real())
         })
     }

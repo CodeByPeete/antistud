@@ -1,9 +1,10 @@
 mod selecting;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use decimal::Decimal;
-use ldraw::{Document, LineId, Placed, Point, ShapeKind};
+use ldraw::{Document, Line, LineId, Meaning, Placed, Point, ShapeKind};
 use mesh::VertexKey;
 use serde::{Deserialize, Serialize};
 
@@ -51,13 +52,17 @@ impl Selection {
 
     /// The one line that is selected, if nothing else is.
     pub fn single(&self) -> Option<LineId> {
-        let is_single = self.lines.len() == 1 && self.inside.is_empty() && self.points.is_empty();
-        self.lines.first().copied().filter(|_| is_single)
+        self.lines.first().copied().filter(|_| self.len() == 1)
     }
 
     /// Whether a single point is all that is selected.
     pub fn is_one_point(&self) -> bool {
-        self.points.len() == 1 && self.lines.is_empty() && self.inside.is_empty()
+        self.points.len() == 1 && self.len() == 1
+    }
+
+    /// The lines that are selected or have a selected shape. Some come more than once.
+    pub fn touched(&self) -> impl Iterator<Item = LineId> {
+        self.lines.iter().chain(self.inside.iter().map(|(line, _)| line)).copied()
     }
 
     /// Whether a shape is selected, by itself or with all of its file.
@@ -95,10 +100,18 @@ impl Selection {
         }
     }
 
-    /// Leaves out lines that a part doesn't have.
-    pub fn keep_to(&mut self, document: &Document) {
+    /// Leaves out lines that a part doesn't have any more, and single shapes of files that it doesn't use there any
+    /// more.
+    pub fn keep_to(&mut self, document: &Document, before: &Document) {
+        let is_same_file = |now: &Arc<Line>, then: &Arc<Line>| match (now.meaning(), then.meaning()) {
+            _ if Arc::ptr_eq(now, then) => true,
+            (Meaning::Reference(now), Meaning::Reference(then)) => now.name.eq_ignore_ascii_case(&then.name),
+            _ => false,
+        };
         self.lines.retain(|line| document.position(*line).is_some());
-        self.inside.retain(|(line, _)| document.position(*line).is_some());
+        self.inside.retain(|(line, _)| {
+            document.line(*line).zip(before.line(*line)).is_some_and(|(now, then)| is_same_file(now, then))
+        });
     }
 
     /// Leaves out single shapes of files that are selected as a whole.

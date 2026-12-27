@@ -33,7 +33,8 @@ pub enum Step {
 
 /// How many steps can be undone. Moments share all lines that are equal, so each one is small.
 const DEEPEST: usize = 5_000;
-/// How much may be selected or hidden in all past moments together, as every one keeps that for itself.
+/// How much may be selected or hidden in all past moments together, as every one keeps that for itself. The last step
+/// can be undone in any case.
 const LARGEST: usize = 4_000_000;
 
 /// All moments of a part since it was opened.
@@ -69,7 +70,7 @@ impl History {
         if step == Step::New {
             self.size += before.size();
             self.past.push_back(before);
-            while self.past.len() > DEEPEST || self.size > LARGEST {
+            while self.past.len() > DEEPEST || self.size > LARGEST && self.past.len() > 1 {
                 self.size -= self.past.pop_front().map_or(self.size, |first| first.size());
             }
         }
@@ -113,5 +114,22 @@ impl History {
     /// Whether [`History::redo`] would do something.
     pub fn can_redo(&self) -> bool {
         !self.future.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ldraw::LineId;
+
+    use super::*;
+
+    #[test]
+    fn the_last_step_can_always_be_undone() {
+        let many = (0..=LARGEST as u32).map(|at| (LineId::from_number(0), at)).collect();
+        let selection = Selection { inside: many, ..Selection::default() };
+        let mut history = History::new(Document::default());
+        history.change(Moment { selection, ..Moment::default() }, Step::New);
+        history.change(Moment::default(), Step::New);
+        assert_eq!([history.undo(), history.undo()], [true, false]);
     }
 }
