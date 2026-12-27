@@ -7,6 +7,7 @@ mod folder;
 mod library;
 mod overlays;
 mod panels;
+mod popover;
 mod settings;
 mod shell;
 mod text;

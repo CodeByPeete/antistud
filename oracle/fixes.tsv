@@ -4,3 +4,10 @@ head-near-touching.select-grown	only theirs: point -3.9691902 8.845125 -12.21004
 head-near-touching.select-grown	only theirs: point -2.3672986 9.521625 -12.52911638	of three points in a row the middle one is close to both others, but only counts as one with the first
 head-near-touching.select-grown	only theirs: point -2.3672986 10.478375 -12.52911638	of three points in a row the middle one is close to both others, but only counts as one with the first
 head-near-touching.select-grown	only theirs: point 3.0308098 8.845125 -12.39695534	of three points in a row the middle one is close to both others, but only counts as one with the first
+cw.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+fulltest.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+3001.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+surface.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+cw.local.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+cw.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+fulltest.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces

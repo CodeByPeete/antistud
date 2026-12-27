@@ -5,11 +5,12 @@
 
 #![allow(clippy::panic, reason = "only tests use it, and they may stop")]
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use decimal::Decimal;
-use ldraw::{Document, FileKey, Layer, Library, Palette, flatten};
+use ldraw::{Document, FileKey, Layer, Library, Palette, Point, flatten};
 
 /// One thing the original did.
 #[derive(Clone, Debug)]
@@ -20,8 +21,16 @@ pub struct Job {
     pub input: PathBuf,
     /// The tool.
     pub tool: String,
-    /// The settings that differ from the usual ones, by name.
-    pub settings: Vec<(String, String)>,
+    /// The settings that differ from the usual ones, by name. `view` and `handle` are among them.
+    pub settings: BTreeMap<String, String>,
+    /// The numbers of the selected lines, from 1. Without them everything is selected.
+    pub lines: Option<BTreeSet<usize>>,
+    /// Single selected shapes of files: the number of the line, and the place of the shape behind it, from 0.
+    pub inside: BTreeSet<(usize, u32)>,
+    /// The points that are selected as well.
+    pub points: Vec<Point>,
+    /// Whether the result is what is selected afterwards, and not the text.
+    pub shows_selection: bool,
 }
 
 impl Job {
@@ -39,18 +48,21 @@ impl Job {
 
 impl Job {
     /// How our result differs from the original's, apart from what `fixes.tsv` lists. Lines may be in any order.
-    /// Numbers may differ by `tolerance`, and it makes no difference from which end an edge is written.
+    /// Numbers may differ by `tolerance`, and it makes no difference from which end an edge or from which corner a
+    /// surface is written. The fix `fronts` allows surfaces to face the other way.
     pub fn differences(&self, ours: &str, tolerance: f64) -> Vec<String> {
-        self.unexpected(differences(ours, &self.result(), tolerance))
+        self.unexpected(differences(ours, &self.result(), tolerance, self.fixes().any(|fix| fix == "fronts")))
     }
 
     /// Leaves out the differences that `fixes.tsv` lists.
     pub fn unexpected(&self, mut found: Vec<String>) -> Vec<String> {
-        let fixes = include_str!("../fixes.tsv").lines().filter_map(|line| line.split_once('\t'));
-        let own = fixes.filter(|(name, _)| *name == self.name);
-        let fixes: Vec<&str> = own.map(|(_, fix)| fix.split('\t').next().unwrap_or(fix)).collect();
-        found.retain(|difference| !fixes.contains(&difference.as_str()));
+        found.retain(|difference| self.fixes().all(|fix| fix != difference));
         found
+    }
+
+    fn fixes(&self) -> impl Iterator<Item = &'static str> {
+        let fixes = include_str!("../fixes.tsv").lines().map(|line| line.split('\t'));
+        fixes.filter_map(|mut words| if words.next()? == self.name { words.next() } else { None })
     }
 }
 
@@ -60,6 +72,20 @@ fn reference() -> PathBuf {
 
 fn read(path: &Path) -> Document {
     Document::read(&fs::read(path).unwrap_or_else(|error| panic!("run oracle/setup: {}: {error}", path.display())))
+}
+
+/// The numbers of lines that `7` or `3-9` stand for; none for anything else.
+fn numbers(range: &str) -> std::ops::RangeInclusive<usize> {
+    let (first, last) = range.split_once('-').unwrap_or((range, range));
+    let number = |text: &str| text.parse().ok();
+    number(first).unwrap_or(1)..=number(last).unwrap_or(0)
+}
+
+/// The lines and the single shapes of files that something like `3,7-9,12#4` means.
+pub fn marked(what: &str) -> (BTreeSet<usize>, BTreeSet<(usize, u32)>) {
+    let inside = what.split(',').filter_map(|word| word.split_once('#'));
+    let inside = inside.filter_map(|(line, place)| Some((line.parse().ok()?, place.parse().ok()?)));
+    (what.split(',').flat_map(numbers).collect(), inside.collect())
 }
 
 /// The jobs of a tool.
@@ -72,8 +98,18 @@ pub fn jobs(tool: &str) -> Vec<Job> {
             None => reference().join("original/test").join(file),
         };
         let tool = words.next()?.to_owned();
-        let settings = words.filter_map(|word| word.split_once('=')).map(|(a, b)| (a.into(), b.into())).collect();
-        Some(Job { name, input, tool, settings })
+        let settings = words.filter_map(|word| word.split_once('=')).map(|(a, b)| (a.into(), b.into()));
+        let mut settings: BTreeMap<String, String> = settings.collect();
+        let selected = settings.remove("select").filter(|what| what != "all");
+        let (lines, inside) = selected.map(|what| marked(&what)).unzip();
+        let points = settings.remove("points").unwrap_or_default();
+        let points = points.split(';').filter_map(|point| {
+            let mut numbers = point.split_whitespace().filter_map(|number| number.parse().ok());
+            Some(Point::new(numbers.next()?, numbers.next()?, numbers.next()?))
+        });
+        let points = points.collect();
+        let shows_selection = settings.remove("result").is_some();
+        Some(Job { name, input, tool, settings, lines, inside: inside.unwrap_or_default(), points, shows_selection })
     };
     let all = include_str!("../jobs.tsv").lines().filter(|line| !line.starts_with('#')).filter_map(line);
     all.filter(|job| job.tool == tool).collect()
@@ -132,9 +168,12 @@ pub fn palette() -> Palette {
 }
 
 /// Lines that only one of the two texts has. Empty lines don't count.
-fn differences(ours: &str, theirs: &str, tolerance: f64) -> Vec<String> {
-    let mut ours: Vec<Words> = ours.lines().filter(|line| !line.trim().is_empty()).map(Words::new).collect();
-    let mut theirs: Vec<Words> = theirs.lines().filter(|line| !line.trim().is_empty()).map(Words::new).collect();
+fn differences(ours: &str, theirs: &str, tolerance: f64, either_side: bool) -> Vec<String> {
+    let words = |text| -> Vec<Words> {
+        let lines = str::lines(text).filter(|line| !line.trim().is_empty());
+        lines.map(|line| Words::new(line, either_side)).collect()
+    };
+    let (mut ours, mut theirs) = (words(ours), words(theirs));
     ours.sort_by(Words::order);
     theirs.sort_by(Words::order);
     let mut only_ours = Vec::new();
@@ -163,8 +202,9 @@ struct Words<'a> {
 }
 
 impl<'a> Words<'a> {
-    /// Splits a line into what must be the same and its coordinates.
-    fn new(text: &'a str) -> Self {
+    /// Splits a line into what must be the same and its coordinates. With `either_side` surfaces don't say which side
+    /// is their front.
+    fn new(text: &'a str, either_side: bool) -> Self {
         // The original writes these again in its own way.
         let normal = if text == "0 BFC CERTIFY INVERTNEXT" { "0 BFC INVERTNEXT" } else { text };
         let words: Vec<&str> = normal.split_whitespace().collect();
@@ -184,6 +224,22 @@ impl<'a> Words<'a> {
             points.chunks_mut(2).filter(|pair| pair.len() == 2).for_each(|pair| {
                 pair.sort_by(|a, b| order(a, b).unwrap_or(std::cmp::Ordering::Equal));
             });
+        }
+        if let Some(&"3" | &"4") = words.first() {
+            let (points, _) = numbers.as_chunks_mut::<3>();
+            // Close numbers count as equal, or a tiny difference would make another corner the lowest one.
+            let order = |a: &[f64; 3], b: &[f64; 3]| {
+                let unequal = a.iter().zip(b).find(|(a, b)| (*a - *b).abs() > 1e-6);
+                unequal.map_or(std::cmp::Ordering::Equal, |(a, b)| a.total_cmp(b))
+            };
+            let lowest = (0..points.len()).min_by(|a, b| order(&points[*a], &points[*b])).unwrap_or(0);
+            points.rotate_left(lowest);
+            if let [_, next, .., last] = points
+                && either_side
+                && order(last, next).is_lt()
+            {
+                points[1..].reverse();
+            }
         }
         Self { text, head, numbers, taken: false }
     }

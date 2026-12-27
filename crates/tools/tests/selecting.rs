@@ -147,29 +147,22 @@ fn case(job: &Job, document: Document, library: &ldraw::Library) -> Case {
         growth: Growth::default(),
         reach: Reach::Alike,
     };
-    let line = |document: &Document, number: &str| document.line_at(number.parse::<usize>().unwrap() - 1).unwrap().id();
-    let marked = |document: &Document, text: &str| {
-        let mut selection = Selection::default();
-        for word in text.split(',') {
-            let (number, place) = word.split_once('#').unzip();
-            let line = line(document, number.unwrap_or(word));
-            let _ = match place {
-                Some(place) => selection.inside.insert((line, place.parse().unwrap())),
-                None => selection.lines.insert(line),
-            };
-        }
-        selection
+    let line = |number: usize| case.document.line_at(number - 1).unwrap().id();
+    let marked = |(lines, inside): (BTreeSet<usize>, BTreeSet<(usize, u32)>)| Selection {
+        lines: lines.into_iter().map(line).collect(),
+        inside: inside.into_iter().map(|(number, place)| (line(number), place)).collect(),
+        ..Selection::default()
     };
+    case.selection = marked((job.lines.clone().unwrap_or_default(), job.inside.clone()));
+    case.selection.points = tools::keyed(job.points.iter().copied());
+    if let Some(hidden) = job.settings.get("hide") {
+        case.hidden = marked(oracle::marked(hidden));
+    }
     let (mut angle, growth) = (Decimal::ZERO, &mut case.growth);
     for (name, value) in &job.settings {
         let is_on = value == "true";
         match name.as_str() {
-            "select" => {
-                let marked = marked(&case.document, value);
-                (case.selection.lines, case.selection.inside) = (marked.lines, marked.inside);
-            }
-            "points" => case.selection.points = tools::keyed(value.split(';').map(point)),
-            "hide" => case.hidden = marked(&case.document, value),
+            "hide" => {}
             "vertices" => case.kinds.points = is_on,
             "lines" => case.kinds.lines = is_on,
             "triangles" => case.kinds.triangles = is_on,

@@ -35,6 +35,9 @@ impl std::error::Error for FormulaError {}
 /// `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sqrt`, `log`, `log10`, `abs`, `signum`, `round`,
 /// `toDegrees` or `deg`, `toRadians` or `rad`, and every name `constant` has a value for.
 pub fn evaluate(formula: &str, constant: &dyn Fn(&str) -> Option<Decimal>) -> Result<Decimal, FormulaError> {
+    if let Ok(number) = formula.trim().parse() {
+        return Ok(number); // Nothing is calculated, so all digits are meant.
+    }
     let mut reader = Reader { text: formula, at: 0, depth: 0, constant };
     let value = reader.choice()?;
     reader.skip_space();

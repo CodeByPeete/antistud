@@ -6,12 +6,12 @@ use std::time::{Duration, Instant};
 use decimal::Decimal;
 use editor::{Editor, Stage, Step, Viewing};
 use ldraw::Document;
-use mesh::{Placement, Vector};
+use mesh::{Matrix, Placement, Vector};
 use tools::{Selection, keyed};
 
 /// The quickest of some tries, as others may use the machine too.
 fn best(name: &str, limit: Duration, mut work: impl FnMut()) {
-    let time = (0..7).map(|_| {
+    let time = (0..25).map(|_| {
         let start = Instant::now();
         work();
         start.elapsed()
@@ -60,7 +60,7 @@ fn large_parts_answer_within_a_frame() {
         _ => None,
     });
     editor.select(Selection { points: keyed(point), ..Selection::default() }).unwrap();
-    best("grab a point", frame, || editor.grab().unwrap());
+    best("grab a point", frame, || editor.grab(viewing.snap.tidy()).unwrap());
     let mut moved = 0;
     best("drag a point and paint", frame, || {
         moved += 1;
@@ -72,4 +72,15 @@ fn large_parts_answer_within_a_frame() {
         editor.run(&mut Viewing::default(), "undo").unwrap();
         stage.refresh(&editor, &viewing);
     });
+
+    editor.run(&mut Viewing::default(), "select-all").unwrap();
+    best("grab everything", Duration::from_millis(100), || editor.grab(viewing.snap.tidy()).unwrap());
+    let quarter = Matrix::rotation(Vector::AXES[2], 11.25).to();
+    for (name, matrix) in [("move everything", Matrix::IDENTITY), ("turn everything", quarter)] {
+        best(name, frame, || {
+            moved += 1;
+            let offset = Vector([Decimal::new(moved, 1), Decimal::ZERO, Decimal::ZERO]);
+            editor.drag(&Placement { matrix, offset }).unwrap();
+        });
+    }
 }

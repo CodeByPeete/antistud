@@ -1,7 +1,9 @@
 use std::fmt;
+use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
 use mesh::{Placement, Vector};
+use serde::{Deserialize, Serialize};
 
 use crate::{Colour, solid::Solid, texture::TextureLine};
 
@@ -20,7 +22,7 @@ pub enum Meaning {
     /// Another file is put here (type 1).
     Reference(Box<Reference>),
     /// Something made of points (types 2 to 5, and this program's own measuring lines).
-    Shape(Box<Shape>),
+    Shape(Arc<Shape>),
     /// Which side of the following surfaces is the front, and whether that is known (`0 BFC`).
     Facing(Facing),
     /// The next reference is turned inside out.
@@ -81,7 +83,7 @@ pub struct Reference {
 }
 
 /// What the points of a [`Shape`] make.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ShapeKind {
     /// An edge between two points (type 2).
     Line,
@@ -129,7 +131,7 @@ impl ShapeKind {
 }
 
 /// Something made of one to four points.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Shape {
     kind: ShapeKind,
     /// Its colour. A single vertex has none and keeps the main colour here.

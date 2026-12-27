@@ -86,6 +86,12 @@ fn list() -> Value {
             json!({ "name": field.id, "title": field.label, "help": field.help, "usual": usual.get(field.id),
                 "values": match field.kind {
                     tools::Kind::Number { least, most, .. } => json!([least.to_string(), most.to_string()]),
+                    tools::Kind::Whole { least, most } => json!([least, most]),
+                    tools::Kind::Point => json!("X Y Z"),
+                    tools::Kind::Axes => json!("some of XYZ"),
+                    tools::Kind::Frame => json!("where the origin is, then where x, y and z point to: 12 numbers"),
+                    tools::Kind::Colour => json!("a colour code or 0x2RRGGBB"),
+                    tools::Kind::Text => json!("text"),
                     tools::Kind::Switch => json!(["false", "true"]),
                     tools::Kind::Choice(choices) => choices.iter().map(|choice| choice.id).collect(),
                 } })

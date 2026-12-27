@@ -1,6 +1,7 @@
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
-use ldraw::Document;
+use ldraw::{Document, Point};
+use mesh::VertexKey;
 use tools::Selection;
 
 /// A part at one moment: what it says and what was selected.
@@ -65,6 +66,19 @@ impl History {
         let Some(before) = self.past.pop_back() else { return false };
         self.future.push(std::mem::replace(&mut self.now, before));
         true
+    }
+
+    /// Changes the present without a step, with the same lines and points in other places.
+    pub fn adjust(&mut self, document: Document, points: BTreeMap<VertexKey, Point>) {
+        self.now.document = document;
+        self.now.selection.points = points;
+    }
+
+    /// Goes back one step for good, as if it had never been there.
+    pub fn withdraw(&mut self) {
+        if let Some(before) = self.past.pop_back() {
+            self.now = before;
+        }
     }
 
     /// Goes forward again. Says whether there was a step.
