@@ -187,7 +187,7 @@ pub(super) const COMMANDS: &[Command] = &[
 switches! {
     ("left-side", "Left side", [], [], |viewing| viewing.places.left),
     ("right-side", "Right side", [], [], |viewing| viewing.places.right),
-    ("text", "Text", [], [], |viewing| viewing.places.text),
+    ("text-panel", "Text", [], [], |viewing| viewing.places.text),
     ("lock-direction", "Lock the direction", ["Lock Rotation"], [], |viewing| viewing.eyes[viewing.active].is_locked),
     ("keep-part", "Keep this part in the view", ["Lock File on View"], [], |viewing| viewing.eyes[viewing.active].stays),
     ("share-position", "Move all views together", ["Synchronise...", "Viewport Translation"], [], |viewing| viewing.shared.position),

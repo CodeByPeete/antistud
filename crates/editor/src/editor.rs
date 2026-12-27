@@ -8,7 +8,7 @@ use tools::{Refusal, Select, Selection, Setup, Tool, WrongSetting};
 
 use crate::history::{Moment, Step};
 use crate::part::{Answer, Part, PartId, Trial};
-use crate::{Clip, Job, JobResult, Viewing};
+use crate::{Clip, Job, JobResult, Viewing, Work};
 
 /// All open parts and what they need: the whole app without a screen. Pages, the command line and agents only call it.
 #[derive(Debug, Default)]
@@ -217,13 +217,18 @@ impl Editor {
         }
     }
 
-    /// The work that is needed to know what the tool would do now. Nothing if no tool is tried or it is known.
+    /// Which work is needed to know what the tool would do now. Nothing if no tool is tried or it is known.
+    pub fn wanted(&self) -> Option<Work> {
+        let part = self.part().filter(|part| part.trial().is_some() && part.outcome().is_none())?;
+        Some(Work { part: part.id(), version: part.version })
+    }
+
+    /// The work that is [wanted](Editor::wanted).
     pub fn job(&self) -> Option<Job> {
-        let part = self.part()?;
-        let trial = part.trial().filter(|_| part.outcome().is_none())?;
+        let (work, part) = (self.wanted()?, self.part()?);
+        let trial = part.trial()?;
         Some(Job {
-            part: part.id(),
-            version: part.version,
+            work,
             tool: trial.tool,
             setup: trial.setup.clone(),
             document: part.document().clone(),
@@ -237,10 +242,10 @@ impl Editor {
 
     /// Takes the result of a [`Job`]. One that comes too late is left out.
     pub fn answer(&mut self, result: JobResult) -> Result<(), Problem> {
-        let Some(part) = self.parts.iter_mut().find(|part| part.id() == result.part) else { return Ok(()) };
+        let Some(part) = self.parts.iter_mut().find(|part| part.id() == result.work.part) else { return Ok(()) };
         let version = part.version;
         let before = part.document().clone();
-        let Some(trial) = part.trial.as_mut().filter(|_| version == result.version) else {
+        let Some(trial) = part.trial.as_mut().filter(|_| version == result.work.version) else {
             tracing::debug!("a result came too late");
             return Ok(());
         };

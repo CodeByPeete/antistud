@@ -19,6 +19,8 @@ pub struct App {
     pub message: Signal<Option<Message>>,
     /// What lies over the page.
     pub overlay: Signal<Option<Overlay>>,
+    /// How much of the work for a tool is done, from 0 to 1.
+    pub progress: Signal<f64>,
 }
 
 /// Something to tell the user for a moment.
@@ -60,6 +62,7 @@ impl App {
                 settings: Signal::new(settings),
                 message: Signal::new(None),
                 overlay: Signal::new(None),
+                progress: Signal::new(0.0),
             }
         })
     }
