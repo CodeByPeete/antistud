@@ -11,7 +11,7 @@ use disk::Disk;
 use editor::{Editor, FaceStyle, LineStyle, Stage, Store, Theme, Viewing, commands};
 use ldraw::{Document, FileKey, Layer, Palette};
 use serde_json::{Value, json};
-use viewport::{Area, Camera, Frame, Renderer};
+use viewport::{Area, Camera, Frame, Renderer, Shot};
 
 const HELP: &str = "\
 Usage:
@@ -183,7 +183,8 @@ async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str
 
 async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Value, Failure> {
     let (mut editor, places) = open(request, path).await?;
-    let size: f64 = request.option("size").unwrap_or("1024").parse()?;
+    let pixels: u32 = request.option("size").unwrap_or("1024").parse()?;
+    let size = f64::from(pixels);
     let (yaw, pitch) = request.option("view").unwrap_or("30,25").split_once(',').ok_or("--view needs YAW,PITCH")?;
     let mut stage = Stage::default();
     let mut viewing = Viewing::default();
@@ -212,7 +213,9 @@ async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Valu
     let camera = stage.fitting(Camera::turned(yaw.parse()?, pitch.parse()?), size, size);
     let area = Area { width: size, height: size, ..Area::default() };
     let view = stage.view(Frame { camera, area }, &viewing.eye().display, &viewing, &theme);
-    let drawn = Renderer::new().await?.picture(stage.scene(), &view).await.ok_or("The graphics chip went away")?;
+    let shot = Shot { scene: stage.scene(), view: &view };
+    let drawn = Renderer::new().await?.picture([pixels; 2], &[shot]).await;
+    let drawn = drawn.ok_or_else(|| format!("The graphics chip can't make a picture of {pixels} pixels"))?;
 
     let mut encoder = png::Encoder::new(std::fs::File::create(picture)?, drawn.width, drawn.height);
     encoder.set_color(png::ColorType::Rgba);

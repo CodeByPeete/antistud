@@ -11,7 +11,7 @@ use ldraw::{
     Audience, Backdrop, Colour, DataLimit, Document, Drawn, FileKey, Library, Line, LineId, Meaning, Outline, Palette,
     Shape, flatten,
 };
-use mesh::{Matrix, Placement, Vector, VertexKey};
+use mesh::{Bounds, Matrix, Placement, Vector, VertexKey};
 use tools::Selection;
 use viewport::{Decal, Face, Ink, Instance, Layer, Mark, Model, Occasion, Projection, Scene, Side, Tag};
 
@@ -101,7 +101,7 @@ struct Chunk {
     /// The points of its shapes.
     points: HashSet<VertexKey>,
     scene: Scene,
-    range: Option<[Vector; 2]>,
+    range: Option<Bounds>,
     /// Files that have to be loaded for the rest.
     missing: BTreeSet<FileKey>,
 }
@@ -137,7 +137,7 @@ pub struct Painting {
     /// What can be drawn.
     pub scene: Scene,
     /// The lowest and the highest place of the part, unless it is empty.
-    pub range: Option<[Vector; 2]>,
+    pub range: Option<Bounds>,
     /// Files that have to be loaded for the rest.
     pub not_loaded: BTreeSet<FileKey>,
 }
@@ -190,7 +190,7 @@ impl Painter {
             let chunk =
                 old.remove(&id).filter(stays).unwrap_or_else(|| chunk(&mut maker, subject, &self.folds, entries));
             painting.scene.instances.extend(chunk.scene.instances.iter().cloned());
-            painting.range = joined(painting.range, chunk.range);
+            painting.range = painting.range.into_iter().chain(chunk.range).reduce(Bounds::joined);
             painting.not_loaded.extend(chunk.missing.iter().cloned());
             self.chunks.insert(id, chunk);
         }
@@ -212,11 +212,6 @@ impl Painter {
         self.images.clean();
         painting
     }
-}
-
-fn joined(a: Option<[Vector; 2]>, b: Option<[Vector; 2]>) -> Option<[Vector; 2]> {
-    let (Some([low, high]), Some([lower, higher])) = (a, b) else { return a.or(b) };
-    Some([low.zip(lower, f64::min), high.zip(higher, f64::max)])
 }
 
 fn folds_of(entries: &[Entry]) -> impl Iterator<Item = Fold> {
@@ -359,7 +354,7 @@ fn chunk(maker: &mut Maker<'_>, subject: &Subject<'_>, folds: &Folds, entries: V
         });
     }
     let scene = Scene { instances };
-    let range = scene.points().fold(None, |range, point| joined(range, Some([point; 2])));
+    let range = Bounds::around(scene.points());
     Chunk { entries, points, scene, range, missing }
 }
 
@@ -368,17 +363,13 @@ fn empty_box(placement: Placement<f32>, place: &Use) -> Instance {
     let mut model = Model::default();
     // There is a place where it can be taken, even if boxes aren't shown.
     model.draw(Layer::Point, dot(Vector::ZERO, Tag::default()));
-    let corner = |at: usize| Vector([0, 1, 2].map(|axis| if at >> axis & 1 == 0 { -1.0 } else { 1.0 }));
     let layer = match place.mark {
         Mark::None => Layer::Empty,
         Mark::Held => Layer::Held,
         Mark::Preview => Layer::Preview,
     };
-    for at in 0..8 {
-        for other in [1, 2, 4].map(|axis| at | axis).into_iter().filter(|other| *other != at) {
-            model.draw(layer, line([corner(at), corner(other)], Tag::default()));
-        }
-    }
+    let around = Bounds { low: Vector([-1.0; 3]), high: Vector([1.0; 3]) };
+    around.edges().for_each(|ends| model.draw(layer, line(ends, Tag::default())));
     let plain = Instance::plain(Arc::new(model), UNKNOWN, UNKNOWN);
     Instance { placement, tag: Some(Tag(place.line.number())), occasion: Occasion::Working, ..plain }
 }

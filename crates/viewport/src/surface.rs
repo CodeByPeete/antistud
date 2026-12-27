@@ -47,8 +47,9 @@ pub struct Image {
 impl Image {
     /// An image with this size, or nothing if the pixels don't fill it. The colours don't depend on the opacity.
     pub fn new(width: u32, height: u32, pixels: Vec<u8>) -> Option<Self> {
-        let is_full = (pixels.len() as u64).checked_div(4) == Some(u64::from(width) * u64::from(height));
-        let is_opaque = pixels.iter().skip(3).step_by(4).all(|opacity| *opacity == 255);
+        let (whole, rest) = pixels.as_chunks::<4>();
+        let is_full = rest.is_empty() && whole.len() as u64 == u64::from(width) * u64::from(height);
+        let is_opaque = whole.iter().all(|[.., opacity]| *opacity == 255);
         (width > 0 && height > 0 && is_full).then_some(Self { width, height, pixels, is_opaque })
     }
 

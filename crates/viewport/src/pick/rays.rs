@@ -1,6 +1,4 @@
-use mesh::Vector;
-
-use super::tree::Extent;
+use mesh::{Bounds, Vector};
 
 /// A place in the picture, and what is there.
 #[derive(Clone, Copy, Debug)]
@@ -19,7 +17,7 @@ pub(super) struct Ray {
 pub(super) struct Rays {
     rays: Vec<Ray>,
     /// Where they are. It reaches to the eye.
-    extent: Extent,
+    extent: Bounds,
     /// How many cells there are across and down.
     side: usize,
     /// How many cells a pixel takes across and down.
@@ -34,12 +32,12 @@ const FINEST: f64 = 512.0;
 impl Rays {
     /// Rays to places of the picture, each with how far it goes. Nothing if there are none.
     pub fn new(places: &[Vector]) -> Option<Self> {
-        let Extent { mut low, high } = Extent::around(places)?;
+        let Bounds { mut low, high } = Bounds::around(places.iter().copied())?;
         low[2] = f64::NEG_INFINITY;
         let side = (2.0 * places.len() as f64).sqrt().ceil().min(FINEST) as usize;
         let scale = [0, 1].map(|axis| side as f64 / (high[axis] - low[axis]).max(f64::MIN_POSITIVE));
         let mut grid =
-            Self { rays: Vec::new(), extent: Extent { low, high }, side, scale, starts: vec![0; side * side + 1] };
+            Self { rays: Vec::new(), extent: Bounds { low, high }, side, scale, starts: vec![0; side * side + 1] };
         let cells: Vec<usize> =
             places.iter().map(|place| grid.cell(0, place[0]) + side * grid.cell(1, place[1])).collect();
         cells.iter().for_each(|cell| grid.starts[cell + 1] += 1);
@@ -56,7 +54,7 @@ impl Rays {
     }
 
     /// The column that all of them are in.
-    pub const fn extent(&self) -> Extent {
+    pub const fn extent(&self) -> Bounds {
         self.extent
     }
 
@@ -67,7 +65,7 @@ impl Rays {
 
     /// Goes through the rays that may hit a surface with these corners.
     pub fn each_near(&mut self, corners: &[Vector; 4], mut visit: impl FnMut(&mut Ray)) {
-        let Some(Extent { low, high }) = Extent::around(corners) else { return };
+        let Some(Bounds { low, high }) = Bounds::around(*corners) else { return };
         let [a, b, c, _] = *corners;
         let normal = (b - a).cross(c - a);
         // How deep the surface goes down and across, and how deep it begins at least. Seen from its edge, only at least.

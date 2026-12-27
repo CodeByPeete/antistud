@@ -260,8 +260,8 @@ impl Canvas {
             }
         }
         let shots: Vec<_> = shown.iter().map(|shown| Shot { scene: shown.stage.scene(), view: &shown.view }).collect();
-        renderer.show(screen, size, &shots);
-        if is_turning || is_drifting {
+        let is_shown = renderer.show(screen, size, &shots);
+        if is_turning || is_drifting || !is_shown {
             let canvas = self.clone();
             spawn_local(async move { canvas.redraw() });
         }

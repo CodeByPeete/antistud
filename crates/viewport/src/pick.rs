@@ -5,12 +5,12 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::OnceLock;
 
-use mesh::{Placement, Vector};
+use mesh::{Bounds, Placement, Vector};
 
-use crate::scene::{Face, FaceMode, Ink, Instance, Layer, Look, Model, Scene, Side, StrokeRule, Tag};
+use crate::scene::{Face, FaceMode, Instance, Layer, Look, Model, Scene, Side, StrokeRule, Tag};
 use crate::{Frame, View};
 use rays::{Ray, Rays};
-use tree::{Extent, Tree};
+use tree::Tree;
 
 /// What can be found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,11 +147,11 @@ impl Model {
 }
 
 /// Everything within some pixels of the rectangle with these corners, however far away.
-fn column([a, b]: [[f64; 2]; 2], margin: f64) -> Extent {
+fn column([a, b]: [[f64; 2]; 2], margin: f64) -> Bounds {
     let of = |pick: fn(f64, f64) -> f64, margin, depth| {
         Vector([pick(a[0], b[0]) + margin, pick(a[1], b[1]) + margin, depth])
     };
-    Extent { low: of(f64::min, -margin, f64::NEG_INFINITY), high: of(f64::max, margin, f64::INFINITY) }
+    Bounds { low: of(f64::min, -margin, f64::NEG_INFINITY), high: of(f64::max, margin, f64::INFINITY) }
 }
 
 impl Scene {
@@ -176,7 +176,7 @@ impl Scene {
         for instance in self.instances.iter().filter(|instance| view.shows(instance)) {
             let to_screen = to_screen(&view.frame, instance);
             for kind in kinds {
-                for at in instance.model.tree(*kind).near(&to_screen, &column([[x, y]; 2], reach)) {
+                for at in instance.model.tree(*kind).near(&to_screen, column([[x, y]; 2], reach)) {
                     let ends = instance.model.ends(*kind, at);
                     let (Some(first), Some(last)) = (ends.first(), ends.last()) else { continue };
                     let [a, b] = [first, last].map(|end| to_screen * end.real());
@@ -207,7 +207,7 @@ impl Scene {
         for instance in self.instances.iter().filter(|instance| view.shows(instance)) {
             let to_screen = to_screen(&view.frame, instance);
             for kind in kinds {
-                let near = instance.model.tree(*kind).near(&to_screen, &rectangle);
+                let near = instance.model.tree(*kind).near(&to_screen, rectangle);
                 let Some(size) = near.first().map(|at| instance.model.ends(*kind, *at).len()) else { continue };
                 let Corners { points, numbers } = instance.model.corners(*kind);
                 // Most points belong to several things, but are looked at only once.
@@ -217,7 +217,7 @@ impl Scene {
                     ends.extend(numbers[at * size..(at + 1) * size].iter().map_while(|number| {
                         *known[*number as usize].get_or_insert_with(|| {
                             let place = to_screen * points[*number as usize].real();
-                            rectangle.has(place).then(|| {
+                            rectangle.touches(Bounds { low: place, high: place }).then(|| {
                                 places.push(place);
                                 places.len() - 1
                             })
@@ -245,13 +245,13 @@ impl Scene {
     pub fn at_point(&self, view: &View, point: Vector, kinds: &[HitKind]) -> Vec<Hit> {
         let depth = view.frame.project(point)[2];
         let around = Vector([SAME; 3]);
-        let around = Extent { low: point - around, high: point + around };
+        let around = Bounds { low: point - around, high: point + around };
         let mut hits = Vec::new();
         for instance in self.instances.iter().filter(|instance| view.shows(instance)) {
             let placement: Placement = instance.placement.to();
             for kind in kinds {
                 let is_there = |end: &Vector<f32>| (placement * end.real() - point).length() < SAME;
-                let near = instance.model.tree(*kind).near(&placement, &around).into_iter();
+                let near = instance.model.tree(*kind).near(&placement, around).into_iter();
                 let there = near.filter(|at| instance.model.ends(*kind, *at).iter().any(is_there));
                 hits.extend(there.map(|at| instance.hit(*kind, at, point, depth, 0.0)));
             }
@@ -282,7 +282,7 @@ impl Scene {
         let extent = rays.extent();
         for (number, instance) in self.instances.iter().enumerate().filter(|(_, instance)| view.shows(instance)) {
             let to_screen = to_screen(&view.frame, instance);
-            for at in instance.model.tree(HitKind::Face).near(&to_screen, &extent) {
+            for at in instance.model.tree(HitKind::Face).near(&to_screen, extent) {
                 let face = &instance.model.faces[at];
                 let corners = face.corners.map(|corner| to_screen * corner.real());
                 let mut counts = None;
@@ -334,12 +334,7 @@ fn to_screen(frame: &Frame, instance: &Instance) -> Placement {
 
 /// Whether nothing can be seen through a surface.
 fn is_opaque(instance: &Instance, face: &Face) -> bool {
-    let [.., opacity] = match face.ink {
-        Ink::Main => instance.main,
-        Ink::Edge => instance.edge,
-        Ink::Fixed(colour) => colour,
-    };
-    opacity == u8::MAX
+    instance.colour(face.ink)[3] == u8::MAX
 }
 
 /// Whether the look shows this from here, if it is a conditional line.

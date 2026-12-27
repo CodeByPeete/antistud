@@ -67,7 +67,8 @@ impl Easel {
         let area = Area { x: 0.0, y: 0.0, width: 100.0 * SCALE, height: 80.0 * SCALE };
         let view = self.stage.view(Frame { camera: self.camera, area }, &viewing.eye().display, viewing, &THEME);
         let mut renderer = RENDERER.lock().unwrap_or_else(|failed| failed.into_inner());
-        Shot(pollster::block_on(renderer.picture(self.stage.scene(), &view)).unwrap())
+        let shot = viewport::Shot { scene: self.stage.scene(), view: &view };
+        Shot(pollster::block_on(renderer.picture([area.width, area.height].map(|size| size as u32), &[shot])).unwrap())
     }
 
     /// The picture after some commands.

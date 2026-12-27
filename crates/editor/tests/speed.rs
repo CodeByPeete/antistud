@@ -9,7 +9,7 @@ use editor::{Editor, Stage, Step, Theme, Viewing};
 use ldraw::Document;
 use mesh::{Matrix, Placement, Vector};
 use tools::{Selection, keyed};
-use viewport::{Area, Covering, Frame, HitKind, Instance, Layer, Scene};
+use viewport::{Area, Covering, Frame, HitKind, Instance, Layer, Scene, Shot};
 
 /// The quickest of some tries, as others may use the machine too.
 fn best(name: &str, limit: Duration, mut work: impl FnMut()) {
@@ -130,7 +130,7 @@ fn large_parts_are_drawn_within_a_frame() {
         let frame = Frame { camera, area: Area { x: 0.0, y: 0.0, width, height } };
         let view = stage.view(frame, &viewing.eye().display, &viewing, &Theme::default());
         best(&format!("draw in {name}"), Duration::from_millis(16), || {
-            pollster::block_on(renderer.picture(stage.scene(), &view)).unwrap();
+            pollster::block_on(renderer.picture([1440, 900], &[Shot { scene: stage.scene(), view: &view }])).unwrap();
         });
     }
 }

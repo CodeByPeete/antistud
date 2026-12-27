@@ -134,12 +134,10 @@ pub enum Layer {
     Point,
     /// Selected points.
     HeldPoint,
-    /// Handles, axes and helpers that are always in front.
-    Overlay,
 }
 
 impl Layer {
-    pub(crate) const COUNT: usize = Self::Overlay as usize + 1;
+    pub(crate) const COUNT: usize = Self::HeldPoint as usize + 1;
 }
 
 /// A piece of the picture that never changes. It is sent to the graphics chip once, however often it is used.
@@ -213,7 +211,17 @@ pub enum Occasion {
     /// looks exactly that way.
     Backdrop(Option<Vector<f32>>),
 }
+
 impl Instance {
+    /// The colour of an ink here.
+    pub const fn colour(&self, ink: Ink) -> [u8; 4] {
+        match ink {
+            Ink::Main => self.main,
+            Ink::Edge => self.edge,
+            Ink::Fixed(colour) => colour,
+        }
+    }
+
     /// A model where it is, with everything as it says itself.
     pub fn plain(model: Arc<Model>, main: [u8; 4], edge: [u8; 4]) -> Self {
         let placement = Placement::IDENTITY;
@@ -311,7 +319,7 @@ pub struct StrokeStyle {
 
 /// Something flat and endless with a pattern, like the ground or a grid.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Sheet {
+pub struct Pattern {
     /// A point of it, where lines cross.
     pub origin: Vector<f64>,
     /// The two directions in which its lines run. They have length 1 and are at right angles.
@@ -332,10 +340,10 @@ pub struct Sheet {
     pub is_before: bool,
 }
 
-/// The shadow of a box on a [`Sheet`].
+/// The shadow of a box on a [`Pattern`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shadow {
-    /// The lowest and the highest place in the directions of the sheet, seen from its origin.
+    /// The lowest and the highest place in the directions of the pattern, seen from its origin.
     pub range: [[f64; 2]; 2],
     /// How far it reaches beyond them.
     pub softness: f64,
@@ -369,7 +377,7 @@ pub struct Look {
     /// Whether pictures behind everything are seen, see [`Occasion::Backdrop`].
     pub backdrops: bool,
     /// What lies behind or before everything.
-    pub sheets: Vec<Sheet>,
+    pub patterns: Vec<Pattern>,
     /// Whether it is for glasses in red and cyan.
     pub stereo: bool,
     /// How many pixels of the picture a width of 1 takes. Screens with small pixels need more than 1.

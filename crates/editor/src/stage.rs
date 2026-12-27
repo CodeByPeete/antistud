@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use decimal::Decimal;
 use ldraw::{FileKey, LineId, Shape};
-use mesh::{Placement, Vector};
+use mesh::{Bounds, Placement, Vector};
 use viewport::{Camera, Look, Scene};
 
 use crate::{Editor, FaceStyle, Needs, Painter, Part, Subject, Viewing};
@@ -18,7 +18,7 @@ pub struct Stage {
     pub bodies: BTreeMap<LineId, Arc<[Shape]>>,
     painter: Painter,
     scene: Scene,
-    range: Option<[Vector; 2]>,
+    range: Option<Bounds>,
     /// Where the handles are.
     pivot: Placement<Decimal>,
     /// Whether the main colour is so yellow that something yellow can't be seen on it.
@@ -101,25 +101,17 @@ impl Stage {
 
     /// How wide, high and deep it all is. Nothing if there is nothing.
     pub fn size(&self) -> Option<[f64; 3]> {
-        self.range.map(|[low, high]| (high - low).0)
+        self.range.map(|range| range.size().0)
     }
 
     /// The camera that shows the whole part in a picture of this size, looking in the same direction as another one.
     pub fn fitting(&self, camera: Camera, width: f64, height: f64) -> Camera {
-        let around = |axis: Vector| {
-            let along = self.scene.points().map(|point| axis.dot(point));
-            along.fold(None, |range, at| {
-                let (low, high) = range.unwrap_or((at, at));
-                Some((at.min(low), at.max(high)))
-            })
-        };
-        let [right, up, away] = camera.orientation.0;
-        let (Some(across), Some(along), Some(deep)) = (around(right), around(up), around(away)) else { return camera };
-        let middle = |(low, high): (f64, f64)| f64::midpoint(low, high);
-        let size = |(low, high): (f64, f64)| (high - low).max(1.0);
+        let seen = self.scene.points().map(|point| camera.orientation * point);
+        let Some(seen) = Bounds::around(seen) else { return camera };
+        let [across, along, _] = seen.size().map(|size| size.max(1.0)).0;
         Camera {
-            centre: right * middle(across) + up * middle(along) + away * middle(deep),
-            scale: 0.72 * (width / size(across)).min(height / size(along)),
+            centre: camera.orientation.transposed() * seen.middle(),
+            scale: 0.72 * (width / across).min(height / along),
             ..camera
         }
     }
