@@ -12,6 +12,7 @@ mod extrude;
 mod files;
 mod flip;
 mod grip;
+mod halve;
 pub mod measure;
 mod pattern;
 pub mod pivot;
@@ -19,6 +20,7 @@ mod round;
 mod selection;
 mod settings;
 mod slant;
+mod slice;
 mod sound;
 mod tool;
 mod transform;
@@ -33,11 +35,13 @@ pub use edges::{AddEdges, AngleRange, Open};
 pub use extrude::{Extrude, Toward};
 pub use flip::Flip;
 pub use grip::{Grip, drawn, reshaped};
+pub use halve::{Front, Halve, Shown};
 pub use pattern::Pattern;
 pub use round::Round;
 pub use selection::{Growth, Kinds, Reach, Scope, Selecting, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, Lines, Meant, SettingValue, Settings, Setup, Start, Unit, WrongSetting};
 pub use slant::Slant;
+pub use slice::Slice;
 pub use tool::{Count, Hidden, Input, Operation, Output, Refusal, Section, Select, Tool};
 pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes, turn};
 pub use typing::{Typed, direction, spherical, stepped, typed};
@@ -53,6 +57,8 @@ pub const TOOLS: &[Tool] = &[
     Tool::of::<RemoveColours>(),
     Tool::of::<Round>(),
     Tool::of::<CutCrossing>(),
+    Tool::of::<Slice>(),
+    Tool::of::<Halve>(),
     Tool::of::<Extrude>(),
     Tool::of::<Pattern>(),
     Tool::of::<Move>(),

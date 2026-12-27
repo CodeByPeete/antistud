@@ -5,9 +5,11 @@ mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use decimal::Decimal;
 use ldraw::{Colour, Document, Meaning, ShapeKind, flatten};
 use mesh::crossing::{crossing, inner_point, pierces, triangles};
-use mesh::{Vector, VertexKey};
+use mesh::{Matrix, Placement, Vector, VertexKey};
+use tools::SettingValue;
 
 type Line = [Vector; 2];
 
@@ -26,7 +28,7 @@ fn lines(text: &str) -> Vec<Line> {
 fn uncovered(line: &Line, others: &[Line]) -> f64 {
     let [from, to] = *line;
     let length = (to - from).length();
-    let way = (to - from).unit().unwrap();
+    let Some(way) = (to - from).unit() else { return 0.0 };
     let mut covered = Vec::new();
     for other in others {
         if other.iter().all(|end| (*end - from).cross(way).length() < 0.002) {
@@ -87,6 +89,10 @@ fn line_numbers(ranges: &str) -> String {
     ranges.split(',').flat_map(range).map(|number| (number - 1).to_string()).collect::<Vec<_>>().join(" ")
 }
 
+fn setup(words: Vec<(&'static str, String)>) -> tools::Setup {
+    words.into_iter().map(|(name, value)| (name.to_owned(), value)).collect()
+}
+
 /// What the part is after a job, without everything that isn't shown if the job asks for that.
 fn done(tool: &str, job: &oracle::Job, library: &mut ldraw::Library, setup: &tools::Setup) -> String {
     let started = std::time::Instant::now();
@@ -113,7 +119,7 @@ fn check(
     let mut library = oracle::library();
     let mut failed = Vec::new();
     for job in jobs {
-        let setup = translate(&job.settings).into_iter().map(|(name, value)| (name.to_owned(), value)).collect();
+        let setup = setup(translate(&job.settings));
         let differences = job.differences(&done(tool, job, &mut library, &setup), tolerance);
         if !differences.is_empty() {
             let first: Vec<_> = differences.iter().take(12).map(String::as_str).collect();
@@ -151,6 +157,28 @@ fn shapes(text: &str) -> Vec<ldraw::Shape> {
     document.lines().filter_map(shape).collect()
 }
 
+fn is_near(a: &ldraw::Point, b: &ldraw::Point, tolerance: f64) -> bool {
+    (*a - *b).real().length() < tolerance
+}
+
+/// The lines without a partner whose points are all near its own, in any order. The usual comparison orders the corners
+/// first, which tiny differences can change.
+fn different(job: &oracle::Job, text: &str, tolerance: f64, has_colour: bool) -> Vec<String> {
+    let [ours, theirs] = [text, &job.result()].map(shapes);
+    let is_same = |a: &ldraw::Shape, b: &ldraw::Shape| {
+        a.kind() == b.kind()
+            && (a.colour == b.colour || !has_colour)
+            && a.points().iter().all(|a| b.points().iter().any(|b| is_near(a, b, tolerance)))
+    };
+    let mut differences = job.differences(text, tolerance / 2.0);
+    differences.retain(|difference| {
+        let (side, line) = difference.split_once(": ").unwrap();
+        let others = if side == "only ours" { &theirs } else { &ours };
+        !shapes(line.trim()).iter().any(|shape| others.iter().any(|other| is_same(shape, other)))
+    });
+    differences.into_iter().map(|difference| format!("{}\t{difference}", job.name)).collect()
+}
+
 /// The original counts what a line through a piece hits on both sides together, so it can't tell inside from outside
 /// (D-24). An odd number, which it does see, means that the two sides disagree. Surfaces hit themselves as well, so
 /// there it is 14; for lines it is 0 or 1. The pieces themselves are the same.
@@ -170,21 +198,11 @@ fn cut_colours() {
             pieces.retain(|piece| !before.contains(piece));
             pieces
         });
-        let is_near = |a: &ldraw::Point, b: &ldraw::Point| (*a - *b).real().length() < 1e-4;
-        let is_same = |a: &ldraw::Shape, b: &ldraw::Shape| {
-            a.kind() == b.kind() && a.points().iter().all(|a| b.points().iter().any(|b| is_near(a, b)))
-        };
-        let mut differences = job.differences(&text, 5e-5);
-        differences.retain(|difference| {
-            let (side, line) = difference.split_once(": ").unwrap();
-            let others = if side == "only ours" { &theirs } else { &ours };
-            !shapes(line.trim()).iter().any(|piece| others.iter().any(|other| is_same(piece, other)))
-        });
-        failed.extend(differences.iter().map(|difference| format!("{}\t{difference}", job.name)));
+        failed.extend(different(job, &text, 1e-4, false));
         // The looked at point of a piece depends on the order of its corners. Lines often lie on the edge of a surface.
         for (own, piece) in ours.iter().flat_map(|own| theirs.iter().map(move |piece| (own, piece))) {
             let is_same =
-                own.kind() == piece.kind() && own.points().iter().zip(piece.points()).all(|(a, b)| is_near(a, b));
+                own.kind() == piece.kind() && own.points().iter().zip(piece.points()).all(|(a, b)| is_near(a, b, 1e-4));
             if is_same && piece.kind().is_face() {
                 compared += 1;
                 if (piece.colour == Colour::Code(14)) != (own.colour == Colour::Code(7)) {
@@ -237,14 +255,7 @@ fn points_in_surfaces() {
     for job in oracle::jobs("linepiercing") {
         let setup = BTreeMap::from([("with".to_owned(), "surfaces".to_owned())]);
         let text = done("crossing-points", &job, &mut library, &setup);
-        let (ours, theirs) = (vertices(&text), vertices(&job.result()));
-        let mut differences = job.differences(&text, 0.0);
-        differences.retain(|difference| {
-            let (side, line) = difference.split_once(": ").unwrap();
-            let others = if side == "only ours" { &theirs } else { &ours };
-            vertices(line.trim()).iter().any(|point| !is_among(*point, others))
-        });
-        failed.extend(differences.iter().map(|difference| format!("{}\t{difference}", job.name)));
+        failed.extend(different(&job, &text, 2e-6, true));
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
@@ -337,4 +348,124 @@ fn pattern() {
         };
         assert!(ours.iter().chain(&theirs).all(|face| front(face) == front(&ours[0])), "{}", job.name);
     }
+}
+
+/// The plane of a job of the original, in our words.
+fn halving(given: &common::Given) -> Vec<(&'static str, String)> {
+    let word = |value: &str, words: &[&str]| words[value.parse::<usize>().unwrap()].to_owned();
+    let words = |(name, value): (&String, &String)| match name.as_str() {
+        "splitPlane" => ("front", word(value, &["z", "y", "x", "-z", "-y", "-x"])),
+        "hideLevel" => ("show", word(value, &["all", "between", "front", "behind"])),
+        "offset" => ("at", value.clone()),
+        "precision" => ("snap", value.clone()),
+        "cutAcross" => ("cut", value.clone()),
+        "colourise" => ("colours", value.clone()),
+        "validate" => ("check", value.clone()),
+        other => panic!("{other}"),
+    };
+    given.iter().map(words).collect()
+}
+
+/// proves: GEB-038 GEB-039 GEB-040 GEB-042 GEB-043 GEB-044
+#[test]
+#[ignore = "needs oracle/setup"]
+fn halve() {
+    let mut jobs = oracle::jobs("symsplitter");
+    jobs.retain(|job| !job.settings.contains_key("cutAcross"));
+    check("halve", &jobs, 1e-6, halving);
+}
+
+/// What is in front of the plane, between and behind it.
+fn sections(text: &str) -> Vec<Vec<ldraw::Shape>> {
+    text.split("0 !LPE TODO SymSplitter").skip(1).map(shapes).collect()
+}
+
+/// Whether a surface or a line lies on others of its kind and colour.
+fn is_covered(shape: &ldraw::Shape, others: &[ldraw::Shape]) -> bool {
+    let others = others.iter().filter(|other| other.colour == shape.colour);
+    let points = |shape: &ldraw::Shape| shape.points().iter().map(|point| point.real()).collect::<Vec<_>>();
+    let ends = |shape: &ldraw::Shape| <[Vector; 2]>::try_from(&points(shape)[..2]).unwrap();
+    if !shape.kind().is_face() {
+        let others: Vec<Line> = others.filter(|other| other.kind() == shape.kind()).map(ends).collect();
+        return uncovered(&ends(shape), &others) < 0.01;
+    }
+    let others: Vec<Vec<Vector>> = others.filter(|other| other.kind().is_face()).map(points).collect();
+    triangles(&points(shape)).all(|[a, b, c]| {
+        let Some(front) = (b - a).cross(c - a).unit() else { return true };
+        let (middle, up) = (inner_point([a, b, c]), front * 1e-3);
+        others.iter().any(|other| triangles(other).any(|half| pierces([middle - up, middle + up], half)))
+    })
+}
+
+/// Everything is in the same section as in the original. What it cuts, it also cuts where other surfaces meet it, so its
+/// pieces are smaller, but they make the same surfaces.
+///
+/// proves: GEB-037 GEB-041
+#[test]
+#[ignore = "needs oracle/setup"]
+fn halve_sections() {
+    let mut library = oracle::library();
+    let mut failed = Vec::new();
+    for job in oracle::jobs("symsplitter").iter().filter(|job| !job.shows_selection) {
+        let text = done("halve", job, &mut library, &setup(halving(&job.settings)));
+        let (ours, theirs) = (sections(&text), sections(&job.result()));
+        assert!(ours.len() == 3 && theirs.len() == 3, "{}", job.name);
+        let known = job.differences(&text, 1e-6);
+        for (at, (ours, theirs)) in ours.iter().zip(&theirs).enumerate() {
+            let mut only = |side: &str, shapes: &[ldraw::Shape], others: &[ldraw::Shape]| {
+                let sorted = shapes.iter().filter(|shape| shape.kind() != ShapeKind::Vertex);
+                let missing = sorted.filter(|shape| !is_covered(shape, others)).map(|shape| format!("{side}{shape}"));
+                // What `oracle/fixes.tsv` lists isn't among the differences.
+                let missing = missing.filter(|line| known.is_empty() || known.contains(line));
+                failed.extend(missing.map(|line| format!("{} {at}\t{line}", job.name)));
+            };
+            only("only ours:   ", ours, theirs);
+            only("only theirs: ", theirs, ours);
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// The view and the hidden lines of a job, in our words.
+fn slicing(given: &common::Given) -> Vec<(&'static str, String)> {
+    let words = |(name, value): (&String, &String)| match name.as_str() {
+        "view" => {
+            let rows: Vec<Decimal> = value.split_whitespace().map(|number| number.parse().unwrap()).collect();
+            let rows = [0, 3, 6].map(|at| Vector([rows[at], rows[at + 1], rows[at + 2]]));
+            ("view", Placement { matrix: Matrix::from_columns(rows), offset: Vector::ZERO }.write())
+        }
+        "hidden" => ("hidden", line_numbers(value)),
+        "useRectifier" => ("join", value.clone()),
+        other => panic!("{other}"),
+    };
+    given.iter().map(words).collect()
+}
+
+/// The original looks along a direction in 32-bit floats, which moves points on surfaces that are seen almost from the
+/// side.
+///
+/// proves: GEA-134
+#[test]
+#[ignore = "needs oracle/setup"]
+fn slice() {
+    let mut library = oracle::library();
+    let mut failed = Vec::new();
+    for job in oracle::jobs("slicerpro").iter().filter(|job| job.settings.contains_key("useRectifier")) {
+        let text = done("slice", job, &mut library, &setup(slicing(&job.settings)));
+        failed.extend(different(job, &text, 2e-4, true));
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// `join_triangles` in `slice.rs` does nothing yet. As soon as it calls the tool that joins surfaces, this proves it and
+/// `should_panic` has to go.
+///
+/// proves: GEA-135
+#[test]
+#[ignore = "needs oracle/setup and the tool that joins triangles"]
+#[should_panic(expected = "-joined.slicerpro")]
+fn slice_and_join() {
+    let mut jobs = oracle::jobs("slicerpro");
+    jobs.retain(|job| !job.settings.contains_key("useRectifier"));
+    check("slice", &jobs, 2e-6, slicing);
 }

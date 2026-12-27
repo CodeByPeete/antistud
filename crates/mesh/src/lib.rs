@@ -9,6 +9,7 @@ mod division;
 mod key;
 mod matrix;
 mod nearest;
+pub mod overlap;
 mod vector;
 
 pub use box_tree::{Bounds, BoxTree};
