@@ -74,7 +74,7 @@ impl Stage {
             main: viewing.main,
             selection: part.selection(),
             hidden: &part.hidden,
-            preview: answer.map_or(&nothing, |answer| &answer.changed),
+            preview: part.preview().unwrap_or(&nothing),
             bodies: &self.bodies,
             limit: viewing.data_limit,
             needs: Needs {

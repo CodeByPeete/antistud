@@ -209,10 +209,10 @@ pub enum Occasion {
     Real,
     /// In all modes but [`FaceMode::Real`].
     Working,
-    /// In all modes but [`FaceMode::Real`], and only by who looks exactly in this direction. Its length is 1.
-    Facing(Vector<f32>),
+    /// In looks with [`Look::backdrops`], but not in [`FaceMode::Real`]. With a direction of length 1, only by who
+    /// looks exactly that way.
+    Backdrop(Option<Vector<f32>>),
 }
-
 impl Instance {
     /// A model where it is, with everything as it says itself.
     pub fn plain(model: Arc<Model>, main: [u8; 4], edge: [u8; 4]) -> Self {
@@ -366,6 +366,8 @@ pub struct Look {
     pub bends: [f32; 2],
     /// Directions for [`StrokeColour::Memory`]. No more than [`Look::MEMORY`] of them count.
     pub seen_from: Vec<Vector<f32>>,
+    /// Whether pictures behind everything are seen, see [`Occasion::Backdrop`].
+    pub backdrops: bool,
     /// What lies behind or before everything.
     pub sheets: Vec<Sheet>,
     /// Whether it is for glasses in red and cyan.
@@ -398,8 +400,9 @@ impl View {
             Occasion::Always => true,
             Occasion::Real => is_real,
             Occasion::Working => !is_real,
-            Occasion::Facing(direction) => {
-                !is_real && (direction.real() - self.frame.away()).0.iter().all(|part| part.abs() < 0.001)
+            Occasion::Backdrop(direction) => {
+                let faces = |to: Vector<f32>| (to.real() - self.frame.away()).0.iter().all(|part| part.abs() < 0.001);
+                !is_real && self.look.backdrops && direction.is_none_or(faces)
             }
         }
     }

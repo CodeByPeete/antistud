@@ -28,6 +28,7 @@ fn look() -> Look {
         held,
         bends: [1.0, 3.0],
         seen_from: Vec::new(),
+        backdrops: true,
         sheets: Vec::new(),
         stereo: false,
         density: 1.0,
@@ -655,8 +656,9 @@ fn some_things_are_seen_in_some_looks_only() {
     let (own, real) = (FaceMode::Own, FaceMode::Real);
     assert_eq!([own, real].map(|faces| shown(Occasion::Real, faces, 0.0)), [false, true]);
     assert_eq!([own, real].map(|faces| shown(Occasion::Working, faces, 0.0)), [true, false]);
-    let facing = Occasion::Facing(Vector([0.0, 0.0, 1.0]));
+    let facing = Occasion::Backdrop(Some(Vector([0.0, 0.0, 1.0])));
     assert_eq!([0.0, 0.03, 0.1, 180.0].map(|yaw| shown(facing, own, yaw)), [true, true, false, false]);
+    assert_eq!([own, real].map(|faces| shown(Occasion::Backdrop(None), faces, 180.0)), [true, false]);
 
     // Directions of light at the corners only count where the look says so.
     let mut face = square([0.0; 3], 20.0, [128, 128, 128, 255], 1);

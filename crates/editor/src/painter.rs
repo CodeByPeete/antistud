@@ -433,15 +433,12 @@ fn backdrop_of(backdrop: &Backdrop, decal: Decal, aspect: f64, line_id: LineId, 
     let size = Matrix::scale(Vector([width * aspect, height, 1.0]));
     // The coordinates of a picture begin at its corner.
     let picture = Placement { matrix: Matrix::scale(Vector([0.5, 0.5, 0.0])), offset: Vector([0.5, 0.5, 0.0]) };
-    let occasion = match (mark, place.matrix.columns()) {
-        (Mark::None, [_, _, away]) => Occasion::Facing(away.to()),
-        _ => Occasion::Working,
-    };
+    let [_, _, away] = place.matrix.columns();
     Instance {
         placement: Placement { matrix: place.matrix * size, ..place }.to(),
         tag: Some(tag),
         decal: Some((Arc::new(decal), picture)),
-        occasion,
+        occasion: Occasion::Backdrop((mark == Mark::None).then(|| away.to())),
         // Where the picture is clear, one sees through it.
         ..Instance::plain(Arc::new(model), [0; 4], UNKNOWN)
     }

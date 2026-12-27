@@ -65,6 +65,7 @@ impl Stage {
             held,
             bends: BENDS,
             seen_from: if shows_conditionals(display, viewing) { self.seen_from.clone() } else { Vec::new() },
+            backdrops: display.pictures,
             sheets: self.sheets(frame, display, theme),
             stereo: display.stereo && !is_real,
             density: 1.0,

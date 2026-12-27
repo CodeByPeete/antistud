@@ -67,6 +67,8 @@ pub(crate) struct Drag {
     pub pivot: Placement<Decimal>,
     /// [`Part::pivot`] at that time.
     pub own_pivot: Option<Placement<Decimal>>,
+    /// The lines that aren't selected and move along.
+    pub followers: BTreeSet<LineId>,
     /// Whether it is somewhere else already, so that all of it is one step for undo.
     pub has_moved: bool,
 }
@@ -126,6 +128,12 @@ impl Part {
     /// The answer of that tool, if it fits the part as it is now.
     pub fn answer(&self) -> Option<&Answer> {
         self.trial.as_ref()?.answer.as_ref().filter(|answer| answer.version == self.version)
+    }
+
+    /// The lines that would be different if the user let go or accepted what a tool shows.
+    pub fn preview(&self) -> Option<&BTreeSet<LineId>> {
+        let dragged = self.drag.as_ref().filter(|drag| drag.has_moved).map(|drag| &drag.followers);
+        dragged.or_else(|| self.answer().map(|answer| &answer.changed))
     }
 
     pub(crate) fn note_saved(&mut self, document: Document) {
