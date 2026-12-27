@@ -1,0 +1,149 @@
+//! Lengths and angles: of measuring lines, in other units, and of a picture to draw over.
+
+use decimal::Decimal;
+use ldraw::{Backdrop, Point, Shape, ShapeKind};
+use mesh::{Matrix, Scalar, Vector};
+
+/// The angles that can be set, in degrees.
+pub const ANGLES: [Decimal; 2] = [Decimal::new(1, 4), Decimal::new(1_799_999, 4)];
+/// The lengths that can be set.
+pub const LENGTHS: [Decimal; 2] = [Decimal::new(1, 8), Decimal::new(1, -10)];
+
+/// A length in every unit that people use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lengths {
+    /// Units of a part.
+    pub ldu: Decimal,
+    /// Millimetres.
+    pub mm: Decimal,
+    /// Studs, to one place behind the point.
+    pub studs: Decimal,
+    /// Inches.
+    pub inches: Decimal,
+}
+
+impl Lengths {
+    const LDU_PER_MM: Decimal = Decimal::new(25, 1);
+    const LDU_PER_STUD: Decimal = Decimal::new(20, 0);
+    const LDU_PER_INCH: Decimal = Decimal::new(64, 0);
+
+    /// From units of a part.
+    pub fn from_ldu(ldu: Decimal) -> Self {
+        Self {
+            ldu,
+            mm: ldu * Decimal::new(4, 1),
+            studs: (ldu * Decimal::new(5, 2)).round_places(1),
+            inches: ldu * Decimal::new(15_625, 6),
+        }
+    }
+
+    /// From millimetres.
+    pub fn from_mm(mm: Decimal) -> Self {
+        const INCHES_PER_MM: Decimal = Decimal::new(3_937_007_874_015_748_031_496_062_992_126, 32);
+        Self { mm, inches: mm * INCHES_PER_MM, ..Self::from_ldu(mm * Self::LDU_PER_MM) }
+    }
+
+    /// From studs.
+    pub fn from_studs(studs: Decimal) -> Self {
+        Self { studs, ..Self::from_ldu(studs * Self::LDU_PER_STUD) }
+    }
+
+    /// From inches.
+    pub fn from_inches(inches: Decimal) -> Self {
+        Self { inches, ..Self::from_ldu(inches * Self::LDU_PER_INCH) }
+    }
+}
+
+/// How long the last side of a measuring line or an edge is.
+pub fn length(shape: &Shape) -> Option<Decimal> {
+    far_end(shape).map(|(at, _)| (shape.points()[at] - shape.points()[0]).length())
+}
+
+/// The angle that a measuring line shows, in degrees.
+pub fn angle(shape: &Shape) -> Option<f64> {
+    match (shape.kind(), shape.points()) {
+        (ShapeKind::Protractor, [corner, a, b]) => Some((*a - *corner).angle(*b - *corner)),
+        _ => None,
+    }
+}
+
+/// The point that moves when the length changes: which one, and in which direction it is seen from the first.
+fn far_end(shape: &Shape) -> Option<(usize, Point)> {
+    let at = match shape.kind() {
+        ShapeKind::Line | ShapeKind::Distance => 1,
+        ShapeKind::Protractor => 2,
+        _ => return None,
+    };
+    Some((at, (shape.points()[at] - shape.points()[0]).unit()?))
+}
+
+/// The same with another length: the last point moves along its direction. Nothing if the length can't be used.
+pub fn with_length(shape: &Shape, length: Decimal) -> Option<Shape> {
+    let (at, direction) = far_end(shape).filter(|_| (LENGTHS[0]..=LENGTHS[1]).contains(&length))?;
+    let mut shape = shape.clone();
+    shape.points_mut()[at] = shape.points()[0] + direction * length;
+    Some(shape)
+}
+
+/// The same with another angle in degrees: the last point turns around the first one. It keeps its distance, or, if
+/// `locked`, the angle at the second point. Nothing if there is no such triangle.
+pub fn with_angle(shape: &Shape, degrees: Decimal, locked: bool) -> Option<Shape> {
+    const HALF_TURN: f64 = 180.0;
+    let (ShapeKind::Protractor, [corner, a, b]) = (shape.kind(), shape.points()) else { return None };
+    if !(ANGLES[0]..=ANGLES[1]).contains(&degrees) {
+        return None;
+    }
+    let (to_a, to_b) = (*a - *corner, *b - *corner);
+    let along = to_a.unit()?;
+    // Without a plane of its own, any one does.
+    let across = (to_b - along * along.dot(to_b)).unit().or_else(|| {
+        let least = (0..3).min_by_key(|axis| along[*axis].abs())?;
+        along.cross(Vector::AXES[least]).unit()
+    })?;
+    let radians = |degrees: Decimal| (degrees * Decimal::PI).over(Decimal::new(180, 0)).unwrap_or_default();
+    let length = if locked {
+        let other = (*corner - *a).angle(*b - *a);
+        let rest = Decimal::from_f64(HALF_TURN - other) - degrees;
+        let sine = |degrees| radians(degrees).sin();
+        if rest < ANGLES[0] { None } else { (to_a.length() * sine(Decimal::from_f64(other))).over(sine(rest)) }?
+    } else {
+        to_b.length()
+    };
+    let angle = radians(degrees);
+    let mut shape = shape.clone();
+    shape.points_mut()[2] = *corner + (along * angle.cos() + across * angle.sin()) * length;
+    Some(shape)
+}
+
+/// A line for people that tells what a measuring line shows. Distances along the axes are seen in `axes`.
+pub fn comment(shape: &Shape, axes: &Matrix<Decimal>) -> Option<String> {
+    match (shape.kind(), shape.points()) {
+        (ShapeKind::Distance, [a, b]) => {
+            let [x, y, z] = (axes.transposed() * (*a - *b)).map(|value| value.tidy(decimal::Tidy::Usual)).0;
+            Some(format!("0 //~  DIST: {} DX: {x} DY: {y} DZ: {z}", length(shape)?))
+        }
+        (ShapeKind::Protractor, _) => Some(format!(
+            "0 //~  ANGLE: {} LENGTH: {}",
+            Decimal::from_f64(angle(shape)?).round_places(4),
+            length(shape)?
+        )),
+        _ => None,
+    }
+}
+
+/// A picture to draw over, made so much larger that a line on it gets another length. The place where the line starts
+/// stays where it is on the picture. Nothing if one of the lengths is zero.
+pub fn calibrated(backdrop: &Backdrop, line: [Point; 2], length: Decimal) -> Option<Backdrop> {
+    let factor = length.over((line[1] - line[0]).length()).filter(|factor| !factor.is_zero())?.abs();
+    let [a, b, c] = backdrop.angles.real().0;
+    let [x, y, z] = Vector::AXES;
+    let away = Matrix::rotation(z, c) * Matrix::rotation(x, b) * Matrix::rotation(y, a) * z;
+    let way = backdrop.origin.real() - line[0].real();
+    let in_picture: Point = (way - away * away.dot(way)).to();
+    let tidy = |value: Decimal| value.tidy(decimal::Tidy::Usual);
+    Some(Backdrop {
+        origin: (backdrop.origin + in_picture * (factor - Decimal::ONE)).map(tidy),
+        scale: backdrop.scale.map(|size| tidy(size * factor)),
+        ..backdrop.clone()
+    })
+}

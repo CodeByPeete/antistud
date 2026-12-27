@@ -37,10 +37,7 @@ impl Input<'_> {
         match (scope, placed.inside) {
             (Scope::Everything, _) | (Scope::OwnLines, None) => true,
             (Scope::OwnLines, Some(_)) => false,
-            (Scope::Selection, inside) => {
-                self.selection.lines.contains(&placed.line)
-                    || inside.is_some_and(|at| self.selection.inside.contains(&(placed.line, at)))
-            }
+            (Scope::Selection, _) => self.selection.holds(placed),
         }
     }
 }

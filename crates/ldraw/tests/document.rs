@@ -171,3 +171,16 @@ fn any_text_is_accepted() {
     }
     assert_eq!(Document::read(text.as_bytes()).write(), text.as_bytes());
 }
+
+#[test]
+fn a_reshaped_line_says_the_same_as_a_written_one() {
+    let document = Document::read(b"3 4 0 0 0 1 0 0 0 1 0\r\n0 !LPE CONST a = 5\n2 24 $a 0 0 0 0 0");
+    let Meaning::Shape(shape) = meaning("4 1 0 0 0 1.50 0 0 1 1 0 0 1 0") else { panic!("not a shape") };
+    let ids: Vec<_> = document.lines().map(|line| line.id()).collect();
+    let lone = document.apply(&[Change::Reshape(ids[0], shape.clone())].into_iter().collect()).unwrap().document;
+    assert_eq!(lone.text(), "4 1 0 0 0 1.5 0 0 1 1 0 0 1 0\r\n0 !LPE CONST a = 5\n2 24 $a 0 0 0 0 0");
+    assert_eq!(lone.difference(&document).changed, [ids[0]]);
+    let mixed = [Change::Reshape(ids[2], shape), Change::Remove(ids[1])].into_iter().collect();
+    let mixed = document.apply(&mixed).unwrap().document;
+    assert_eq!(mixed.text(), "3 4 0 0 0 1 0 0 0 1 0\r\n4 1 0 0 0 1.5 0 0 1 1 0 0 1 0");
+}

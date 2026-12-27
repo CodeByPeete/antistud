@@ -1,4 +1,4 @@
-use decimal::Decimal;
+use decimal::{Decimal, Tidy};
 use serde::{Deserialize, Serialize};
 
 /// How far one step goes when something is moved, turned or scaled by hand.
@@ -58,5 +58,10 @@ impl Snap {
     /// The steps that are used now.
     pub const fn steps(&self) -> &Steps {
         &self.steps[self.size as usize]
+    }
+
+    /// How thoroughly traces of rounding may be removed without undoing the smallest steps.
+    pub fn tidy(&self) -> Tidy {
+        if self.steps().shift < Decimal::new(1, 3) { Tidy::Fine } else { Tidy::Usual }
     }
 }

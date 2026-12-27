@@ -5,6 +5,8 @@
 
 mod edges;
 mod grip;
+pub mod measure;
+pub mod pivot;
 mod selection;
 mod settings;
 mod tool;

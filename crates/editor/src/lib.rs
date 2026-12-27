@@ -5,12 +5,15 @@
 //! [`Request`].
 
 mod adding;
+mod clipboard;
 mod command;
 mod display;
 mod editor;
+mod handles;
 mod history;
 mod job;
 mod layout;
+mod movement;
 mod painter;
 mod part;
 mod settings;
@@ -22,9 +25,11 @@ mod theme;
 mod viewing;
 
 pub use adding::{Adding, Addition};
+pub use clipboard::Clip;
 pub use command::{Command, Done, Group, Request, commands};
 pub use display::{Display, FaceStyle, LineStyle};
 pub use editor::{Editor, Problem};
+pub use handles::Handling;
 pub use history::Step;
 pub use job::{Job, JobResult};
 pub use layout::{Direction, Layout, Split};

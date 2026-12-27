@@ -255,7 +255,9 @@ fn use_pointer(mut app: App, canvas: &Shared) -> PointerHandlers {
                 }
                 doing = match (pans, grabs) {
                     (true, _) => Gesture::Pan,
-                    (_, true) if app.change(|editor| editor.grab()).is_some() => Gesture::Drag,
+                    (_, true) if app.change(|editor| editor.grab(app.viewing.peek().snap.tidy())).is_some() => {
+                        Gesture::Drag
+                    }
                     _ => Gesture::Turn,
                 };
                 gesture.set(Some(doing));

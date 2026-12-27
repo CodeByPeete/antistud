@@ -3,14 +3,12 @@ use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
-use decimal::Decimal;
 use ldraw::{Change, Document, Edit, FileKey, Library, LineId, Palette, Place};
-use mesh::Placement;
-use tools::{Grip, Refusal, Select, Selection, Tool, WrongSetting};
+use tools::{Refusal, Select, Selection, Tool, WrongSetting};
 
 use crate::history::{Moment, Step};
-use crate::part::{Answer, Drag, Part, PartId, Trial};
-use crate::{Job, JobResult};
+use crate::part::{Answer, Part, PartId, Trial};
+use crate::{Clip, Job, JobResult};
 
 /// All open parts and what they need: the whole app without a screen. Pages, the command line and agents only call it.
 #[derive(Debug, Default)]
@@ -22,6 +20,8 @@ pub struct Editor {
     palette: Arc<Palette>,
     /// Whether shapes follow when a point they share is moved.
     pub moves_neighbours: bool,
+    /// What was copied last, from any part.
+    pub(crate) clip: Clip,
 }
 
 /// Why something can't be done.
@@ -31,6 +31,12 @@ pub enum Problem {
     NoPart,
     /// A command that has to do with what is selected, while nothing is.
     NothingSelected,
+    /// What is selected can't be moved, for example a corner of a used file.
+    NothingMoves,
+    /// Nothing was copied that could be pasted.
+    NothingCopied,
+    /// There is no point, edge or surface to go to.
+    NothingNear,
     /// There is no such command.
     UnknownCommand(String),
     /// The tool refused.
@@ -42,6 +48,9 @@ impl fmt::Display for Problem {
         match self {
             Self::NoPart => out.write_str("Open a part first"),
             Self::NothingSelected => out.write_str("Select something first"),
+            Self::NothingMoves => out.write_str("Nothing of the selection can be moved"),
+            Self::NothingCopied => out.write_str("Copy something first"),
+            Self::NothingNear => out.write_str("There is nothing to go to"),
             Self::UnknownCommand(id) => write!(out, "There is no command {id}"),
             Self::Tool(refusal) => refusal.fmt(out),
         }
@@ -177,37 +186,6 @@ impl Editor {
         Ok(())
     }
 
-    /// Takes hold of what is selected, to move it.
-    pub fn grab(&mut self) -> Result<(), Problem> {
-        let neighbours = self.moves_neighbours;
-        let part = self.part_mut()?;
-        let grip = Grip::new(part.document(), part.selection(), neighbours);
-        if grip.is_empty() {
-            return Err(Problem::NothingSelected);
-        }
-        part.drag = Some(Drag { grip, start: part.history.now().clone(), has_moved: false });
-        Ok(())
-    }
-
-    /// Puts what is held somewhere else, seen from where it was when it was grabbed.
-    pub fn drag(&mut self, by: &Placement<Decimal>) -> Result<(), Problem> {
-        let part = self.part_mut()?;
-        let Some(drag) = &mut part.drag else { return Err(Problem::NothingSelected) };
-        let step = if drag.has_moved { Step::Same } else { Step::New };
-        drag.has_moved = true;
-        let Ok(applied) = drag.start.document.apply(&drag.grip.moved(by)) else { return Ok(()) };
-        let selection = Grip::moved_selection(&drag.start.selection, by);
-        part.change(Moment { document: applied.document, selection }, step);
-        Ok(())
-    }
-
-    /// Lets go of what is held.
-    pub fn release(&mut self) {
-        if let Ok(part) = self.part_mut() {
-            part.drag = None;
-        }
-    }
-
     /// Shows what a tool would do.
     pub fn try_tool(&mut self, tool: &'static Tool) -> Result<(), Problem> {
         let part = self.part_mut()?;
@@ -286,7 +264,7 @@ impl Editor {
     }
 
     /// Where new lines go.
-    fn place(&self) -> Place {
+    pub(crate) fn place(&self) -> Place {
         Place::End
     }
 

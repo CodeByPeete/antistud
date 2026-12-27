@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use tools::{Growth, Kinds};
 use viewport::{Area, Camera, Frame};
 
-use crate::{Adding, Display, Layout, PartId, Snap};
+use crate::{Adding, Display, Handling, Layout, PartId, Snap};
 
 /// How the user looks at parts and works on them by hand: what is shown, from where, what the pointer does, and how the
 /// page is arranged. It says nothing about the parts themselves.
@@ -29,6 +29,8 @@ pub struct Viewing {
     pub act: Act,
     /// How far each step of a movement goes.
     pub snap: Snap,
+    /// How the handles are used.
+    pub handling: Handling,
     /// The shape that is being added.
     pub adding: Option<Adding>,
     /// Which places of the page are open.
@@ -104,6 +106,7 @@ impl Default for Viewing {
             growth: Growth::default(),
             act: Act::Select,
             snap: Snap::default(),
+            handling: Handling::default(),
             adding: None,
             places: Places::default(),
         }
