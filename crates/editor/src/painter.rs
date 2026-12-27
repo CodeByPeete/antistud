@@ -256,6 +256,7 @@ impl PiecePainter<'_> {
                 clipped: place.clipped,
                 mark: place.mark,
                 tag: Some(Tag(place.line.number())),
+                first: 0,
             });
         }
         path.push(file);

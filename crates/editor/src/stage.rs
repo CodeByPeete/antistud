@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use ldraw::{FileKey, LineId, Point, flatten_lines};
 use mesh::Vector;
-use viewport::{Camera, FaceMode, Frame, Layer, Look, Scene, StrokeRule, StrokeStyle, Tag, View};
+use viewport::{Camera, Covering, FaceMode, Frame, HitKind, Layer, Look, Scene, StrokeRule, StrokeStyle, Tag, View};
 
 use crate::{Aim, Display, Editor, FaceStyle, LineStyle, Painter, Subject, Theme, Viewing};
 
@@ -132,16 +132,19 @@ impl Stage {
         let line = |tag: Tag| LineId::from_number(tag.0);
         match aim {
             Aim::Points => {
-                let hit = *self.scene.strokes_at(view, x, y, REACH, &[Layer::Point], false).first()?;
+                let hit = *self
+                    .scene
+                    .strokes_at(view, [x, y], REACH, &[HitKind::Stroke(Layer::Point)], Covering::Every)
+                    .first()?;
                 nearest_point(editor, line(hit.tag), hit.at).map(Target::Point)
             }
             Aim::Edges => {
-                let layers = [Layer::Edge, Layer::Conditional];
-                let hit = *self.scene.strokes_at(view, x, y, REACH, &layers, false).first()?;
+                let layers = [Layer::Edge, Layer::Conditional].map(HitKind::Stroke);
+                let hit = *self.scene.strokes_at(view, [x, y], REACH, &layers, Covering::Every).first()?;
                 Some(Target::Line(line(hit.tag)))
             }
             Aim::Faces | Aim::Subparts => {
-                let hit = self.scene.face_at(view, x, y, &|_| true)?;
+                let hit = self.scene.face_at(view, x, y, Covering::Every)?;
                 Some(Target::Line(line(hit.tag)))
             }
         }

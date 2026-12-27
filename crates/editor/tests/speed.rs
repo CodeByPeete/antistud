@@ -1,13 +1,15 @@
 //! How long the usual actions take with the largest official part. Run with `--release -- --ignored --nocapture`.
 #![allow(clippy::unwrap_used, clippy::print_stdout, reason = "a test may stop and tell")]
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use decimal::Decimal;
-use editor::{Editor, Stage, Step, Viewing};
+use editor::{Editor, Stage, Step, Theme, Viewing};
 use ldraw::Document;
 use mesh::{Matrix, Placement, Vector};
 use tools::{Selection, keyed};
+use viewport::{Area, Covering, Frame, HitKind, Instance, Layer, Scene};
 
 /// The quickest of some tries, as others may use the machine too.
 fn best(name: &str, limit: Duration, mut work: impl FnMut()) {
@@ -42,6 +44,7 @@ fn large_parts_answer_within_a_frame() {
     let mut stage = Stage::default();
     stage.refresh(&editor, &viewing);
     let frame = Duration::from_millis(8);
+    let quick = Duration::from_millis(1);
     best("paint without a change", frame, || drop(stage.refresh(&editor, &viewing)));
 
     let mut at = 14_000;
@@ -55,6 +58,26 @@ fn large_parts_answer_within_a_frame() {
         editor.write(at..at, &["2 24 0 0 0 1 1 1"], Step::New).unwrap();
         stage.refresh(&editor, &viewing);
     });
+    let (width, height) = (1000.0, 800.0);
+    let frame_of_view = Frame {
+        camera: stage.fitting(viewing.eye().camera, width, height),
+        area: Area { x: 0.0, y: 0.0, width, height },
+    };
+    let view = stage.view(frame_of_view, &viewing.eye().display, &viewing, &Theme::default());
+    let points = [HitKind::Stroke(Layer::Point)];
+    let [x, y] = [width / 2.0, height / 2.0];
+    let hover = |scene: &Scene| scene.strokes_at(&view, [x, y], 8.0, &points, Covering::Every);
+    best("point under the pointer, asked first", frame, || {
+        let copy = |instance: &Instance| Instance { model: Arc::new((*instance.model).clone()), ..instance.clone() };
+        assert!(!hover(&Scene { instances: stage.scene().instances.iter().map(copy).collect() }).is_empty());
+    });
+    best("point under the pointer", quick, || drop(hover(stage.scene())));
+    best("surface under the pointer", quick, || drop(stage.scene().face_at(&view, x, y, Covering::Every)));
+    for kind in [points[0], HitKind::Face] {
+        best("all in a rectangle", frame, || {
+            assert!(stage.scene().within(&view, [[0.0; 2], [width, height]], &[kind], Covering::Every).len() > 20_000);
+        });
+    }
     let point = editor.part().unwrap().document().lines().find_map(|line| match line.meaning() {
         ldraw::Meaning::Shape(shape) => Some(shape.points()[0]),
         _ => None,
