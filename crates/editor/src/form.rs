@@ -1,11 +1,11 @@
 //! The fields of a tool: what they begin with, what can be put into them from around, and which ones follow others.
 
 use decimal::Decimal;
-use ldraw::{Colour, Meaning, Point, ShapeKind};
+use ldraw::{Change, Colour, Meaning, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
-use tools::{Axes, Field, Kind, Meant, SettingValue, Setup, Start, Tool};
+use tools::{Axes, Field, Kind, Meant, Select, Selection, SettingValue, Setup, Start, Tool};
 
-use crate::{Editor, Problem, Viewing};
+use crate::{Answer, Editor, Part, Problem, Viewing, count};
 
 /// A value that can be put into a field with one press.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -14,6 +14,72 @@ pub struct Offer {
     pub from: &'static str,
     /// The value.
     pub value: String,
+}
+
+/// What a tool says before it is applied.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Told {
+    /// What it has found or would do, or why it can't do anything.
+    pub sentence: String,
+    /// What the button does.
+    pub button: String,
+    /// Whether there is anything to do.
+    pub is_ready: bool,
+    /// A text to take along.
+    pub text: Option<String>,
+}
+
+impl Part {
+    /// What the tool that is tried says, as soon as its result is known.
+    pub fn told(&self) -> Option<Told> {
+        let nothing = |sentence| Told { sentence, button: "Nothing to do".into(), ..Told::default() };
+        Some(match self.outcome()? {
+            Ok(answer) => {
+                let counts = answer.output.counts.iter().filter(|count| count.number > 0).map(ToString::to_string);
+                let sentence = listed(&counts.collect::<Vec<_>>());
+                match answer.action(self.selection()) {
+                    Some(button) => Told { sentence, button, is_ready: true, text: answer.output.text.clone() },
+                    None => Told { text: answer.output.text.clone(), ..nothing(sentence) },
+                }
+            }
+            Err(refusal) => nothing(format!("{refusal}.")),
+        })
+    }
+}
+
+impl Answer {
+    /// What applying it does.
+    fn action(&self, selected: &Selection) -> Option<String> {
+        let (mut added, mut removed, mut replaced) = (0, 0, 0);
+        for change in &self.output.edit.changes {
+            match change {
+                Change::Insert(_, lines) => added += lines.len(),
+                Change::Remove(_) => removed += 1,
+                Change::Replace(..) | Change::Reshape(..) => replaced += 1,
+            }
+        }
+        Some(match (added, removed, replaced) {
+            (0, 0, 0) => match &self.output.select {
+                Select::These(selection) if selection != selected => "Select them".to_owned(),
+                _ => return None,
+            },
+            (_, 0, 0) => format!("Add {}", count(added, "line")),
+            (0, _, 0) => format!("Remove {}", count(removed, "line")),
+            (0, 0, _) => format!("Change {}", count(replaced, "line")),
+            (0, _, _) => format!("Change {}", count(removed + replaced, "line")),
+            (_, 0, _) => format!("Add {}, change {replaced}", count(added, "line")),
+            _ => format!("Replace {}", count(removed + replaced, "line")),
+        })
+    }
+}
+
+/// Everything in one sentence.
+fn listed(counts: &[String]) -> String {
+    match counts {
+        [] => "Nothing here to change.".to_owned(),
+        [only] => format!("{only}."),
+        [first @ .., last] => format!("{} and {last}.", first.join(", ")),
+    }
 }
 
 impl Editor {

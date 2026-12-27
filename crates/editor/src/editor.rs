@@ -267,7 +267,10 @@ impl Editor {
             Select::These(selection) => selection.clone(),
         };
         part.trial = None;
-        if !answer.output.edit.is_empty() {
+        if answer.output.edit.is_empty() {
+            // It has found something without changing it.
+            self.select(selection)?;
+        } else {
             part.change(Moment { document: answer.document.clone(), selection }, Step::New);
         }
         Ok(answer)

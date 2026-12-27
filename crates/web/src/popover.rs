@@ -5,6 +5,7 @@ use wasm_bindgen::JsCast;
 
 use crate::app::{Overlay, use_app};
 use crate::controls::Icon;
+use crate::panels::{ColourMenu, OffersMenu};
 use crate::views::{AddMenu, DisplayMenu, LayoutMenu, SnapMenu, ViewMenu};
 
 /// A menu beside the button that opened it.
@@ -28,6 +29,10 @@ pub enum Menu {
     Snap,
     /// Everything about one view: where it looks from, and its place.
     View(usize),
+    /// What can be put into this field of a tool.
+    Offers(&'static str),
+    /// The colours that this field of a tool can have.
+    Colour(&'static str),
 }
 
 /// The sides of what a menu belongs to, in pixels of the page: left, top, right, bottom.
@@ -46,6 +51,8 @@ impl Menu {
             Self::Add => "add",
             Self::Snap => "snap",
             Self::View(_) => "view",
+            Self::Offers(_) => "offers",
+            Self::Colour(_) => "paints",
         }
     }
 
@@ -56,6 +63,8 @@ impl Menu {
             Self::Add => "Add",
             Self::Snap => "Snap",
             Self::View(_) => "View",
+            Self::Offers(_) => "Take from",
+            Self::Colour(_) => "Colour",
         }
     }
 }
@@ -100,18 +109,21 @@ impl Popover {
 #[component]
 pub fn MenuButton(
     menu: Menu,
-    icon: String,
+    #[props(default)] icon: String,
     #[props(default)] text: String,
     /// Whether the text goes away when there is little room.
     #[props(default)]
     optional: bool,
     #[props(default)] on: bool,
+    /// A picture of what is chosen.
+    children: Element,
 ) -> Element {
     let mut app = use_app();
     let is_open = app.overlay.read().is_some_and(|overlay| overlay.menu() == Some(menu));
     rsx! {
         button {
             class: if on || is_open { "on" },
+            r#type: "button",
             title: menu.name(),
             aria_label: menu.name(),
             aria_haspopup: "dialog",
@@ -120,7 +132,10 @@ pub fn MenuButton(
                 let popover = Popover::beside(menu, &event).filter(|_| !is_open);
                 app.overlay.set(popover.map(Overlay::Popover));
             },
-            Icon { name: icon }
+            if !icon.is_empty() {
+                Icon { name: icon }
+            }
+            {children}
             if !text.is_empty() {
                 span { class: if optional { "optional" }, "{text}" }
             }
@@ -147,6 +162,8 @@ pub fn OpenPopover(popover: Popover) -> Element {
                 Menu::Add => rsx! { AddMenu {} },
                 Menu::Snap => rsx! { SnapMenu {} },
                 Menu::View(eye) => rsx! { ViewMenu { eye } },
+                Menu::Offers(field) => rsx! { OffersMenu { field } },
+                Menu::Colour(field) => rsx! { ColourMenu { field } },
             }
         }
     }

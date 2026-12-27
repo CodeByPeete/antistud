@@ -1,6 +1,8 @@
 //! What happens to a number while somebody types it or turns a wheel over it.
 
 use decimal::Decimal;
+use ldraw::Point;
+use mesh::Vector;
 
 use crate::settings::{Kind, Unit};
 
@@ -68,6 +70,25 @@ pub fn stepped(value: &str, kind: &Kind, steps: i32, length: Decimal) -> Option<
     Some(within((value + step * Decimal::from(steps)).round_places(digits), kind).to_string())
 }
 
+/// How many digits an angle shows.
+const ANGLE_DIGITS: i32 = 6;
+
+/// A direction as its length, its angle from the z axis and its angle around it, both in degrees.
+pub fn spherical(direction: Point) -> [Decimal; 3] {
+    let [x, y, z] = direction.map(Decimal::to_f64).0;
+    let angles = [x.hypot(y).atan2(z).to_degrees(), y.atan2(x).to_degrees()];
+    let [from_z, around_z] = angles.map(|angle| Decimal::from_f64(angle).round_places(ANGLE_DIGITS).stripped());
+    [direction.length().round_places(CALCULATED).stripped(), from_z, around_z]
+}
+
+/// The direction with this length and these angles, see [`spherical`].
+pub fn direction([length, from_z, around_z]: [Decimal; 3]) -> Point {
+    let [length, from_z, around_z] = [length, from_z, around_z].map(Decimal::to_f64);
+    let ((up, along), (y, x)) = (from_z.to_radians().sin_cos(), around_z.to_radians().sin_cos());
+    Vector([length * up * x, length * up * y, length * along])
+        .map(|value| Decimal::from_f64(value).round_places(CALCULATED).stripped())
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a test may stop")]
@@ -104,5 +125,17 @@ mod tests {
         assert_eq!(stepped("1", &LENGTH, -1, Decimal::new(1, 4)).unwrap(), ".9999");
         assert_eq!(stepped("19", &COUNT, 5, grid).unwrap(), "20");
         assert_eq!(stepped("much", &LENGTH, 1, grid), None);
+    }
+
+    /// proves: DLG-021 DLG-022
+    #[test]
+    fn a_direction_has_angles() {
+        let number = |value| Decimal::new(value, 0);
+        assert_eq!(spherical(Vector([0, 0, 2].map(number))), [2, 0, 0].map(number));
+        assert_eq!(spherical(Vector([0, -3, 0].map(number))), [3, 90, -90].map(number));
+        let slanted = direction([10, 90, 60].map(number));
+        assert_eq!(slanted, Vector([number(5), Decimal::new(866_025_404, 8), number(0)]));
+        assert_eq!(spherical(slanted), [10, 90, 60].map(number));
+        assert_eq!(direction([0, 45, 45].map(number)), Vector([0; 3].map(number)));
     }
 }

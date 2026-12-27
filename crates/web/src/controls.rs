@@ -1,10 +1,6 @@
-use decimal::{Decimal, evaluate};
 use dioxus::html::geometry::ElementPoint;
 use dioxus::prelude::*;
-use editor::Step;
 use wasm_bindgen::JsCast;
-
-use crate::app::{App, use_app};
 
 /// A picture from `icons.svg`, in the colour of the text.
 #[component]
@@ -27,22 +23,23 @@ pub fn IconButton(
 ) -> Element {
     let title = if keys.is_empty() { label.clone() } else { format!("{label} ({keys})") };
     rsx! {
-        button { class: "icon-button", aria_label: label, title, disabled, onclick: move |_| onclick.call(()),
+        button { class: "icon-button", r#type: "button", aria_label: label, title, disabled, onclick: move |_| onclick.call(()),
             Icon { name: icon }
         }
     }
 }
 
-/// Choices side by side, one of which is taken.
+/// Choices side by side. One of them is taken, or none if something else is.
 #[component]
-pub fn Tabs(label: String, names: Vec<String>, chosen: usize, onchoose: EventHandler<usize>) -> Element {
+pub fn Tabs(label: String, names: Vec<String>, chosen: Option<usize>, onchoose: EventHandler<usize>) -> Element {
     rsx! {
         div { class: "tabs", role: "tablist", aria_label: label,
             for (at, name) in names.into_iter().enumerate() {
                 button {
                     role: "tab",
-                    class: if at == chosen { "on" },
-                    aria_selected: at == chosen,
+                    r#type: "button",
+                    class: if Some(at) == chosen { "on" },
+                    aria_selected: Some(at) == chosen,
                     onclick: move |_| onchoose.call(at),
                     "{name}"
                 }
@@ -62,7 +59,11 @@ pub fn Row(
     onclick: EventHandler,
 ) -> Element {
     rsx! {
-        button { class: if on { "row on" } else { "row" }, title: hint, onclick: move |_| onclick.call(()),
+        button {
+            class: if on { "row on" } else { "row" },
+            r#type: "button",
+            title: hint,
+            onclick: move |_| onclick.call(()),
             if !icon.is_empty() {
                 Icon { name: icon }
             }
@@ -76,161 +77,19 @@ pub fn Row(
 
 /// Yes or no.
 #[component]
-pub fn Switch(label: String, on: bool, onchange: EventHandler<bool>) -> Element {
+pub fn Switch(label: String, #[props(default)] help: String, on: bool, onchange: EventHandler<bool>) -> Element {
     rsx! {
-        button { class: "switch", role: "switch", aria_checked: on, onclick: move |_| onchange.call(!on),
+        button {
+            class: "switch",
+            r#type: "button",
+            role: "switch",
+            title: help,
+            aria_checked: on,
+            onclick: move |_| onchange.call(!on),
             span { "{label}" }
             i {}
         }
     }
-}
-
-/// A value between two others, to be dragged.
-#[component]
-pub fn Slider(
-    label: String,
-    value: f64,
-    least: f64,
-    most: f64,
-    #[props(default = 1.0)] step: f64,
-    #[props(default)] unit: String,
-    onchange: EventHandler<f64>,
-) -> Element {
-    let part = 100.0 * (value - least) / (most - least);
-    rsx! {
-        div { class: "field",
-            label { "{label}" b { "{value}{unit}" } }
-            input {
-                r#type: "range",
-                aria_label: label,
-                min: least,
-                max: most,
-                step,
-                value,
-                style: "--p: {part}%",
-                oninput: move |event| {
-                    if let Ok(value) = event.value().parse() {
-                        onchange.call(value);
-                    }
-                },
-            }
-        }
-    }
-}
-
-/// A value that somebody gave.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Given {
-    /// What was typed, or where the drag is.
-    pub text: String,
-    /// Whether it goes on with the same drag, so that all of it is one step for undo.
-    pub step: Step,
-}
-
-/// How many pixels a drag goes for one step.
-const PIXELS_PER_STEP: f64 = 4.0;
-
-/// A value that is typed. `onchange` is told when it is finished. A number can also be changed with the arrow keys, or
-/// by dragging the letter of its axis.
-#[component]
-pub fn Input(
-    #[props(default)] label: String,
-    #[props(default)] axis: String,
-    value: String,
-    /// How far one step goes, for numbers.
-    #[props(default)]
-    step: Option<Decimal>,
-    onchange: EventHandler<Given>,
-) -> Element {
-    /// Where the pointer was and what the value was when the drag began, and how many steps it went.
-    #[derive(Clone, Copy)]
-    struct Drag {
-        pointer: f64,
-        value: Decimal,
-        steps: Option<i32>,
-    }
-    let mut drag = use_signal(|| None::<Drag>);
-    let number = value.parse::<Decimal>().ok().zip(step);
-    let give = move |value: Decimal, step| onchange.call(Given { text: value.stripped().to_string(), step });
-    let press = move |event: PointerEvent| {
-        if let Some((value, _)) = number {
-            event.prevent_default();
-            capture(&event);
-            drag.set(Some(Drag { pointer: event.client_coordinates().x, value, steps: None }));
-        }
-    };
-    let moved = move |event: PointerEvent| {
-        let Some((Drag { pointer, value, steps }, step)) = drag().zip(step) else { return };
-        let now = ((event.client_coordinates().x - pointer) / PIXELS_PER_STEP) as i32;
-        if steps.unwrap_or_default() != now {
-            drag.set(Some(Drag { pointer, value, steps: Some(now) }));
-            give(value + step * Decimal::from(now), if steps.is_none() { Step::New } else { Step::Same });
-        }
-    };
-    let key = move |event: KeyboardEvent| {
-        let direction = match event.key() {
-            Key::ArrowUp => Decimal::ONE,
-            Key::ArrowDown => -Decimal::ONE,
-            _ => return,
-        };
-        if let Some((value, step)) = number {
-            event.prevent_default();
-            give(value + step * direction, Step::New);
-        }
-    };
-    rsx! {
-        label { class: if axis.is_empty() { "input wide" } else { "input" },
-            if !axis.is_empty() {
-                span {
-                    class: "axis {axis.to_lowercase()}",
-                    onpointerdown: press,
-                    onpointermove: moved,
-                    onpointerup: move |_| drag.set(None),
-                    onpointercancel: move |_| drag.set(None),
-                    "{axis}"
-                }
-            }
-            input {
-                value,
-                inputmode: if step.is_some() { "decimal" },
-                aria_label: if label.is_empty() { axis.clone() } else { label.clone() },
-                onkeydown: key,
-                onchange: move |event| onchange.call(Given { text: event.value(), step: Step::New }),
-            }
-        }
-    }
-}
-
-/// One number with its name above.
-#[component]
-pub fn Number(
-    label: String,
-    #[props(default)] note: String,
-    value: Decimal,
-    step: Decimal,
-    onchange: EventHandler<(Decimal, Step)>,
-) -> Element {
-    let app = use_app();
-    rsx! {
-        div { class: "field",
-            label { "{label}" small { "{note}" } }
-            Input {
-                label,
-                value: value.to_string(),
-                step,
-                onchange: move |given: Given| {
-                    if let Some(value) = number(app, &given.text) {
-                        onchange.call((value, given.step));
-                    }
-                },
-            }
-        }
-    }
-}
-
-/// What a typed formula gives.
-pub fn number(app: App, text: &str) -> Option<Decimal> {
-    evaluate(text, &|_| None).map_err(|error| app.say(error.to_string())).ok()
 }
 
 /// Lets an element hear a pointer that is pressed on it even outside of it.
@@ -245,9 +104,15 @@ pub fn capture(event: &PointerEvent) {
 
 /// One of several values, from a list that opens.
 #[component]
-pub fn Select(label: String, options: Vec<[String; 2]>, value: String, onchange: EventHandler<String>) -> Element {
+pub fn Select(
+    label: String,
+    #[props(default)] help: String,
+    options: Vec<[String; 2]>,
+    value: String,
+    onchange: EventHandler<String>,
+) -> Element {
     rsx! {
-        div { class: "field",
+        div { class: "field", title: help,
             label { "{label}" }
             div { class: "input wide",
                 select { aria_label: label, onchange: move |event| onchange.call(event.value()),

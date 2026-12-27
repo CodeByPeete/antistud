@@ -64,8 +64,14 @@
   width: 244px;
 }
 
-.popover.view {
+.popover.view,
+.popover.offers {
   width: 244px;
+}
+
+.popover.paints {
+  width: 264px;
+  max-height: 420px;
 }
 
 .popover.lay,

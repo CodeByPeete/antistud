@@ -34,7 +34,7 @@ pub use settings::{Axes, Choice, Field, Kind, Meant, SettingValue, Settings, Set
 pub use slant::Slant;
 pub use tool::{Count, Input, Operation, Output, Refusal, Section, Select, Tool};
 pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes, turn};
-pub use typing::{Typed, stepped, typed};
+pub use typing::{Typed, direction, spherical, stepped, typed};
 
 /// All tools, section by section.
 pub const TOOLS: &[Tool] = &[

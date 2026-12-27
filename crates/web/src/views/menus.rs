@@ -6,7 +6,8 @@ use web_sys::HtmlCanvasElement;
 
 use super::canvas::{Canvas, Sample};
 use crate::app::{use_app, use_viewing};
-use crate::controls::{IconButton, Number, Row, Switch};
+use crate::controls::{IconButton, Row, Switch};
+use crate::inputs::Number;
 
 fn command(id: &str) -> Option<Command> {
     editor::commands().find(|command| command.id == id)

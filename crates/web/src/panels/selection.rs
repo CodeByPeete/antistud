@@ -5,7 +5,9 @@ use ldraw::{Backdrop, Colour, LineId, Meaning, Point, Reference, Shape, ShapeKin
 use tools::{Selection, measure};
 
 use crate::app::{use_app, use_viewing};
-use crate::controls::{Given, Icon, IconButton, Input, Number, Row, Switch, number};
+use crate::controls::{Icon, IconButton, Row, Switch};
+use crate::inputs::{Given, Input, Number, number};
+use crate::panels::colours::described;
 use crate::views::Canvas;
 
 /// The letters of the axes.
@@ -156,21 +158,7 @@ fn ColourRow(colours: Vec<Colour>) -> Element {
             rsx! { div { class: "row", span { "Several colours" } } }
         };
     };
-    let palette = editor.palette();
-    let name = match colour {
-        Colour::MAIN => "Main colour".to_owned(),
-        Colour::EDGE => "Edge colour".to_owned(),
-        Colour::Code(code) => {
-            palette.get(code).map_or_else(|| format!("Colour {code}"), |paint| paint.name.replace('_', " "))
-        }
-        other => other.to_string(),
-    };
-    let shown = match colour {
-        Colour::MAIN => palette.surface(main()),
-        Colour::EDGE => palette.get(16).map(|paint| [paint.edge[0], paint.edge[1], paint.edge[2], 255]),
-        other => palette.surface(other),
-    };
-    let [red, green, blue, _] = shown.unwrap_or([128; 4]);
+    let (name, [red, green, blue]) = described(editor.palette(), main(), colour);
     rsx! {
         div { class: "row",
             i { class: "chip", style: "background: rgb({red} {green} {blue})" }
@@ -446,10 +434,10 @@ fn AlsoSelect() -> Element {
     let app = use_app();
     let ways = [
         ("select-touching", "merge", "Touching"),
-        ("select-same-plane", "slant", "Same plane"),
+        ("select-same-plane", "slanted-matrix", "Same plane"),
         ("select-same-colour", "colour", "Same colour"),
         ("select-same-kind", "duplicate", "Same kind"),
-        ("select-inverse", "swap", "Everything else"),
+        ("select-inverse", "swap-axes", "Everything else"),
     ];
     rsx! {
         h3 { "Also select" }

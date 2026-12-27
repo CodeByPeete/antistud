@@ -105,3 +105,20 @@ fn a_tool_can_work_at_once() {
     assert_eq!(editor.part().unwrap().document().text(), "2 4 0 0 0 1 0 0");
     assert!(editor.part().unwrap().trial().is_none());
 }
+
+#[test]
+fn a_tool_says_what_it_would_do() {
+    let mut editor = editor("2 24 0 0 0 1 0 0\n2 24 0 0 0 0 1 0");
+    let told = |editor: &mut Editor, tool: &str| {
+        editor.run(&mut Viewing::default(), tool).unwrap();
+        assert_eq!(editor.part().unwrap().told(), None, "nothing is known yet");
+        editor.answer(editor.job().unwrap().run(&|_| {})).unwrap();
+        let told = editor.part().unwrap().told().unwrap();
+        (told.sentence, told.button, told.is_ready)
+    };
+    let said = |sentence: &str, button: &str, is_ready| (sentence.to_owned(), button.to_owned(), is_ready);
+    let nothing = said("Select what you want to colour first.", "Nothing to do", false);
+    assert_eq!(told(&mut editor, "colour"), nothing);
+    select(&mut editor, &[0, 1]);
+    assert_eq!(told(&mut editor, "colour"), said("2 coloured lines.", "Change 2 lines", true));
+}

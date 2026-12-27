@@ -98,13 +98,13 @@ settings! {
     pub struct SetCoordinates {
         /// The coordinates.
         to: Point = Point::ZERO, "To", Kind::Point(Meant::PlaceIn { frame: "frame", axes: "axes" }), "", start Start::LastPoint;
-        /// A line that has the coordinates instead.
-        onto: Option<[Point; 2]> = None, "Onto a line", Kind::Segment,
-            "Takes the coordinates from the line instead, where the ones that stay are the same.";
         /// Which of them change.
         axes: Axes = Axes([false; 3]), "Change", Kind::Axes, "Coordinates on other axes stay.";
         /// Whose axes count.
         frame: Frame = Frame::IDENTITY, "Along", Kind::Frame, FRAME_HELP;
+        /// A line that has the coordinates instead.
+        onto: Option<[Point; 2]> = None, "Onto a line", Kind::Segment,
+            "Takes the coordinates from the line instead, where the ones that stay are the same.";
         /// Whether the original stays.
         copy: bool = false, "Make a copy", Kind::Switch, COPY_HELP;
         /// Whether shapes with common points follow.
