@@ -21,14 +21,25 @@ pub struct Handling {
     pub is_global: bool,
     /// Whether neighbours still move after something was pasted.
     pub keeps_neighbours: bool,
-    /// The axes on which the arrow keys work.
+    /// The axes that were chosen for the arrow keys. Without any, those of the handle that was touched last count.
     #[serde(skip)]
     pub axes: Axes,
+    /// The handle that the pointer touched last, together with those before it if Control was held. It stays after the
+    /// pointer left.
+    #[serde(skip)]
+    pub touched: Option<Handle>,
     /// What follows the pointer without a pressed button.
     #[serde(skip)]
     pub instant: Option<Handle>,
     /// How thick the handles are.
     pub look: HandleLook,
+}
+
+impl Handling {
+    /// The axes on which the arrow keys work.
+    pub fn working_axes(&self) -> Axes {
+        if self.axes == Axes::NONE { self.touched.map_or(Axes::NONE, Handle::axes) } else { self.axes }
+    }
 }
 
 /// How many times as thick as usual the parts of the handles are.
@@ -93,6 +104,11 @@ impl Handle {
         }
     }
 
+    /// Whether it does all that another one does.
+    fn covers(self, other: Self) -> bool {
+        self == other || self == other.joined(self)
+    }
+
     /// The axes it works on.
     pub fn axes(self) -> Axes {
         match self {
@@ -107,7 +123,7 @@ impl Handle {
 /// How long an arrow is in a large view and in a small one, in pixels.
 const ARROW: [f64; 2] = [68.0, 48.0];
 /// Views with less than this in one direction are small.
-const SMALL: f64 = 400.0;
+const SMALL: f64 = 480.0;
 /// The other sizes, as parts of the length of an arrow.
 const RING: f64 = 0.8;
 const OUTER_RING: f64 = 0.96;
@@ -247,8 +263,22 @@ impl Handles {
         nearest.filter(|(_, far)| *far < REACH).map(|(handle, _)| handle)
     }
 
-    /// How the handles look while one is under the pointer or held, and while the arrow keys work on some axes.
-    pub fn sketches(&self, hovered: Option<Handle>, keys: Axes) -> Vec<Sketch> {
+    /// Whether the arrow keys do what a handle does, if some axes are chosen for them.
+    fn has_keys(&self, handle: Handle, keys: Axes) -> bool {
+        match handle {
+            Handle::Move(axes) => keys.with(axes) == keys,
+            // With all handles they only move.
+            _ if self.act == Act::All => false,
+            Handle::Scale(axes) => keys.with(axes) == keys,
+            Handle::Turn(axis) => keys != Axes::ALL && keys.0[axis],
+            Handle::Roll => keys == Axes::ALL,
+            Handle::Pan => false,
+        }
+    }
+
+    /// How the handles look while one is [`touched`](Handling::touched) or held, and with the axes that were chosen for
+    /// the arrow keys.
+    pub fn sketches(&self, touched: Option<Handle>, keys: Axes) -> Vec<Sketch> {
         const WIDTH: f64 = 2.5;
         const HELD_WIDTH: f64 = 4.0;
         const HEAD: f64 = 10.0;
@@ -256,19 +286,17 @@ impl Handles {
         const MIDDLE: f64 = 4.0;
         const OUTLINE: f64 = 1.5;
         let look = self.look;
+        let thick = |width: f64, factor: f64| width * factor * look.all;
         let mut sketches = Vec::new();
         // Squares are below the arrows, and what wins under the pointer is on top.
         for (handle, points) in self.all().into_iter().rev() {
-            let is_hovered =
-                hovered.is_some_and(|hovered| hovered.joined(handle) == hovered && hovered.on(handle.axes()) == handle);
-            let has_keys = keys != Axes::NONE && keys.with(handle.axes()) == keys;
+            let is_touched = touched.is_some_and(|touched| touched.covers(handle));
             let (role, is_held) = match handle {
-                _ if has_keys => (Role::Held, true),
-                _ if is_hovered => (if keys == Axes::NONE { Role::Held } else { Role::Quiet }, true),
+                _ if self.has_keys(handle, keys) => (Role::Held, true),
+                _ if is_touched => (if keys == Axes::NONE { Role::Held } else { Role::Quiet }, true),
                 Handle::Roll | Handle::Pan => (Role::Quiet, false),
                 _ => (Role::Axis(self.colour(handle)), false),
             };
-            let thick = |width: f64, factor: f64| width * factor * look.all;
             let line = |points, factor| {
                 let width = thick(if is_held { HELD_WIDTH } else { WIDTH }, factor);
                 Sketch { form: Form::Line { points, width }, role }
@@ -301,7 +329,7 @@ impl Handles {
             }
         }
         if self.act != Act::Select {
-            let radius = thick_middle(MIDDLE, &look);
+            let radius = thick(MIDDLE, look.middle);
             let dot = |radius, role| Sketch { form: Form::Dot { at: self.middle, radius }, role };
             sketches.extend([dot(radius + OUTLINE, Role::Ink), dot(radius, Role::OnColour)]);
         }
@@ -406,10 +434,6 @@ impl Handles {
         let (from, to) = (arm(from), arm(to));
         around.dot(from.cross(to)).atan2(from.dot(to)).to_degrees()
     }
-}
-
-fn thick_middle(radius: f64, look: &HandleLook) -> f64 {
-    radius * look.middle * look.all
 }
 
 fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
