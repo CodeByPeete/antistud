@@ -75,9 +75,10 @@ impl Use {
         let placement: Placement = reference.placement.to();
         let mirrored = reference.placement.matrix.determinant().is_negative();
         // The picture that is nearest to a surface wins.
-        let print = print.cloned().or_else(|| self.print.clone()).map(|print| {
-            Arc::new(Print { decal: Arc::clone(&print.decal), placement: print.placement * placement })
-        });
+        let print = print
+            .cloned()
+            .or_else(|| self.print.clone())
+            .map(|print| Arc::new(Print { decal: Arc::clone(&print.decal), placement: print.placement * placement }));
         Some(Self {
             placement: self.placement * placement,
             main: if reference.colour == Colour::MAIN { self.main } else { reference.colour },
@@ -294,11 +295,7 @@ pub const fn is_measure(kind: ldraw::ShapeKind) -> bool {
 /// Puts everything that a line draws into one model of its own, where single shapes can differ from the other uses of
 /// their files: `mark` and `bulges` tell how, by the place of the shape. The shared models are left for looks with
 /// pictures.
-pub fn baked(
-    instances: &mut Vec<Instance>,
-    mark: impl Fn(u64) -> Option<Mark>,
-    bulges: impl Fn(u64) -> [f32; 4],
-) {
+pub fn baked(instances: &mut Vec<Instance>, mark: impl Fn(u64) -> Option<Mark>, bulges: impl Fn(u64) -> [f32; 4]) {
     let Some(tag) = instances.iter().find_map(|instance| instance.tag) else { return };
     let mut model = Model::default();
     for instance in instances.iter().filter(|instance| instance.occasion != Occasion::Real) {

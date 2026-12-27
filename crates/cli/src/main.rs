@@ -57,9 +57,7 @@ impl<'a> Request<'a> {
         let mut given = given.iter().map(String::as_str);
         while let Some(word) = given.next() {
             match word.strip_prefix("--") {
-                Some(
-                    name @ ("library" | "out" | "size" | "view" | "faces" | "lines" | "theme" | "toggle"),
-                ) => {
+                Some(name @ ("library" | "out" | "size" | "view" | "faces" | "lines" | "theme" | "toggle")) => {
                     request.options.push((name, given.next().ok_or(format!("--{name} needs a value"))?));
                 }
                 Some(name) => return Err(format!("There is no option --{name}\n{HELP}").into()),

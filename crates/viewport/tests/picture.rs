@@ -5,8 +5,8 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use mesh::{Matrix, Placement, Vector};
 use viewport::{
-    Area, Camera, Covering, Decal, Face, FaceMode, Finish, Frame, Grain, HitKind, Image, Ink, Instance, Layer, Look, Mark,
-    Model, Occasion, Picture, Projection, Renderer, Scene, Shadow, Sheet, Side, Stroke, StrokeColour, StrokeRule,
+    Area, Camera, Covering, Decal, Face, FaceMode, Finish, Frame, Grain, HitKind, Image, Ink, Instance, Layer, Look,
+    Mark, Model, Occasion, Picture, Projection, Renderer, Scene, Shadow, Sheet, Side, Stroke, StrokeColour, StrokeRule,
     StrokeStyle, Tag, View,
 };
 

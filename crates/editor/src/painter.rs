@@ -181,11 +181,10 @@ impl Painter {
             pieces: &mut self.pieces,
         };
         for (id, entries) in chunks {
-            let stays = |chunk: &Chunk| stays.contains(&id) && !touched.iter().any(|point| chunk.points.contains(point));
-            let chunk = old
-                .remove(&id)
-                .filter(stays)
-                .unwrap_or_else(|| chunk(&mut maker, subject, &self.folds, entries));
+            let stays =
+                |chunk: &Chunk| stays.contains(&id) && !touched.iter().any(|point| chunk.points.contains(point));
+            let chunk =
+                old.remove(&id).filter(stays).unwrap_or_else(|| chunk(&mut maker, subject, &self.folds, entries));
             painting.scene.instances.extend(chunk.scene.instances.iter().cloned());
             painting.range = joined(painting.range, chunk.range);
             painting.not_loaded.extend(chunk.missing.iter().cloned());
@@ -199,8 +198,7 @@ impl Painter {
                 let picture = self.images.find(subject.library, &backdrop.path, &mut painting.not_loaded);
                 let shown = picture.map(|picture| {
                     let [width, height] = picture.size().map(f64::from);
-                    let decal =
-                        Decal { picture, gloss: None, projection: Projection::Planar, is_material: false };
+                    let decal = Decal { picture, gloss: None, projection: Projection::Planar, is_material: false };
                     backdrop_of(backdrop, decal, width / height, line.id(), mark(subject, line.id()))
                 });
                 painting.scene.instances.extend(shown);
@@ -292,12 +290,7 @@ fn chunks(mut entries: impl Iterator<Item = Entry>) -> impl Iterator<Item = (Lin
     })
 }
 
-fn chunk(
-    maker: &mut Maker<'_>,
-    subject: &Subject<'_>,
-    folds: &Folds,
-    entries: Vec<Entry>,
-) -> Chunk {
+fn chunk(maker: &mut Maker<'_>, subject: &Subject<'_>, folds: &Folds, entries: Vec<Entry>) -> Chunk {
     let whole = |line, mark| Use {
         placement: Placement::IDENTITY,
         main: subject.main,

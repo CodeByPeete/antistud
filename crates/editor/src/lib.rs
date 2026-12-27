@@ -14,6 +14,7 @@ mod handles;
 mod history;
 mod job;
 mod layout;
+mod letters;
 mod movement;
 mod numbers;
 mod painter;

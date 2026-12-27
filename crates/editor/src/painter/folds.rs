@@ -24,9 +24,7 @@ impl Fold {
         let point = |at: usize| shape.points()[at].drawn();
         match shape.kind() {
             ShapeKind::Line => Some(Self { ends: [point(0), point(1)], beside: None }),
-            ShapeKind::Conditional => {
-                Some(Self { ends: [point(0), point(1)], beside: Some([point(2), point(3)]) })
-            }
+            ShapeKind::Conditional => Some(Self { ends: [point(0), point(1)], beside: Some([point(2), point(3)]) }),
             _ => None,
         }
     }
@@ -93,7 +91,8 @@ impl Folds {
                     Some(Way { direction, beside })
                 })
                 .collect();
-            let (Some(next), Some(last)) = (toward(corners[(at + 1) % count]), toward(corners[(at + count - 1) % count]))
+            let (Some(next), Some(last)) =
+                (toward(corners[(at + 1) % count]), toward(corners[(at + count - 1) % count]))
             else {
                 return own;
             };
@@ -143,7 +142,9 @@ fn around(ways: &[Way], [start, end]: [Vector; 2], mut plane: Vector, sense: f64
             .iter()
             .map(|way| way.direction)
             .chain([end])
-            .filter(|direction| plane.dot(*direction).abs() < FLAT && !is_same(*direction, at) && turn(*direction) > 0.0)
+            .filter(|direction| {
+                plane.dot(*direction).abs() < FLAT && !is_same(*direction, at) && turn(*direction) > 0.0
+            })
             .min_by(|a, b| turn(*a).total_cmp(&turn(*b)));
         match next {
             Some(next) => at = next,
@@ -188,7 +189,10 @@ mod tests {
         let normals = folds("5 24 0 -1 0 0 -1 9 -1 0 0 1 0 0").normals(&left, normal).unwrap();
         assert_eq!([normals[0], normals[3]], [own; 2]);
         for normal in [normals[1], normals[2]] {
-            assert!(normal[0].abs() < 1e-6 && normal[1].abs() > 0.999, "it points straight up at the ridge: {normal:?}");
+            assert!(
+                normal[0].abs() < 1e-6 && normal[1].abs() > 0.999,
+                "it points straight up at the ridge: {normal:?}"
+            );
         }
         let both = folds("5 24 0 -1 0 0 -1 9 -1 0 0 1 0 0\n2 24 0 -1 0 0 -1 9");
         assert_eq!(both.normals(&left, normal), None);

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use mesh::{Matrix, Vector};
+use mesh::Vector;
 use viewport::{
     FaceMode, Frame, Ink, Instance, Layer, Look, Model, Shadow, Sheet, Stroke, StrokeColour, StrokeRule, StrokeStyle,
     Tag, View,
@@ -138,9 +138,9 @@ impl Stage {
 
     /// Grids through the handles, and lines along the axes on which something is moved without a pressed button.
     fn guide(&self, model: &mut Model, frame: Frame, display: &Display, viewing: &Viewing, theme: &Theme) {
-        let matrix = if viewing.handling.is_global { Matrix::IDENTITY } else { self.pivot.matrix };
-        let origin = self.pivot.offset.to::<f32>();
-        let axes: [Vector<f32>; 3] = matrix.columns().map(|axis| axis.unit().unwrap_or_default().to());
+        let pivot = viewing.handling.pivot(self.pivot);
+        let origin = pivot.offset.drawn();
+        let axes: [Vector<f32>; 3] = pivot.matrix.columns().map(|axis| axis.real().unit().unwrap_or_default().to());
         let mut draw = |axis: usize, middle: Vector<f32>, length: f32, opacity: f32| {
             let [red, green, blue] = theme.axes[axis].map(|part| (part * 255.0) as u8);
             let ends = [middle - axes[axis] * length, middle + axes[axis] * length];
@@ -155,7 +155,8 @@ impl Stage {
             let length = step * GRID_LINES as f32;
             for axis in 0..3 {
                 for beside in [1, 2].map(|other| axes[(axis + other) % 3]) {
-                    (-GRID_LINES..=GRID_LINES).for_each(|at| draw(axis, origin + beside * (step * at as f32), length, 0.35));
+                    (-GRID_LINES..=GRID_LINES)
+                        .for_each(|at| draw(axis, origin + beside * (step * at as f32), length, 0.35));
                 }
                 draw(axis, origin, length, 1.0);
             }

@@ -119,8 +119,7 @@ impl<'a> Brush<'a> {
         let side = manner.clockwise.map_or(Side::Unknown, |_| Side::Known { clipped: manner.clipped });
         let corners = if manner.clockwise == Some(true) { turned(corners) } else { corners };
         let (ink, finish) = (self.ink(colour), finish(self.palette, colour));
-        let face =
-            Face { corners, normals: None, bulges: [0.0; 4], ink, finish, side, mark: manner.mark, tag };
+        let face = Face { corners, normals: None, bulges: [0.0; 4], ink, finish, side, mark: manner.mark, tag };
         let count = if corners[2] == corners[3] { 3 } else { 4 };
         let normals = self.folds.normals(&corners[..count], face.normal());
         self.model.faces.push(Face { normals, ..face });

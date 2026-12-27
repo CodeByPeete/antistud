@@ -3,6 +3,7 @@ mod look;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use decimal::Decimal;
 use ldraw::{FileKey, LineId, Point, Shape, flatten_lines};
 use mesh::{Placement, Vector};
 use viewport::{Camera, Covering, HitKind, Layer, Look, Scene, Tag, View};
@@ -19,7 +20,7 @@ pub struct Stage {
     scene: Scene,
     range: Option<[Vector; 2]>,
     /// Where the handles are.
-    pivot: Placement,
+    pivot: Placement<Decimal>,
     /// Whether the main colour is so yellow that something yellow can't be seen on it.
     is_yellow: bool,
     /// From where conditional lines were seen.
@@ -83,7 +84,7 @@ impl Stage {
             },
         });
         (self.scene, self.range) = (painting.scene, painting.range);
-        self.pivot = editor.pivot().to();
+        self.pivot = editor.pivot();
         let [red, green, blue, _] = editor.palette().surface(viewing.main).unwrap_or_default();
         self.is_yellow = red > 200 && green > 150 && blue < 130;
         painting.not_loaded
