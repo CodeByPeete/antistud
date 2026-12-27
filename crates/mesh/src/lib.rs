@@ -5,8 +5,12 @@
 
 mod key;
 mod matrix;
+mod solid;
+mod sweep;
 mod vector;
 
 pub use key::VertexKey;
 pub use matrix::{Matrix, Placement};
+pub use solid::{Reduction, Solid, Triangle};
+pub use sweep::{Profile, Segment, Sweep, Swept};
 pub use vector::{Scalar, Vector};

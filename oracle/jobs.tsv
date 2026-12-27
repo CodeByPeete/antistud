@@ -257,6 +257,8 @@ solid.difference-same.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOID a 1 0
 solid.difference-touching.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOID a 1 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_CUBOID b 2 20 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_DIFFERENCE a b c|0 !LPE CSG_COMPILE c
 solid.difference-flush.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOID a 1 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_CUBOID b 2 5 0 5 10 0 0 0 10 0 0 0 10|0 !LPE CSG_DIFFERENCE a b c|0 !LPE CSG_COMPILE c
 solid.difference-inside.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOID a 1 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_ELLIPSOID b 2 0 0 0 5 0 0 0 5 0 0 0 5|0 !LPE CSG_DIFFERENCE a b c|0 !LPE CSG_COMPILE c
+solid.difference-around.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOID a 1 0 0 0 5 0 0 0 5 0 0 0 5|0 !LPE CSG_CUBOID b 2 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_DIFFERENCE a b c|0 !LPE CSG_COMPILE c
+solid.union-around.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOID a 1 0 0 0 5 0 0 0 5 0 0 0 5|0 !LPE CSG_CUBOID b 2 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_UNION a b c|0 !LPE CSG_COMPILE c
 solid.difference-reduced.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOID a 1 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_CYLINDER b 2 4 -12 3 6 0 0 0 24 0 0 0 6|0 !LPE CSG_DIFFERENCE a b c|0 !LPE CSG_COMPILE c	reduced=true
 solid.intersection.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOID a 1 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_CYLINDER b 2 4 -12 3 6 0 0 0 24 0 0 0 6|0 !LPE CSG_INTERSECTION a b c|0 !LPE CSG_COMPILE c
 solid.intersection-other-way.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOID a 1 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_CYLINDER b 2 4 -12 3 6 0 0 0 24 0 0 0 6|0 !LPE CSG_INTERSECTION b a c|0 !LPE CSG_COMPILE c
@@ -269,7 +271,7 @@ solid.intersection-reduced.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOID 
 solid.transform.solids	complex_csg.txt	solids	text=0 !LPE CSG_CYLINDER b 2 4 -12 3 6 0 0 0 24 0 0 0 6|0 !LPE CSG_CUBOID x 16 0 0 0 2 0 0 0 2 0 0 0 2|0 !LPE CSG_UNION b x b|0 !LPE CSG_TRANSFORM b c 14 1 2 3 1 .5 0 0 1 0 .25 0 2|0 !LPE CSG_COMPILE b|0 !LPE CSG_COMPILE c
 solid.transform-unknown.solids	complex_csg.txt	solids	text=0 !LPE CSG_CYLINDER b 2 4 -12 3 6 0 0 0 24 0 0 0 6|0 !LPE CSG_TRANSFORM z c 14 1 2 3 1 .5 0 0 1 0 .25 0 2|0 !LPE CSG_COMPILE c|0 !LPE CSG_COMPILE b
 solid.epsilon.solids	complex_csg.txt	solids	text=0 !LPE CSG_EPSILON 500|0 !LPE CSG_CUBOID a 1 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_CYLINDER b 2 4 -12 3 6 0 0 0 24 0 0 0 6|0 !LPE CSG_DIFFERENCE a b c|0 !LPE CSG_COMPILE c
-solid.epsilon-late.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOID a 1 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_CYLINDER b 2 4 -12 3 6 0 0 0 24 0 0 0 6|0 !LPE CSG_DIFFERENCE a b c|0 !LPE CSG_COMPILE c|0 !LPE CSG_EPSILON 2000|0 !LPE CSG_DIFFERENCE a b c|0 !LPE CSG_COMPILE c
+solid.epsilon-late.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOID a 1 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_CUBOID b1 2 0 4 0 5 0 0 0 5.95 0 0 0 5|0 !LPE CSG_CUBOID b2 2 40 0 0 5 0 0 0 20 0 0 0 5|0 !LPE CSG_UNION b1 b2 b|0 !LPE CSG_DIFFERENCE a b c|0 !LPE CSG_COMPILE c|0 !LPE CSG_EPSILON 100|0 !LPE CSG_DIFFERENCE a b c|0 !LPE CSG_COMPILE c
 solid.epsilon-wrong.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOID a 1 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_CYLINDER b 2 4 -12 3 6 0 0 0 24 0 0 0 6|0 !LPE CSG_EPSILON -4|0 !LPE CSG_DIFFERENCE a b c|0 !LPE CSG_COMPILE c
 solid.order.solids	complex_csg.txt	solids	text=0 !LPE CSG_COMPILE a|0 !LPE CSG_CUBOID a 1 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_COMPILE a|0 !LPE CSG_UNION a z q|0 !LPE CSG_COMPILE q|0 !LPE CSG_CYLINDER a 2 0 0 0 6 0 0 0 24 0 0 0 6|0 !LPE CSG_COMPILE a
 solid.prefixes.solids	complex_csg.txt	solids	text=0 !LPE CSG_CUBOIDX a 1 0 0 0 10 0 0 0 10 0 0 0 10|0 !LPE CSG_CYLINDERS b 2 4 -12 3 6 0 0 0 24 0 0 0 6|0 !LPE CSG_UNIONS a b c|0 !LPE CSG_COMPILED c
@@ -323,7 +325,7 @@ pathtruder1.all-edges.sweep	pathtruder1.txt	sweep	pathAngleForLine=-1
 pathtruder1.turned.sweep	pathtruder1.txt	sweep	rotation=360	maxPathSegmentLength=2
 pathtruder1.widened.sweep	pathtruder1.txt	sweep	compensation=true
 pathtruder1.inverted.sweep	pathtruder1.txt	sweep	inverted=true
-pathtruder1.everything.sweep	pathtruder1.txt	sweep	maxPathSegmentLength=3	transitionCount=2	transitionCurveControl=5	transitionCurveCenter=0.3	pathAngleForLine=10	rotation=90	compensation=true	inverted=true
+pathtruder1.everything.sweep	pathtruder1.txt	sweep	transitionCount=3	transitionCurveControl=5	transitionCurveCenter=0.3	pathAngleForLine=10	rotation=90	compensation=true	inverted=true
 pathtruder2.sweep	pathtruder2.txt	sweep
 pathtruder2.split.sweep	pathtruder2.txt	sweep	maxPathSegmentLength=1.5
 pathtruder2.changes.sweep	pathtruder2.txt	sweep	transitionCount=3	maxPathSegmentLength=4
@@ -336,7 +338,7 @@ pathtruder2.all-edges.sweep	pathtruder2.txt	sweep	pathAngleForLine=-1
 pathtruder2.turned.sweep	pathtruder2.txt	sweep	rotation=360	maxPathSegmentLength=2
 pathtruder2.widened.sweep	pathtruder2.txt	sweep	compensation=true
 pathtruder2.inverted.sweep	pathtruder2.txt	sweep	inverted=true
-pathtruder2.everything.sweep	pathtruder2.txt	sweep	maxPathSegmentLength=3	transitionCount=2	transitionCurveControl=5	transitionCurveCenter=0.3	pathAngleForLine=10	rotation=90	compensation=true	inverted=true
+pathtruder2.everything.sweep	pathtruder2.txt	sweep	transitionCount=3	transitionCurveControl=5	transitionCurveCenter=0.3	pathAngleForLine=10	rotation=90	compensation=true	inverted=true
 pathtruder3.sweep	pathtruder3.txt	sweep
 pathtruder3.split.sweep	pathtruder3.txt	sweep	maxPathSegmentLength=1.5
 pathtruder3.changes.sweep	pathtruder3.txt	sweep	transitionCount=3	maxPathSegmentLength=4
@@ -349,7 +351,7 @@ pathtruder3.all-edges.sweep	pathtruder3.txt	sweep	pathAngleForLine=-1
 pathtruder3.turned.sweep	pathtruder3.txt	sweep	rotation=360	maxPathSegmentLength=2
 pathtruder3.widened.sweep	pathtruder3.txt	sweep	compensation=true
 pathtruder3.inverted.sweep	pathtruder3.txt	sweep	inverted=true
-pathtruder3.everything.sweep	pathtruder3.txt	sweep	maxPathSegmentLength=3	transitionCount=2	transitionCurveControl=5	transitionCurveCenter=0.3	pathAngleForLine=10	rotation=90	compensation=true	inverted=true
+pathtruder3.everything.sweep	pathtruder3.txt	sweep	transitionCount=3	transitionCurveControl=5	transitionCurveCenter=0.3	pathAngleForLine=10	rotation=90	compensation=true	inverted=true
 pathtruder4.sweep	pathtruder4.txt	sweep
 pathtruder4.split.sweep	pathtruder4.txt	sweep	maxPathSegmentLength=1.5
 pathtruder4.changes.sweep	pathtruder4.txt	sweep	transitionCount=3	maxPathSegmentLength=4
@@ -362,8 +364,17 @@ pathtruder4.all-edges.sweep	pathtruder4.txt	sweep	pathAngleForLine=-1
 pathtruder4.turned.sweep	pathtruder4.txt	sweep	rotation=360	maxPathSegmentLength=2
 pathtruder4.widened.sweep	pathtruder4.txt	sweep	compensation=true
 pathtruder4.inverted.sweep	pathtruder4.txt	sweep	inverted=true
-pathtruder4.everything.sweep	pathtruder4.txt	sweep	maxPathSegmentLength=3	transitionCount=2	transitionCurveControl=5	transitionCurveCenter=0.3	pathAngleForLine=10	rotation=90	compensation=true	inverted=true
+pathtruder4.everything.sweep	pathtruder4.txt	sweep	transitionCount=3	transitionCurveControl=5	transitionCurveCenter=0.3	pathAngleForLine=10	rotation=90	compensation=true	inverted=true
 pathtruder4.fine.sweep	pathtruder4.txt	sweep	maxPathSegmentLength=0.5	rotation=900
 fulltest.sweep	fulltest.txt	sweep
 csg_mesh_csg_extrude.sweep	csg_mesh_csg_extrude.txt	sweep	select=6-39
 cw.sweep	cw.dat	sweep
+sweep.ridges.sweep	complex_csg.txt	sweep-lines	text=2 1 0 0 0 0 0 10|2 1 0 5 20 0 0 10|2 1 0 5 20 10 5 30|2 2 0 -10 0 0 -10 10|2 2 0 -5 20 0 -10 10|2 2 0 -5 20 10 -5 30|2 4 0 0 0 0 -10 0|2 5 -3 0 0 -3 3 0|2 5 -3 3 0 3 3 0|2 5 3 3 0 3 0 0|2 7 -3 3 0 -9 9 9|2 7 3 0 0 -9 9 8
+sweep.ridge-before-end.sweep	complex_csg.txt	sweep-lines	text=2 1 0 0 0 0 0 10|2 1 0 5 20 0 0 10|2 1 0 5 20 10 5 30|2 2 0 -10 0 0 -10 10|2 2 0 -5 20 0 -10 10|2 2 0 -5 20 10 -5 30|2 4 0 0 0 0 -10 0|2 5 -3 0 0 -3 3 0|2 5 -3 3 0 3 3 0|2 5 3 3 0 3 0 0|2 7 3 3 0 -9 9 9
+sweep.second-shape.sweep	complex_csg.txt	sweep-lines	text=2 1 0 0 0 0 0 10|2 1 0 5 20 0 0 10|2 1 0 5 20 10 5 30|2 2 0 -10 0 0 -10 10|2 2 0 -5 20 0 -10 10|2 2 0 -5 20 10 -5 30|2 4 0 0 0 0 -10 0|2 5 -3 0 0 -3 3 0|2 5 -3 3 0 3 3 0|2 5 3 3 0 3 0 0|2 12 0 0 0 0 -10 0|2 13 -2 0 0 -2 4 0|2 13 -2 4 0 2 5 0|2 13 2 5 0 2 0 0|2 7 -3 0 0 -3 3 0	maxPathSegmentLength=2
+sweep.circle.sweep	complex_csg.txt	sweep-lines	text=2 1 10 0 0 0 0 10|2 1 0 0 10 -10 0 0|2 1 -10 0 0 0 0 -10|2 1 10 0 0 0 0 -10|2 2 10 -10 0 0 -10 10|2 2 0 -10 10 -10 -10 0|2 2 -10 -10 0 0 -10 -10|2 2 10 -10 0 0 -10 -10|2 4 0 0 0 0 -10 0|2 5 -3 0 0 -3 3 0|2 5 -3 3 0 3 3 0|2 5 3 3 0 3 0 0	pathAngleForLine=20
+sweep.circle-widened.sweep	complex_csg.txt	sweep-lines	text=2 1 10 0 0 0 0 10|2 1 0 0 10 -10 0 0|2 1 -10 0 0 0 0 -10|2 1 10 0 0 0 0 -10|2 2 10 -10 0 0 -10 10|2 2 0 -10 10 -10 -10 0|2 2 -10 -10 0 0 -10 -10|2 2 10 -10 0 0 -10 -10|2 4 0 0 0 0 -10 0|2 5 -3 0 0 -3 3 0|2 5 -3 3 0 3 3 0|2 5 3 3 0 3 0 0|2 12 0 0 0 0 -10 0|2 13 -2 0 0 -2 4 0|2 13 -2 4 0 2 5 0|2 13 2 5 0 2 0 0	pathAngleForLine=20	compensation=true	transitionCount=2
+sweep.no-second-path.sweep	complex_csg.txt	sweep-lines	text=2 1 0 0 0 0 0 10|2 1 0 5 20 0 0 10|2 1 0 5 20 10 5 30|2 4 0 0 0 0 -10 0|2 5 -3 0 0 -3 3 0|2 5 -3 3 0 3 3 0|2 5 3 3 0 3 0 0
+sweep.two-directions.sweep	complex_csg.txt	sweep-lines	text=2 1 0 0 0 0 0 10|2 1 0 5 20 0 0 10|2 1 0 5 20 10 5 30|2 2 0 -10 0 0 -10 10|2 2 0 -5 20 0 -10 10|2 2 0 -5 20 10 -5 30|2 4 0 0 0 0 -10 0|2 5 -3 0 0 -3 3 0|2 5 -3 3 0 3 3 0|2 5 3 3 0 3 0 0|2 4 0 0 0 0 -10 0
+sweep.uneven-paths.sweep	complex_csg.txt	sweep-lines	text=2 1 0 0 0 0 0 10|2 1 0 5 20 0 0 10|2 1 0 5 20 10 5 30|2 2 0 -10 0 0 -10 10|2 2 0 -5 20 0 -10 10|2 4 0 0 0 0 -10 0|2 5 -3 0 0 -3 3 0|2 5 -3 3 0 3 3 0|2 5 3 3 0 3 0 0
+sweep.uneven-shapes.sweep	complex_csg.txt	sweep-lines	text=2 1 0 0 0 0 0 10|2 1 0 5 20 0 0 10|2 1 0 5 20 10 5 30|2 2 0 -10 0 0 -10 10|2 2 0 -5 20 0 -10 10|2 2 0 -5 20 10 -5 30|2 4 0 0 0 0 -10 0|2 5 -3 0 0 -3 3 0|2 5 -3 3 0 3 3 0|2 5 3 3 0 3 0 0|2 12 0 0 0 0 -10 0|2 13 -2 0 0 -2 4 0|2 13 -2 4 0 2 5 0

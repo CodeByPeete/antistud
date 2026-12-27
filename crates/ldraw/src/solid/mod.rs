@@ -1,3 +1,11 @@
+//! `0 !LPE CSG_…`: solid bodies in the lines of a part, and what they look like.
+
+mod compile;
+mod sweep;
+
+pub use compile::{Compiled, Detail, Origin, compile};
+pub use sweep::{SweepFault, swept};
+
 use std::fmt;
 
 use decimal::Decimal;
@@ -260,7 +268,7 @@ impl fmt::Display for Setting {
             Self::GapDistance(value) => write!(f, "TJUNCTION_EPSILON {value}"),
             Self::Straightness(value) => write!(f, "EDGE_COLLAPSE_EPSILON {value}"),
             Self::JoinDistance(value) => write!(f, "UNIFY_EPSILON {value}"),
-            Self::Raw => f.write_str("DONT_OPTIMIZE"),
+            Self::Raw => f.write_str("DONT_OPTIMISE"),
             Self::Extrusion(Extrusion {
                 segment_length,
                 transitions,

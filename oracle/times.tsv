@@ -176,7 +176,7 @@ pathtruder1.changes.sweep	ok	127
 pathtruder1.early.sweep	ok	124	
 pathtruder1.edges.sweep	ok	120	
 pathtruder1.even.sweep	ok	125	
-pathtruder1.everything.sweep	ok	101	
+pathtruder1.everything.sweep	ok	174	
 pathtruder1.flatten	ok	0	
 pathtruder1.inverted.sweep	ok	113	
 pathtruder1.late.sweep	ok	149	
@@ -191,7 +191,7 @@ pathtruder2.changes.sweep	ok	230
 pathtruder2.early.sweep	ok	229	
 pathtruder2.edges.sweep	ok	160	
 pathtruder2.even.sweep	ok	257	
-pathtruder2.everything.sweep	ok	102	
+pathtruder2.everything.sweep	ok	240	
 pathtruder2.flatten	ok	0	
 pathtruder2.inverted.sweep	ok	148	
 pathtruder2.late.sweep	ok	175	
@@ -206,7 +206,7 @@ pathtruder3.changes.sweep	ok	118
 pathtruder3.early.sweep	ok	117	
 pathtruder3.edges.sweep	ok	116	
 pathtruder3.even.sweep	ok	119	
-pathtruder3.everything.sweep	ok	102	
+pathtruder3.everything.sweep	ok	120	
 pathtruder3.flatten	ok	0	
 pathtruder3.inverted.sweep	ok	169	
 pathtruder3.late.sweep	ok	115	
@@ -221,7 +221,7 @@ pathtruder4.changes.sweep	ok	208
 pathtruder4.early.sweep	ok	118	
 pathtruder4.edges.sweep	ok	155	
 pathtruder4.even.sweep	ok	164	
-pathtruder4.everything.sweep	ok	118	
+pathtruder4.everything.sweep	ok	104	
 pathtruder4.fine.sweep	ok	201	
 pathtruder4.flatten	ok	0	
 pathtruder4.inverted.sweep	ok	103	
@@ -264,6 +264,7 @@ solid.cylinder-cut.solids	ok	28
 solid.cylinder-mirrored.solids	ok	2	
 solid.cylinder.solids	ok	2	
 solid.difference-apart.solids	ok	1	
+solid.difference-around.solids	ok	84	
 solid.difference-flush.solids	ok	2	
 solid.difference-inside.solids	ok	27	
 solid.difference-other-way.solids	ok	4	
@@ -280,7 +281,7 @@ solid.ellipsoid-cut-reduced.solids	ok	303
 solid.ellipsoid-cut.solids	ok	124	
 solid.ellipsoid-mirrored.solids	ok	1391	
 solid.ellipsoid.solids	ok	3	
-solid.epsilon-late.solids	ok	8	
+solid.epsilon-late.solids	ok	123	
 solid.epsilon.solids	ok	4	
 solid.epsilon-wrong.solids	ok	4	
 solid.extrude.solids	ok	208	
@@ -316,6 +317,7 @@ solid.quality-x.solids	ok	3
 solid.transform.solids	ok	3	
 solid.transform-unknown.solids	ok	1	
 solid.union-apart.solids	ok	6385	
+solid.union-around.solids	ok	4	
 solid.union-flush.solids	ok	0	
 solid.union-inside.solids	ok	7	
 solid.union-other-way.solids	ok	1	
@@ -343,6 +345,15 @@ surface.short.round	ok	15
 surface.turned.rotate	ok	58	
 surface.up.scale	ok	61	
 surface.xz.swap	ok	47	
+sweep.circle.sweep	ok	106	
+sweep.circle-widened.sweep	ok	12971	
+sweep.no-second-path.sweep	ok	4	
+sweep.ridge-before-end.sweep	ok	104	
+sweep.ridges.sweep	ok	106	
+sweep.second-shape.sweep	ok	113	
+sweep.two-directions.sweep	ok	4	
+sweep.uneven-paths.sweep	ok	4	
+sweep.uneven-shapes.sweep	ok	4	
 symsplitter.edger2	ok	422	
 symsplitter.flatten	ok	10	
 symsplitter.problems	ok	78	

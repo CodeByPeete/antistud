@@ -8,7 +8,9 @@ mod grip;
 mod round;
 mod selection;
 mod settings;
+mod solids;
 mod sound;
+mod sweep;
 mod tool;
 mod transform;
 mod welding;
@@ -18,6 +20,8 @@ pub use grip::Grip;
 pub use round::Round;
 pub use selection::{Scope, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, Settings, Setup, Start, Unit, WrongSetting};
+pub use solids::{Bodies, CombineSolids};
+pub use sweep::Sweep;
 pub use tool::{Count, Input, Operation, Output, Refusal, Section, Select, Tool};
 pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes};
 
@@ -25,6 +29,8 @@ pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxe
 pub const TOOLS: &[Tool] = &[
     Tool::of::<AddEdges>(),
     Tool::of::<Round>(),
+    Tool::of::<CombineSolids>(),
+    Tool::of::<Sweep>(),
     Tool::of::<Move>(),
     Tool::of::<Rotate>(),
     Tool::of::<Scale>(),

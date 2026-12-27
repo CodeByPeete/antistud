@@ -13,6 +13,7 @@ import org.nschmidt.csg.CSGType;
 import org.nschmidt.ldparteditor.data.*;
 import org.nschmidt.ldparteditor.enumtype.*;
 import org.nschmidt.ldparteditor.helper.composite3d.PathTruderSettings;
+import org.nschmidt.ldparteditor.helper.composite3d.SelectorSettings;
 import org.nschmidt.ldparteditor.helper.compositetext.Inliner;
 import org.nschmidt.ldparteditor.project.Project;
 import org.nschmidt.ldparteditor.shell.editor3d.Editor3DWindow;
@@ -25,13 +26,18 @@ import org.nschmidt.ldparteditor.shell.editor3d.Editor3DWindow;
  * runs until it finds nothing more.
  * <li>{@code solid-translate} and so on: the tool with this name, on selected bodies too. {@code copies=true} also
  * selects {@code CSG_TRANSFORM} lines, as a click does.
- * <li>{@code sweep}: PathTruder.
+ * <li>{@code sweep}: PathTruder; {@code sweep-lines} does it with all lines of {@code text=}.
  * </ul>
  */
 public final class Solids implements Oracle.Group {
     @Override public void addTo(Map<String, Oracle.Tool> tools) {
         tools.put("solids", Solids::inline);
         tools.put("sweep", (v, k) -> v.pathTruder(Oracle.fill(new PathTruderSettings(), k), true, null));
+        tools.put("sweep-lines", (v, k) -> {
+            replace(Oracle.file(v), k.remove("text"));
+            v.selectAll(new SelectorSettings(), true);
+            tools.get("sweep").run(v, k);
+        });
         for (String name : new String[] {"translate", "rotate", "scale", "swap", "round", "colour"}) {
             Oracle.Tool tool = tools.get(name);
             tools.put("solid-" + name, (v, k) -> { selectBodies(Oracle.file(v), k); tool.run(v, k); });
@@ -69,17 +75,20 @@ public final class Solids implements Oracle.Group {
         return f.get(on);
     }
 
+    /** Gives a part other lines. */
+    private static void replace(DatFile d, String lines) {
+        d.setText(lines.replace("|", "\r\n"));
+        Project.getUnsavedFiles().add(d);
+        d.parseForData(false);
+    }
+
     private static void inline(VertexManager v, Map<String, String> k) throws Exception {
         DatFile d = Oracle.file(v);
         // These would stay from the part before.
         CSGOptimizerTJunction.epsilon = .1;
         CSGOptimizerEdgeCollapse.epsilon = .9999;
         CSGOptimizerUnificator.epsilon = .1;
-        if (k.containsKey("text")) {
-            d.setText(k.get("text").replace("|", "\r\n"));
-            Project.getUnsavedFiles().add(d);
-            d.parseForData(false);
-        }
+        if (k.containsKey("text")) replace(d, k.get("text"));
         // The first pass only finds the lines that belong to a mesh, which resets everything on the way.
         for (int pass = 0; pass < 2; pass++) {
             call(GDataCSG.class, "fullReset", null, new Class<?>[] {DatFile.class}, d);
