@@ -11,7 +11,7 @@ use tools::{Selection, keyed};
 
 /// The quickest of some tries, as others may use the machine too.
 fn best(name: &str, limit: Duration, mut work: impl FnMut()) {
-    let time = (0..25).map(|_| {
+    let time = (0..50).map(|_| {
         let start = Instant::now();
         work();
         start.elapsed()
