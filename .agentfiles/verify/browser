@@ -24,6 +24,7 @@ case ${1:-} in
     stop
     [ -e "$root/.reference/library/files.txt" ] || (cd "$root/.reference/library" && find -L parts p -iname '*.dat' | sort > files.txt)
     [ -e "$root/dist/library" ] || ln -s "$root/.reference/library" "$root/dist/library"
+    [ -e "$root/dist/packs" ] || (cd "$root" && cargo run --release -q -j 5 -p cli -- pack dist/packs --library .reference/library)
     rm -f "$state/port"
     cat > "$state/serve.py" <<'PY'
 import functools, http.server, sys
@@ -55,7 +56,7 @@ JSON
     ;;
   walk)
     # Walks find their page and the folder for pictures here.
-    { printf 'async page => { const url = "http://127.0.0.1:%s/", pictures = "%s"; return (' "$(cat "$state/port")" "$state"; cat "$root/.agentfiles/verify/walks/$2.js"; echo ')(page, url, pictures); }'; } > "$state/walk.js"
+    { printf 'async page => { const url = "http://127.0.0.1:%s/", pictures = "%s"; return (' "$(cat "$state/port")" "$state"; cat "$root/.agentfiles/verify/walks/$2.js"; echo ')(page, url, pictures, ('; cat "$root/.agentfiles/verify/start.js"; echo ')(page, url, pictures)); }'; } > "$state/walk.js"
     cli --raw run-code --filename=walk.js
     ;;
   cli) shift && cli "$@" ;;

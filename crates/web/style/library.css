@@ -1,0 +1,177 @@
+/* Parts, basic forms and colours on the left, and what to begin with. */
+.stacked {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 6px;
+}
+
+.find {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+.find .input {
+  flex: 1;
+}
+
+.stacked > .input {
+  flex: none;
+}
+
+.tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.tree :is(h3, .row, .with-button) {
+  height: 28px;
+}
+
+.tree h3 {
+  margin: 0;
+  padding-top: 6px;
+}
+
+.tree .row {
+  min-width: 0;
+}
+
+.tree .row.inner {
+  padding-left: 26px;
+}
+
+.tree .file > span {
+  flex: none;
+}
+
+.tree .file > small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.with-button {
+  display: flex;
+  align-items: center;
+}
+
+.pictures {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.pictures .scroll {
+  position: relative;
+  height: 100%;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.pictures canvas {
+  pointer-events: none;
+}
+
+.thumbnails[style] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--cell)), 1fr));
+}
+
+.thumbnails button {
+  position: relative;
+  min-width: 0;
+}
+
+.thumbnails button.on {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  color: var(--ink);
+}
+
+.thumbnails button > i {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.15;
+}
+
+.thumbnails button > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thumbnails .icon {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+.below {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: 32px;
+}
+
+.below .note {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row input[type="color"] {
+  width: 28px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.app.empty :is(.lines, .dock) {
+  visibility: hidden;
+}
+
+.carrying,
+.carrying * {
+  cursor: grabbing !important;
+}
+
+.open-part {
+  padding-right: 4px;
+}
+
+.open-part > button[role="tab"] {
+  height: 100%;
+}
+
+.open-part .icon-button {
+  width: 20px;
+  height: 20px;
+  opacity: 0;
+}
+
+.open-part:is(:hover, .on, :focus-within) .icon-button {
+  opacity: 1;
+}
+
+.top > .push {
+  height: 28px;
+}
+
+.welcome {
+  position: absolute;
+  inset: 0;
+  height: fit-content;
+  margin: auto;
+  width: min(360px, calc(100% - 24px));
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: none;
+}

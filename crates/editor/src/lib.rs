@@ -4,8 +4,10 @@
 //! elsewhere. Files are reached only through a [`Store`], and what the editor can't do itself it asks for with a
 //! [`Request`].
 
+mod colour;
 mod command;
 mod editor;
+mod gallery;
 mod history;
 mod job;
 mod painter;
@@ -16,8 +18,10 @@ mod stage;
 mod store;
 mod viewing;
 
+pub use colour::{TypedColour, colour_table, read_colour};
 pub use command::{Command, Copying, Done, Group, Request, Screen, commands};
 pub use editor::{Editor, Problem};
+pub use gallery::{Cell, Gallery};
 pub use history::Step;
 pub use job::{Job, JobResult};
 pub use painter::{Painter, Painting, Subject};

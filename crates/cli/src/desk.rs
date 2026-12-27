@@ -108,7 +108,8 @@ impl Desk {
     /// Gets all files that the shown part needs.
     pub async fn load(&mut self) {
         let Some(document) = self.editor.part().map(|part| part.document().clone()) else { return };
-        let loaded = self.shelves.load(self.editor.library(), &document).await;
+        let library = self.editor.library();
+        let loaded = self.shelves.load(library, library.wanted_by(&document)).await;
         self.editor.update_library(|library| library.complete(loaded));
     }
 

@@ -1,0 +1,49 @@
+// What walks share. `browser walk` gives it to every walk as its fourth argument:
+//   const { check, shot, done, … } = await start({ name: 'Ann Example' });
+// opens the page with nothing stored, as at the first visit, and answers the first questions. `start({ keeps: true })`
+// leaves everything where it is. A walk ends with `return done()`, which fails if a check did or the page had an error.
+(page, url, pictures) => async ({ keeps = false, name = 'Ann Example', user = 'annex', address = '' } = {}) => {
+  const failed = []; let passed = 0; page.setDefaultTimeout(10000);
+  const hear = (text) => failed.push(text);
+  page.removeAllListeners('pageerror'); page.on('pageerror', (error) => hear('page: ' + error.message));
+  const check = (what, is) => { if (is) passed++; else failed.push(what); return is; };
+  const same = (what, is, wanted) => check(`${what}: ${JSON.stringify(is)} instead of ${JSON.stringify(wanted)}`, JSON.stringify(is) === JSON.stringify(wanted));
+  const ready = () => page.getByRole('button', { name: /^Official parts [1-9]/ }).waitFor();
+  if (!keeps) {
+    await page.goto(url + 'icon.svg');
+    await page.evaluate(async () => {
+      localStorage.clear();
+      const root = await navigator.storage.getDirectory();
+      for await (const each of root.keys()) await root.removeEntry(each, { recursive: true });
+      // The library stays, so that a walk doesn't take longer than needed.
+      await new Promise((done) => { const gone = indexedDB.deleteDatabase('part-editor'); gone.onsuccess = gone.onerror = gone.onblocked = done; });
+    });
+  }
+  await page.goto(url + address); await ready();
+  if (!keeps && name) {
+    await page.getByLabel('Your name', { exact: true }).fill(name); await page.keyboard.press('Tab');
+    await page.getByLabel('Your name at LDraw.org').fill(user); await page.keyboard.press('Tab');
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+  }
+  return {
+    check, same, ready,
+    shot: (picture) => page.screenshot({ path: `${pictures}/${picture}.png` }),
+    // Runs a command by its name, as a user finds it.
+    find: async (words) => { await page.keyboard.press('Control+k'); await page.getByRole('textbox', { name: 'Search' }).fill(words); await page.keyboard.press('Enter'); },
+    // The lines of the text, however many of them are on the screen.
+    text: () => page.locator('.cm-content').evaluate((element) => element.cmTile?.view?.state.doc.toString() ?? element.innerText),
+    // The files in the browser's own storage by path.
+    stored: () => page.evaluate(async () => {
+      const found = {};
+      const walk = async (folder, before) => {
+        for await (const [name, handle] of folder.entries()) {
+          if (handle.kind === 'directory') await walk(handle, before + name + '/');
+          else found[before + name] = await (await handle.getFile()).text();
+        }
+      };
+      await walk(await navigator.storage.getDirectory(), '');
+      return found;
+    }),
+    done: () => { if (failed.length) throw new Error('\n' + failed.join('\n')); return `${passed} checks passed`; },
+  };
+}

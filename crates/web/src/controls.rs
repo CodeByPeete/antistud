@@ -1,4 +1,5 @@
 use dioxus::prelude::*;
+use wasm_bindgen::JsCast;
 
 /// A picture from `icons.svg`, in the colour of the text.
 #[component]
@@ -88,12 +89,16 @@ pub fn Slider(
     most: f64,
     #[props(default = 1.0)] step: f64,
     #[props(default)] unit: String,
+    /// What is shown in place of the number.
+    #[props(default)]
+    shown: Option<String>,
     onchange: EventHandler<f64>,
 ) -> Element {
+    let shown = shown.unwrap_or_else(|| format!("{value}{unit}"));
     let part = 100.0 * (value - least) / (most - least);
     rsx! {
         div { class: "field",
-            label { "{label}" b { "{value}{unit}" } }
+            label { "{label}" b { "{shown}" } }
             input {
                 r#type: "range",
                 aria_label: label,
@@ -148,5 +153,41 @@ pub fn Select(label: String, options: Vec<[String; 2]>, value: String, onchange:
                 }
             }
         }
+    }
+}
+
+/// Moves the focus to the element before or after the one that has it, over everything that can't have it.
+pub fn focus_beside(step: Beside) {
+    let mut element = web_sys::window().and_then(|window| window.document()?.active_element());
+    while let Some(next) = element.and_then(|element| match step {
+        Beside::Before => element.previous_element_sibling(),
+        Beside::After => element.next_element_sibling(),
+    }) {
+        if next.matches("button:not(:disabled)").unwrap_or(false)
+            && let Some(next) = next.dyn_ref::<web_sys::HtmlElement>()
+        {
+            // It only fails for things that aren't on the page.
+            let _ = next.focus();
+            return;
+        }
+        element = Some(next);
+    }
+}
+
+/// Which way the focus goes in a list.
+#[derive(Clone, Copy, Debug)]
+pub enum Beside {
+    /// Up.
+    Before,
+    /// Down.
+    After,
+}
+
+/// Lets a pointer that was pressed on an element reach others.
+pub fn release_pointer(event: &PointerEvent) {
+    let pressed = event.downcast::<web_sys::PointerEvent>();
+    let element = pressed.and_then(|event| event.target()?.dyn_into::<web_sys::Element>().ok());
+    if let Some(element) = element.filter(|element| element.has_pointer_capture(event.pointer_id())) {
+        let _ = element.release_pointer_capture(event.pointer_id());
     }
 }

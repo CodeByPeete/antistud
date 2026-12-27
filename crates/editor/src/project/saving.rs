@@ -61,6 +61,11 @@ impl Saving {
         self.known.as_ref().is_some_and(|known| file_content(known) == file_content(&Document::read(there)))
     }
 
+    /// Whether nothing is known about the file there.
+    pub const fn is_first(&self) -> bool {
+        self.known.is_none()
+    }
+
     /// The same, but whatever another program wrote is replaced.
     pub fn anyway(mut self, there: Document) -> Self {
         self.known = Some(there);

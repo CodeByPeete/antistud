@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ldraw::{Document, FileKey, Layer, Library, title};
@@ -11,6 +11,8 @@ use crate::{Copying, Store, StoreError, all, zip};
 pub struct Archive {
     /// A ZIP archive.
     pub content: Vec<u8>,
+    /// How many files are in it.
+    pub files: usize,
     /// Files that nobody has, each with one that needs it.
     pub missing: BTreeMap<String, String>,
 }
@@ -63,25 +65,23 @@ impl<S: Store> Shelves<S> {
         .await
     }
 
-    /// Gets everything that a part needs and that a library doesn't have yet, for [`Library::complete`].
-    pub async fn load(&self, library: &Library, part: &Document) -> Vec<(FileKey, Option<Document>)> {
+    /// Reads files, and all that they need and a library doesn't have yet, for [`Library::complete`].
+    pub async fn load(&self, library: &Library, mut wanted: BTreeSet<FileKey>) -> Vec<(FileKey, Option<Document>)> {
         let mut library = library.clone();
         let mut loaded = Vec::new();
-        loop {
-            let wanted = library.wanted_by(part);
-            if wanted.is_empty() {
-                return loaded;
-            }
+        while !wanted.is_empty() {
             let new = self.documents(wanted).await;
             library.complete(new.iter().cloned());
+            wanted = new.iter().filter_map(|(_, part)| Some(library.wanted_by(part.as_ref()?))).flatten().collect();
             loaded.extend(new);
         }
+        loaded
     }
 
-    /// The same as a library that has it all.
+    /// A library with everything that a part needs.
     async fn completed(&self, library: &Library, part: &Document) -> Library {
         let mut completed = library.clone();
-        completed.complete(self.load(library, part).await);
+        completed.complete(self.load(library, library.wanted_by(part)).await);
         completed
     }
 
@@ -100,7 +100,7 @@ impl<S: Store> Shelves<S> {
                 None => drop(needed.missing.insert(picture.clone(), home.name().to_owned())),
             }
         }
-        Archive { content: zip(&files.into_iter().collect::<Vec<_>>()), missing: needed.missing }
+        Archive { files: files.len(), content: zip(&files.into_iter().collect::<Vec<_>>()), missing: needed.missing }
     }
 
     /// A picture by its name, which may have folders of somebody's computer in front, and where it goes in an archive.

@@ -90,6 +90,11 @@ impl<S> Shelves<S> {
         shelves.next().map(|shelf| Rc::clone(&shelf.store))
     }
 
+    /// All stores with their layers.
+    pub fn all(&self) -> impl Iterator<Item = (Layer, Rc<S>)> {
+        self.shelves.iter().map(|shelf| (shelf.layer, Rc::clone(&shelf.store)))
+    }
+
     /// All stores that can be written, whose files may change at any time.
     pub fn changing(&self) -> Vec<(Layer, Rc<S>)> {
         let shelves = self.shelves.iter().filter(|shelf| shelf.is_writable);

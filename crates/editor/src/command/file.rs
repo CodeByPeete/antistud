@@ -259,6 +259,22 @@ pub(super) const COMMANDS: &[Command] = &[
         }),
     ),
     command(
+        "move-part-left",
+        "Move this part to the left",
+        &[],
+        &["Alt+Shift+PageUp"],
+        has_part,
+        Action::Do(|editor, _| Ok(move_shown(editor, |at| at.saturating_sub(1)))),
+    ),
+    command(
+        "move-part-right",
+        "Move this part to the right",
+        &[],
+        &["Alt+Shift+PageDown"],
+        has_part,
+        Action::Do(|editor, _| Ok(move_shown(editor, |at| at + 1))),
+    ),
+    command(
         "subfile",
         "Subfile from the selection",
         &["Create a Subpart (from the selection in the 3D view)"],
@@ -423,6 +439,23 @@ pub(super) const COMMANDS: &[Command] = &[
         ask_for!(Request::ResetSettings),
     ),
     command(
+        "colour",
+        "Colour the selection",
+        &["Colour the selection", "Direct Colour"],
+        &[],
+        |editor| editor.part().is_some_and(|part| !part.selection().lines.is_empty()),
+        form(
+            &[text("colour", "Colour", "A number of the colour table, or 0x2 and six digits for red, green and blue.")],
+            |editor| setup([("colour", &editor.colour.to_string())]),
+            |editor, _, setup| {
+                let colour = crate::read_colour(&setup["colour"]);
+                let colour = colour.ok_or_else(|| tools::WrongSetting { id: "colour".into() })?;
+                editor.colour = colour;
+                editor.colour_selection(colour).map(|()| Done::default())
+            },
+        ),
+    ),
+    command(
         "colour-table",
         "Table of all colours",
         &["Show Colour Table"],
@@ -549,6 +582,15 @@ fn step(editor: &mut Editor, by: usize) -> Done {
     if let Some(at) = editor.parts().iter().position(|part| Some(part.id()) == editor.part().map(Part::id)) {
         let next = editor.parts()[(at + by) % count].id();
         editor.show(next);
+    }
+    Done::default()
+}
+
+fn move_shown(editor: &mut Editor, to: fn(usize) -> usize) -> Done {
+    let shown = editor.part().map(Part::id);
+    let at = editor.parts().iter().position(|part| Some(part.id()) == shown);
+    if let (Some(shown), Some(at)) = (shown, at) {
+        editor.move_part(shown, to(at));
     }
     Done::default()
 }

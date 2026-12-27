@@ -5,6 +5,7 @@ mod keys;
 mod original;
 mod palette;
 mod preference;
+mod thumbnails;
 
 use std::collections::BTreeMap;
 

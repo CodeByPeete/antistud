@@ -38,10 +38,8 @@ struct Shown {
 }
 
 impl Shown {
-    /// Brings the text up to date with a part, or with what a tool would make of it.
-    fn follow(&mut self, part: &Part) {
-        let answer = part.answer();
-        let document = answer.map_or(part.document(), |answer| &answer.document);
+    /// Brings the text up to date, but not its marks.
+    fn write(&mut self, document: &Document) {
         if !document.is_same(&self.document) {
             let changes = Array::new();
             for (old, new) in document.changed_ranges(&self.document) {
@@ -53,6 +51,13 @@ impl Shown {
             self.text.replace(changes);
             self.document = document.clone();
         }
+    }
+
+    /// Brings the text up to date with a part, or with what a tool would make of it.
+    fn follow(&mut self, part: &Part) {
+        let answer = part.answer();
+        let document = answer.map_or(part.document(), |answer| &answer.document);
+        self.write(document);
         let mut marks = vec![0; document.len()];
         let mut mark = |id, bit| {
             if let Some(at) = document.position(id) {
@@ -99,8 +104,10 @@ pub fn TextPlace() -> Element {
         let shown = Rc::clone(&shown);
         move || {
             let editor = app.editor.read();
-            if let (Some(part), Some(shown)) = (editor.part(), &mut *shown.borrow_mut()) {
-                shown.follow(part);
+            let Some(shown) = &mut *shown.borrow_mut() else { return };
+            match editor.part() {
+                Some(part) => shown.follow(part),
+                None => shown.write(&Document::default()),
             }
         }
     });

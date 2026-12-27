@@ -1,7 +1,7 @@
 /* Buttons, fields, switches and rows. */
 .icon {
-  width: 16px;
-  height: 16px;
+  width: var(--icon, 16px);
+  height: var(--icon, 16px);
   flex: none;
   display: block;
   fill: none;
@@ -12,8 +12,8 @@
 }
 
 .icon-button {
-  width: 28px;
-  height: 28px;
+  width: calc(var(--icon, 16px) + 12px);
+  height: calc(var(--icon, 16px) + 12px);
   display: grid;
   place-items: center;
   border-radius: 7px;

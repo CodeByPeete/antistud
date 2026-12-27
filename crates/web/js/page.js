@@ -8,6 +8,8 @@ import "../style/views.css";
 import "../style/panels.css";
 import "../style/text.css";
 import "../style/overlays.css";
+import "../style/dialogs.css";
+import "../style/library.css";
 import "../style/small.css";
 import start, { start_page } from "web.js";
 

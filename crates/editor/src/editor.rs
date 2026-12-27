@@ -24,6 +24,8 @@ pub struct Editor {
     pub moves_neighbours: bool,
     /// Who is written into the header of new parts.
     pub author: Author,
+    /// The colour that was used last, for what is added next.
+    pub colour: Colour,
 }
 
 /// Why something can't be done.

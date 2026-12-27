@@ -3,17 +3,27 @@
 
 mod app;
 mod controls;
+mod device;
+mod files;
 mod folder;
 mod library;
 mod overlays;
 mod panels;
+mod projects;
+mod review;
+mod safety;
 mod settings;
 mod shell;
 mod text;
 mod views;
+mod welcome;
+mod window;
 mod work;
 
 use wasm_bindgen::prelude::wasm_bindgen;
+
+/// What the program is called.
+const NAME: &str = "Part editor";
 
 /// Shows the app in the element `main`.
 #[wasm_bindgen]

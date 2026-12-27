@@ -3651,6 +3651,7 @@ dependencies = [
  "decimal",
  "dioxus",
  "editor",
+ "futures-channel",
  "js-sys",
  "ldraw",
  "mesh",
