@@ -172,7 +172,9 @@ impl App {
         if window::asks(self, || Errand::Project(name.clone())) {
             return;
         }
-        if self.leave_project().await && self.use_project(&name).await {
+        // Files of somebody else are nothing to ask about.
+        let is_free = self.leave_review().is_some() || self.leave_project().await;
+        if is_free && self.use_project(&name).await {
             self.say(format!("This is the project {name}"));
         }
     }

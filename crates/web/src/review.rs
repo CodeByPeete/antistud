@@ -127,16 +127,20 @@ impl App {
         files
     }
 
-    /// Goes back to the project from before the review.
-    pub async fn end_review(mut self) {
-        let Some(Review { project, viewing }) = self.review.take() else {
-            return self.say("There is no review");
-        };
+    /// Closes everything of the review without a question. Gives the project from before, if there was a review.
+    pub fn leave_review(mut self) -> Option<String> {
+        let Review { project, viewing } = self.review.take()?;
         self.editor.with_mut(|editor| {
             let open: Vec<PartId> = editor.parts().iter().map(editor::Part::id).collect();
             open.into_iter().for_each(|part| editor.close(part));
         });
         self.viewing.set(viewing);
+        Some(project)
+    }
+
+    /// Goes back to the project from before the review.
+    pub async fn end_review(self) {
+        let Some(project) = self.leave_review() else { return self.say("There is no review") };
         self.use_project(&project).await;
         self.say(format!("Back in the project {project}"));
     }
