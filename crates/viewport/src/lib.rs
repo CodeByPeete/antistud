@@ -10,7 +10,7 @@ mod renderer;
 mod scene;
 
 pub use camera::{Area, Camera, Frame};
-pub use pick::{Hit, HitKind};
+pub use pick::{Covering, Hit, HitKind, Trees};
 pub use renderer::{Lost, Picture, Renderer, Screen, SetupError};
 pub use scene::{
     Face, FaceMode, Ink, Instance, Layer, Look, Mark, Model, Scene, Side, Stroke, StrokeRule, StrokeStyle, Tag, View,
