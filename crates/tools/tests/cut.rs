@@ -9,7 +9,7 @@ use decimal::Decimal;
 use ldraw::{Colour, Document, Meaning, ShapeKind, flatten};
 use mesh::crossing::{crossing, inner_point, pierces, triangles};
 use mesh::{Matrix, Placement, Vector, VertexKey};
-use tools::SettingValue;
+use tools::{Select, SettingValue};
 
 type Line = [Vector; 2];
 
@@ -468,4 +468,62 @@ fn slice_and_join() {
     let mut jobs = oracle::jobs("slicerpro");
     jobs.retain(|job| !job.settings.contains_key("useRectifier"));
     check("slice", &jobs, 2e-6, slicing);
+}
+
+/// The original calculates with 32-bit floats and takes only corners that are equal to 0.00000001 for one, so it also
+/// finds surfaces that meet in nothing but a corner. We find all others that it finds, and no more. It breaks off at a
+/// quad with a half without area, before it has found anything.
+///
+/// proves: GEB-023 DLG-047
+#[test]
+#[ignore = "needs oracle/setup"]
+fn find_overlaps() {
+    let mut library = oracle::library();
+    let mut failed = Vec::new();
+    for job in oracle::jobs("overlaps") {
+        let compared = match job.settings["scope"].as_str() {
+            "0" => "everything",
+            "1" => "against",
+            _ => "among",
+        };
+        let setup = setup(vec![("compare", compared.to_owned())]);
+        let started = std::time::Instant::now();
+        let (document, output) = common::run("find-overlaps", &job, &mut library, &setup);
+        println!("{}: {:?}", job.name, started.elapsed());
+        let output = output.unwrap();
+        assert!(output.edit.changes.is_empty(), "{}", job.name);
+        let Select::These(selection) = output.select else { panic!("{} selects nothing", job.name) };
+        let name = |line, place: Option<u32>| match (document.position(line).unwrap() + 1, place) {
+            (number, Some(place)) => format!("inside {number} {place}"),
+            (number, None) => format!("line {number}"),
+        };
+        let inside = selection.inside.iter().map(|(line, place)| name(*line, Some(*place)));
+        let ours: BTreeSet<String> = selection.lines.iter().map(|line| name(*line, None)).chain(inside).collect();
+        let result = job.result();
+        let theirs: BTreeSet<String> = result.lines().filter(|line| !line.is_empty()).map(str::to_owned).collect();
+
+        let faces =
+            flatten(&document, None, &library).shapes.into_iter().filter(|placed| placed.shape.kind().is_face());
+        let faces = faces.map(|placed| {
+            let corners: Vec<Vector> = placed.shape.points().iter().map(|point| point.real()).collect();
+            (name(placed.line, placed.inside), corners)
+        });
+        let faces: BTreeMap<String, Vec<Vector>> = faces.collect();
+        let is_line = |[a, b, c]: [Vector; 3]| (b - a).cross(c - a).length() < 1e-9;
+        if faces.values().flat_map(|corners| triangles(corners)).any(is_line) {
+            assert!(theirs.is_empty() && !ours.is_empty(), "{}", job.name);
+            continue;
+        }
+        failed.extend(ours.difference(&theirs).map(|name| format!("{}\tonly ours:   {name}", job.name)));
+        let meets_in_a_corner = |name: &&String| {
+            let shared = |other: &[Vector]| {
+                let is_shared = |corner: &&Vector| other.iter().any(|end| (*end - **corner).length() < 1e-3);
+                faces[*name].iter().filter(is_shared).count()
+            };
+            faces.iter().any(|(other, corners)| other != *name && shared(corners) == 1)
+        };
+        let missing = theirs.difference(&ours).filter(|name| !meets_in_a_corner(name));
+        failed.extend(missing.map(|name| format!("{}\tonly theirs: {name}", job.name)));
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
 }

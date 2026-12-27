@@ -92,21 +92,31 @@ struct Face<'a> {
 /// All lines where two of the surfaces go through each other. Surfaces that share an edge don't count, and neither do
 /// two surfaces of the same used file, which is right as it is.
 fn lines_between(faces: &[Face<'_>], progress: &dyn Fn(f32)) -> Vec<[Point; 2]> {
-    let boxes: Vec<Bounds> = faces.iter().map(|face| bounds(face.points).grown(TOUCHING)).collect();
-    let keys = |face: &Face<'_>| face.points.iter().map(|point| VertexKey::new(*point)).collect::<BTreeSet<_>>();
+    let points: Vec<&[Point]> = faces.iter().map(|face| face.points).collect();
+    let mut lines = Vec::new();
+    for_neighbours(&points, progress, |at, other| {
+        let (face, other) = (&faces[at], &faces[other]);
+        if face.file == 0 || face.file != other.file {
+            lines.extend(meeting_lines(face.points, other.points));
+        }
+    });
+    lines
+}
+
+/// Does something with every two surfaces whose boxes touch and that don't share an edge.
+pub(crate) fn for_neighbours(faces: &[&[Point]], progress: &dyn Fn(f32), mut each: impl FnMut(usize, usize)) {
+    let boxes: Vec<Bounds> = faces.iter().map(|face| bounds(face).grown(TOUCHING)).collect();
+    let keys = |face: &&[Point]| face.iter().map(|point| VertexKey::new(*point)).collect::<BTreeSet<_>>();
     let keys: Vec<_> = faces.iter().map(keys).collect();
     let tree = BoxTree::new(&boxes);
-    let mut lines = Vec::new();
-    for (at, face) in faces.iter().enumerate() {
+    for at in 0..faces.len() {
         progress(at as f32 / faces.len() as f32);
         for other in tree.touching(&boxes[at]).into_iter().filter(|other| *other > at) {
-            let is_same_file = face.file != 0 && face.file == faces[other].file;
-            if !is_same_file && keys[at].intersection(&keys[other]).count() != 2 {
-                lines.extend(meeting_lines(face.points, faces[other].points));
+            if keys[at].intersection(&keys[other]).count() != 2 {
+                each(at, other);
             }
         }
     }
-    lines
 }
 
 /// The line where two surfaces go through each other; several if one of them is bent.

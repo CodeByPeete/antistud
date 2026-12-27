@@ -7,6 +7,12 @@ use crate::{Scalar, Vector};
 /// How far outside of a triangle, as a part of its sides, or beyond the end of a line something may be and still meet.
 const SLACK: f64 = 1e-5;
 
+/// Surfaces that are this close to each other touch.
+const TOUCHING: f64 = 3e-6;
+
+/// Coordinates are often rounded to three places, so corners that are this close to each other are one corner.
+const ONE_CORNER: f64 = 1e-3;
+
 /// The middle of this triangle is not on any line a person would draw through it, so what is found there counts for all
 /// of it.
 const INSIDE: [f64; 3] = [0.432, 0.256, 0.312];
@@ -90,6 +96,49 @@ pub fn meeting_points(surface: &[Vector<Decimal>], other: &[Vector<Decimal>]) ->
 /// A point inside a triangle.
 pub fn inner_point([a, b, c]: [Vector; 3]) -> Vector {
     a * INSIDE[0] + b * INSIDE[1] + c * INSIDE[2]
+}
+
+/// Whether two surfaces have more in common than a corner of both: one goes through the other, lies on it or touches it
+/// with a side. Two surfaces with the same corners in the same order lie on each other completely and are not found.
+pub fn meets(surface: &[Vector], other: &[Vector]) -> bool {
+    let is_near = |a: Vector, b: Vector, reach: f64| (a - b).length() < reach;
+    let is_end = |point: Vector, ends: &[Vector]| ends.iter().any(|end| is_near(*end, point, ONE_CORNER));
+    let enters = |surface: &[Vector], other: &[Vector]| {
+        let mut pairs = triangles(surface).flat_map(|corners| sides(other).map(move |side| (corners, side)));
+        pairs.any(|(corners, [from, to])| {
+            let [a, b, c] = corners;
+            let way = to - from;
+            let Some(front) = (b - a).cross(c - a).unit() else { return false };
+            let is_on = |point: &Vector| distance_along(*point, front, corners).is_some_and(|far| far.abs() < TOUCHING);
+            let through = || {
+                let is_beside = front.dot(way).abs() < SLACK * way.length();
+                let [u, v, part] = meet(from, way, corners).filter(|_| !is_beside)?;
+                let is_inside = u >= 0.0 && v >= 0.0 && u + v <= 1.0 && (0.0..=1.0).contains(&part);
+                is_inside.then(|| from + way * part)
+            };
+            let mut points = [from, to].into_iter().filter(is_on).chain(through());
+            points.any(|point| !is_end(point, &corners))
+        })
+    };
+    let mut pairs = sides(surface).flat_map(|side| sides(other).map(move |line| (side, line)));
+    enters(surface, other)
+        || enters(other, surface)
+        || pairs.any(|(side, line)| {
+            nearest(side, line).is_some_and(|[a, b]| is_near(a, b, TOUCHING) && !(is_end(a, &side) && is_end(b, &line)))
+        })
+}
+
+/// The points of two lines that are closest to each other. Nothing if they run side by side.
+fn nearest([from, to]: [Vector; 2], [start, end]: [Vector; 2]) -> Option<[Vector; 2]> {
+    let (way, other, between) = (to - from, end - start, start - from);
+    let across = way.cross(other);
+    if across.length() < SLACK * way.length() * other.length() {
+        return None;
+    }
+    let size = across.dot(across);
+    let [part, along] = [other, way].map(|line| between.cross(line).dot(across).over(size));
+    let on = |start: Vector, way: Vector, part: f64| start + way * part.clamp(0.0, 1.0);
+    Some([on(from, way, part?), on(start, other, along?)])
 }
 
 /// How long the part of a line is that lies over a triangle, as seen from its front or back.

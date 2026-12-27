@@ -14,6 +14,7 @@ mod flip;
 mod grip;
 mod halve;
 pub mod measure;
+mod overlaps;
 mod pattern;
 pub mod pivot;
 mod round;
@@ -36,6 +37,7 @@ pub use extrude::{Extrude, Toward};
 pub use flip::Flip;
 pub use grip::{Grip, drawn, reshaped};
 pub use halve::{Front, Halve, Shown};
+pub use overlaps::{Compared, FindOverlaps};
 pub use pattern::Pattern;
 pub use round::Round;
 pub use selection::{Growth, Kinds, Reach, Scope, Selecting, Selection, keyed};
@@ -70,4 +72,5 @@ pub const TOOLS: &[Tool] = &[
     Tool::of::<SpaceEvenly>(),
     Tool::of::<SnapToGrid>(),
     Tool::of::<Slant>(),
+    Tool::of::<FindOverlaps>(),
 ];
