@@ -65,6 +65,14 @@ impl<S: Scalar> Matrix<S> {
         self.map(|value| T::near(value.real()))
     }
 
+    /// Turns by the angle with this sine and cosine around a direction of length 1, seen against it counter-clockwise.
+    pub fn turning(axis: Vector<S>, sin: S, cos: S) -> Self {
+        let rest = S::ONE - cos;
+        Self::from_columns(
+            Vector::AXES.map(|point| point * cos + axis.cross(point) * sin + axis * (axis.dot(point) * rest)),
+        )
+    }
+
     /// The turning of a surface direction, which stays at right angles even when the matrix shears.
     pub fn turn_normal(self, normal: Vector<S>) -> Vector<S> {
         let [x, y, z] = self.0;
@@ -77,9 +85,7 @@ impl Matrix<f64> {
     pub fn rotation(around: Vector, degrees: f64) -> Self {
         let Some(axis) = around.unit() else { return Self::IDENTITY };
         let (sin, cos) = degrees.to_radians().sin_cos();
-        Self::from_columns(
-            Vector::AXES.map(|point| point * cos + axis.cross(point) * sin + axis * (axis.dot(point) * (1.0 - cos))),
-        )
+        Self::turning(axis, sin, cos)
     }
 }
 

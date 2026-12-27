@@ -31,3 +31,31 @@ cw.press2-triangle.hand	fronts	new surfaces show their front to the viewer in cl
 cw.press5-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
 cw.press7-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
 empty-subparts-more.select-pick	only theirs: line 17	a file that was picked once more is let go, though it has only one point
+3001.quad4.hand	only ours:   3 16 2 2 0 0 10 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4.hand	only ours:   3 16 2 2 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4.hand	only theirs: 3 16 10 0 0 2 2 0 0 10 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4.hand	only theirs: 3 16 0 10 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-side.hand	only ours:   3 4 2 2 0 0 10 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-side.hand	only ours:   3 4 2 2 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-side.hand	only theirs: 3 4 10 0 0 2 2 0 0 10 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-side.hand	only theirs: 3 4 0 10 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-turned.hand	only ours:   3 16 0 10 0 2 2 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-turned.hand	only ours:   3 16 0 0 0 2 2 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-turned.hand	only theirs: 3 16 10 0 0 0 0 0 0 10 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-turned.hand	only theirs: 3 16 0 10 0 2 2 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-invalid.hand	only ours:   3 16 2 2 0 0 10 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-invalid.hand	only ours:   3 16 2 2 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-invalid.hand	only theirs: 3 16 10 0 0 2 2 0 0 10 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-invalid.hand	only theirs: 3 16 0 10 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5.hand	only ours:   3 16 0 10 0 2 2 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5.hand	only ours:   3 16 10 0 0 2 2 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5.hand	only theirs: 3 16 2 2 0 0 10 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5.hand	only theirs: 3 16 10 0 0 0 0 0 2 2 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-turned.hand	only ours:   3 16 2 2 0 0 10 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-turned.hand	only ours:   3 16 2 2 0 10 0 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-turned.hand	only theirs: 3 16 2 2 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-turned.hand	only theirs: 3 16 10 0 0 0 10 0 2 2 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-invalid.hand	only ours:   3 16 0 10 0 2 2 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-invalid.hand	only ours:   3 16 10 0 0 2 2 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-invalid.hand	only theirs: 3 16 2 2 0 0 10 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-invalid.hand	only theirs: 3 16 10 0 0 0 0 0 2 2 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other

@@ -150,7 +150,7 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
 fn perform(mut app: App, deed: Deed) {
     match deed {
         Deed::View(deed) => app.viewing.with_mut(|viewing| deed.apply(viewing)),
-        Deed::Edit(deed) => drop(app.change(|editor| deed.apply(editor))),
+        Deed::Edit(deed) => drop(app.change(|editor| deed.apply(editor, &app.viewing.peek()))),
         Deed::Fail(problem) => app.say(problem.to_string()),
         Deed::Menu(eye, [x, y]) => app.overlay.set(Popover::over_views(Menu::View(eye), x, y).map(Overlay::Popover)),
     }

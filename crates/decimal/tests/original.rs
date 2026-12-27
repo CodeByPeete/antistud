@@ -111,3 +111,22 @@ fn zeros_of_any_scale_change_nothing() {
         }
     }
 }
+
+#[test]
+fn gives_the_nearest_short_float() {
+    let mut state = 1_u64;
+    let mut random = || {
+        state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        state >> 20
+    };
+    for _ in 0..100_000 {
+        // Exactly between two floats, and a trace beside that, which only an exact calculation sees.
+        let low = f32::from_bits((random() as u32 % 0x2000_0000) + 0x3000_0000);
+        let middle = Decimal::from_f64((f64::from(low) + f64::from(low.next_up())) / 2.0);
+        let trace = Decimal::new(1, middle.scale().max(20) + 3);
+        let long = Decimal::new(i128::from(random()) * i128::from(random()), (random() % 60) as i32 - 5);
+        for number in [middle, middle + trace, middle - trace, long, -long] {
+            assert_eq!(number.to_f32(), number.to_string().parse().unwrap(), "{number}");
+        }
+    }
+}

@@ -17,7 +17,6 @@ impl Bench {
     /// A part with this text, which is the only one that is open.
     pub fn new(text: &str) -> Self {
         let mut editor = Editor::new();
-        editor.moves_neighbours = false;
         editor.open("a.dat", None, Document::parse(text));
         let mut viewing = Viewing::default();
         viewing.follow(&editor);
@@ -43,7 +42,7 @@ impl Bench {
 
     pub fn is_on(&self, id: &str) -> Option<bool> {
         let command = editor::commands().find(|command| command.id == id).unwrap();
-        command.is_on(&self.editor, &self.viewing)
+        command.is_on(&self.viewing)
     }
 
     pub fn line(&self, at: usize) -> LineId {
@@ -106,7 +105,7 @@ impl Table {
         for deed in deeds {
             match deed {
                 Deed::View(deed) => deed.apply(viewing),
-                Deed::Edit(deed) => deed.apply(editor).unwrap(),
+                Deed::Edit(deed) => deed.apply(editor, viewing).unwrap(),
                 _ => {}
             }
         }

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use decimal::{Decimal, Tidy};
+use decimal::Decimal;
 use ldraw::LineId;
 use mesh::{Placement, Vector};
 use tools::{Selection, keyed};
@@ -94,7 +94,7 @@ pub enum EditDeed {
     /// Picked something to select it.
     Select(Selection, Combine),
     /// Took hold of what is selected and moved it.
-    Take(Tidy, Placement<Decimal>),
+    Take(Placement<Decimal>),
     /// Moved what is held; this is the whole way since it was taken.
     Drag(Placement<Decimal>),
     /// Let go of it.
@@ -143,12 +143,12 @@ impl ViewDeed {
 
 impl EditDeed {
     /// Does it.
-    pub fn apply(self, editor: &mut Editor) -> Result<(), Problem> {
+    pub fn apply(self, editor: &mut Editor, viewing: &Viewing) -> Result<(), Problem> {
         match self {
             Self::Show(part) => editor.show(part),
-            Self::Select(picked, combine) => editor.select_by_hand(picked, combine)?,
-            Self::Take(tidy, by) => {
-                editor.grab(tidy)?;
+            Self::Select(picked, combine) => editor.select_by_hand(viewing, picked, combine)?,
+            Self::Take(by) => {
+                editor.grab(viewing)?;
                 editor.drag(&by)?;
             }
             Self::Drag(by) => editor.drag(&by)?,
@@ -294,8 +294,7 @@ impl Hand {
                     return Vec::new();
                 }
                 let by = now.placement(handles.pivot());
-                let tidy = sight.viewing.snap.tidy();
-                let deed = if begins { EditDeed::Take(tidy, by) } else { EditDeed::Drag(by) };
+                let deed = if begins { EditDeed::Take(by) } else { EditDeed::Drag(by) };
                 vec![Deed::Edit(Box::new(deed))]
             }
             Some(Doing::Pinch { eye, camera, start }) => {
@@ -526,7 +525,7 @@ mod tests {
                 deeds.push(deed.clone());
                 match deed {
                     Deed::View(deed) => deed.apply(viewing),
-                    Deed::Edit(deed) => deed.apply(editor).unwrap(),
+                    Deed::Edit(deed) => deed.apply(editor, viewing).unwrap(),
                     Deed::Menu(..) | Deed::Fail(_) => {}
                 }
             }

@@ -314,7 +314,7 @@ fn a_shape_of_another_file_does_not_stay_hidden() {
 #[test]
 fn hidden_shapes_are_not_completed() {
     let mut table = front(Bench::new("2 24 0 0 0 10 0 0\n2 24 0 0 0 0 10 0\n2 24 10 0 0 0 10 0"));
-    table.bench.editor.moves_neighbours = true;
+    table.bench.viewing.handling.takes_neighbours = true;
     table.bench.select(&[0]);
     table.bench.run("hide");
     assert_eq!(table.picked("aim-points", [-5.0, -5.0], [15.0, 15.0]), (vec![1, 2], vec![], 3));

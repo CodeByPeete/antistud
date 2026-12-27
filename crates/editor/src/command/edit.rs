@@ -1,4 +1,3 @@
-use decimal::Decimal;
 use tools::{Axes, Kinds, Selection};
 
 use super::{Action, Command, Done, Group};
@@ -13,6 +12,7 @@ pub(super) const COMMANDS: &[Command] = &[
         keys: &["Ctrl+Z"],
         ready: |editor| editor.part().is_some_and(|part| part.history.can_undo() && part.drag.is_none()),
         action: Action::Do(|editor, _| travel(editor, true)),
+        on: None,
     },
     Command {
         id: "redo",
@@ -22,6 +22,7 @@ pub(super) const COMMANDS: &[Command] = &[
         keys: &["Ctrl+Y", "Ctrl+Shift+Z"],
         ready: |editor| editor.part().is_some_and(|part| part.history.can_redo() && part.drag.is_none()),
         action: Action::Do(|editor, _| travel(editor, false)),
+        on: None,
     },
     Command {
         id: "delete",
@@ -30,7 +31,8 @@ pub(super) const COMMANDS: &[Command] = &[
         group: Group::Edit,
         keys: &["Delete"],
         ready: |editor| editor.part().is_some_and(|part| !part.selection().is_empty()),
-        action: Action::Do(|editor, _| editor.delete().map(|()| Done::default())),
+        action: Action::Do(|editor, viewing| editor.delete(viewing).map(|()| Done::default())),
+        on: None,
     },
     Command {
         id: "cancel",
@@ -40,6 +42,7 @@ pub(super) const COMMANDS: &[Command] = &[
         keys: &["Escape"],
         ready: |_| true,
         action: Action::Do(cancel),
+        on: None,
     },
 ];
 
@@ -53,7 +56,7 @@ fn travel(editor: &mut Editor, back: bool) -> Result<Done, Problem> {
 fn cancel(editor: &mut Editor, viewing: &mut Viewing) -> Result<Done, Problem> {
     viewing.kinds = Kinds::ALL;
     (viewing.handling.axes, viewing.handling.touched) = (Axes::NONE, None);
-    viewing.snap.length = Decimal::ZERO;
+    viewing.snap.length = None;
     let was_moving = editor.put_back() | viewing.handling.instant.take().is_some();
     if let Some(adding) = viewing.adding.take() {
         viewing.adding = adding.has_begun().then(|| Adding::new(adding.what));

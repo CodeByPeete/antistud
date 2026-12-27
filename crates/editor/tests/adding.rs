@@ -1,11 +1,12 @@
 //! Adding shapes by pressing points in a view, as a page does it.
-#![allow(clippy::unwrap_used, reason = "a test may stop")]
+#![allow(clippy::unwrap_used, clippy::panic, reason = "a test may stop")]
 
 mod common;
 
 use common::{Bench, at, number};
+use decimal::Decimal;
 use editor::{Adding, Addition, Held, SnapSize, SnapValue, Status, Touch};
-use ldraw::Point;
+use ldraw::{Point, ShapeKind};
 use mesh::Vector;
 use viewport::{Area, Camera, Frame};
 
@@ -66,13 +67,13 @@ fn click(bench: &mut Bench, places: &[[f64; 2]]) {
 fn adding_starts_begins_anew_and_ends() {
     let mut bench = Bench::new("2 24 0 0 0 1 0 0");
     for (key, what) in [
-        ("5", Addition::Point),
-        ("6", Addition::Triangle),
-        ("7", Addition::Quad),
-        ("8", Addition::Line),
-        ("9", Addition::Conditional),
-        ("D", Addition::Distance),
-        ("P", Addition::Angle),
+        ("5", Addition::Shape(ShapeKind::Vertex)),
+        ("6", Addition::Shape(ShapeKind::Triangle)),
+        ("7", Addition::Shape(ShapeKind::Quad)),
+        ("8", Addition::Shape(ShapeKind::Line)),
+        ("9", Addition::Shape(ShapeKind::Conditional)),
+        ("D", Addition::Shape(ShapeKind::Distance)),
+        ("P", Addition::Shape(ShapeKind::Protractor)),
     ] {
         bench.select(&[0]);
         let id = bench.press(key);
@@ -81,7 +82,7 @@ fn adding_starts_begins_anew_and_ends() {
     }
     click(&mut bench, &[[1.0, 1.0]]);
     bench.press("P");
-    assert_eq!(bench.viewing.adding, Some(Adding::new(Addition::Angle)), "first it begins anew");
+    assert_eq!(bench.viewing.adding, Some(Adding::new(Addition::Shape(ShapeKind::Protractor))), "first it begins anew");
     bench.press("P");
     assert_eq!(bench.viewing.adding, None);
     assert_eq!(bench.is_on("cancel-with-right-button"), Some(false));
@@ -110,7 +111,7 @@ fn lines_go_on_from_the_nearer_end() {
     click(&mut bench, &[[0.0, 0.0], [10.0, 0.0], [10.0, 5.0]]);
     assert_eq!(hover(&mut bench, [9.0, 1.0], NOTHING), [at(10, 0, 0)]);
     let status = |bench: &Bench| {
-        Status::new(&bench.editor, &bench.viewing, None, Some(&FRAME), None).notes.first().cloned().unwrap()
+        Status::new(&bench.editor, &bench.viewing, None, Some(&FRAME), None).guide.first().cloned().unwrap()
     };
     assert_eq!(status(&bench), "1.4142 LDU, .57 mm");
     click(&mut bench, &[[5.0, 0.0]]);
@@ -148,11 +149,24 @@ fn triangles_grow_at_the_nearest_side_and_face_the_viewer() {
     assert!(bench.text().ends_with("0 !LPE PROTRACTOR 16 0 0 0 10 0 0 0 10 0"), "the first point is the corner");
 }
 
+/// The size of some triangles together, and which of them show their front.
+fn sizes(lines: &[&str]) -> (f64, Vec<bool>) {
+    let area = lines.iter().map(|line| {
+        let [a, b, c] = corners(line)[..] else { panic!("{line} is no triangle") };
+        0.5 * (b - a).cross(c - a).length()
+    });
+    (area.sum(), lines.iter().map(|line| is_front(line)).collect())
+}
+
+fn corners(line: &str) -> Vec<Vector> {
+    let numbers: Vec<f64> = line.split(' ').skip(2).map(|number| number.parse().unwrap()).collect();
+    numbers.as_chunks::<3>().0.iter().copied().map(Vector).collect()
+}
+
 /// Whether the front of a surface is seen from the front, if its corners go counter-clockwise.
 fn is_front(line: &str) -> bool {
-    let numbers: Vec<f64> = line.split(' ').skip(2).map(|number| number.parse().unwrap()).collect();
-    let corner = |at: usize| Vector([numbers[3 * at], numbers[3 * at + 1], numbers[3 * at + 2]]);
-    (corner(1) - corner(0)).cross(corner(2) - corner(0))[2] < 0.0
+    let corners = corners(line);
+    (corners[1] - corners[0]).cross(corners[2] - corners[0])[2] < 0.0
 }
 
 #[test]
@@ -172,9 +186,10 @@ fn quads_are_never_crossed_dented_or_bent() {
     click(&mut bench, &[[20.0, 0.0], [20.0, 10.0]]);
     assert!(bench.text().ends_with("4 16 20 0 0 10 0 0 10 10 0 20 10 0"), "two more points: {}", bench.text());
     bench.run("add-quad");
-    // The third corner is a dent.
+    // A corner lies between the others, and the nearer one of the first two goes on.
     click(&mut bench, &[[0.0, -10.0], [10.0, -30.0], [0.0, -20.0], [-10.0, -30.0]]);
-    assert_eq!(bench.text().lines().skip(2).map(|line| &line[..5]).collect::<Vec<_>>(), ["3 16 ", "3 16 "]);
+    let (area, fronts) = sizes(&bench.text().lines().skip(2).collect::<Vec<_>>());
+    assert!((area - 150.0).abs() < 1e-9 && fronts == [true, true], "{}", bench.text());
     bench.run("add-quad");
     let bent = [at(0, 50, 0), at(10, 50, 0), at(10, 60, 0), at(0, 60, 2)];
     let place = |point: &Point| Some([point[0].to_f64(), point[1].to_f64()]);
@@ -189,6 +204,22 @@ fn quads_are_never_crossed_dented_or_bent() {
     assert_eq!(press(&mut bench, Some([20.0, 70.0]), &[]).unwrap(), "These points lie on one line");
     bench.run("allow-invalid");
     assert_eq!(press(&mut bench, Some([20.0, 70.0]), &[]), None);
+}
+
+/// proves: GEA-061
+#[test]
+fn a_dent_is_cut_at_its_corner_wherever_that_is() {
+    let mut arrow = [at(0, -20, 0), at(10, -30, 0), at(0, -10, 0), at(-10, -30, 0)];
+    for turn in 0..8 {
+        if turn == 4 {
+            arrow.reverse();
+        }
+        arrow.rotate_left(1);
+        let shapes = tools::adding::Rules::default().shapes(ShapeKind::Quad, &arrow, -FRAME.away(), false, &[]);
+        let lines: Vec<_> = shapes.unwrap().iter().map(ToString::to_string).collect();
+        let (area, fronts) = sizes(&lines.iter().map(String::as_str).collect::<Vec<_>>());
+        assert!((area - 100.0).abs() < 1e-9 && fronts == [true, true], "{arrow:?} became {lines:?}");
+    }
 }
 
 /// proves: GEA-056
@@ -216,7 +247,7 @@ fn shift_starts_somewhere_else_and_control_stays() {
     assert_eq!(hover(&mut bench, [-41.0, 20.0], CONTROL), start);
     assert_eq!(bench.viewing.adding.as_ref().unwrap().next, Some(at(-41, 20, 0)), "the other end follows");
     assert_ne!(hover(&mut bench, [-41.0, 20.0], NOTHING), start);
-    let hint = Status::new(&bench.editor, &bench.viewing, None, Some(&FRAME), None).notes;
+    let hint = Status::new(&bench.editor, &bench.viewing, None, Some(&FRAME), None).guide;
     assert!(hint.iter().any(|note| note.contains("Shift") && note.contains("Ctrl")), "{hint:?}");
     for id in ["add-triangle", "add-quad", "add-angle"] {
         bench.run(id);
@@ -246,7 +277,7 @@ fn a_rectangle_gives_all_points_in_it_at_once() {
     let near = Vector([number(".5"), number("40"), number("9")]);
     press(&mut bench, None, &[near, at(0, 40, 0), at(10, 40, 0)]);
     assert!(bench.text().ends_with("2 24 0 40 0 10 40 0"), "{}", bench.text());
-    bench.viewing.rules.apart_on_screen = 1.0;
+    bench.viewing.merge_distance = None;
     bench.run("add-triangle");
     press(&mut bench, None, &[near, at(0, 40, 0), at(10, 40, 0)]);
     assert!(bench.text().contains(".5 40 9"), "{}", bench.text());
@@ -255,9 +286,13 @@ fn a_rectangle_gives_all_points_in_it_at_once() {
     let nearer = Vector([number(".5"), number("60"), number("0")]);
     press(&mut bench, None, &[nearer, at(0, 60, 0), at(10, 60, 0)]);
     assert!(bench.text().ends_with("2 24 0 60 0 10 60 0"), "{}", bench.text());
-    let repaired =
-        tools::adding::Rules { apart_on_screen: 0.0, flatness: -3.0, ..bench.viewing.rules.clone() }.repaired();
-    assert_eq!((repaired.apart_on_screen, repaired.flatness), (7.0, 0.01));
+    let repaired = tools::adding::Rules { flatness: -3.0, apart: number("2"), ..Default::default() }.repaired();
+    assert_eq!((repaired.flatness, repaired.apart), (0.01, number("1")));
+    // Every tenth of a unit is a point, each of them near to the next one.
+    let row: Vec<_> = (0..20_000).map(|tenths| Vector([Decimal::new(tenths, 1), number("0"), number("0")])).collect();
+    bench.viewing.merge_distance = Some(7);
+    press(&mut bench, None, &row);
+    assert_eq!(bench.viewing.adding.as_ref().unwrap().points, [at(0, 0, 0)], "one takes the next one with it");
 }
 
 #[test]
@@ -266,4 +301,11 @@ fn a_subpart_is_put_where_the_pointer_is() {
     bench.viewing.adding = Some(Adding::new(Addition::Subpart("stud.dat".into())));
     click(&mut bench, &[[3.0, 4.0]]);
     assert_eq!(bench.text(), "1 16 3 4 0 1 0 0 0 1 0 0 0 1 stud.dat");
+    let name = |name: &str| [("file".to_owned(), name.to_owned())].into();
+    let broken = bench.editor.run_with(&mut bench.viewing, "add-subpart", &name("a.dat\n0 more"));
+    assert!(broken.is_err(), "a name is only a part of a line");
+    assert!(bench.editor.run_with(&mut bench.viewing, "add-subpart", &name("s\\a b.dat")).is_ok());
+    bench.editor.add(Vec::new()).unwrap();
+    bench.run("undo");
+    assert_eq!(bench.text(), "", "adding nothing is no step");
 }

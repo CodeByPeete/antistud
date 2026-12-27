@@ -161,14 +161,15 @@ const fn filter(viewing: &Viewing) -> Option<&'static str> {
 /// Which keys help while something is added, except for what needs only one place.
 fn adding_keys(viewing: &Viewing) -> Option<String> {
     let adding = viewing.adding.as_ref()?;
-    let is_single = matches!(adding.what, Addition::Point | Addition::Subpart(_));
+    let is_single = matches!(adding.what, Addition::Shape(ShapeKind::Vertex) | Addition::Subpart(_));
     (!is_single).then(|| "Shift starts at the nearest edge, Ctrl keeps the start".to_owned())
 }
 
 /// How long the line is that is being added.
 fn adding(viewing: &Viewing) -> Option<String> {
     let adding = viewing.adding.as_ref()?;
-    let (Addition::Line | Addition::Distance, [first], Some(next)) = (&adding.what, &adding.points[..], adding.next)
+    let (Addition::Shape(ShapeKind::Line | ShapeKind::Distance), [first], Some(next)) =
+        (&adding.what, &adding.points[..], adding.next)
     else {
         return None;
     };
