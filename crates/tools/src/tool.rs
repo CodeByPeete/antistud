@@ -2,7 +2,9 @@ use std::borrow::Cow;
 use std::fmt;
 
 use decimal::Tidy;
-use ldraw::{Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Shape, flatten};
+use ldraw::{
+    Change, Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Shape, flatten,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{Field, Settings, Setup, WrongSetting};
@@ -114,6 +116,23 @@ pub struct Output {
     pub text: Option<String>,
     /// The same as a file of its own.
     pub file: Option<NewFile>,
+}
+
+impl Output {
+    /// Of a tool that only changes lines, with the words for one and for several of them. What says the same as before
+    /// isn't a change.
+    pub(crate) fn changing(input: &Input<'_>, mut edit: Edit, one: &'static str, several: &'static str) -> Self {
+        let line = |id: &LineId| input.document.line(*id);
+        edit.changes.retain(|change| match change {
+            Change::Replace(id, text) => line(id).is_none_or(|line| line.text() != text),
+            Change::Reshape(id, new) => {
+                line(id).is_none_or(|line| !matches!(line.meaning(), Meaning::Shape(old) if old == new))
+            }
+            Change::Remove(_) | Change::Insert(..) => true,
+        });
+        let counts = vec![Count::new(edit.changes.len(), one, several)];
+        Self { edit, counts, ..Self::default() }
+    }
 }
 
 /// A file that a tool has made beside its changes.

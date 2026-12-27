@@ -120,6 +120,8 @@ fn a_tool_says_what_it_would_do() {
     let nothing = said("Select what you want to colour first.", "Nothing to do", false);
     assert_eq!(told(&mut editor, "colour"), nothing);
     select(&mut editor, &[0, 1]);
+    let same = said("Nothing here to change.", "Nothing to do", false);
+    assert_eq!(told(&mut editor, "move"), same, "what stays the same isn't a change");
     assert_eq!(told(&mut editor, "colour"), said("2 coloured lines.", "Change 2 lines", true));
 }
 

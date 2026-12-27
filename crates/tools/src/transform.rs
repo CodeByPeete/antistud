@@ -182,13 +182,9 @@ impl Placing {
         }
         let (by, files) = steps.last().unwrap_or_default();
         let edit = if by == Frame::IDENTITY { Edit::default() } else { put(&by, files) };
-        let counts = vec![Count::new(edit.changes.len(), "changed line", "changed lines")];
-        Ok(Output {
-            edit,
-            select: Select::These(Selection { points: grip.moved_points(&by), ..input.selection.clone() }),
-            counts,
-            ..Output::default()
-        })
+        let selection = Selection { points: grip.moved_points(&by), ..input.selection.clone() };
+        let changed = Output::changing(input, edit, "changed line", "changed lines");
+        Ok(Output { select: Select::These(selection), ..changed })
     }
 }
 

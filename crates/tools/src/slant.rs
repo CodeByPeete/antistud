@@ -3,7 +3,7 @@ use ldraw::{Colour, Edit, Point, Reference};
 use mesh::{Matrix, Placement, Vector};
 
 use crate::settings::{Kind, Start, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Section};
 
 type Segment = Option<[Point; 2]>;
 
@@ -98,8 +98,8 @@ impl Operation for Slant {
                 |file| Placement { matrix: frame.matrix * turned(file), offset: frame * start(file) },
             )
         };
-        let counts = vec![Count::new(edit.changes.len(), "changed line", "changed lines")];
         let line = Reference { colour: Colour::MAIN, placement: frame, name: String::new() };
-        Ok(Output { edit, select: Select::Same, counts, text: Some(line.to_string()), ..Output::default() })
+        let changed = Output::changing(input, edit, "changed line", "changed lines");
+        Ok(Output { text: Some(line.to_string()), ..changed })
     }
 }
