@@ -69,6 +69,8 @@ pub enum Request {
     Open,
     /// Write a part to its file.
     Save(PartId),
+    /// Keep the arrangement of the page under a name.
+    SaveLayout,
 }
 
 impl Done {
