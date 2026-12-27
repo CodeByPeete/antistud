@@ -7,8 +7,8 @@ use viewport::{Area, Camera, Frame};
 
 use crate::steering::zoomed;
 use crate::{
-    Adding, Corner, Direction, Display, Editor, Layout, PartId, Snap, SteeringKind, Theme, USUAL_SCALE, ViewCount,
-    Viewpoint,
+    Adding, Corner, Direction, Display, Editor, Handling, Layout, PartId, Snap, SteeringKind, Theme, USUAL_SCALE,
+    ViewCount, Viewpoint,
 };
 
 /// How the user looks at parts and works on them by hand: what is shown, from where, what the pointer does, and how the
@@ -36,6 +36,8 @@ pub struct Viewing {
     pub act: Act,
     /// How far each step of a movement goes.
     pub snap: Snap,
+    /// How the handles are used.
+    pub handling: Handling,
     /// The shape that is being added.
     #[serde(skip)]
     pub adding: Option<Adding>,
@@ -272,6 +274,7 @@ impl Default for Viewing {
             growth: Growth::default(),
             act: Act::Select,
             snap: Snap::default(),
+            handling: Handling::default(),
             adding: None,
             places: Places::default(),
             shared: Shared::default(),

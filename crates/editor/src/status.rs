@@ -60,7 +60,7 @@ pub fn count(number: usize, word: &str) -> String {
 }
 
 /// What a line of a part is called.
-pub const fn kind_name(meaning: &Meaning) -> &'static str {
+pub fn kind_name(meaning: &Meaning) -> &'static str {
     match meaning {
         Meaning::Reference(_) => "Subpart",
         Meaning::Backdrop(_) => "Picture",
