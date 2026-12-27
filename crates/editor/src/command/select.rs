@@ -5,10 +5,10 @@ use ldraw::{Colour, Drawn, Point, flatten, flatten_lines};
 use mesh::VertexKey;
 use tools::{Growth, Kind, Kinds, Reach, Selecting, Selection, Settings, Unit, settings};
 
-use super::view::{switches, view};
+use super::view::{choice, switches, view};
 use super::{Action, Command, Done, Form, Group, always, has_part, has_selection};
 use crate::picking::is_file;
-use crate::{Aim, Editor, Problem, Viewing};
+use crate::{Aim, Editor, Problem};
 
 /// A command that does something with the selection.
 const fn command(
@@ -19,7 +19,7 @@ const fn command(
     keys: &'static [&'static str],
     action: Action,
 ) -> Command {
-    Command { id, title, formerly, group: Group::Select, keys, ready, action }
+    Command { id, title, formerly, group: Group::Select, keys, ready, action, on: None }
 }
 
 /// Selects what `$find` finds with a [`Selecting`] and a [`Viewing`].
@@ -230,24 +230,10 @@ pub(super) const COMMANDS: &[Command] = &[
             Ok(Done::default())
         }),
     ),
-    command(
-        always,
-        "aim-points",
-        "Select points",
-        &["Vertices"],
-        &["F2"],
-        choose!(|viewing| viewing.aim = Aim::Points),
-    ),
-    command(always, "aim-faces", "Select faces", &["Surfaces"], &["F3"], choose!(|viewing| viewing.aim = Aim::Faces)),
-    command(always, "aim-edges", "Select lines", &["Lines"], &["F4"], choose!(|viewing| viewing.aim = Aim::Edges)),
-    command(
-        always,
-        "aim-subparts",
-        "Select subparts",
-        &["Subfiles"],
-        &["F5"],
-        choose!(|viewing| viewing.aim = Aim::Subparts),
-    ),
+    choice!(Group::Select, "aim-points", "Select points", ["Vertices"], ["F2"], |viewing| viewing.aim => Aim::Points),
+    choice!(Group::Select, "aim-faces", "Select faces", ["Surfaces"], ["F3"], |viewing| viewing.aim => Aim::Faces),
+    choice!(Group::Select, "aim-edges", "Select lines", ["Lines"], ["F4"], |viewing| viewing.aim => Aim::Edges),
+    choice!(Group::Select, "aim-subparts", "Select subparts", ["Subfiles"], ["F5"], |viewing| viewing.aim => Aim::Subparts),
     command(
         always,
         "select-any-kind",
@@ -287,18 +273,6 @@ switches! {
     ("select-kind-conditionals", "Conditional lines can be selected", ["Conditional Lines"], [], |viewing| viewing.kinds.conditionals),
     ("select-only-colour", "Only touching or connected things in the same colour", ["with Same Colour"], ["Alt+S"], |viewing| viewing.growth.same_colour),
     ("select-through", "Select through transparent surfaces", ["Toggle Selection through transparent Subfiles/Objects"], [], |viewing| viewing.sees_through),
-}
-
-/// Whether the pointer looks for what a command chooses, or nothing for other commands.
-pub(super) fn is_aim(id: &str, viewing: &Viewing) -> Option<bool> {
-    let aim = match id {
-        "aim-points" => Aim::Points,
-        "aim-faces" => Aim::Faces,
-        "aim-edges" => Aim::Edges,
-        "aim-subparts" => Aim::Subparts,
-        _ => return None,
-    };
-    Some(viewing.aim == aim)
 }
 
 fn has_hidden(editor: &Editor) -> bool {

@@ -27,6 +27,8 @@ pub struct Command {
     pub keys: &'static [&'static str],
     ready: fn(&Editor) -> bool,
     action: Action,
+    /// Whether what it switches or chooses is so, if it does that.
+    on: Option<fn(&Viewing) -> bool>,
 }
 
 /// What a [`Command`] belongs to.
@@ -124,6 +126,7 @@ pub fn commands() -> impl Iterator<Item = Command> {
         keys: &[],
         ready: |editor| editor.part().is_some(),
         action: Action::Try(tool),
+        on: None,
     };
     let groups = [
         file::COMMANDS,
@@ -132,7 +135,9 @@ pub fn commands() -> impl Iterator<Item = Command> {
         select::COMMANDS,
         select::SWITCHES,
         add::COMMANDS,
+        add::SWITCHES,
         handles::COMMANDS,
+        handles::SWITCHES,
         pictures::COMMANDS,
         view::COMMANDS,
         view::SWITCHES,
@@ -146,13 +151,9 @@ impl Command {
         (self.ready)(editor)
     }
 
-    /// Whether what it switches is on, if it switches something.
-    pub fn is_on(&self, editor: &Editor, viewing: &Viewing) -> Option<bool> {
-        view::is_on(self.id, viewing)
-            .or_else(|| handles::is_on(self.id, editor, viewing))
-            .or_else(|| add::is_on(self.id, viewing))
-            .or_else(|| select::is_on(self.id, viewing))
-            .or_else(|| select::is_aim(self.id, viewing))
+    /// Whether what it switches or chooses is so, if it does that.
+    pub fn is_on(&self, viewing: &Viewing) -> Option<bool> {
+        self.on.map(|is_on| is_on(viewing))
     }
 
     /// Whether it wants to know something before it does anything.

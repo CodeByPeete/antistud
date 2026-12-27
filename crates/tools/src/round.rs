@@ -30,7 +30,7 @@ impl Operation for Round {
     const FORMERLY: &'static [&'static str] = &["Round Selection"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let grip = input.grip(self.neighbours, Tidy::Usual);
+        let mut grip = input.grip(self.neighbours, Tidy::Usual);
         if grip.is_empty() {
             return Err(Refusal::NeedsSelection("what you want to round".into()));
         }

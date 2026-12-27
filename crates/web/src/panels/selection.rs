@@ -197,7 +197,7 @@ fn Corners(line: LineId, shape: Shape) -> Element {
         app.change(|editor| {
             let mut point = corner(editor, line, at)?;
             point[axis] = value;
-            editor.set_point(line, at, point, given.step)
+            editor.set_point(&app.viewing.peek(), line, at, point, given.step)
         });
     };
     rsx! {
@@ -228,7 +228,7 @@ fn Corners(line: LineId, shape: Shape) -> Element {
                 value: length.round_places(8).stripped(),
                 step: step(),
                 onchange: move |(value, step)| {
-                    app.change(|editor| editor.set_length(line, value, step));
+                    app.change(|editor| editor.set_length(&app.viewing.peek(), line, value, step));
                 },
             }
         }
@@ -239,7 +239,7 @@ fn Corners(line: LineId, shape: Shape) -> Element {
                 value: angle.stripped(),
                 step: Decimal::ONE,
                 onchange: move |(value, step)| {
-                    app.change(|editor| editor.set_angle(line, value, locked(), step));
+                    app.change(|editor| editor.set_angle(&app.viewing.peek(), line, value, locked(), step));
                 },
             }
             Switch { label: "Keep the other angle", on: locked(), onchange: move |on| locked.set(on) }
@@ -391,8 +391,7 @@ fn Centre() -> Element {
         let Some(value) = number(app, &given.text) else { return };
         let mut by = Point::ZERO;
         by[axis] = value - middle.peek()[axis];
-        let tidy = app.viewing.peek().snap.tidy();
-        app.change(|editor| editor.transform(&mesh::Placement::at(by), tidy));
+        app.change(|editor| editor.transform(&mesh::Placement::at(by), &app.viewing.peek()));
     };
     rsx! {
         div { class: "field",
@@ -418,8 +417,8 @@ fn Neighbours() -> Element {
     rsx! {
         Switch {
             label: "Move neighbours too",
-            on: app.editor.read().moves_neighbours,
-            onchange: move |on| app.editor.write().moves_neighbours = on,
+            on: app.viewing.read().handling.takes_neighbours,
+            onchange: move |on| app.viewing.write().handling.takes_neighbours = on,
         }
     }
 }

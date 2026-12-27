@@ -1,5 +1,7 @@
+use std::collections::BTreeSet;
+
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, Edit, Meaning, Point};
+use ldraw::{Change, Edit, Outline, Point};
 use mesh::{Matrix, Placement, Vector};
 
 use crate::Selection;
@@ -136,7 +138,7 @@ impl Placing {
         // Cleaning up would undo the very smallest steps.
         let is_tiny = |value: &Decimal| !value.is_zero() && value.abs() < Decimal::new(1, 3);
         let tidy = if by.offset.0.iter().any(is_tiny) { Tidy::Fine } else { Tidy::Usual };
-        let grip = input.grip(self.neighbours && !self.copy, tidy);
+        let mut grip = input.grip(self.neighbours && !self.copy, tidy);
         if grip.is_empty() {
             return Err(Refusal::NeedsSelection("what you want to change".into()));
         }
@@ -152,31 +154,27 @@ impl Placing {
         let steps = std::iter::successors(Some((by, files)), |(now, turned)| Some((by * *now, files * *turned)));
         let steps = steps.take(self.times as usize);
         if self.copy {
-            let texts: Vec<_> = steps.flat_map(|(by, files)| copied(input, grip.flattened(&by, files))).collect();
+            let texts: Vec<_> =
+                steps.flat_map(|(by, files)| copied(input, grip.moved_with_points(&by, files).0)).collect();
             let counts = vec![Count::new(texts.len(), "new line", "new lines")];
             let edit = Edit { changes: vec![Change::Insert(input.place, texts)] };
             return Ok(Output { edit, select: Select::Added, counts });
         }
         let (by, files) = steps.last().unwrap_or_default();
-        let edit = if by == Frame::IDENTITY { Edit::default() } else { grip.flattened(&by, files) };
+        let (edit, points) = grip.moved_with_points(&by, files);
+        let edit = if by == Frame::IDENTITY { Edit::default() } else { edit };
         let counts = vec![Count::new(edit.changes.len(), "changed line", "changed lines")];
-        Ok(Output {
-            edit,
-            select: Select::These(Selection { points: grip.moved_points(&by), ..input.selection.clone() }),
-            counts,
-        })
+        Ok(Output { edit, select: Select::These(Selection { points, ..input.selection.clone() }), counts })
     }
 }
 
 /// The lines that an Edit makes out of others, as new ones. A reference that is turned inside out takes the line that
 /// says so along.
 fn copied(input: &Input<'_>, edit: Edit) -> Vec<String> {
-    let is_inverted = |line| {
-        let before = input.document.position(line).and_then(|at| input.document.line_at(at.checked_sub(1)?));
-        before.is_some_and(|before| *before.meaning() == Meaning::InvertNext)
-    };
+    let items = Outline::new(input.document).items;
+    let inverted: BTreeSet<_> = items.iter().filter(|item| item.inverted.is_some()).map(|item| item.line).collect();
     let lines = edit.changes.into_iter().filter_map(|change| match change {
-        Change::Replace(line, text) => Some((is_inverted(line).then(|| "0 BFC INVERTNEXT".to_owned()), text)),
+        Change::Replace(line, text) => Some((inverted.contains(&line).then(|| "0 BFC INVERTNEXT".to_owned()), text)),
         Change::Reshape(_, shape) => Some((None, shape.to_string())),
         _ => None,
     });
@@ -204,15 +202,7 @@ impl Operation for Rotate {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let placing = Placing { frame: self.frame, times: self.times, copy: self.copy, neighbours: self.neighbours };
         let (sin, cos) = turn(self.angle);
-        // The two axes that turn into each other.
-        let (from, to) = match self.axis {
-            Axis::X => (1, 2),
-            Axis::Y => (2, 0),
-            Axis::Z => (0, 1),
-        };
-        let mut matrix = Matrix::IDENTITY;
-        (matrix.0[from][from], matrix.0[to][to]) = (cos, cos);
-        (matrix.0[to][from], matrix.0[from][to]) = (sin, -sin);
+        let matrix = Matrix::turning(Vector::AXES[self.axis as usize], sin, cos);
         placing.run(input, Placement { matrix, offset: Point::ZERO })
     }
 }

@@ -36,7 +36,8 @@ fn large_parts_answer_within_a_frame() {
     oracle::load(&mut library, &document);
     editor.update_library(|own| *own = library);
     editor.open("4510086c.dat", None, document);
-    let viewing = Viewing::default();
+    let mut viewing = Viewing::default();
+    viewing.handling.takes_neighbours = true;
     best("paint all", Duration::from_millis(250), || {
         let mut stage = Stage::default();
         assert!(stage.refresh(&editor, &viewing).is_empty());
@@ -85,7 +86,7 @@ fn large_parts_answer_within_a_frame() {
         _ => None,
     });
     editor.select(Selection { points: keyed(point), ..Selection::default() }).unwrap();
-    best("grab a point", frame, || editor.grab(viewing.snap.tidy()).unwrap());
+    best("grab a point", frame, || editor.grab(&viewing).unwrap());
     let mut moved = 0;
     best("drag a point and paint", frame, || {
         moved += 1;
@@ -99,7 +100,7 @@ fn large_parts_answer_within_a_frame() {
     });
 
     editor.run(&mut Viewing::default(), "select-all").unwrap();
-    best("grab everything", Duration::from_millis(100), || editor.grab(viewing.snap.tidy()).unwrap());
+    best("grab everything", Duration::from_millis(100), || editor.grab(&viewing).unwrap());
     let quarter = Matrix::rotation(Vector::AXES[2], 11.25).to();
     for (name, matrix) in [("move everything", Matrix::IDENTITY), ("turn everything", quarter)] {
         best(name, frame, || {

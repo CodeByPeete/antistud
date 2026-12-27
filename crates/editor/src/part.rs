@@ -2,10 +2,10 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 
 use decimal::Decimal;
-use ldraw::{Document, FileKey, LineId};
+use ldraw::{Document, FileKey, LineId, Point};
 use mesh::Placement;
 use serde::{Deserialize, Serialize};
-use tools::{Grip, Output, Selection, Setup, Tool};
+use tools::{Grip, Output, Selection, Setup, Tool, pivot};
 
 use crate::history::{History, Moment, Step};
 
@@ -27,8 +27,8 @@ pub struct Part {
     pub(crate) drag: Option<Drag>,
     /// Where the handles are and which way they point, if they don't follow what is selected.
     pub(crate) pivot: Option<Placement<Decimal>>,
-    /// Where the handles are otherwise, and for which version of the part that was calculated.
-    pub(crate) middle: Cell<Option<(u64, Placement<Decimal>)>>,
+    /// The middle of what is selected, and for which version of the part that was calculated.
+    pub(crate) middle: Cell<Option<(u64, Point)>>,
 }
 
 /// A tool that shows what it would do.
@@ -64,12 +64,19 @@ pub(crate) struct Drag {
     pub start: Moment,
     /// Where the handles were.
     pub pivot: Placement<Decimal>,
-    /// [`Part::pivot`] at that time.
-    pub own_pivot: Option<Placement<Decimal>>,
+    /// The middle of what is selected at that time, if it was known and all of it moves.
+    pub middle: Option<Point>,
     /// The lines that aren't selected and move along.
     pub followers: BTreeSet<LineId>,
-    /// Whether it is somewhere else already, so that all of it is one step for undo.
-    pub has_moved: bool,
+    /// Where it is now, seen from where it was.
+    pub by: Placement<Decimal>,
+}
+
+impl Drag {
+    /// Where the handles are now.
+    pub fn pivot(&self) -> Placement<Decimal> {
+        pivot::carried(&self.pivot, &self.by)
+    }
 }
 
 impl Part {
@@ -113,6 +120,11 @@ impl Part {
         &self.history.now().selection
     }
 
+    /// The middle of what is selected, if it was calculated since the part changed last.
+    pub(crate) fn known_middle(&self) -> Option<Point> {
+        self.middle.get().filter(|(version, _)| *version == self.version).map(|(_, middle)| middle)
+    }
+
     /// What isn't shown and can't be selected in the views.
     pub const fn hidden(&self) -> &Selection {
         &self.history.now().hidden
@@ -135,7 +147,7 @@ impl Part {
 
     /// The lines that would be different if the user let go or accepted what a tool shows.
     pub fn preview(&self) -> Option<&BTreeSet<LineId>> {
-        let dragged = self.drag.as_ref().filter(|drag| drag.has_moved).map(|drag| &drag.followers);
+        let dragged = self.drag.as_ref().filter(|drag| drag.by != Placement::IDENTITY).map(|drag| &drag.followers);
         dragged.or_else(|| self.answer().map(|answer| &answer.changed))
     }
 
@@ -145,15 +157,25 @@ impl Part {
 
     /// The one way in which a part changes.
     pub(crate) fn change(&mut self, mut next: Moment, step: Step) {
+        self.let_go();
         next.selection.keep_to(&next.document);
         next.hidden.keep_to(&next.document);
         self.history.change(next, step);
         self.version += 1;
     }
 
+    /// Ends a movement: what is held stays where it is now, in one step for undo. Nothing else may change the part while
+    /// something is held, as going on to move it would undo that.
+    pub(crate) fn let_go(&mut self) {
+        if let Some(drag) = self.drag.take().filter(|drag| drag.by != Placement::IDENTITY) {
+            self.pivot = self.pivot.map(|_| drag.pivot());
+            self.history.remember(drag.start);
+        }
+    }
+
     /// Goes to another moment that was there before.
     pub(crate) fn travel(&mut self, go: impl FnOnce(&mut History) -> bool) -> bool {
-        self.drag = None;
+        self.let_go();
         let went = go(&mut self.history);
         self.version += u64::from(went);
         went

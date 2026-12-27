@@ -65,13 +65,19 @@ impl History {
     /// Goes on to another moment.
     pub fn change(&mut self, next: Moment, step: Step) {
         let before = std::mem::replace(&mut self.now, next);
+        match step {
+            Step::New => self.remember(before),
+            Step::Same => self.future.clear(),
+        }
+    }
+
+    /// Makes one step of everything that is different now from a moment before.
+    pub fn remember(&mut self, before: Moment) {
         self.future.clear();
-        if step == Step::New {
-            self.size += before.size();
-            self.past.push_back(before);
-            while self.past.len() > DEEPEST || self.size > LARGEST {
-                self.size -= self.past.pop_front().map_or(self.size, |first| first.size());
-            }
+        self.size += before.size();
+        self.past.push_back(before);
+        while self.past.len() > DEEPEST || self.size > LARGEST {
+            self.size -= self.past.pop_front().map_or(self.size, |first| first.size());
         }
     }
 
@@ -83,18 +89,11 @@ impl History {
         true
     }
 
-    /// Changes the present without a step, with the same lines and points in other places.
+    /// Changes the present without a step, with the same lines and points in other places. Undo doesn't know of it
+    /// before [`remember`](Self::remember) tells.
     pub fn adjust(&mut self, document: Document, points: BTreeMap<VertexKey, Point>) {
         self.now.document = document;
         self.now.selection.points = points;
-    }
-
-    /// Goes back one step for good, as if it had never been there.
-    pub fn withdraw(&mut self) {
-        if let Some(before) = self.past.pop_back() {
-            self.size -= before.size();
-            self.now = before;
-        }
     }
 
     /// Goes forward again. Says whether there was a step.

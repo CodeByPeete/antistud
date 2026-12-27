@@ -234,7 +234,7 @@ pub(crate) fn is_file(part: &Part, line: &LineId) -> bool {
 
 impl Editor {
     /// Selects what was picked in a view. That is a step for undo, unless something was undone that would be lost.
-    pub fn select_by_hand(&mut self, picked: Selection, combine: Combine) -> Result<(), Problem> {
+    pub fn select_by_hand(&mut self, viewing: &Viewing, picked: Selection, combine: Combine) -> Result<(), Problem> {
         let part = self.part().ok_or(Problem::NoPart)?;
         let mut before = if combine == Combine::Replace { Selection::default() } else { part.selection().clone() };
         // A picture behind the part is only worked on until something else is done.
@@ -250,7 +250,7 @@ impl Editor {
         let has_points = !picked.points.is_empty();
         before.add(picked);
         before.remove(&gone);
-        if self.moves_neighbours && has_points {
+        if viewing.handling.takes_neighbours && has_points {
             let selecting = Selecting::new(part.document(), part.file(), self.library(), &before, part.hidden());
             before = selecting.completed();
         }

@@ -5,8 +5,8 @@ mod common;
 
 use common::{Bench, at, number};
 use decimal::{Decimal, Tidy};
-use editor::{Act, Adding, Addition, Handle, Problem, Settings, SnapSize, SnapValue, Viewpoint};
-use ldraw::Point;
+use editor::{Act, Adding, Addition, Handle, Problem, Settings, SnapSize, SnapValue, Step, Viewpoint};
+use ldraw::{Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
 use tools::Axes;
 
@@ -36,7 +36,7 @@ fn a_mode_ends_what_was_going_on() {
         ("C", "act-all", Act::All),
         ("1", "act-select", Act::Select),
     ] {
-        bench.viewing.adding = Some(Adding::new(Addition::Line));
+        bench.viewing.adding = Some(Adding::new(Addition::Shape(ShapeKind::Line)));
         assert_eq!(bench.press(key), id);
         assert_eq!((bench.viewing.act, bench.viewing.adding.is_some()), (act, false));
         assert_eq!(bench.is_on(id), Some(true));
@@ -96,11 +96,11 @@ fn arrow_keys_turn_and_scale_about_the_pivot() {
     assert_eq!(bench.text(), LINE);
     bench.viewing.snap.set(SnapValue::Length, number("2"));
     bench.press("ArrowUp");
-    assert_eq!((bench.text().as_str(), bench.viewing.snap.length), ("2 24 .5 0 0 3.5 0 0", number("3")));
+    assert_eq!((bench.text().as_str(), bench.viewing.snap.length), ("2 24 .5 0 0 3.5 0 0", Some(number("3"))));
     bench.press("ArrowDown");
     bench.press("ArrowDown");
     bench.press("ArrowDown");
-    assert_eq!(bench.viewing.snap.length, Decimal::ONE, "it never becomes nothing");
+    assert_eq!(bench.viewing.snap.length, Some(Decimal::ONE), "it never becomes nothing");
     assert!(bench.text().starts_with("2 24 1.5"), "{}", bench.text());
     assert_eq!(bench.viewing.snap.steps().scale, Decimal::TWO, "the own step stays");
 }
@@ -109,15 +109,46 @@ fn arrow_keys_turn_and_scale_about_the_pivot() {
 #[test]
 fn copies_move_in_one_step() {
     let mut bench = holding(LINE);
-    bench.editor.moves_neighbours = true;
+    bench.viewing.handling.takes_neighbours = true;
     bench.run("snap-coarse");
     bench.press("2");
     bench.press("F7");
     bench.press("Ctrl+ArrowUp");
     assert_eq!(bench.text(), format!("{LINE}\n2 24 1 1 0 3 1 0"));
-    assert_eq!((bench.selected(), bench.editor.moves_neighbours), (vec![1], false));
+    assert_eq!((bench.selected(), bench.viewing.handling.takes_neighbours), (vec![1], false));
     bench.run("undo");
     assert_eq!(bench.text(), LINE);
+    let mut bench = holding("0 a note");
+    bench.press("2");
+    bench.press("F7");
+    assert_eq!(bench.editor.run(&mut bench.viewing, "copy-forward"), Err(Problem::NothingMoves));
+    assert_eq!(bench.text(), "0 a note", "nothing is done by half");
+}
+
+/// proves: INT-050
+#[test]
+fn a_change_ends_a_movement_and_going_back_leaves_no_trace() {
+    let moved = "2 24 1 0 5 3 0 5";
+    let mut bench = holding(LINE);
+    bench.run("move-now");
+    let by = Placement::at(at(0, 0, 5));
+    bench.editor.drag(&by).unwrap();
+    bench.editor.write(1..1, &["0 typed"], Step::New).unwrap();
+    assert_eq!(bench.editor.drag(&Placement::at(at(0, 0, 9))), Err(Problem::NothingMoves));
+    assert_eq!(bench.text(), format!("{moved}\n0 typed"));
+    bench.run("undo");
+    assert_eq!(bench.text(), moved);
+    bench.run("undo");
+    assert_eq!(bench.text(), LINE, "both are steps of their own");
+    bench.run("redo");
+    bench.editor.grab(&bench.viewing).unwrap();
+    bench.editor.drag(&by).unwrap();
+    assert!(bench.editor.put_back());
+    bench.run("redo");
+    assert_eq!(bench.text(), format!("{moved}\n0 typed"), "what was undone can still be done again");
+    bench.editor.grab(&bench.viewing).unwrap();
+    bench.run("delete");
+    assert!(bench.editor.drag(&by).is_err() && bench.text() == "0 typed");
 }
 
 /// proves: GEB-075
@@ -151,10 +182,10 @@ fn what_is_selected_follows_the_pointer_at_once() {
     bench.editor.set_pivot(Some(Placement { matrix: turned, offset: Point::ZERO })).unwrap();
     for (key, act, handle) in [
         ("G", Act::Move, Handle::Move(Axes::ALL)),
-        ("R", Act::Rotate, Handle::Roll),
+        ("R", Act::Rotate, Handle::Turn(Axes::ALL)),
         ("S", Act::Scale, Handle::Scale(Axes::ALL)),
     ] {
-        bench.viewing.adding = Some(Adding::new(Addition::Line));
+        bench.viewing.adding = Some(Adding::new(Addition::Shape(ShapeKind::Line)));
         bench.press(key);
         assert_eq!((bench.viewing.act, bench.viewing.handling.instant), (act, Some(handle)));
         assert!(bench.editor.is_dragging() && bench.viewing.adding.is_none());
@@ -171,7 +202,7 @@ fn what_is_selected_follows_the_pointer_at_once() {
     bench.press("R");
     bench.press("Y");
     bench.press("Ctrl+Shift+Y");
-    assert_eq!(bench.viewing.handling.instant, Some(Handle::Turn(1)), "nothing turns around two axes");
+    assert_eq!(bench.viewing.handling.instant, Some(Handle::Turn(Axes::only(1))), "nothing turns around two axes");
     bench.editor.drag(&Placement::at(at(0, 9, 0))).unwrap();
     bench.press("Escape");
     assert_eq!((bench.text().as_str(), bench.viewing.handling.instant), (LINE, None));
@@ -192,7 +223,7 @@ fn escape_ends_one_thing_after_the_other() {
     };
     let is_free = |bench: &Bench| {
         let viewing = &bench.viewing;
-        viewing.kinds.quads && viewing.handling.working_axes() == Axes::NONE && viewing.snap.length.is_zero()
+        viewing.kinds.quads && viewing.handling.working_axes() == Axes::NONE && viewing.snap.length.is_none()
     };
     begin(&mut bench);
     bench.press("Escape");
@@ -202,7 +233,7 @@ fn escape_ends_one_thing_after_the_other() {
     bench.press("8");
     bench.viewing.adding.as_mut().unwrap().points.push(Point::ZERO);
     bench.press("Escape");
-    assert_eq!(bench.viewing.adding, Some(Adding::new(Addition::Line)), "first only the points");
+    assert_eq!(bench.viewing.adding, Some(Adding::new(Addition::Shape(ShapeKind::Line))), "first only the points");
     bench.press("Escape");
     assert!(is_free(&bench) && bench.viewing.adding.is_none());
 }
@@ -249,10 +280,11 @@ fn the_pivot_finds_what_is_near() {
     assert_eq!(after("handles-to-point"), Placement { offset: at(10, 10, 0), ..start });
     assert_eq!(after("handles-to-face"), Placement { offset: at(9, 7, 0), ..start });
     let edge = after("handles-to-edge");
-    assert_eq!((edge.offset, edge.matrix.columns()[2].map(Decimal::abs)), (at(10, 7, 0), at(0, 1, 0)));
+    assert_eq!((edge.offset, edge.matrix.columns()[2]), (at(10, 7, 0), at(0, 1, 0)));
     for id in ["handles-like-point", "handles-like-edge", "handles-like-face"] {
         let pivot = after(id);
-        assert_eq!((pivot.offset, pivot.matrix.columns()[2].map(Decimal::abs)), (start.offset, at(0, 0, 1)), "{id}");
+        // From the front of the square, which is on the side of z, to its back.
+        assert_eq!((pivot.offset, pivot.matrix.columns()[2]), (start.offset, at(0, 0, -1)), "{id}");
         assert_eq!(pivot.matrix.determinant(), Decimal::ONE);
     }
     let toward = after("handles-toward-point").matrix.columns()[2].real();
@@ -308,7 +340,7 @@ fn views_go_to_the_pivot_and_to_what_is_behind_it() {
     bench.run("turn-around-surface");
     assert!(bench.viewing.eyes.iter().all(|eye| eye.camera.centre == at(2, 3, 5).real()), "the first one that is seen");
     let there = bench.editor.pivot();
-    assert_eq!((there.offset, there.matrix.columns()[2].map(Decimal::abs)), (at(2, 3, 5), at(0, 0, 1)));
+    assert_eq!((there.offset, there.matrix.columns()[2]), (at(2, 3, 5), at(0, 0, -1)));
     bench.editor.set_pivot(Some(Placement::at(at(50, 0, 0)))).unwrap();
     assert_eq!(bench.editor.run(&mut bench.viewing, "turn-around-surface"), Err(Problem::NothingNear));
 }
@@ -367,4 +399,11 @@ fn every_size_has_its_own_steps() {
         bench.run(id);
     }
     assert_eq!(bench.text(), "2 24 11 8 0 13 8 0", "a plate is 8 high");
+    let area = viewport::Area { x: 0.0, y: 0.0, width: 600.0, height: 600.0 };
+    let frame = viewport::Frame { camera: viewport::Camera { scale: 1.0, ..viewport::Camera::FRONT }, area };
+    let handles = editor::Handles::new(Placement::IDENTITY, Act::Move, frame, &bench.viewing.handling);
+    for (to, by) in [([0.0, 25.0], at(0, 24, 0)), ([25.0, 0.0], at(20, 0, 0)), ([25.0, 25.0], at(20, 24, 0))] {
+        let motion = handles.motion(Handle::Pan, [0.0; 2], to, &bench.viewing.snap);
+        assert_eq!(motion.placement(handles.pivot()).offset, by, "across the picture too");
+    }
 }

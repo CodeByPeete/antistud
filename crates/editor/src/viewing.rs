@@ -44,6 +44,8 @@ pub struct Viewing {
     pub handling: Handling,
     /// How new shapes are made.
     pub rules: Rules,
+    /// Points that are nearer to each other on the screen than this many pixels count as one while something is added.
+    pub merge_distance: Option<u16>,
     /// The shape that is being added.
     #[serde(skip)]
     pub adding: Option<Adding>,
@@ -290,6 +292,7 @@ impl Default for Viewing {
             snap: Snap::default(),
             handling: Handling::default(),
             rules: Rules::default(),
+            merge_distance: Some(7),
             adding: None,
             measuring: None,
             places: Places::default(),
@@ -538,6 +541,7 @@ impl Viewing {
         }
         self.active = self.active.min(self.eyes.len() - 1);
         (self.snap, self.rules) = (self.snap.repaired(), self.rules.repaired());
+        self.handling.look = self.handling.look.repaired();
         self
     }
 }

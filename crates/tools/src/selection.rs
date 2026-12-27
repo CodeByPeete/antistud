@@ -65,6 +65,11 @@ impl Selection {
         self.lines.contains(&placed.line) || placed.inside.is_some_and(|at| self.inside.contains(&(placed.line, at)))
     }
 
+    /// Whether all of these points are selected.
+    pub fn has_points(&self, points: &[Point]) -> bool {
+        points.iter().all(|point| self.points.contains_key(&VertexKey::new(*point)))
+    }
+
     /// How much is selected.
     pub fn len(&self) -> usize {
         self.lines.len() + self.inside.len() + self.points.len()

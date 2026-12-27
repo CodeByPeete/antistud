@@ -274,15 +274,14 @@ fn begin_writing(mut app: App) {
 const PASTE: &str = "Ctrl+V";
 
 /// Puts what was copied into the part: lines from any program, or else what was copied last here.
-fn paste(app: App, event: &ClipboardEvent) {
+fn paste(mut app: App, event: &ClipboardEvent) {
     if is_typing() || event.default_prevented() {
         return;
     }
     let text = event.clipboard_data().and_then(|data| data.get_data("text/plain").ok());
-    match text.and_then(|text| Clip::read(&text)).filter(Clip::draws) {
+    match text.and_then(|text| Clip::read(&text)) {
         Some(clip) => {
-            let viewing = app.viewing.peek().clone();
-            app.change(|editor| editor.paste(&clip, &viewing));
+            app.change(|editor| editor.paste(&clip, &mut app.viewing.write()));
         }
         None => app.run("paste"),
     }

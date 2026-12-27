@@ -110,15 +110,11 @@ impl Decimal {
 
     /// The nearest 64-bit float.
     pub fn to_f64(self) -> f64 {
-        const EXACT: [f64; 23] = [
-            1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18,
-            1e19, 1e20, 1e21, 1e22,
-        ];
         if self.mantissa.unsigned_abs() < 1 << 53 {
             // Both sides are exact floats, so one operation rounds once and correctly. Processors turn 64 bits into a
             // float much quicker than 128.
             let mantissa = self.mantissa as i64 as f64;
-            if let Some(power) = EXACT.get(self.scale.unsigned_abs() as usize) {
+            if let Some(power) = FLOAT_POWERS[..=22].get(self.scale.unsigned_abs() as usize) {
                 return if self.scale >= 0 { mantissa / power } else { mantissa * power };
             }
         }
@@ -126,13 +122,22 @@ impl Decimal {
     }
 
     /// The nearest 32-bit float.
+    #[inline]
     pub fn to_f32(self) -> f32 {
         const HALFWAY: u64 = 1 << 28;
-        let near = self.to_f64();
-        // Rounding twice only goes wrong when the first step lands exactly between two 32-bit floats.
-        if near.to_bits() & (2 * HALFWAY - 1) == HALFWAY { self.reparsed() } else { near as f32 }
+        // The mantissa, the power and the division are each rounded once, so together they are off by less.
+        const DOUBT: u64 = 4;
+        let Some(power) = FLOAT_POWERS.get(self.scale.unsigned_abs() as usize) else { return self.reparsed() };
+        let mantissa = i64::try_from(self.mantissa).map_or(self.mantissa as f64, |short| short as f64);
+        let near = if self.scale >= 0 { mantissa / power } else { mantissa * power };
+        // Rounding again only goes wrong next to the middle between two 32-bit floats. The smallest ones have fewer
+        // digits, and their middles are elsewhere.
+        let is_clear = (near.to_bits() & (2 * HALFWAY - 1)).abs_diff(HALFWAY) > DOUBT;
+        let is_usual = near == 0.0 || near.abs() >= f64::from(f32::MIN_POSITIVE);
+        if is_clear && is_usual { near as f32 } else { self.reparsed() }
     }
 
+    #[cold]
     fn reparsed<F: FromStr + Default>(self) -> F {
         format!("{}e{}", { self.mantissa }, -self.scale).parse().unwrap_or_default()
     }
@@ -273,6 +278,12 @@ const POWERS_OF_TEN: [i128; CAPACITY as usize + 1] = {
     }
     powers
 };
+
+/// The nearest floats, which are exact up to 1e22.
+const FLOAT_POWERS: [f64; CAPACITY as usize + 1] = [
+    1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20,
+    1e21, 1e22, 1e23, 1e24, 1e25, 1e26, 1e27, 1e28, 1e29, 1e30, 1e31, 1e32, 1e33, 1e34, 1e35, 1e36, 1e37, 1e38,
+];
 
 fn power_of_ten(exponent: u32) -> Option<i128> {
     POWERS_OF_TEN.get(exponent as usize).copied()
