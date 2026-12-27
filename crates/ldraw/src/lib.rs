@@ -13,7 +13,9 @@ mod texture;
 pub use colour::{Colour, Finish, Grain, Paint, Palette, Rgb};
 pub use document::{Applied, Change, Difference, Document, Edit, Line, LineId, Outdated, Place};
 pub use flatten::{DEEPEST, Flattened, Placed, flatten, flatten_lines};
-pub use library::{Definition, FileKey, Found, Layer, Library};
+pub use library::{
+    Category, Definition, FileKey, Found, Kind, Layer, Library, Pattern, categories, reference_name, title,
+};
 pub use meaning::{Backdrop, Constant, Facing, Fault, Meaning, Point, Reference, Shape, ShapeKind};
 pub use outline::{Audience, Drawn, Item, Outline};
 pub use solid::{Extrusion, Form, Operation as SolidOperation, Setting as SolidSetting, Solid};
