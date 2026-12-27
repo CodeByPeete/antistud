@@ -207,7 +207,8 @@ fn meaning<'a>(part: &'a Part, line: &LineId) -> Option<&'a Meaning> {
     part.document().line(*line).map(|line| line.meaning())
 }
 
-fn is_file(part: &Part, line: &LineId) -> bool {
+/// Whether a line uses a file.
+pub(crate) fn is_file(part: &Part, line: &LineId) -> bool {
     matches!(meaning(part, line), Some(Meaning::Reference(_)))
 }
 

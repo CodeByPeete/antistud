@@ -51,11 +51,14 @@ pub enum Group {
 #[derive(Clone, Copy, Debug)]
 enum Action {
     Do(fn(&mut Editor, &mut Viewing) -> Result<Done, Problem>),
+    /// Asks first.
     Ask(Form),
+    /// Does it at once, but can be told more.
+    With(Form),
     Try(&'static Tool),
 }
 
-/// What a command asks for before it does something. The types come from [`tools::settings!`].
+/// What a command can be told before it does something. The types come from [`tools::settings!`].
 #[derive(Clone, Copy, Debug)]
 struct Form {
     fields: &'static [Field],
@@ -99,6 +102,18 @@ impl Done {
     }
 }
 
+const fn always(_: &Editor) -> bool {
+    true
+}
+
+fn has_part(editor: &Editor) -> bool {
+    editor.part().is_some()
+}
+
+fn has_selection(editor: &Editor) -> bool {
+    editor.part().is_some_and(|part| !part.selection().is_empty())
+}
+
 /// Everything the user can do.
 pub fn commands() -> impl Iterator<Item = Command> {
     let tool = |tool: &'static Tool| Command {
@@ -115,6 +130,7 @@ pub fn commands() -> impl Iterator<Item = Command> {
         edit::COMMANDS,
         clipboard::COMMANDS,
         select::COMMANDS,
+        select::SWITCHES,
         add::COMMANDS,
         handles::COMMANDS,
         pictures::COMMANDS,
@@ -135,6 +151,8 @@ impl Command {
         view::is_on(self.id, viewing)
             .or_else(|| handles::is_on(self.id, editor, viewing))
             .or_else(|| add::is_on(self.id, viewing))
+            .or_else(|| select::is_on(self.id, viewing))
+            .or_else(|| select::is_aim(self.id, viewing))
     }
 
     /// Whether it wants to know something before it does anything.
@@ -146,7 +164,7 @@ impl Command {
     pub const fn fields(&self) -> &'static [Field] {
         match &self.action {
             Action::Do(_) => &[],
-            Action::Ask(form) => form.fields,
+            Action::Ask(form) | Action::With(form) => form.fields,
             Action::Try(tool) => tool.fields,
         }
     }
@@ -155,7 +173,7 @@ impl Command {
     pub fn usual_setup(&self, editor: &Editor, viewing: &Viewing) -> Setup {
         match &self.action {
             Action::Do(_) => Setup::new(),
-            Action::Ask(form) => (form.usual)(editor, viewing),
+            Action::Ask(form) | Action::With(form) => (form.usual)(editor, viewing),
             Action::Try(tool) => tool.usual_setup(),
         }
     }
@@ -178,7 +196,7 @@ impl Editor {
         }
         match command.action {
             Action::Do(action) => action(self, viewing),
-            Action::Ask(form) => {
+            Action::Ask(form) | Action::With(form) => {
                 let mut setup = (form.usual)(self, viewing);
                 setup.extend(values.clone());
                 (form.run)(self, viewing, &setup)
