@@ -95,13 +95,14 @@ struct Search<'a> {
 const POINT: HitKind = HitKind::Stroke(Layer::Point);
 const EDGE: HitKind = HitKind::Stroke(Layer::Edge);
 const CONDITIONAL: HitKind = HitKind::Stroke(Layer::Conditional);
-const MEASURE: HitKind = HitKind::Stroke(Layer::Measure);
+const DISTANCE: HitKind = HitKind::Stroke(Layer::Distance);
+const ANGLE: HitKind = HitKind::Stroke(Layer::Angle);
 
 impl Search<'_> {
     /// Where the zone is a rectangle, everything that is all inside; else what is nearest, with all that is right there.
     fn hits(&self, zone: Zone, reach: f64, kinds: &[HitKind]) -> Vec<Hit> {
         let is_drawn = |kind: &HitKind| match kind {
-            HitKind::Stroke(layer @ (Layer::Edge | Layer::Conditional)) => {
+            HitKind::Stroke(layer @ (Layer::Edge | Layer::Conditional | Layer::Distance | Layer::Angle)) => {
                 self.view.look.strokes.iter().any(|style| style.layer == *layer)
             }
             _ => true,
@@ -142,15 +143,15 @@ impl Search<'_> {
         let is_one = meeting.windows(2).all(|pair| (pair[0].at - pair[1].at).length() < 0.001);
         let hits = match (&meeting[..], zone) {
             ([first, ..], _) if is_one => {
-                let edges = [EDGE, CONDITIONAL, HitKind::Control, MEASURE];
-                self.scene.at_point(self.view, first.at, if are_faces { &[HitKind::Face, MEASURE] } else { &edges })
+                let edges = [EDGE, CONDITIONAL, HitKind::Control, DISTANCE];
+                self.scene.at_point(self.view, first.at, if are_faces { &[HitKind::Face, ANGLE] } else { &edges })
             }
             ([], Zone::Within(_)) => Vec::new(),
-            _ if !are_faces => self.hits(zone, REACH, &[EDGE, CONDITIONAL, MEASURE]),
-            (_, Zone::Within(_)) => self.hits(zone, REACH, &[HitKind::Face, MEASURE]),
+            _ if !are_faces => self.hits(zone, REACH, &[EDGE, CONDITIONAL, DISTANCE]),
+            (_, Zone::Within(_)) => self.hits(zone, REACH, &[HitKind::Face, ANGLE]),
             (_, Zone::At(x, y)) => {
                 let face = self.scene.face_at(self.view, x, y, self.covering);
-                face.map_or_else(|| self.hits(zone, REACH, &[MEASURE]), |face| vec![face])
+                face.map_or_else(|| self.hits(zone, REACH, &[ANGLE]), |face| vec![face])
             }
         };
         let shapes = self.exact(&hits);

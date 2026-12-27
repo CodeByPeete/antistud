@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use editor::{Hint, Stage, Stages, Theme, Viewing, Viewpoint, between, border};
-use viewport::{Area, Camera, Frame, Renderer, Screen, SurfaceTarget, View};
+use viewport::{Area, Camera, Frame, Renderer, Screen, Shot, SurfaceTarget, View};
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::spawn_local;
@@ -240,15 +240,17 @@ impl Canvas {
                 (eye, scaled(Frame { camera, ..frame }, ratio))
             })
             .collect();
+        inner.stages.look_around(&viewing, &frames);
         let shown = frames.into_iter().filter_map(|(eye, frame)| inner.stages.show(&viewing, &theme, eye, frame));
-        let shown: Vec<_> = shown.collect();
+        let mut shown: Vec<_> = shown.collect();
+        shown.iter_mut().for_each(|shown| shown.view.look.density = ratio as f32);
         let size = [room.width * ratio, room.height * ratio].map(|size| size.round() as u32);
         let samples = std::mem::take(&mut inner.samples);
         let (Some((renderer, screen)), Some(element)) = (&mut inner.graphics, &inner.element) else { return };
         if let Some(stage) = viewing.eye().part.and_then(|part| inner.stages.get(part)) {
             for page in sheets(&samples, stage, viewing.eye().camera, size) {
-                let views: Vec<_> = page.iter().map(|(_, view)| view.clone()).collect();
-                renderer.show(screen, size, stage.scene(), &views);
+                let shots: Vec<_> = page.iter().map(|(_, view)| Shot { scene: stage.scene(), view }).collect();
+                renderer.show(screen, size, &shots);
                 // The browser never shows this, as the real picture follows at once.
                 for (canvas, view) in page {
                     if let Err(error) = copied(element, view.frame.area, canvas) {
@@ -257,11 +259,8 @@ impl Canvas {
                 }
             }
         }
-        // MERGE: one shot for each part.
-        let views: Vec<_> = shown.iter().map(|shown| shown.view.clone()).collect();
-        if let Some(first) = shown.first() {
-            renderer.show(screen, size, first.stage.scene(), &views);
-        }
+        let shots: Vec<_> = shown.iter().map(|shown| Shot { scene: shown.stage.scene(), view: &shown.view }).collect();
+        renderer.show(screen, size, &shots);
         if is_turning || is_drifting {
             let canvas = self.clone();
             spawn_local(async move { canvas.redraw() });

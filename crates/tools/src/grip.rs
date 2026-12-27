@@ -100,6 +100,11 @@ impl Grip {
         grip
     }
 
+    /// The lines of all shapes that move, at least with one of their points.
+    pub fn shapes(&self) -> impl Iterator<Item = LineId> {
+        self.shapes.iter().map(|held| held.line)
+    }
+
     /// Whether nothing would move.
     pub fn is_empty(&self) -> bool {
         self.shapes.is_empty() && self.references.is_empty()

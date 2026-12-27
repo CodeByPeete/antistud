@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use ldraw::{Colour, LineId};
+use ldraw::{Colour, DataLimit, LineId};
 use serde::{Deserialize, Serialize};
 use tools::adding::Rules;
 use tools::{Growth, Kinds};
@@ -58,6 +58,8 @@ pub struct Viewing {
     pub mouse: Mouse,
     /// The unit in which places are told.
     pub unit: Unit,
+    /// How large pictures inside of files may be.
+    pub data_limit: DataLimit,
     /// Colours that differ from the usual ones, for a bright and for a dark page.
     pub themes: [Theme; 2],
     /// The part that all views were told to show last.
@@ -294,6 +296,7 @@ impl Default for Viewing {
             shared: Shared::default(),
             mouse: Mouse::default(),
             unit: Unit::default(),
+            data_limit: DataLimit::default(),
             themes: [Theme::LIGHT, Theme::DARK],
             told: None,
         }
