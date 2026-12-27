@@ -31,7 +31,7 @@ mod theme;
 mod viewing;
 mod viewpoint;
 
-pub use adding::{Adding, Addition};
+pub use adding::{Adding, Addition, Pressed, Touch};
 pub use clipboard::Clip;
 pub use command::{Command, Done, Group, Request, commands};
 pub use display::{Display, FaceStyle, LineStyle};

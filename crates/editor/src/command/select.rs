@@ -23,7 +23,7 @@ pub(super) const COMMANDS: &[Command] = &[
         title: "Select nothing",
         formerly: &["Deselect All"],
         group: Group::Select,
-        keys: &["Escape"],
+        keys: &["Ctrl+Shift+A"],
         ready: |editor| editor.part().is_some_and(|part| !part.selection().is_empty()),
         action: Action::Do(|editor, _| editor.select(Selection::default()).map(|()| Done::default())),
     },
