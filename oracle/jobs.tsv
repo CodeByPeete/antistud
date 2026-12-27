@@ -516,6 +516,86 @@ fulltest.combined.hand	fulltest.txt	step	act=COMBINED	axes=Z	select=28-34,40-65,
 cw.triangle.hand	cw.dat	add	kind=triangle	select=none	at=0 0 0 10 0 0 0 10 0
 cw.quad.hand	cw.dat	add	kind=quad	select=none	at=0 0 0 10 0 0 10 10 0 0 10 0
 4070.conditional-taken.hand	library/parts/4070.dat	add	kind=line	select=none	at=6 24 6 -6 24 6
+3001.point0.hand	library/parts/3001.dat	add	kind=point	select=none	at=1.5 -2 .25
+cw.point1.hand	cw.dat	add	kind=point	select=none	at=0 .001 -40
+cw.press0-line.hand	cw.dat	press	kind=line	select=none	from=.95 -.1	to=1.1 .1	scale=100
+cw.press0-distance.hand	cw.dat	press	kind=distance	select=none	from=.95 -.1	to=1.1 .1	scale=100
+cw.press0-triangle.hand	cw.dat	press	kind=triangle	select=none	from=.95 -.1	to=1.1 .1	scale=100
+cw.press0-angle.hand	cw.dat	press	kind=angle	select=none	from=.95 -.1	to=1.1 .1	scale=100
+cw.press0-quad.hand	cw.dat	press	kind=quad	select=none	from=.95 -.1	to=1.1 .1	scale=100
+cw.press0-conditional.hand	cw.dat	press	kind=conditional	select=none	from=.95 -.1	to=1.1 .1	scale=100
+cw.press1-line.hand	cw.dat	press	kind=line	select=none	from=.95 -.3	to=.7 .1	scale=100
+cw.press1-distance.hand	cw.dat	press	kind=distance	select=none	from=.95 -.3	to=.7 .1	scale=100
+cw.press1-triangle.hand	cw.dat	press	kind=triangle	select=none	from=.95 -.3	to=.7 .1	scale=100
+cw.press1-angle.hand	cw.dat	press	kind=angle	select=none	from=.95 -.3	to=.7 .1	scale=100
+cw.press1-quad.hand	cw.dat	press	kind=quad	select=none	from=.95 -.3	to=.7 .1	scale=100
+cw.press1-conditional.hand	cw.dat	press	kind=conditional	select=none	from=.95 -.3	to=.7 .1	scale=100
+cw.press2-line.hand	cw.dat	press	kind=line	select=none	from=.6 -.1	to=1.1 .1	scale=100
+cw.press2-distance.hand	cw.dat	press	kind=distance	select=none	from=.6 -.1	to=1.1 .1	scale=100
+cw.press2-triangle.hand	cw.dat	press	kind=triangle	select=none	from=.6 -.1	to=1.1 .1	scale=100
+cw.press2-angle.hand	cw.dat	press	kind=angle	select=none	from=.6 -.1	to=1.1 .1	scale=100
+cw.press2-quad.hand	cw.dat	press	kind=quad	select=none	from=.6 -.1	to=1.1 .1	scale=100
+cw.press2-conditional.hand	cw.dat	press	kind=conditional	select=none	from=.6 -.1	to=1.1 .1	scale=100
+cw.press3-line.hand	cw.dat	press	kind=line	select=none	from=.6 -.1	to=1.1 .1	scale=20
+cw.press3-distance.hand	cw.dat	press	kind=distance	select=none	from=.6 -.1	to=1.1 .1	scale=20
+cw.press3-triangle.hand	cw.dat	press	kind=triangle	select=none	from=.6 -.1	to=1.1 .1	scale=20
+cw.press3-angle.hand	cw.dat	press	kind=angle	select=none	from=.6 -.1	to=1.1 .1	scale=20
+cw.press3-quad.hand	cw.dat	press	kind=quad	select=none	from=.6 -.1	to=1.1 .1	scale=20
+cw.press3-conditional.hand	cw.dat	press	kind=conditional	select=none	from=.6 -.1	to=1.1 .1	scale=20
+cw.press4-line.hand	cw.dat	press	kind=line	select=none	from=.6 -.1	to=1.1 .1	scale=20	pixels=1
+cw.press4-distance.hand	cw.dat	press	kind=distance	select=none	from=.6 -.1	to=1.1 .1	scale=20	pixels=1
+cw.press4-triangle.hand	cw.dat	press	kind=triangle	select=none	from=.6 -.1	to=1.1 .1	scale=20	pixels=1
+cw.press4-angle.hand	cw.dat	press	kind=angle	select=none	from=.6 -.1	to=1.1 .1	scale=20	pixels=1
+cw.press4-quad.hand	cw.dat	press	kind=quad	select=none	from=.6 -.1	to=1.1 .1	scale=20	pixels=1
+cw.press4-conditional.hand	cw.dat	press	kind=conditional	select=none	from=.6 -.1	to=1.1 .1	scale=20	pixels=1
+cw.press5-line.hand	cw.dat	press	kind=line	select=none	from=.9 -.1	to=1.1 .1	scale=20	pixels=1
+cw.press5-distance.hand	cw.dat	press	kind=distance	select=none	from=.9 -.1	to=1.1 .1	scale=20	pixels=1
+cw.press5-triangle.hand	cw.dat	press	kind=triangle	select=none	from=.9 -.1	to=1.1 .1	scale=20	pixels=1
+cw.press5-angle.hand	cw.dat	press	kind=angle	select=none	from=.9 -.1	to=1.1 .1	scale=20	pixels=1
+cw.press5-quad.hand	cw.dat	press	kind=quad	select=none	from=.9 -.1	to=1.1 .1	scale=20	pixels=1
+cw.press5-conditional.hand	cw.dat	press	kind=conditional	select=none	from=.9 -.1	to=1.1 .1	scale=20	pixels=1
+cw.press6-line.hand	cw.dat	press	kind=line	select=none	from=.9 -.1	to=1.1 .1	scale=20	pixels=1	apart=.8
+cw.press6-distance.hand	cw.dat	press	kind=distance	select=none	from=.9 -.1	to=1.1 .1	scale=20	pixels=1	apart=.8
+cw.press6-triangle.hand	cw.dat	press	kind=triangle	select=none	from=.9 -.1	to=1.1 .1	scale=20	pixels=1	apart=.8
+cw.press6-angle.hand	cw.dat	press	kind=angle	select=none	from=.9 -.1	to=1.1 .1	scale=20	pixels=1	apart=.8
+cw.press6-quad.hand	cw.dat	press	kind=quad	select=none	from=.9 -.1	to=1.1 .1	scale=20	pixels=1	apart=.8
+cw.press6-conditional.hand	cw.dat	press	kind=conditional	select=none	from=.9 -.1	to=1.1 .1	scale=20	pixels=1	apart=.8
+cw.press7-line.hand	cw.dat	press	kind=line	select=none	from=.72 -.3	to=1.1 .1	scale=100	pixels=1	apart=.42
+cw.press7-distance.hand	cw.dat	press	kind=distance	select=none	from=.72 -.3	to=1.1 .1	scale=100	pixels=1	apart=.42
+cw.press7-triangle.hand	cw.dat	press	kind=triangle	select=none	from=.72 -.3	to=1.1 .1	scale=100	pixels=1	apart=.42
+cw.press7-angle.hand	cw.dat	press	kind=angle	select=none	from=.72 -.3	to=1.1 .1	scale=100	pixels=1	apart=.42
+cw.press7-quad.hand	cw.dat	press	kind=quad	select=none	from=.72 -.3	to=1.1 .1	scale=100	pixels=1	apart=.42
+cw.press7-conditional.hand	cw.dat	press	kind=conditional	select=none	from=.72 -.3	to=1.1 .1	scale=100	pixels=1	apart=.42
+4070.press0-line.hand	library/parts/4070.dat	press	kind=line	select=none	from=5.5 23	to=6.5 25	scale=10	pixels=1
+4070.press0-distance.hand	library/parts/4070.dat	press	kind=distance	select=none	from=5.5 23	to=6.5 25	scale=10	pixels=1
+4070.press0-triangle.hand	library/parts/4070.dat	press	kind=triangle	select=none	from=5.5 23	to=6.5 25	scale=10	pixels=1
+4070.press0-angle.hand	library/parts/4070.dat	press	kind=angle	select=none	from=5.5 23	to=6.5 25	scale=10	pixels=1
+4070.press0-quad.hand	library/parts/4070.dat	press	kind=quad	select=none	from=5.5 23	to=6.5 25	scale=10	pixels=1
+4070.press0-conditional.hand	library/parts/4070.dat	press	kind=conditional	select=none	from=5.5 23	to=6.5 25	scale=10	pixels=1
+4070.press1-line.hand	library/parts/4070.dat	press	kind=line	select=none	from=5.5 19	to=10.5 25	scale=10
+4070.press1-distance.hand	library/parts/4070.dat	press	kind=distance	select=none	from=5.5 19	to=10.5 25	scale=10
+4070.press1-triangle.hand	library/parts/4070.dat	press	kind=triangle	select=none	from=5.5 19	to=10.5 25	scale=10
+4070.press1-angle.hand	library/parts/4070.dat	press	kind=angle	select=none	from=5.5 19	to=10.5 25	scale=10
+4070.press1-quad.hand	library/parts/4070.dat	press	kind=quad	select=none	from=5.5 19	to=10.5 25	scale=10
+4070.press1-conditional.hand	library/parts/4070.dat	press	kind=conditional	select=none	from=5.5 19	to=10.5 25	scale=10
+4070.press2-line.hand	library/parts/4070.dat	press	kind=line	select=none	from=9 23	to=11 25	scale=10	pixels=1
+4070.press2-distance.hand	library/parts/4070.dat	press	kind=distance	select=none	from=9 23	to=11 25	scale=10	pixels=1
+4070.press2-triangle.hand	library/parts/4070.dat	press	kind=triangle	select=none	from=9 23	to=11 25	scale=10	pixels=1
+4070.press2-angle.hand	library/parts/4070.dat	press	kind=angle	select=none	from=9 23	to=11 25	scale=10	pixels=1
+4070.press2-quad.hand	library/parts/4070.dat	press	kind=quad	select=none	from=9 23	to=11 25	scale=10	pixels=1
+4070.press2-conditional.hand	library/parts/4070.dat	press	kind=conditional	select=none	from=9 23	to=11 25	scale=10	pixels=1
+4070.press3-line.hand	library/parts/4070.dat	press	kind=line	select=none	from=-10.5 23.5	to=10.5 24.5	scale=10
+4070.press3-distance.hand	library/parts/4070.dat	press	kind=distance	select=none	from=-10.5 23.5	to=10.5 24.5	scale=10
+4070.press3-triangle.hand	library/parts/4070.dat	press	kind=triangle	select=none	from=-10.5 23.5	to=10.5 24.5	scale=10
+4070.press3-angle.hand	library/parts/4070.dat	press	kind=angle	select=none	from=-10.5 23.5	to=10.5 24.5	scale=10
+4070.press3-quad.hand	library/parts/4070.dat	press	kind=quad	select=none	from=-10.5 23.5	to=10.5 24.5	scale=10
+4070.press3-conditional.hand	library/parts/4070.dat	press	kind=conditional	select=none	from=-10.5 23.5	to=10.5 24.5	scale=10
+4070.press4-line.hand	library/parts/4070.dat	press	kind=line	select=none	from=5.5 23	to=10.5 25	scale=10	pixels=1	apart=5
+4070.press4-distance.hand	library/parts/4070.dat	press	kind=distance	select=none	from=5.5 23	to=10.5 25	scale=10	pixels=1	apart=5
+4070.press4-triangle.hand	library/parts/4070.dat	press	kind=triangle	select=none	from=5.5 23	to=10.5 25	scale=10	pixels=1	apart=5
+4070.press4-angle.hand	library/parts/4070.dat	press	kind=angle	select=none	from=5.5 23	to=10.5 25	scale=10	pixels=1	apart=5
+4070.press4-quad.hand	library/parts/4070.dat	press	kind=quad	select=none	from=5.5 23	to=10.5 25	scale=10	pixels=1	apart=5
+4070.press4-conditional.hand	library/parts/4070.dat	press	kind=conditional	select=none	from=5.5 23	to=10.5 25	scale=10	pixels=1	apart=5
 cw.paste0.hand	cw.dat	paste	select=4-6
 cw.delete0.hand	cw.dat	delete	select=4-6	adjacent=false
 cw.delete0-adjacent.hand	cw.dat	delete	select=4-6	adjacent=true

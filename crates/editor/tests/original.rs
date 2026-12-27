@@ -173,33 +173,73 @@ fn steps_move_everything_to_the_same_places() {
     });
 }
 
-/// proves: GEA-051 GEA-052 GEA-053 GEA-053a GEA-054 GEA-055 GEA-056 GEA-061
+/// What a job adds.
+fn addition(job: &Job) -> Addition {
+    match job.settings["kind"].as_str() {
+        "point" => Addition::Point,
+        "line" => Addition::Line,
+        "distance" => Addition::Distance,
+        "triangle" => Addition::Triangle,
+        "angle" => Addition::Angle,
+        "quad" => Addition::Quad,
+        _ => Addition::Conditional,
+    }
+}
+
+/// Adds what comes of pressing a place or drawing a rectangle around some points.
+fn press(bench: &mut Bench, camera: Camera, points: &[Point], at: Option<[f64; 2]>) {
+    let frame = Frame { camera, area: Area { x: 0.0, y: 0.0, width: 1000.0, height: 1000.0 } };
+    let held = Held { shift: false, control: false, alt: false };
+    let (editor, viewing) = (&bench.editor, &bench.viewing);
+    let at = at.map(|_| [0, 1].map(|axis| frame.project(points[0].real()).0[axis]));
+    let pressed = viewing.adding.as_ref().unwrap().press(&Touch { editor, viewing, frame: &frame, points, at, held });
+    bench.viewing.adding = Some(pressed.adding);
+    bench.editor.add(pressed.lines).unwrap();
+}
+
+/// proves: GEA-050 GEA-051 GEA-052 GEA-053 GEA-053a GEA-054 GEA-055 GEA-056 GEA-061
 #[test]
 #[ignore = "needs oracle/setup"]
 fn pressed_points_make_the_same_shapes() {
-    let area = Area { x: 0.0, y: 0.0, width: 1000.0, height: 1000.0 };
     compare_parts("add", 1e-6, |bench, job| {
-        bench.viewing.adding = Some(Adding::new(match job.settings["kind"].as_str() {
-            "line" => Addition::Line,
-            "distance" => Addition::Distance,
-            "triangle" => Addition::Triangle,
-            "angle" => Addition::Angle,
-            "quad" => Addition::Quad,
-            _ => Addition::Conditional,
-        }));
+        bench.viewing.adding = Some(Adding::new(addition(job)));
+        bench.viewing.snap.set(SnapValue::Shift, Decimal::new(1, 3));
         bench.viewing.rules.turns_away = is_set(job, "turned");
         bench.viewing.rules.allows_invalid = is_set(job, "invalid");
-        bench.viewing.rules.colour =
-            job.settings.get("colour").map_or(Colour::MAIN, |code| Colour::parse(code).unwrap());
-        let frame = Frame { camera: Camera { scale: 10.0, ..bench.viewing.eye().camera }, area };
+        let colour = job.settings.get("colour").map(|code| Colour::parse(code).unwrap());
+        bench.viewing.rules.colour = colour.unwrap_or(Colour::MAIN);
         for point in points(&job.settings["at"]) {
-            let held = Held { shift: false, control: false, alt: false };
-            let (editor, viewing) = (&bench.editor, &bench.viewing);
-            let touch = Touch { editor, viewing, frame: &frame, points: &[point], at: None, held };
-            let pressed = viewing.adding.as_ref().unwrap().press(&touch);
-            bench.viewing.adding = Some(pressed.adding);
-            bench.editor.add(pressed.lines).unwrap();
+            let camera = Camera { scale: 10.0, centre: point.real(), ..bench.viewing.eye().camera };
+            let is_point = addition(job) == Addition::Point;
+            press(bench, camera, &[point], is_point.then_some([0.0; 2]));
         }
+    });
+}
+
+/// proves: GEA-012 GEA-060
+#[test]
+#[ignore = "needs oracle/setup"]
+fn rectangles_use_the_same_points() {
+    compare_parts("press", 1e-6, |bench, job| {
+        let numbers =
+            |name: &str| job.settings[name].split(' ').map(|word| word.parse().unwrap()).collect::<Vec<f64>>();
+        let (from, to, scale) = (numbers("from"), numbers("to"), numbers("scale")[0]);
+        bench.viewing.adding = Some(Adding::new(addition(job)));
+        if let Some(pixels) = job.settings.get("pixels") {
+            bench.viewing.rules.apart_on_screen = pixels.parse().unwrap();
+        }
+        if let Some(apart) = job.settings.get("apart") {
+            bench.viewing.rules.apart = apart.parse().unwrap();
+        }
+        let part = bench.editor.part().unwrap();
+        let shapes = ldraw::flatten(part.document(), part.file(), bench.editor.library()).shapes;
+        let is_between = |value: f64, axis: usize| (value - from[axis]) * (value - to[axis]) <= 0.0;
+        let inside = shapes.iter().flat_map(|placed| placed.shape.points().iter().copied()).filter(|point| {
+            let Vector([x, y, _]) = point.real();
+            is_between(x, 0) && is_between(y, 1)
+        });
+        let inside: Vec<_> = keyed(inside).into_values().collect();
+        press(bench, Camera { scale, ..Camera::FRONT }, &inside, None);
     });
 }
 

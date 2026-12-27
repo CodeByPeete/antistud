@@ -6,14 +6,17 @@ import org.eclipse.swt.widgets.MenuItem;
 import org.lwjgl.util.vector.Matrix4f;
 import org.lwjgl.util.vector.Vector4f;
 import org.nschmidt.ldparteditor.composite.Composite3D;
+import org.nschmidt.ldparteditor.composite.Pointed;
 import org.nschmidt.ldparteditor.data.*;
 import org.nschmidt.ldparteditor.enumtype.*;
 import org.nschmidt.ldparteditor.helper.Manipulator;
+import org.nschmidt.ldparteditor.helper.composite3d.MouseActions;
 import org.nschmidt.ldparteditor.helper.composite3d.PerspectiveCalculator;
 import org.nschmidt.ldparteditor.opengl.OpenGLRenderer;
 import org.nschmidt.ldparteditor.project.Project;
 import org.nschmidt.ldparteditor.shell.editor3d.Editor3DWindow;
 import org.nschmidt.ldparteditor.shell.editor3d.toolitem.*;
+import org.nschmidt.ldparteditor.state.KeyStateManager;
 import org.nschmidt.ldparteditor.workbench.WorkbenchManager;
 
 /** What is done by hand in a view: moving with the handles and arrow keys, adding, copying, deleting, typing numbers. */
@@ -23,6 +26,7 @@ public final class Hand implements Oracle.Group {
         tools.put("onto-handles", (v, k) -> { view(v); ManipulatorToolItem.mntmManipulatorSubfileTo(yes(k, "unscaled")); });
         tools.put("step", Hand::step);
         tools.put("add", Hand::add);
+        tools.put("press", Hand::press);
         tools.put("paste", (v, k) -> { v.copy(); v.paste(null); });
         tools.put("delete", (v, k) -> v.delete(yes(k, "adjacent"), true));
         tools.put("fields", Hand::fields);
@@ -138,6 +142,7 @@ public final class Hand implements Oracle.Group {
         set(MiscToggleToolItem.class, null, "bfcToggle", yes(k, "turned"));
         WorkbenchManager.getUserSettingState().setAllowInvalidShapes(yes(k, "invalid"));
         switch (k.get("kind")) {
+            case "point" -> Oracle.file(v).addToTailOrInsertAfterCursor(v.addVertex(p[0]));
             case "line" -> v.addLine(p[0], p[1]);
             case "distance" -> v.addDistance(p[0], p[1]);
             case "triangle" -> v.addTriangle(p[0], p[1], p[2], view);
@@ -145,6 +150,55 @@ public final class Hand implements Oracle.Group {
             case "quad" -> v.addQuad(p[0], p[1], p[2], p[3], view);
             case "conditional" -> v.addCondline(p[0], p[1], p[2], p[3]);
             default -> throw new IllegalArgumentException("no kind " + k.get("kind"));
+        }
+    }
+
+    /** Answers where points are on the screen. */
+    static class Shown extends PerspectiveCalculator {
+        final float scale;
+        Shown(float scale) { super(null); this.scale = scale; }
+        @Override public Vector4f getScreenCoordinatesFrom3D(float x, float y, float z) { return new Vector4f(x / 1000 * scale, y / 1000 * scale, 0, 1); }
+        @Override public Vector4f get3DCoordinatesFromScreen(int x, int y) { return new Vector4f(0, 0, 0, 1); }
+    }
+
+    /**
+     * Draws a rectangle {@code from=X Y} {@code to=X Y} around points, seen from the front, while a {@code kind} is
+     * added. Points nearer than {@code pixels} count as one, with {@code scale} pixels for a unit, and so do those nearer
+     * than {@code apart}.
+     */
+    private static void press(VertexManager v, Map<String, String> k) throws Exception {
+        view(v);
+        float[] from = {numbers(k.get("from"))[0].floatValue() * 1000, numbers(k.get("from"))[1].floatValue() * 1000};
+        float[] to = {numbers(k.get("to"))[0].floatValue() * 1000, numbers(k.get("to"))[1].floatValue() * 1000};
+        Pointed c = Oracle.blank(Pointed.class);
+        c.keys = Oracle.blank(KeyStateManager.class);
+        c.start = new Vector4f(from[0], from[1], -10_000_000, 1);
+        c.width = new Vector4f(to[0] - from[0], 0, 0, 1);
+        c.height = new Vector4f(0, to[1] - from[1], 0, 1);
+        c.turn = new Matrix4f();
+        c.turn.m00 = c.turn.m22 = -1;
+        c.zoom = .01f;
+        c.through = c.controls = true;
+        c.released = new Shown(Float.parseFloat(k.get("scale")));
+        set(Composite3D.class, c, "lockableDatFileReference", Oracle.file(v));
+        set(Composite3D.class, c, "viewportMatrix", c.turn);
+        set(Composite3D.class, c, "manipulator", new Manipulator());
+        set(Composite3D.class, c, "oldMousePosition", new org.lwjgl.util.vector.Vector2f(-1000, -1000));
+        var settings = WorkbenchManager.getUserSettingState();
+        settings.setAllowInvalidShapes(false);
+        settings.setFuzziness2D(Integer.parseInt(k.getOrDefault("pixels", "7")));
+        settings.setFuzziness3D(new BigDecimal(k.getOrDefault("apart", ".001")));
+        ColourToolItem.setLastUsedColour(LDConfig.getColour(16));
+        set(MiscToggleToolItem.class, null, "bfcToggle", false);
+        Map<String, String> kinds = Map.of("line", "addingLines", "triangle", "addingTriangles", "quad", "addingQuads", "conditional", "addingCondlines", "distance", "addingDistance", "angle", "addingProtractor");
+        for (String flag : kinds.values()) set(AddToolItem.class, null, flag, flag.equals(kinds.get(k.get("kind"))));
+        set(AddToolItem.class, null, "addingSomething", true);
+        try {
+            var event = new org.eclipse.swt.widgets.Event();
+            event.button = 1;
+            new MouseActions(c).mouseUp(event);
+        } finally {
+            set(AddToolItem.class, null, "addingSomething", false);
         }
     }
 
