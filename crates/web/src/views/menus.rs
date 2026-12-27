@@ -1,11 +1,12 @@
+use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{Command, FaceStyle, Layout, LineStyle, SnapSize, TextSide, ViewCount, Viewing, Viewpoint};
+use editor::{Command, FaceStyle, Layout, LineStyle, SnapSize, SnapValue, TextSide, ViewCount, Viewing, Viewpoint};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlCanvasElement;
 
 use super::canvas::{Canvas, Sample};
 use crate::app::{use_app, use_viewing};
-use crate::controls::{IconButton, Row, Switch};
+use crate::controls::{IconButton, Number, Row, Switch};
 
 fn command(id: &str) -> Option<Command> {
     editor::commands().find(|command| command.id == id)
@@ -235,18 +236,42 @@ pub fn SnapMenu() -> Element {
         (SnapSize::Coarse, "Coarse"),
         (SnapSize::Plate, "Plate"),
     ];
+    let shown = snap.read();
+    let steps = shown.steps().clone();
+    let values = [
+        (SnapValue::Shift, "Move", "LDU", steps.shift),
+        (SnapValue::Turn, "Turn", "°", steps.turn),
+        (SnapValue::Scale, "Scale", "times", steps.scale),
+        (SnapValue::Length, "Length that scaling changes", "0 = none", shown.length),
+    ];
     rsx! {
         for (size, name) in sizes {
             Row {
                 key: "{name}",
                 text: name,
-                note: "{snap.read().steps[size as usize].shift} LDU",
-                on: snap.read().size == size,
-                onclick: move |()| {
-                    app.overlay.set(None);
-                    app.viewing.with_mut(|viewing| viewing.snap.size = size);
-                },
+                note: if size == SnapSize::Plate { "10, 8 LDU".to_owned() } else { format!("{} LDU", shown.steps[size as usize].shift) },
+                on: shown.size == size,
+                onclick: move |()| app.viewing.with_mut(|viewing| viewing.snap.size = size),
             }
+        }
+        hr {}
+        for (which, label, note, value) in values {
+            // The steps from plate to plate are what they are.
+            if which != SnapValue::Shift || shown.size != SnapSize::Plate {
+                Number {
+                    key: "{label}",
+                    label,
+                    note,
+                    value,
+                    step: which.range()[0].max(Decimal::new(1, 2)),
+                    onchange: move |(value, _)| app.viewing.with_mut(|viewing| viewing.snap.set(which, value)),
+                }
+            }
+        }
+        Row {
+            icon: "undo",
+            text: "Usual steps of this size",
+            onclick: move |()| app.viewing.with_mut(|viewing| viewing.snap.reset(viewing.snap.size)),
         }
     }
 }

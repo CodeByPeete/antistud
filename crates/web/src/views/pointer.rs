@@ -7,7 +7,7 @@ use editor::{Button, Deed, Hand, Held, Press, Sight};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 
-use super::canvas::Canvas;
+use super::canvas::{Canvas, Doing};
 use crate::app::{App, Overlay};
 use crate::controls::capture;
 use crate::popover::{Menu, Popover};
@@ -41,9 +41,13 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
                     &Sight { editor: &editor, viewing: &viewing, stages, room: *canvas.room.peek() },
                 )
             });
-            let (busy, mut is_busy) = (hand.borrow().is_busy(), canvas.is_busy);
-            if *is_busy.peek() != busy {
-                is_busy.set(busy);
+            let now = {
+                let hand = hand.borrow();
+                Doing { is_busy: hand.is_busy(), band: hand.band(), motion: hand.motion() }
+            };
+            let mut deed = canvas.deed;
+            if *deed.peek() != now {
+                deed.set(now);
             }
             for deed in deeds {
                 perform(app, deed);
@@ -81,6 +85,9 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
         let canvas = canvas.clone();
         move |event: WheelEvent| {
             event.prevent_default();
+            if canvas.deed.peek().is_busy {
+                return;
+            }
             let point = event.element_coordinates();
             let viewing = app.viewing.peek();
             let frames = viewing.frames(*canvas.room.peek());

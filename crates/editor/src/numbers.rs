@@ -1,7 +1,7 @@
 //! The numbers of a single line, changed one at a time.
 
-use decimal::Decimal;
-use ldraw::{Change, LineId, Meaning, Point, Reference, Shape};
+use decimal::{Decimal, Tidy};
+use ldraw::{Change, LineId, Meaning, Point, Reference, Shape, flatten};
 use mesh::{Placement, VertexKey};
 use tools::{Refusal, Select, drawn, keyed, measure, reshaped};
 
@@ -34,6 +34,25 @@ impl Editor {
             selection.points.extend(keyed([point]));
         }
         self.edit(&edit, Select::These(selection), step)
+    }
+
+    /// Whether some line of the part or of a file it uses has a point here.
+    pub fn has_point(&self, at: Point) -> bool {
+        let Some(part) = self.part() else { return false };
+        let key = VertexKey::new(at);
+        let shapes = flatten(part.document(), part.file(), self.library()).shapes;
+        shapes.iter().flat_map(|placed| placed.shape.points()).any(|point| VertexKey::new(*point) == key)
+    }
+
+    /// Puts the one point that is selected somewhere else, in every line that uses it.
+    pub fn move_point(&mut self, to: Point) -> Result<(), Problem> {
+        let selection = self.part().ok_or(Problem::NoPart)?.selection();
+        let from = selection.points.values().next().filter(|_| selection.is_one_point());
+        let by = Placement::at(to - *from.ok_or(Problem::NothingSelected)?);
+        let moves_neighbours = std::mem::replace(&mut self.moves_neighbours, true);
+        let result = self.transform(&by, Tidy::Fine);
+        self.moves_neighbours = moves_neighbours;
+        result
     }
 
     /// Puts a used file somewhere else, turned and stretched as this says. It must not become flat.

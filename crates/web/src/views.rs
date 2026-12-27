@@ -3,6 +3,7 @@
 mod canvas;
 mod dock;
 mod menus;
+mod over;
 mod pointer;
 mod status;
 
@@ -16,6 +17,7 @@ use crate::popover::{Menu, Popover};
 pub use canvas::Canvas;
 use dock::{Dock, ViewTools};
 pub use menus::{AddMenu, DisplayMenu, LayoutMenu, SnapMenu, ViewMenu};
+use over::Over;
 use pointer::{Handlers, use_pointer};
 use status::Status;
 
@@ -50,6 +52,7 @@ pub fn Views() -> Element {
                 onwheel: move |event| wheel.call(event),
                 oncontextmenu: move |event| event.prevent_default(),
             }
+            Over {}
             Frames {}
             ViewTools {}
             Status {}

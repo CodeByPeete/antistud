@@ -50,6 +50,11 @@ impl Selection {
         self.lines.first().copied().filter(|_| is_single)
     }
 
+    /// Whether a single point is all that is selected.
+    pub fn is_one_point(&self) -> bool {
+        self.points.len() == 1 && self.lines.is_empty() && self.inside.is_empty()
+    }
+
     /// Whether a shape is selected, by itself or with the file it comes with.
     pub fn holds(&self, placed: &Placed) -> bool {
         self.lines.contains(&placed.line)
