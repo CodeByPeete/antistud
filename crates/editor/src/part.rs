@@ -30,6 +30,8 @@ pub struct Part {
     pub(crate) drag: Option<Drag>,
     /// How it was before the file that is carried over it.
     pub(crate) carried: Option<Moment>,
+    /// Whether it can go back and forward, if another window has its past.
+    pub(crate) travels: Option<[bool; 2]>,
 }
 
 /// A tool that shows what it would do.
@@ -81,6 +83,7 @@ impl Part {
             trial: None,
             drag: None,
             carried: None,
+            travels: None,
         }
     }
 
@@ -107,6 +110,21 @@ impl Part {
     /// Where it is saved now.
     pub(crate) const fn saved(&self) -> Option<&Home> {
         self.saved.as_ref()
+    }
+
+    /// What its file says, or how it began without one.
+    pub(crate) const fn begun(&self) -> &Document {
+        &self.begun
+    }
+
+    /// Whether the last change can be taken back.
+    pub fn can_undo(&self) -> bool {
+        self.travels.map_or_else(|| self.history.can_undo(), |[back, _]| back)
+    }
+
+    /// Whether a change that was taken back can be made again.
+    pub fn can_redo(&self) -> bool {
+        self.travels.map_or_else(|| self.history.can_redo(), |[_, forward]| forward)
     }
 
     /// What its file said the last time it was read or written, if it has one.
@@ -159,6 +177,13 @@ impl Part {
     /// Notes that there is a file with this content.
     pub(crate) fn note_saved(&mut self, home: Home, document: Document) {
         (self.saved, self.begun) = (Some(home), document);
+    }
+
+    /// Takes what another window knows about its file.
+    pub(crate) fn mirror(&mut self, home: Home, saved: Option<Home>, begun: Option<Document>) {
+        self.move_to(home);
+        self.saved = saved;
+        self.begun = begun.unwrap_or_else(|| self.begun.clone());
     }
 
     /// Notes that its file is gone.

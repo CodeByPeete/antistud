@@ -11,7 +11,7 @@ pub(super) const COMMANDS: &[Command] = &[
         formerly: &[],
         group: Group::Edit,
         keys: &["Ctrl+Z"],
-        ready: |editor| editor.part().is_some_and(|part| part.history.can_undo()),
+        ready: |editor| editor.part().is_some_and(|part| part.can_undo()),
         action: Action::Do(|editor, _| travel(editor, true)),
     },
     Command {
@@ -20,7 +20,7 @@ pub(super) const COMMANDS: &[Command] = &[
         formerly: &[],
         group: Group::Edit,
         keys: &["Ctrl+Y", "Ctrl+Shift+Z"],
-        ready: |editor| editor.part().is_some_and(|part| part.history.can_redo()),
+        ready: |editor| editor.part().is_some_and(|part| part.can_redo()),
         action: Action::Do(|editor, _| travel(editor, false)),
     },
     Command {

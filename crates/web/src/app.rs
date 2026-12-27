@@ -13,7 +13,7 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::folder::{Picked, Place};
 use crate::review::Review;
-use crate::{safety, settings};
+use crate::{safety, settings, window};
 
 /// Shared content that counts as different only if it is another one.
 #[derive(Clone)]
@@ -50,6 +50,12 @@ pub struct App {
     pub carried: Signal<Option<String>>,
     /// Keeps copies of what isn't saved.
     pub keeper: Signal<safety::Shared>,
+    /// The name of this window, or for a second window that of the first one.
+    pub session: Signal<String>,
+    /// Whether another window has the files and the past of the parts.
+    pub is_second: bool,
+    /// The way to the other window.
+    pub link: Signal<window::Shared>,
 }
 
 /// Something to tell the user for a moment.
@@ -133,6 +139,7 @@ impl App {
         use_context_provider(|| {
             let settings = settings::load();
             let mut editor = Editor::new();
+            let first = window::first();
             editor.author = settings.author.clone();
             Self {
                 editor: Signal::new(editor),
@@ -146,6 +153,9 @@ impl App {
                 review: Signal::new(None),
                 carried: Signal::new(None),
                 keeper: Signal::new(Rc::default()),
+                is_second: first.is_some(),
+                session: Signal::new(first.unwrap_or_else(safety::new_session)),
+                link: Signal::new(Rc::default()),
             }
         })
     }
@@ -211,11 +221,17 @@ impl App {
 
     /// Does what a command says, and what it asks the page for.
     pub fn run(self, id: &str) {
+        if window::asks_for(self, id) {
+            return;
+        }
         self.run_as(|editor, viewing| editor.run(viewing, id));
     }
 
     /// The same with what the command has to know. Says why it couldn't be done.
     pub fn run_with(mut self, id: &str, setup: &Setup) -> Result<Done, Problem> {
+        if window::asks_with(self, id, setup) {
+            return Ok(Done::default());
+        }
         let mut viewing = self.viewing.peek().clone();
         let done = self.editor.write().run_with(&mut viewing, id, setup)?;
         self.viewing.set(viewing);
@@ -267,7 +283,7 @@ impl App {
             Request::ChooseFolder(layer) => self.choose_folder(layer).await,
             Request::UsualFolder(layer) => self.usual_folder(layer).await,
             Request::KeepLibrary => self.keep_library().await,
-            Request::SecondWindow => crate::window::open(self),
+            Request::SecondWindow => window::open(self),
             Request::ResetSettings => settings::reset(self).await,
             Request::Set(..) | Request::Toggle(_) | Request::ResizePalette(_) => {
                 let answered = self.settings.write().answer(&request);

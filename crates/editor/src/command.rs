@@ -31,8 +31,10 @@ pub struct Command {
 /// What a [`Command`] belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Group {
-    /// Files.
+    /// Parts, projects and their files.
     File,
+    /// The program itself: its windows, settings, colours and help.
+    Program,
     /// Changes in general.
     Edit,
     /// What is selected.
@@ -209,6 +211,11 @@ impl Command {
             Action::Ask(form) => (form.usual)(editor),
             Action::Try(tool) => tool.usual_setup(),
         }
+    }
+
+    /// Whether only the window that has the files and the past can do it, see [`Mirror`](crate::Mirror).
+    pub fn needs_first_window(&self) -> bool {
+        self.group == Group::File || matches!(self.id, "undo" | "redo")
     }
 
     /// Whether it would do something now.

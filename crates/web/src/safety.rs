@@ -6,12 +6,10 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use editor::{Home, Part, PartId, Rescued, Safety, Store, StoreError, sessions};
 use ldraw::{Document, Kind, Layer};
-use wasm_bindgen::JsCast;
-use wasm_bindgen::prelude::Closure;
 use wasm_bindgen_futures::spawn_local;
 
 use crate::app::App;
-use crate::device;
+use crate::device::{self, hear};
 use crate::files::remembered_file;
 use crate::folder::Folder;
 
@@ -36,8 +34,13 @@ pub struct Keeper {
 pub type Shared = Rc<RefCell<Keeper>>;
 
 /// The name that a window holds as long as it lives, so that others leave its copies alone.
-fn lock(session: &str) -> String {
+pub fn lock(session: &str) -> String {
     format!("session {session}")
+}
+
+/// A name that no other window has.
+pub fn new_session() -> String {
+    format!("{:.0}-{:.0}", js_sys::Date::now(), js_sys::Math::random() * 1e9)
 }
 
 /// Keeps copies of every change, and saves by itself if the user wants that. No clock runs for it: it looks whenever
@@ -45,11 +48,18 @@ fn lock(session: &str) -> String {
 pub fn use_safety(app: App) {
     let keeper = use_hook(|| {
         let keeper = app.keeper.peek().clone();
+        hear("focus", move |_: web_sys::Event| spawn_local(app.synchronise(false)));
+        if app.is_second {
+            return keeper;
+        }
         spawn_local(begin(app, Rc::clone(&keeper)));
         listen(app, &keeper);
         keeper
     });
     use_effect(move || {
+        if app.is_second {
+            return;
+        }
         let has_unsaved = app.editor.read().parts().iter().any(|part| part.is_changed() && !part.is_untouched());
         {
             let mut keeper = keeper.borrow_mut();
@@ -66,7 +76,7 @@ pub fn use_safety(app: App) {
 }
 
 async fn begin(app: App, keeper: Shared) {
-    let session = format!("{:.0}-{:.0}", js_sys::Date::now(), js_sys::Math::random() * 1e9);
+    let session = app.session.peek().clone();
     // Without locks two windows could offer each other's parts, but nothing gets lost.
     let _ = device::hold(&lock(&session)).await;
     match Folder::own(PLACE).await {
@@ -116,34 +126,21 @@ fn autosave(app: App) {
     }
 }
 
-/// Hears when the user turns to something else, comes back or leaves.
+/// Hears when the user turns to something else or leaves.
 fn listen(app: App, keeper: &Shared) {
-    let Some(window) = web_sys::window() else { return };
-    let hear = |name: &str, act: Box<dyn Fn(web_sys::Event)>| {
-        let act = Closure::<dyn Fn(web_sys::Event)>::wrap(act).into_js_value();
-        // It only fails for things that are no functions.
-        let _ = window.add_event_listener_with_callback(name, act.unchecked_ref());
-    };
-    hear("focus", Box::new(move |_| spawn_local(app.synchronise(false))));
-    hear(
-        "blur",
-        Box::new(move |_| {
-            if app.settings.peek().autosave > 0 {
-                autosave(app);
-            }
-        }),
-    );
+    hear("blur", move |_: web_sys::Event| {
+        if app.settings.peek().autosave > 0 {
+            autosave(app);
+        }
+    });
     let keeper = Rc::clone(keeper);
     // A copy that isn't written yet, or can't be, is the only thing that gets lost.
-    hear(
-        "beforeunload",
-        Box::new(move |event| {
-            let is_safe = keeper.borrow().safety.is_some() && !keeper.borrow().is_behind;
-            if !is_safe && !app.editor.peek().unsaved().is_empty() {
-                event.prevent_default();
-            }
-        }),
-    );
+    hear("beforeunload", move |event: web_sys::Event| {
+        let is_safe = keeper.borrow().safety.is_some() && !keeper.borrow().is_behind;
+        if !is_safe && !app.editor.peek().unsaved().is_empty() {
+            event.prevent_default();
+        }
+    });
 }
 
 /// Offers what earlier windows left behind.

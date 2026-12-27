@@ -30,6 +30,8 @@ pub struct History {
     past: VecDeque<Moment>,
     now: Moment,
     future: Vec<Moment>,
+    /// How many steps were made at all.
+    steps: u64,
 }
 
 impl History {
@@ -43,6 +45,11 @@ impl History {
         &self.now
     }
 
+    /// How many steps were made since the part was opened, also those that were undone.
+    pub const fn steps(&self) -> u64 {
+        self.steps
+    }
+
     /// Selects something else, which is no step of its own.
     pub fn select(&mut self, selection: Selection) {
         self.now.selection = selection;
@@ -53,6 +60,7 @@ impl History {
         let before = std::mem::replace(&mut self.now, next);
         self.future.clear();
         if step == Step::New {
+            self.steps += 1;
             self.past.push_back(before);
             if self.past.len() > DEEPEST {
                 self.past.pop_front();

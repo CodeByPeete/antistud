@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 use editor::{OwnColours, Settings};
 use js_sys::Uint8Array;
+use wasm_bindgen_futures::spawn_local;
 use web_sys::Storage;
 
 use crate::app::App;
@@ -43,9 +44,17 @@ pub fn load_failures() -> Vec<String> {
 
 /// Keeps the settings whenever they change, and lets the page look like them.
 pub fn use_kept(mut app: App) {
+    // Windows have the same settings, but each has its own places.
+    use_hook(|| {
+        device::hear("storage", move |event: web_sys::StorageEvent| {
+            if event.key().as_deref() == Some(NAME) {
+                follow(app);
+            }
+        });
+    });
     use_effect(move || {
         let places = app.viewing.read().places;
-        if app.settings.peek().places != places {
+        if !app.is_second && app.settings.peek().places != places {
             app.settings.write().places = places;
         }
     });
@@ -67,6 +76,25 @@ pub fn use_kept(mut app: App) {
         let last = &failures[failures.len().saturating_sub(MOST_FAILURES)..];
         write_text(FAILURES, &serde_json::to_string(last).unwrap_or_default());
     });
+}
+
+/// Takes over what was chosen in another window.
+fn follow(mut app: App) {
+    let mut settings = load();
+    let (places, project) = (app.viewing.peek().places, app.settings.peek().project.clone());
+    if !app.is_second {
+        settings.places = places;
+    }
+    if *app.settings.peek() == settings {
+        return;
+    }
+    let other = settings.project.clone();
+    app.settings.set(settings);
+    if app.is_second && other != project {
+        spawn_local(async move {
+            app.use_project(&other).await;
+        });
+    }
 }
 
 /// Gives the settings to the user as a file.

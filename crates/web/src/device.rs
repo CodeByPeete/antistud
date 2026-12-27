@@ -103,3 +103,12 @@ pub fn failure(error: &JsValue) -> StoreError {
         _ => StoreError::Failed(message),
     }
 }
+
+/// Hears something that happens to the whole window, as long as it is there.
+pub fn hear<E: JsCast + 'static>(name: &str, act: impl Fn(E) + 'static) {
+    let act = Closure::<dyn Fn(web_sys::Event)>::new(move |event: web_sys::Event| act(event.unchecked_into()));
+    if let Some(window) = web_sys::window() {
+        // It only fails for things that are no functions.
+        let _ = window.add_event_listener_with_callback(name, act.into_js_value().unchecked_ref());
+    }
+}

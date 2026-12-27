@@ -17,6 +17,11 @@ const fn command(
     Command { id, title, formerly, group: Group::File, keys, ready, action }
 }
 
+/// A command that every window can do by itself.
+const fn own(command: Command) -> Command {
+    Command { group: Group::Program, ..command }
+}
+
 /// Something that the program around the editor does by itself.
 macro_rules! ask_for {
     ($request:expr) => {
@@ -131,16 +136,16 @@ pub(super) const COMMANDS: &[Command] = &[
             editor.create(home, document).map(|_| Done::default())
         }),
     ),
-    command("open", "Open", &["Open Part File", "Open DAT File"], &["Ctrl+O"], always, ask_for!(Request::Open)),
-    command("import", "Import an STL file", &["Open STL"], &[], always, ask_for!(Request::Open)),
-    command(
+    own(command("open", "Open", &["Open Part File", "Open DAT File"], &["Ctrl+O"], always, ask_for!(Request::Open))),
+    own(command("import", "Import an STL file", &["Open STL"], &[], always, ask_for!(Request::Open))),
+    own(command(
         "recent",
         "Open again",
         &["Last opened Files/Projects"],
         &["Alt+O"],
         always,
         ask_for!(Request::Show(Screen::Recent)),
-    ),
+    )),
     command(
         "save",
         "Save",
@@ -243,15 +248,15 @@ pub(super) const COMMANDS: &[Command] = &[
         }),
     ),
     command("close", "Close", &["Close"], &["Alt+W"], has_part, ask_with_part!(Request::Close)),
-    command(
+    own(command(
         "next-part",
         "Next open part",
         &[],
         &["Alt+PageDown"],
         has_part,
         Action::Do(|editor, _| Ok(step(editor, 1))),
-    ),
-    command(
+    )),
+    own(command(
         "previous-part",
         "Previous open part",
         &[],
@@ -261,7 +266,7 @@ pub(super) const COMMANDS: &[Command] = &[
             let last = editor.parts().len().saturating_sub(1);
             Ok(step(editor, last))
         }),
-    ),
+    )),
     command(
         "move-part-left",
         "Move this part to the left",
@@ -347,7 +352,7 @@ pub(super) const COMMANDS: &[Command] = &[
             |_, _, setup| Ok(Done::asked(Request::NewProject(project_name(setup)?))),
         ),
     ),
-    command("open-project", "Open a project", &["Open Project"], &[], always, ask_for!(Request::OpenProject)),
+    own(command("open-project", "Open a project", &["Open Project"], &[], always, ask_for!(Request::OpenProject))),
     command(
         "rename-project",
         "Rename the project",
@@ -398,51 +403,58 @@ pub(super) const COMMANDS: &[Command] = &[
         ),
     ),
     command("end-review", "End the review", &["End Review"], &[], always, ask_for!(Request::EndReview)),
-    command("theme", "Light or dark", &["Theme"], &[], always, ask_for!(Request::Toggle("theme"))),
-    command("settings", "Settings", &["Options"], &["Ctrl+,"], always, ask_for!(Request::Show(Screen::Settings))),
-    command("keys", "Keys", &["Shortkeys"], &[], always, ask_for!(Request::Show(Screen::Keys))),
-    command(
+    own(command("theme", "Light or dark", &["Theme"], &[], always, ask_for!(Request::Toggle("theme")))),
+    own(command("settings", "Settings", &["Options"], &["Ctrl+,"], always, ask_for!(Request::Show(Screen::Settings)))),
+    own(command("keys", "Keys", &["Shortkeys"], &[], always, ask_for!(Request::Show(Screen::Keys)))),
+    own(command(
         "help",
         "The most important keys",
         &["Show Help (Infographic)", "Cheat sheet"],
         &["F1", "Shift+?"],
         always,
         ask_for!(Request::Show(Screen::Help)),
-    ),
-    command("about", "About this program", &["Splash screen"], &[], always, ask_for!(Request::Show(Screen::About))),
-    command(
+    )),
+    own(command(
+        "about",
+        "About this program",
+        &["Splash screen"],
+        &[],
+        always,
+        ask_for!(Request::Show(Screen::About)),
+    )),
+    own(command(
         "messages",
         "What went wrong",
         &["Show Error Logs"],
         &[],
         always,
         ask_for!(Request::Show(Screen::Messages)),
-    ),
-    command(
+    )),
+    own(command(
         "save-settings",
         "Save the settings to a file",
         &["Save User Settings"],
         &[],
         always,
         ask_for!(Request::SaveSettings),
-    ),
-    command(
+    )),
+    own(command(
         "load-settings",
         "Load settings from a file",
         &["Load User Settings"],
         &[],
         always,
         ask_for!(Request::LoadSettings),
-    ),
-    command(
+    )),
+    own(command(
         "reset-settings",
         "Reset all settings",
         &["Reset All Settings On Restart"],
         &[],
         always,
         ask_for!(Request::ResetSettings),
-    ),
-    command(
+    )),
+    own(command(
         "colour",
         "Colour the selection",
         &["Colour the selection", "Direct Colour"],
@@ -458,32 +470,32 @@ pub(super) const COMMANDS: &[Command] = &[
                 editor.colour_selection(colour).map(|()| Done::default())
             },
         ),
-    ),
-    command(
+    )),
+    own(command(
         "colour-table",
         "Table of all colours",
         &["Show Colour Table"],
         &[],
         always,
         ask_for!(Request::Show(Screen::Colours)),
-    ),
-    command(
+    )),
+    own(command(
         "save-palette",
         "Save the own colours to a file",
         &["Save Palette"],
         &[],
         always,
         ask_for!(Request::SavePalette),
-    ),
-    command(
+    )),
+    own(command(
         "load-palette",
         "Load own colours from a file",
         &["Load Palette"],
         &[],
         always,
         ask_for!(Request::LoadPalette),
-    ),
-    command(
+    )),
+    own(command(
         "resize-palette",
         "Number of own colours",
         &["Set Palette Size"],
@@ -498,72 +510,79 @@ pub(super) const COMMANDS: &[Command] = &[
                 Ok(Done::asked(Request::ResizePalette(size)))
             },
         ),
-    ),
-    command(
+    )),
+    own(command(
         "reset-palette",
         "Usual own colours",
         &["Reset Palette"],
         &[],
         always,
         ask_for!(Request::Set("palette", OwnColours::default().write())),
-    ),
-    command(
+    )),
+    own(command(
         "choose-colours",
         "Use another colour file",
         &["Select ldconfig.ldr"],
         &[],
         always,
         ask_for!(Request::ChooseColours),
-    ),
-    command(
+    )),
+    own(command(
         "usual-colours",
         "Use the official colours",
         &["Download ldconfig.ldr"],
         &[],
         always,
         ask_for!(Request::UsualColours),
-    ),
-    command(
+    )),
+    own(command(
         "project-folder",
         "Work in a folder of this device",
         &["Authoring folder"],
         &[],
         always,
         ask_for!(Request::ChooseFolder(Layer::Project)),
-    ),
-    command(
+    )),
+    own(command(
         "unofficial-folder",
         "Choose the folder of the unofficial library",
         &["Unofficial folder"],
         &[],
         always,
         ask_for!(Request::ChooseFolder(Layer::Unofficial)),
-    ),
-    command(
+    )),
+    own(command(
         "official-folder",
         "Choose the folder of the official library",
         &["LDraw folder"],
         &[],
         always,
         ask_for!(Request::ChooseFolder(Layer::Official)),
-    ),
-    command(
+    )),
+    own(command(
         "usual-libraries",
         "Use the usual libraries again",
         &[],
         &[],
         always,
         ask_for!(Request::UsualFolder(Layer::Official)),
-    ),
-    command("keep-library", "Keep the whole library on this device", &[], &[], always, ask_for!(Request::KeepLibrary)),
-    command(
+    )),
+    own(command(
+        "keep-library",
+        "Keep the whole library on this device",
+        &[],
+        &[],
+        always,
+        ask_for!(Request::KeepLibrary),
+    )),
+    own(command(
         "second-window",
         "Second window",
         &["Open Text Editor Window"],
         &[],
         has_part,
         ask_for!(Request::SecondWindow),
-    ),
+    )),
 ];
 
 fn in_project(editor: &Editor) -> impl Iterator<Item = PartId> {

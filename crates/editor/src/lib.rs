@@ -27,9 +27,9 @@ pub use job::{Job, JobResult};
 pub use painter::{Painter, Painting, Subject};
 pub use part::{Answer, Part, PartId, Trial};
 pub use project::{
-    Archive, Author, Copied, Extracted, Home, Imported, LICENCES, Needed, News, Rescued, Safety, Saved, Saving,
-    Shelves, Splice, Unsaved, WrongName, check_name, extract, file_content, needed_files, new_part, read_stl, sessions,
-    shortcut_target, spliced, splices, spread, users,
+    Archive, Author, Copied, Errand, Extracted, Home, Imported, LICENCES, Mirror, Needed, News, Rescued, Safety, Saved,
+    Saving, Shelves, Splice, Unsaved, Word, WrongName, check_name, extract, file_content, needed_files, new_part,
+    read_stl, sessions, shortcut_target, spliced, splices, spread, users,
 };
 pub use settings::{Appearance, KeyInUse, OwnColours, PREFERENCES, Preference, Recent, Section, Settings};
 pub use stage::{Aim, Display, FaceStyle, Stage, Target, Theme};

@@ -1,16 +1,16 @@
 //! Which folder is worked in, what is in it, and what changed there meanwhile.
 
 use dioxus::prelude::{ReadableExt, WritableExt};
-use editor::{Home, Memory, News, Part, PartId, Recent, Store, StoreError};
+use editor::{Errand, Home, Memory, News, Part, PartId, Recent, Store, StoreError};
 use ldraw::{Document, FileKey, Layer};
 use std::rc::Rc;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::FileSystemDirectoryHandle;
 
 use crate::app::App;
-use crate::device::{self, Chosen, failure};
+use crate::device::{self, failure};
 use crate::folder::{Folder, Place};
-use crate::{library, safety};
+use crate::{library, safety, window};
 
 /// Where the browser's own storage has the projects.
 const PROJECTS: &str = "projects";
@@ -43,11 +43,13 @@ impl App {
             let first = editor::Settings::default().project;
             self.use_project(&first).await;
         }
+        if self.is_second {
+            return;
+        }
         safety::offer(self).await;
         self.open_address().await;
         let opened = wasm_bindgen::prelude::Closure::<dyn Fn(JsValue)>::new(move |files: JsValue| {
-            let files = Chosen::read(&files).unwrap_or_default();
-            wasm_bindgen_futures::spawn_local(self.open_chosen(files));
+            wasm_bindgen_futures::spawn_local(async move { self.open_given(&files).await });
         });
         device::on_opened(&opened.into_js_value());
     }
@@ -167,6 +169,9 @@ impl App {
 
     /// Works in another project, after asking about this one.
     pub async fn switch_project(self, name: String) {
+        if window::asks(self, || Errand::Project(name.clone())) {
+            return;
+        }
         if self.leave_project().await && self.use_project(&name).await {
             self.say(format!("This is the project {name}"));
         }
@@ -316,6 +321,10 @@ impl App {
         if says || !all.new.is_empty() || !all.gone.is_empty() {
             self.editor.write().note_news(&all, &layers);
             self.read_all(Layer::Project).await;
+        }
+        // The first window has the files of the open parts.
+        if self.is_second {
+            return;
         }
         let open: Vec<(PartId, Home)> = {
             let editor = self.editor.peek();

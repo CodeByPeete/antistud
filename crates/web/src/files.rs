@@ -2,16 +2,17 @@
 
 use dioxus::prelude::{ReadableExt, WritableExt};
 use editor::{
-    Copying, Home, Part, PartId, Problem, Recent, Saved, Saving, StoreError, entries, file_content, read_stl,
+    Copying, Errand, Home, Part, PartId, Problem, Recent, Saved, Saving, StoreError, entries, file_content, read_stl,
     shortcut_target,
 };
 use js_sys::Uint8Array;
 use ldraw::{Document, FileKey, Found, Kind, Layer};
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{JsCast, JsValue};
 
 use crate::app::App;
 use crate::device::{self, Chosen, failure};
 use crate::folder::Place;
+use crate::window;
 
 /// The files that can be opened.
 pub const ENDINGS: &str = ".dat,.zip,.stl,.lnk";
@@ -25,13 +26,19 @@ impl App {
     /// Lets the user choose files and opens them.
     pub async fn open(self) {
         match device::pick(ENDINGS, true).await {
-            Ok(files) => self.open_chosen(Chosen::read(&files).unwrap_or_default()).await,
+            Ok(files) => self.open_given(&files).await,
             Err(error) => self.fail(failure(&error)),
         }
     }
 
-    /// Opens files that the user chose, dropped or opened with this program.
-    pub async fn open_chosen(self, files: Vec<Chosen>) {
+    /// Opens files that the user chose, dropped or opened with this program, as the browser gives them.
+    pub async fn open_given(self, files: &JsValue) {
+        if !window::gives(self, files) {
+            self.open_chosen(Chosen::read(files).unwrap_or_default()).await;
+        }
+    }
+
+    async fn open_chosen(self, files: Vec<Chosen>) {
         for file in files {
             let name = file.name.clone();
             if let Err(error) = self.open_one(file).await {
@@ -185,6 +192,9 @@ impl App {
             let mut app = self;
             return app.editor.write().show(open);
         }
+        if window::asks(self, || Errand::Open(file.clone())) {
+            return;
+        }
         let shelves = self.shelves.peek().clone();
         let path = shelves.find(&file).map(|(_, path)| path.to_owned());
         match (path, shelves.read(&file).await) {
@@ -198,6 +208,9 @@ impl App {
 
     /// Opens a file again, in its project.
     pub async fn open_recent(self, project: String, home: Home) {
+        if window::asks(self, || Errand::OpenAgain(project.clone(), home.clone())) {
+            return;
+        }
         if home.layer == Layer::Project && project != self.settings.peek().project {
             self.switch_project(project.clone()).await;
             if self.settings.peek().project != project {
@@ -386,6 +399,9 @@ impl App {
 
     /// Closes a part, after asking about what isn't saved. The files of a review go without a question.
     pub async fn close(mut self, part: PartId) -> bool {
+        if window::asks(self, || Errand::Close(part)) {
+            return true;
+        }
         let is_reviewed = self.review.peek().is_some();
         let may_close = is_reviewed || self.settle(vec![part]).await;
         if may_close {

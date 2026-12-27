@@ -5,19 +5,18 @@ use dioxus::prelude::*;
 use editor::{Editor, Home, PartId, TypedColour};
 use ldraw::{Colour, Document, Layer};
 use wasm_bindgen::JsCast;
-use wasm_bindgen::prelude::Closure;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::KeyboardEvent as Press;
 
 use crate::app::{App, Overlay, use_viewing};
 use crate::controls::{Icon, IconButton, Tabs};
-use crate::device::{self, Chosen};
+use crate::device;
 use crate::overlays::{Notice, Over};
 use crate::panels::{Colours, Parts, Primitives, SelectionPanel, Tools};
 use crate::text::TextPlace;
 use crate::views::Views;
 use crate::welcome::Welcome;
-use crate::{safety, settings, work};
+use crate::{safety, settings, window, work};
 
 /// The whole page.
 #[component]
@@ -29,6 +28,7 @@ pub fn Shell() -> Element {
     });
     safety::use_safety(app);
     use_live_subfiles(app);
+    window::use_link(app);
     work::use_worker(app);
     settings::use_kept(app);
     let places = use_viewing(|viewing| viewing.places)();
@@ -47,7 +47,7 @@ pub fn Shell() -> Element {
         let Some(event) = event.downcast::<web_sys::DragEvent>().cloned() else { return };
         spawn_local(async move {
             match device::dropped(&event).await {
-                Ok(files) => app.open_chosen(Chosen::read(&files).unwrap_or_default()).await,
+                Ok(files) => app.open_given(&files).await,
                 Err(error) => app.fail(device::failure(&error)),
             }
         });
@@ -83,7 +83,7 @@ fn use_live_subfiles(mut app: App) {
     use_effect(move || {
         let Some(now) = app.editor.read().part().map(|part| part.document().clone()) else { return };
         let is_new = !last.peek().as_ref().is_some_and(|last| last.is_same(&now));
-        if is_new && app.settings.read().compiles_subfiles {
+        if is_new && !app.is_second && app.settings.read().compiles_subfiles {
             last.set(Some(now));
             // Lines that are only half there now are complete the next time.
             let _ = app.editor.write().update_subfiles(false);
@@ -94,11 +94,7 @@ fn use_live_subfiles(mut app: App) {
 /// Hears every key as long as the page is there, wherever the focus is.
 fn listen(app: App) {
     let typed = RefCell::default();
-    let hear = Closure::<dyn Fn(Press)>::new(move |event| press(app, &event, &typed)).into_js_value();
-    if let Some(window) = web_sys::window() {
-        // It only fails for things that are no functions.
-        let _ = window.add_event_listener_with_callback("keydown", hear.unchecked_ref());
-    }
+    device::hear("keydown", move |event| press(app, &event, &typed));
 }
 
 /// The keys of an event as commands name them, for example `Ctrl+Shift+S`.
@@ -238,7 +234,7 @@ fn OpenParts() -> Element {
                             class: if Some(id) == shown { "open-part on" } else { "open-part" },
                             title: whole_path(app, part.home()),
                             onpointerdown: move |event| {
-                                if event.trigger_button() == Some(MouseButton::Primary) {
+                                if event.trigger_button() == Some(MouseButton::Primary) && !app.is_second {
                                     crate::controls::release_pointer(&event);
                                     dragged.set(Some(id));
                                 }
