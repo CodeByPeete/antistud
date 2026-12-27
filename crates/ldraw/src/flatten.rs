@@ -51,14 +51,13 @@ pub fn flatten_lines(
     wanted: &dyn Fn(LineId) -> bool,
 ) -> Flattened {
     let mut result = Flattened::default();
-    let context = Context { placement: Placement::IDENTITY, colour: Colour::MAIN, inverted: false, clipped: true };
     let mut path = file.iter().map(|file| file.path.clone()).collect();
     let outline = Outline::new(document);
     walk(
         document,
         &mut outline.items.iter().filter(|item| wanted(item.line)),
         library,
-        &context,
+        &Context::OUTERMOST,
         None,
         &mut path,
         &mut result,
@@ -67,15 +66,20 @@ pub fn flatten_lines(
 }
 
 /// What the references above a file say about it.
-struct Context {
-    placement: Placement<Decimal>,
-    colour: Colour,
-    inverted: bool,
-    clipped: bool,
+pub(crate) struct Context {
+    pub placement: Placement<Decimal>,
+    pub colour: Colour,
+    /// Whether what goes around clockwise in the file goes around the other way here.
+    pub inverted: bool,
+    pub clipped: bool,
 }
 
 impl Context {
-    fn below(&self, reference: &Reference, inverted: bool, clipped: bool) -> Self {
+    /// Nothing is above the part itself.
+    pub const OUTERMOST: Self =
+        Self { placement: Placement::IDENTITY, colour: Colour::MAIN, inverted: false, clipped: true };
+
+    pub fn below(&self, reference: &Reference, inverted: bool, clipped: bool) -> Self {
         Self {
             placement: self.placement * reference.placement,
             colour: self.colour_of(reference.colour),
@@ -84,7 +88,7 @@ impl Context {
         }
     }
 
-    fn colour_of(&self, colour: Colour) -> Colour {
+    pub fn colour_of(&self, colour: Colour) -> Colour {
         if colour == Colour::MAIN { self.colour } else { colour }
     }
 }

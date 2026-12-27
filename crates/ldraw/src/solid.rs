@@ -156,6 +156,14 @@ impl Operation {
 }
 
 impl Solid {
+    /// The body that a line makes.
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::Body { name, .. } | Self::Copy { name, .. } | Self::Combine { name, .. } => Some(name),
+            Self::Compile(_) | Self::Setting(_) => None,
+        }
+    }
+
     /// Reads the words after `0 !LPE CSG_`. Commands are known by their beginning; a wrong line says nothing.
     pub(crate) fn parse(words: &[&str], number: impl Fn(&str) -> Option<Decimal>) -> Option<Self> {
         let (command, rest) = words.split_first()?;

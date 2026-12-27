@@ -90,7 +90,7 @@ pub(crate) fn placement(words: &[&str], number: impl Fn(&str) -> Option<Decimal>
     Some(Placement { matrix: Matrix([x, y, z]), offset })
 }
 
-fn points(words: &[&str], number: impl Fn(&str) -> Option<Decimal>) -> Option<Vec<Point>> {
+pub(crate) fn points(words: &[&str], number: impl Fn(&str) -> Option<Decimal>) -> Option<Vec<Point>> {
     let (points, rest) = words.as_chunks::<3>();
     if !rest.is_empty() {
         return None;

@@ -140,7 +140,7 @@ fn repair(issue: &Issue, subject: &Subject<'_>) -> Edit {
 }
 
 /// Lets other lines stand where one was.
-fn in_place_of(line: LineId, mut texts: Vec<String>) -> Edit {
+pub(crate) fn in_place_of(line: LineId, mut texts: Vec<String>) -> Edit {
     if texts.is_empty() {
         return std::iter::once(Change::Remove(line)).collect();
     }
