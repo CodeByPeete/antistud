@@ -11,18 +11,12 @@ use crate::{Editor, Problem};
 impl Editor {
     /// Hides what is selected.
     pub fn hide(&mut self) -> Result<(), Problem> {
-        let selection = self.chosen()?;
-        let mut hidden = self.part_mut()?.hidden().clone();
-        hidden.add(selection);
-        self.conceal(hidden, Selection::default())
+        self.with_chosen(Selection::add)
     }
 
     /// Shows what is selected again, as it can be in the text.
     pub fn show_selected(&mut self) -> Result<(), Problem> {
-        let selection = self.chosen()?;
-        let mut hidden = self.part_mut()?.hidden().clone();
-        hidden.remove(&selection);
-        self.conceal(hidden, Selection::default())
+        self.with_chosen(|hidden, selection| hidden.remove(&selection))
     }
 
     /// Shows everything again.
@@ -45,7 +39,7 @@ impl Editor {
     pub fn show_until(&mut self) -> Result<(), Problem> {
         let selection = self.chosen()?;
         let document = self.part_mut()?.document();
-        let last = selection.lines.iter().filter_map(|line| document.position(*line)).min();
+        let last = selection.touched().filter_map(|line| document.position(line)).min();
         let drawn = document.lines().enumerate().filter(|(_, line)| Drawn::of(line.meaning()).is_some());
         let (shown, hidden): (Vec<_>, Vec<_>) = drawn.partition(|(at, _)| Some(*at) <= last);
         let of = |lines: Vec<(usize, &Arc<Line>)>| Selection {
@@ -60,6 +54,14 @@ impl Editor {
     fn chosen(&mut self) -> Result<Selection, Problem> {
         let selection = Selection { points: Default::default(), ..self.part_mut()?.selection().clone() };
         if selection.is_empty() { Err(Problem::NothingSelected) } else { Ok(selection) }
+    }
+
+    /// Adds what is selected to what is hidden or takes it away, and selects nothing.
+    fn with_chosen(&mut self, change: impl FnOnce(&mut Selection, Selection)) -> Result<(), Problem> {
+        let selection = self.chosen()?;
+        let mut hidden = self.part_mut()?.hidden().clone();
+        change(&mut hidden, selection);
+        self.conceal(hidden, Selection::default())
     }
 
     fn conceal(&mut self, hidden: Selection, selection: Selection) -> Result<(), Problem> {

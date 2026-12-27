@@ -35,12 +35,13 @@ pub(super) struct Extent {
 const FULL: usize = 6;
 
 impl Tree {
-    /// Puts things into boxes. Each one is given by its corners.
+    /// Puts things into boxes. Each one is given by its corners. One that is endlessly far away counts as very far away,
+    /// so that nobody has to calculate with it.
     pub fn new<'a>(things: impl Iterator<Item = &'a [Vector<f32>]>) -> Self {
         let bounds = things.map(|corners| {
             let of =
                 |pick: fn(f32, f32) -> f32| corners.iter().copied().reduce(|a, b| a.zip(b, pick)).unwrap_or_default();
-            (of(f32::min), of(f32::max))
+            [of(f32::min), of(f32::max)].map(|corner| corner.map(|at| at.clamp(f32::MIN, f32::MAX))).into()
         });
         let bounds: Vec<_> = bounds.collect();
         let mut tree = Self { nodes: Vec::with_capacity(bounds.len() / 2), order: (0..bounds.len() as u32).collect() };

@@ -1,7 +1,7 @@
 use std::cmp::Reverse;
 
 use decimal::Decimal;
-use ldraw::{Colour, Drawn, Point, flatten, flatten_lines};
+use ldraw::{Colour, Drawn, LineId, Point, flatten};
 use mesh::VertexKey;
 use tools::{Growth, Kind, Kinds, Reach, Selecting, Selection, Settings, Unit, settings};
 
@@ -186,8 +186,7 @@ fn select_point(editor: &mut Editor, at: &Coordinates) -> Result<Done, Problem> 
 fn select_beside(editor: &mut Editor, forward: bool) -> Result<(), Problem> {
     let part = editor.part().ok_or(Problem::NoPart)?;
     let (document, hidden, selection) = (part.document(), part.hidden(), part.selection());
-    let selected = selection.lines.iter().chain(selection.inside.iter().map(|(line, _)| line));
-    let selected = selected.filter_map(|line| document.position(*line));
+    let selected = selection.touched().filter_map(|line| document.position(line));
     let from = if forward { selected.max() } else { selected.min() };
     let shown = document
         .lines()
@@ -230,19 +229,22 @@ impl Editor {
         Ok(Selecting::new(part.document(), part.file(), self.library(), part.selection(), part.hidden()))
     }
 
-    /// The colour of the first selected line or shape, in the order of the text.
+    /// The colour of the first selected line or shape that has one, in the order of the text.
     fn selected_colour(&self) -> Option<Colour> {
         let part = self.part()?;
         let (document, selection) = (part.document(), part.selection());
-        let lines = selection.lines.iter().chain(selection.inside.iter().map(|(line, _)| line));
-        let first = *lines.min_by_key(|line| document.position(**line))?;
-        if let Some(place) = selection.inside.range((first, 0)..).find(|(line, _)| *line == first) {
-            let shapes = flatten_lines(document, part.file(), self.library(), &|line| line == first).shapes;
-            return shapes.iter().find(|placed| placed.inside == Some(place.1)).map(|placed| placed.shape.colour);
-        }
-        match Drawn::of(document.line(first)?.meaning())? {
-            Drawn::Shape(shape) => Some(shape.colour),
-            Drawn::Reference(reference) => Some(reference.colour),
-        }
+        let colour = |line: LineId| {
+            if !selection.lines.contains(&line) {
+                let shapes = self.flattened(part, &[line].into());
+                return shapes.iter().find(|placed| selection.holds(placed)).map(|placed| placed.shape.colour);
+            }
+            match Drawn::of(document.line(line)?.meaning())? {
+                Drawn::Shape(shape) => Some(shape.colour),
+                Drawn::Reference(reference) => Some(reference.colour),
+            }
+        };
+        let mut lines: Vec<_> = selection.touched().collect();
+        lines.sort_by_key(|line| document.position(*line));
+        lines.into_iter().find_map(colour)
     }
 }

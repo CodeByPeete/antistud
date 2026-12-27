@@ -8,7 +8,7 @@ use ldraw::{FileKey, LineId, Shape};
 use mesh::{Placement, Vector};
 use viewport::{Camera, Look, Scene};
 
-use crate::{Editor, FaceStyle, Needs, Painter, Part, Subject, Viewing};
+use crate::{Editor, FaceStyle, Needs, Painter, Part, PartId, Subject, Viewing};
 
 /// The pictures of a part, and what is where in them.
 #[derive(Default)]
@@ -17,6 +17,8 @@ pub struct Stage {
     /// calculates them puts them here before [`refresh`](Self::refresh).
     pub bodies: BTreeMap<LineId, Arc<[Shape]>>,
     painter: Painter,
+    /// The part that is seen.
+    pub(crate) part: Option<PartId>,
     scene: Scene,
     range: Option<[Vector; 2]>,
     /// Where the handles are.
@@ -63,7 +65,7 @@ impl Stage {
                 bulges: shows(&|display| display.faces == FaceStyle::Bulges),
             },
         });
-        (self.scene, self.range) = (painting.scene, painting.range);
+        (self.part, self.scene, self.range) = (Some(part.id()), painting.scene, painting.range);
         self.pivot = editor.pivot();
         let [red, green, blue, _] = editor.palette().surface(viewing.main).unwrap_or_default();
         self.is_yellow = red > 200 && green > 150 && blue < 130;

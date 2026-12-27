@@ -19,13 +19,17 @@ impl Welding {
         all.dedup_by_key(|(key, _)| *key);
 
         // With cells of this size, only the cells next to a point can hold one that is close enough.
-        let cell = |point: Point| point.real().map(|value| (value / distance).floor() as i64).0;
-        let mut cells: HashMap<[i64; 3], Vec<usize>> = HashMap::new();
+        let cell = |point: Point| point.real().map(|value| (value / distance).floor()).0;
+        // Zero is the same with and without a sign.
+        let named = |cell: [f64; 3]| cell.map(|at| (at + 0.0).to_bits());
+        let mut cells: HashMap<[u64; 3], Vec<usize>> = HashMap::new();
         let mut result = Self { numbers: HashMap::with_capacity(all.len()), points: Vec::new() };
         for (key, point) in all {
             let near = if distance > 0.0 {
                 let [x, y, z] = cell(point);
-                let around = (0..27).filter_map(|at| cells.get(&[x + at / 9 - 1, y + at / 3 % 3 - 1, z + at % 3 - 1]));
+                let beside = |at: i32| f64::from(at % 3 - 1);
+                let around = (0..27)
+                    .filter_map(|at| cells.get(&named([x + beside(at / 9), y + beside(at / 3), z + beside(at)])));
                 let is_near = |number: &usize| (result.points[*number] - point).real().length() < distance;
                 around.flatten().copied().filter(is_near).min()
             } else {
@@ -35,7 +39,7 @@ impl Welding {
                 let number = result.points.len();
                 result.points.push(point);
                 if distance > 0.0 {
-                    cells.entry(cell(point)).or_default().push(number);
+                    cells.entry(named(cell(point))).or_default().push(number);
                 }
                 number
             });
