@@ -3,7 +3,7 @@ use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
-use ldraw::{Change, Document, Edit, FileKey, Library, LineId, Palette, Place};
+use ldraw::{Change, Document, Edit, FileKey, Library, LineId, Meaning, Palette, Place};
 use tools::{Refusal, Select, Selection, Tool, WrongSetting};
 
 use crate::history::{Moment, Step};
@@ -157,16 +157,29 @@ impl Editor {
         Ok(())
     }
 
-    /// Puts other lines in the place of those at some positions, as when somebody types.
+    /// Puts other lines in the place of those at some positions, as when somebody types. Writing the line of a picture
+    /// selects it.
     pub fn write(&mut self, positions: Range<usize>, texts: &[&str], step: Step) -> Result<(), Problem> {
         let part = self.part_mut()?;
-        let edit = part.document().splice(positions, texts);
-        self.edit(&edit, Select::Same, step)
+        let before = part.document().clone();
+        let edit = before.splice(positions.clone(), texts);
+        self.edit(&edit, Select::Same, step)?;
+        // Whoever writes the line of a picture works on that picture.
+        let written = self.part().into_iter().flat_map(|part| part.document().lines());
+        let picture = written.skip(positions.start).take(texts.len()).find(|line| {
+            let is_new = before.line(line.id()).is_none_or(|old| old.text() != line.text());
+            is_new && matches!(line.meaning(), Meaning::Backdrop(_))
+        });
+        let picture = picture.map(|line| line.id());
+        match picture {
+            Some(line) => self.select_line(line),
+            None => Ok(()),
+        }
     }
 
     /// Lets a line say something else.
-    pub fn rewrite(&mut self, line: LineId, text: &str) -> Result<(), Problem> {
-        self.edit(&std::iter::once(Change::Replace(line, text.to_owned())).collect(), Select::Same, Step::New)
+    pub fn rewrite(&mut self, line: LineId, text: &str, step: Step) -> Result<(), Problem> {
+        self.edit(&std::iter::once(Change::Replace(line, text.to_owned())).collect(), Select::Same, step)
     }
 
     /// Changes the part.

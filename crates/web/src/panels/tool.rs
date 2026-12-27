@@ -4,7 +4,7 @@ use editor::{Editor, Group, Trial};
 use tools::{Field, Kind, Unit};
 
 use crate::app::{App, use_app};
-use crate::controls::{Input, Row, Select, Slider, Switch};
+use crate::controls::{Given, Input, Row, Select, Slider, Switch};
 
 /// All tools, or the one that shows what it would do.
 #[component]
@@ -105,7 +105,7 @@ fn Setting(field: Field, value: String) -> Element {
         _ => rsx! {
             div { class: "field",
                 label { "{field.label}" }
-                Input { label: field.label, value, onchange: set }
+                Input { label: field.label, value, onchange: move |given: Given| set(given.text) }
             }
         },
     }

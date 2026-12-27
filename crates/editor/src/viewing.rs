@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use ldraw::Colour;
+use ldraw::{Colour, LineId};
 use serde::{Deserialize, Serialize};
 use tools::{Growth, Kinds};
 use viewport::{Area, Camera, Frame};
@@ -41,6 +41,9 @@ pub struct Viewing {
     /// The shape that is being added.
     #[serde(skip)]
     pub adding: Option<Adding>,
+    /// The picture whose size the user is about to show, by something on it that has a known length.
+    #[serde(skip)]
+    pub measuring: Option<LineId>,
     /// Which places of the page are open.
     pub places: Places,
     /// What the other views do as well when one moves.
@@ -276,6 +279,7 @@ impl Default for Viewing {
             snap: Snap::default(),
             handling: Handling::default(),
             adding: None,
+            measuring: None,
             places: Places::default(),
             shared: Shared::default(),
             mouse: Mouse::default(),
