@@ -6,7 +6,7 @@ use mesh::Placement;
 
 use crate::library::{FileKey, Found, Library};
 use crate::meaning::{Reference, Shape, ShapeKind};
-use crate::outline::{Audience, Drawn, Outline};
+use crate::outline::{Audience, Drawn, Item, Outline};
 use crate::{Colour, Document, LineId};
 
 /// References inside references are followed this deep.
@@ -17,8 +17,8 @@ pub const DEEPEST: usize = 16;
 pub struct Placed {
     /// The line of the part that draws it: its own line, or the reference it comes with.
     pub line: LineId,
-    /// Whether it comes with a reference.
-    pub inside: bool,
+    /// If it comes with a reference: which one of the shapes behind that reference it is, counted from 0.
+    pub inside: Option<u32>,
     /// The shape in the coordinates of the part. The main colour is replaced by the one of the reference.
     pub shape: Shape,
     /// Whether corners go clockwise around the front. Nothing if that is not known.
@@ -40,10 +40,29 @@ pub struct Flattened {
 ///
 /// `file` is where the part itself is in the library, so that it can't draw itself.
 pub fn flatten(document: &Document, file: Option<&FileKey>, library: &Library) -> Flattened {
+    flatten_lines(document, file, library, &|_| true)
+}
+
+/// Like [`flatten`], but only for some lines.
+pub fn flatten_lines(
+    document: &Document,
+    file: Option<&FileKey>,
+    library: &Library,
+    wanted: &dyn Fn(LineId) -> bool,
+) -> Flattened {
     let mut result = Flattened::default();
     let context = Context { placement: Placement::IDENTITY, colour: Colour::MAIN, inverted: false, clipped: true };
     let mut path = file.iter().map(|file| file.path.clone()).collect();
-    walk(document, &Outline::new(document), library, &context, None, &mut path, &mut result);
+    let outline = Outline::new(document);
+    walk(
+        document,
+        &mut outline.items.iter().filter(|item| wanted(item.line)),
+        library,
+        &context,
+        None,
+        &mut path,
+        &mut result,
+    );
     result
 }
 
@@ -72,18 +91,19 @@ impl Context {
 
 fn walk(
     document: &Document,
-    outline: &Outline,
+    items: &mut dyn Iterator<Item = &Item>,
     library: &Library,
     context: &Context,
-    source: Option<LineId>,
+    source: Option<(LineId, usize)>,
     path: &mut Vec<Arc<str>>,
     result: &mut Flattened,
 ) {
-    for item in &outline.items {
+    for item in items {
         if item.audience == Audience::WithTextures {
             continue;
         }
-        let line = source.unwrap_or(item.line);
+        // The first line on the way here, and how many shapes there were before it.
+        let (line, start) = source.unwrap_or((item.line, result.shapes.len()));
         match document.line_at(item.position).and_then(|line| Drawn::of(line.meaning())) {
             Some(Drawn::Shape(shape)) => {
                 // Measuring lines only show in the file they are in.
@@ -97,7 +117,7 @@ fn walk(
                 }
                 result.shapes.push(Placed {
                     line,
-                    inside: source.is_some(),
+                    inside: source.map(|_| (result.shapes.len() - start) as u32),
                     shape: placed,
                     clockwise: item.clockwise.map(|clockwise| clockwise ^ context.inverted),
                     clipped: item.clipped && context.clipped,
@@ -107,7 +127,8 @@ fn walk(
                 Found::Here(file, definition) if !path.contains(&file.path) => {
                     let below = context.below(reference, item.inverted, item.clipped);
                     path.push(file.path);
-                    walk(definition.document(), definition.outline(), library, &below, Some(line), path, result);
+                    let items = &mut definition.outline().items.iter();
+                    walk(definition.document(), items, library, &below, Some((line, start)), path, result);
                     path.pop();
                 }
                 Found::NotLoaded(file) => {

@@ -1,6 +1,8 @@
+use std::borrow::Cow;
 use std::fmt;
 
-use ldraw::{Document, Edit, FileKey, Flattened, Library, LineId, Palette, Place, flatten};
+use ldraw::{Document, Edit, FileKey, Flattened, Library, Palette, Place, Placed, flatten};
+use serde::{Deserialize, Serialize};
 
 use crate::settings::{Field, Settings, Setup, WrongSetting};
 use crate::{Scope, Selection};
@@ -30,23 +32,33 @@ impl Input<'_> {
         flatten(self.document, self.file, self.library)
     }
 
-    /// Whether a scope includes something that comes with a line, or is `inside` the file the line refers to.
-    pub fn is_in(&self, scope: Scope, line: LineId, inside: bool) -> bool {
-        match scope {
-            Scope::Everything => true,
-            Scope::OwnLines => !inside,
-            Scope::Selection => !inside && self.selection.lines.contains(&line),
+    /// Whether a scope includes a shape.
+    pub fn is_in(&self, scope: Scope, placed: &Placed) -> bool {
+        match (scope, placed.inside) {
+            (Scope::Everything, _) | (Scope::OwnLines, None) => true,
+            (Scope::OwnLines, Some(_)) => false,
+            (Scope::Selection, inside) => {
+                self.selection.lines.contains(&placed.line)
+                    || inside.is_some_and(|at| self.selection.inside.contains(&(placed.line, at)))
+            }
         }
     }
 }
 
 /// How many of something a tool made or found.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Count {
     /// How many.
     pub number: usize,
     /// The words for one and for several of them, for example `["edge", "edges"]`.
-    pub words: [&'static str; 2],
+    pub words: [Cow<'static, str>; 2],
+}
+
+impl Count {
+    /// So many of something, with the words for one and for several.
+    pub const fn new(number: usize, one: &'static str, several: &'static str) -> Self {
+        Self { number, words: [Cow::Borrowed(one), Cow::Borrowed(several)] }
+    }
 }
 
 impl fmt::Display for Count {
@@ -56,7 +68,7 @@ impl fmt::Display for Count {
 }
 
 /// What is selected afterwards.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum Select {
     /// The same as before, as far as it still exists.
     #[default]
@@ -68,7 +80,7 @@ pub enum Select {
 }
 
 /// What a tool answers.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Output {
     /// The changes. They fit the part the tool was given.
     pub edit: Edit,
@@ -79,10 +91,10 @@ pub struct Output {
 }
 
 /// Why a tool can't do anything.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Refusal {
     /// Something has to be selected first; this says what.
-    NeedsSelection(&'static str),
+    NeedsSelection(Cow<'static, str>),
     /// A setting is wrong.
     Setting(WrongSetting),
 }
@@ -129,10 +141,29 @@ pub struct Tool {
     /// What can be set.
     pub fields: &'static [Field],
     usual: fn() -> Setup,
+    check: fn(&Setup) -> Result<(), WrongSetting>,
     run: fn(&Input<'_>, &Setup) -> Result<Output, Refusal>,
 }
 
+impl Serialize for Tool {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        self.id.serialize(to)
+    }
+}
+
+impl<'de> Deserialize<'de> for &'static Tool {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let id = Cow::<'_, str>::deserialize(from)?;
+        Tool::named(&id).ok_or_else(|| serde::de::Error::custom(format!("there is no tool {id}")))
+    }
+}
+
 impl Tool {
+    /// The tool with this id.
+    pub fn named(id: &str) -> Option<&'static Self> {
+        crate::TOOLS.iter().find(|tool| tool.id == id)
+    }
+
     pub(crate) const fn of<O: Operation>() -> Self {
         Self {
             id: O::ID,
@@ -140,6 +171,7 @@ impl Tool {
             formerly: O::FORMERLY,
             fields: O::FIELDS,
             usual: || O::default().write(),
+            check: |setup| O::read(setup).map(drop),
             run: |input, setup| O::read(setup)?.run(input),
         }
     }
@@ -147,6 +179,11 @@ impl Tool {
     /// The usual value of every setting.
     pub fn usual_setup(&self) -> Setup {
         (self.usual)()
+    }
+
+    /// Whether the settings can be used.
+    pub fn check(&self, setup: &Setup) -> Result<(), WrongSetting> {
+        (self.check)(setup)
     }
 
     /// Does the work.

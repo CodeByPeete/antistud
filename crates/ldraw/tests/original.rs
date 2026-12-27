@@ -20,7 +20,8 @@ fn text(document: &Document, library: &Library) -> String {
         let turned = matches!((placed.clockwise, stated[&placed.line]), (Some(is), Some(should)) if is != should);
         let shape = if turned { placed.shape.flipped() } else { placed.shape };
         // What comes from other files is calculated, so traces of rounding are removed from it.
-        let shape = if placed.inside { shape.map(|point| point.map(|value| value.tidy(Tidy::Usual))) } else { shape };
+        let shape =
+            if placed.inside.is_some() { shape.map(|point| point.map(|value| value.tidy(Tidy::Usual))) } else { shape };
         writeln!(text, "{shape}").unwrap();
     }
     text

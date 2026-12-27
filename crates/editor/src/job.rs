@@ -1,0 +1,48 @@
+use std::sync::Arc;
+
+use ldraw::{Document, FileKey, Library, Palette, Place};
+use serde::{Deserialize, Serialize};
+use tools::{Input, Output, Refusal, Selection, Setup, Tool};
+
+use crate::PartId;
+
+/// Work for a tool, with everything it needs. It can be done right here or sent to another program: both it and its
+/// result can be written and read with `serde`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Job {
+    pub(crate) part: PartId,
+    pub(crate) version: u64,
+    pub(crate) tool: &'static Tool,
+    pub(crate) setup: Setup,
+    pub(crate) document: Document,
+    pub(crate) selection: Selection,
+    pub(crate) file: Option<FileKey>,
+    /// The files that the part uses.
+    pub(crate) library: Arc<Library>,
+    pub(crate) palette: Arc<Palette>,
+    pub(crate) place: Place,
+}
+
+/// What came out of a [`Job`].
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct JobResult {
+    pub(crate) part: PartId,
+    pub(crate) version: u64,
+    pub(crate) output: Result<Output, Refusal>,
+}
+
+impl Job {
+    /// Does the work here and now.
+    pub fn run(&self, progress: &dyn Fn(f32)) -> JobResult {
+        let input = Input {
+            document: &self.document,
+            file: self.file.as_ref(),
+            library: &self.library,
+            palette: &self.palette,
+            selection: &self.selection,
+            place: self.place,
+            progress,
+        };
+        JobResult { part: self.part, version: self.version, output: self.tool.run(&input, &self.setup) }
+    }
+}

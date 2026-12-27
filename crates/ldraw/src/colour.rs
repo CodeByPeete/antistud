@@ -1,11 +1,13 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
 /// Red, green and blue.
 pub type Rgb = [u8; 3];
 
 /// The colour a line asks for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Colour {
     /// A number of the colour table, or one of the two below that depend on where a file is used.
     Code(u32),
@@ -43,7 +45,7 @@ impl fmt::Display for Colour {
 }
 
 /// How the surface of a colour looks in the light.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum Finish {
     /// Shiny plastic.
     #[default]
@@ -65,7 +67,7 @@ pub enum Finish {
 }
 
 /// Flakes or dots of another colour.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Grain {
     /// Their colour.
     pub colour: Rgb,
@@ -78,7 +80,7 @@ pub struct Grain {
 }
 
 /// One entry of the colour table.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Paint {
     /// The name, with spaces.
     pub name: String,
@@ -93,7 +95,7 @@ pub struct Paint {
 }
 
 /// The colour table: what the numbers mean.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Palette {
     paints: BTreeMap<u32, Paint>,
 }
@@ -139,6 +141,14 @@ impl Palette {
                 let [red, green, blue] = mean(a?, b?);
                 Some([red, green, blue, 255])
             }
+        }
+    }
+
+    /// The colour of edges around a surface of this colour. Black where the table doesn't say.
+    pub fn edge(&self, colour: Colour) -> Rgb {
+        match colour {
+            Colour::Code(code) => self.paints.get(&code).map(|paint| paint.edge).unwrap_or_default(),
+            Colour::Direct(_) => Rgb::default(),
         }
     }
 

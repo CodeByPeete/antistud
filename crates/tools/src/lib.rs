@@ -4,13 +4,15 @@
 //! window, no clock and no chance, so the same input always gives the same result. [`TOOLS`] lists all of them.
 
 mod edges;
+mod grip;
 mod selection;
 mod settings;
 mod tool;
 mod welding;
 
 pub use edges::{AddEdges, AngleRange, Open};
-pub use selection::{Scope, Selection};
+pub use grip::Grip;
+pub use selection::{Scope, Selection, keyed};
 pub use settings::{Choice, Field, Kind, Settings, Setup, Unit, WrongSetting};
 pub use tool::{Count, Input, Operation, Output, Refusal, Select, Tool};
 

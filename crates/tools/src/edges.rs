@@ -143,10 +143,8 @@ impl Operation for AddEdges {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let shapes = input.flattened().shapes;
         let is_face = |shape: &&Placed| shape.shape.kind().is_face();
-        if self.scope == Scope::Selection
-            && !shapes.iter().filter(is_face).any(|face| input.is_in(self.scope, face.line, face.inside))
-        {
-            return Err(Refusal::NeedsSelection("surfaces"));
+        if self.scope == Scope::Selection && !shapes.iter().filter(is_face).any(|face| input.is_in(self.scope, face)) {
+            return Err(Refusal::NeedsSelection("surfaces".into()));
         }
         let welding = Welding::new(&shapes, self.precision.to_f64());
         let mut present: HashSet<Pair> = HashSet::new();
@@ -162,7 +160,7 @@ impl Operation for AddEdges {
             if !shape.shape.kind().is_face() {
                 continue;
             }
-            let counts = self.scope == Scope::Everything || !shape.inside;
+            let counts = self.scope != Scope::OwnLines || shape.inside.is_none();
             for at in 0..corners.len() {
                 let edge = pair(corners[at], corners[(at + 1) % corners.len()]);
                 beside.entry(edge).or_default().push(Beside { face: shape, at });
@@ -174,7 +172,7 @@ impl Operation for AddEdges {
         }
 
         let mut lines = Lines { texts: Vec::new(), edges: 0, conditional: 0, open: 0 };
-        let chosen = shapes.iter().filter(is_face).filter(|face| input.is_in(self.scope, face.line, face.inside));
+        let chosen = shapes.iter().filter(is_face).filter(|face| input.is_in(self.scope, face));
         for face in chosen {
             let corners = welding.corners(face);
             if let ([a, b, c, d], true) = (&corners[..], self.bent) {
@@ -215,9 +213,9 @@ impl Operation for AddEdges {
         }
 
         let counts = vec![
-            Count { number: lines.edges, words: ["edge", "edges"] },
-            Count { number: lines.conditional, words: ["conditional line", "conditional lines"] },
-            Count { number: lines.open, words: ["open edge", "open edges"] },
+            Count::new(lines.edges, "edge", "edges"),
+            Count::new(lines.conditional, "conditional line", "conditional lines"),
+            Count::new(lines.open, "open edge", "open edges"),
         ];
         let changes = if lines.texts.is_empty() { vec![] } else { vec![Change::Insert(input.place, lines.texts)] };
         Ok(Output { edit: Edit { changes }, select: Select::Same, counts })

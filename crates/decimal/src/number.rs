@@ -5,6 +5,7 @@ use std::ops::{Add, Mul, Neg, Sub};
 use std::str::FromStr;
 
 use ethnum::{I256, U256};
+use serde::{Deserialize, Serialize};
 
 /// Significant digits kept by arithmetic.
 const DIGITS: u32 = 32;
@@ -16,7 +17,8 @@ const LARGEST_SCALE: i32 = 1_000;
 /// `mantissa / 10^scale`, with at most 38 significant digits.
 ///
 /// Trailing zeros are kept, as `1.50` is a different spelling of `1.5`; comparing ignores them.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct Decimal {
     mantissa: i128,
     scale: i32,
@@ -416,6 +418,20 @@ impl FromStr for Decimal {
         let mantissa = U256::from(mantissa + u128::from(round_up == Some(true)));
         let result = Self::rounded(mantissa, scale, DIGITS);
         Ok(if negative { -result } else { result })
+    }
+}
+
+impl TryFrom<String> for Decimal {
+    type Error = ParseError;
+
+    fn try_from(text: String) -> Result<Self, ParseError> {
+        text.parse()
+    }
+}
+
+impl From<Decimal> for String {
+    fn from(value: Decimal) -> Self {
+        value.to_string()
     }
 }
 

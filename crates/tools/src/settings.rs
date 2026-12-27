@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use decimal::Decimal;
+use serde::{Deserialize, Serialize};
 
 /// The settings of a tool as text, by the id of their [`Field`]. Forms, stored settings and the command line use them;
 /// what is missing has its usual value.
@@ -73,7 +74,7 @@ pub trait Settings: Default {
 }
 
 /// A setting that doesn't exist or can't have this value.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WrongSetting {
     /// The name that was used.
     pub id: String,

@@ -11,7 +11,14 @@ workspace = true
 
 [dependencies]
 decimal.workspace = true
-mesh.workspace = true
 ldraw.workspace = true
+mesh.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 tools.workspace = true
+tracing.workspace = true
 viewport.workspace = true
+
+[dev-dependencies]
+oracle.workspace = true
+pollster.workspace = true

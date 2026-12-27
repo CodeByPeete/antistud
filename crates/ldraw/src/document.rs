@@ -1,16 +1,30 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt;
+use std::ops::Range;
 use std::sync::{Arc, OnceLock};
 
 use imbl::Vector as Shared;
+use serde::{Deserialize, Serialize};
 
 use crate::meaning::Meaning;
 use crate::parse::{Constants, names_constants, parse};
 
 /// Names one line for as long as it exists, wherever it moves and however its text changes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct LineId(u64);
+
+impl LineId {
+    /// The name as a number, for places that can only keep numbers.
+    pub const fn number(self) -> u64 {
+        self.0
+    }
+
+    /// The name with this number.
+    pub const fn from_number(number: u64) -> Self {
+        Self(number)
+    }
+}
 
 /// One line of a part file.
 #[derive(Clone, Debug, PartialEq)]
@@ -41,7 +55,7 @@ impl Line {
 }
 
 /// How a line is separated from the next one.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 enum Ending {
     /// The usual one in part files.
     #[default]
@@ -61,7 +75,7 @@ impl Ending {
 }
 
 /// How characters are stored in the file.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 enum Encoding {
     #[default]
     Utf8,
@@ -72,7 +86,7 @@ enum Encoding {
 }
 
 /// Where new lines go.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Place {
     /// Before the first line.
     Start,
@@ -83,7 +97,7 @@ pub enum Place {
 }
 
 /// One part of an [`Edit`].
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Change {
     /// The line says something else now.
     Replace(LineId, String),
@@ -95,7 +109,7 @@ pub enum Change {
 
 /// The only thing that turns one [`Document`] into the next. Its changes all refer to the Document it is applied to,
 /// so their order only matters for lines inserted at the same place.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Edit {
     /// What changes.
     pub changes: Vec<Change>,
@@ -149,12 +163,39 @@ pub struct Difference {
 /// The text of a part and what it means. It never changes: an [`Edit`] makes a new one that shares all other lines.
 ///
 /// There is always at least one line. As in every text editor, a line break at the end is followed by an empty line.
-#[derive(Clone, Debug)]
+///
+/// Sent to another program, it comes back with the same names of lines.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(from = "Sent", into = "Sent")]
 pub struct Document {
     lines: Shared<Arc<Line>>,
     positions: Arc<OnceLock<HashMap<LineId, usize>>>,
     next: u64,
     encoding: Encoding,
+}
+
+/// A [`Document`] on its way to another program.
+#[derive(Serialize, Deserialize)]
+struct Sent {
+    lines: Vec<(LineId, Box<str>, Ending)>,
+    next: u64,
+    encoding: Encoding,
+}
+
+impl From<Document> for Sent {
+    fn from(document: Document) -> Self {
+        let lines = document.lines.iter().map(|line| (line.id, line.text.clone(), line.ending)).collect();
+        Self { lines, next: document.next, encoding: document.encoding }
+    }
+}
+
+impl From<Sent> for Document {
+    fn from(sent: Sent) -> Self {
+        let mut constants = Constants::default();
+        let line = |(id, text, ending): (_, Box<str>, _)| Arc::new(Line::new(id, &text, ending, &mut constants));
+        let lines = sent.lines.into_iter().map(line).collect();
+        Self { lines, positions: Arc::default(), next: sent.next, encoding: sent.encoding }
+    }
 }
 
 impl Default for Document {
@@ -234,9 +275,9 @@ impl Document {
         text
     }
 
-    /// All lines from the top.
-    pub fn lines(&self) -> impl DoubleEndedIterator<Item = &Line> + ExactSizeIterator {
-        self.lines.iter().map(|line| &**line)
+    /// All lines from the top. A line that didn't change is the same `Arc` in every Document.
+    pub fn lines(&self) -> impl DoubleEndedIterator<Item = &Arc<Line>> + ExactSizeIterator {
+        self.lines.iter()
     }
 
     /// How many lines there are, at least one.
@@ -250,8 +291,8 @@ impl Document {
     }
 
     /// The line at a position, counted from 0.
-    pub fn line_at(&self, position: usize) -> Option<&Line> {
-        self.lines.get(position).map(|line| &**line)
+    pub fn line_at(&self, position: usize) -> Option<&Arc<Line>> {
+        self.lines.get(position)
     }
 
     /// Where a line stands, counted from 0.
@@ -262,7 +303,7 @@ impl Document {
     }
 
     /// The line with this name.
-    pub fn line(&self, id: LineId) -> Option<&Line> {
+    pub fn line(&self, id: LineId) -> Option<&Arc<Line>> {
         self.line_at(self.position(id)?)
     }
 
@@ -342,6 +383,30 @@ impl Document {
             next.resolve_constants();
         }
         Ok(Applied { document: next, inserted })
+    }
+
+    /// Whether both are the same Document, not only the same text.
+    pub fn is_same(&self, other: &Self) -> bool {
+        self.lines.ptr_eq(&other.lines)
+    }
+
+    /// The Edit that puts other lines in the place of those at some positions. Lines keep their names as long as
+    /// there is a new one for them.
+    pub fn splice(&self, positions: Range<usize>, texts: &[&str]) -> Edit {
+        let old: Vec<&Arc<Line>> = self.lines.iter().skip(positions.start).take(positions.len()).collect();
+        let mut changes: Vec<Change> = old
+            .iter()
+            .zip(texts)
+            .filter(|(line, text)| line.text() != **text)
+            .map(|(line, text)| Change::Replace(line.id, (*text).to_owned()))
+            .collect();
+        changes.extend(old.iter().skip(texts.len()).map(|line| Change::Remove(line.id)));
+        if texts.len() > old.len() {
+            let before = (positions.start + old.len()).checked_sub(1).and_then(|at| self.line_at(at));
+            let place = before.map_or(Place::Start, |line| Place::After(line.id));
+            changes.push(Change::Insert(place, texts[old.len()..].iter().map(|text| (*text).to_owned()).collect()));
+        }
+        Edit { changes }
     }
 
     /// The position behind the last line with text.

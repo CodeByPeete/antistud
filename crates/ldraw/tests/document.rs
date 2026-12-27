@@ -81,7 +81,7 @@ fn solids_and_textures_read_and_write() {
 #[test]
 fn edits_keep_the_names_of_other_lines() {
     let before = Document::parse("0 a\n0 b\n0 c\n");
-    let ids: Vec<_> = before.lines().map(ldraw::Line::id).collect();
+    let ids: Vec<_> = before.lines().map(|line| line.id()).collect();
     let edit = Edit::from_iter([
         Change::Replace(ids[0], "0 A".into()),
         Change::Remove(ids[1]),

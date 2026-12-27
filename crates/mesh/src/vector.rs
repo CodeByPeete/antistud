@@ -1,6 +1,7 @@
 use std::ops::{Add, Index, IndexMut, Mul, Neg, Sub};
 
 use decimal::Decimal;
+use serde::{Deserialize, Serialize};
 
 /// A kind of number that points are made of.
 pub trait Scalar:
@@ -65,7 +66,7 @@ impl Scalar for Decimal {
 }
 
 /// A point or a direction in space.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Vector<S = f64>(pub [S; 3]);
 
 impl<S: Scalar> Vector<S> {

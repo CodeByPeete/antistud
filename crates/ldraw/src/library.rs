@@ -1,11 +1,13 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
+use serde::{Deserialize, Serialize};
+
 use crate::Document;
-use crate::outline::Outline;
+use crate::outline::{Drawn, Outline};
 
 /// Where files come from. When several places have a file of the same name, the first of these wins.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Layer {
     /// The folder of the part itself, if that is outside of all the others.
     Beside,
@@ -43,7 +45,7 @@ impl From<Document> for Definition {
 }
 
 /// A file name in one [`Layer`], in lower case and with `/` between folders.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct FileKey {
     /// Where it is.
     pub layer: Layer,
@@ -74,9 +76,27 @@ pub enum Found {
 }
 
 /// All files that a part can refer to. It knows which files exist; their contents arrive when somebody needs them.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(from = "Sent", into = "Sent")]
 pub struct Library {
     files: BTreeMap<FileKey, Option<Arc<Definition>>>,
+}
+
+/// A [`Library`] on its way to another program.
+type Sent = Vec<(FileKey, Option<Document>)>;
+
+impl From<Library> for Sent {
+    fn from(library: Library) -> Self {
+        let content = |file: Option<Arc<Definition>>| file.map(|definition| definition.document.clone());
+        library.files.into_iter().map(|(file, definition)| (file, content(definition))).collect()
+    }
+}
+
+impl From<Sent> for Library {
+    fn from(sent: Sent) -> Self {
+        let definition = |document: Option<Document>| document.map(|document| Arc::new(document.into()));
+        Self { files: sent.into_iter().map(|(file, document)| (file, definition(document))).collect() }
+    }
 }
 
 impl Library {
@@ -101,6 +121,26 @@ impl Library {
     /// Forgets all files of a layer.
     pub fn clear(&mut self, layer: Layer) {
         self.files.retain(|file, _| file.layer != layer);
+    }
+
+    /// The same with only those files that a part and its files refer to.
+    pub fn used_by(&self, document: &Document) -> Self {
+        let mut used = Self::default();
+        let mut open = vec![document.clone()];
+        while let Some(document) = open.pop() {
+            for line in document.lines() {
+                let Some(Drawn::Reference(reference)) = Drawn::of(line.meaning()) else { continue };
+                match self.find(&reference.name) {
+                    Found::Here(file, definition) if !used.files.contains_key(&file) => {
+                        open.push(definition.document.clone());
+                        used.files.insert(file, Some(definition));
+                    }
+                    Found::NotLoaded(file) => used.list(file),
+                    _ => {}
+                }
+            }
+        }
+        used
     }
 
     /// All files that exist, by layer and path.

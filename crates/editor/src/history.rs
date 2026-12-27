@@ -1,0 +1,86 @@
+use std::collections::VecDeque;
+
+use ldraw::Document;
+use tools::Selection;
+
+/// A part at one moment: what it says and what was selected.
+#[derive(Clone, Debug, Default)]
+pub struct Moment {
+    /// The text and its meaning.
+    pub document: Document,
+    /// What is selected.
+    pub selection: Selection,
+}
+
+/// Whether a change is a step of its own for undo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// It is.
+    New,
+    /// It goes on with the one before, as while dragging or typing.
+    Same,
+}
+
+/// How many steps can be undone. Moments share all lines that are equal, so each one is small.
+const DEEPEST: usize = 5_000;
+
+/// All moments of a part since it was opened.
+#[derive(Clone, Debug, Default)]
+pub struct History {
+    past: VecDeque<Moment>,
+    now: Moment,
+    future: Vec<Moment>,
+}
+
+impl History {
+    /// Starts with a document.
+    pub fn new(document: Document) -> Self {
+        Self { now: Moment { document, ..Moment::default() }, ..Self::default() }
+    }
+
+    /// The present.
+    pub const fn now(&self) -> &Moment {
+        &self.now
+    }
+
+    /// Selects something else, which is no step of its own.
+    pub fn select(&mut self, selection: Selection) {
+        self.now.selection = selection;
+    }
+
+    /// Goes on to another moment.
+    pub fn change(&mut self, next: Moment, step: Step) {
+        let before = std::mem::replace(&mut self.now, next);
+        self.future.clear();
+        if step == Step::New {
+            self.past.push_back(before);
+            if self.past.len() > DEEPEST {
+                self.past.pop_front();
+            }
+        }
+    }
+
+    /// Goes back one step. Says whether there was one.
+    pub fn undo(&mut self) -> bool {
+        let Some(before) = self.past.pop_back() else { return false };
+        self.future.push(std::mem::replace(&mut self.now, before));
+        true
+    }
+
+    /// Goes forward again. Says whether there was a step.
+    pub fn redo(&mut self) -> bool {
+        let Some(after) = self.future.pop() else { return false };
+        self.past.push_back(std::mem::replace(&mut self.now, after));
+        true
+    }
+
+    /// Whether [`History::undo`] would do something.
+    pub fn can_undo(&self) -> bool {
+        !self.past.is_empty()
+    }
+
+    /// Whether [`History::redo`] would do something.
+    pub fn can_redo(&self) -> bool {
+        !self.future.is_empty()
+    }
+}

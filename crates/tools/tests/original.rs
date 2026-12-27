@@ -3,7 +3,7 @@
 
 use ldraw::{Document, Library, Place};
 use oracle::Job;
-use tools::{Input, Selection, Setup, TOOLS};
+use tools::{Input, Selection, Setup, Tool};
 
 /// Runs our tool on the part of a job.
 fn ours(tool: &str, job: &Job, library: &mut Library, setup: &Setup) -> Document {
@@ -21,8 +21,7 @@ fn ours(tool: &str, job: &Job, library: &mut Library, setup: &Setup) -> Document
         place: Place::End,
         progress: &|_| {},
     };
-    let tool = TOOLS.iter().find(|known| known.id == tool).unwrap();
-    let output = tool.run(&input, setup).unwrap();
+    let output = Tool::named(tool).unwrap().run(&input, setup).unwrap();
     document.apply(&output.edit).unwrap().document
 }
 

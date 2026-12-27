@@ -11,3 +11,4 @@ workspace = true
 
 [dependencies]
 decimal.workspace = true
+serde.workspace = true
