@@ -54,6 +54,8 @@ pub struct App {
     pub session: Signal<String>,
     /// Whether another window has the files and the past of the parts.
     pub is_second: bool,
+    /// Whether there is no graphics chip to draw with.
+    pub is_blind: Signal<bool>,
     /// The way to the other window.
     pub link: Signal<window::Shared>,
 }
@@ -155,6 +157,7 @@ impl App {
                 keeper: Signal::new(Rc::default()),
                 is_second: first.is_some(),
                 session: Signal::new(first.unwrap_or_else(safety::new_session)),
+                is_blind: Signal::new(false),
                 link: Signal::new(Rc::default()),
             }
         })

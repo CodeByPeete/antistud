@@ -17,6 +17,17 @@ if [ "$profile" = quick ]; then
 else
   node_modules/.bin/wasm-opt -O3 "$glue/web_bg.wasm" -o "$out/web_bg.wasm"
 fi
+rm -f "$out"/shared-*.js
 NODE_PATH="$PWD/node_modules:$glue" node_modules/.bin/esbuild js/page.js js/worker.js --bundle --minify --format=esm \
-  --target=es2022 --outdir="$out" --asset-names=fonts/[name] --loader:.woff2=file --log-level=warning --log-override:duplicate-object-key=silent
-cp index.html assets/icons.svg "$root/icon.svg" "$out/"
+  --target=es2022 --outdir="$out" --splitting --chunk-names=shared-[hash] --asset-names=fonts/[name] --loader:.woff2=file --log-level=warning --log-override:duplicate-object-key=silent
+cp -r index.html assets/. "$root/icon.svg" "$out/"
+# The name of the program is written only in index.html.
+name=$(sed -n 's:.*<title>\(.*\)</title>.*:\1:p' index.html)
+sed -i "s/NAME/$name/" "$out/app.webmanifest"
+# Everything but the library and what links in from elsewhere is kept for the time without a net.
+rm -f "$out/sw.js"
+files=$(cd "$out" && find * -type f -not -path "packs/*" | LC_ALL=C sort)
+version=$(cd "$out" && sha256sum $files | sha256sum | cut -c1-16)
+list=$(printf '"%s",' $files)
+node_modules/.bin/esbuild js/sw.js --minify --outdir="$out" --log-level=warning \
+  --define:VERSION="\"$version\"" --define:FILES="[${list%,}]"

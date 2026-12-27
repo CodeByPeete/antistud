@@ -38,7 +38,7 @@ type Shared = Rc<RefCell<Canvas>>;
 const MOST_LOSSES: usize = 10;
 
 /// Gets the graphics chip ready, and again whenever it went away, for example because the machine slept.
-pub fn keep_graphics(app: App, element: HtmlCanvasElement, take: impl Fn(Option<(Renderer, Screen)>) + 'static) {
+pub fn keep_graphics(mut app: App, element: HtmlCanvasElement, take: impl Fn(Option<(Renderer, Screen)>) + 'static) {
     spawn_local(async move {
         for _ in 0..MOST_LOSSES {
             match Renderer::for_screen(SurfaceTarget::Canvas(element.clone())).await {
@@ -49,7 +49,10 @@ pub fn keep_graphics(app: App, element: HtmlCanvasElement, take: impl Fn(Option<
                     }
                     take(None);
                 }
-                Err(error) => return app.fail(error),
+                Err(error) => {
+                    app.is_blind.set(true);
+                    return app.fail(format!("This browser offers no graphics chip to draw with: {error}"));
+                }
             }
         }
         app.fail("The graphics chip keeps failing. Reload the page to try again.");
@@ -218,6 +221,11 @@ pub fn Views(children: Element) -> Element {
                 oncontextmenu: move |event| event.prevent_default(),
             }
             Dock {}
+            if *app.is_blind.read() && app.editor.read().part().is_some() {
+                p { class: "welcome",
+                    "Parts can't be shown, because this browser offers no graphics chip to draw with. Their text and files can be used as always."
+                }
+            }
             {children}
         }
     }

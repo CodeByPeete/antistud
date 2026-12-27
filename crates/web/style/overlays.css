@@ -174,14 +174,14 @@
   backdrop-filter: blur(16px);
   box-shadow: var(--shadow);
   border-radius: 10px;
-  padding: 0 5px 0 12px;
-  height: 36px;
+  padding: 8px 12px;
+  width: max-content;
+  max-width: min(480px, 90%);
   display: flex;
   align-items: center;
   gap: 8px;
   transition: 0.2s var(--out);
   z-index: 5;
-  white-space: nowrap;
 }
 
 .toast.on {
@@ -191,6 +191,7 @@
 }
 
 .toast button {
+  margin: -3px -7px -3px 0;
   padding: 0 9px;
   height: 26px;
   border-radius: 7px;
@@ -200,4 +201,23 @@
 .toast button:hover {
   background: var(--ink);
   color: var(--panel);
+}
+
+/* Until the program runs, or why it can't. */
+#start {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  max-width: 420px;
+  margin: auto;
+  font: 14px/20px "Inter Variable", system-ui, sans-serif;
+  text-align: center;
+  color: var(--soft);
+}
+
+#start img {
+  width: 48px;
 }

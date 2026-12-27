@@ -21,6 +21,9 @@
       localStorage.clear();
       const root = await navigator.storage.getDirectory();
       for await (const each of root.keys()) await root.removeEntry(each, { recursive: true });
+      // Whatever was built last is what is looked at.
+      for (const registration of await navigator.serviceWorker.getRegistrations()) await registration.unregister();
+      for (const name of await caches.keys()) if (name.startsWith('page ')) await caches.delete(name);
       // The library stays, so that a walk doesn't take longer than needed.
       await new Promise((done) => { const gone = indexedDB.deleteDatabase('part-editor'); gone.onsuccess = gone.onerror = gone.onblocked = done; });
     });

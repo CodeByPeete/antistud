@@ -1,0 +1,1 @@
+async (page,url) => { return await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return [location.href, document.body.innerText.slice(0,100), r && [r.waiting?.state, r.active?.state, r.installing?.state], navigator.serviceWorker.controller?.state, await caches.keys()]; }); }

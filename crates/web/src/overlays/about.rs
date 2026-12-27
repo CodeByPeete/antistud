@@ -2,7 +2,6 @@ use dioxus::prelude::*;
 use editor::{Screen, Shelf, commands};
 
 use super::Dialog;
-use crate::NAME;
 use crate::app::{Overlay, use_app};
 use crate::controls::Row;
 use crate::settings::read_text;
@@ -13,7 +12,7 @@ pub fn About() -> Element {
     let mut app = use_app();
     let packs = read_text("packs").and_then(|list| serde_json::from_str::<Vec<Shelf>>(&list).ok()).unwrap_or_default();
     rsx! {
-        Dialog { title: NAME, onclose: move |()| app.overlay.set(None),
+        Dialog { title: web_sys::window().and_then(|window| window.document()).map(|page| page.title()).unwrap_or_default(), onclose: move |()| app.overlay.set(None),
             div { class: "words",
                 p { "Version {env!(\"CARGO_PKG_VERSION\")}. Makes and corrects parts for the LDraw library." }
                 p {
