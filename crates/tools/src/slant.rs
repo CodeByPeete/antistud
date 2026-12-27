@@ -1,8 +1,7 @@
-use decimal::Decimal;
+use decimal::{Decimal, Tidy};
 use ldraw::{Colour, Edit, Point, Reference};
 use mesh::{Matrix, Placement, Vector};
 
-use crate::Grip;
 use crate::settings::{Kind, Start, settings};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
 
@@ -87,7 +86,7 @@ impl Operation for Slant {
                 selection.lines.remove(&line);
             }
         }
-        let grip = Grip::new(input.document, &selection, self.neighbours);
+        let grip = Input { selection: &selection, ..*input }.grip(self.neighbours, Tidy::Usual);
         let edit = if grip.is_empty() {
             Edit::default()
         } else {

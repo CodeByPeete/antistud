@@ -24,7 +24,6 @@
     0 14px 36px light-dark(#0000001f, #000000a6);
   --l: 224px;
   --r: 248px;
-  --t: 216px;
   --out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 

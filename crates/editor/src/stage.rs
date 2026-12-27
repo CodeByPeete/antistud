@@ -1,78 +1,16 @@
 use std::collections::BTreeSet;
 
-use ldraw::{Colour, FileKey, LineId, Point, flatten_lines};
+use ldraw::{FileKey, LineId, Point, flatten_lines};
 use mesh::Vector;
 use viewport::{Camera, FaceMode, Frame, Layer, Look, Scene, StrokeRule, StrokeStyle, Tag, View};
 
-use crate::{Editor, Painter, Subject};
+use crate::{Aim, Display, Editor, FaceStyle, LineStyle, Painter, Subject, Theme, Viewing};
 
 /// The pictures of the part that is worked on, and what is where in them.
 #[derive(Default)]
 pub struct Stage {
     painter: Painter,
     scene: Scene,
-    /// What is shown.
-    pub display: Display,
-}
-
-/// How surfaces are shown.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum FaceStyle {
-    /// In their own colours.
-    #[default]
-    Own,
-    /// Front and back in two colours.
-    Sides,
-    /// Backs in red.
-    MarkedBack,
-    /// Only fronts.
-    FrontOnly,
-    /// Not at all, with their borders instead.
-    Wireframe,
-}
-
-/// What is shown of a part, and how.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Display {
-    /// How surfaces are shown.
-    pub faces: FaceStyle,
-    /// Whether edges are shown.
-    pub edges: bool,
-    /// Whether all points are shown.
-    pub points: bool,
-    /// What the main colour looks like.
-    pub main: Colour,
-}
-
-impl Default for Display {
-    fn default() -> Self {
-        Self { faces: FaceStyle::Own, edges: true, points: false, main: Colour::Code(7) }
-    }
-}
-
-/// The colours that belong to the screen and not to the part.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Theme {
-    /// Lines and points that must be seen on the background.
-    pub ink: [f32; 3],
-    /// What is held or about to happen.
-    pub held: [f32; 3],
-    /// Lines on held surfaces.
-    pub on_held: [f32; 3],
-}
-
-/// What the pointer is looking for.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Aim {
-    /// Points.
-    #[default]
-    Points,
-    /// Edges and conditional lines.
-    Edges,
-    /// Surfaces.
-    Faces,
-    /// Used files.
-    Subparts,
 }
 
 /// What is under the pointer.
@@ -90,8 +28,9 @@ pub enum Target {
 const REACH: f64 = 8.0;
 
 impl Stage {
-    /// Brings the pictures up to date. Answers with the files that have to be loaded to show the rest.
-    pub fn refresh(&mut self, editor: &Editor) -> BTreeSet<FileKey> {
+    /// Brings the pictures up to date for everything that some view shows. Answers with the files that have to be
+    /// loaded to show the rest.
+    pub fn refresh(&mut self, editor: &Editor, viewing: &Viewing) -> BTreeSet<FileKey> {
         let Some(part) = editor.part() else {
             self.scene = Scene::default();
             return BTreeSet::new();
@@ -103,11 +42,11 @@ impl Stage {
             file: part.file(),
             library: editor.library(),
             palette: editor.palette(),
-            main: self.display.main,
+            main: viewing.main,
             selection: part.selection(),
             hidden: &part.hidden,
             preview: answer.map_or(&nothing, |answer| &answer.changed),
-            borders: self.display.faces == FaceStyle::Wireframe,
+            borders: viewing.eyes.iter().any(|eye| eye.display.faces == FaceStyle::Wireframe),
         });
         self.scene = painting.scene;
         painting.not_loaded
@@ -139,7 +78,7 @@ impl Stage {
     }
 
     /// How a view looks.
-    pub fn view(&self, frame: Frame, theme: &Theme) -> View {
+    pub fn view(&self, frame: Frame, display: &Display, viewing: &Viewing, theme: &Theme) -> View {
         let opaque = |[red, green, blue]: [f32; 3]| Some([red, green, blue, 1.0]);
         let style = |layer, width, colour| StrokeStyle {
             layer,
@@ -150,36 +89,39 @@ impl Stage {
             fade: None,
         };
         let mut strokes = Vec::new();
-        if self.display.faces == FaceStyle::Wireframe {
+        if display.faces == FaceStyle::Wireframe {
             strokes.extend([Layer::InnerBorder, Layer::Border].map(|layer| style(layer, 1.0, opaque(theme.ink))));
         }
-        if self.display.edges {
-            strokes.push(style(Layer::Edge, 1.5, None));
-            strokes.push(StrokeStyle { rule: StrokeRule::Controls, ..style(Layer::Conditional, 1.5, None) });
+        if display.lines != LineStyle::Hidden {
+            strokes.push(style(Layer::Edge, viewing.line_width, None));
+            strokes.push(StrokeStyle {
+                rule: StrokeRule::Controls,
+                ..style(Layer::Conditional, viewing.line_width, None)
+            });
         }
         strokes.push(style(Layer::Measure, 1.5, opaque(theme.ink)));
         strokes.push(style(Layer::HeldBorder, 1.5, opaque(theme.on_held)));
         for (layer, width) in [(Layer::Held, 3.0), (Layer::Preview, 3.0)] {
             strokes.push(StrokeStyle { lift: 0.003, ..style(layer, width, opaque(theme.held)) });
         }
-        if self.display.points {
+        if display.points {
             strokes.push(StrokeStyle { lift: 0.004, ..style(Layer::Point, 5.0, opaque(theme.ink)) });
         }
         strokes.push(StrokeStyle { lift: 1.0, ..style(Layer::HeldPoint, 9.0, opaque(theme.held)) });
-        let faces = match self.display.faces {
-            FaceStyle::Own => FaceMode::Own,
+        let faces = match display.faces {
             FaceStyle::Sides => FaceMode::Sides,
             FaceStyle::MarkedBack => FaceMode::MarkedBack,
             FaceStyle::FrontOnly => FaceMode::FrontOnly,
             FaceStyle::Wireframe => FaceMode::Hidden,
+            _ => FaceMode::Own,
         };
         let look = Look {
             faces,
-            lit: true,
+            lit: display.lit,
             strokes,
-            front: [0.2, 0.62, 0.36],
-            back: [0.8, 0.22, 0.18],
-            unknown: [0.25, 0.42, 0.8],
+            front: theme.front,
+            back: theme.back,
+            unknown: theme.unknown,
             held: theme.held,
         };
         View { frame, look }

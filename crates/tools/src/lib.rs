@@ -10,6 +10,8 @@ mod extrude;
 mod files;
 mod flip;
 mod grip;
+pub mod measure;
+pub mod pivot;
 mod round;
 mod selection;
 mod settings;
@@ -26,11 +28,11 @@ pub use extrude::{Extrude, Toward};
 pub use flip::Flip;
 pub use grip::Grip;
 pub use round::Round;
-pub use selection::{Scope, Selection, keyed};
+pub use selection::{Growth, Kinds, Scope, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, Settings, Setup, Start, Unit, WrongSetting};
 pub use slant::Slant;
 pub use tool::{Count, Input, Operation, Output, Refusal, Section, Select, Tool};
-pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes};
+pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes, turn};
 
 /// All tools, section by section.
 pub const TOOLS: &[Tool] = &[

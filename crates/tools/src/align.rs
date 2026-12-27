@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
-use decimal::Decimal;
+use decimal::{Decimal, Tidy};
 use ldraw::{Change, Edit, LineId, Meaning, Point, Reference};
 use mesh::{Placement, VertexKey};
 
-use crate::grip::{Grip, ends};
+use crate::grip::ends;
 use crate::settings::{Axes, Kind, Start, Unit, choice, settings};
 use crate::sound::sound;
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
@@ -337,7 +337,7 @@ impl Operation for SnapToGrid {
     const FORMERLY: &'static [&'static str] = &["Snap To Grid"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let grip = Grip::new(input.document, input.selection, self.neighbours);
+        let grip = input.grip(self.neighbours, Tidy::Usual);
         if grip.is_empty() {
             return Err(Refusal::NeedsSelection("what you want to snap".into()));
         }

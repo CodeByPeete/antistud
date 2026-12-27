@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
-use decimal::Decimal;
+use decimal::{Decimal, Tidy};
 use ldraw::{Change, Edit, Meaning, Point};
 use mesh::{Matrix, Placement, Scalar, Vector};
 
-use crate::Grip;
+use crate::Selection;
 use crate::files::{Flatness, inverting_line};
 use crate::settings::{Axes, Kind, Start, Unit, choice, settings};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
@@ -139,7 +139,10 @@ struct Placing {
 impl Placing {
     /// Does it, seen from the frame.
     fn run(self, input: &Input<'_>, by: Frame) -> Result<Output, Refusal> {
-        let grip = Grip::new(input.document, input.selection, self.neighbours && !self.copy);
+        // Cleaning up would undo the very smallest steps.
+        let is_tiny = |value: &Decimal| !value.is_zero() && value.abs() < Decimal::new(1, 3);
+        let tidy = if by.offset.0.iter().any(is_tiny) { Tidy::Fine } else { Tidy::Usual };
+        let grip = input.grip(self.neighbours && !self.copy, tidy);
         if grip.is_empty() {
             return Err(Refusal::NeedsSelection("what you want to change".into()));
         }
@@ -157,7 +160,7 @@ impl Placing {
         let mut flatness = Flatness::new(input.library);
         let mut put = |by: &Frame, files: Matrix<Decimal>| {
             let flat: BTreeMap<_, _> = grip.files().filter_map(|name| Some((name, flatness.axis(name)?))).collect();
-            grip.flattened(by, |reference| {
+            grip.flattened(by, files.determinant().is_negative(), |reference| {
                 let (old, mut columns) = (reference.placement.matrix.columns(), files * reference.placement.matrix);
                 // Files without thickness are never stretched in that direction.
                 let Some(axis) = flat.get(&*reference.name) else { return columns };
@@ -182,7 +185,7 @@ impl Placing {
         let counts = vec![Count::new(edit.changes.len(), "changed line", "changed lines")];
         Ok(Output {
             edit,
-            select: Select::These(Grip::moved_selection(input.selection, &by)),
+            select: Select::These(Selection { points: grip.moved_points(&by), ..input.selection.clone() }),
             counts,
             ..Output::default()
         })
@@ -199,6 +202,7 @@ fn copied(input: &Input<'_>, edit: Edit) -> Vec<String> {
     };
     let lines = edit.changes.into_iter().filter_map(|change| match change {
         Change::Replace(line, text) => Some((is_inverted(line).then(|| "0 BFC INVERTNEXT".to_owned()), text)),
+        Change::Reshape(_, shape) => Some((None, shape.to_string())),
         _ => None,
     });
     lines.flat_map(|(invert, text)| invert.into_iter().chain([text])).collect()
@@ -239,7 +243,7 @@ impl Operation for Rotate {
 }
 
 /// Sine and cosine of an angle in degrees; quarter turns are exact.
-fn turn(degrees: Decimal) -> (Decimal, Decimal) {
+pub fn turn(degrees: Decimal) -> (Decimal, Decimal) {
     let (one, zero) = (Decimal::ONE, Decimal::ZERO);
     let rest = degrees.checked_rem(Decimal::new(360, 0)).unwrap_or_default();
     let rest = if rest.is_negative() { rest + Decimal::new(360, 0) } else { rest };

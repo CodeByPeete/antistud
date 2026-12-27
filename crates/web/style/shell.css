@@ -127,6 +127,7 @@
 }
 
 .work {
+  position: relative;
   grid-area: mid;
   display: grid;
   grid-template-rows: minmax(0, 1fr) var(--t);
@@ -152,6 +153,14 @@
   position: absolute;
   z-index: 2;
   touch-action: none;
+  height: 16px;
+  cursor: row-resize;
+}
+
+.divider.upright {
+  width: 16px;
+  height: auto;
+  cursor: col-resize;
 }
 
 .divider svg {
@@ -161,7 +170,14 @@
 }
 
 .divider path {
+  fill: var(--panel);
+  stroke: var(--line);
   stroke-width: 1;
+}
+
+.divider.upright path {
+  fill: none;
+  stroke: none;
 }
 
 .divider rect {
@@ -177,12 +193,40 @@
 }
 
 .app.text-beside .work {
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 0.62fr);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--t);
 }
 
 .app.text-beside .text {
   border-top: 0;
   border-left: 1px solid var(--line);
+}
+
+.app.text-first .work {
+  grid-template-columns: var(--t) minmax(0, 1fr);
+}
+
+.app.text-first .text {
+  order: -1;
+  border-left: 0;
+  border-right: 1px solid var(--line);
+}
+
+.app.no-views .work {
+  grid-template-rows: 52px minmax(0, 1fr);
+}
+
+.app.no-views.no-text .work {
+  grid-template-rows: minmax(0, 1fr) 37px;
+}
+
+.views-closed {
+  display: grid;
+  place-items: center;
+}
+
+.views-closed .apply {
+  width: auto;
+  padding: 0 16px;
 }
 
 .app.text-beside .text .push ~ button:not(.icon-button) {

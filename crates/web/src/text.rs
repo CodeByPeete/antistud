@@ -117,8 +117,8 @@ pub fn TextPlace() -> Element {
             let editor = app.editor.peek();
             let colour = Colour::parse(&word)?;
             let [red, green, blue] = match colour {
-                Colour::EDGE => editor.palette().edge(app.viewing.peek().display.main),
-                Colour::MAIN => editor.palette().surface(app.viewing.peek().display.main)?.first_chunk().copied()?,
+                Colour::EDGE => editor.palette().edge(app.viewing.peek().main),
+                Colour::MAIN => editor.palette().surface(app.viewing.peek().main)?.first_chunk().copied()?,
                 _ => editor.palette().surface(colour)?.first_chunk().copied()?,
             };
             Some(format!("rgb({red} {green} {blue})"))

@@ -1,6 +1,9 @@
+use std::cell::Cell;
 use std::collections::BTreeSet;
 
+use decimal::Decimal;
 use ldraw::{Document, FileKey, LineId};
+use mesh::Placement;
 use serde::{Deserialize, Serialize};
 use tools::{Grip, Output, Selection, Setup, Tool};
 
@@ -23,6 +26,10 @@ pub struct Part {
     pub(crate) hidden: BTreeSet<LineId>,
     pub(crate) trial: Option<Trial>,
     pub(crate) drag: Option<Drag>,
+    /// Where the handles are and which way they point, if they don't follow what is selected.
+    pub(crate) pivot: Option<Placement<Decimal>>,
+    /// Where the handles are otherwise, and for which version of the part that was calculated.
+    pub(crate) middle: Cell<Option<(u64, Placement<Decimal>)>>,
 }
 
 /// A tool that shows what it would do.
@@ -56,6 +63,10 @@ pub struct Answer {
 pub(crate) struct Drag {
     pub grip: Grip,
     pub start: Moment,
+    /// Where the handles were.
+    pub pivot: Placement<Decimal>,
+    /// [`Part::pivot`] at that time.
+    pub own_pivot: Option<Placement<Decimal>>,
     /// Whether it is somewhere else already, so that all of it is one step for undo.
     pub has_moved: bool,
 }
@@ -72,6 +83,8 @@ impl Part {
             hidden: BTreeSet::new(),
             trial: None,
             drag: None,
+            pivot: None,
+            middle: Cell::new(None),
         }
     }
 

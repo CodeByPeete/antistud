@@ -1,7 +1,7 @@
+use decimal::Tidy;
 use ldraw::Point;
 use mesh::Placement;
 
-use crate::Grip;
 use crate::settings::{Axes, Kind, Start, settings};
 use crate::sound::{rounded, rounded_point};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
@@ -30,7 +30,7 @@ impl Operation for Round {
     const FORMERLY: &'static [&'static str] = &["Round Selection"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let grip = Grip::new(input.document, input.selection, self.neighbours);
+        let grip = input.grip(self.neighbours, Tidy::Usual);
         if grip.is_empty() {
             return Err(Refusal::NeedsSelection("what you want to round".into()));
         }

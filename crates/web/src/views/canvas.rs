@@ -1,0 +1,346 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use editor::{Stage, Stages, Theme, Viewing, Viewpoint, between, border};
+use viewport::{Area, Camera, Frame, Renderer, Screen, SurfaceTarget, View};
+use wasm_bindgen::prelude::Closure;
+use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen_futures::spawn_local;
+use web_sys::{CanvasRenderingContext2d, Element as Node, HtmlCanvasElement};
+
+use crate::app::App;
+use crate::library;
+
+/// Where all views are drawn. Every copy is the same canvas.
+#[derive(Clone)]
+pub struct Canvas {
+    app: App,
+    /// The room for all views, in pixels of the page.
+    pub room: Signal<Area>,
+    /// Where the pointer is in that room, if it is there.
+    pub pointer: Signal<Option<[f64; 2]>>,
+    /// Whether the hand holds or draws something.
+    pub is_busy: Signal<bool>,
+    inner: Rc<RefCell<Inner>>,
+}
+
+/// What is needed to draw.
+#[derive(Default)]
+struct Inner {
+    /// The canvas on the page, once it is there.
+    element: Option<HtmlCanvasElement>,
+    graphics: Option<(Renderer, Screen)>,
+    stages: Stages,
+    /// Whether the scenes have to be made again.
+    is_stale: bool,
+    /// Whether all files are there that the parts use.
+    is_complete: bool,
+    /// Whether a frame is asked for already.
+    is_waiting: bool,
+    /// Where each view looked from in the last picture, and the turn to another direction that it is in.
+    seen: Vec<Seen>,
+    /// When the last picture was made, in milliseconds.
+    last: f64,
+    /// Small pictures that are wanted as well.
+    samples: Vec<Sample>,
+}
+
+/// What a view showed last.
+#[derive(Clone, Copy)]
+struct Seen {
+    camera: Camera,
+    turn: Option<Turn>,
+}
+
+/// A turn from one direction to another, which takes a moment.
+#[derive(Clone, Copy)]
+struct Turn {
+    from: Camera,
+    /// When it began, in milliseconds.
+    start: Option<f64>,
+}
+
+/// A small picture of the part that is worked on, seen like the view that was used last.
+#[derive(Clone)]
+pub struct Sample {
+    /// Where it goes.
+    pub canvas: HtmlCanvasElement,
+    /// How the part looks in it.
+    pub viewing: Viewing,
+}
+
+/// How often the graphics chip may go away before the page gives up.
+const MOST_LOSSES: usize = 10;
+/// How long a turn to another direction takes, in milliseconds.
+const TURN: f64 = 220.0;
+/// How fast the picture moves while the pointer rests at a border, in pixels per millisecond.
+const DRIFT: f64 = 0.2;
+/// The longest time between two pictures that still counts as movement, in milliseconds.
+const LONGEST_FRAME: f64 = 50.0;
+
+/// Asks the browser whether something is so, in the words of a media query.
+fn matches(query: &str) -> bool {
+    web_sys::window().and_then(|window| window.match_media(query).ok()?).is_some_and(|query| query.matches())
+}
+
+/// The colours for the page as it is now.
+pub fn theme(viewing: &Viewing) -> Theme {
+    viewing.themes[usize::from(matches("(prefers-color-scheme: dark)"))]
+}
+
+impl Canvas {
+    /// Makes the canvas for the components below this one, and draws it whenever something changes.
+    pub fn provide(app: App) -> Self {
+        let canvas = use_context_provider(|| Self {
+            app,
+            room: Signal::new(Area::default()),
+            pointer: Signal::new(None),
+            is_busy: Signal::new(false),
+            inner: Rc::new(RefCell::new(Inner { is_stale: true, ..Inner::default() })),
+        });
+        let look = crate::app::use_viewing(|viewing| {
+            let eyes = viewing.eyes.iter().map(|eye| (eye.display.clone(), eye.part));
+            (viewing.main, eyes.collect::<Vec<_>>())
+        });
+        use_effect({
+            let canvas = canvas.clone();
+            move || {
+                drop((app.editor.read(), look.read()));
+                canvas.inner.borrow_mut().is_stale = true;
+                canvas.redraw();
+            }
+        });
+        use_effect({
+            let canvas = canvas.clone();
+            move || {
+                drop((app.viewing.read(), canvas.room.read(), canvas.pointer.read()));
+                canvas.redraw();
+            }
+        });
+        canvas
+    }
+
+    /// Takes the element on the page, as soon as it is there.
+    pub fn mount(&self, event: &Event<MountedData>) {
+        let Some(element) = event.downcast::<Node>().and_then(|node| node.dyn_ref::<HtmlCanvasElement>()) else {
+            return;
+        };
+        self.inner.borrow_mut().element = Some(element.clone());
+        spawn_local(self.clone().keep_graphics(element.clone()));
+    }
+
+    /// Notes how much room there is.
+    pub fn resize(&self, area: Area) {
+        let mut room = self.room;
+        room.set(area);
+    }
+
+    /// Gets the graphics chip ready, and again whenever it went away, for example because the machine slept.
+    async fn keep_graphics(self, element: HtmlCanvasElement) {
+        for _ in 0..MOST_LOSSES {
+            match Renderer::for_screen(SurfaceTarget::Canvas(element.clone())).await {
+                Ok((renderer, screen, lost)) => {
+                    self.inner.borrow_mut().graphics = Some((renderer, screen));
+                    self.redraw();
+                    if lost.await.is_err() {
+                        return;
+                    }
+                    self.inner.borrow_mut().graphics = None;
+                }
+                Err(error) => return self.app.say(error.to_string()),
+            }
+        }
+        self.app.say("The graphics chip keeps failing. Reload the page to try again.");
+    }
+
+    /// Draws soon, together with everything else that happens until then.
+    pub fn redraw(&self) {
+        if std::mem::replace(&mut self.inner.borrow_mut().is_waiting, true) {
+            return;
+        }
+        let canvas = self.clone();
+        let draw = Closure::once_into_js(move |now: f64| canvas.draw(now));
+        if let Some(window) = web_sys::window() {
+            // It only fails for things that are no functions.
+            let _ = window.request_animation_frame(draw.unchecked_ref());
+        }
+    }
+
+    /// Draws these small pictures with the next picture.
+    pub fn sample(&self, samples: Vec<Sample>) {
+        let mut inner = self.inner.borrow_mut();
+        // The last wish for a place counts.
+        inner.samples.retain(|before| samples.iter().all(|sample| sample.canvas != before.canvas));
+        inner.samples.extend(samples);
+        drop(inner);
+        self.redraw();
+    }
+
+    /// Uses what is in the views, for example to find what is under the pointer.
+    pub fn with_stages<T>(&self, then: impl FnOnce(&Stages) -> T) -> T {
+        then(&self.inner.borrow().stages)
+    }
+
+    fn draw(&self, now: f64) {
+        let mut inner = self.inner.borrow_mut();
+        let inner = &mut *inner;
+        inner.is_waiting = false;
+        let room = *self.room.peek();
+        let ratio = web_sys::window().map_or(1.0, |window| window.device_pixel_ratio());
+        if room.width * room.height <= 0.0 {
+            return;
+        }
+        if std::mem::take(&mut inner.is_stale) {
+            self.refresh(inner);
+        }
+        if inner.is_complete {
+            self.fit(&inner.stages, room);
+        }
+        let passed = (now - std::mem::replace(&mut inner.last, now)).min(LONGEST_FRAME);
+        let is_drifting = self.drift(room, passed);
+        let viewing = self.app.viewing.peek();
+        let theme = theme(&viewing);
+        inner.seen.truncate(viewing.eyes.len());
+        let mut is_turning = false;
+        let frames: Vec<_> = viewing
+            .frames(room)
+            .into_iter()
+            .map(|(eye, frame)| {
+                let camera = inner.seen(eye, frame.camera, now);
+                is_turning |= camera != frame.camera;
+                (eye, scaled(Frame { camera, ..frame }, ratio))
+            })
+            .collect();
+        let shown = frames.into_iter().filter_map(|(eye, frame)| inner.stages.show(&viewing, &theme, eye, frame));
+        let shown: Vec<_> = shown.collect();
+        let size = [room.width * ratio, room.height * ratio].map(|size| size.round() as u32);
+        let samples = std::mem::take(&mut inner.samples);
+        let (Some((renderer, screen)), Some(element)) = (&mut inner.graphics, &inner.element) else { return };
+        if let Some(stage) = viewing.eye().part.and_then(|part| inner.stages.get(part)) {
+            for page in sheets(&samples, stage, viewing.eye().camera, size) {
+                let views: Vec<_> = page.iter().map(|(_, view)| view.clone()).collect();
+                renderer.show(screen, size, stage.scene(), &views);
+                // The browser never shows this, as the real picture follows at once.
+                for (canvas, view) in page {
+                    if let Err(error) = copied(element, view.frame.area, canvas) {
+                        tracing::warn!(?error, "no small picture");
+                    }
+                }
+            }
+        }
+        // MERGE: one shot for each part.
+        let views: Vec<_> = shown.iter().map(|shown| shown.view.clone()).collect();
+        if let Some(first) = shown.first() {
+            renderer.show(screen, size, first.stage.scene(), &views);
+        }
+        if is_turning || is_drifting {
+            let canvas = self.clone();
+            spawn_local(async move { canvas.redraw() });
+        }
+    }
+
+    /// Moves the picture of the view that was used last while the pointer rests at one of its borders. Answers whether
+    /// it does.
+    fn drift(&self, room: Area, passed: f64) -> bool {
+        let mut app = self.app;
+        let viewing = app.viewing.peek();
+        if !viewing.mouse.scrolls_at_borders || *self.is_busy.peek() {
+            return false;
+        }
+        let eye = viewing.active;
+        let frame = viewing.frames(room).into_iter().find_map(|(at, frame)| (at == eye).then_some(frame));
+        let direction = frame
+            .zip(*self.pointer.peek())
+            .and_then(|(Frame { area, .. }, [x, y])| border(area, [x - area.x, y - area.y]));
+        let Some(([right, down], Frame { camera, .. })) = direction.zip(frame) else { return false };
+        drop(viewing);
+        let camera = camera.panned(-right * DRIFT * passed, -down * DRIFT * passed);
+        app.viewing.with_mut(|viewing| viewing.look(eye, camera));
+        true
+    }
+
+    /// Makes the scenes again. Parts are only fitted into their views once all of their files are there.
+    fn refresh(&self, inner: &mut Inner) {
+        let missing = inner.stages.refresh(&self.app.editor.peek(), &self.app.viewing.peek());
+        inner.is_complete = missing.is_empty();
+        library::load(self.app, missing);
+    }
+
+    /// Fits the parts into the views that need it.
+    fn fit(&self, stages: &Stages, room: Area) {
+        let mut app = self.app;
+        let fitting = stages.fitting(&app.viewing.peek(), room);
+        if !fitting.is_empty() {
+            app.viewing.with_mut(|viewing| {
+                fitting.into_iter().for_each(|(eye, camera, area)| viewing.fit(eye, camera, area));
+            });
+        }
+    }
+}
+
+impl Inner {
+    /// Where a view looks from now. A turn to a direction with a name takes a moment, so that one sees what turned.
+    fn seen(&mut self, eye: usize, wanted: Camera, now: f64) -> Camera {
+        while self.seen.len() <= eye {
+            self.seen.push(Seen { camera: wanted, turn: None });
+        }
+        let seen = &mut self.seen[eye];
+        let is_other = seen.turn.is_none() && seen.camera.orientation != wanted.orientation;
+        if is_other && Viewpoint::of(&wanted).is_some() && !matches("(prefers-reduced-motion: reduce)") {
+            seen.turn = Some(Turn { from: seen.camera, start: None });
+        }
+        seen.camera = match &mut seen.turn {
+            Some(turn) => {
+                let part = ((now - *turn.start.get_or_insert(now)) / TURN).clamp(0.0, 1.0);
+                let camera = between(&turn.from, &wanted, 1.0 - (1.0 - part).powi(3));
+                if part >= 1.0 {
+                    seen.turn = None;
+                }
+                camera
+            }
+            None => wanted,
+        };
+        seen.camera
+    }
+}
+
+/// The same in pixels of the screen instead of those of the page.
+fn scaled(Frame { camera, area }: Frame, ratio: f64) -> Frame {
+    Frame {
+        camera: Camera { scale: camera.scale * ratio, ..camera },
+        area: Area { x: area.x * ratio, y: area.y * ratio, width: area.width * ratio, height: area.height * ratio },
+    }
+}
+
+/// Small pictures side by side, as many at once as fit into the big canvas.
+fn sheets<'a>(
+    samples: &'a [Sample],
+    stage: &Stage,
+    camera: Camera,
+    [width, height]: [u32; 2],
+) -> Vec<Vec<(&'a HtmlCanvasElement, View)>> {
+    let Some(first) = samples.first() else { return Vec::new() };
+    let [wide, high] = [first.canvas.width(), first.canvas.height()].map(|size| size.max(1));
+    let (columns, rows) = ((width / wide).max(1), (height / high).max(1));
+    let view = |(at, Sample { canvas, viewing }): (u32, &'a Sample)| {
+        let [x, y, width, height] = [at % columns * wide, at / columns * high, wide, high].map(f64::from);
+        let camera = stage.fitting(camera, width, height);
+        let frame = Frame { camera, area: Area { x, y, width, height } };
+        (canvas, stage.view(frame, &viewing.eye().display, viewing, &theme(viewing)))
+    };
+    let pages = samples.chunks((columns * rows) as usize);
+    pages.map(|page| (0..).zip(page).map(view).collect()).collect()
+}
+
+/// Takes a part of one canvas into another one.
+fn copied(from: &HtmlCanvasElement, Area { x, y, width, height }: Area, to: &HtmlCanvasElement) -> Result<(), JsValue> {
+    if let Some(context) = to.get_context("2d")?.and_then(|context| context.dyn_into::<CanvasRenderingContext2d>().ok())
+    {
+        context.clear_rect(0.0, 0.0, width, height);
+        context.draw_image_with_html_canvas_element_and_sw_and_sh_and_dx_and_dy_and_dw_and_dh(
+            from, x, y, width, height, 0.0, 0.0, width, height,
+        )?;
+    }
+    Ok(())
+}

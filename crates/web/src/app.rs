@@ -1,8 +1,9 @@
 use dioxus::prelude::*;
-use editor::{Editor, PartId, Problem, Request, Settings, Viewing};
+use editor::{Editor, NarrowPlace, PartId, Problem, Request, Settings, Viewing};
 use ldraw::Document;
 use wasm_bindgen_futures::spawn_local;
 
+use crate::popover::{Menu, Popover};
 use crate::{folder, library, settings};
 
 /// What all parts of the page share.
@@ -30,20 +31,32 @@ pub struct Message {
 }
 
 /// What can lie over the page.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Overlay {
     /// The search for commands.
     Search,
+    /// A menu beside its button.
+    Popover(Popover),
+}
+
+impl Overlay {
+    /// The menu that is open, if this is one.
+    pub const fn menu(self) -> Option<Menu> {
+        match self {
+            Self::Popover(popover) => Some(popover.menu),
+            Self::Search => None,
+        }
+    }
 }
 
 impl App {
     /// Creates the state. Only for the outermost component.
     pub fn provide() -> Self {
         use_context_provider(|| {
-            let settings = settings::load();
+            let mut settings = settings::load();
             Self {
                 editor: Signal::new(Editor::new()),
-                viewing: Signal::new(Viewing { places: settings.places, ..Viewing::default() }),
+                viewing: Signal::new(std::mem::take(&mut settings.viewing)),
                 settings: Signal::new(settings),
                 message: Signal::new(None),
                 overlay: Signal::new(None),
@@ -76,11 +89,16 @@ impl App {
         }
         if self.editor.peek().part().is_some_and(|part| part.trial().is_some()) {
             (viewing.places.right, viewing.places.tools) = (true, true);
+            viewing.places.narrow = NarrowPlace::Change;
         }
         self.viewing.set(viewing);
         match done.request {
             Some(Request::Open) => spawn_local(folder::open(self)),
             Some(Request::Save(part)) => spawn_local(folder::save(self, part)),
+            Some(Request::SaveLayout) => {
+                let viewing = self.viewing.peek().clone();
+                self.settings.with_mut(|settings| settings.save_layout(&viewing));
+            }
             None => {}
         }
     }

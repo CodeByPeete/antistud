@@ -172,14 +172,14 @@ async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Valu
     let size: f64 = request.option("size").unwrap_or("1024").parse()?;
     let (yaw, pitch) = request.option("view").unwrap_or("30,25").split_once(',').ok_or("--view needs YAW,PITCH")?;
     let mut stage = Stage::default();
+    let mut viewing = Viewing::default();
     if request.option("wireframe").is_some() {
-        stage.display.faces = FaceStyle::Wireframe;
+        viewing.eye_mut().display.faces = FaceStyle::Wireframe;
     }
-    stage.refresh(&editor);
+    stage.refresh(&editor, &viewing);
     let camera = stage.fitting(Camera::turned(yaw.parse()?, pitch.parse()?), size, size);
     let area = Area { width: size, height: size, ..Area::default() };
-    let theme = Theme { ink: [0.1, 0.1, 0.12], held: [0.98, 0.78, 0.04], on_held: [0.1, 0.1, 0.12] };
-    let view = stage.view(Frame { camera, area }, &theme);
+    let view = stage.view(Frame { camera, area }, &viewing.eye().display, &viewing, &Theme::LIGHT);
     let drawn = Renderer::new().await?.picture(stage.scene(), &view).await.ok_or("The graphics chip went away")?;
 
     let mut encoder = png::Encoder::new(std::fs::File::create(picture)?, drawn.width, drawn.height);

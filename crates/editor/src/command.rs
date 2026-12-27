@@ -1,5 +1,8 @@
+mod add;
+mod clipboard;
 mod edit;
 mod file;
+mod handles;
 mod select;
 mod view;
 
@@ -34,6 +37,10 @@ pub enum Group {
     Edit,
     /// What is selected.
     Select,
+    /// New shapes.
+    Add,
+    /// The handles, and moving with them.
+    Handles,
     /// What is shown, and how.
     View,
     /// Tools that change the part.
@@ -62,6 +69,8 @@ pub enum Request {
     Open,
     /// Write a part to its file.
     Save(PartId),
+    /// Keep the arrangement of the page under a name.
+    SaveLayout,
 }
 
 impl Done {
@@ -85,7 +94,16 @@ pub fn commands() -> impl Iterator<Item = Command> {
         ready: |editor| editor.part().is_some(),
         action: Action::Try(tool),
     };
-    let groups = [file::COMMANDS, edit::COMMANDS, select::COMMANDS, view::COMMANDS];
+    let groups = [
+        file::COMMANDS,
+        edit::COMMANDS,
+        clipboard::COMMANDS,
+        select::COMMANDS,
+        add::COMMANDS,
+        handles::COMMANDS,
+        view::COMMANDS,
+        view::SWITCHES,
+    ];
     groups.into_iter().flatten().copied().chain(TOOLS.iter().map(tool))
 }
 
@@ -93,6 +111,11 @@ impl Command {
     /// Whether it would do something now.
     pub fn is_ready(&self, editor: &Editor) -> bool {
         (self.ready)(editor)
+    }
+
+    /// Whether what it switches is on, if it switches something.
+    pub fn is_on(&self, viewing: &Viewing) -> Option<bool> {
+        view::is_on(self.id, viewing)
     }
 }
 
