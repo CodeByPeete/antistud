@@ -4,7 +4,7 @@ use dioxus::prelude::*;
 use ldraw::{Drawn, Found};
 
 use crate::app::use_app;
-use crate::controls::Row;
+use crate::controls::{IconButton, Row};
 
 /// The files that the part uses.
 #[component]
@@ -20,8 +20,8 @@ pub fn Parts() -> Element {
     rsx! {
         h3 { "Used in this part" }
         for (name, count) in used {
+            div { key: "{name}", class: "row-with",
             Row {
-                key: "{name}",
                 icon: "subpart",
                 text: name.to_owned(),
                 note: if count > 1 { count.to_string() } else { String::new() },
@@ -33,6 +33,15 @@ pub fn Parts() -> Element {
                         Found::Missing => app.say("This file doesn't exist"),
                     }
                 },
+            }
+            IconButton {
+                icon: "plus",
+                label: "Add {name} once more",
+                onclick: {
+                    let file = name.to_owned();
+                    move |()| app.run_with("add-subpart", &[("file".to_owned(), file.clone())].into())
+                },
+            }
             }
         }
     }

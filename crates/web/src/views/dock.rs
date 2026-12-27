@@ -37,6 +37,7 @@ pub fn Dock() -> Element {
                     Icon { name: icon }
                 }
             }
+            MenuButton { menu: Menu::Select, icon: "more" }
             i { class: "separator" }
             for (this, icon, name) in acts {
                 button {
@@ -51,6 +52,7 @@ pub fn Dock() -> Element {
                     Icon { name: icon }
                 }
             }
+            MenuButton { menu: Menu::Handles, icon: "more" }
             i { class: "separator" }
             MenuButton { menu: Menu::Add, icon: "plus", text: "Add", optional: true, on: is_adding }
             MenuButton { menu: Menu::Snap, icon: "snap", text: "{shift}" }

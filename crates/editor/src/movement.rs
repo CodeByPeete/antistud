@@ -166,6 +166,13 @@ impl Editor {
         self.set_pivot(Some(pivot.ok_or(Problem::NothingNear)?))
     }
 
+    /// Puts the pivot where the first used file is that is selected.
+    pub fn set_pivot_on_subpart(&mut self) -> Result<(), Problem> {
+        let references = self.selected_references();
+        let pivot = references.first().and_then(|(_, placement)| pivot::on_reference(placement));
+        self.set_pivot(Some(pivot.ok_or(Problem::NothingSelected)?))
+    }
+
     /// The surface that is seen first along a line, and where that is.
     pub(crate) fn first_surface(&self, through: Vector, along: Vector) -> Option<(LineId, Option<u32>, Vector)> {
         let part = self.part()?;

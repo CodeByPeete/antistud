@@ -21,6 +21,7 @@ pub struct Handlers {
     pub up: Callback<PointerEvent>,
     pub cancel: Callback,
     pub leave: Callback,
+    pub twice: Callback<MouseEvent>,
     pub wheel: Callback<WheelEvent>,
 }
 
@@ -80,6 +81,13 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
         let act = act.clone();
         move |()| act(&mut |hand, _| hand.cancel())
     });
+    let twice = use_callback({
+        let act = act.clone();
+        move |event: MouseEvent| {
+            let point = event.element_coordinates();
+            act(&mut |hand, sight| hand.press_twice(sight, [point.x, point.y]));
+        }
+    });
     let leave = use_callback(move |()| here.set(None));
     let wheel = use_callback({
         let canvas = canvas.clone();
@@ -111,7 +119,7 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
         }
     });
     use_hook(|| listen(act, here));
-    Handlers { down, moved, up, cancel, leave, wheel }
+    Handlers { down, moved, up, cancel, leave, twice, wheel }
 }
 
 /// Lets a deed of the hand happen. Only what it changes is told to have changed.
@@ -119,6 +127,7 @@ fn perform(mut app: App, deed: Deed) {
     match deed {
         Deed::View(deed) => app.viewing.with_mut(|viewing| deed.apply(viewing)),
         Deed::Edit(deed) => drop(app.change(|editor| deed.apply(editor))),
+        Deed::Fail(problem) => app.say(problem.to_string()),
         Deed::Menu(eye, [x, y]) => app.overlay.set(Popover::over_views(Menu::View(eye), x, y).map(Overlay::Popover)),
     }
 }

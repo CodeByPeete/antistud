@@ -83,6 +83,8 @@ pub enum Request {
     Save(PartId),
     /// Give this text to other programs.
     Copy(String),
+    /// Let the user see a length in every unit.
+    ConvertUnits,
     /// Keep the arrangement of the page under a name.
     SaveLayout,
 }
@@ -133,6 +135,11 @@ impl Command {
         view::is_on(self.id, viewing)
             .or_else(|| handles::is_on(self.id, editor, viewing))
             .or_else(|| add::is_on(self.id, viewing))
+    }
+
+    /// Whether it wants to know something before it does anything.
+    pub const fn asks(&self) -> bool {
+        matches!(self.action, Action::Ask(_))
     }
 
     /// The values it can be given.

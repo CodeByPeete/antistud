@@ -178,7 +178,7 @@ fn quads_are_never_crossed_dented_or_bent() {
     bench.run("add-quad");
     let bent = [at(0, 50, 0), at(10, 50, 0), at(10, 60, 0), at(0, 60, 2)];
     let place = |point: &Point| Some([point[0].to_f64(), point[1].to_f64()]);
-    let mut add = |bench: &mut Bench| bent.iter().map(|point| press(bench, place(point), &[*point])).last().unwrap();
+    let add = |bench: &mut Bench| bent.iter().map(|point| press(bench, place(point), &[*point])).last().unwrap();
     assert_eq!(add(&mut bench).unwrap(), "This quad would be bent too much");
     assert_eq!(bench.viewing.adding.as_ref().unwrap().points.len(), 3, "the others are still there");
     bench.viewing.rules.flatness = 20.0;
