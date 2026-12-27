@@ -173,7 +173,7 @@ impl Scene {
         covering: Covering,
     ) -> Vec<Hit> {
         let mut hits = Vec::new();
-        for instance in &self.instances {
+        for instance in self.instances.iter().filter(|instance| view.shows(instance)) {
             let to_screen = to_screen(&view.frame, instance);
             for kind in kinds {
                 for at in instance.model.tree(*kind).near(&to_screen, &column([[x, y]; 2], reach)) {
@@ -204,7 +204,7 @@ impl Scene {
         // The places of all ends, one thing after the other.
         let mut ends: Vec<usize> = Vec::new();
         let mut found = Vec::new();
-        for instance in &self.instances {
+        for instance in self.instances.iter().filter(|instance| view.shows(instance)) {
             let to_screen = to_screen(&view.frame, instance);
             for kind in kinds {
                 let near = instance.model.tree(*kind).near(&to_screen, &rectangle);
@@ -247,7 +247,7 @@ impl Scene {
         let around = Vector([SAME; 3]);
         let around = Extent { low: point - around, high: point + around };
         let mut hits = Vec::new();
-        for instance in &self.instances {
+        for instance in self.instances.iter().filter(|instance| view.shows(instance)) {
             let placement: Placement = instance.placement.to();
             for kind in kinds {
                 let is_there = |end: &Vector<f32>| (placement * end.real() - point).length() < SAME;
@@ -280,7 +280,7 @@ impl Scene {
     fn cast(&self, view: &View, places: &[Vector], covering: Covering, is_any_enough: bool) -> Vec<Ray> {
         let Some(mut rays) = Rays::new(places) else { return Vec::new() };
         let extent = rays.extent();
-        for (number, instance) in self.instances.iter().enumerate() {
+        for (number, instance) in self.instances.iter().enumerate().filter(|(_, instance)| view.shows(instance)) {
             let to_screen = to_screen(&view.frame, instance);
             for at in instance.model.tree(HitKind::Face).near(&to_screen, &extent) {
                 let face = &instance.model.faces[at];
@@ -359,7 +359,8 @@ fn is_shown(look: &Look, instance: &Instance, kind: HitKind, at: usize, to_scree
 /// Whether the look shows this surface from here at all.
 fn is_seen(look: &Look, instance: &Instance, face: &Face, [a, b, c, d]: &[Vector<f64>; 4]) -> bool {
     let clipped = instance.clipped && face.side == Side::Known { clipped: true };
-    if look.faces != FaceMode::FrontOnly || !clipped {
+    // A transparent surface is seen from both sides.
+    if look.faces != FaceMode::FrontOnly || !clipped || !is_opaque(instance, face) {
         return true;
     }
     // On the screen y points down, so corners that go counter-clockwise around the front have a negative area here.

@@ -389,3 +389,4 @@ long.txt2dat	only theirs: border 0x2F2F2E5 3629.095 -10.058 3631.028 -14.598	a t
 long.txt2dat	only theirs: border 0x2F2F2E5 4222.521 -42.485 4227.874 -39.98	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
 long.txt2dat	only theirs: border 0x2F2F2E5 4246.44 -39.98 4251.755 -42.485	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
 long.txt2dat	only theirs: border 0x2F2F2E5 474.936 -51.297 476.704 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+empty-subparts-more.select-pick	only theirs: line 17	a file that was picked once more is let go, though it has only one point

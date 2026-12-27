@@ -32,7 +32,7 @@ async (page, url, pictures, table) => {
   // proves: GEA-038 INT-178a: the kinds that can be selected, in a menu that stays open
   const kinds = page.getByRole('dialog', { name: 'More ways to select' });
   await press('More ways to select'); await shot('menu');
-  const quads = kinds.getByRole('switch', { name: 'Quads can be selected' }); await quads.click(); await soon(); check('the menu stays', await quads.isVisible());
+  const quads = kinds.getByRole('switch', { name: 'Quads' }); await quads.click(); await soon(); check('the menu stays', await quads.isVisible());
   await page.keyboard.press('Escape'); await page.keyboard.press('F3'); await click(at(10, 10)); check('no quads', !/1 quad/.test(await selected()), await selected());
   await page.keyboard.press('Escape'); await soon(); await click(at(10, 10)); same('Escape allows all again', await selected(), '1 quad');
 

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use ldraw::{LineId, Meaning, Point, Shape, ShapeKind, flatten_lines};
+use ldraw::{LineId, Meaning, Placed, Point, Shape, ShapeKind, flatten_lines};
 use mesh::Vector;
 use tools::{Kinds, Selecting, Selection, keyed};
 use viewport::{Covering, Hit, HitKind, Layer, Scene, View};
@@ -95,13 +95,14 @@ struct Search<'a> {
 const POINT: HitKind = HitKind::Stroke(Layer::Point);
 const EDGE: HitKind = HitKind::Stroke(Layer::Edge);
 const CONDITIONAL: HitKind = HitKind::Stroke(Layer::Conditional);
-const MEASURE: HitKind = HitKind::Stroke(Layer::Measure);
+const DISTANCE: HitKind = HitKind::Stroke(Layer::Distance);
+const ANGLE: HitKind = HitKind::Stroke(Layer::Angle);
 
 impl Search<'_> {
     /// Where the zone is a rectangle, everything that is all inside; else what is nearest, with all that is right there.
     fn hits(&self, zone: Zone, reach: f64, kinds: &[HitKind]) -> Vec<Hit> {
         let is_drawn = |kind: &HitKind| match kind {
-            HitKind::Stroke(layer @ (Layer::Edge | Layer::Conditional)) => {
+            HitKind::Stroke(layer @ (Layer::Edge | Layer::Conditional | Layer::Distance | Layer::Angle)) => {
                 self.view.look.strokes.iter().any(|style| style.layer == *layer)
             }
             _ => true,
@@ -142,15 +143,15 @@ impl Search<'_> {
         let is_one = meeting.windows(2).all(|pair| (pair[0].at - pair[1].at).length() < 0.001);
         let hits = match (&meeting[..], zone) {
             ([first, ..], _) if is_one => {
-                let edges = [EDGE, CONDITIONAL, HitKind::Control, MEASURE];
-                self.scene.at_point(self.view, first.at, if are_faces { &[HitKind::Face, MEASURE] } else { &edges })
+                let edges = [EDGE, CONDITIONAL, HitKind::Control, DISTANCE];
+                self.scene.at_point(self.view, first.at, if are_faces { &[HitKind::Face, ANGLE] } else { &edges })
             }
             ([], Zone::Within(_)) => Vec::new(),
-            _ if !are_faces => self.hits(zone, REACH, &[EDGE, CONDITIONAL, MEASURE]),
-            (_, Zone::Within(_)) => self.hits(zone, REACH, &[HitKind::Face, MEASURE]),
+            _ if !are_faces => self.hits(zone, REACH, &[EDGE, CONDITIONAL, DISTANCE]),
+            (_, Zone::Within(_)) => self.hits(zone, REACH, &[HitKind::Face, ANGLE]),
             (_, Zone::At(x, y)) => {
                 let face = self.scene.face_at(self.view, x, y, self.covering);
-                face.map_or_else(|| self.hits(zone, REACH, &[MEASURE]), |face| vec![face])
+                face.map_or_else(|| self.hits(zone, REACH, &[ANGLE]), |face| vec![face])
             }
         };
         let shapes = self.exact(&hits);
@@ -168,20 +169,39 @@ impl Search<'_> {
         found
     }
 
+    /// A rectangle takes files of which it holds a whole shape, or their points if they have nothing else.
     fn subparts(&self, zone: Zone) -> Selection {
         let kinds = [HitKind::Face, EDGE, CONDITIONAL, POINT];
-        let mut hits = match zone {
+        let files = |hits: Vec<Hit>| -> BTreeSet<LineId> {
+            hits.iter().map(|hit| of(hit).0).filter(|line| is_file(self.part, line)).collect()
+        };
+        let lines = match zone {
             Zone::At(x, y) => {
                 let face = self.scene.face_at(self.view, x, y, self.covering);
-                self.hits(zone, ON, &kinds[1..]).into_iter().chain(face).collect()
+                let hits: Vec<_> = self.hits(zone, ON, &kinds[1..]).into_iter().chain(face).collect();
+                files(if hits.is_empty() { self.hits(zone, REACH, &kinds[1..]) } else { hits })
             }
-            Zone::Within(_) => self.hits(zone, REACH, &kinds),
+            Zone::Within(_) => {
+                let mut lines = files(self.hits(zone, REACH, &kinds[..3]));
+                let mut others = files(self.hits(zone, REACH, &kinds[3..]));
+                others.retain(|line| !lines.contains(line));
+                for placed in self.behind(&others).iter().filter(|placed| placed.shape.kind() != ShapeKind::Vertex) {
+                    others.remove(&placed.line);
+                }
+                lines.append(&mut others);
+                lines
+            }
         };
-        if hits.is_empty() {
-            hits = self.hits(zone, REACH, &kinds[1..]);
+        Selection { lines, ..Selection::default() }
+    }
+
+    /// All shapes that come with some lines.
+    fn behind(&self, lines: &BTreeSet<LineId>) -> Vec<Placed> {
+        if lines.is_empty() {
+            return Vec::new();
         }
-        let lines: BTreeSet<_> = hits.iter().map(|hit| of(hit).0).collect();
-        Selection { lines: lines.into_iter().filter(|line| is_file(self.part, line)).collect(), ..Selection::default() }
+        flatten_lines(self.part.document(), self.part.file(), self.editor.library(), &|line| lines.contains(&line))
+            .shapes
     }
 
     /// The shapes that were hit, with exact coordinates. What a tool only shows isn't there.
@@ -193,13 +213,7 @@ impl Search<'_> {
                 _ => None,
             });
         let files: BTreeSet<_> = hits.iter().filter(|(_, place)| place.is_some()).map(|(line, _)| *line).collect();
-        let shapes = if files.is_empty() {
-            Vec::new()
-        } else {
-            flatten_lines(self.part.document(), self.part.file(), self.editor.library(), &|line| files.contains(&line))
-                .shapes
-        };
-        let shapes = shapes.into_iter().map(|placed| ((placed.line, placed.inside), placed.shape));
+        let shapes = self.behind(&files).into_iter().map(|placed| ((placed.line, placed.inside), placed.shape));
         own.chain(shapes.filter(|(key, _)| hits.contains(key))).collect()
     }
 }

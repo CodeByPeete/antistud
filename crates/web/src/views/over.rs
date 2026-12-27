@@ -16,11 +16,17 @@ pub fn Over() -> Element {
         let frames = viewing.frames(*canvas.room.read()).into_iter();
         let sketches = frames.map(|(eye, frame)| {
             let handles = viewing.handles(&editor, eye, frame);
-            let sketches = handles.map(|handles| handles.sketches(handling.touched, handling.axes));
+            let area = frame.area;
+            // Nothing else follows the pointer, so it only counts here.
+            let follows = viewing.adding.is_some() || viewing.eyes[eye].display.rulers;
+            let pointer = follows.then(|| *canvas.pointer.read()).flatten().filter(|[x, y]| area.contains(*x, *y));
+            let pointer = pointer.map(|[x, y]| [x - area.x, y - area.y]);
             let hint = canvas.hint.read();
             let hint = hint.as_ref().filter(|(at, _)| *at == eye).map(|(_, hint)| hint.sketches(&frame));
-            let sketches = hint.into_iter().chain(sketches).flatten();
-            (frame.area, sketches.collect::<Vec<_>>())
+            let mut sketches = hint.unwrap_or_default();
+            sketches.extend(viewing.letters(&editor, eye, frame, pointer));
+            sketches.extend(handles.into_iter().flat_map(|handles| handles.sketches(handling.touched, handling.axes)));
+            (area, sketches)
         });
         sketches.collect::<Vec<_>>()
     });
