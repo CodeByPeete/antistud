@@ -5,16 +5,29 @@
 
 mod edges;
 mod grip;
+mod round;
 mod selection;
 mod settings;
+mod sound;
 mod tool;
+mod transform;
 mod welding;
 
 pub use edges::{AddEdges, AngleRange, Open};
 pub use grip::Grip;
+pub use round::Round;
 pub use selection::{Scope, Selection, keyed};
-pub use settings::{Choice, Field, Kind, Settings, Setup, Unit, WrongSetting};
-pub use tool::{Count, Input, Operation, Output, Refusal, Select, Tool};
+pub use settings::{Axes, Choice, Field, Kind, Settings, Setup, Start, Unit, WrongSetting};
+pub use tool::{Count, Input, Operation, Output, Refusal, Section, Select, Tool};
+pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes};
 
-/// All tools.
-pub const TOOLS: &[Tool] = &[Tool::of::<AddEdges>()];
+/// All tools, section by section.
+pub const TOOLS: &[Tool] = &[
+    Tool::of::<AddEdges>(),
+    Tool::of::<Round>(),
+    Tool::of::<Move>(),
+    Tool::of::<Rotate>(),
+    Tool::of::<Scale>(),
+    Tool::of::<SetCoordinates>(),
+    Tool::of::<SwapAxes>(),
+];

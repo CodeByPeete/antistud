@@ -1,9 +1,10 @@
 use std::collections::BTreeSet;
 
-use decimal::Decimal;
-use ldraw::{Change, Document, Edit, LineId, Meaning, Shape};
-use mesh::{Placement, VertexKey};
+use decimal::{Decimal, Tidy};
+use ldraw::{Change, Document, Edit, LineId, Meaning, Point, Reference, Shape, ShapeKind};
+use mesh::{Matrix, Placement, VertexKey};
 
+use crate::sound::sound;
 use crate::{Selection, keyed};
 
 /// What moves when something is moved, turned or stretched. Made once, it answers for every new place at once, as
@@ -12,7 +13,7 @@ use crate::{Selection, keyed};
 pub struct Grip {
     /// Lines with shapes, and which of their points move.
     shapes: Vec<(LineId, Shape, [bool; 4])>,
-    references: Vec<(LineId, ldraw::Reference)>,
+    references: Vec<(LineId, Reference)>,
 }
 
 impl Grip {
@@ -58,21 +59,49 @@ impl Grip {
         self.shapes.is_empty() && self.references.is_empty()
     }
 
-    /// The Edit that puts everything somewhere else, starting from where it was when the grip was made.
+    /// The Edit that puts everything somewhere else, starting from where it was when the grip was made. Surfaces that
+    /// are mirrored as a whole keep their front.
     pub fn moved(&self, by: &Placement<Decimal>) -> Edit {
+        self.flattened(by, by.matrix)
+    }
+
+    /// Like [`Grip::moved`], but files are turned and stretched by another matrix, as they must not become flat.
+    pub fn flattened(&self, by: &Placement<Decimal>, files: Matrix<Decimal>) -> Edit {
+        // Cleaning up would undo the very smallest steps.
+        let is_tiny = |value: &Decimal| !value.is_zero() && value.abs() < Decimal::new(1, 3);
+        let tidy = if by.offset.0.iter().any(is_tiny) { Tidy::Fine } else { Tidy::Usual };
+        self.changed(
+            files.determinant().is_negative(),
+            |point| *by * point.map(|value| value.tidy(tidy)),
+            |old| Placement { matrix: files * old.matrix, offset: *by * old.offset },
+        )
+    }
+
+    /// The Edit that changes every point that is held with one function and every reference with another. Shapes that
+    /// become a point or a line go away.
+    pub(crate) fn changed(
+        &self,
+        mirrors: bool,
+        point: impl Fn(Point) -> Point,
+        placement: impl Fn(Placement<Decimal>) -> Placement<Decimal>,
+    ) -> Edit {
         let shapes = self.shapes.iter().map(|(line, shape, moves)| {
             let mut shape = shape.clone();
-            for (point, _) in shape.points_mut().iter_mut().zip(moves).filter(|(_, moves)| **moves) {
-                *point = *by * *point;
+            let mut is_whole = true;
+            for (own, moves) in shape.points_mut().iter_mut().zip(moves) {
+                is_whole &= *moves;
+                if *moves {
+                    *own = point(*own);
+                }
             }
-            Change::Replace(*line, shape.to_string())
+            let shape = if mirrors && is_whole { shape.flipped() } else { shape };
+            sound(shape).map_or(Change::Remove(*line), |shape| Change::Replace(*line, shape.to_string()))
         });
         let references = self.references.iter().map(|(line, reference)| {
-            let mut reference = reference.clone();
-            reference.placement = *by * reference.placement;
+            let reference = Reference { placement: placement(reference.placement), ..reference.clone() };
             Change::Replace(*line, reference.to_string())
         });
-        Edit { changes: shapes.chain(references).collect() }
+        shapes.chain(references).collect()
     }
 
     /// The selection after the same movement: selected points are at their new places.
@@ -83,9 +112,9 @@ impl Grip {
 }
 
 /// The points that belong to a shape itself. The controls of a conditional line only tell when it is seen.
-fn ends(shape: &Shape) -> &[ldraw::Point] {
+fn ends(shape: &Shape) -> &[Point] {
     match shape.kind() {
-        ldraw::ShapeKind::Conditional => &shape.points()[..2],
+        ShapeKind::Conditional => &shape.points()[..2],
         _ => shape.points(),
     }
 }

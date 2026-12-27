@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use ldraw::{Document, Edit, FileKey, Flattened, Library, Palette, Place, Placed, flatten};
+use ldraw::{Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Shape, flatten};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{Field, Settings, Setup, WrongSetting};
@@ -30,6 +30,19 @@ impl Input<'_> {
     /// Everything the part and its files draw.
     pub fn flattened(&self) -> Flattened {
         flatten(self.document, self.file, self.library)
+    }
+
+    /// The part's own shapes that are selected.
+    pub fn selected_shapes(&self) -> impl Iterator<Item = (LineId, &Shape)> {
+        self.own_shapes().filter(|(line, _)| self.selection.lines.contains(line))
+    }
+
+    /// The part's own shapes.
+    pub fn own_shapes(&self) -> impl Iterator<Item = (LineId, &Shape)> {
+        self.document.lines().filter_map(|line| match line.meaning() {
+            Meaning::Shape(shape) => Some((line.id(), &**shape)),
+            _ => None,
+        })
     }
 
     /// Whether a scope includes a shape.
@@ -97,6 +110,8 @@ pub enum Refusal {
     NeedsSelection(Cow<'static, str>),
     /// A setting is wrong.
     Setting(WrongSetting),
+    /// It can't be done with this part; this says why, as a sentence without its full stop.
+    Impossible(Cow<'static, str>),
 }
 
 impl fmt::Display for Refusal {
@@ -104,6 +119,7 @@ impl fmt::Display for Refusal {
         match self {
             Self::NeedsSelection(what) => write!(out, "Select {what} first"),
             Self::Setting(wrong) => wrong.fmt(out),
+            Self::Impossible(why) => out.write_str(why),
         }
     }
 }
@@ -116,12 +132,48 @@ impl From<WrongSetting> for Refusal {
     }
 }
 
+/// What a tool is for. The list of tools is divided by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Section {
+    /// Makes and changes edges.
+    Edges,
+    /// Changes how surfaces are divided.
+    Faces,
+    /// Removes what is wrong or not needed.
+    Clean,
+    /// Cuts and combines bodies.
+    Cut,
+    /// Makes something new.
+    Make,
+    /// Puts things somewhere else.
+    Place,
+}
+
+impl Section {
+    /// All of them, in the order in which people see them.
+    pub const ALL: [Self; 6] = [Self::Edges, Self::Faces, Self::Clean, Self::Cut, Self::Make, Self::Place];
+
+    /// What people read.
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Edges => "Edges",
+            Self::Faces => "Faces",
+            Self::Clean => "Clean up",
+            Self::Cut => "Cut and combine",
+            Self::Make => "Make",
+            Self::Place => "Place",
+        }
+    }
+}
+
 /// The settings of a tool, which know how to do its work.
 pub trait Operation: Settings {
     /// The lasting name of the tool.
     const ID: &'static str;
     /// What people read.
     const TITLE: &'static str;
+    /// What it is for.
+    const SECTION: Section;
     /// What it was called in the original program, to find it by.
     const FORMERLY: &'static [&'static str];
 
@@ -136,6 +188,8 @@ pub struct Tool {
     pub id: &'static str,
     /// What people read.
     pub title: &'static str,
+    /// What it is for.
+    pub section: Section,
     /// What it was called in the original program.
     pub formerly: &'static [&'static str],
     /// What can be set.
@@ -168,6 +222,7 @@ impl Tool {
         Self {
             id: O::ID,
             title: O::TITLE,
+            section: O::SECTION,
             formerly: O::FORMERLY,
             fields: O::FIELDS,
             usual: || O::default().write(),
