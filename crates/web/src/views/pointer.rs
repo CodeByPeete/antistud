@@ -45,7 +45,8 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
             let mut hint = canvas.hint;
             let before = hint.peek().as_ref().map(|(eye, hint)| (*eye, hint.picked.clone()));
             if aimed != before {
-                let shown = |(eye, picked)| Some((eye, Hint::new(&editor, viewing.eyes.get(eye)?.part?, picked)));
+                let shown =
+                    |(eye, picked): (usize, _)| Some((eye, Hint::new(&editor, viewing.eyes.get(eye)?.part?, picked)));
                 hint.set(aimed.and_then(shown));
             }
         }

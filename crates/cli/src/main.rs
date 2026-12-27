@@ -9,7 +9,7 @@ use std::process::ExitCode;
 
 use disk::Disk;
 use editor::{Editor, FaceStyle, LineStyle, Stage, Store, Theme, Viewing, commands};
-use ldraw::{Document, FileKey, Layer, LineId, Palette};
+use ldraw::{Document, FileKey, Layer, Library, LineId, Palette, flatten_lines};
 use serde_json::{Value, json};
 use tools::Selection;
 use viewport::{Area, Camera, Frame, Renderer};
@@ -133,7 +133,7 @@ impl Places {
     }
 }
 
-/// An editor with the part and all files it needs.
+/// An editor with the part, all files it needs and what is to be selected.
 async fn open(request: &Request<'_>, path: &Path) -> Result<(Editor, Places), Failure> {
     let folder = request.option("library").map(PathBuf::from).or_else(|| std::env::var_os("LDRAWDIR").map(Into::into));
     let library = Disk::new(folder.ok_or("Say where the library is: --library FOLDER")?);
@@ -158,7 +158,13 @@ async fn open(request: &Request<'_>, path: &Path) -> Result<(Editor, Places), Fa
         }
         places.load(&mut editor, wanted).await?;
     }
+    let selection = request.option("select").map(|lines| {
+        read_selection(&document, editor.library(), lines).ok_or("--select needs lines of the part, like 3,7-9,12#0")
+    });
     editor.open(name, None, document);
+    if let Some(selection) = selection {
+        editor.select(selection?)?;
+    }
     Ok((editor, places))
 }
 
@@ -169,10 +175,6 @@ async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str
         Ok::<_, String>((name.to_owned(), value.to_owned()))
     };
     let values = settings.iter().map(value).collect::<Result<_, _>>()?;
-    if let Some(lines) = request.option("select") {
-        let part = editor.part().ok_or("The part is gone")?;
-        editor.select(marked(part.document(), lines).ok_or("--select needs lines of the part, like 3,7-9,12#0")?)?;
-    }
     let done = editor.run_with(&mut Viewing::default(), command, &values)?;
     let mut counts = Vec::new();
     if let Some(job) = editor.job() {
@@ -188,27 +190,34 @@ async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str
     }
     let points: Vec<_> = part.selection().points.values().map(tools::SettingValue::write).collect();
     Ok(json!({ "changed": part.is_changed(), "message": done.message, "result": counts,
-        "selected": { "lines": mark(part.document(), part.selection()), "points": points } }))
+        "selected": { "lines": write_selection(part.document(), part.selection()), "points": points } }))
 }
 
-/// The lines, and single shapes that come with them, that something like `3,7-9,12#0` means.
-fn marked(document: &Document, text: &str) -> Option<Selection> {
+/// The lines, and single shapes that come with them, that something like `3,7-9,12#0` means. Nothing if the part doesn't
+/// have them all.
+fn read_selection(document: &Document, library: &Library, text: &str) -> Option<Selection> {
+    let position = |number: &str| number.parse::<usize>().ok()?.checked_sub(1);
     let mut selection = Selection::default();
-    let line = |number: &str| Some(document.line_at(number.parse::<usize>().ok()?.checked_sub(1)?)?.id());
     for word in text.split(',') {
+        let mut next = Selection::default();
         if let Some((number, place)) = word.split_once('#') {
-            selection.inside.insert((line(number)?, place.parse().ok()?));
+            let line = document.line_at(position(number)?)?.id();
+            let place = Some(place.parse().ok()?);
+            let shapes = flatten_lines(document, None, library, &|other| other == line).shapes;
+            next.inside.insert((line, shapes.iter().find(|placed| placed.inside == place)?.inside?));
         } else {
             let (first, last) = word.split_once('-').unwrap_or((word, word));
-            let [first, last] = [first, last].map(|number| document.position(line(number)?));
-            selection.lines.extend((first?..=last?).filter_map(|at| Some(document.line_at(at)?.id())));
+            let (first, last) = (position(first)?, position(last)?);
+            next.lines = (first..=last).map(|at| Some(document.line_at(at)?.id())).collect::<Option<_>>()?;
+            next.lines.first()?;
         }
+        selection.add(next);
     }
     Some(selection)
 }
 
-/// Selected lines and shapes, as [`marked`] reads them.
-fn mark(document: &Document, selection: &Selection) -> String {
+/// Selected lines and shapes, as [`read_selection`] reads them.
+fn write_selection(document: &Document, selection: &Selection) -> String {
     let number = |line: &LineId| document.position(*line).map(|at| at + 1);
     let mut lines: Vec<usize> = selection.lines.iter().filter_map(number).collect();
     lines.sort_unstable();
@@ -264,4 +273,25 @@ async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Valu
 fn style<T: Copy>(all: &[(T, &str)], kind: &str, name: &str) -> Result<T, Failure> {
     let known = all.iter().find(|(_, command)| command.strip_prefix(kind).is_some_and(|end| end[1..] == *name));
     known.map(|(style, _)| *style).ok_or_else(|| format!("There is no --{kind} {name}\n{HELP}").into())
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "a test may stop")]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_selection_is_read_only_if_the_part_has_all_of_it() {
+        let mut library = Library::default();
+        library.insert(FileKey::new(Layer::Beside, "two.dat"), Document::parse("2 24 0 0 0 1 0 0\n2 24 0 0 0 2 0 0"));
+        let line = "2 24 0 0 0 1 0 0";
+        let document = Document::parse(&format!("{line}\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 two.dat\n{line}"));
+        let read = |text: &str| Some(write_selection(&document, &read_selection(&document, &library, text)?));
+        for (text, same) in [("3", "3"), ("1-3", "1-3"), ("2#1,1", "1,2#1"), ("2,2#0", "2"), ("2#0,1-2", "1-2")] {
+            assert_eq!(read(text).as_deref(), Some(same), "{text}");
+        }
+        for text in ["", "0", "4", "3-1", "1-4", "1-99999999999", "2#2", "1#0", "a", "1,"] {
+            assert_eq!(read(text), None, "{text}");
+        }
+    }
 }
