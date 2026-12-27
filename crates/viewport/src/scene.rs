@@ -251,9 +251,9 @@ pub enum FaceMode {
     RandomShapes,
     /// Each in a random colour that belongs to the tag of its instance, if that has one.
     RandomInstances,
-    /// The front in one colour, the back in another.
+    /// The front in one colour, the back in another, except where backs may not be left out.
     Sides,
-    /// Their own colour, and the back in a warning colour.
+    /// Their own colour, and the back in a warning colour, with the same exception.
     MarkedBack,
     /// Only fronts are seen.
     FrontOnly,

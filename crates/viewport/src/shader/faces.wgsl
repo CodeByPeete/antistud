@@ -237,17 +237,15 @@ fn face_colour(in: FacePoint) -> vec4f {
     var normal = normalize(in.light_normal);
     if !is_front { normal = -normal; }
     let known = (in.flags & KNOWN) != 0u;
-    if frame.mode == FRONT_ONLY && !is_front && (in.flags & CLIPPED) != 0u && in.colour.a == 1.0 { discard; }
+    let clipped = (in.flags & CLIPPED) != 0u;
+    if frame.mode == FRONT_ONLY && !is_front && clipped && in.colour.a == 1.0 { discard; }
 
     var colour = in.colour.rgb;
-    if frame.mode == SIDES {
+    if frame.mode == SIDES || frame.mode == MARKED_BACK {
+        // Where backs are meant to be seen, there is nothing to warn about.
         if !known { colour = frame.unknown.rgb; }
-        else if is_front { colour = frame.front.rgb; }
-        else { colour = frame.back.rgb; }
-    }
-    if frame.mode == MARKED_BACK {
-        if !known { colour = frame.unknown.rgb; }
-        else if !is_front { colour = frame.back.rgb; }
+        else if clipped && !is_front { colour = frame.back.rgb; }
+        else if clipped && frame.mode == SIDES { colour = frame.front.rgb; }
     }
     if frame.mode == FLATNESS || frame.mode == BULGES { colour = heat_colour(in.heat); }
 
