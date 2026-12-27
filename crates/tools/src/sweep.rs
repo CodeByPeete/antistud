@@ -54,13 +54,12 @@ impl Operation for Sweep {
         if !shapes.iter().any(|shape| shape.kind() == ShapeKind::Line) {
             return Err(Refusal::NeedsSelection("the lines of two paths and of a shape".into()));
         }
-        let [longest, curve, centre, crease, turn] =
-            [self.longest, self.curve, self.centre, self.crease, self.turn].map(Decimal::to_f64);
-        let Self { changes, widened, inverted, .. } = *self;
-        let sweep = mesh::Sweep { longest, changes, curve, centre, crease, turn, widened, inverted };
-        let made = swept(shapes, &sweep).map_err(|fault| Refusal::Impossible(fault.to_string().into()))?;
+        let Self { longest, changes, curve, centre, crease, turn, widened, inverted } = *self;
+        let sweep = mesh::Sweep { longest, changes, curve, centre, turn, widened, inverted };
+        let made = swept(shapes, &sweep).map_err(|why| Refusal::Impossible(why.into()))?;
 
-        let edges = made.edges.into_iter().map(|ends| Shape::line(Colour::EDGE, ends.map(exact)));
+        let across = made.places.into_iter().filter(|(bend, _)| *bend > crease.to_f64()).flat_map(|(_, shape)| shape);
+        let edges = made.edges.into_iter().chain(across).map(|ends| Shape::line(Colour::EDGE, ends.map(exact)));
         let faces = made.faces.into_iter().filter_map(|corners| {
             let corners: Vec<_> = corners.into_iter().map(exact).collect();
             let kind = if corners.len() == 3 { ShapeKind::Triangle } else { ShapeKind::Quad };

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use mesh::{Matrix, Placement, Profile, Reduction, Solid, Sweep, Triangle, Vector};
+use mesh::{Matrix, Operation, Placement, Profile, Reduction, Solid, Sweep, Triangle, Vector};
 
 const TOLERANCE: f64 = 1e-3;
 const REDUCTION: Reduction = Reduction { join: 0.1, gap: 0.1, straightness: 0.9999 };
@@ -49,7 +49,7 @@ fn joined_bodies_have_neither_holes_nor_inner_walls() {
         // They only share an edge.
         (cube([2000.0, 2000.0, 0.0], 1000.0, 'b'), 16.0, 24),
     ] {
-        let joined = reduced(&large.union(&other, TOLERANCE).unwrap());
+        let joined = reduced(&large.combined(Operation::Union, &other, TOLERANCE).unwrap());
         assert!((volume(joined.clone()) - size * 1e9).abs() < 1.0);
         assert_eq!((joined.len(), open_sides(&joined)), (triangles, 0));
     }
@@ -65,28 +65,29 @@ fn pairs() -> impl Iterator<Item = [Solid<char>; 2]> {
     (0..60).map(move |at| {
         ['a', 'b'].map(|mark| {
             let form = match (at + usize::from(mark == 'b') * at / 5) % 5 {
-                0 => Solid::cuboid(Vector([1000.0; 3]), mark),
-                1 => Solid::ball(12, 1000.0, mark),
-                2 => Solid::ringed_ball(9, 1000.0, mark),
-                3 => Solid::cone(11, [1000.0; 2], 1000.0, mark),
-                _ => Solid::cone(7, [0.0, 1000.0], 1000.0, mark),
+                0 => Solid::cuboid(Vector([1.0; 3]), mark),
+                1 => Solid::ball(12, mark),
+                2 => Solid::ringed_ball(9, mark),
+                3 => Solid::turned(11, &[[1.0, 0.0], [1.0, 1.0]], mark),
+                _ => Solid::turned(7, &[[0.0, 0.0], [1.0, 1.0]], mark),
             };
             let around = Vector([number(-1.0, 1.0), number(-1.0, 1.0), number(-1.0, 1.0)]);
             let turned = Matrix::rotation(around, number(0.0, 360.0));
-            let stretched = Matrix::scale(Vector([number(0.3, 2.0), number(0.3, 2.0), -number(0.3, 2.0)]));
+            let stretched = Matrix::scale(Vector([number(300.0, 2e3), number(300.0, 2e3), -number(300.0, 2e3)]));
             let offset = Vector([number(-900.0, 900.0), number(-900.0, 900.0), number(-900.0, 900.0)]);
             form.placed(&Placement { matrix: turned * stretched, offset })
         })
     })
 }
 
+const OPERATIONS: [Operation; 3] = [Operation::Union, Operation::Difference, Operation::Intersection];
+
 /// proves: GEB-087 GEB-088 GEB-089
 #[test]
 fn volumes_add_up_and_nothing_is_open() {
     let mut open_before = 0;
     for [a, b] in pairs() {
-        let [joined, cut, shared] =
-            [Solid::union, Solid::difference, Solid::intersection].map(|make| make(&a, &b, TOLERANCE).unwrap());
+        let [joined, cut, shared] = OPERATIONS.map(|operation| a.combined(operation, &b, TOLERANCE).unwrap());
         let [of_a, of_b, joined_size, cut_size, shared_size] =
             [&a, &b, &joined, &cut, &shared].map(|solid| volume(solid.triangles()));
         assert!(of_a > 0.0 && of_b > 0.0);
@@ -105,8 +106,9 @@ fn volumes_add_up_and_nothing_is_open() {
 
 #[test]
 fn reducing_keeps_marks_apart() {
-    let row = cube([0.0; 3], 1000.0, 'a').union(&cube([2000.0, 0.0, 0.0], 1000.0, 'a'), TOLERANCE).unwrap();
-    let row = row.union(&cube([4000.0, 0.0, 0.0], 1000.0, 'b'), TOLERANCE).unwrap();
+    let row = [(2000.0, 'a'), (4000.0, 'b')].into_iter().fold(cube([0.0; 3], 1000.0, 'a'), |row, (x, mark)| {
+        row.combined(Operation::Union, &cube([x, 0.0, 0.0], 1000.0, mark), TOLERANCE).unwrap()
+    });
     let triangles = reduced(&row);
     assert_eq!(triangles.len(), 20);
     let area = |of: char| -> f64 {
@@ -120,21 +122,9 @@ fn reducing_keeps_marks_apart() {
 fn any_tolerance_comes_to_an_end() {
     let [a, b] = pairs().nth(7).unwrap();
     for tolerance in [1e-300, 1e-12, 1.0, 500.0, 1e9] {
-        assert!(a.union(&b, tolerance).is_some());
-        assert!(a.difference(&b, tolerance).is_some());
+        assert!(OPERATIONS.iter().all(|operation| a.combined(*operation, &b, tolerance).is_some()));
     }
 }
-
-const SWEEP: Sweep = Sweep {
-    longest: 100_000.0,
-    changes: 1,
-    curve: 10.0,
-    centre: 0.5,
-    crease: 180.0,
-    turn: 0.0,
-    widened: false,
-    inverted: false,
-};
 
 /// proves: GEA-147
 ///
@@ -146,11 +136,11 @@ fn straight_paths_can_be_widened() {
     let shape = [[Vector([-1.0, 0.0, 0.0]), Vector([1.0, 0.0, 0.0])]];
     let shape = Profile { segments: &shape, direction: [Vector::ZERO, Vector([0.0, -1.0, 0.0])] };
     for longest in [0.7, 1.1, 3.0] {
-        let sweep = Sweep { longest, widened: true, crease: -1.0, ..SWEEP };
-        let swept = sweep.along([&first, &second], [shape; 2], &[]).unwrap();
+        let sweep = Sweep { longest, widened: true, ..Sweep::default() };
+        let swept = sweep.along([&first, &second], [shape; 2]).unwrap();
         let count = (first[0][1].length() / longest) as usize + 1;
-        assert_eq!((swept.faces.len(), swept.edges.len()), (count, count + 1));
-        assert!(swept.edges.iter().all(|[a, b]| ((*b - *a).length() - 2.0).abs() < 1e-9));
+        assert_eq!((swept.faces.len(), swept.places.len()), (count, count + 1));
+        assert!(swept.places.iter().flat_map(|(_, shape)| shape).all(|[a, b]| ((*b - *a).length() - 2.0).abs() < 1e-9));
     }
 }
 
@@ -159,9 +149,9 @@ fn what_cannot_be_swept_is_nothing() {
     let path = [[Vector::ZERO, Vector([0.0, 0.0, 1e5])]];
     let other = [[Vector([0.0, 1.0, 0.0]), Vector([0.0, 1.0, 1e5])]];
     let shape = Profile { segments: &path, direction: other[0] };
-    assert!(SWEEP.along([&path, &other], [shape; 2], &[]).is_some());
-    assert!(Sweep { longest: 1e-4, ..SWEEP }.along([&path, &other], [shape; 2], &[]).is_none());
-    assert!(SWEEP.along([&path, &[]], [shape; 2], &[]).is_none());
+    assert!(Sweep::default().along([&path, &other], [shape; 2]).is_some());
+    assert!(Sweep { longest: 1e-4, ..Sweep::default() }.along([&path, &other], [shape; 2]).is_none());
+    assert!(Sweep::default().along([&path, &[]], [shape; 2]).is_none());
     let nowhere = Profile { direction: [Vector::ZERO; 2], ..shape };
-    assert!(SWEEP.along([&path, &other], [shape, nowhere], &[]).is_none());
+    assert!(Sweep::default().along([&path, &other], [shape, nowhere]).is_none());
 }

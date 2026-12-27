@@ -11,10 +11,9 @@ use std::time::Instant;
 use common::Given;
 use decimal::Decimal;
 use ldraw::{
-    Colour, Detail, Document, Drawn, Extrusion, Form, Library, Meaning, Place, Solid, SolidOperation, SolidSetting,
-    compile,
+    Colour, Detail, Document, Drawn, Form, Library, Meaning, Place, Solid, SolidOperation, SolidSetting, compile,
 };
-use mesh::{Matrix, Placement, Vector};
+use mesh::{Matrix, Placement, Sweep, Vector};
 use oracle::Job;
 use tools::{Input, Refusal, Selection, Setup, Tool};
 
@@ -402,7 +401,7 @@ fn settings_for_extruding_count_from_their_line_on() {
     let Meaning::Solid(theirs) = Document::parse(theirs).line_at(0).unwrap().meaning().clone() else {
         panic!("not a solid line")
     };
-    let ours = Solid::Setting(SolidSetting::Extrusion(Extrusion::default()));
+    let ours = Solid::Setting(SolidSetting::Extrusion(Sweep::default()));
     assert_eq!(*theirs, ours);
     assert_eq!(
         ours.to_string(),

@@ -4,12 +4,13 @@ mod compile;
 mod sweep;
 
 pub use compile::{Compiled, Detail, Origin, compile};
-pub use sweep::{SweepFault, swept};
+pub use mesh::Operation;
+pub use sweep::swept;
 
 use std::fmt;
 
 use decimal::Decimal;
-use mesh::Placement;
+use mesh::{Placement, Sweep};
 
 use crate::Colour;
 use crate::meaning::Written;
@@ -77,17 +78,6 @@ pub enum Form {
     Extrusion,
 }
 
-/// How two bodies become one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Operation {
-    /// Both together.
-    Union,
-    /// The first without the second.
-    Difference,
-    /// Where both are.
-    Intersection,
-}
-
 /// Something that applies to the bodies that follow.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Setting {
@@ -104,40 +94,7 @@ pub enum Setting {
     /// Leaves the triangles as they come from the calculation.
     Raw,
     /// How lines are extruded.
-    Extrusion(Extrusion),
-}
-
-/// How lines are extruded.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Extrusion {
-    /// The longest piece.
-    pub segment_length: Decimal,
-    /// How many steps lead from the first path to the second.
-    pub transitions: u32,
-    /// 1 is even, 10 like an S, 100 abrupt.
-    pub curve: Decimal,
-    /// Where the middle of the curve is, 0 to 1.
-    pub centre: Decimal,
-    /// Turn around the first path in degrees.
-    pub rotation: Decimal,
-    /// Whether sharp corners are evened out.
-    pub compensated: bool,
-    /// Whether the front is inside.
-    pub inverted: bool,
-}
-
-impl Default for Extrusion {
-    fn default() -> Self {
-        Self {
-            segment_length: Decimal::new(100_000, 0),
-            transitions: 1,
-            curve: Decimal::new(10, 0),
-            centre: Decimal::new(5, 1),
-            rotation: Decimal::ZERO,
-            compensated: false,
-            inverted: false,
-        }
-    }
+    Extrusion(Sweep<Decimal>),
 }
 
 impl Form {
@@ -158,10 +115,8 @@ impl Form {
     }
 }
 
-impl Operation {
-    const ALL: [(Self, &'static str); 3] =
-        [(Self::Union, "UNION"), (Self::Difference, "DIFFERENCE"), (Self::Intersection, "INTERSECTION")];
-}
+const OPERATIONS: [(Operation, &str); 3] =
+    [(Operation::Union, "UNION"), (Operation::Difference, "DIFFERENCE"), (Operation::Intersection, "INTERSECTION")];
 
 impl Solid {
     /// Where the line puts its body, to change it. Nothing for lines that don't put one anywhere.
@@ -188,7 +143,7 @@ impl Solid {
             number(text).map(Decimal::to_f64)
         };
         let begins = |word: &str| command.starts_with(word);
-        if let Some((operation, _)) = Operation::ALL.iter().find(|(_, word)| begins(word)) {
+        if let Some((operation, _)) = OPERATIONS.iter().find(|(_, word)| begins(word)) {
             let [a, b, name] = rest else { return None };
             let sources = [a, b].map(|name| (*name).to_owned());
             return Some(Self::Combine { operation: *operation, sources, name: (*name).to_owned() });
@@ -239,17 +194,15 @@ fn placed(
 }
 
 /// `seg_len= 100000 no_of_tr= 1 curve= 10 center= .5 rot= 0 comp= false invert= false`; only the values count.
-fn extrusion(words: &[&str], number: &impl Fn(&str) -> Option<Decimal>) -> Option<Extrusion> {
-    let [_, length, _, transitions, _, curve, _, centre, _, rotation, _, compensated, _, inverted] = words else {
-        return None;
-    };
-    Some(Extrusion {
-        segment_length: number(length)?,
-        transitions: transitions.parse().ok()?,
+fn extrusion(words: &[&str], number: &impl Fn(&str) -> Option<Decimal>) -> Option<Sweep<Decimal>> {
+    let [_, longest, _, changes, _, curve, _, centre, _, turn, _, widened, _, inverted] = words else { return None };
+    Some(Sweep {
+        longest: number(longest)?,
+        changes: changes.parse().ok()?,
         curve: number(curve)?,
         centre: number(centre)?,
-        rotation: number(rotation)?,
-        compensated: compensated.eq_ignore_ascii_case("true"),
+        turn: number(turn)?,
+        widened: widened.eq_ignore_ascii_case("true"),
         inverted: inverted.eq_ignore_ascii_case("true"),
     })
 }
@@ -267,7 +220,7 @@ impl fmt::Display for Solid {
                 write!(f, "TRANSFORM {source} {name} {colour}{}", Written(&written))
             }
             Self::Combine { operation, sources: [a, b], name } => {
-                let word = Operation::ALL.iter().find(|(other, _)| other == operation).map_or("", |(_, word)| word);
+                let word = OPERATIONS.iter().find(|(other, _)| other == operation).map_or("", |(_, word)| word);
                 write!(f, "{word} {a} {b} {name}")
             }
             Self::Compile(name) => write!(f, "COMPILE {name}"),
@@ -285,18 +238,10 @@ impl fmt::Display for Setting {
             Self::Straightness(value) => write!(f, "EDGE_COLLAPSE_EPSILON {value}"),
             Self::JoinDistance(value) => write!(f, "UNIFY_EPSILON {value}"),
             Self::Raw => f.write_str("DONT_OPTIMISE"),
-            Self::Extrusion(Extrusion {
-                segment_length,
-                transitions,
-                curve,
-                centre,
-                rotation,
-                compensated,
-                inverted,
-            }) => write!(
+            Self::Extrusion(Sweep { longest, changes, curve, centre, turn, widened, inverted }) => write!(
                 f,
-                "EXT_CFG seg_len= {segment_length} no_of_tr= {transitions} curve= {curve} center= {centre} \
-                 rot= {rotation} comp= {compensated} invert= {inverted}"
+                "EXT_CFG seg_len= {longest} no_of_tr= {changes} curve= {curve} center= {centre} rot= {turn} \
+                 comp= {widened} invert= {inverted}"
             ),
         }
     }

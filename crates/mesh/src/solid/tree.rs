@@ -1,201 +1,176 @@
+use std::collections::VecDeque;
+
 use super::{Face, Plane};
 use crate::Vector;
 
-/// Bodies that would be cut into more pieces than this aren't calculated.
-const MOST_PIECES: usize = 1_000_000;
+/// How much work is done for two bodies before giving up: a few seconds, and less memory than a browser has.
+const MOST_WORK: u32 = 300_000_000;
+/// The work of cutting a surface, which also takes memory, compared to that of finding out on which side it is.
+const CUTTING: u32 = 100;
 
-/// A part of space, seen from a body.
+/// A side of a plane or of a surface.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Region {
-    Inside,
-    Outside,
-}
-
-/// Where to look when a surface lies exactly on one of the body.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Beside {
-    /// Right in front of the surface.
+pub(super) enum Side {
     Front,
-    /// Right behind it.
     Back,
 }
 
-impl Beside {
+impl Side {
     pub(super) const BOTH: [Self; 2] = [Self::Front, Self::Back];
+
+    fn other(self) -> Self {
+        if self == Self::Front { Self::Back } else { Self::Front }
+    }
 }
 
-const FRONT: usize = 0;
-const BACK: usize = 1;
+/// Something for each side: front, back.
+type Sides<S> = [S; 2];
 
-/// Divides space by the planes of a body, over and over, until every part is inside or outside.
-pub(super) struct Tree {
-    nodes: Vec<Node>,
+/// Divides surfaces by planes.
+pub(super) struct Knife {
+    /// Points closer to a plane than this are on it.
     tolerance: f64,
-    /// The lowest and the highest corner of the body.
-    bounds: [Vector; 2],
+    /// How much work it still does.
+    left: u32,
+}
+
+impl Knife {
+    pub(super) const fn new(tolerance: f64) -> Self {
+        Self { tolerance, left: MOST_WORK }
+    }
+
+    /// The parts of a surface in front of a plane and behind it, without corners where there is none. A surface on the
+    /// plane goes to the side `on`. Nothing if it was used too much.
+    fn split(&mut self, corners: Vec<Vector>, plane: Plane, on: Option<Side>) -> Option<Sides<Vec<Vector>>> {
+        let side = |corner: &Vector| {
+            let height = plane.height(*corner);
+            (height.abs() > self.tolerance).then_some(if height > 0.0 { Side::Front } else { Side::Back })
+        };
+        let own = corners.iter().find_map(side).or(on);
+        let is_cut = corners.iter().filter_map(side).any(|other| Some(other) != own);
+        let mut parts = [Vec::new(), Vec::new()];
+        if !is_cut {
+            self.left = self.left.checked_sub(1)?;
+            if let Some(own) = own {
+                parts[own as usize] = corners;
+            }
+            return Some(parts);
+        }
+        for (at, corner) in corners.iter().enumerate() {
+            let next = &corners[(at + 1) % corners.len()];
+            let (here, there) = (side(corner), side(next));
+            for (part, beside) in parts.iter_mut().zip(Side::BOTH) {
+                if here != Some(beside.other()) {
+                    part.push(*corner);
+                }
+            }
+            if here.is_some_and(|here| there == Some(here.other())) {
+                // From the same end for both surfaces at an edge, so that they get exactly the same point.
+                let (a, b) = if here == Some(Side::Front) { (*corner, *next) } else { (*next, *corner) };
+                let (above, below) = (plane.height(a), plane.height(b));
+                let point = a.toward(b, above / (above - below));
+                parts.iter_mut().for_each(|part| part.push(point));
+            }
+        }
+        self.left = self.left.checked_sub(CUTTING)?;
+        Some(parts)
+    }
+}
+
+/// A part of space, seen from a body.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Space {
+    Inside,
+    Outside,
+    /// Partly inside, partly outside: the node with this number divides it.
+    Divided(usize),
 }
 
 struct Node {
     plane: Plane,
-    /// What divides the space in front and behind. Without anything, the front is outside, the back inside.
-    next: [Option<usize>; 2],
+    sides: Sides<Space>,
 }
 
-/// Where a surface is, seen from a plane.
-enum Split {
-    On,
-    Beside(usize),
-    Across([Vec<Vector>; 2]),
+/// Divides space by the planes of a body, over and over, until every part is inside or outside.
+pub(super) struct Tree {
+    nodes: Vec<Node>,
+    /// The lowest and the highest corner of the body: everything beyond is outside, even if the body is open.
+    bounds: Sides<Vector>,
 }
 
 impl Tree {
-    /// Nothing if it would get too large.
-    pub(super) fn new<T>(faces: &[Face<T>], tolerance: f64) -> Option<Self> {
-        let corners = faces.iter().flat_map(|face| &face.corners);
-        let mut tree = Self { nodes: Vec::new(), tolerance, bounds: bounds(corners) };
-        let mut pieces = faces.len();
+    /// Nothing if it is too much work.
+    pub(super) fn new<T>(faces: &[Face<T>], knife: &mut Knife) -> Option<Self> {
+        let mut nodes = Vec::new();
         let all: Vec<_> = faces.iter().map(|face| (face.corners.clone(), face.plane)).collect();
-        let mut waiting = vec![(all, None)];
-        while let Some((faces, from)) = waiting.pop() {
-            let mut faces = faces.into_iter();
-            let Some((_, plane)) = faces.next() else { continue };
-            let node = tree.nodes.len();
-            if let Some((parent, side)) = from {
-                let parent: &mut Node = &mut tree.nodes[parent];
-                parent.next[side] = Some(node);
-            }
-            tree.nodes.push(Node { plane, next: [None; 2] });
+        // What the nodes that come next divide, in their order.
+        let mut waiting = VecDeque::from([all]);
+        while let Some(faces) = waiting.pop_front() {
+            let Some(&(_, plane)) = faces.first() else { break };
             let mut sides = [Vec::new(), Vec::new()];
-            for (corners, own) in faces {
-                match split(&corners, plane, tolerance) {
-                    Split::On => {}
-                    Split::Beside(side) => sides[side].push((corners, own)),
-                    Split::Across(parts) => {
-                        pieces += 1;
-                        sides.iter_mut().zip(parts).for_each(|(side, part)| side.push((part, own)));
+            for (corners, own) in faces.into_iter().skip(1) {
+                for (side, part) in sides.iter_mut().zip(knife.split(corners, plane, None)?) {
+                    if !part.is_empty() {
+                        side.push((part, own));
                     }
                 }
             }
-            if pieces > MOST_PIECES {
-                return None;
-            }
             let [front, back] = sides;
-            waiting.extend([(front, Some((node, FRONT))), (back, Some((node, BACK)))]);
+            let sides = [(front, Space::Outside), (back, Space::Inside)].map(|(faces, space)| {
+                if faces.is_empty() {
+                    return space;
+                }
+                waiting.push_back(faces);
+                Space::Divided(nodes.len() + waiting.len())
+            });
+            nodes.push(Node { plane, sides });
         }
-        Some(tree)
+        Some(Self { nodes, bounds: bounds(faces.iter().flat_map(|face| &face.corners)) })
     }
 
     /// The parts of surfaces that are in a region. What lies on the body counts as in it if everything at `sides` is.
-    /// Nothing if there would be too many.
-    pub(super) fn part<T: Copy>(&self, faces: &[Face<T>], region: Region, sides: &[Beside]) -> Option<Vec<Face<T>>> {
+    /// Nothing if it is too much work.
+    pub(super) fn part<T: Copy>(
+        &self,
+        faces: &[Face<T>],
+        region: Space,
+        sides: &[Side],
+        knife: &mut Knife,
+    ) -> Option<Vec<Face<T>>> {
         let mut found = Vec::new();
         for face in faces {
-            if !self.may_touch(face) {
-                if region == Region::Outside {
-                    found.push(face.clone());
-                }
-                continue;
-            }
+            let ([low, high], [least, most]) = (bounds(&face.corners), self.bounds);
+            let is_beyond = (0..3).any(|axis| low[axis] > most[axis] || high[axis] < least[axis]);
+            let everything = if is_beyond { Space::Outside } else { Space::Divided(0) };
             let mut pieces = vec![face.corners.clone()];
             let mut is_whole = true;
             for side in sides {
-                let mut kept = Vec::new();
-                for piece in pieces {
-                    is_whole &= self.keep(piece, face.plane.normal, region, *side, &mut kept);
+                let mut waiting: Vec<_> = pieces.drain(..).map(|piece| (piece, everything)).collect();
+                while let Some((piece, space)) = waiting.pop() {
+                    if let Space::Divided(node) = space {
+                        let node = &self.nodes[node];
+                        let is_along = face.plane.normal.dot(node.plane.normal) > 0.0;
+                        let on = if is_along { *side } else { side.other() };
+                        let parts = knife.split(piece, node.plane, Some(on))?;
+                        waiting.extend(parts.into_iter().zip(node.sides).filter(|(part, _)| !part.is_empty()));
+                    } else if space == region {
+                        pieces.push(piece);
+                    } else {
+                        is_whole = false;
+                    }
                 }
-                pieces = kept;
             }
             if is_whole {
                 found.push(face.clone());
             } else {
                 found.extend(pieces.into_iter().map(|corners| Face { corners, ..*face }));
             }
-            if found.len() > MOST_PIECES {
-                return None;
-            }
         }
         Some(found)
     }
-
-    /// Collects the pieces of a surface that are in a region and says whether that is all of it.
-    fn keep(
-        &self,
-        corners: Vec<Vector>,
-        normal: Vector,
-        region: Region,
-        beside: Beside,
-        kept: &mut Vec<Vec<Vector>>,
-    ) -> bool {
-        let mut is_whole = true;
-        let mut waiting = vec![(corners, if self.nodes.is_empty() { Err(Region::Outside) } else { Ok(0) })];
-        while let Some((corners, at)) = waiting.pop() {
-            let node = match at {
-                Ok(node) => &self.nodes[node],
-                Err(found) if found == region => {
-                    kept.push(corners);
-                    continue;
-                }
-                Err(_) => {
-                    is_whole = false;
-                    continue;
-                }
-            };
-            let next =
-                |side: usize| node.next[side].ok_or(if side == FRONT { Region::Outside } else { Region::Inside });
-            match split(&corners, node.plane, self.tolerance) {
-                Split::On => {
-                    let is_front = (normal.dot(node.plane.normal) > 0.0) == (beside == Beside::Front);
-                    waiting.push((corners, next(if is_front { FRONT } else { BACK })));
-                }
-                Split::Beside(side) => waiting.push((corners, next(side))),
-                Split::Across([front, back]) => waiting.extend([(front, next(FRONT)), (back, next(BACK))]),
-            }
-        }
-        is_whole
-    }
-
-    fn may_touch<T>(&self, face: &Face<T>) -> bool {
-        let [low, high] = bounds(&face.corners);
-        let [least, most] = self.bounds;
-        (0..3).all(|axis| low[axis] <= most[axis] + self.tolerance && high[axis] >= least[axis] - self.tolerance)
-    }
 }
 
-fn bounds<'a>(points: impl IntoIterator<Item = &'a Vector>) -> [Vector; 2] {
+fn bounds<'a>(points: impl IntoIterator<Item = &'a Vector>) -> Sides<Vector> {
     let none = [Vector([f64::INFINITY; 3]), Vector([f64::NEG_INFINITY; 3])];
     points.into_iter().fold(none, |[low, high], point| [low.zip(*point, f64::min), high.zip(*point, f64::max)])
-}
-
-fn split(corners: &[Vector], plane: Plane, tolerance: f64) -> Split {
-    let height = |corner: &Vector| {
-        let height = plane.height(*corner);
-        if height.abs() <= tolerance { 0.0 } else { height }
-    };
-    let is_in_front = corners.iter().any(|corner| height(corner) > 0.0);
-    let is_behind = corners.iter().any(|corner| height(corner) < 0.0);
-    match (is_in_front, is_behind) {
-        (false, false) => return Split::On,
-        (true, false) => return Split::Beside(FRONT),
-        (false, true) => return Split::Beside(BACK),
-        (true, true) => {}
-    }
-    let mut parts = [Vec::with_capacity(corners.len() + 1), Vec::with_capacity(corners.len() + 1)];
-    for (at, corner) in corners.iter().enumerate() {
-        let next = corners[(at + 1) % corners.len()];
-        let (here, there) = (height(corner), height(&next));
-        if here >= 0.0 {
-            parts[FRONT].push(*corner);
-        }
-        if here <= 0.0 {
-            parts[BACK].push(*corner);
-        }
-        if here * there < 0.0 {
-            // From the same end for both surfaces at an edge, so that they get exactly the same point.
-            let (a, b) = if here > 0.0 { (*corner, next) } else { (next, *corner) };
-            let (above, below) = (plane.height(a), plane.height(b));
-            let point = a.toward(b, above / (above - below));
-            parts.iter_mut().for_each(|part| part.push(point));
-        }
-    }
-    Split::Across(parts)
 }

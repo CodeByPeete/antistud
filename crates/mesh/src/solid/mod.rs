@@ -7,7 +7,10 @@ mod tree;
 pub use reduce::Reduction;
 
 use crate::{Placement, Vector};
-use tree::{Beside, Region, Tree};
+use tree::{Knife, Side, Space, Tree};
+
+/// Surfaces that reach farther out than this are left out, as nothing exact can be said about them.
+const FARTHEST: f64 = 1e30;
 
 /// A plane that is the front of a surface.
 #[derive(Clone, Copy, Debug)]
@@ -18,18 +21,6 @@ struct Plane {
 }
 
 impl Plane {
-    /// The plane through corners that go counter-clockwise around the front. Nothing if they span no surface.
-    fn through(corners: &[Vector]) -> Option<Self> {
-        let (first, rest) = corners.split_first()?;
-        let spanned = rest.windows(2).map(|pair| (pair[0] - *first).cross(pair[1] - *first));
-        let normal = spanned.fold(Vector::ZERO, |sum, part| sum + part).unit().filter(|normal| normal.is_finite())?;
-        Some(Self { normal, distance: normal.dot(*first) })
-    }
-
-    fn flipped(self) -> Self {
-        Self { normal: -self.normal, distance: -self.distance }
-    }
-
     /// How far a point is in front of it.
     fn height(self, point: Vector) -> f64 {
         self.normal.dot(point) - self.distance
@@ -39,6 +30,7 @@ impl Plane {
 /// A flat surface without dents.
 #[derive(Clone, Debug)]
 struct Face<T> {
+    /// They go counter-clockwise around the front.
     corners: Vec<Vector>,
     /// Stays the same when the surface is cut, so that small pieces don't lose their direction.
     plane: Plane,
@@ -46,14 +38,38 @@ struct Face<T> {
 }
 
 impl<T: Copy> Face<T> {
+    /// Nothing if the direction of its front isn't known.
+    fn new(corners: Vec<Vector>, front: Vector, mark: T) -> Option<Self> {
+        let normal = front.unit().filter(|normal| normal.is_finite())?;
+        let is_near = corners.iter().all(|corner| corner.length() < FARTHEST);
+        let distance = normal.dot(*corners.first().filter(|_| is_near)?);
+        Some(Self { corners, plane: Plane { normal, distance }, mark })
+    }
+
     fn flipped(mut self) -> Self {
         self.corners.reverse();
-        Self { plane: self.plane.flipped(), ..self }
+        let Plane { normal, distance } = self.plane;
+        Self { plane: Plane { normal: -normal, distance: -distance }, ..self }
+    }
+
+    fn triangles(&self) -> impl Iterator<Item = Triangle> {
+        self.corners[1..].windows(2).map(|pair| [self.corners[0], pair[0], pair[1]])
     }
 }
 
 /// Three corners, counter-clockwise around the front.
 pub type Triangle = [Vector; 3];
+
+/// How two bodies become one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Operation {
+    /// Both together.
+    Union,
+    /// The first without the second.
+    Difference,
+    /// Where both are.
+    Intersection,
+}
 
 /// A body, described by the surfaces around it. Each has a mark, which it keeps in everything made from the body.
 ///
@@ -67,19 +83,26 @@ pub struct Solid<T> {
 impl<T: Copy> Solid<T> {
     /// The body inside these flat surfaces without dents. Those that span nothing are left out.
     pub fn new(faces: impl IntoIterator<Item = (Vec<Vector>, T)>) -> Self {
-        let face =
-            |(corners, mark): (Vec<Vector>, T)| Plane::through(&corners).map(|plane| Face { corners, plane, mark });
+        let face = |(corners, mark): (Vec<Vector>, T)| {
+            let first = *corners.first()?;
+            let spanned = corners.windows(2).map(|pair| (pair[0] - first).cross(pair[1] - first));
+            let front = spanned.fold(Vector::ZERO, |sum, part| sum + part);
+            Face::new(corners, front, mark)
+        };
         Self { faces: faces.into_iter().filter_map(face).collect() }
+    }
+
+    /// How many surfaces it has.
+    pub fn size(&self) -> usize {
+        self.faces.len()
     }
 
     /// The body put somewhere else. Mirroring keeps its fronts outside.
     pub fn placed(&self, placement: &Placement) -> Self {
         let mirrors = placement.matrix.determinant() < 0.0;
         let place = |face: &Face<T>| {
-            let corners: Vec<_> = face.corners.iter().map(|corner| *placement * *corner).collect();
-            let normal = placement.matrix.turn_normal(face.plane.normal).unit()?;
-            let distance = normal.dot(*corners.first()?);
-            let face = Face { corners, plane: Plane { normal, distance }, mark: face.mark };
+            let corners = face.corners.iter().map(|corner| *placement * *corner).collect();
+            let face = Face::new(corners, placement.matrix.turn_normal(face.plane.normal), face.mark)?;
             Some(if mirrors { face.flipped() } else { face })
         };
         Self { faces: self.faces.iter().filter_map(place).collect() }
@@ -91,34 +114,26 @@ impl<T: Copy> Solid<T> {
         Solid { faces: self.faces.iter().map(mark).collect() }
     }
 
-    /// Both bodies together. Points closer to a plane than `tolerance` count as on it. Nothing if the bodies are too
-    /// complicated.
-    pub fn union(&self, other: &Self, tolerance: f64) -> Option<Self> {
-        let mut faces = Tree::new(&other.faces, tolerance)?.part(&self.faces, Region::Outside, &[Beside::Front])?;
-        faces.extend(Tree::new(&self.faces, tolerance)?.part(&other.faces, Region::Outside, &Beside::BOTH)?);
-        Some(Self { faces })
-    }
-
-    /// This body without the other one; `tolerance` as in [`Self::union`].
-    pub fn difference(&self, other: &Self, tolerance: f64) -> Option<Self> {
-        let mut faces = Tree::new(&other.faces, tolerance)?.part(&self.faces, Region::Outside, &[Beside::Back])?;
-        let walls = Tree::new(&self.faces, tolerance)?.part(&other.faces, Region::Inside, &Beside::BOTH)?;
-        faces.extend(walls.into_iter().map(Face::flipped));
-        Some(Self { faces })
-    }
-
-    /// What is in both bodies; `tolerance` as in [`Self::union`].
-    pub fn intersection(&self, other: &Self, tolerance: f64) -> Option<Self> {
-        let mut faces = Tree::new(&other.faces, tolerance)?.part(&self.faces, Region::Inside, &[Beside::Back])?;
-        faces.extend(Tree::new(&self.faces, tolerance)?.part(&other.faces, Region::Inside, &Beside::BOTH)?);
+    /// The body made of this one and another one. Points closer to a plane than `tolerance` count as on it. Nothing if
+    /// the bodies are too complicated.
+    ///
+    /// Where surfaces of both lie on each other, that of the first is kept, if any.
+    pub fn combined(&self, operation: Operation, other: &Self, tolerance: f64) -> Option<Self> {
+        let (of_self, beside, of_other) = match operation {
+            Operation::Union => (Space::Outside, Side::Front, Space::Outside),
+            Operation::Difference => (Space::Outside, Side::Back, Space::Inside),
+            Operation::Intersection => (Space::Inside, Side::Back, Space::Inside),
+        };
+        let mut knife = Knife::new(tolerance);
+        let mut faces = Tree::new(&other.faces, &mut knife)?.part(&self.faces, of_self, &[beside], &mut knife)?;
+        let rest = Tree::new(&self.faces, &mut knife)?.part(&other.faces, of_other, &Side::BOTH, &mut knife)?;
+        let is_cut_out = operation == Operation::Difference;
+        faces.extend(rest.into_iter().map(|face| if is_cut_out { face.flipped() } else { face }));
         Some(Self { faces })
     }
 
     /// Its surfaces as triangles, as they come from the calculation. [`Reduction`] makes fewer.
     pub fn triangles(&self) -> impl Iterator<Item = (Triangle, T)> {
-        self.faces.iter().flat_map(|face| {
-            let fan = face.corners.get(1..).unwrap_or_default().windows(2);
-            fan.map(|pair| ([face.corners[0], pair[0], pair[1]], face.mark))
-        })
+        self.faces.iter().flat_map(|face| face.triangles().map(|corners| (corners, face.mark)))
     }
 }

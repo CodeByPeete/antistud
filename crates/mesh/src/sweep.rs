@@ -1,4 +1,4 @@
-use crate::{Matrix, Vector};
+use crate::{Matrix, Placement, Scalar, Vector, cells::Cells};
 
 /// Ends of a path that are at most this far apart, along all axes together, belong together.
 const JOINED: f64 = 0.1;
@@ -18,27 +18,25 @@ pub type Segment = [Vector; 2];
 /// the first path straight to the second.
 #[derive(Clone, Copy, Debug)]
 pub struct Profile<'a> {
-    /// The lines of the shape.
+    /// The lines of the shape. One without length, in both shapes, leaves an edge along the path.
     pub segments: &'a [Segment],
     /// The line that gives its place.
     pub direction: Segment,
 }
 
 /// How a shape is led along two paths. Its place and size follow the first path, its turning the second one.
-#[derive(Clone, Copy, Debug)]
-pub struct Sweep {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sweep<S = f64> {
     /// Longer pieces of a path are divided.
-    pub longest: f64,
+    pub longest: S,
     /// How often the first shape changes into the second or back on the way.
     pub changes: u32,
-    /// How abrupt a change is: 1 is even, larger numbers make an S.
-    pub curve: f64,
+    /// How abrupt a change is: 1 is even, 10 like an S, 100 all at once.
+    pub curve: S,
     /// Where the middle of a change is, from 0 to 1.
-    pub centre: f64,
-    /// Where the path bends by more than this angle in degrees, there are edges across it.
-    pub crease: f64,
+    pub centre: S,
     /// By how many degrees the shape is turned from the start to the end.
-    pub turn: f64,
+    pub turn: S,
     /// Whether the shape is widened in bends, so that what is between them keeps its width.
     pub widened: bool,
     /// Whether fronts and backs are swapped.
@@ -50,70 +48,74 @@ pub struct Sweep {
 pub struct Swept {
     /// Surfaces with three or four corners.
     pub faces: Vec<Vec<Vector>>,
-    /// Edges across the path and along it.
+    /// Edges along the path.
     pub edges: Vec<Segment>,
+    /// The shape at every point of the path, and by how many degrees the path bends there.
+    pub places: Vec<(f64, Vec<Segment>)>,
 }
 
-/// Where the shape is at one point of the paths.
-struct Frame {
-    matrix: Matrix,
-    origin: Vector,
-    /// How much the paths bend here, in degrees.
-    angle: f64,
+impl<S: Scalar> Default for Sweep<S> {
+    /// Changes once, like an S.
+    fn default() -> Self {
+        let [longest, curve, centre, turn] = [100_000.0, 10.0, 0.5, 0.0].map(S::near);
+        Self { longest, changes: 1, curve, centre, turn, widened: false, inverted: false }
+    }
+}
+
+impl<S: Scalar> Sweep<S> {
+    /// The same in another kind of number.
+    pub fn to<T: Scalar>(self) -> Sweep<T> {
+        let [longest, curve, centre, turn] =
+            [self.longest, self.curve, self.centre, self.turn].map(|value| T::near(value.real()));
+        let Self { changes, widened, inverted, .. } = self;
+        Sweep { longest, changes, curve, centre, turn, widened, inverted }
+    }
 }
 
 impl Sweep {
     /// Leads a shape along two paths while it changes into another one. The lines of a path may be in any order and
-    /// direction. `ridges` names points of the shape that leave an edge along the path: each by its line and which end
-    /// of that it is.
+    /// direction.
     ///
-    /// Nothing if the paths or the shapes don't have equally many lines, a direction has no length, or there would be
-    /// too many surfaces.
-    pub fn along(&self, paths: [&[Segment]; 2], shapes: [Profile<'_>; 2], ridges: &[(usize, usize)]) -> Option<Swept> {
-        let (first, _) = chained(paths[0]);
-        let (second, is_circle) = chained(paths[1]);
+    /// Nothing if the paths or the shapes don't have equally many lines, a direction has no length, there would be too
+    /// many surfaces, or numbers are too large to calculate with.
+    pub fn along(&self, paths: [&[Segment]; 2], shapes: [Profile<'_>; 2]) -> Option<Swept> {
         let [from, to] = [self.normal(&shapes[0])?, self.normal(&shapes[1])?];
-        if first.len() != second.len() || from.len() != to.len() {
+        if paths[0].len() != paths[1].len() || from.len() != to.len() {
             return None;
         }
-        let mut pairs = self.divided(first.into_iter().zip(second).collect(), from.len())?;
+        let ([first, second], is_circle) = (paths.map(|path| chained(path).0), chained(paths[1]).1);
+        let pairs = self.divided(first.into_iter().zip(second).map(|(a, b)| [a, b]).collect(), from.len())?;
         let count = pairs.len();
-        let (start, end) = (*pairs.first()?, *pairs.last()?);
-        // The way back from the end tells how the shape stands there.
-        pairs.push([end[0], end[1]].map(|[a, b]| [b, a]));
-
-        let mut result = Swept::default();
-        let place = |frame: &Frame, step: usize| -> Vec<Segment> {
-            let part = self.change(step, count);
-            let (sin, cos) = (self.turn.to_radians() * step as f64 / count as f64).sin_cos();
-            let turned =
-                |point: Vector| Vector([point[0] * cos - point[1] * sin, point[0] * sin + point[1] * cos, point[2]]);
-            let point = |(a, b): (Vector, Vector)| frame.matrix * turned(a.toward(b, part)) + frame.origin;
-            from.iter().zip(&to).map(|(a, b)| [point((a[0], b[0])), point((a[1], b[1]))]).collect()
-        };
-        let mut frame = self.frame(pairs[if is_circle { count - 1 } else { 0 }], start, start[0][0], 1.0);
-        let mut here = place(&frame, 0);
-        for step in 1..=count {
-            if frame.angle > self.crease {
-                result.edges.extend(&here);
-            }
-            let origin = pairs[step][0][0];
-            frame = match (step == count, is_circle) {
-                (false, _) => self.frame(pairs[step - 1], pairs[step], origin, 1.0),
-                (true, true) => self.frame(pairs[step - 1], start, origin, 1.0),
-                (true, false) => self.frame(pairs[step], pairs[step], origin, -1.0),
+        let place = |step: usize| {
+            // The way back from the end tells how the shape stands there.
+            let last = pairs[count - 1];
+            let back = last.map(|[a, b]| [b, a]);
+            let (before, after, side) = match step {
+                0 => (if is_circle { last } else { pairs[0] }, pairs[0], 1.0),
+                _ if step < count => (pairs[step - 1], pairs[step], 1.0),
+                _ if is_circle => (last, pairs[0], 1.0),
+                _ => (back, back, -1.0),
             };
-            let next = place(&frame, step);
-            result
-                .edges
-                .extend(ridges.iter().filter_map(|(at, end)| Some([here.get(*at)?[*end], next.get(*at)?[*end]])));
-            result.faces.extend(here.iter().zip(&next).flat_map(|(a, b)| surface(*a, *b)));
-            here = next;
-        }
-        if frame.angle > self.crease {
-            result.edges.extend(&here);
-        }
-        Some(result)
+            let (stand, bend) = self.stand(before, after, side);
+            let turn = Matrix::rotation(Vector::AXES[2], self.turn * step as f64 / count as f64);
+            let origin = if step < count { after[0][0] } else { last[0][1] };
+            let (own, part) = (Placement { matrix: stand * turn, offset: origin }, self.change(step, count));
+            let shape = from.iter().zip(&to).map(|(a, b)| [0, 1].map(|end| own * a[end].toward(b[end], part)));
+            (bend, shape.collect::<Vec<_>>())
+        };
+        let places: Vec<_> = (0..=count).map(place).collect();
+        let is_edge = |at: &usize| [&from, &to].iter().all(|shape| shape[*at][0] == shape[*at][1]);
+        let edges: Vec<usize> = (0..from.len()).filter(is_edge).collect();
+        let along = |pair: &[(f64, Vec<Segment>)]| {
+            edges.iter().map(|at| [0, 1].map(|end| pair[end].1[*at][0])).collect::<Vec<_>>()
+        };
+        let between = |pair: &[(f64, Vec<Segment>)]| {
+            pair[0].1.iter().zip(&pair[1].1).flat_map(|(a, b)| surface(*a, *b)).collect::<Vec<_>>()
+        };
+        let edges = places.windows(2).flat_map(along).collect();
+        let faces = places.windows(2).flat_map(between).collect();
+        let is_usable = places.iter().flat_map(|(_, shape)| shape).flatten().all(|point| point.is_finite());
+        is_usable.then_some(Swept { faces, edges, places })
     }
 
     /// The lines of a shape, seen from its direction: that goes from the origin to -1 on the y axis.
@@ -121,32 +123,30 @@ impl Sweep {
         let [origin, end] = shape.direction;
         let way = end - origin;
         let size = 1.0 / Some(way.length()).filter(|length| *length > 0.0)?;
-        let (sin, cos) = (-way[0]).atan2(-way[1]).sin_cos();
-        let side = if self.inverted { -1.0 } else { 1.0 };
-        let point = |point: Vector| {
-            let [x, y, z] = ((point - origin) * size).0;
-            Vector([side * (x * cos - y * sin), x * sin + y * cos, z])
-        };
-        Some(shape.segments.iter().map(|segment| segment.map(point)).collect())
+        let turn = Matrix::rotation(Vector::AXES[2], (-way[0]).atan2(-way[1]).to_degrees());
+        let matrix = Matrix::scale(Vector([if self.inverted { -size } else { size }, size, size])) * turn;
+        Some(shape.segments.iter().map(|ends| ends.map(|point| matrix * (point - origin))).collect())
     }
 
     /// Cuts lines that are too long on either path, on both alike.
-    fn divided(&self, pairs: Vec<(Segment, Segment)>, sides: usize) -> Option<Vec<[Segment; 2]>> {
-        let pieces =
-            |[a, b]: Segment| if self.longest > 0.0 { ((b - a).length() / self.longest).floor() + 1.0 } else { 1.0 };
-        let counts: Vec<f64> = pairs.iter().map(|(a, b)| pieces(*a).max(pieces(*b))).collect();
+    fn divided(&self, pairs: Vec<[Segment; 2]>, sides: usize) -> Option<Vec<[Segment; 2]>> {
+        let pieces = |[a, b]: Segment| {
+            if self.longest > 0.0 { ((b - a).length() / self.longest).floor() + 1.0 } else { 1.0 }
+        };
+        let counts: Vec<f64> = pairs.iter().map(|[a, b]| pieces(*a).max(pieces(*b))).collect();
         if counts.iter().sum::<f64>() * sides as f64 > MOST_FACES {
             return None;
         }
-        let cut = |((a, b), count): ((Segment, Segment), f64)| {
-            let piece = move |[from, to]: Segment, at: usize| {
-                let step = (to - from) * (1.0 / count);
-                let start = from + step * at as f64;
-                [start, start + step]
-            };
-            (0..count as usize).map(move |at| [piece(a, at), piece(b, at)])
+        let cut = |(pair, count): ([Segment; 2], f64)| {
+            (0..count as usize).map(move |at| {
+                pair.map(|[from, to]| {
+                    let step = (to - from) * (1.0 / count);
+                    let start = from + step * at as f64;
+                    [start, start + step]
+                })
+            })
         };
-        Some(pairs.into_iter().zip(counts).flat_map(cut).collect())
+        Some(pairs.into_iter().zip(counts).flat_map(cut).collect()).filter(|pairs: &Vec<_>| !pairs.is_empty())
     }
 
     /// How much of the second shape there is after some of so many steps, from 0 to 1.
@@ -160,24 +160,21 @@ impl Sweep {
         (at(way) - at(0.0)) / (at(1.0) - at(0.0))
     }
 
-    /// How the shape stands between two pieces of the paths. `side` is -1 if they were followed backwards.
-    fn frame(&self, before: [Segment; 2], after: [Segment; 2], origin: Vector, side: f64) -> Frame {
+    /// How the shape stands between two pieces of the paths, and by how many degrees they bend there. `side` is -1 if
+    /// they were followed backwards.
+    fn stand(&self, before: [Segment; 2], after: [Segment; 2], side: f64) -> (Matrix, f64) {
         let (old, new) = (upright(before), upright(after));
         let normal = unit_or_zero(new + old);
         let cosine = normal.dot(old).min(1.0);
         let across = after[0][0] - after[1][0];
-        let size = across.length();
-        if size < TINY {
-            return Frame { matrix: Matrix([Vector::ZERO; 3]), origin, angle: 2.0 * cosine.acos().to_degrees() };
-        }
-        let widening = if self.widened && cosine > TINY { size / cosine } else { size };
+        let widening = if self.widened && cosine > TINY { across.length() / cosine } else { across.length() };
         let columns = [normal * (side * widening), across, normal.cross(across) * side];
-        Frame { matrix: Matrix::from_columns(columns), origin, angle: 2.0 * cosine.acos().to_degrees() }
+        (Matrix::from_columns(columns), 2.0 * cosine.acos().to_degrees())
     }
 }
 
 fn unit_or_zero(vector: Vector) -> Vector {
-    if vector.length() > TINY { vector.unit().unwrap_or(Vector::ZERO) } else { Vector::ZERO }
+    vector.unit().filter(|_| vector.length() > TINY).unwrap_or_default()
 }
 
 /// The direction at right angles to what is between two pieces of the paths.
@@ -188,32 +185,31 @@ fn upright([[a, b], [c, d]]: [Segment; 2]) -> Vector {
 /// The lines of a path one behind the other, each from where the one before it ended, and whether they come back to
 /// where they started. A circle starts with its first line.
 fn chained(lines: &[Segment]) -> (Vec<Segment>, bool) {
-    // For both ends of every line the end of another one that belongs to it.
-    let near = |at: usize, end: usize| {
-        let distance = |other: usize, side: usize| {
-            (lines[at][end] - lines[other][side]).0.iter().map(|value| value.abs()).sum::<f64>()
-        };
-        let others = (0..lines.len()).filter(|other| *other != at).flat_map(|other| [(other, 0), (other, 1)]);
-        let nearest = others.map(|(other, side)| (distance(other, side), (other, side)));
-        let (distance, next) = nearest.min_by(|a, b| a.0.total_cmp(&b.0))?;
-        (distance <= JOINED).then_some(next)
+    // Ends have numbers: two for each line, so that the last bit tells which of them it is.
+    let ends: Vec<Vector> = lines.iter().flatten().copied().collect();
+    let mut cells = Cells::new(JOINED);
+    ends.iter().enumerate().for_each(|(end, point)| cells.add(*point, end));
+    // The end of another line that belongs to an end.
+    let nearest = |end: usize| {
+        let others = cells.near(ends[end]).filter(|other| other / 2 != end / 2);
+        let distance = |other: usize| (ends[end] - ends[other]).0.iter().map(|value| value.abs()).sum::<f64>();
+        let nearest = others.map(|other| (distance(other), other)).filter(|(distance, _)| *distance <= JOINED);
+        nearest.min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|(_, other)| other)
     };
-    let mut next: Vec<[Option<(usize, usize)>; 2]> = (0..lines.len()).map(|at| [near(at, 0), near(at, 1)]).collect();
-    let is_circle = next.iter().flatten().all(Option::is_some);
-    if let Some((line, end)) = next.first().and_then(|ends| ends[0]).filter(|_| is_circle) {
-        next[line][end] = None;
-        next[0][0] = None;
+    let mut next: Vec<Option<usize>> = (0..ends.len()).map(nearest).collect();
+    let is_circle = next.iter().all(Option::is_some);
+    if let Some(before) = next.first().copied().flatten().filter(|_| is_circle) {
+        (next[before], next[0]) = (None, None);
     }
     let mut is_used = vec![false; lines.len()];
     let mut path = Vec::with_capacity(lines.len());
-    let free =
-        (0..lines.len()).flat_map(|line| [(line, 0), (line, 1)]).filter(|(line, end)| next[*line][*end].is_none());
+    let free = (0..ends.len()).filter(|end| next[*end].is_none());
     // Last what is left of further circles.
-    for start in free.chain((0..lines.len()).map(|line| (line, 0))) {
+    for start in free.chain((0..ends.len()).step_by(2)) {
         let mut at = Some(start);
-        while let Some((line, end)) = at.filter(|(line, _)| !std::mem::replace(&mut is_used[*line], true)) {
-            path.push([lines[line][end], lines[line][1 - end]]);
-            at = next[line][1 - end];
+        while let Some(end) = at.filter(|end| !std::mem::replace(&mut is_used[end / 2], true)) {
+            path.push([ends[end], ends[end ^ 1]]);
+            at = next[end ^ 1];
         }
     }
     (path, is_circle)
@@ -221,17 +217,20 @@ fn chained(lines: &[Segment]) -> (Vec<Segment>, bool) {
 
 /// What a line covers on its way from one place to the next.
 fn surface([a, b]: Segment, [c, d]: Segment) -> Vec<Vec<Vector>> {
-    let is_same = |a: Vector, b: Vector| (a - b).length() < SAME_CORNER;
-    match [is_same(a, b), is_same(c, d), is_same(a, c), is_same(b, d)] {
-        [false, false, false, false] => {
-            let halves = [(c - a).cross(d - a), (d - a).cross(b - a)].map(Vector::unit);
-            let is_flat =
-                matches!(halves, [Some(one), Some(other)] if one.cross(other).length() < BENT.to_radians().sin());
-            if is_flat { vec![vec![a, b, d, c]] } else { vec![vec![a, d, c], vec![a, b, d]] }
+    let is_same = |(a, b, _): &(Vector, Vector, usize)| (*a - *b).length() < SAME_CORNER;
+    // For every side which corner goes if it has no length.
+    let short: Vec<_> = [(a, b, 1), (b, d, 2), (d, c, 2), (c, a, 3)].into_iter().filter(is_same).collect();
+    let mut corners = vec![a, b, d, c];
+    match short[..] {
+        [] => {
+            let [one, other] = [(c - a).cross(d - a), (d - a).cross(b - a)];
+            let is_flat = one.cross(other).length() < BENT.to_radians().sin() * one.length() * other.length();
+            if is_flat { vec![corners] } else { vec![vec![a, d, c], vec![a, b, d]] }
         }
-        [true, false, false, false] => vec![vec![a, d, c]],
-        [false, true, false, false] | [false, false, false, true] => vec![vec![a, b, c]],
-        [false, false, true, false] => vec![vec![a, b, d]],
+        [(.., gone)] => {
+            corners.remove(gone);
+            vec![corners]
+        }
         _ => vec![],
     }
 }

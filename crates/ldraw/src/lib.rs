@@ -17,7 +17,6 @@ pub use library::{Definition, FileKey, Found, Layer, Library};
 pub use meaning::{Backdrop, Constant, Facing, Fault, Meaning, Point, Reference, Shape, ShapeKind};
 pub use outline::{Audience, Drawn, Item, Outline};
 pub use solid::{
-    Compiled, Detail, Extrusion, Form, Operation as SolidOperation, Origin, Setting as SolidSetting, Solid, SweepFault,
-    compile, swept,
+    Compiled, Detail, Form, Operation as SolidOperation, Origin, Setting as SolidSetting, Solid, compile, swept,
 };
 pub use texture::{Method, Projection, TextureLine};

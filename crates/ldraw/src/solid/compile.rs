@@ -1,15 +1,17 @@
 use std::collections::HashMap;
 
 use decimal::Decimal;
-use mesh::{Placement, Reduction, Sweep, Triangle, Vector};
+use mesh::{Matrix, Placement, Reduction, Sweep, Triangle, Vector};
 
-use super::{Extrusion, Form, Operation, Setting, Solid, swept};
+use super::{Form, Setting, Solid, swept};
 use crate::{Colour, Document, LineId, Meaning, Shape, ShapeKind};
 
 /// Bodies are calculated in thousandths of a unit, which is what the tolerances in files refer to.
 const FINE: f64 = 1000.0;
 /// The most segments of a full circle in a [`Detail::Draft`].
 const DRAFT_SEGMENTS: u8 = 12;
+/// All bodies that a file has at the same time may have this many surfaces.
+const MOST_FACES: usize = 1_000_000;
 
 /// Where a surface of a body comes from.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,10 +50,7 @@ impl Compiled {
     /// Its triangles for the part file: as few as possible, unless the file doesn't want that.
     pub fn reduced(&self) -> Vec<(Triangle, Colour)> {
         let body = self.body.marked(|origin| origin.colour);
-        let triangles = match &self.reduction {
-            Some(reduction) => reduction.triangles(&body),
-            None => body.triangles().collect(),
-        };
+        let triangles = self.reduction.map_or_else(|| body.triangles().collect(), |limits| limits.triangles(&body));
         triangles.into_iter().map(|(corners, colour)| (corners.map(rough), colour)).collect()
     }
 }
@@ -61,153 +60,122 @@ fn rough(point: Vector) -> Vector {
 }
 
 /// Calculates the solid bodies of a file from its first line to its last. Names belong to this file only; a name that
-/// is used again stands for the newer body from there on. Lines with unknown names make nothing.
+/// is used again stands for the newer body from there on. Lines with unknown names make nothing, and neither do bodies
+/// that are too complicated.
 pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
     let lines: Vec<_> = document.lines().collect();
-    let settings = lines.iter().filter_map(|line| match line.meaning() {
-        Meaning::Solid(solid) => match &**solid {
-            Solid::Setting(setting) => Some(*setting),
-            _ => None,
-        },
-        _ => None,
-    });
-    // How triangles are reduced is settled for the whole file.
-    let mut reduction = Some(Reduction { join: 0.1, gap: 0.1, straightness: 0.9999 });
-    for setting in settings {
-        match (setting, &mut reduction) {
-            (Setting::Raw, _) => reduction = None,
-            (Setting::JoinDistance(value), Some(reduction)) => reduction.join = value,
-            (Setting::GapDistance(value), Some(reduction)) => reduction.gap = value,
-            (Setting::Straightness(value), Some(reduction)) => reduction.straightness = value,
-            _ => {}
-        }
-    }
-    let mut compiled = Vec::new();
     let mut bodies: HashMap<&str, mesh::Solid<Origin>> = HashMap::new();
-    let (mut segments, mut tolerance, mut extrusion) = (16, 1e-3, Extrusion::default());
+    let mut shown = Vec::new();
+    let mut size = 0;
+    let (mut segments, mut tolerance, mut sweep) = (16, 1e-3, Sweep::default());
+    // How triangles are reduced is settled for the whole file, also for the lines before.
+    let (mut reduction, mut is_raw) = (Reduction { join: 0.1, gap: 0.1, straightness: 0.9999 }, false);
     for (at, line) in lines.iter().enumerate() {
         let Meaning::Solid(solid) = line.meaning() else { continue };
-        let place = |placement: &Placement<Decimal>| {
-            let placement = placement.to::<f64>();
-            Placement { offset: placement.offset * FINE, ..placement }
-        };
-        match &**solid {
-            Solid::Setting(Setting::Quality(value)) => segments = *value,
-            Solid::Setting(Setting::PlaneDistance(value)) => tolerance = *value,
-            Solid::Setting(Setting::Extrusion(value)) => extrusion = *value,
-            Solid::Setting(_) => {}
+        let (name, body) = match &**solid {
+            Solid::Setting(setting) => {
+                match *setting {
+                    Setting::Quality(value) => segments = value,
+                    Setting::PlaneDistance(value) => tolerance = value,
+                    Setting::Extrusion(value) => sweep = value,
+                    Setting::JoinDistance(value) => reduction.join = value,
+                    Setting::GapDistance(value) => reduction.gap = value,
+                    Setting::Straightness(value) => reduction.straightness = value,
+                    Setting::Raw => is_raw = true,
+                }
+                continue;
+            }
             Solid::Body { form, name, colour, placement } => {
                 let own = Origin { colour: *colour, line: line.id() };
-                let segments =
-                    usize::from(if detail == Detail::Draft { segments.min(DRAFT_SEGMENTS) } else { segments });
+                let segments = if detail == Detail::Draft { segments.min(DRAFT_SEGMENTS) } else { segments }.into();
                 let body = match form {
-                    Form::Cuboid => mesh::Solid::cuboid(Vector([FINE; 3]), own),
-                    Form::Quad => mesh::Solid::cuboid(Vector([FINE, 0.5, FINE]), own),
-                    Form::Ellipsoid => mesh::Solid::ball(segments, FINE, own),
-                    Form::RingedEllipsoid => mesh::Solid::ringed_ball(segments, FINE, own),
-                    Form::Cylinder => mesh::Solid::cone(segments, [FINE; 2], FINE, own),
-                    Form::Circle => mesh::Solid::cone(segments, [FINE; 2], 1.0, own),
-                    Form::Cone => mesh::Solid::cone(segments, [0.0, FINE], FINE, own),
+                    Form::Cuboid => mesh::Solid::cuboid(Vector([1.0; 3]), own),
+                    Form::Quad => mesh::Solid::cuboid(Vector([1.0, 0.5 / FINE, 1.0]), own),
+                    Form::Ellipsoid => mesh::Solid::ball(segments, own),
+                    Form::RingedEllipsoid => mesh::Solid::ringed_ball(segments, own),
+                    Form::Cylinder => mesh::Solid::turned(segments, &[[1.0, 0.0], [1.0, 1.0]], own),
+                    Form::Circle => mesh::Solid::turned(segments, &[[1.0, 0.0], [1.0, 1.0 / FINE]], own),
+                    Form::Cone => mesh::Solid::turned(segments, &[[0.0, 0.0], [1.0, 1.0]], own),
                     Form::Mesh | Form::Extrusion => {
-                        let shapes = following(lines[at + 1..].iter().map(|line| line.meaning()), *form);
-                        let mut faces = surfaces(&shapes, own);
-                        if *form == Form::Extrusion {
-                            // Lines that make no sense as paths and shapes make nothing.
-                            let swept = swept(shapes, &extrusion.into()).unwrap_or_default();
-                            faces.extend(swept.faces.into_iter().map(|corners| (corners, own)));
-                        }
-                        mesh::Solid::new(faces.into_iter().flat_map(|(corners, origin)| flat(corners, origin)))
+                        let shapes: Vec<_> =
+                            following(lines[at + 1..].iter().map(|line| line.meaning()), *form).collect();
+                        let surfaces = shapes.iter().filter(|shape| shape.kind().is_face()).map(|shape| {
+                            let colour = if shape.colour == Colour::MAIN { own.colour } else { shape.colour };
+                            (shape.points().iter().map(|point| point.real()).collect(), Origin { colour, ..own })
+                        });
+                        // Lines that make no sense as paths and shapes make nothing.
+                        let swept = (*form == Form::Extrusion).then(|| swept(shapes.iter().copied(), &sweep).ok());
+                        let swept = swept.flatten().unwrap_or_default().faces.into_iter().map(|corners| (corners, own));
+                        mesh::Solid::new(surfaces.chain(swept).flat_map(|(corners, origin)| flat(corners, origin)))
                     }
                 };
-                bodies.insert(name, body.placed(&place(placement)));
+                (name, Some(body.placed(&fine(placement, FINE))))
             }
             Solid::Copy { source, name, colour, placement } => {
                 let Some(body) = bodies.get(&**source) else { continue };
-                let copy = body.placed(&place(placement)).marked(|origin| Origin {
+                let copy = body.placed(&fine(placement, 1.0)).marked(|origin| Origin {
                     colour: if origin.colour == Colour::MAIN { *colour } else { origin.colour },
                     line: line.id(),
                 });
-                bodies.insert(name, copy);
+                (name, Some(copy))
             }
             Solid::Combine { operation, sources: [a, b], name } => {
                 let (Some(a), Some(b)) = (bodies.get(&**a), bodies.get(&**b)) else { continue };
-                let body = match operation {
-                    Operation::Union => a.union(b, tolerance),
-                    Operation::Difference => a.difference(b, tolerance),
-                    Operation::Intersection => a.intersection(b, tolerance),
-                };
-                match body {
-                    Some(body) => bodies.insert(name, body),
-                    None => bodies.remove(&**name),
-                };
+                (name, a.combined(*operation, b, tolerance))
             }
             Solid::Compile(name) => {
-                let body = bodies.get(&**name);
-                compiled.extend(body.map(|body| Compiled { line: line.id(), body: body.clone(), reduction }));
+                if let Some(body) = bodies.get(&**name).filter(|body| size + body.size() <= MOST_FACES) {
+                    size += body.size();
+                    shown.push((line.id(), body.clone()));
+                }
+                continue;
             }
+        };
+        size -= bodies.remove(&**name).map_or(0, |old| old.size());
+        if let Some(body) = body.filter(|body| size + body.size() <= MOST_FACES) {
+            size += body.size();
+            bodies.insert(name, body);
         }
     }
-    compiled
+    let reduction = (!is_raw).then_some(reduction);
+    shown.into_iter().map(|(line, body)| Compiled { line, body, reduction }).collect()
+}
+
+/// Where a body is put in the units of the calculation, if its own coordinates are so many times smaller than those.
+fn fine(placement: &Placement<Decimal>, times: f64) -> Placement {
+    let Placement { matrix, offset } = placement.to::<f64>();
+    Placement { matrix: matrix * Matrix::scale(Vector([times; 3])), offset: offset * FINE }
 }
 
 /// The shapes that belong to a body made of the lines after it. Commands for bodies may come first; between shapes
 /// only lines without a meaning for the part may stand.
-fn following<'a>(lines: impl Iterator<Item = &'a Meaning>, form: Form) -> Vec<&'a Shape> {
-    let mut shapes = Vec::new();
-    for meaning in lines.skip_while(|meaning| matches!(meaning, Meaning::Solid(_))) {
+fn following<'a>(lines: impl Iterator<Item = &'a Meaning>, form: Form) -> impl Iterator<Item = &'a Shape> {
+    let lines = lines.skip_while(|meaning| matches!(meaning, Meaning::Solid(_)));
+    let shapes = lines.map_while(move |meaning| {
         let (shape, is_textured) = match meaning {
             Meaning::Shape(shape) => (shape, false),
             Meaning::Textured(inner) => match &**inner {
                 Meaning::Shape(shape) => (shape, true),
-                _ => continue,
+                _ => return Some(None),
             },
-            Meaning::Reference(_) | Meaning::Facing(_) | Meaning::InvertNext | Meaning::Backdrop(_) => break,
-            Meaning::Solid(_) => break,
-            _ => continue,
+            Meaning::Reference(_) | Meaning::Facing(_) | Meaning::InvertNext | Meaning::Backdrop(_) => return None,
+            Meaning::Solid(_) => return None,
+            _ => return Some(None),
         };
         match shape.kind() {
-            ShapeKind::Triangle | ShapeKind::Quad => shapes.push(&**shape),
-            ShapeKind::Line if form == Form::Extrusion => shapes.push(&**shape),
-            ShapeKind::Vertex => {}
-            _ if is_textured => {}
-            _ => break,
+            ShapeKind::Triangle | ShapeKind::Quad => Some(Some(&**shape)),
+            ShapeKind::Line if form == Form::Extrusion => Some(Some(&**shape)),
+            kind => (is_textured || kind == ShapeKind::Vertex).then_some(None),
         }
-    }
-    shapes
+    });
+    shapes.flatten()
 }
 
-/// The triangles and quads among shapes.
-fn surfaces(shapes: &[&Shape], own: Origin) -> Vec<(Vec<Vector>, Origin)> {
-    let faces = shapes.iter().filter(|shape| shape.kind().is_face());
-    let face = |shape: &&&Shape| {
-        let origin = if shape.colour == Colour::MAIN { own } else { Origin { colour: shape.colour, ..own } };
-        (shape.points().iter().map(|point| point.real()).collect(), origin)
-    };
-    faces.map(|shape| face(&shape)).collect()
-}
-
-/// Halves of surfaces with four corners, which don't have to be flat, in the units of the calculation.
+/// Halves of surfaces with four corners, which don't have to be flat.
 fn flat(corners: Vec<Vector>, origin: Origin) -> impl Iterator<Item = (Vec<Vector>, Origin)> {
     let halves = match corners[..] {
         [a, b, c, d] => vec![vec![a, b, c], vec![c, d, a]],
         _ => vec![corners],
     };
-    halves.into_iter().map(move |corners| (corners.into_iter().map(|corner| corner * FINE).collect(), origin))
-}
-
-impl From<Extrusion> for Sweep {
-    fn from(from: Extrusion) -> Self {
-        let [longest, curve, centre, turn] =
-            [from.segment_length, from.curve, from.centre, from.rotation].map(Decimal::to_f64);
-        Self {
-            longest,
-            changes: from.transitions,
-            curve,
-            centre,
-            crease: 180.0,
-            turn,
-            widened: from.compensated,
-            inverted: from.inverted,
-        }
-    }
+    halves.into_iter().map(move |corners| (corners, origin))
 }
