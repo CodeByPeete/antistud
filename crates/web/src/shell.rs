@@ -256,6 +256,7 @@ fn OpenParts() -> Element {
                             },
                             button {
                                 role: "tab",
+                                translate: "no",
                                 aria_selected: Some(id) == shown,
                                 onclick: move |_| app.editor.write().show(id),
                                 "{part.name()}"

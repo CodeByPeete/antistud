@@ -8,6 +8,7 @@ use web_sys::Storage;
 
 use crate::app::App;
 use crate::device::{self, Chosen, failure};
+use crate::words;
 
 /// The name under which the browser keeps the settings.
 const NAME: &str = "settings";
@@ -71,6 +72,8 @@ pub fn use_kept(mut app: App) {
             let _ = root.set_attribute("style", &format!("--icon: {}px", settings.icon_size));
         }
     });
+    let language = use_memo(move || app.settings.read().language.clone());
+    use_effect(move || spawn_local(words::use_language(app, language())));
     use_effect(move || {
         let failures = app.failures.read();
         let last = &failures[failures.len().saturating_sub(MOST_FAILURES)..];

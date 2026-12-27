@@ -18,6 +18,7 @@ mod text;
 mod views;
 mod welcome;
 mod window;
+mod words;
 mod work;
 
 use wasm_bindgen::prelude::wasm_bindgen;

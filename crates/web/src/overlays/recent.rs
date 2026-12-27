@@ -59,7 +59,7 @@ pub fn Projects() -> Element {
                             }
                         },
                         Icon { name: "file" }
-                        span { "{home.name()}" }
+                        span { translate: "no", "{home.name()}" }
                         small {
                             match home.layer {
                                 Layer::Beside => "On this device".to_owned(),

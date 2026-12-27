@@ -146,6 +146,7 @@ pub fn TextPlace() -> Element {
             }
             div {
                 class: "lines",
+                translate: "no",
                 onmounted: mount,
                 onpaste: move |_| {
                     if app.settings.peek().pasted_text_is_free && app.editor.peek().moves_neighbours {

@@ -191,7 +191,7 @@ fn Line(entry: Entry, unfolded: Signal<BTreeSet<Group>>) -> Element {
                 div { class: "with-button",
                     button { class: "row", title: "Select it", onclick: select,
                         Icon { name: "subpart" }
-                        span { "{name}" }
+                        span { translate: "no", "{name}" }
                         if count > 1 {
                             small { "{count}" }
                         }
@@ -239,8 +239,8 @@ fn FileLine(file: FileKey) -> Element {
             onpointerdown: move |event| app.pick_up(carried.clone(), &event),
             onclick: move |_| spawn_local(app.open_file(file.clone())),
             Icon { name: if is_lost { "problem" } else { "file" } }
-            span { "{name}" }
-            small { "{title}" }
+            span { translate: "no", "{name}" }
+            small { translate: "no", "{title}" }
             if let Some(state) = state {
                 i { class: "stud", title: state }
             }

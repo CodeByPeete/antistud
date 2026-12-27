@@ -7,6 +7,7 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::app::{Overlay, Same, use_app};
 use crate::controls::Icon;
+use crate::words::said;
 
 /// How many files of the library the search shows.
 const MOST_FILES: usize = 30;
@@ -33,15 +34,15 @@ pub fn Search() -> Element {
             wanted.split_whitespace().all(|word| names.contains(word))
         };
         let commands = editor::commands().filter(|command| {
-            is_wanted(
-                &std::iter::once(command.title).chain(command.formerly.iter().copied()).collect::<Vec<_>>().join(" "),
-            )
+            is_wanted(&format!("{} {} {}", said(command.title), command.title, command.formerly.join(" ")))
         });
         let mut found: Vec<Found> = commands.map(Found::Command).collect();
         if !wanted.trim().is_empty() {
             let preferences = PREFERENCES.iter();
-            let preferences =
-                preferences.filter(|known| is_wanted(&format!("{} {}", known.field.label, known.formerly)));
+            let preferences = preferences.filter(|known| {
+                let label = known.field.label;
+                is_wanted(&format!("{} {label} {}", said(label), known.formerly))
+            });
             found.extend(preferences.map(Found::Preference));
             let editor = app.editor.peek();
             let files = editor.library().search(&words);
@@ -100,6 +101,7 @@ pub fn Search() -> Element {
                 div { class: "list",
                     for (at, found) in found.read().0.iter().cloned().enumerate() {
                         {
+                            let is_file = matches!(found, Found::File(..));
                             let (key, icon, name, note) = match &found {
                                 Found::Command(command) => {
                                     let keys = settings.keys(command).first().copied().unwrap_or_default().to_owned();
@@ -126,7 +128,7 @@ pub fn Search() -> Element {
                                     disabled: !is_ready(&found),
                                     onclick: move |_| run(&found),
                                     Icon { name: icon }
-                                    span { "{name}" }
+                                    span { translate: is_file.then_some("no"), "{name}" }
                                     small { "{note}" }
                                 }
                             }
