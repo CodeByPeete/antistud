@@ -656,7 +656,11 @@ mod tests {
         assert!(table.editor.part().unwrap().selection().is_empty());
         click(&mut table, Button::Left, [100.0, 100.0]);
         table.moved(1, [251.0, 251.0]);
-        assert_eq!(table.viewing.adding.as_ref().unwrap().next.unwrap(), Vector([5, 5, 0].map(Decimal::from)), "it follows the pointer");
+        assert_eq!(
+            table.viewing.adding.as_ref().unwrap().next.unwrap(),
+            Vector([5, 5, 0].map(Decimal::from)),
+            "it follows the pointer"
+        );
         click(&mut table, Button::Left, [250.0, 250.0]);
         let line = table.editor.part().unwrap().document().lines().last().unwrap().text().to_owned();
         assert_eq!(line, "2 24 -10 -10 0 5 5 0");
