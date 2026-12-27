@@ -57,5 +57,3 @@ echo "$classpath" > "$ref/classpath"
   (cd "$ref/original/src" && find . -type f ! -name '*.java' -exec cp --parents {} "$ref/classes.part" \;)
   mv "$ref/classes.part" "$ref/classes"
 }
-mkdir -p "$ref/harness"
-"$ref/jdk/bin/javac" -nowarn -d "$ref/harness" -cp "$ref/classes:$classpath" $(find oracle/java -name '*.java')
