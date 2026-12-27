@@ -520,6 +520,7 @@ impl Viewing {
             (self.eyes, self.layout) = (vec![Eye::default()], Layout::One(0));
         }
         self.active = self.active.min(self.eyes.len() - 1);
+        self.snap = self.snap.repaired();
         self
     }
 }

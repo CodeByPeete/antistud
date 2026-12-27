@@ -16,7 +16,7 @@ mod transform;
 mod welding;
 
 pub use edges::{AddEdges, AngleRange, Open};
-pub use grip::Grip;
+pub use grip::{Grip, drawn, reshaped};
 pub use round::Round;
 pub use selection::{Growth, Kinds, Scope, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, Settings, Setup, Start, Unit, WrongSetting};

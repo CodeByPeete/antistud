@@ -31,7 +31,7 @@ impl Motion {
         match act {
             _ if axes == Axes::NONE => None,
             Act::Select => None,
-            Act::Move | Act::All => Some(Self::Move(axes.choose(snap.shifts().map(signed), Point::ZERO))),
+            Act::Move | Act::All => Some(Self::Move(snap.along(axes, forward))),
             Act::Rotate if axes == Axes::ALL => Some(Self::Roll(exact(toward), turn)),
             Act::Rotate => Some(Self::Turn(axes, turn)),
             Act::Scale => Some(Self::Scale(axes, snap.factor(if forward { 1 } else { -1 }))),
@@ -78,7 +78,8 @@ impl fmt::Display for Motion {
         match self {
             Self::Move(by) => {
                 let moved = "XYZ".chars().zip(by.0).filter(|(_, value)| !value.is_zero());
-                let words = moved.map(|(axis, value)| format!("{axis} {}{value}", if value.is_negative() { "" } else { "+" }));
+                let words =
+                    moved.map(|(axis, value)| format!("{axis} {}{value}", if value.is_negative() { "" } else { "+" }));
                 out.write_str(&words.collect::<Vec<_>>().join("  "))
             }
             Self::Pan(by) => write!(out, "{}", by.length().round_places(4)),
@@ -91,9 +92,10 @@ impl fmt::Display for Motion {
 /// Turns by degrees around a direction of length 1. Quarter turns around the axes of the part are exact.
 fn rotation(around: Point, degrees: Decimal) -> Matrix<Decimal> {
     let (sin, cos) = turn(degrees);
-    Matrix::from_columns(Vector::AXES.map(|axis| {
-        axis * cos + around.cross(axis) * sin + around * (around.dot(axis) * (Decimal::ONE - cos))
-    }))
+    Matrix::from_columns(
+        Vector::AXES
+            .map(|axis| axis * cos + around.cross(axis) * sin + around * (around.dot(axis) * (Decimal::ONE - cos))),
+    )
 }
 
 /// A direction of the screen without the traces of calculating with floats.

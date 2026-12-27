@@ -6,10 +6,11 @@ use serde::{Deserialize, Serialize};
 use tools::Axes;
 use viewport::Frame;
 
+use crate::snap::whole;
 use crate::{Act, Form, Role, Sketch, Snap};
 
-use motion::exact;
 pub use motion::Motion;
+use motion::exact;
 
 /// How things are moved by hand.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -258,7 +259,8 @@ impl Handles {
         let mut sketches = Vec::new();
         // Squares are below the arrows, and what wins under the pointer is on top.
         for (handle, points) in self.all().into_iter().rev() {
-            let is_hovered = hovered.is_some_and(|hovered| hovered.joined(handle) == hovered && hovered.on(handle.axes()) == handle);
+            let is_hovered =
+                hovered.is_some_and(|hovered| hovered.joined(handle) == hovered && hovered.on(handle.axes()) == handle);
             let has_keys = keys != Axes::NONE && keys.with(handle.axes()) == keys;
             let (role, is_held) = match handle {
                 _ if has_keys => (Role::Held, true),
@@ -351,7 +353,7 @@ impl Handles {
                     let ways = self.ways(axes, from, to);
                     ways.0.iter().sum::<f64>() / axes.each().count().max(1) as f64 * self.frame.camera.scale
                 };
-                Motion::Scale(axes, snap.factor(snap.scale_steps(1.0 + grown / self.arrow)))
+                Motion::Scale(axes, snap.factor(snap.steps_to(1.0 + grown / self.arrow)))
             }
         }
     }
@@ -404,11 +406,6 @@ impl Handles {
         let (from, to) = (arm(from), arm(to));
         around.dot(from.cross(to)).atan2(from.dot(to)).to_degrees()
     }
-}
-
-/// So many whole steps as fit into a value, times the step.
-fn whole(value: f64, step: Decimal) -> Decimal {
-    Decimal::from(crate::snap::count(value / step.to_f64())) * step
 }
 
 fn thick_middle(radius: f64, look: &HandleLook) -> f64 {
