@@ -1,12 +1,11 @@
 //! Menus that open beside a button.
 
 use dioxus::prelude::*;
-use editor::Group;
 use wasm_bindgen::JsCast;
 
 use crate::app::{Overlay, use_app};
 use crate::controls::Icon;
-use crate::views::{AddMenu, DisplayMenu, GroupMenu, LayoutMenu, SnapMenu, UnitsMenu, ViewMenu};
+use crate::views::{AddMenu, DisplayMenu, HandlesMenu, LayoutMenu, SelectMenu, SnapMenu, UnitsMenu, ViewMenu};
 
 /// A menu beside the button that opened it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -163,8 +162,8 @@ pub fn OpenPopover(popover: Popover) -> Element {
             match popover.menu {
                 Menu::Layout => rsx! { LayoutMenu {} },
                 Menu::Display => rsx! { DisplayMenu {} },
-                Menu::Select => rsx! { GroupMenu { group: Group::Select } },
-                Menu::Handles => rsx! { GroupMenu { group: Group::Handles } },
+                Menu::Select => rsx! { SelectMenu {} },
+                Menu::Handles => rsx! { HandlesMenu {} },
                 Menu::Add => rsx! { AddMenu {} },
                 Menu::Snap => rsx! { SnapMenu {} },
                 Menu::Units => rsx! { UnitsMenu {} },

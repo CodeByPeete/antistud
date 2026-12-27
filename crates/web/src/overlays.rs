@@ -50,11 +50,8 @@ pub fn Search() -> Element {
     let mut commands: Vec<_> = editor::commands().filter(is_wanted).collect();
     // What begins with the wanted words is meant more often than what only has them somewhere.
     commands.sort_by_key(|command| !command.title.to_lowercase().starts_with(&wanted));
-    let found: Vec<Found> = commands
-        .into_iter()
-        .map(Found::Command)
-        .chain(files.take(MOST_FILES).cloned().map(Found::File))
-        .collect();
+    let found: Vec<Found> =
+        commands.into_iter().map(Found::Command).chain(files.take(MOST_FILES).cloned().map(Found::File)).collect();
     let mut run = move |found: &Found| {
         app.overlay.set(None);
         match found {

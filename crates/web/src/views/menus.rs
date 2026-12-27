@@ -15,21 +15,24 @@ fn command(id: &str) -> Option<Command> {
     editor::commands().find(|command| command.id == id)
 }
 
-/// Rows of commands in a menu. Those that switch something stay open and show whether it is on.
+/// Rows of commands in a menu. Those that switch something stay open and show whether it is on. `plain` is a part of
+/// their titles that goes without saying here.
 #[component]
-fn Commands(ids: Vec<&'static str>) -> Element {
+fn Commands(ids: Vec<&'static str>, #[props(default)] plain: &'static str) -> Element {
+    let title = |command: &Command| capital(&command.title.replacen(plain, "", 1));
     let mut app = use_app();
     let viewing = app.viewing.read();
     rsx! {
         for command in ids.into_iter().filter_map(command) {
             match command.is_on(&app.editor.read(), &viewing) {
                 Some(on) => rsx! {
-                    Switch { key: "{command.id}", label: command.title, on, onchange: move |_| app.run(command.id) }
+                    Switch { key: "{command.id}", label: title(&command), on, onchange: move |_| app.run(command.id) }
                 },
                 None => rsx! {
                     Row {
                         key: "{command.id}",
-                        text: command.title,
+                        text: title(&command),
+                        hint: command.title,
                         note: app.settings.read().keys(&command).first().copied().unwrap_or_default().to_owned(),
                         onclick: move |()| {
                             app.overlay.set(None);
@@ -269,20 +272,74 @@ fn capital(words: &str) -> String {
     letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
 }
 
-/// All commands of a group: first what they do, then what they switch.
+/// A part of a menu: what stands above it, how its commands begin that this can be left out, and their ids. An id that
+/// ends in `-` stands for all commands that begin with it.
+type Section = (&'static str, &'static str, &'static [&'static str]);
+
+/// What the pointer can take, and how a selection grows.
 #[component]
-pub fn GroupMenu(group: Group) -> Element {
-    let app = use_app();
-    let viewing = app.viewing.peek();
-    let commands = editor::commands().filter(|command| command.group == group);
-    let (switches, others): (Vec<_>, Vec<_>) =
-        commands.partition(|command| command.is_on(&app.editor.peek(), &viewing).is_some());
-    let ids = |commands: Vec<Command>| commands.iter().map(|command| command.id).collect::<Vec<_>>();
+pub fn SelectMenu() -> Element {
+    const SECTIONS: &[Section] = &[
+        ("The pointer takes", " can be selected", &["select-kind-", "select-through"]),
+        ("", "", &["select-any-kind", "select-no-kind"]),
+        (
+            "Select",
+            "Select ",
+            &["select-all", "select-shown", "select-inverse", "select-nothing", "select-isolated", "select-point"],
+        ),
+        ("What is like the selection", "Select ", &["select-same-", "take-colour"]),
+        (
+            "What is beside the selection",
+            "Select ",
+            &["select-touching", "select-connected", "select-alike", "select-only-colour", "select-options"],
+        ),
+        ("Hide", "", &["hide", "show-selected", "show-only", "show-until", "show-all"]),
+    ];
+    rsx! { Sections { group: Group::Select, sections: SECTIONS } }
+}
+
+/// Where the handles are, which way they point, and what the arrow keys do.
+#[component]
+pub fn HandlesMenu() -> Element {
+    const SECTIONS: &[Section] = &[
+        ("", "", &["act-all", "handles-follow", "global-axes", "move-neighbours", "keep-neighbours"]),
+        (
+            "Move the handles",
+            "Handles ",
+            &[
+                "handles-to-middle",
+                "handles-to-origin",
+                "handles-to-point",
+                "handles-to-edge",
+                "handles-to-face",
+                "handles-to-subpart",
+            ],
+        ),
+        (
+            "Turn the handles",
+            "Turn the handles ",
+            &["handles-to-axes", "handles-like-", "handles-toward-", "reverse-", "swap-"],
+        ),
+        ("Arrow keys", "Arrow keys ", &["step-x", "step-y", "step-z", "step-xy", "step-xz", "step-yz", "step-xyz"]),
+        ("Subpart", "Selected subpart ", &["subpart-", "unscaled-"]),
+        ("View", "", &["look-along-", "turn-around-"]),
+        ("With the pointer, without a button", "", &["move-now", "rotate-now", "scale-now"]),
+    ];
+    rsx! { Sections { group: Group::Handles, sections: SECTIONS } }
+}
+
+#[component]
+fn Sections(group: Group, sections: &'static [Section]) -> Element {
+    let find = |wanted: &str| {
+        let is_wanted = |id: &str| id == wanted || (wanted.ends_with('-') && id.starts_with(wanted));
+        editor::commands().filter(move |command| command.group == group && is_wanted(command.id)).collect::<Vec<_>>()
+    };
     rsx! {
-        Commands { ids: ids(others) }
-        if !switches.is_empty() {
-            hr {}
-            Commands { ids: ids(switches) }
+        for (title, plain, wanted) in sections {
+            if !title.is_empty() {
+                h3 { "{title}" }
+            }
+            Commands { ids: wanted.iter().flat_map(|wanted| find(wanted)).map(|command| command.id).collect::<Vec<_>>(), plain }
         }
     }
 }
