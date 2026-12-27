@@ -9,6 +9,8 @@ publish.workspace = true
 [dependencies]
 decimal.workspace = true
 ldraw.workspace = true
+mesh.workspace = true
+tools.workspace = true
 
 [lints]
 workspace = true

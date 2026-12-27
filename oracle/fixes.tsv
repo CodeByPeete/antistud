@@ -30,3 +30,4 @@ cw.press1-triangle.hand	fronts	new surfaces show their front to the viewer in cl
 cw.press2-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
 cw.press5-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
 cw.press7-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+empty-subparts-more.select-pick	only theirs: line 17	a file that was picked once more is let go, though it has only one point

@@ -25,12 +25,21 @@ impl Stages {
     pub fn refresh(&mut self, editor: &Editor, viewing: &Viewing) -> BTreeSet<FileKey> {
         let wanted: BTreeSet<_> = viewing.eyes.iter().filter_map(|eye| eye.part).collect();
         self.0.retain(|part, _| wanted.contains(part));
-        wanted.into_iter().flat_map(|part| self.0.entry(part).or_default().refresh(editor, viewing)).collect()
+        let parts = editor.parts().iter().filter(|part| wanted.contains(&part.id()));
+        parts.flat_map(|part| self.0.entry(part.id()).or_default().refresh_part(editor, part, viewing)).collect()
     }
 
     /// The stage of a part, if some view shows it.
     pub fn get(&self, part: PartId) -> Option<&Stage> {
         self.0.get(&part)
+    }
+
+    /// Remembers from where the parts are looked at now, see [`Stage::look_around`].
+    pub fn look_around(&mut self, viewing: &Viewing, frames: &[(usize, Frame)]) {
+        for (part, stage) in &mut self.0 {
+            let here = frames.iter().filter(|(eye, _)| viewing.eyes[*eye].part == Some(*part));
+            stage.look_around(viewing, here.map(|(_, frame)| frame.camera));
+        }
     }
 
     /// What a view shows with some camera in some place.

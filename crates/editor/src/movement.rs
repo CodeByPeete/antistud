@@ -35,7 +35,9 @@ impl Editor {
         let pivot = self.pivot();
         let part = self.part_mut()?;
         let own_pivot = part.pivot;
-        part.drag = Some(Drag { grip, start: part.history.now().clone(), pivot, own_pivot, has_moved: false });
+        let start = part.history.now().clone();
+        let followers = grip.shapes().filter(|line| !start.selection.lines.contains(line)).collect();
+        part.drag = Some(Drag { grip, start, pivot, own_pivot, followers, has_moved: false });
         Ok(())
     }
 
@@ -177,7 +179,7 @@ impl Editor {
     pub(crate) fn first_surface(&self, through: Vector, along: Vector) -> Option<(LineId, Option<u32>, Vector)> {
         let part = self.part()?;
         let mut shapes = flatten(part.document(), part.file(), self.library()).shapes;
-        shapes.retain(|placed| !part.hidden.contains(&placed.line));
+        shapes.retain(|placed| !part.hidden().holds(placed));
         pivot::first_surface(&shapes, through, along).map(|(placed, at)| (placed.line, placed.inside, at))
     }
 

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use ldraw::{Colour, LineId};
+use ldraw::{Colour, DataLimit, LineId};
 use serde::{Deserialize, Serialize};
 use tools::adding::Rules;
 use tools::{Growth, Kinds};
@@ -31,6 +31,9 @@ pub struct Viewing {
     pub aim: Aim,
     /// Which kinds can be selected.
     pub kinds: Kinds,
+    /// Whether the pointer goes through transparent surfaces. Then what comes from other files is transparent too.
+    #[serde(skip)]
+    pub sees_through: bool,
     /// How a selection grows.
     pub growth: Growth,
     /// What dragging does.
@@ -55,6 +58,8 @@ pub struct Viewing {
     pub mouse: Mouse,
     /// The unit in which places are told.
     pub unit: Unit,
+    /// How large pictures inside of files may be.
+    pub data_limit: DataLimit,
     /// Colours that differ from the usual ones, for a bright and for a dark page.
     pub themes: [Theme; 2],
     /// The part that all views were told to show last.
@@ -279,6 +284,7 @@ impl Default for Viewing {
             line_width: 1.5,
             aim: Aim::Faces,
             kinds: Kinds::default(),
+            sees_through: false,
             growth: Growth::default(),
             act: Act::Select,
             snap: Snap::default(),
@@ -290,6 +296,7 @@ impl Default for Viewing {
             shared: Shared::default(),
             mouse: Mouse::default(),
             unit: Unit::default(),
+            data_limit: DataLimit::default(),
             themes: [Theme::LIGHT, Theme::DARK],
             told: None,
         }

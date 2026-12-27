@@ -38,6 +38,11 @@
   display: none;
 }
 
+.popover.select,
+.popover.place {
+  width: 330px;
+}
+
 .popover.units {
   width: 200px;
 }
