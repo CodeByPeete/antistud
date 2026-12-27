@@ -27,7 +27,7 @@ fn open_sides(triangles: &[(Triangle, char)]) -> usize {
 }
 
 fn cube(middle: [f64; 3], reach: f64, mark: char) -> Solid<char> {
-    Solid::cuboid(Vector([reach; 3]), mark).placed(&Placement::at(Vector(middle)))
+    Solid::cuboid(Vector([reach; 3]), mark).placed(&Placement::at(Vector(middle))).unwrap()
 }
 
 fn reduced(solid: &Solid<char>) -> Vec<(Triangle, char)> {
@@ -68,14 +68,14 @@ fn pairs() -> impl Iterator<Item = [Solid<char>; 2]> {
                 0 => Solid::cuboid(Vector([1.0; 3]), mark),
                 1 => Solid::ball(12, mark),
                 2 => Solid::ringed_ball(9, mark),
-                3 => Solid::turned(11, &[[1.0, 0.0], [1.0, 1.0]], mark),
-                _ => Solid::turned(7, &[[0.0, 0.0], [1.0, 1.0]], mark),
+                3 => Solid::turned(11, Vector::AXES[2], &[[1.0, 0.0], [1.0, 1.0]], mark),
+                _ => Solid::turned(7, Vector::AXES[2], &[[0.0, 0.0], [1.0, 1.0]], mark),
             };
             let around = Vector([number(-1.0, 1.0), number(-1.0, 1.0), number(-1.0, 1.0)]);
             let turned = Matrix::rotation(around, number(0.0, 360.0));
             let stretched = Matrix::scale(Vector([number(300.0, 2e3), number(300.0, 2e3), -number(300.0, 2e3)]));
             let offset = Vector([number(-900.0, 900.0), number(-900.0, 900.0), number(-900.0, 900.0)]);
-            form.placed(&Placement { matrix: turned * stretched, offset })
+            form.placed(&Placement { matrix: turned * stretched, offset }).unwrap()
         })
     })
 }

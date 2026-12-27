@@ -60,8 +60,8 @@ fn rough(point: Vector) -> Vector {
 }
 
 /// Calculates the solid bodies of a file from its first line to its last. Names belong to this file only; a name that
-/// is used again stands for the newer body from there on. Lines with unknown names make nothing, and neither do bodies
-/// that are too complicated.
+/// is used again stands for the newer body from there on. Lines with unknown names make nothing, and neither do those
+/// whose bodies would be too large or too complicated.
 pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
     let lines: Vec<_> = document.lines().collect();
     let mut bodies: HashMap<&str, mesh::Solid<Origin>> = HashMap::new();
@@ -93,12 +93,15 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
                     Form::Quad => mesh::Solid::cuboid(Vector([1.0, 0.5 / FINE, 1.0]), own),
                     Form::Ellipsoid => mesh::Solid::ball(segments, own),
                     Form::RingedEllipsoid => mesh::Solid::ringed_ball(segments, own),
-                    Form::Cylinder => mesh::Solid::turned(segments, &[[1.0, 0.0], [1.0, 1.0]], own),
-                    Form::Circle => mesh::Solid::turned(segments, &[[1.0, 0.0], [1.0, 1.0 / FINE]], own),
-                    Form::Cone => mesh::Solid::turned(segments, &[[0.0, 0.0], [1.0, 1.0]], own),
+                    Form::Cylinder => mesh::Solid::turned(segments, Vector::AXES[2], &[[1.0, 0.0], [1.0, 1.0]], own),
+                    Form::Circle => {
+                        mesh::Solid::turned(segments, Vector::AXES[2], &[[1.0, 0.0], [1.0, 1.0 / FINE]], own)
+                    }
+                    Form::Cone => mesh::Solid::turned(segments, Vector::AXES[2], &[[0.0, 0.0], [1.0, 1.0]], own),
                     Form::Mesh | Form::Extrusion => {
-                        let shapes: Vec<_> =
-                            following(lines[at + 1..].iter().map(|line| line.meaning()), *form).collect();
+                        let shapes: Vec<_> = following(lines[at + 1..].iter().map(|line| line.meaning()), *form)
+                            .take(MOST_FACES - size + 1)
+                            .collect();
                         let surfaces = shapes.iter().filter(|shape| shape.kind().is_face()).map(|shape| {
                             let colour = if shape.colour == Colour::MAIN { own.colour } else { shape.colour };
                             (shape.points().iter().map(|point| point.real()).collect(), Origin { colour, ..own })
@@ -109,15 +112,18 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
                         mesh::Solid::new(surfaces.chain(swept).flat_map(|(corners, origin)| flat(corners, origin)))
                     }
                 };
-                (name, Some(body.placed(&fine(placement, FINE))))
+                (name, body.placed(&fine(placement, FINE)))
             }
             Solid::Copy { source, name, colour, placement } => {
                 let Some(body) = bodies.get(&**source) else { continue };
-                let copy = body.placed(&fine(placement, 1.0)).marked(|origin| Origin {
-                    colour: if origin.colour == Colour::MAIN { *colour } else { origin.colour },
-                    line: line.id(),
+                let copy = body.placed(&fine(placement, 1.0));
+                let copy = copy.map(|copy| {
+                    copy.marked(|origin| Origin {
+                        colour: if origin.colour == Colour::MAIN { *colour } else { origin.colour },
+                        line: line.id(),
+                    })
                 });
-                (name, Some(copy))
+                (name, copy)
             }
             Solid::Combine { operation, sources: [a, b], name } => {
                 let (Some(a), Some(b)) = (bodies.get(&**a), bodies.get(&**b)) else { continue };

@@ -505,3 +505,65 @@ fn compiling_is_fast() {
         assert!(time < own.unwrap() && (count >= 1000 || time < 100.0), "{}: {time} ms", job.name);
     }
 }
+
+/// What the tool makes of the lines of a part.
+fn combined(text: &str) -> String {
+    made("combine-solids", &Document::parse(text), &Setup::new(), |_| true).text()
+}
+
+const CYLINDER: &str = "0 !LPE CSG_CYLINDER a 4 0 0 0 10 0 0 0 10 0 0 0 10\n0 !LPE CSG_COMPILE a";
+
+/// proves: GEB-100
+#[test]
+fn coordinates_are_as_short_as_32_bit_floats() {
+    let text = combined(CYLINDER);
+    let numbers = text.lines().filter(|line| line.starts_with("3 ")).flat_map(|line| line.split(' ').skip(2));
+    assert!(numbers.clone().any(|number| number == "3.8268344"));
+    assert_eq!(numbers.filter(|number| number.trim_start_matches(['-', '.']).len() > 10).collect::<Vec<_>>(), [""; 0]);
+}
+
+/// proves: GEB-092 GEB-097
+#[test]
+fn settings_with_a_wrong_number_of_words_say_nothing() {
+    for words in ["EPSILON", "EPSILON 1 1", "EXT_CFG", "EXT_CFG 1", "EXT_CFG default", "EXT_CFG DEFAULT 1", "QUALITY"] {
+        let line = Document::parse(&format!("0 !LPE CSG_{words}"));
+        assert!(!matches!(line.line_at(0).unwrap().meaning(), Meaning::Solid(_)), "{words}");
+    }
+}
+
+/// proves: GEB-077 GEB-097
+#[test]
+fn constants_can_stand_for_colours_and_counts() {
+    let text = "0 !LPE CONST two = 2\n0 !LPE CSG_CUBOID a two 0 0 0 1 0 0 0 1 0 0 0 1\n\
+                0 !LPE CSG_EXT_CFG a 6 a two a 10 a 0.5 a 0 a true a false";
+    let part = Document::parse(text);
+    let solids = [1, 2].map(|at| match part.line_at(at).unwrap().meaning() {
+        Meaning::Solid(solid) => (**solid).clone(),
+        other => panic!("{other:?}"),
+    });
+    assert!(matches!(solids[0], Solid::Body { colour: Colour::Code(2), .. }));
+    assert!(matches!(solids[1], Solid::Setting(SolidSetting::Extrusion(Sweep { changes: 2, widened: true, .. }))));
+}
+
+/// proves: GEB-100
+#[test]
+fn lines_without_a_body_stay() {
+    for place in ["0 0 0 1e300 0 0 0 1e300 0 0 0 1e300", "1e300 0 0 1 0 0 0 1 0 0 0 1", "0 0 1e30 1 0 0 0 1 0 0 0 1"] {
+        for form in ["CUBOID", "ELLIPSOID", "ELLIPSOID2", "CYLINDER", "CONE"] {
+            let text = format!("0 !LPE CSG_{form} a 1 {place}\n0 !LPE CSG_COMPILE a");
+            assert_eq!(combined(&text), text);
+        }
+    }
+}
+
+/// Bodies that are far from each other don't have to be cut.
+#[test]
+fn many_bodies_can_be_joined() {
+    let mut text = String::from("0 !LPE CSG_CUBOID a 1 0 0 0 1 0 0 0 1 0 0 0 1\n");
+    for step in 0..14 {
+        let offset = 10 << step;
+        writeln!(text, "0 !LPE CSG_TRANSFORM a b 1 {offset} 0 0 1 0 0 0 1 0 0 0 1\n0 !LPE CSG_UNION a b a").unwrap();
+    }
+    let shown = compile(&Document::parse(&(text + "0 !LPE CSG_COMPILE a")), Detail::Full);
+    assert_eq!(shown[0].triangles().count(), 12 << 14);
+}

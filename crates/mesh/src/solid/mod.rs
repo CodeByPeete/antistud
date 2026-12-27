@@ -7,9 +7,9 @@ mod tree;
 pub use reduce::Reduction;
 
 use crate::{Placement, Vector};
-use tree::{Knife, Side, Space, Tree};
+use tree::{Knife, Side, Space, part};
 
-/// Surfaces that reach farther out than this are left out, as nothing exact can be said about them.
+/// Nothing exact can be said about bodies that reach farther out than this.
 const FARTHEST: f64 = 1e30;
 
 /// A plane that is the front of a surface.
@@ -38,11 +38,10 @@ struct Face<T> {
 }
 
 impl<T: Copy> Face<T> {
-    /// Nothing if the direction of its front isn't known.
+    /// Nothing if it spans nothing.
     fn new(corners: Vec<Vector>, front: Vector, mark: T) -> Option<Self> {
         let normal = front.unit().filter(|normal| normal.is_finite())?;
-        let is_near = corners.iter().all(|corner| corner.length() < FARTHEST);
-        let distance = normal.dot(*corners.first().filter(|_| is_near)?);
+        let distance = normal.dot(*corners.first()?);
         Some(Self { corners, plane: Plane { normal, distance }, mark })
     }
 
@@ -97,15 +96,19 @@ impl<T: Copy> Solid<T> {
         self.faces.len()
     }
 
-    /// The body put somewhere else. Mirroring keeps its fronts outside.
-    pub fn placed(&self, placement: &Placement) -> Self {
+    /// The body put somewhere else. Mirroring keeps its fronts outside. Nothing if that is too far out to calculate with.
+    pub fn placed(&self, placement: &Placement) -> Option<Self> {
         let mirrors = placement.matrix.determinant() < 0.0;
-        let place = |face: &Face<T>| {
-            let corners = face.corners.iter().map(|corner| *placement * *corner).collect();
-            let face = Face::new(corners, placement.matrix.turn_normal(face.plane.normal), face.mark)?;
-            Some(if mirrors { face.flipped() } else { face })
-        };
-        Self { faces: self.faces.iter().filter_map(place).collect() }
+        let mut faces = Vec::with_capacity(self.faces.len());
+        for Face { corners, plane, mark } in &self.faces {
+            let corners: Vec<_> = corners.iter().map(|corner| *placement * *corner).collect();
+            if !corners.iter().all(|corner| corner.length() < FARTHEST) {
+                return None;
+            }
+            let face = Face::new(corners, placement.matrix.turn_normal(plane.normal), *mark);
+            faces.extend(face.map(|face| if mirrors { face.flipped() } else { face }));
+        }
+        Some(Self { faces })
     }
 
     /// The same body with other marks.
@@ -125,8 +128,8 @@ impl<T: Copy> Solid<T> {
             Operation::Intersection => (Space::Inside, Side::Back, Space::Inside),
         };
         let mut knife = Knife::new(tolerance);
-        let mut faces = Tree::new(&other.faces, &mut knife)?.part(&self.faces, of_self, &[beside], &mut knife)?;
-        let rest = Tree::new(&self.faces, &mut knife)?.part(&other.faces, of_other, &Side::BOTH, &mut knife)?;
+        let mut faces = part(&self.faces, of_self, &other.faces, &[beside], &mut knife)?;
+        let rest = part(&other.faces, of_other, &self.faces, &Side::BOTH, &mut knife)?;
         let is_cut_out = operation == Operation::Difference;
         faces.extend(rest.into_iter().map(|face| if is_cut_out { face.flipped() } else { face }));
         Some(Self { faces })

@@ -17,13 +17,13 @@ impl<T: Copy> Solid<T> {
         Self::new((0..3).flat_map(|axis| [-1.0, 1.0].map(|end| side(axis, end))))
     }
 
-    /// A round body around the y axis. Its outline is given by radii and heights, with rising heights; each is a ring
-    /// with so many segments. It is closed by flat surfaces.
-    pub fn turned(segments: usize, outline: &[[f64; 2]], mark: T) -> Self {
+    /// A round body around the y axis, closed by flat surfaces. Its outline is given by radii and rising heights; each
+    /// is a ring with so many segments, whose first corner is in the direction `start`.
+    pub fn turned(segments: usize, start: Vector, outline: &[[f64; 2]], mark: T) -> Self {
         let ring = |[radius, height]: &[f64; 2]| -> Vec<Vector> {
             let point = |at: usize| {
                 let (sin, cos) = (TAU * at as f64 / segments as f64).sin_cos();
-                Vector([-radius * sin, *height, radius * cos])
+                (start * cos + start.cross(Vector::AXES[1]) * sin) * *radius + Vector::AXES[1] * *height
             };
             (0..segments).map(point).collect()
         };
@@ -50,8 +50,7 @@ impl<T: Copy> Solid<T> {
         // The same width on both sides of the middle, so that it is exactly nothing at both ends.
         let outline: Vec<_> =
             (0..=rings).map(|ring| [angle(ring.min(rings - ring)).sin(), -angle(ring).cos()]).collect();
-        let quarter = Matrix([Vector::AXES[2], Vector::AXES[1], -Vector::AXES[0]]);
-        Self::turned(segments, &outline, mark).placed(&Placement { matrix: quarter, offset: Vector::ZERO })
+        Self::turned(segments, Vector::AXES[0], &outline, mark)
     }
 
     /// A ball of radius 1 around the origin made of eight curved triangles, like the official 1-8sphe. A full circle
@@ -77,10 +76,10 @@ impl<T: Copy> Solid<T> {
         let eighth = Self::new(
             triangles.filter_map(|corners| Some((corners.into_iter().map(point).collect::<Option<_>>()?, mark))),
         );
-        let mirrored = (0..8_u8).flat_map(|mirrored| {
+        let mirrored = (0..8_u8).filter_map(|mirrored| {
             let signs = Vector([1, 2, 4].map(|axis| if mirrored & axis == 0 { 1.0 } else { -1.0 }));
-            eighth.placed(&Placement { matrix: Matrix::scale(signs), offset: Vector::ZERO }).faces
+            eighth.placed(&Placement { matrix: Matrix::scale(signs), offset: Vector::ZERO })
         });
-        Self { faces: mirrored.collect() }
+        Self { faces: mirrored.flat_map(|part| part.faces).collect() }
     }
 }

@@ -138,10 +138,7 @@ impl Solid {
     /// Reads the words after `0 !LPE CSG_`. Commands are known by their beginning; a wrong line says nothing.
     pub(crate) fn parse(words: &[&str], number: impl Fn(&str) -> Option<Decimal>) -> Option<Self> {
         let (command, rest) = words.split_first()?;
-        let value = || {
-            let [text] = rest else { return None };
-            number(text).map(Decimal::to_f64)
-        };
+        let value = || number(rest.first().filter(|_| rest.len() == 1)?).map(Decimal::to_f64);
         let begins = |word: &str| command.starts_with(word);
         if let Some((operation, _)) = OPERATIONS.iter().find(|(_, word)| begins(word)) {
             let [a, b, name] = rest else { return None };
@@ -165,6 +162,7 @@ impl Solid {
             let [text] = rest else { return None };
             Setting::Quality(text.parse().ok().filter(|quality| (1..=48).contains(quality)).unwrap_or(16))
         } else if begins("EPSILON") {
+            let [_] = rest else { return None };
             Setting::PlaneDistance(value().filter(|value| *value > 0.0).unwrap_or(1e-6))
         } else if begins("TJUNCTION_EPSILON") {
             Setting::GapDistance(value().filter(|value| *value > 0.0)?)
@@ -175,6 +173,9 @@ impl Solid {
         } else if begins("DONT_OPTIMIZE") || begins("DONT_OPTIMISE") {
             Setting::Raw
         } else if begins("EXT_CFG") {
+            if rest.len() != 14 && rest != ["DEFAULT"] {
+                return None;
+            }
             Setting::Extrusion(extrusion(rest, &number).unwrap_or_default())
         } else {
             return None;
@@ -190,7 +191,13 @@ fn placed(
 ) -> Option<(Colour, Placement<Decimal>)> {
     let placement = crate::parse::placement(numbers, number)?;
     let flat = placement.matrix.map(Decimal::to_f32).determinant().abs() < crate::parse::FLATTENED;
-    (!flat).then(|| (Colour::parse(colour).unwrap_or(Colour::MAIN), placement))
+    let colour = Colour::parse(colour).or_else(|| Colour::parse(&spelled(colour, number)?));
+    (!flat).then_some((colour.unwrap_or(Colour::MAIN), placement))
+}
+
+/// The number that a word stands for, as text: itself or what a constant with this name says.
+fn spelled(word: &str, number: &impl Fn(&str) -> Option<Decimal>) -> Option<String> {
+    if word.parse::<Decimal>().is_ok() { Some(word.to_owned()) } else { number(word).map(|value| value.to_string()) }
 }
 
 /// `seg_len= 100000 no_of_tr= 1 curve= 10 center= .5 rot= 0 comp= false invert= false`; only the values count.
@@ -198,7 +205,7 @@ fn extrusion(words: &[&str], number: &impl Fn(&str) -> Option<Decimal>) -> Optio
     let [_, longest, _, changes, _, curve, _, centre, _, turn, _, widened, _, inverted] = words else { return None };
     Some(Sweep {
         longest: number(longest)?,
-        changes: changes.parse().ok()?,
+        changes: spelled(changes, number)?.parse().ok()?,
         curve: number(curve)?,
         centre: number(centre)?,
         turn: number(turn)?,

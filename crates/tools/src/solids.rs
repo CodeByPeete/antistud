@@ -62,13 +62,15 @@ impl Operation for CombineSolids {
             changes.push(Change::Replace(line.id(), format!("0 // Inlined: {}", line.text())));
             changes.push(Change::Insert(Place::After(line.id()), texts));
         }
-        let counts =
-            vec![Count::new(triangles, "triangle", "triangles"), Count::new(unknown, "unknown body", "unknown bodies")];
+        let counts = vec![
+            Count::new(triangles, "triangle", "triangles"),
+            Count::new(unknown, "line without a body", "lines without a body"),
+        ];
         Ok(Output { edit: Edit { changes }, select: Select::Added, counts })
     }
 }
 
-/// A calculated point as it stands in the file: as exact as a 32-bit float.
+/// A calculated point as it stands in the file: the shortest numbers that mean the same 32-bit floats.
 fn written(point: Vector) -> Vector<Decimal> {
-    point.map(|value| Decimal::from_f32(value as f32).tidy(Tidy::Usual))
+    point.map(|value| (value as f32).to_string().parse::<Decimal>().unwrap_or_default().tidy(Tidy::Usual))
 }
