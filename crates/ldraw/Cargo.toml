@@ -11,4 +11,5 @@ workspace = true
 
 [dependencies]
 decimal.workspace = true
+imbl.workspace = true
 mesh.workspace = true

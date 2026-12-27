@@ -16,6 +16,7 @@ tools = { path = "crates/tools" }
 viewport = { path = "crates/viewport" }
 editor = { path = "crates/editor" }
 ethnum = "1.5"
+imbl = "7"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

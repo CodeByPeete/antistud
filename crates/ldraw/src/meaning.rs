@@ -1,0 +1,283 @@
+use std::fmt;
+
+use decimal::{Decimal, Tidy};
+use mesh::{Placement, Vector};
+
+use crate::{Colour, solid::Solid, texture::TextureLine};
+
+/// An exact point of a part.
+pub type Point = Vector<Decimal>;
+
+/// What a line says.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Meaning {
+    /// Nothing but white space.
+    Blank,
+    /// Text for people, and every command this program doesn't know.
+    Comment,
+    /// `0 STEP`
+    Step,
+    /// Another file is put here (type 1).
+    Reference(Box<Reference>),
+    /// Something made of points (types 2 to 5, and this program's own measuring lines).
+    Shape(Box<Shape>),
+    /// Which side of the following surfaces is the front, and whether that is known (`0 BFC`).
+    Facing(Facing),
+    /// The next reference is turned inside out.
+    InvertNext,
+    /// A picture is put on the following surfaces.
+    Texture(Box<TextureLine>),
+    /// A line for programs that show pictures (`0 !: …`). Inside picture data it holds a piece of that.
+    Textured(Box<Meaning>),
+    /// The following `0 !:` lines hold the picture with this name.
+    PictureData(Box<str>),
+    /// A picture behind the part to draw over.
+    Backdrop(Box<Backdrop>),
+    /// A name for a number, for use in the lines that follow.
+    Constant(Box<Constant>),
+    /// One step in calculating with solid bodies.
+    Solid(Box<Solid>),
+    /// The line can't be used.
+    Faulty(Fault),
+}
+
+/// Why a line can't be used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    /// It doesn't start with a line type.
+    NoType,
+    /// There is no such line type.
+    UnknownType(u8),
+    /// It has too few or too many words.
+    WordCount {
+        /// How many there are.
+        found: usize,
+        /// How many there must be.
+        needed: usize,
+    },
+    /// The colour is neither a number nor `0x2RRGGBB`.
+    Colour,
+    /// Something is not a number.
+    Number,
+    /// Both ends are the same point.
+    SameEnds,
+    /// The matrix flattens the file.
+    Flattened,
+    /// The file name has a `/`.
+    Slash,
+    /// The texture command has a mistake.
+    Texture,
+}
+
+/// A line of type 1.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reference {
+    /// Replaces the main colour in the file.
+    pub colour: Colour,
+    /// Where the file is put.
+    pub placement: Placement<Decimal>,
+    /// The file name as written.
+    pub name: String,
+}
+
+/// What the points of a [`Shape`] make.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ShapeKind {
+    /// An edge between two points (type 2).
+    Line,
+    /// A surface with three corners (type 3).
+    Triangle,
+    /// A surface with four corners (type 4).
+    Quad,
+    /// An edge that shows only while the two other points are on the same side of it (type 5).
+    Conditional,
+    /// A single point.
+    Vertex,
+    /// Shows how far two points are apart.
+    Distance,
+    /// Shows the angle at the first point between the directions to the two others.
+    Protractor,
+}
+
+impl ShapeKind {
+    /// How many points it has.
+    pub const fn count(self) -> usize {
+        match self {
+            Self::Vertex => 1,
+            Self::Line | Self::Distance => 2,
+            Self::Triangle | Self::Protractor => 3,
+            Self::Quad | Self::Conditional => 4,
+        }
+    }
+
+    /// Whether it is a surface.
+    pub const fn is_face(self) -> bool {
+        matches!(self, Self::Triangle | Self::Quad)
+    }
+
+    const fn words(self) -> &'static str {
+        match self {
+            Self::Line => "2",
+            Self::Triangle => "3",
+            Self::Quad => "4",
+            Self::Conditional => "5",
+            Self::Vertex => "0 !LPE VERTEX",
+            Self::Distance => "0 !LPE DISTANCE",
+            Self::Protractor => "0 !LPE PROTRACTOR",
+        }
+    }
+}
+
+/// Something made of one to four points.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shape {
+    kind: ShapeKind,
+    /// Its colour. A single vertex has none and keeps the main colour here.
+    pub colour: Colour,
+    points: [Point; 4],
+}
+
+impl Shape {
+    /// A shape of these points, or nothing if there are too few or too many for this kind.
+    pub fn new(kind: ShapeKind, colour: Colour, points: &[Point]) -> Option<Self> {
+        if points.len() != kind.count() {
+            return None;
+        }
+        let mut all = [Point::ZERO; 4];
+        all[..points.len()].copy_from_slice(points);
+        Some(Self { kind, colour, points: all })
+    }
+
+    /// An edge.
+    pub const fn line(colour: Colour, [a, b]: [Point; 2]) -> Self {
+        Self { kind: ShapeKind::Line, colour, points: [a, b, Point::ZERO, Point::ZERO] }
+    }
+
+    /// A surface with three corners.
+    pub const fn triangle(colour: Colour, [a, b, c]: [Point; 3]) -> Self {
+        Self { kind: ShapeKind::Triangle, colour, points: [a, b, c, Point::ZERO] }
+    }
+
+    /// A surface with four corners.
+    pub const fn quad(colour: Colour, points: [Point; 4]) -> Self {
+        Self { kind: ShapeKind::Quad, colour, points }
+    }
+
+    /// An edge with its two control points.
+    pub const fn conditional(colour: Colour, [a, b]: [Point; 2], [c, d]: [Point; 2]) -> Self {
+        Self { kind: ShapeKind::Conditional, colour, points: [a, b, c, d] }
+    }
+
+    /// What it is.
+    pub const fn kind(&self) -> ShapeKind {
+        self.kind
+    }
+
+    /// Its points in the order of the line.
+    pub fn points(&self) -> &[Point] {
+        &self.points[..self.kind.count()]
+    }
+
+    /// Its points, to change them.
+    pub fn points_mut(&mut self) -> &mut [Point] {
+        &mut self.points[..self.kind.count()]
+    }
+
+    /// The same with every point changed in the same way.
+    pub fn map(mut self, change: impl FnMut(Point) -> Point) -> Self {
+        let mut change = change;
+        self.points_mut().iter_mut().for_each(|point| *point = change(*point));
+        self
+    }
+
+    /// The same surface seen from the other side. Everything else stays.
+    pub fn flipped(mut self) -> Self {
+        match self.kind {
+            ShapeKind::Triangle => self.points.swap(0, 1),
+            ShapeKind::Quad => self.points.swap(1, 3),
+            _ => {}
+        }
+        self
+    }
+}
+
+/// `0 BFC …`: what is stated about the front sides of the following surfaces. Parts left open stay as they were.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Facing {
+    /// Whether the file promises correct front sides.
+    pub certified: Option<bool>,
+    /// Whether back sides may be left out.
+    pub clipped: Option<bool>,
+    /// Whether corners go clockwise around the front instead of counter-clockwise.
+    pub clockwise: Option<bool>,
+}
+
+/// `0 !LPE PNG …`: a picture to draw over.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Backdrop {
+    /// The middle of the picture.
+    pub origin: Point,
+    /// Turned in degrees around the first, the second and the third axis.
+    pub angles: Vector<Decimal>,
+    /// Half its width and half its height.
+    pub scale: [Decimal; 2],
+    /// Its file.
+    pub path: String,
+}
+
+/// `0 !LPE CONST name = value`
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Constant {
+    /// What it is called.
+    pub name: String,
+    /// What was calculated, as text. It may be something else than a number, such as a colour.
+    pub value: String,
+}
+
+/// Writes a number the way the original program does: without traces of rounding, as short as possible.
+pub(crate) fn tidy(value: Decimal) -> Decimal {
+    value.tidy(Tidy::Usual)
+}
+
+fn write_point(f: &mut fmt::Formatter<'_>, point: &Vector<Decimal>) -> fmt::Result {
+    let [x, y, z] = point.0;
+    write!(f, " {x} {y} {z}")
+}
+
+impl fmt::Display for Shape {
+    /// The line that says this.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.kind.words())?;
+        if self.kind != ShapeKind::Vertex {
+            write!(f, " {}", self.colour)?;
+        }
+        self.points().iter().try_for_each(|point| write_point(f, point))
+    }
+}
+
+/// The twelve numbers of a placement, matrix values without traces of rounding.
+pub(crate) struct Written<'a>(pub &'a Placement<Decimal>);
+
+impl fmt::Display for Written<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write_point(f, &self.0.offset)?;
+        self.0.matrix.map(tidy).0.iter().try_for_each(|row| write_point(f, row))
+    }
+}
+
+impl fmt::Display for Reference {
+    /// The line that says this.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "1 {}{} {}", self.colour, Written(&self.placement), self.name)
+    }
+}
+
+impl fmt::Display for Backdrop {
+    /// The line that says this.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("0 !LPE PNG")?;
+        write_point(f, &self.origin)?;
+        write_point(f, &self.angles)?;
+        write!(f, " {} {} {}", self.scale[0], self.scale[1], self.path)
+    }
+}

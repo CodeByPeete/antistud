@@ -1,0 +1,50 @@
+//! Points, matrices and the identity of vertices.
+
+use decimal::Decimal;
+use mesh::{Matrix, Placement, Vector, VertexKey};
+
+fn point(x: &str, y: &str, z: &str) -> Vector<Decimal> {
+    Vector([x, y, z].map(|text| text.parse().unwrap()))
+}
+
+#[test]
+fn keys_round_like_the_original() {
+    for line in include_str!("../../decimal/tests/numbers.tsv").lines().filter(|line| line.starts_with("key\t")) {
+        let words: Vec<&str> = line.split('\t').collect();
+        let expected = f32::from_bits(u32::from_str_radix(words[2], 16).unwrap());
+        assert_eq!(
+            VertexKey::new(point(words[1], "0", "0")),
+            VertexKey::from_floats(Vector::new(expected / 1000.0, 0.0, 0.0)),
+            "{line}"
+        );
+    }
+}
+
+#[test]
+fn keys_join_close_points_only() {
+    assert_eq!(VertexKey::new(point("1", "-0", "0")), VertexKey::new(point("1.000001", "0", "-.0000001")));
+    assert_ne!(VertexKey::new(point("1", "0", "0")), VertexKey::new(point("1.0001", "0", "0")));
+    assert!(VertexKey::new(point("-2", "5", "0")) < VertexKey::new(point("1", "0", "0")));
+}
+
+#[test]
+fn placements_combine_and_invert() {
+    let turn = Placement { matrix: Matrix::rotation(Vector::AXES[1], 90.0), offset: Vector::new(1.0, 2.0, 3.0) };
+    let scale = Placement { matrix: Matrix::scale(Vector::new(2.0, 3.0, -4.0)), offset: Vector::ZERO };
+    let start = Vector::new(5.0, -6.0, 7.0);
+    let both = turn * scale;
+    let near = |a: Vector, b: Vector| (a - b).length() < 1e-9;
+    assert!(near(both * start, turn * (scale * start)));
+    assert!(near(both.inverse().unwrap() * (both * start), start));
+    assert!(near(turn.around(start) * start, start + turn.offset));
+    assert!((both.matrix.determinant() + 24.0).abs() < 1e-9);
+    assert!(Matrix::scale(Vector::new(1.0, 0.0, 1.0)).inverse().is_none());
+}
+
+#[test]
+fn angles_are_in_degrees() {
+    let [x, y, _] = Vector::<f64>::AXES;
+    assert_eq!(x.angle(y), 90.0);
+    assert_eq!(x.angle(-x), 180.0);
+    assert_eq!(Vector::ZERO.angle(x), 0.0);
+}
