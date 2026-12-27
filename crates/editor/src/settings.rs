@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::{Command, Viewing};
+use crate::{Command, Editor, Viewing};
 
 /// What the user has chosen and what is still there the next time. Whatever a stored version doesn't know gets its
 /// usual value.
@@ -48,8 +48,11 @@ impl Settings {
         }
     }
 
-    /// Which command these keys stand for.
-    pub fn command(&self, keys: &str) -> Option<Command> {
-        crate::commands().find(|command| self.keys(command).contains(&keys))
+    /// Which command these keys stand for. Some keys do something else while something is held, so the first one that
+    /// would do something now counts.
+    pub fn command(&self, keys: &str, editor: &Editor) -> Option<Command> {
+        let mut all = crate::commands().filter(|command| self.keys(command).contains(&keys)).peekable();
+        let first = all.peek().copied();
+        all.find(|command| command.is_ready(editor)).or(first)
     }
 }

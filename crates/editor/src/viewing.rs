@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
-use ldraw::Colour;
+use ldraw::{Colour, LineId};
 use serde::{Deserialize, Serialize};
+use tools::adding::Rules;
 use tools::{Growth, Kinds};
 use viewport::{Area, Camera, Frame};
 
@@ -38,9 +39,14 @@ pub struct Viewing {
     pub snap: Snap,
     /// How the handles are used.
     pub handling: Handling,
+    /// How new shapes are made.
+    pub rules: Rules,
     /// The shape that is being added.
     #[serde(skip)]
     pub adding: Option<Adding>,
+    /// The picture whose size the user is about to show, by something on it that has a known length.
+    #[serde(skip)]
+    pub measuring: Option<LineId>,
     /// Which places of the page are open.
     pub places: Places,
     /// What the other views do as well when one moves.
@@ -114,6 +120,8 @@ pub struct Mouse {
     pub inverts_wheel: bool,
     /// Whether the picture moves while the pointer rests at a border.
     pub scrolls_at_borders: bool,
+    /// Whether the right button drops the points of the shape that is being added.
+    pub cancels_adding: bool,
 }
 
 /// A unit of length.
@@ -275,7 +283,9 @@ impl Default for Viewing {
             act: Act::Select,
             snap: Snap::default(),
             handling: Handling::default(),
+            rules: Rules::default(),
             adding: None,
+            measuring: None,
             places: Places::default(),
             shared: Shared::default(),
             mouse: Mouse::default(),
@@ -520,6 +530,7 @@ impl Viewing {
             (self.eyes, self.layout) = (vec![Eye::default()], Layout::One(0));
         }
         self.active = self.active.min(self.eyes.len() - 1);
+        (self.snap, self.rules) = (self.snap.repaired(), self.rules.repaired());
         self
     }
 }

@@ -57,6 +57,15 @@ impl Stage {
         &self.scene
     }
 
+    /// How wide, high and deep it all is. Nothing if there is nothing.
+    pub fn size(&self) -> Option<[f64; 3]> {
+        let points = self.scene.points().map(|Vector(point)| [point, point]);
+        let around = points.reduce(|[low, high], [point, _]| {
+            [[0, 1, 2].map(|at| low[at].min(point[at])), [0, 1, 2].map(|at| high[at].max(point[at]))]
+        });
+        around.map(|[low, high]| [0, 1, 2].map(|at| high[at] - low[at]))
+    }
+
     /// The camera that shows the whole part in a picture of this size, looking in the same direction as another one.
     pub fn fitting(&self, camera: Camera, width: f64, height: f64) -> Camera {
         let around = |axis: Vector| {

@@ -3,6 +3,7 @@ mod clipboard;
 mod edit;
 mod file;
 mod handles;
+mod pictures;
 mod select;
 mod view;
 
@@ -80,6 +81,8 @@ pub enum Request {
     Open,
     /// Write a part to its file.
     Save(PartId),
+    /// Give this text to other programs.
+    Copy(String),
     /// Keep the arrangement of the page under a name.
     SaveLayout,
 }
@@ -112,6 +115,7 @@ pub fn commands() -> impl Iterator<Item = Command> {
         select::COMMANDS,
         add::COMMANDS,
         handles::COMMANDS,
+        pictures::COMMANDS,
         view::COMMANDS,
         view::SWITCHES,
     ];
@@ -125,8 +129,15 @@ impl Command {
     }
 
     /// Whether what it switches is on, if it switches something.
-    pub fn is_on(&self, viewing: &Viewing) -> Option<bool> {
+    pub fn is_on(&self, editor: &Editor, viewing: &Viewing) -> Option<bool> {
         view::is_on(self.id, viewing)
+            .or_else(|| handles::is_on(self.id, editor, viewing))
+            .or_else(|| add::is_on(self.id, viewing))
+    }
+
+    /// Whether it wants to know something before it does anything.
+    pub const fn asks(&self) -> bool {
+        matches!(self.action, Action::Ask(_))
     }
 
     /// The values it can be given.

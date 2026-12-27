@@ -1,6 +1,6 @@
 //! Lengths and angles: of measuring lines, in other units, and of a picture to draw over.
 
-use decimal::Decimal;
+use decimal::{Decimal, Tidy};
 use ldraw::{Backdrop, Point, Shape, ShapeKind};
 use mesh::{Matrix, Scalar, Vector};
 
@@ -81,7 +81,7 @@ fn far_end(shape: &Shape) -> Option<(usize, Point)> {
 pub fn with_length(shape: &Shape, length: Decimal) -> Option<Shape> {
     let (at, direction) = far_end(shape).filter(|_| (LENGTHS[0]..=LENGTHS[1]).contains(&length))?;
     let mut shape = shape.clone();
-    shape.points_mut()[at] = shape.points()[0] + direction * length;
+    shape.points_mut()[at] = tidied(shape.points()[0] + direction * length);
     Some(shape)
 }
 
@@ -111,15 +111,19 @@ pub fn with_angle(shape: &Shape, degrees: Decimal, locked: bool) -> Option<Shape
     };
     let angle = radians(degrees);
     let mut shape = shape.clone();
-    shape.points_mut()[2] = *corner + (along * angle.cos() + across * angle.sin()) * length;
+    shape.points_mut()[2] = tidied(*corner + (along * angle.cos() + across * angle.sin()) * length);
     Some(shape)
+}
+
+fn tidied(point: Point) -> Point {
+    point.map(|value| value.tidy(Tidy::Usual))
 }
 
 /// A line for people that tells what a measuring line shows. Distances along the axes are seen in `axes`.
 pub fn comment(shape: &Shape, axes: &Matrix<Decimal>) -> Option<String> {
     match (shape.kind(), shape.points()) {
         (ShapeKind::Distance, [a, b]) => {
-            let [x, y, z] = (axes.transposed() * (*a - *b)).map(|value| value.tidy(decimal::Tidy::Usual)).0;
+            let [x, y, z] = tidied(axes.transposed() * (*a - *b)).0;
             Some(format!("0 //~  DIST: {} DX: {x} DY: {y} DZ: {z}", length(shape)?))
         }
         (ShapeKind::Protractor, _) => Some(format!(
@@ -135,15 +139,43 @@ pub fn comment(shape: &Shape, axes: &Matrix<Decimal>) -> Option<String> {
 /// stays where it is on the picture. Nothing if one of the lengths is zero.
 pub fn calibrated(backdrop: &Backdrop, line: [Point; 2], length: Decimal) -> Option<Backdrop> {
     let factor = length.over((line[1] - line[0]).length()).filter(|factor| !factor.is_zero())?.abs();
-    let [a, b, c] = backdrop.angles.real().0;
-    let [x, y, z] = Vector::AXES;
-    let away = Matrix::rotation(z, c) * Matrix::rotation(x, b) * Matrix::rotation(y, a) * z;
-    let way = backdrop.origin.real() - line[0].real();
-    let in_picture: Point = (way - away * away.dot(way)).to();
-    let tidy = |value: Decimal| value.tidy(decimal::Tidy::Usual);
-    Some(Backdrop {
-        origin: (backdrop.origin + in_picture * (factor - Decimal::ONE)).map(tidy),
-        scale: backdrop.scale.map(|size| tidy(size * factor)),
-        ..backdrop.clone()
-    })
+    let start: Point = (backdrop.placement().matrix.transposed() * line[0].real()).to();
+    let tidy = |value: Decimal| value.tidy(Tidy::Usual);
+    let mut origin = backdrop.origin;
+    for axis in [0, 1] {
+        origin[axis] = tidy(start[axis] + (origin[axis] - start[axis]) * factor);
+    }
+    Some(Backdrop { origin, scale: backdrop.scale.map(|size| tidy(size * factor)), ..backdrop.clone() })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "a test may stop")]
+mod tests {
+    use mesh::Placement;
+
+    use super::*;
+
+    /// What lies under the start of the line on the picture stays there, however the picture is turned.
+    #[test]
+    fn a_line_on_the_picture_gets_its_length_and_keeps_its_start() {
+        let number = |text: &str| text.parse::<Decimal>().unwrap();
+        let point = |numbers: [&str; 3]| Vector(numbers.map(number));
+        let picture = Backdrop {
+            origin: point(["10", "-4", "3"]),
+            angles: point(["30", "20", "70"]),
+            scale: [number("40"), number("30")],
+            path: String::new(),
+        };
+        let line = [point(["7", "2", "1"]), point(["7", "2", "6"])];
+        let larger = calibrated(&picture, line, number("20")).unwrap();
+        assert_eq!(larger.scale, [number("160"), number("120")]);
+        let on_picture = |picture: &Backdrop| {
+            let Placement { matrix, offset } = picture.placement();
+            let [x, y, _] = (matrix.transposed() * (line[0].real() - offset)).0;
+            [x / picture.scale[0].to_f64(), y / picture.scale[1].to_f64()]
+        };
+        let (before, after) = (on_picture(&picture), on_picture(&larger));
+        assert!((0..2).all(|axis| (before[axis] - after[axis]).abs() < 1e-5), "{before:?} {after:?}");
+        assert_eq!(calibrated(&picture, [line[0]; 2], Decimal::ONE), None);
+    }
 }

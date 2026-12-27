@@ -3,6 +3,7 @@
 //! A [`Tool`] takes a part, what is selected and its settings, and answers with an [`Edit`](ldraw::Edit). It knows no
 //! window, no clock and no chance, so the same input always gives the same result. [`TOOLS`] lists all of them.
 
+pub mod adding;
 mod edges;
 mod grip;
 pub mod measure;
@@ -16,7 +17,7 @@ mod transform;
 mod welding;
 
 pub use edges::{AddEdges, AngleRange, Open};
-pub use grip::Grip;
+pub use grip::{Grip, drawn, reshaped};
 pub use round::Round;
 pub use selection::{Growth, Kinds, Reach, Scope, Selecting, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, SettingValue, Settings, Setup, Start, Unit, WrongSetting};

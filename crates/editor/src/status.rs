@@ -1,5 +1,7 @@
+use std::collections::BTreeSet;
+
 use decimal::Decimal;
-use ldraw::{Meaning, Point, ShapeKind};
+use ldraw::{Document, Drawn, LineId, Meaning, Point, ShapeKind};
 use viewport::Frame;
 
 use crate::{Addition, Aim, Editor, Part, Unit, Viewing};
@@ -28,6 +30,10 @@ impl Status {
     ) -> Self {
         let mut notes = Vec::new();
         notes.extend(adding(viewing));
+        notes.extend(adding_keys(viewing));
+        if viewing.measuring.is_some() {
+            notes.push("Draw or select a line on the picture whose real length you know".to_owned());
+        }
         notes.extend(selected);
         if let Some((part, frame)) = editor.part().zip(frame) {
             notes.extend(selected_points(part, frame, viewing.unit));
@@ -75,6 +81,19 @@ pub fn kind_name(meaning: &Meaning) -> &'static str {
         },
         _ => "Text",
     }
+}
+
+/// The lines of a part by what they are, those with the most work in them first. Lines that draw nothing are left out.
+pub fn overview(document: &Document) -> Vec<(&'static str, BTreeSet<LineId>)> {
+    const ORDER: [&str; 8] = ["Quad", "Triangle", "Line", "Conditional line", "Subpart", "Point", "Distance", "Angle"];
+    let mut found = ORDER.map(|name| (name, BTreeSet::new()));
+    for line in document.lines().filter(|line| Drawn::of(line.meaning()).is_some()) {
+        let name = kind_name(line.meaning());
+        if let Some((_, lines)) = found.iter_mut().find(|(other, _)| *other == name) {
+            lines.insert(line.id());
+        }
+    }
+    found.into_iter().filter(|(_, lines)| !lines.is_empty()).collect()
 }
 
 /// What is selected, by kind. A single subpart comes with its name.
@@ -139,6 +158,13 @@ const fn filter(viewing: &Viewing) -> Option<&'static str> {
     }
 }
 
+/// Which keys help while something is added, except for what needs only one place.
+fn adding_keys(viewing: &Viewing) -> Option<String> {
+    let adding = viewing.adding.as_ref()?;
+    let is_single = matches!(adding.what, Addition::Point | Addition::Subpart(_));
+    (!is_single).then(|| "Shift starts at the nearest edge, Ctrl keeps the start".to_owned())
+}
+
 /// How long the line is that is being added.
 fn adding(viewing: &Viewing) -> Option<String> {
     let adding = viewing.adding.as_ref()?;
@@ -153,7 +179,6 @@ fn adding(viewing: &Viewing) -> Option<String> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, reason = "a test may stop")]
 mod tests {
-    use ldraw::Document;
     use tools::{Kinds, Selection, keyed};
     use viewport::Area;
 
