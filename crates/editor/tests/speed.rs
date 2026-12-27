@@ -90,7 +90,7 @@ fn large_parts_answer_within_a_frame() {
     {
         viewing.aim = aim;
         best(&format!("select {aim:?} by hand"), limit, || {
-            let picked = stage.pick(&editor, &viewing, &view, zone).unwrap();
+            let picked = stage.pick(&editor, &viewing, viewing.active, &view, zone).unwrap();
             editor.select_by_hand(picked, Combine::Replace).unwrap();
         });
     }

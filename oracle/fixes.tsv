@@ -11,4 +11,23 @@ surface.xz.swap	fronts	swapping two axes mirrors, which the original forgets for
 cw.local.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 cw.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 fulltest.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+3001.line2.hand	only theirs: 2 24 1 2 3 1 2 3	an edge between two equal points is nothing
+3001.line2-colour.hand	only theirs: 2 2 1 2 3 1 2 3	an edge between two equal points is nothing
+cw.triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.quad.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+4070.like-point.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+4070.like-edge.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+4070.like-face.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+4070.chosen-like-face.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+surface_intersection.like-point.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+2654a.like-point.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+2654a.like-edge.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+2654a.like-face.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+cw.like-point.hand	fronts	the handles point to the back of the surface, in clockwise files as well
+cw.like-edge.hand	fronts	the handles point to the back of the surface, in clockwise files as well
+cw.like-face.hand	fronts	the handles point to the back of the surface, in clockwise files as well
+cw.press1-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.press2-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.press5-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.press7-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
 empty-subparts-more.select-pick	only theirs: line 17	a file that was picked once more is let go, though it has only one point

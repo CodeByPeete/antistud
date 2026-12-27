@@ -3,14 +3,14 @@ use std::collections::BTreeMap;
 use decimal::{Decimal, Tidy};
 use ldraw::LineId;
 use mesh::{Placement, Vector};
-use tools::Selection;
+use tools::{Selection, keyed};
 use viewport::{Area, Camera, Frame};
 
 use crate::adding::{Pressed, Touch};
 use crate::stages::Shown;
 use crate::{
     Act, Adding, Addition, Combine, Editor, Handle, Handles, Held, Motion, Part, PartId, Problem, Stages, Steering,
-    SteeringKind, Theme, Viewing, Zone, zoomed,
+    SteeringKind, Viewing, Zone, zoomed,
 };
 
 /// What the pointer does in the views: a state machine from presses, movements and releases to [`Deed`]s. It never
@@ -91,7 +91,7 @@ pub enum ViewDeed {
 pub enum EditDeed {
     /// Works on the part of another view.
     Show(PartId),
-    /// Picked something, and what becomes of what was selected before.
+    /// Picked something to select it.
     Select(Selection, Combine),
     /// Took hold of what is selected and moved it.
     Take(Tidy, Placement<Decimal>),
@@ -170,22 +170,31 @@ impl Sight<'_> {
         self.stages.at(self.viewing, self.room, at)
     }
 
-    /// Goes on with the shape that is added, with what is at a place.
-    fn add<T>(&self, at: [f64; 2], held: Held, next: impl FnOnce(&Adding, &Touch<'_>) -> T) -> Option<T> {
-        let (adding, shown) = (self.viewing.adding.as_ref()?, self.at(at)?);
-        let Frame { area, .. } = shown.view.frame;
-        let [x, y] = inside(area, at);
-        let points: Vec<_> = shown.stage.point_at(self.editor, &shown.view, x, y).into_iter().collect();
+    /// Goes on with the shape that is added, with what is at a place or in a rectangle that begins there.
+    fn add<T>(
+        &self,
+        from: [f64; 2],
+        to: Option<[f64; 2]>,
+        held: Held,
+        next: impl FnOnce(&Adding, &Touch<'_>) -> T,
+    ) -> Option<T> {
+        let (adding, shown) = (self.viewing.adding.as_ref()?, self.at(from)?);
+        let points = shown.stage.points(self.editor, self.viewing, shown.eye, &shown.view, zone(&shown, from, to));
         let (editor, viewing, frame) = (self.editor, self.viewing, &shown.view.frame);
-        Some(next(adding, &Touch { editor, viewing, frame, points: &points, at: Some([x, y]), held }))
+        let at = to.is_none().then(|| inside(frame.area, from));
+        Some(next(adding, &Touch { editor, viewing, frame, points: &points, at, held }))
     }
 
-    /// Selects what is between two places of a view, or at a single one.
-    fn select(&self, eye: usize, [start, end]: [[f64; 2]; 2], combine: Combine) -> Option<Deed> {
-        let frame = self.frame(eye)?;
-        let Shown { stage, view, .. } = self.stages.show(self.viewing, &Theme::default(), eye, frame)?;
-        let zone = Zone::Within([inside(frame.area, start), inside(frame.area, end)]);
-        let picked = stage.pick(self.editor, self.viewing, &view, zone)?;
+    /// Selects what is at a place or in a rectangle that begins there. Control keeps what was selected before: a press
+    /// changes whether something is selected, and a rectangle only does that with Alt.
+    fn select(&self, from: [f64; 2], to: Option<[f64; 2]>, held: Held) -> Option<Deed> {
+        let shown = self.at(from)?;
+        let picked = shown.stage.pick(self.editor, self.viewing, shown.eye, &shown.view, zone(&shown, from, to))?;
+        let combine = match (held.control, to) {
+            (false, _) => Combine::Replace,
+            (true, Some(_)) if !held.alt => Combine::Add,
+            (true, _) => Combine::Toggle,
+        };
         Some(Deed::Edit(Box::new(EditDeed::Select(picked, combine))))
     }
 
@@ -201,6 +210,13 @@ impl Sight<'_> {
 /// A place of the room, seen from the corner of a view.
 fn inside(area: Area, [x, y]: [f64; 2]) -> [f64; 2] {
     [x - area.x, y - area.y]
+}
+
+/// A place in a view, or a rectangle that begins there.
+fn zone(shown: &Shown<'_>, from: [f64; 2], to: Option<[f64; 2]>) -> Zone {
+    let area = shown.view.frame.area;
+    let from = inside(area, from);
+    to.map_or(Zone::At(from[0], from[1]), |to| Zone::Within([from, inside(area, to)]))
 }
 
 impl Hand {
@@ -328,7 +344,7 @@ impl Hand {
     /// handles that were touched before stay.
     fn touch(sight: &Sight<'_>, at: [f64; 2], held: Held) -> Vec<Deed> {
         if let Some(before) = &sight.viewing.adding {
-            let now = sight.add(at, held, |adding, touch| adding.hover(touch)).filter(|now| now != before);
+            let now = sight.add(at, None, held, |adding, touch| adding.hover(touch)).filter(|now| now != before);
             return now.map(|now| Deed::View(ViewDeed::Add(Some(now)))).into_iter().collect();
         }
         let before = sight.viewing.handling.touched;
@@ -363,24 +379,9 @@ impl Hand {
                 let dropped = adding.map(|adding| Deed::View(ViewDeed::Add(Some(Adding::new(adding.what.clone())))));
                 dropped.into_iter().chain([Deed::Menu(eye, start)]).collect()
             }
-            Some(Doing::Press { start, button: Button::Left | Button::Finger, .. })
-                if sight.viewing.adding.is_some() =>
-            {
-                sight.add(start, held, |adding, touch| added(adding.press(touch))).unwrap_or_default()
-            }
             Some(Doing::Press { start, .. }) if sight.handle_at(start).is_some() => Vec::new(),
-            Some(Doing::Press { eye, start, button: Button::Left | Button::Finger }) => {
-                let combine = if held.control { Combine::Toggle } else { Combine::Replace };
-                sight.select(eye, [start; 2], combine).into_iter().collect()
-            }
-            Some(Doing::Band { eye, start, end }) => {
-                let combine = match (held.control, held.alt) {
-                    (false, _) => Combine::Replace,
-                    (true, false) => Combine::Add,
-                    (true, true) => Combine::Toggle,
-                };
-                sight.select(eye, [start, end], combine).into_iter().collect()
-            }
+            Some(Doing::Press { start, button: Button::Left | Button::Finger, .. }) => pick(sight, start, None, held),
+            Some(Doing::Band { start, end, .. }) => pick(sight, start, Some(end), held),
             _ => Vec::new(),
         }
     }
@@ -425,6 +426,20 @@ impl Hand {
         self.doing.is_some()
     }
 
+    /// What a press here would select, as long as the hand does nothing else.
+    pub fn aims_at(&self, sight: &Sight<'_>, at: [f64; 2]) -> Option<(usize, Selection)> {
+        let is_free = self.pointers.is_empty() && self.doing.is_none() && sight.viewing.handling.instant.is_none();
+        let shown = sight.at(at).filter(|_| is_free && sight.handle_at(at).is_none())?;
+        let zone = zone(&shown, at, None);
+        let picked = if sight.viewing.adding.is_some() {
+            let points = shown.stage.points(sight.editor, sight.viewing, shown.eye, &shown.view, zone);
+            Selection { points: keyed(points), ..Selection::default() }
+        } else {
+            shown.stage.pick(sight.editor, sight.viewing, shown.eye, &shown.view, zone)?
+        };
+        (!picked.is_empty()).then_some((shown.eye, picked))
+    }
+
     /// The rectangle around what will be selected.
     pub fn band(&self) -> Option<Area> {
         let Some(Doing::Band { start, end, .. }) = &self.doing else { return None };
@@ -460,6 +475,12 @@ fn added(Pressed { adding, lines, refusal }: Pressed) -> Vec<Deed> {
     let add = (!lines.is_empty()).then(|| Deed::Edit(Box::new(EditDeed::Add(lines))));
     let next = Deed::View(ViewDeed::Add((!is_over).then_some(adding)));
     add.into_iter().chain([next]).chain(refusal.map(|refusal| Deed::Fail(refusal.into()))).collect()
+}
+
+/// What comes of a press or a drawn rectangle: something is added, or something is selected.
+fn pick(sight: &Sight<'_>, from: [f64; 2], to: Option<[f64; 2]>, held: Held) -> Vec<Deed> {
+    let adds = sight.add(from, to, held, |adding, touch| added(adding.press(touch)));
+    adds.unwrap_or_else(|| sight.select(from, to, held).into_iter().collect())
 }
 
 #[cfg(test)]

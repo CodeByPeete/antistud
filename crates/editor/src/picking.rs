@@ -49,30 +49,36 @@ const SAME: f64 = 1.0;
 
 impl Stage {
     /// What a place of a view holds, as the pointer looks for it. Nothing if none of its kinds can be selected, so that
-    /// the selection stays as it is.
-    pub fn pick(&self, editor: &Editor, viewing: &Viewing, view: &View, zone: Zone) -> Option<Selection> {
-        let display = &viewing.eye().display;
-        let covering = match (display.covered_points, viewing.sees_through) {
-            (true, _) => Covering::Nothing,
-            (false, true) => Covering::Opaque,
-            (false, false) => Covering::Every,
-        };
+    /// the selection stays as it is. `eye` is the place of the view in [`Viewing::eyes`].
+    pub fn pick(&self, editor: &Editor, viewing: &Viewing, eye: usize, view: &View, zone: Zone) -> Option<Selection> {
         let kinds = viewing.kinds;
-        let search = Search { scene: self.scene(), part: editor.part()?, editor, view, covering, kinds };
+        let search =
+            Search { scene: self.scene(), part: editor.part()?, editor, view, covering: covering(viewing, eye), kinds };
         let zone = zone.settled();
         match viewing.aim {
-            Aim::Points => kinds.points.then(|| search.points(zone, display.control_points)),
+            Aim::Points => kinds.points.then(|| search.points(zone, viewing.eyes[eye].display.control_points)),
             Aim::Edges => (kinds.lines || kinds.conditionals).then(|| search.shapes(zone, false)),
             Aim::Faces => (kinds.triangles || kinds.quads).then(|| search.shapes(zone, true)),
             Aim::Subparts => Some(search.subparts(zone)),
         }
     }
 
-    /// The point of the part, or of one of its files, that is under the pointer.
-    pub fn point_at(&self, editor: &Editor, view: &View, x: f64, y: f64) -> Option<Point> {
-        let (covering, kinds) = (Covering::Every, Kinds::ALL);
-        let search = Search { scene: self.scene(), part: editor.part()?, editor, view, covering, kinds };
-        search.points(Zone::At(x, y), false).points.into_values().next()
+    /// The points in a place of a view, whatever the pointer looks for.
+    pub fn points(&self, editor: &Editor, viewing: &Viewing, eye: usize, view: &View, zone: Zone) -> Vec<Point> {
+        let Some(part) = editor.part() else { return Vec::new() };
+        let search =
+            Search { scene: self.scene(), part, editor, view, covering: covering(viewing, eye), kinds: Kinds::ALL };
+        let found = search.points(zone.settled(), viewing.eyes[eye].display.control_points);
+        found.points.into_values().collect()
+    }
+}
+
+/// Which surfaces hide what is behind them.
+fn covering(viewing: &Viewing, eye: usize) -> Covering {
+    match (viewing.eyes[eye].display.covered_points, viewing.sees_through) {
+        (true, _) => Covering::Nothing,
+        (false, true) => Covering::Opaque,
+        (false, false) => Covering::Every,
     }
 }
 
@@ -89,13 +95,14 @@ struct Search<'a> {
 const POINT: HitKind = HitKind::Stroke(Layer::Point);
 const EDGE: HitKind = HitKind::Stroke(Layer::Edge);
 const CONDITIONAL: HitKind = HitKind::Stroke(Layer::Conditional);
-const MEASURE: HitKind = HitKind::Stroke(Layer::Measure);
+const DISTANCE: HitKind = HitKind::Stroke(Layer::Distance);
+const ANGLE: HitKind = HitKind::Stroke(Layer::Angle);
 
 impl Search<'_> {
     /// Where the zone is a rectangle, everything that is all inside; else what is nearest, with all that is right there.
     fn hits(&self, zone: Zone, reach: f64, kinds: &[HitKind]) -> Vec<Hit> {
         let is_drawn = |kind: &HitKind| match kind {
-            HitKind::Stroke(layer @ (Layer::Edge | Layer::Conditional)) => {
+            HitKind::Stroke(layer @ (Layer::Edge | Layer::Conditional | Layer::Distance | Layer::Angle)) => {
                 self.view.look.strokes.iter().any(|style| style.layer == *layer)
             }
             _ => true,
@@ -132,23 +139,26 @@ impl Search<'_> {
 
     /// Edges or surfaces.
     fn shapes(&self, zone: Zone, are_faces: bool) -> Selection {
-        let kinds: &[HitKind] = if are_faces { &[HitKind::Face, MEASURE] } else { &[EDGE, CONDITIONAL, MEASURE] };
+        let kinds: &[HitKind] = if are_faces { &[HitKind::Face, ANGLE] } else { &[EDGE, CONDITIONAL, DISTANCE] };
         let hits = match zone {
             Zone::At(x, y) => self.meeting(zone, are_faces).unwrap_or_else(|| {
-                let face = if are_faces { self.scene.face_at(self.view, x, y, self.covering) } else { None };
-                face.map_or_else(
-                    || self.hits(zone, REACH, if are_faces { &[MEASURE] } else { kinds }),
-                    |face| vec![face],
-                )
-            }),
-            Zone::Within(_) => {
-                let mut hits = self.hits(zone, REACH, kinds);
-                if are_faces {
-                    // An angle is only inside with both of its legs.
-                    let mut legs = HashMap::new();
-                    hits.iter().for_each(|hit| *legs.entry(of(hit)).or_insert(0) += 1);
-                    hits.retain(|hit| hit.kind == HitKind::Face || legs[&of(hit)] > 1);
+                if !are_faces {
+                    return self.hits(zone, REACH, kinds);
                 }
+                let face = self.scene.face_at(self.view, x, y, self.covering);
+                face.map_or_else(|| self.hits(zone, REACH, &[ANGLE]), |face| vec![face])
+            }),
+            Zone::Within([a, b]) => {
+                let is_inside = |point: &Point| {
+                    let place = self.view.frame.project(point.real());
+                    [0, 1].iter().all(|&axis| (a[axis].min(b[axis])..=a[axis].max(b[axis])).contains(&place[axis]))
+                };
+                let mut hits = self.hits(zone, REACH, kinds);
+                // An angle is drawn as several strokes, but is only inside with all three points.
+                hits.retain(|hit| match meaning(self.part, &of(hit).0) {
+                    Some(Meaning::Shape(shape)) if hit.kind == ANGLE => shape.points().iter().all(is_inside),
+                    _ => true,
+                });
                 if hits.is_empty() { self.meeting(zone, are_faces).unwrap_or_default() } else { hits }
             }
         };
@@ -170,7 +180,7 @@ impl Search<'_> {
         let points = self.hits(zone, ON, &[POINT]);
         let first = points.first()?.at;
         let kinds: &[HitKind] =
-            if are_faces { &[HitKind::Face, MEASURE] } else { &[EDGE, CONDITIONAL, HitKind::Control, MEASURE] };
+            if are_faces { &[HitKind::Face, ANGLE] } else { &[EDGE, CONDITIONAL, HitKind::Control, DISTANCE] };
         let is_one = points.iter().all(|point| (point.at - first).length() < 0.001);
         is_one.then(|| self.scene.at_point(self.view, first, kinds))
     }
