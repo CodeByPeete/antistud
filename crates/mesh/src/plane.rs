@@ -43,3 +43,10 @@ pub fn area(outline: &[Flat]) -> f64 {
     let next = outline.iter().cycle().skip(1);
     outline.iter().zip(next).map(|([ax, ay], [bx, by])| ax * by - bx * ay).sum::<f64>() / 2.0
 }
+
+/// The smallest and the largest coordinates of some points. Without points the smallest ones are the larger ones.
+pub fn bounds<'a>(points: impl IntoIterator<Item = &'a Flat>) -> [Flat; 2] {
+    points.into_iter().fold([[f64::INFINITY; 2], [f64::NEG_INFINITY; 2]], |[least, most], point| {
+        [[0, 1].map(|axis| least[axis].min(point[axis])), [0, 1].map(|axis| most[axis].max(point[axis]))]
+    })
+}

@@ -3,7 +3,7 @@ mod fonts;
 use decimal::Decimal;
 use ldraw::{Change, Colour, Shape};
 use mesh::Vector;
-use mesh::plane::{Flat, area, divided, winding};
+use mesh::plane::{Flat, area, bounds, divided, winding};
 
 use crate::primitive::made;
 use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
@@ -68,12 +68,7 @@ impl MakeText {
     /// The triangles of some letters and what is behind them, with the letters so many times larger. Their corners
     /// are in the smallest steps between coordinates.
     fn triangles(&self, letters: &[Letter], scale: f64) -> Vec<(Colour, [Flat; 3])> {
-        let around = letters.iter().flat_map(|letter| &letter.outlines).flatten().fold(
-            [[f64::MAX; 2], [f64::MIN; 2]],
-            |[least, most]: [Flat; 2], corner| {
-                [[0, 1].map(|axis| least[axis].min(corner[axis])), [0, 1].map(|axis| most[axis].max(corner[axis]))]
-            },
-        );
+        let [least, most] = bounds(letters.iter().flat_map(|letter| &letter.outlines).flatten());
         // Corners are whole numbers of the smallest step from here on, so that no triangle turns over by rounding.
         let placed = |corner: Flat| corner.map(|value| (value * scale * STEPS).round());
         let letters = letters.iter().map(|letter| -> Vec<Vec<Flat>> {
@@ -84,17 +79,20 @@ impl MakeText {
         if letters.iter().all(Vec::is_empty) {
             return Vec::new();
         }
-        let margin = [0, 1].map(|axis| (around[1][axis] - around[0][axis]) * self.margin.to_f64() / 100.0);
-        let [[left, top], [right, bottom]] =
-            [[0, 1].map(|axis| around[0][axis] - margin[axis]), [0, 1].map(|axis| around[1][axis] + margin[axis])];
+        let margin = [0, 1].map(|axis| (most[axis] - least[axis]) * self.margin.to_f64() / 100.0);
+        let ([left, top], [right, bottom]) =
+            ([0, 1].map(|axis| least[axis] - margin[axis]), [0, 1].map(|axis| most[axis] + margin[axis]));
         let frame = [[left, top], [right, top], [right, bottom], [left, bottom]].map(placed);
         let behind = (self.background != Background::None).then_some(BEHIND);
         let outlines = letters.iter().flatten().map(Vec::as_slice);
         let triangles = divided(outlines.chain(behind.map(|_| &frame[..])));
+        let letters: Vec<_> = letters.iter().map(|outlines| (bounds(outlines.iter().flatten()), outlines)).collect();
         let coloured = triangles.into_iter().filter_map(|triangle| {
             let middle = [0, 1].map(|axis| triangle.iter().map(|corner| corner[axis]).sum::<f64>() / 3.0);
-            let is_in =
-                |outlines: &Vec<Vec<Flat>>| outlines.iter().map(|outline| winding(outline, middle)).sum::<i32>() != 0;
+            let is_in = |([least, most], outlines): &([Flat; 2], &Vec<Vec<Flat>>)| {
+                (0..2).all(|axis| (least[axis]..=most[axis]).contains(&middle[axis]))
+                    && outlines.iter().map(|outline| winding(outline, middle)).sum::<i32>() != 0
+            };
             let colour = if letters.iter().any(is_in) { Some(self.colour) } else { behind };
             Some((colour?, triangle))
         });

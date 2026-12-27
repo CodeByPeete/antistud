@@ -665,3 +665,12 @@ fn fonts_are_added_by_name() {
     let output = Tool::named("text").unwrap().run(&input, &setup).unwrap();
     assert!(format!("{:?}", output.edit).contains("0 !LPE Font         : My font"));
 }
+
+#[test]
+#[ignore = "needs a release build"]
+fn long_texts_are_written_quickly() {
+    let start = std::time::Instant::now();
+    let (text, _) = added("text", &[("text", &"abcdefg@&%".repeat(20))], &[]).unwrap();
+    println!("{} lines in {:?}", text.len(), start.elapsed());
+    assert!(start.elapsed() < std::time::Duration::from_millis(500), "{:?}", start.elapsed());
+}
