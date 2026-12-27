@@ -1,8 +1,10 @@
-use decimal::Decimal;
+use decimal::{Decimal, evaluate};
 use dioxus::html::geometry::ElementPoint;
 use dioxus::prelude::*;
 use editor::Step;
 use wasm_bindgen::JsCast;
+
+use crate::app::{App, use_app};
 
 /// A picture from `icons.svg`, in the colour of the text.
 #[component]
@@ -197,6 +199,38 @@ pub fn Input(
             }
         }
     }
+}
+
+/// One number with its name above.
+#[component]
+pub fn Number(
+    label: String,
+    #[props(default)] note: String,
+    value: Decimal,
+    step: Decimal,
+    onchange: EventHandler<(Decimal, Step)>,
+) -> Element {
+    let app = use_app();
+    rsx! {
+        div { class: "field",
+            label { "{label}" small { "{note}" } }
+            Input {
+                label,
+                value: value.to_string(),
+                step,
+                onchange: move |given: Given| {
+                    if let Some(value) = number(app, &given.text) {
+                        onchange.call((value, given.step));
+                    }
+                },
+            }
+        }
+    }
+}
+
+/// What a typed formula gives.
+pub fn number(app: App, text: &str) -> Option<Decimal> {
+    evaluate(text, &|_| None).map_err(|error| app.say(error.to_string())).ok()
 }
 
 /// Lets an element hear a pointer that is pressed on it even outside of it.

@@ -6,7 +6,7 @@ use web_sys::KeyboardEvent as Press;
 
 use crate::app::{App, Overlay, use_viewing};
 use crate::controls::{Icon, IconButton, Splitter, Tabs};
-use crate::overlays::{Notice, Search};
+use crate::overlays::{Ask, Notice, Search};
 use crate::panels::{Colours, Parts, SelectionPanel, Tools};
 use crate::popover::OpenPopover;
 use crate::text::TextPlace;
@@ -65,6 +65,7 @@ pub fn Shell() -> Element {
             Notice {}
             match overlay {
                 Some(Overlay::Search) => rsx! { Search {} },
+                Some(Overlay::Ask(command)) => rsx! { Ask { key: "{command.id}", id: command.id } },
                 Some(Overlay::Popover(popover)) => rsx! { OpenPopover { popover } },
                 None => rsx! {},
             }
@@ -220,7 +221,7 @@ fn listen(app: App) {
 /// Runs the command that belongs to the pressed keys, if there is one.
 fn press(mut app: App, event: &Press) {
     let overlay = *app.overlay.peek();
-    if overlay == Some(Overlay::Search) || event.default_prevented() {
+    if matches!(overlay, Some(Overlay::Search | Overlay::Ask(_))) || event.default_prevented() {
         return;
     }
     if overlay.is_some() && event.key() == "Escape" {
@@ -247,7 +248,7 @@ fn press(mut app: App, event: &Press) {
     if is_typing() && !control {
         return;
     }
-    if let Some(command) = app.settings.peek().command(&keys) {
+    if let Some(command) = app.settings.peek().command(&keys, &app.editor.peek()) {
         event.prevent_default();
         app.run(command.id);
     }

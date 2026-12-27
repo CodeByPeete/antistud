@@ -7,7 +7,7 @@ mod pictures;
 mod select;
 mod view;
 
-use tools::{TOOLS, Tool};
+use tools::{Field, Setup, TOOLS, Tool, WrongSetting};
 
 use crate::{Editor, PartId, Problem, Viewing};
 
@@ -51,7 +51,18 @@ pub enum Group {
 #[derive(Clone, Copy, Debug)]
 enum Action {
     Do(fn(&mut Editor, &mut Viewing) -> Result<Done, Problem>),
+    Ask(Form),
     Try(&'static Tool),
+}
+
+/// What a command asks for before it does something. The types come from [`tools::settings!`].
+#[derive(Clone, Copy, Debug)]
+struct Form {
+    fields: &'static [Field],
+    /// What the fields say at first.
+    usual: fn(&Editor, &Viewing) -> Setup,
+    /// Gets a value for every field.
+    run: fn(&mut Editor, &mut Viewing, &Setup) -> Result<Done, Problem>,
 }
 
 /// What came of a [`Command`].
@@ -116,19 +127,61 @@ impl Command {
     }
 
     /// Whether what it switches is on, if it switches something.
-    pub fn is_on(&self, viewing: &Viewing) -> Option<bool> {
-        view::is_on(self.id, viewing)
+    pub fn is_on(&self, editor: &Editor, viewing: &Viewing) -> Option<bool> {
+        view::is_on(self.id, viewing).or_else(|| handles::is_on(self.id, editor, viewing))
+    }
+
+    /// Whether it wants to know something before it does anything.
+    pub const fn asks(&self) -> bool {
+        matches!(self.action, Action::Ask(_))
+    }
+
+    /// The values it can be given.
+    pub const fn fields(&self) -> &'static [Field] {
+        match &self.action {
+            Action::Do(_) => &[],
+            Action::Ask(form) => form.fields,
+            Action::Try(tool) => tool.fields,
+        }
+    }
+
+    /// The values it takes where it is given none.
+    pub fn usual_setup(&self, editor: &Editor, viewing: &Viewing) -> Setup {
+        match &self.action {
+            Action::Do(_) => Setup::new(),
+            Action::Ask(form) => (form.usual)(editor, viewing),
+            Action::Try(tool) => tool.usual_setup(),
+        }
     }
 }
 
 impl Editor {
-    /// Does what a command says. A tool only shows what it would do, see [`Editor::apply_tool`].
+    /// Does what a command says, with its usual values. A tool only shows what it would do, see
+    /// [`Editor::apply_tool`].
     pub fn run(&mut self, viewing: &mut Viewing, id: &str) -> Result<Done, Problem> {
+        self.run_with(viewing, id, &Setup::new())
+    }
+
+    /// Like [`Editor::run`], with values for some of [`Command::fields`].
+    pub fn run_with(&mut self, viewing: &mut Viewing, id: &str, values: &Setup) -> Result<Done, Problem> {
         tracing::debug!(id, "command");
         let command = commands().find(|command| command.id == id);
-        match command.ok_or_else(|| Problem::UnknownCommand(id.to_owned()))?.action {
+        let command = command.ok_or_else(|| Problem::UnknownCommand(id.to_owned()))?;
+        if let Some(id) = values.keys().find(|id| !command.fields().iter().any(|field| field.id == *id)) {
+            return Err(WrongSetting { id: id.clone() }.into());
+        }
+        match command.action {
             Action::Do(action) => action(self, viewing),
-            Action::Try(tool) => self.try_tool(tool).map(|()| Done::default()),
+            Action::Ask(form) => {
+                let mut setup = (form.usual)(self, viewing);
+                setup.extend(values.clone());
+                (form.run)(self, viewing, &setup)
+            }
+            Action::Try(tool) => {
+                self.try_tool(tool)?;
+                values.iter().try_for_each(|(field, value)| self.set(field, value))?;
+                Ok(Done::default())
+            }
         }
     }
 }

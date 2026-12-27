@@ -79,31 +79,29 @@ async fn answer(words: &[String]) -> Result<Value, Failure> {
 }
 
 fn list() -> Value {
-    let settings = |id: &str| match tools::Tool::named(id) {
-        Some(tool) => {
-            let usual = tool.usual_setup();
-            let field = |field: &tools::Field| {
-                json!({ "name": field.id, "title": field.label, "help": field.help, "usual": usual[field.id],
-                    "values": match field.kind {
-                        tools::Kind::Number { least, most, .. } => json!([least.to_string(), most.to_string()]),
-                        tools::Kind::Whole { least, most } => json!([least, most]),
-                        tools::Kind::Point => json!("X Y Z"),
-                        tools::Kind::Axes => json!("some of XYZ"),
-                        tools::Kind::Frame => json!("where the origin is, then where x, y and z point to: 12 numbers"),
-                        tools::Kind::Colour => json!("a colour code or 0x2RRGGBB"),
-                        tools::Kind::Text => json!("text"),
-                        tools::Kind::Switch => json!(["false", "true"]),
-                        tools::Kind::Choice(choices) => choices.iter().map(|choice| choice.id).collect(),
-                    } })
-            };
-            tool.fields.iter().map(field).collect()
-        }
-        None => Vec::new(),
+    let (editor, viewing) = (Editor::new(), Viewing::default());
+    let settings = |command: &editor::Command| -> Value {
+        let usual = command.usual_setup(&editor, &viewing);
+        let field = |field: &tools::Field| {
+            json!({ "name": field.id, "title": field.label, "help": field.help, "usual": usual.get(field.id),
+                "values": match field.kind {
+                    tools::Kind::Number { least, most, .. } => json!([least.to_string(), most.to_string()]),
+                    tools::Kind::Whole { least, most } => json!([least, most]),
+                    tools::Kind::Point => json!("X Y Z"),
+                    tools::Kind::Axes => json!("some of XYZ"),
+                    tools::Kind::Frame => json!("where the origin is, then where x, y and z point to: 12 numbers"),
+                    tools::Kind::Colour => json!("a colour code or 0x2RRGGBB"),
+                    tools::Kind::Text => json!("text"),
+                    tools::Kind::Switch => json!(["false", "true"]),
+                    tools::Kind::Choice(choices) => choices.iter().map(|choice| choice.id).collect(),
+                } })
+        };
+        command.fields().iter().map(field).collect()
     };
     commands()
         .map(|command| {
             json!({ "command": command.id, "title": command.title, "formerly": command.formerly,
-                "keys": command.keys, "settings": settings(command.id) })
+                "keys": command.keys, "settings": settings(&command) })
         })
         .collect()
 }
@@ -146,11 +144,12 @@ async fn open(request: &Request<'_>, path: &Path) -> Result<Editor, Failure> {
 
 async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str]) -> Result<Value, Failure> {
     let mut editor = open(request, path).await?;
-    let done = editor.run(&mut Viewing::default(), command)?;
-    for setting in settings {
+    let value = |setting: &&str| {
         let (name, value) = setting.split_once('=').ok_or(format!("{setting} is not NAME=VALUE"))?;
-        editor.set(name, value)?;
-    }
+        Ok::<_, String>((name.to_owned(), value.to_owned()))
+    };
+    let values = settings.iter().map(value).collect::<Result<_, _>>()?;
+    let done = editor.run_with(&mut Viewing::default(), command, &values)?;
     let mut counts = Vec::new();
     if let Some(job) = editor.job() {
         editor.answer(job.run(&|_| {}))?;

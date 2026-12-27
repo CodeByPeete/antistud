@@ -166,6 +166,14 @@ impl Editor {
         self.set_pivot(Some(pivot.ok_or(Problem::NothingNear)?))
     }
 
+    /// The surface that is seen first along a line, and where that is.
+    pub(crate) fn first_surface(&self, through: Vector, along: Vector) -> Option<(LineId, Option<u32>, Vector)> {
+        let part = self.part()?;
+        let mut shapes = flatten(part.document(), part.file(), self.library()).shapes;
+        shapes.retain(|placed| !part.hidden.contains(&placed.line));
+        pivot::first_surface(&shapes, through, along).map(|(placed, at)| (placed.line, placed.inside, at))
+    }
+
     /// The used files that are selected, in the order of the part.
     pub(crate) fn selected_references(&self) -> Vec<(LineId, Placement<Decimal>)> {
         let Some(part) = self.part() else { return Vec::new() };

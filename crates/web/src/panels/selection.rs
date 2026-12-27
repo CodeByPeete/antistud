@@ -1,11 +1,11 @@
-use decimal::{Decimal, evaluate};
+use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{Editor, Measured, Part, Problem, Step, count, kind_name, overview, selected};
-use ldraw::{Backdrop, Colour, LineId, Meaning, Reference, Shape};
+use editor::{Editor, Measured, Part, Problem, kind_name, overview, selected};
+use ldraw::{Backdrop, Colour, LineId, Meaning, Point, Reference, Shape, ShapeKind};
 use tools::{Selection, measure};
 
-use crate::app::{App, use_app, use_viewing};
-use crate::controls::{Given, Icon, IconButton, Input, Row, Switch};
+use crate::app::{use_app, use_viewing};
+use crate::controls::{Given, Icon, IconButton, Input, Number, Row, Switch, number};
 use crate::views::Canvas;
 
 /// The letters of the axes.
@@ -23,6 +23,9 @@ pub fn SelectionPanel() -> Element {
     }
     if part.selection().is_empty() {
         return rsx! { Overview {} };
+    }
+    if part.selection().is_one_point() {
+        return rsx! { OnePoint {} AlsoSelect {} };
     }
     let only = part.selection().single().and_then(|id| part.document().line(id));
     let Some(line) = only else {
@@ -97,7 +100,9 @@ fn Overview() -> Element {
                 title: "Select them",
                 onclick: {
                     let selection = Selection { lines: lines.clone(), ..Selection::default() };
-                    move |_| drop(app.change(|editor| editor.select(selection.clone())))
+                    move |_| {
+                        app.change(|editor| editor.select(selection.clone()));
+                    }
                 },
                 i { class: "dot o{at}" }
                 span { "{name}s" }
@@ -125,7 +130,7 @@ fn Overview() -> Element {
 fn colours(part: &Part) -> Vec<Colour> {
     let lines = part.selection().lines.iter().filter_map(|id| part.document().line(*id));
     let colours = lines.filter_map(|line| match line.meaning() {
-        Meaning::Shape(shape) => Some(shape.colour()),
+        Meaning::Shape(shape) => Some(shape.colour),
         Meaning::Reference(reference) => Some(reference.colour),
         _ => None,
     });
@@ -184,7 +189,8 @@ fn Corners(line: LineId, shape: Shape) -> Element {
     let step = use_viewing(|viewing| viewing.snap.steps().shift);
     let mut locked = use_signal(|| false);
     let angle = measure::angle(&shape).map(|angle| Decimal::from_f64(angle).round_places(4));
-    let length = measure::length(&shape).filter(|_| shape.kind().is_measure());
+    let length =
+        measure::length(&shape).filter(|_| matches!(shape.kind(), ShapeKind::Distance | ShapeKind::Protractor));
     let place = move |at: usize, axis: usize, given: Given| {
         let Some(value) = number(app, &given.text) else { return };
         app.change(|editor| {
@@ -220,7 +226,9 @@ fn Corners(line: LineId, shape: Shape) -> Element {
                 note: format!("{} mm", measure::Lengths::from_ldu(length).mm.round_places(3).stripped()),
                 value: length.round_places(8).stripped(),
                 step: step(),
-                onchange: move |(value, step)| drop(app.change(|editor| editor.set_length(line, value, step))),
+                onchange: move |(value, step)| {
+                    app.change(|editor| editor.set_length(line, value, step));
+                },
             }
         }
         if let Some(angle) = angle {
@@ -239,9 +247,9 @@ fn Corners(line: LineId, shape: Shape) -> Element {
 }
 
 /// A point of a shape as it is now.
-fn corner(editor: &Editor, line: LineId, at: usize) -> Result<ldraw::Point, Problem> {
+fn corner(editor: &Editor, line: LineId, at: usize) -> Result<Point, Problem> {
     let line = editor.part().and_then(|part| part.document().line(line));
-    match line.map(ldraw::Line::meaning) {
+    match line.map(|line| line.meaning()) {
         Some(Meaning::Shape(shape)) => shape.points().get(at).copied().ok_or(Problem::NothingSelected),
         _ => Err(Problem::NothingSelected),
     }
@@ -292,6 +300,86 @@ fn PlaceOf(line: LineId, reference: Reference) -> Element {
     }
 }
 
+/// The one point that is selected. Typing moves it in every line that uses it.
+#[component]
+fn OnePoint() -> Element {
+    let app = use_app();
+    let step = use_viewing(|viewing| viewing.snap.steps().shift);
+    // Where it should go although there is another point already.
+    let mut taken = use_signal(|| None::<Point>);
+    let point = use_memo(move || app.editor.read().middle());
+    let move_to = use_callback(move |to: Point| {
+        if app.editor.peek().has_point(to) {
+            taken.set(Some(to));
+        } else {
+            taken.set(None);
+            app.change(|editor| editor.move_point(to));
+        }
+    });
+    let place = move |axis: usize, given: Given| {
+        if let Some(value) = number(app, &given.text) {
+            let mut to = *point.peek();
+            to[axis] = value;
+            move_to.call(to);
+        }
+    };
+    rsx! {
+        h3 { "Point" }
+        div { class: "field",
+            div { class: "xyz",
+                for (at, axis) in AXES.into_iter().enumerate() {
+                    Input {
+                        key: "{axis}",
+                        axis,
+                        value: point.read()[at].to_string(),
+                        step: step(),
+                        onchange: move |given| place(at, given),
+                    }
+                }
+            }
+        }
+        if let Some(to) = taken() {
+            div { class: "field",
+                p { class: "result", "There is another point already." }
+                button {
+                    class: "apply",
+                    onclick: move |_| {
+                        taken.set(None);
+                        app.change(|editor| editor.move_point(to));
+                    },
+                    "Join both points"
+                }
+            }
+        }
+        div { class: "actions",
+            button { onclick: move |_| app.run("round"),
+                Icon { name: "round" }
+                "Round"
+            }
+            button { onclick: move |_| app.run("copy"),
+                Icon { name: "duplicate" }
+                "Copy"
+            }
+            button {
+                title: "Put it where the copied point is",
+                disabled: app.editor.read().clip().point().is_none(),
+                onclick: move |_| {
+                    let copied = app.editor.peek().clip().point();
+                    if let Some(to) = copied {
+                        move_to.call(to);
+                    }
+                },
+                Icon { name: "point" }
+                "Paste"
+            }
+            button { onclick: move |_| app.run("delete"),
+                Icon { name: "delete" }
+                "Delete"
+            }
+        }
+    }
+}
+
 /// The middle of what is selected. Typing moves everything there.
 #[component]
 fn Centre() -> Element {
@@ -300,7 +388,7 @@ fn Centre() -> Element {
     let middle = use_memo(move || app.editor.read().middle());
     let place = move |axis: usize, given: Given| {
         let Some(value) = number(app, &given.text) else { return };
-        let mut by = ldraw::Point::ZERO;
+        let mut by = Point::ZERO;
         by[axis] = value - middle.peek()[axis];
         let tidy = app.viewing.peek().snap.tidy();
         app.change(|editor| editor.transform(&mesh::Placement::at(by), tidy));
@@ -455,21 +543,23 @@ fn Measuring(measured: Option<Measured>) -> Element {
     let [from, to] = measured.ends;
     let now = length().unwrap_or_else(|| (to - from).length().round_places(4));
     let lengths = measure::Lengths::from_ldu(now);
-    let units: [(&str, Decimal, fn(Decimal) -> measure::Lengths); 4] = [
-        ("LDU", lengths.ldu, measure::Lengths::from_ldu),
-        ("Millimetres", lengths.mm, measure::Lengths::from_mm),
-        ("Studs", lengths.studs, measure::Lengths::from_studs),
-        ("Inches", lengths.inches, measure::Lengths::from_inches),
-    ];
+    let convert = |unit: usize, value| match unit {
+        0 => measure::Lengths::from_ldu(value),
+        1 => measure::Lengths::from_mm(value),
+        2 => measure::Lengths::from_studs(value),
+        _ => measure::Lengths::from_inches(value),
+    };
+    let units =
+        [("LDU", lengths.ldu), ("Millimetres", lengths.mm), ("Studs", lengths.studs), ("Inches", lengths.inches)];
     rsx! {
         h3 { "Real length of this line" }
-        for (label, value, convert) in units {
+        for (unit, (label, value)) in units.into_iter().enumerate() {
             Number {
                 key: "{label}",
                 label,
                 value: value.round_places(8).stripped(),
                 step: Decimal::ONE,
-                onchange: move |(value, _)| length.set(Some(convert(value).ldu)),
+                onchange: move |(value, _)| length.set(Some(convert(unit, value).ldu)),
             }
         }
         div { class: "field",
@@ -491,36 +581,4 @@ fn Measuring(measured: Option<Measured>) -> Element {
             },
         }
     }
-}
-
-/// One number with its name above.
-#[component]
-fn Number(
-    label: String,
-    #[props(default)] note: String,
-    value: Decimal,
-    step: Decimal,
-    onchange: EventHandler<(Decimal, Step)>,
-) -> Element {
-    let app = use_app();
-    rsx! {
-        div { class: "field",
-            label { "{label}" small { "{note}" } }
-            Input {
-                label,
-                value: value.to_string(),
-                step,
-                onchange: move |given: Given| {
-                    if let Some(value) = number(app, &given.text) {
-                        onchange.call((value, given.step));
-                    }
-                },
-            }
-        }
-    }
-}
-
-/// What a typed formula gives.
-fn number(app: App, text: &str) -> Option<Decimal> {
-    evaluate(text, &|_| None).map_err(|error| app.say(error.to_string())).ok()
 }

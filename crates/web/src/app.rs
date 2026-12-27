@@ -1,6 +1,7 @@
 use dioxus::prelude::*;
-use editor::{Editor, NarrowPlace, PartId, Problem, Request, Settings, Viewing};
+use editor::{Command, Editor, NarrowPlace, PartId, Problem, Request, Settings, Viewing};
 use ldraw::Document;
+use tools::Setup;
 use wasm_bindgen_futures::spawn_local;
 
 use crate::popover::{Menu, Popover};
@@ -31,10 +32,12 @@ pub struct Message {
 }
 
 /// What can lie over the page.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub enum Overlay {
     /// The search for commands.
     Search,
+    /// What a command wants to know before it does something.
+    Ask(Command),
     /// A menu beside its button.
     Popover(Popover),
 }
@@ -44,7 +47,7 @@ impl Overlay {
     pub const fn menu(self) -> Option<Menu> {
         match self {
             Self::Popover(popover) => Some(popover.menu),
-            Self::Search => None,
+            Self::Search | Self::Ask(_) => None,
         }
     }
 }
@@ -80,10 +83,19 @@ impl App {
         self.message.set(Some(Message { text: text.into(), can_undo: true }));
     }
 
-    /// Does what a command says, and what it asks the page for.
+    /// Does what a command says, after asking for what it wants to know.
     pub fn run(mut self, id: &str) {
+        let asks = editor::commands().find(|command| command.id == id && command.asks());
+        match asks {
+            Some(command) => self.overlay.set(Some(Overlay::Ask(command))),
+            None => self.run_with(id, &Setup::new()),
+        }
+    }
+
+    /// Does what a command says with some values, and what it asks the page for.
+    pub fn run_with(mut self, id: &str, values: &Setup) {
         let mut viewing = self.viewing.peek().clone();
-        let Some(done) = self.change(|editor| editor.run(&mut viewing, id)) else { return };
+        let Some(done) = self.change(|editor| editor.run_with(&mut viewing, id, values)) else { return };
         if let Some(message) = done.message {
             self.say(message);
         }

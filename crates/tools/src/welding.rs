@@ -49,6 +49,11 @@ impl Welding {
         placed.shape.points().iter().map(|point| self.numbers[&VertexKey::new(*point)]).collect()
     }
 
+    /// How many numbers there are.
+    pub fn len(&self) -> usize {
+        self.points.len()
+    }
+
     /// The point that stands for a number.
     pub fn point(&self, number: usize) -> Point {
         self.points[number]
