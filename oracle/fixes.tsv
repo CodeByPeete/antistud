@@ -1,2 +1,9 @@
 # Where our result differs from the original on purpose: name of the job, the difference, the reason.
 symsplitter.edger2	only theirs: 2 24 122.5 -48 35.1164 120 -48 36.3664	the surfaces are flat there; three corners of one lie on a line, whose missing angle counted as sharp
+cw.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+fulltest.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+3001.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+surface.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+cw.local.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+cw.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+fulltest.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces

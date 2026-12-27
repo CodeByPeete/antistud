@@ -21,10 +21,7 @@ impl Editor {
             return Err(Problem::NothingSelected);
         }
         let grip = if self.moves_neighbours {
-            let references: BTreeSet<_> = self.selected_references().into_iter().map(|(id, _)| id).collect();
-            let inner = self.flattened(part, &references);
-            let points = inner.iter().flat_map(|placed| placed.shape.points().iter().copied());
-            Grip::with_neighbours(document, selection, tidy, points)
+            Grip::with_neighbours(document, part.file(), self.library(), selection, tidy)
         } else {
             Grip::new(document, selection, tidy)
         };

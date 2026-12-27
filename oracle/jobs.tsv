@@ -143,3 +143,56 @@ slicerpro2.edger2-own	slicerpro2.txt	edger2	equalDistance=0.1	scope=1	unmatchedM
 32062.edger2-own	library/parts/32062.dat	edger2	equalDistance=0.1	scope=1	unmatchedMode=2	condlineOnQuads=true
 u9411-f1.edger2-open	library/parts/u9411-f1.dat	edger2	af=5	ac=40	ae=80	unmatchedMode=0	condlineOnQuads=true
 u9411-f1.edger2-own	library/parts/u9411-f1.dat	edger2	equalDistance=0.1	scope=1	unmatchedMode=2	condlineOnQuads=true
+cw.by.translate	cw.dat	translate	x=1.25	y=-.5	z=1000.05
+cw.turned.rotate	cw.dat	rotate	z=30	axes=Z
+cw.quarter.rotate	cw.dat	rotate	y=-90	axes=Y	px=10	pz=2
+cw.up.scale	cw.dat	scale	x=2	y=3	z=1.5
+cw.mirrored.scale	cw.dat	scale	x=-1	px=4
+cw.xz.swap	cw.dat	swap	pair=XZ
+cw.short.round	cw.dat	round	coordinates=1	matrices=2
+fulltest.by.translate	fulltest.txt	translate	x=1.25	y=-.5	z=1000.05	select=27-93
+fulltest.turned.rotate	fulltest.txt	rotate	z=30	axes=Z	select=27-93
+fulltest.quarter.rotate	fulltest.txt	rotate	y=-90	axes=Y	px=10	pz=2	select=27-93
+fulltest.up.scale	fulltest.txt	scale	x=2	y=3	z=1.5	select=27-93
+fulltest.mirrored.scale	fulltest.txt	scale	x=-1	px=4	select=27-93
+fulltest.xz.swap	fulltest.txt	swap	pair=XZ	select=27-93
+fulltest.short.round	fulltest.txt	round	coordinates=1	matrices=2	select=27-93
+3001.by.translate	library/parts/3001.dat	translate	x=1.25	y=-.5	z=1000.05
+3001.turned.rotate	library/parts/3001.dat	rotate	z=30	axes=Z
+3001.quarter.rotate	library/parts/3001.dat	rotate	y=-90	axes=Y	px=10	pz=2
+3001.up.scale	library/parts/3001.dat	scale	x=2	y=3	z=1.5
+3001.mirrored.scale	library/parts/3001.dat	scale	x=-1	px=4
+3001.xz.swap	library/parts/3001.dat	swap	pair=XZ
+3001.short.round	library/parts/3001.dat	round	coordinates=1	matrices=2
+surface.by.translate	surface_intersection.txt	translate	x=1.25	y=-.5	z=1000.05
+surface.turned.rotate	surface_intersection.txt	rotate	z=30	axes=Z
+surface.quarter.rotate	surface_intersection.txt	rotate	y=-90	axes=Y	px=10	pz=2
+surface.up.scale	surface_intersection.txt	scale	x=2	y=3	z=1.5
+surface.mirrored.scale	surface_intersection.txt	scale	x=-1	px=4
+surface.xz.swap	surface_intersection.txt	swap	pair=XZ
+surface.short.round	surface_intersection.txt	round	coordinates=1	matrices=2
+cw.tiny.translate	cw.dat	translate	x=.0007
+cw.local.translate	cw.dat	translate	x=2	y=1	local=true	handle=1.5 0 -2 .6 .8 0 -.8 .6 0 0 0 1
+cw.local.rotate	cw.dat	rotate	x=33.3	axes=X	local=true	handle=1.5 0 -2 .6 .8 0 -.8 .6 0 0 0 1	px=1.5	pz=-2
+cw.local.scale	cw.dat	scale	x=.5	z=0	local=true	handle=1.5 0 -2 .6 .8 0 -.8 .6 0 0 0 1	px=1.5	pz=-2
+cw.local.swap	cw.dat	swap	pair=YZ	local=true	handle=1 2 3 0 1 0 -1 0 0 0 0 1
+cw.thrice.rotate	cw.dat	rotate	y=40	axes=Y	times=3
+cw.x-only.round	cw.dat	round	coordinates=0	axes=X
+cw.copies.translate	cw.dat	translate	y=24	copy=true	times=3
+cw.copy.swap	cw.dat	swap	pair=XY	copy=true
+cw.few.translate	cw.dat	translate	y=24	select=20,21,30	x=1
+cw.few-with-neighbours.translate	cw.dat	translate	y=24	select=20,21,30	x=1	adjacent=true
+cw.few-with-neighbours.round	cw.dat	round	coordinates=1	select=20,21,30	adjacent=true
+cw.few.set	cw.dat	set	y=24	axes=Y	select=20,21,30
+cw.few-with-neighbours.set	cw.dat	set	y=24	axes=Y	select=20,21,30	adjacent=true
+cw.few-selected.translate	cw.dat	translate	y=24	select=20,21,30	x=1	result=selection
+fulltest.copies.translate	fulltest.txt	translate	y=24	copy=true	times=3	select=27-93
+fulltest.copy.swap	fulltest.txt	swap	pair=XY	copy=true	select=27-93
+fulltest.few.translate	fulltest.txt	translate	y=24	select=20,21,30	x=1
+fulltest.few-with-neighbours.translate	fulltest.txt	translate	y=24	select=20,21,30	x=1	adjacent=true
+fulltest.few-with-neighbours.round	fulltest.txt	round	coordinates=1	select=20,21,30	adjacent=true
+fulltest.few.set	fulltest.txt	set	y=24	axes=Y	select=20,21,30
+fulltest.few-with-neighbours.set	fulltest.txt	set	y=24	axes=Y	select=20,21,30	adjacent=true
+fulltest.few-selected.translate	fulltest.txt	translate	y=24	select=20,21,30	x=1	result=selection
+rects.up.scale	library/parts/s/3001s01.dat	scale	x=2	y=3	z=1.5
+3001.copies.rotate	library/parts/3001.dat	rotate	y=30	axes=Y	copy=true	times=3

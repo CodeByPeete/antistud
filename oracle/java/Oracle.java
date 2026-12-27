@@ -22,11 +22,22 @@ import org.nschmidt.ldparteditor.workbench.*;
  *
  * Reads one job per line from standard input: {@code <input file> TAB <output file> TAB <tool> TAB <key>=<value> ...}
  * and answers each with {@code ok|failed TAB <milliseconds> TAB <messages the original would have shown>}.
- * The key {@code select} is {@code all} (default), {@code none} or line numbers such as {@code 3,7}.
- * Every other key is a setter of the tool's settings object, without "set", such as {@code af=5}.
+ * These keys count for every tool; every other key is a setter of the tool's settings object, without "set", such as
+ * {@code af=5}:
+ * <ul>
+ * <li>{@code select}: {@code all} (default), {@code none} or line numbers such as {@code 3,7-9};
+ * <li>{@code points}: points to select as well, such as {@code 1 0 0;0 2 0}, the last one last;
+ * <li>{@code view}: from where the part is seen, as the nine numbers of the view's rotation;
+ * <li>{@code handle}: where the manipulator is, as three numbers and its three axes;
+ * <li>{@code result=selection}: write what is selected afterwards instead of the text.
+ * </ul>
+ * The tools are in the classes named in {@link #GROUPS}; a class that isn't there is left out.
  */
 public final class Oracle {
-    private interface Tool { void run(VertexManager v, Map<String, String> keys) throws Exception; }
+    interface Tool { void run(VertexManager v, Map<String, String> keys) throws Exception; }
+    /** Tools that belong together. */
+    interface Group { void addTo(Map<String, Tool> tools); }
+    private static final String[] GROUPS = {"Place", "Repair", "Cut", "Make", "Solids"};
     private static final Map<String, Tool> TOOLS = new HashMap<>();
     static {
         TOOLS.put("none", (v, k) -> { });
@@ -39,9 +50,15 @@ public final class Oracle {
         TOOLS.put("tjunction", (v, k) -> v.fixTjunctions(fill(new TJunctionSettings(), k)));
         TOOLS.put("catmull", (v, k) -> v.subdivideCatmullClark(false));
         TOOLS.put("loop", (v, k) -> v.subdivideLoop(false));
-        TOOLS.put("translate", (v, k) -> v.transformSelection(View.ACCURATE_ID.translate(new BigDecimal[] {
-            new BigDecimal(k.getOrDefault("x", "0")), new BigDecimal(k.getOrDefault("y", "0")), new BigDecimal(k.getOrDefault("z", "0"))}),
-            null, Boolean.parseBoolean(k.getOrDefault("adjacent", "false")), false));
+        for (String name : GROUPS) {
+            try {
+                ((Group) Class.forName(name).getDeclaredConstructor().newInstance()).addTo(TOOLS);
+            } catch (ClassNotFoundException e) {
+                // Not built yet.
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
     }
 
     /** Reports about a file instead of changing it. */
@@ -89,7 +106,7 @@ public final class Oracle {
         }
         return out.toString();
     }
-    private static final Set<String> OWN_KEYS = Set.of("select", "x", "y", "z", "adjacent");
+    private static final Set<String> OWN_KEYS = Set.of("select", "points", "view", "handle", "result");
 
     /** The main window object without its widgets; the tools ask it for state but never draw. */
     static class Quiet extends Editor3DWindow {
@@ -99,7 +116,76 @@ public final class Oracle {
         @Override public org.eclipse.swt.widgets.Shell getShell() { return null; }
     }
 
-    private static <T> T fill(T settings, Map<String, String> keys) throws Exception {
+    /** The file these points belong to. */
+    static DatFile file(VertexManager v) throws Exception {
+        Field f = Class.forName("org.nschmidt.ldparteditor.data.VM00Base").getDeclaredField("linkedDatFile");
+        f.setAccessible(true);
+        return (DatFile) f.get(v);
+    }
+
+    private static float[] numbers(String text) {
+        String[] words = text.trim().split("\\s+");
+        float[] numbers = new float[words.length];
+        for (int i = 0; i < numbers.length; i++) numbers[i] = Float.parseFloat(words[i]);
+        return numbers;
+    }
+
+    private static void field(Object of, String name, Object value) throws Exception {
+        Field f = org.nschmidt.ldparteditor.composite.Composite3D.class.getDeclaredField(name);
+        unsafe().putObject(of, unsafe().objectFieldOffset(f), value);
+    }
+
+    private static sun.misc.Unsafe unsafe() throws Exception {
+        Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        f.setAccessible(true);
+        return (sun.misc.Unsafe) f.get(null);
+    }
+
+    private static void look(DatFile d, Map<String, String> keys) throws Exception {
+        var c = (org.nschmidt.ldparteditor.composite.QuietView) unsafe().allocateInstance(org.nschmidt.ldparteditor.composite.QuietView.class);
+        float[] r = numbers(keys.getOrDefault("view", "1 0 0 0 1 0 0 0 1"));
+        var turn = new org.lwjgl.util.vector.Matrix4f();
+        turn.m00 = r[0]; turn.m10 = r[1]; turn.m20 = r[2];
+        turn.m01 = r[3]; turn.m11 = r[4]; turn.m21 = r[5];
+        turn.m02 = r[6]; turn.m12 = r[7]; turn.m22 = r[8];
+        var generator = new org.lwjgl.util.vector.Vector4f[3];
+        // The rows of a rotation are the directions of the screen: right, down and away.
+        for (int i = 0; i < 3; i++) generator[i] = new org.lwjgl.util.vector.Vector4f(r[3 * i], r[3 * i + 1], r[3 * i + 2], 1f);
+        field(c, "viewportRotation", turn);
+        field(c, "viewportMatrix", turn);
+        field(c, "viewportMatrixInv", org.lwjgl.util.vector.Matrix4f.invert(turn, null));
+        field(c, "viewportTranslation", new org.lwjgl.util.vector.Matrix4f());
+        field(c, "viewportGenerator", generator);
+        field(c, "perspective", new PerspectiveCalculator(c));
+        var handle = new org.nschmidt.ldparteditor.helper.Manipulator();
+        if (keys.containsKey("handle")) {
+            String[] w = keys.get("handle").trim().split("\\s+");
+            handle.setAccuratePosition(new BigDecimal(w[0]), new BigDecimal(w[1]), new BigDecimal(w[2]));
+            String[] axes = {"accurateXaxis", "accurateYaxis", "accurateZaxis"};
+            for (int i = 0; i < 3; i++) {
+                Field f = handle.getClass().getDeclaredField(axes[i]);
+                f.setAccessible(true);
+                f.set(handle, new BigDecimal[] {new BigDecimal(w[3 + 3 * i]), new BigDecimal(w[4 + 3 * i]), new BigDecimal(w[5 + 3 * i])});
+            }
+        }
+        field(c, "manipulator", handle);
+        d.setLastSelectedComposite(c);
+    }
+
+    /** Every selected line of the file by its number, everything selected inside of used files as a shape, and all points. */
+    private static String selection(DatFile d) {
+        VertexManager v = d.getVertexManager();
+        java.util.TreeSet<String> out = new java.util.TreeSet<>();
+        var lines = d.getDrawPerLineNoClone();
+        for (GData g : v.getSelectedData()) {
+            Integer n = lines.getKey(g);
+            out.add(n != null ? "line " + n : "inside " + g);
+        }
+        for (Vertex p : v.getSelectedVertices()) out.add("point " + p.xp.stripTrailingZeros().toPlainString() + " " + p.yp.stripTrailingZeros().toPlainString() + " " + p.zp.stripTrailingZeros().toPlainString());
+        return String.join("\n", out) + "\n";
+    }
+
+    static <T> T fill(T settings, Map<String, String> keys) throws Exception {
         for (Map.Entry<String, String> e : keys.entrySet()) {
             if (OWN_KEYS.contains(e.getKey())) continue;
             Method setter = null;
@@ -115,11 +201,9 @@ public final class Oracle {
     }
 
     private static void start(String library) throws Exception {
-        Field unsafeField = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
         Field window = Editor3DWindow.class.getDeclaredField("window");
         window.setAccessible(true);
-        window.set(null, ((sun.misc.Unsafe) unsafeField.get(null)).allocateInstance(Quiet.class));
+        window.set(null, unsafe().allocateInstance(Quiet.class));
         Editor3DWindow.getAlive().set(true);
         UserSettingState s = new UserSettingState();
         s.setLdrawFolderPath(library);
@@ -130,11 +214,27 @@ public final class Oracle {
         LDConfig.loadConfig(library + "/LDConfig.ldr");
     }
 
-    private static void select(DatFile d, String what) {
+    private static void select(DatFile d, Map<String, String> keys) throws Exception {
         VertexManager v = d.getVertexManager();
+        String what = keys.getOrDefault("select", "all");
+        Vertex last = null;
+        for (String p : keys.getOrDefault("points", "").split(";")) {
+            if (p.isBlank()) continue;
+            String[] w = p.trim().split("\\s+");
+            Vertex point = new Vertex(new BigDecimal(w[0]), new BigDecimal(w[1]), new BigDecimal(w[2]));
+            if (!v.getVertices().contains(point)) throw new IllegalArgumentException("no point " + p);
+            v.getSelectedVertices().add(point);
+            last = point;
+        }
+        Field f = Class.forName("org.nschmidt.ldparteditor.data.VM00Base").getDeclaredField("lastSelectedVertex");
+        f.setAccessible(true);
+        f.set(v, last);
         if (what.equals("none")) return;
         if (what.equals("all")) { v.selectAll(new SelectorSettings(), true); return; }
-        for (String n : what.split(",")) v.addTextLineToSelection(Integer.parseInt(n));
+        for (String range : what.split(",")) {
+            String[] ends = range.split("-");
+            for (int n = Integer.parseInt(ends[0]); n <= Integer.parseInt(ends[ends.length - 1]); n++) v.addTextLineToSelection(n);
+        }
     }
 
     /** The tools run off the window thread while that thread keeps answering, as in the real program. */
@@ -166,14 +266,17 @@ public final class Oracle {
             if (tool == null && report == null) { System.out.println("failed\t0\tunknown tool " + job[2]); continue; }
             MessageBox.SHOWN.clear();
             DatFile d = new DatFile(job[0], "", false, DatType.PART);
+            // Files with the same name share this.
+            GDataCSG.getSelection(d).clear();
             d.parseForData(false);
             String failure = null;
             long t = System.nanoTime();
             String result = null;
             if (report != null) try { result = report.make(d); } catch (Exception e) { failure = e.toString(); }
-            else try { select(d, keys.getOrDefault("select", "all")); failure = runOffThread(tool, d.getVertexManager(), keys); }
+            else try { look(d, keys); select(d, keys); failure = runOffThread(tool, d.getVertexManager(), keys); }
             catch (Exception e) { failure = e.toString(); }
             long ms = (System.nanoTime() - t) / 1_000_000;
+            if ("selection".equals(keys.get("result"))) result = selection(d);
             d.getVertexManager().setModifiedNoSync();
             Path out = Path.of(job[1]);
             if (out.getParent() != null) Files.createDirectories(out.getParent());

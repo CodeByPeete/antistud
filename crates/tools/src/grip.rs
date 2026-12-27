@@ -2,9 +2,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, Document, Edit, LineId, Meaning, Point, Reference, Shape};
-use mesh::{Placement, VertexKey};
+use ldraw::{
+    Change, Document, Edit, FileKey, Library, LineId, Meaning, Point, Reference, Shape, ShapeKind, flatten_lines,
+};
+use mesh::{Matrix, Placement, VertexKey};
 
+use crate::sound::sound;
 use crate::{Selection, keyed};
 
 /// What moves when something is moved, turned or stretched. Made once, it answers for every new place at once, as
@@ -40,16 +43,22 @@ impl Grip {
         })
     }
 
-    /// Takes hold of what is selected and of every point in it, wherever else that is used. `inner` are the points of
-    /// the selected files.
+    /// Takes hold of what is selected and of every point in it, wherever else that is used. The points of selected
+    /// files count too, which is why it needs to know where the part is and what it can use.
     pub fn with_neighbours(
         document: &Document,
+        file: Option<&FileKey>,
+        library: &Library,
         selection: &Selection,
         tidy: Tidy,
-        inner: impl IntoIterator<Item = Point>,
     ) -> Self {
         let mut held: HashSet<VertexKey> = selection.points.keys().copied().collect();
-        held.extend(inner.into_iter().map(VertexKey::new));
+        let has_files = selection.lines.iter().filter_map(|id| document.line(*id));
+        if has_files.into_iter().any(|line| matches!(line.meaning(), Meaning::Reference(_))) {
+            let flattened = flatten_lines(document, file, library, &|id| selection.lines.contains(&id));
+            let inner = flattened.shapes.iter().filter(|placed| placed.inside.is_some());
+            held.extend(inner.flat_map(|placed| placed.shape.points()).map(|point| VertexKey::new(*point)));
+        }
         for line in selection.lines.iter().filter_map(|id| document.line(*id)) {
             if let Some((shape, _)) = drawn(line.meaning()) {
                 held.extend(ends(shape).iter().map(|point| VertexKey::new(*point)));
@@ -96,25 +105,58 @@ impl Grip {
         self.shapes.is_empty() && self.references.is_empty()
     }
 
-    /// The Edit that puts everything somewhere else, starting from where it was when the grip was made.
+    /// The Edit that puts everything somewhere else, starting from where it was when the grip was made. Surfaces that
+    /// are mirrored as a whole keep their front.
     pub fn moved(&self, by: &Placement<Decimal>) -> Edit {
-        let points = put(by, &self.points);
+        self.flattened(by, by.matrix)
+    }
+
+    /// Like [`Grip::moved`], but files are turned and stretched by another matrix, as they must not become flat.
+    pub fn flattened(&self, by: &Placement<Decimal>, files: Matrix<Decimal>) -> Edit {
+        let flattens = by.matrix.determinant().is_zero();
+        self.put(&put(by, &self.points), files.determinant().is_negative(), flattens, |old| Placement {
+            matrix: files * old.matrix,
+            offset: *by * old.offset,
+        })
+    }
+
+    /// The Edit that changes every point that is held with one function and every reference with another.
+    pub(crate) fn changed(
+        &self,
+        point: impl Fn(Point) -> Point,
+        placement: impl Fn(Placement<Decimal>) -> Placement<Decimal>,
+    ) -> Edit {
+        let points: Vec<_> = self.points.iter().map(|old| point(*old)).collect();
+        self.put(&points, false, true, placement)
+    }
+
+    /// The Edit that gives every point its new place. Shapes that become a point or a line go away; shapes that move
+    /// as a whole can only do so if something `flattens` them.
+    fn put(
+        &self,
+        points: &[Point],
+        mirrors: bool,
+        flattens: bool,
+        placement: impl Fn(Placement<Decimal>) -> Placement<Decimal>,
+    ) -> Edit {
         let shapes = self.shapes.iter().map(|held| {
             let mut shape = held.shape.clone();
             for (point, corner) in shape.points_mut().iter_mut().zip(held.corners) {
                 *point = corner.map_or(*point, |at| points[at]);
             }
-            if held.is_textured {
-                Change::Replace(held.line, format!("0 !: {shape}"))
-            } else {
-                Change::Reshape(held.line, Arc::new(shape))
+            let is_whole = held.corners[..shape.points().len()].iter().all(Option::is_some);
+            let shape = if mirrors && is_whole { shape.flipped() } else { shape };
+            match if is_whole && !flattens { Some(shape) } else { sound(shape) } {
+                None => Change::Remove(held.line),
+                Some(shape) if held.is_textured => Change::Replace(held.line, format!("0 !: {shape}")),
+                Some(shape) => Change::Reshape(held.line, Arc::new(shape)),
             }
         });
         let references = self.references.iter().map(|(line, reference)| {
-            let moved = Reference { placement: *by * reference.placement, ..reference.clone() };
-            Change::Replace(*line, moved.to_string())
+            let reference = Reference { placement: placement(reference.placement), ..reference.clone() };
+            Change::Replace(*line, reference.to_string())
         });
-        Edit { changes: shapes.chain(references).collect() }
+        shapes.chain(references).collect()
     }
 
     /// Where the selected points are after the same movement.
@@ -154,7 +196,7 @@ fn drawn(meaning: &Meaning) -> Option<(&Shape, bool)> {
 /// The points that belong to a shape itself. The controls of a conditional line only tell when it is seen.
 fn ends(shape: &Shape) -> &[Point] {
     match shape.kind() {
-        ldraw::ShapeKind::Conditional => &shape.points()[..2],
+        ShapeKind::Conditional => &shape.points()[..2],
         _ => shape.points(),
     }
 }

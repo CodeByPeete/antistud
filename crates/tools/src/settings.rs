@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use decimal::Decimal;
+use ldraw::{Colour, Point};
+use mesh::{Matrix, Placement, Vector};
 use serde::{Deserialize, Serialize};
 
 /// The settings of a tool as text, by the id of their [`Field`]. Forms, stored settings and the command line use them;
@@ -42,10 +44,41 @@ pub enum Kind {
         /// What it measures.
         unit: Unit,
     },
+    /// A whole number between two others.
+    Whole {
+        /// The smallest one.
+        least: u32,
+        /// The largest one.
+        most: u32,
+    },
     /// Yes or no.
     Switch,
     /// One of these.
     Choice(&'static [Choice]),
+    /// A point or a direction: three numbers.
+    Point,
+    /// Some of the axes, for example `XZ`.
+    Axes,
+    /// Where an origin is and where its three axes point to: four points.
+    Frame,
+    /// A colour of the palette or a free one.
+    Colour,
+    /// Any text.
+    Text,
+}
+
+/// What a setting begins with when somebody opens the tool, if that depends on what they do. Tools don't know it: the
+/// program around them fills it in, so that it can be seen and changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Start {
+    /// The place and the axes of the handle.
+    Handle,
+    /// The middle of the selection.
+    Middle,
+    /// The point that was selected last.
+    LastPoint,
+    /// Whether neighbours move too.
+    Neighbours,
 }
 
 /// What there is to know about a setting in order to show and change it.
@@ -59,6 +92,17 @@ pub struct Field {
     pub help: &'static str,
     /// Which values it can have.
     pub kind: Kind,
+    /// It only counts while the setting with this name has one of these values.
+    pub when: Option<(&'static str, &'static [&'static str])>,
+    /// What it begins with, if not with its usual value.
+    pub start: Option<Start>,
+}
+
+impl Field {
+    /// Whether it counts with these settings.
+    pub fn counts(&self, setup: &Setup) -> bool {
+        self.when.is_none_or(|(field, values)| setup.get(field).is_none_or(|value| values.contains(&value.as_str())))
+    }
 }
 
 /// The settings of a tool. Made by [`settings!`](crate::settings::settings).
@@ -117,10 +161,100 @@ impl SettingValue for bool {
     }
 }
 
-/// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`.
+impl SettingValue for u32 {
+    fn write(&self) -> String {
+        self.to_string()
+    }
+
+    fn read(text: &str, kind: &Kind) -> Option<Self> {
+        let value = decimal::evaluate(text, &|_| None).ok()?.stripped().to_string().parse().ok()?;
+        matches!(kind, Kind::Whole { least, most } if (*least..=*most).contains(&value)).then_some(value)
+    }
+}
+
+impl SettingValue for String {
+    fn write(&self) -> String {
+        self.clone()
+    }
+
+    fn read(text: &str, _: &Kind) -> Option<Self> {
+        Some(text.to_owned())
+    }
+}
+
+impl SettingValue for Colour {
+    fn write(&self) -> String {
+        self.to_string()
+    }
+
+    fn read(text: &str, _: &Kind) -> Option<Self> {
+        Self::parse(text)
+    }
+}
+
+impl SettingValue for Point {
+    fn write(&self) -> String {
+        self.0.map(|value| value.stripped().to_string()).join(" ")
+    }
+
+    fn read(text: &str, _: &Kind) -> Option<Self> {
+        let [point] = points(text)?;
+        Some(point)
+    }
+}
+
+impl SettingValue for Placement<Decimal> {
+    fn write(&self) -> String {
+        let [x, y, z] = self.matrix.columns();
+        [self.offset, x, y, z].map(|point| point.write()).join(" ")
+    }
+
+    fn read(text: &str, _: &Kind) -> Option<Self> {
+        let [offset, axes @ ..] = points::<4>(text)?;
+        Some(Self { matrix: Matrix::from_columns(axes), offset }).filter(|frame| !frame.matrix.determinant().is_zero())
+    }
+}
+
+/// So many points, with white space between all numbers.
+fn points<const N: usize>(text: &str) -> Option<[Point; N]> {
+    let numbers = text.split_whitespace().map(|word| decimal::evaluate(word, &|_| None).ok());
+    let numbers = numbers.collect::<Option<Vec<_>>>()?;
+    let (points, rest) = numbers.as_chunks::<3>();
+    if rest.is_empty() { <[_; N]>::try_from(points).ok().map(|points| points.map(Vector)) } else { None }
+}
+
+/// Some of the axes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Axes(pub [bool; 3]);
+
+impl Axes {
+    /// All three.
+    pub const ALL: Self = Self([true; 3]);
+
+    /// The first point's coordinate on these axes, the second one's on all others.
+    pub fn choose(self, chosen: Point, other: Point) -> Point {
+        Vector([0, 1, 2].map(|axis| if self.0[axis] { chosen[axis] } else { other[axis] }))
+    }
+}
+
+impl SettingValue for Axes {
+    fn write(&self) -> String {
+        "XYZ".chars().zip(self.0).filter_map(|(axis, is_on)| is_on.then_some(axis)).collect()
+    }
+
+    fn read(text: &str, _: &Kind) -> Option<Self> {
+        let text = text.to_ascii_uppercase();
+        text.chars().all(|axis| "XYZ".contains(axis)).then(|| Self(['X', 'Y', 'Z'].map(|axis| text.contains(axis))))
+    }
+}
+
+/// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`. Behind the help there may be
+/// `when "field" = ["value"]` for a setting that doesn't always count, and `start Start::…` for one that begins with
+/// something else than its usual value.
 macro_rules! settings {
     ($(#[$about:meta])* pub struct $name:ident {
-        $($(#[$doc:meta])* $field:ident: $type:ty = $value:expr, $label:literal, $kind:expr, $help:literal;)*
+        $($(#[$doc:meta])* $field:ident: $type:ty = $value:expr, $label:literal, $kind:expr, $help:expr
+            $(, when $when:literal = $values:expr)? $(, start $start:expr)?;)*
     }) => {
         $(#[$about])*
         #[derive(Clone, Debug, PartialEq)]
@@ -134,7 +268,15 @@ macro_rules! settings {
 
         impl $crate::settings::Settings for $name {
             const FIELDS: &'static [$crate::settings::Field] =
-                &[$($crate::settings::Field { id: stringify!($field), label: $label, help: $help, kind: $kind },)*];
+                &[$({
+                    #[allow(unused_mut, reason = "most fields need no more")]
+                    let mut field = $crate::settings::Field {
+                        id: stringify!($field), label: $label, help: $help, kind: $kind, when: None, start: None,
+                    };
+                    $(field.when = Some(($when, &$values));)?
+                    $(field.start = Some($start);)?
+                    field
+                },)*];
 
             fn write(&self) -> $crate::settings::Setup {
                 use $crate::settings::SettingValue;
