@@ -115,6 +115,6 @@ impl Operation for TurnDiagonal {
             Count::new(pairs.len(), "diagonal turned", "diagonals turned"),
             Count::new(turned, "other shape begins at its next corner", "other shapes begin at their next corner"),
         ];
-        Ok(Output { edit: draft.finish(input), select: Select::Added, counts })
+        Ok(Output { edit: draft.finish(input), select: Select::Added, counts, ..Output::default() })
     }
 }

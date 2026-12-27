@@ -1,11 +1,12 @@
 use std::borrow::Cow;
 use std::fmt;
 
+use decimal::Tidy;
 use ldraw::{Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Shape, flatten};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{Field, Settings, Setup, WrongSetting};
-use crate::{Scope, Selection};
+use crate::{Grip, Scope, Selection};
 
 /// What a tool works on.
 #[derive(Clone, Copy)]
@@ -32,6 +33,15 @@ impl Input<'_> {
         flatten(self.document, self.file, self.library)
     }
 
+    /// Takes hold of what is selected, with everything that shares a point with it if `neighbours` move too.
+    pub fn grip(&self, neighbours: bool, tidy: Tidy) -> Grip {
+        if neighbours {
+            Grip::with_neighbours(self.document, self.file, self.library, self.selection, tidy)
+        } else {
+            Grip::new(self.document, self.selection, tidy)
+        }
+    }
+
     /// The part's own shapes that are selected.
     pub fn selected_shapes(&self) -> impl Iterator<Item = (LineId, &Shape)> {
         self.own_shapes().filter(|(line, _)| self.selection.lines.contains(line))
@@ -50,10 +60,7 @@ impl Input<'_> {
         match (scope, placed.inside) {
             (Scope::Everything, _) | (Scope::OwnLines, None) => true,
             (Scope::OwnLines, Some(_)) => false,
-            (Scope::Selection, inside) => {
-                self.selection.lines.contains(&placed.line)
-                    || inside.is_some_and(|at| self.selection.inside.contains(&(placed.line, at)))
-            }
+            (Scope::Selection, _) => self.selection.holds(placed),
         }
     }
 }
@@ -101,6 +108,8 @@ pub struct Output {
     pub select: Select,
     /// What was made or found, the most important first.
     pub counts: Vec<Count>,
+    /// A text to take along, such as a line that isn't complete yet.
+    pub text: Option<String>,
 }
 
 /// Why a tool can't do anything.

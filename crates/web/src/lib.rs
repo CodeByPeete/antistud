@@ -4,9 +4,11 @@
 mod app;
 mod controls;
 mod folder;
+mod inputs;
 mod library;
 mod overlays;
 mod panels;
+mod popover;
 mod settings;
 mod shell;
 mod text;

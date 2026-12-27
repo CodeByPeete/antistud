@@ -121,7 +121,19 @@
 .field {
   padding: 4px 10px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
+}
+
+.field .tabs {
+  height: 28px;
+  padding: 0;
+}
+
+.field .tabs button {
+  flex: 1;
+  text-align: center;
+  padding: 0 6px;
 }
 
 .field > label {
@@ -188,6 +200,77 @@
   color: var(--ink);
 }
 
+.input small {
+  font-size: 12px;
+}
+
+.input .wrong {
+  color: var(--bad);
+}
+
+.input:has(.wrong) {
+  box-shadow: 0 0 0 1.5px var(--bad);
+}
+
+/* A name, with its value or what can be done with it at the other end. */
+.beside {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+}
+
+.beside > label,
+.beside > .grab {
+  flex: 1;
+  color: var(--soft);
+}
+
+.beside > .input {
+  width: 80px;
+}
+
+.beside > button:not(.icon-button) {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: var(--fill);
+}
+
+.beside > button:not(.icon-button):hover {
+  background: var(--fill2);
+}
+
+.grab {
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.toggles {
+  display: flex;
+  gap: 4px;
+}
+
+.toggles button {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  text-align: center;
+}
+
+.toggles button:hover {
+  background: var(--fill);
+}
+
+.toggles [aria-pressed="true"] {
+  background: var(--fill2);
+}
+
+.toggles [aria-pressed="false"] {
+  color: var(--soft);
+}
+
 .axis {
   font-style: normal;
   font-weight: 500;
@@ -205,12 +288,8 @@
   color: var(--az);
 }
 
-.input .axis {
-  cursor: ew-resize;
-  touch-action: none;
-}
-
 .apply {
+  position: relative;
   height: 32px;
   border-radius: 8px;
   background: var(--hold);
@@ -236,6 +315,23 @@
   background: var(--fill);
   color: var(--soft);
   pointer-events: none;
+}
+
+/* Only for work that takes long enough to notice. */
+.busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: inherit;
+  border-radius: inherit;
+  animation: appear 0.1s 0.3s backwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 
 .apply span {

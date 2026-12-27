@@ -168,6 +168,6 @@ impl Operation for SplitLines {
         }
         let shapes = split_edges(&mut draft, &edges, &Cut::into_equal(self.parts));
         let counts = vec![Count::new(edges.len(), "edge split", "edges split"), Count::new(shapes, "shape", "shapes")];
-        Ok(Output { edit: draft.finish(input), select: Select::These(<_>::default()), counts })
+        Ok(Output { edit: draft.finish(input), select: Select::These(<_>::default()), counts, ..Output::default() })
     }
 }

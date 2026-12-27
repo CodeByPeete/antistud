@@ -91,6 +91,6 @@ impl Operation for SplitTriangles {
             Count::new(quads, "quad split", "quads split"),
             Count::new(primitives, "rect primitive taken apart", "rect primitives taken apart"),
         ];
-        Ok(Output { edit: changes.into_iter().collect(), select: Select::Added, counts })
+        Ok(Output { edit: changes.into_iter().collect(), select: Select::Added, counts, ..Output::default() })
     }
 }

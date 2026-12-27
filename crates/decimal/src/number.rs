@@ -214,10 +214,26 @@ impl Decimal {
         Some(self - whole * divisor)
     }
 
-    /// The usual case of [`Decimal::rounded`]: nothing to round.
-    fn short(mantissa: i128, scale: i32) -> Option<Self> {
-        let fits = mantissa.unsigned_abs() < POWERS_OF_TEN[DIGITS as usize].unsigned_abs();
-        (fits && scale.abs() <= LARGEST_SCALE).then_some(Self::new(mantissa, scale))
+    /// [`Decimal::rounded`] to [`DIGITS`] for digits that are not too many already, which is much quicker.
+    fn fitted(mantissa: i128, scale: i32) -> Self {
+        const LIMIT: u128 = POWERS_OF_TEN[DIGITS as usize].unsigned_abs();
+        let value = mantissa.unsigned_abs();
+        if value < LIMIT && scale.abs() <= LARGEST_SCALE {
+            return Self::new(mantissa, scale);
+        }
+        let surplus = digits(value).saturating_sub(DIGITS);
+        let power = POWERS_OF_TEN[surplus as usize].unsigned_abs();
+        let mut rounded = (value + power / 2) / power;
+        let mut scale = scale.saturating_sub(surplus as i32);
+        if rounded >= LIMIT {
+            rounded /= 10;
+            scale -= 1;
+        }
+        if scale > LARGEST_SCALE {
+            return Self::ZERO;
+        }
+        let rounded = rounded as i128;
+        Self::new(if mantissa < 0 { -rounded } else { rounded }, scale.max(-LARGEST_SCALE))
     }
 
     /// The number the digits stand for, rounded to at most `limit` of them.
@@ -295,11 +311,7 @@ impl Add for Decimal {
         };
         let sum = aligned.and_then(|aligned| aligned.checked_add(fine.mantissa));
         if let Some(sum) = sum {
-            if let Some(result) = Self::short(sum, fine.scale) {
-                return result;
-            }
-            let result = Self::rounded(U256::from(sum.unsigned_abs()), fine.scale, DIGITS);
-            return if sum < 0 { -result } else { result };
+            return Self::fitted(sum, fine.scale);
         }
         // Too far apart to align in full: what is far below the last digit only counts as a trace.
         let room = (DIGITS + 4).min(distance);
@@ -326,8 +338,8 @@ impl Mul for Decimal {
     fn mul(self, other: Self) -> Self {
         let product = self.mantissa.checked_mul(other.mantissa);
         let scale = self.scale.saturating_add(other.scale);
-        if let Some(result) = product.and_then(|product| Self::short(product, scale)) {
-            return result;
+        if let Some(product) = product {
+            return Self::fitted(product, scale);
         }
         let product = U256::from(self.mantissa.unsigned_abs()) * U256::from(other.mantissa.unsigned_abs());
         let result = Self::rounded(product, scale, DIGITS);

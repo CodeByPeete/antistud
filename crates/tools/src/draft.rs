@@ -3,10 +3,10 @@ use std::collections::BTreeMap;
 use ldraw::{Change, Edit, LineId, Place, Placed, Point, Shape, ShapeKind};
 use mesh::VertexKey;
 
-use crate::Selection;
 use crate::settings::choice;
 use crate::sound::rounded_point;
 use crate::tool::{Input, Refusal};
+use crate::{Selection, reshaped};
 
 /// The number of a point. Points with the same [`VertexKey`] have the same one.
 pub(crate) type Corner = usize;
@@ -312,7 +312,7 @@ impl Draft {
         let texts = self.texts.into_iter().map(|(line, text)| Change::Insert(Place::After(line), vec![text]));
         let shapes = self.pieces.into_iter().filter_map(|piece| match piece.source {
             Source::Line(line) if piece.gone => Some(Change::Remove(line)),
-            Source::Line(line) if piece.changed => Some(Change::Replace(line, piece.shape.to_string())),
+            Source::Line(line) if piece.changed => Some(reshaped(line, piece.shape, false)),
             Source::Tool(line) if !piece.gone => {
                 Some(Change::Insert(line.map_or(input.place, Place::After), vec![piece.shape.to_string()]))
             }

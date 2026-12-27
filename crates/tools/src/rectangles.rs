@@ -250,6 +250,6 @@ impl Operation for JoinRectangles {
             Count::new(conditional, "conditional line removed", "conditional lines removed"),
             Count::new(edges, "line removed", "lines removed"),
         ];
-        Ok(Output { edit: draft.finish(input), select: Select::These(<_>::default()), counts })
+        Ok(Output { edit: draft.finish(input), select: Select::These(<_>::default()), counts, ..Output::default() })
     }
 }
