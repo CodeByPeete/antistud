@@ -1,14 +1,15 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use ldraw::{
-    Audience, Colour, DEEPEST, DataLimit, Definition, Drawn, FileKey, Found, Item, Library, LineId, Palette, Reference,
+    Audience, Colour, DEEPEST, DataLimit, Definition, Drawn, FileKey, Found, Item, Library, LineId, Reference,
 };
-use mesh::{Matrix, Placement, Vector};
-use viewport::{Face, Ink, Instance, Layer, Mark, Model, Occasion, Stroke, Tag};
+use mesh::{Placement, Vector, VertexKey};
+use tools::Selection;
+use viewport::{Instance, Layer, Mark, Model, Occasion, Tag};
 
 use super::Needs;
-use super::brush::{Brush, Manner, UNKNOWN, border, finish, line, turned};
+use super::brush::{Brush, Manner, Tones, border, hold, line};
 use super::folds::{Fold, Folds};
 use super::images::{Images, Print};
 
@@ -112,29 +113,23 @@ pub fn is_drawn(item: &Item) -> bool {
     item.audience != Audience::WithTextures || item.texture.is_some()
 }
 
-/// The surface and the edge colour of parts with this main colour.
-pub fn colours(palette: &Palette, main: Colour) -> [[u8; 4]; 2] {
-    let [red, green, blue] = palette.edge(main);
-    [palette.surface(main).unwrap_or(UNKNOWN), [red, green, blue, 255]]
-}
-
 /// Collects shapes in one model for each picture and audience.
 pub struct Brushes<'a> {
-    palette: &'a Palette,
+    tones: Tones<'a>,
     folds: &'a Folds,
     borders: Option<Layer>,
     all: Vec<(Audience, Option<Arc<Print>>, Brush<'a>)>,
 }
 
 impl<'a> Brushes<'a> {
-    pub const fn new(palette: &'a Palette, folds: &'a Folds, borders: Option<Layer>) -> Self {
-        Self { palette, folds, borders, all: Vec::new() }
+    pub const fn new(tones: Tones<'a>, folds: &'a Folds, borders: Option<Layer>) -> Self {
+        Self { tones, folds, borders, all: Vec::new() }
     }
 
     pub fn pick(&mut self, audience: Audience, print: Option<&Arc<Print>>) -> &mut Brush<'a> {
         let known = self.all.iter().rposition(|(for_whom, on, _)| *for_whom == audience && on.as_ref() == print);
         let at = known.unwrap_or_else(|| {
-            self.all.push((audience, print.cloned(), Brush::new(self.palette, self.folds, self.borders)));
+            self.all.push((audience, print.cloned(), Brush::new(self.tones, self.folds, self.borders)));
             self.all.len() - 1
         });
         &mut self.all[at].2
@@ -153,7 +148,7 @@ pub struct Pieces(HashMap<FileKey, Arc<Piece>>);
 /// What a file depends on besides its text.
 pub struct Maker<'a> {
     pub library: &'a Library,
-    pub palette: &'a Palette,
+    pub tones: Tones<'a>,
     pub needs: Needs,
     pub limit: DataLimit,
     pub images: &'a mut Images,
@@ -195,7 +190,7 @@ impl Maker<'_> {
             Drawn::Shape(shape) => Fold::of(shape),
             Drawn::Reference(_) => None,
         }));
-        let mut brushes = Brushes::new(self.palette, &folds, self.needs.borders.then_some(Layer::InnerBorder));
+        let mut brushes = Brushes::new(self.tones, &folds, self.needs.borders.then_some(Layer::InnerBorder));
         for item in outline.items.iter().filter(|item| is_drawn(item)) {
             let print = item.texture.and_then(|at| prints[at].as_ref());
             match drawn(item) {
@@ -260,7 +255,7 @@ impl Maker<'_> {
 
     /// Adds everything that a use of a file draws.
     pub fn place(&self, piece: &Piece, place: &Use, instances: &mut Vec<Instance>) {
-        let [main, edge] = colours(self.palette, place.main);
+        let [main, edge] = self.tones.of(place.main);
         for Surfaced { model, audience, print } in &piece.models {
             let Some(audience) = common(place.audience, *audience) else { continue };
             if model.is_empty() {
@@ -273,7 +268,7 @@ impl Maker<'_> {
                 mark: place.mark,
                 tag: Some(Tag(place.line.number())),
                 first: place.first,
-                finish: finish(self.palette, place.main),
+                finish: self.tones.finish(place.main),
                 decal: print.as_ref().or(place.print.as_ref()).map(|on| (Arc::clone(&on.decal), on.placement.to())),
                 occasion: occasion(audience),
                 ..Instance::plain(Arc::clone(model), main, edge)
@@ -292,72 +287,51 @@ pub const fn is_measure(kind: ldraw::ShapeKind) -> bool {
     matches!(kind, ldraw::ShapeKind::Distance | ldraw::ShapeKind::Protractor)
 }
 
-/// Puts everything that a line draws into one model of its own, where single shapes can differ from the other uses of
-/// their files: `mark` and `bulges` tell how, by the place of the shape. The shared models are left for looks with
-/// pictures.
-pub fn baked(instances: &mut Vec<Instance>, mark: impl Fn(u64) -> Option<Mark>, bulges: impl Fn(u64) -> [f32; 4]) {
-    let Some(tag) = instances.iter().find_map(|instance| instance.tag) else { return };
-    let mut model = Model::default();
-    for instance in instances.iter().filter(|instance| instance.occasion != Occasion::Real) {
-        let ink = |ink| match ink {
-            Ink::Main => Ink::Fixed(instance.main),
-            Ink::Edge => Ink::Fixed(instance.edge),
-            Ink::Fixed(_) => ink,
+/// Which shapes behind a reference are selected or hidden by themselves.
+#[derive(Default, PartialEq)]
+pub struct Singles {
+    held: BTreeSet<u64>,
+    hidden: BTreeSet<u64>,
+}
+
+impl Singles {
+    pub fn of(line: LineId, held: &Selection, hidden: &Selection) -> Self {
+        let of = |selection: &Selection| {
+            // Most of the time there are none, and there are many lines.
+            let range = (!selection.inside.is_empty()).then(|| selection.inside.range((line, 0)..=(line, u32::MAX)));
+            range.into_iter().flatten().map(|(_, place)| u64::from(*place)).collect()
         };
-        let Placement { matrix, offset } = instance.placement;
-        let at = |point: Vector<f32>| matrix * point + offset;
-        for face in &instance.model.faces {
-            let number = instance.first + face.tag.0;
-            let turn = |normal| direction(matrix, normal, instance.inverted);
-            let mut face = Face {
-                corners: face.corners.map(at),
-                normals: face.normals.map(|normals| normals.map(turn)),
-                bulges: bulges(number),
-                ink: ink(face.ink),
-                mark: mark(number).unwrap_or(instance.mark),
-                tag: Tag(number),
-                ..*face
-            };
-            if instance.inverted {
-                // Which corners are the same follows from the corners alone.
-                let is_triangle = face.corners[2] == face.corners[3];
-                let order = turned(if is_triangle { [0, 1, 2, 2] } else { [0, 1, 2, 3] });
-                face.corners = order.map(|at: usize| face.corners[at]);
-                face.normals = face.normals.map(|normals| order.map(|at| normals[at]));
-            }
-            if !instance.clipped && matches!(face.side, viewport::Side::Known { .. }) {
-                face.side = viewport::Side::Known { clipped: false };
-            }
-            if mark(number).is_some() {
-                border(&mut model, Layer::HeldBorder, &face);
-            }
-            model.faces.push(face);
-        }
-        for (layer, strokes) in model.strokes.iter_mut().zip(&instance.model.strokes) {
-            layer.extend(strokes.iter().map(|stroke| Stroke {
-                ends: stroke.ends.map(at),
-                controls: stroke.controls.map(|controls| controls.map(at)),
-                ink: ink(stroke.ink),
-                tag: Tag(instance.first + stroke.tag.0),
-            }));
-        }
+        Self { held: of(held), hidden: of(hidden) }
     }
-    held_edges(&mut model, |stroke| mark(stroke.tag.0) == Some(Mark::Held), Layer::Held);
-    instances.retain(|instance| !matches!(instance.occasion, Occasion::Working));
-    instances.iter_mut().for_each(|instance| instance.occasion = Occasion::Real);
-    let plain = Instance::plain(Arc::new(model), UNKNOWN, UNKNOWN);
-    instances.push(Instance { tag: Some(tag), occasion: Occasion::Working, ..plain });
-}
 
-fn direction(matrix: Matrix<f32>, normal: Vector<f32>, inverted: bool) -> Vector<f32> {
-    let normal = matrix.turn_normal(normal).unit().unwrap_or(normal);
-    if inverted { -normal } else { normal }
-}
-
-/// Draws some edges of a model again in another layer.
-fn held_edges(model: &mut Model, is_held: impl Fn(&Stroke) -> bool, layer: Layer) {
-    let edges = [Layer::Edge, Layer::Conditional].map(|layer| model.layer(layer).to_vec());
-    edges.into_iter().flatten().filter(is_held).for_each(|stroke| model.draw(layer, stroke));
+    /// Gives one use of a file a model of its own, if some of its shapes differ from those of the other uses.
+    pub fn apply(&self, instance: &mut Instance) {
+        if self.held.is_empty() && self.hidden.is_empty() {
+            return;
+        }
+        let first = instance.first;
+        let has = |set: &BTreeSet<u64>, tag: Tag| set.contains(&(first + tag.0));
+        let old = Arc::clone(&instance.model);
+        let mut model = Model { faces: old.faces.clone(), strokes: old.strokes.clone(), ..Model::default() };
+        model.faces.retain(|face| !has(&self.hidden, face.tag));
+        model.strokes.iter_mut().for_each(|strokes| strokes.retain(|stroke| !has(&self.hidden, stroke.tag)));
+        for face in model.faces.iter_mut().filter(|face| has(&self.held, face.tag)) {
+            face.mark = Mark::Held;
+        }
+        for face in old.faces.iter().filter(|face| has(&self.held, face.tag)) {
+            border(&mut model, Layer::HeldBorder, face);
+        }
+        let edges = |model: &Model| [Layer::Edge, Layer::Conditional].map(|layer| model.layer(layer).to_vec()).concat();
+        edges(&old).into_iter().filter(|edge| has(&self.held, edge.tag)).for_each(|edge| hold(&mut model, edge));
+        // A point belongs to the first shape that has it, which may be hidden while others are not.
+        let shown = model.faces.iter().flat_map(|face| face.corners).map(VertexKey::from_floats);
+        let ends = edges(&model).into_iter().flat_map(|edge| edge.ends).map(VertexKey::from_floats);
+        let shown: HashSet<_> = shown.chain(ends).collect();
+        let gone = old.layer(Layer::Point).iter().filter(|dot| has(&self.hidden, dot.tag));
+        let back = gone.filter(|dot| shown.contains(&VertexKey::from_floats(dot.ends[0])));
+        back.for_each(|dot| model.draw(Layer::Point, *dot));
+        instance.model = Arc::new(model);
+    }
 }
 
 /// A reference that is marked shows by its surfaces. If it has none, its edges are drawn as marked ones.

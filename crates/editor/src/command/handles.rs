@@ -2,7 +2,7 @@ use mesh::{Matrix, Placement, Vector};
 use tools::Axes;
 use tools::pivot::Spot;
 
-use super::{Action, Command, Done, Group};
+use super::{Action, Command, Done, Group, always, has_part, has_selection};
 use crate::{Act, Editor, Handle, Motion, Problem, SnapSize, Viewing};
 
 /// A command for the handles that works if `$ready` is so.
@@ -274,18 +274,6 @@ const XY: Axes = Axes([true, true, false]);
 const XZ: Axes = Axes([true, false, true]);
 const YZ: Axes = Axes([false, true, true]);
 
-const fn always(_: &Editor) -> bool {
-    true
-}
-
-fn has_part(editor: &Editor) -> bool {
-    editor.part().is_some()
-}
-
-fn has_selection(editor: &Editor) -> bool {
-    editor.part().is_some_and(|part| !part.selection().is_empty())
-}
-
 fn has_subpart(editor: &Editor) -> bool {
     !editor.selected_references().is_empty()
 }
@@ -394,13 +382,13 @@ fn put_subpart(editor: &mut Editor, keeps_scale: bool) -> Result<(), Problem> {
     editor.put_on_pivot(first.ok_or(Problem::NothingSelected)?, keeps_scale)
 }
 
-/// Lets all views of the part look along z of the pivot, with x to the right.
+/// Lets all views of the part look against z of the pivot, with y downwards: from outside if z leaves a surface.
 fn look_along(editor: &mut Editor, viewing: &mut Viewing) -> Result<(), Problem> {
     let pivot = viewing.handling.pivot(editor.pivot());
     let [x, _, z] = pivot.matrix.columns().map(Vector::real);
     let part = viewing.eye().part;
     for eye in viewing.eyes.iter_mut().filter(|eye| eye.part == part && !eye.is_locked) {
-        eye.camera.orientation = Matrix([x, x.cross(z), z]);
+        eye.camera.orientation = Matrix([-x, x.cross(z), -z]);
         eye.camera.centre = pivot.offset.real();
     }
     Ok(())

@@ -47,7 +47,7 @@ impl Viewing {
         }
         if display.faces != FaceStyle::Real {
             let document = part.answer().map_or(part.document(), |answer| &answer.document);
-            let hidden = |line| part.hidden.contains(&line);
+            let hidden = |line| part.hidden().lines.contains(&line);
             // Only a part with handles of its own can have other axes.
             let axes =
                 self.handling.pivot(if is_active { editor.pivot() } else { Default::default() }).matrix.columns();

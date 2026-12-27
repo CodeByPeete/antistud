@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use editor::{Stage, Stages, Theme, Viewing, Viewpoint, between, border};
+use editor::{Hint, Stage, Stages, Theme, Viewing, Viewpoint, between, border};
 use viewport::{Area, Camera, Frame, Renderer, Screen, Shot, SurfaceTarget, View};
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast, JsValue};
@@ -22,6 +22,8 @@ pub struct Canvas {
     pub pointer: Signal<Option<[f64; 2]>>,
     /// What the hand does that can be seen.
     pub deed: Signal<Doing>,
+    /// What a press would select now, and in which view.
+    pub hint: Signal<Option<(usize, Hint)>>,
     /// Goes up whenever the pictures of the parts were made again.
     made: Signal<u32>,
     inner: Rc<RefCell<Inner>>,
@@ -110,8 +112,14 @@ impl Canvas {
             room: Signal::new(Area::default()),
             pointer: Signal::new(None),
             deed: Signal::new(Doing::default()),
+            hint: Signal::new(None),
             made: Signal::new(0),
             inner: Rc::new(RefCell::new(Inner { is_stale: true, ..Inner::default() })),
+        });
+        let mut hint = canvas.hint;
+        use_effect(move || {
+            drop(app.editor.read());
+            hint.set(None);
         });
         let look = crate::app::use_viewing(|viewing| {
             let eyes = viewing.eyes.iter().map(|eye| (eye.display.clone(), eye.part));

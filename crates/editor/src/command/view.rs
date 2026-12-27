@@ -24,14 +24,17 @@ macro_rules! view {
     };
 }
 
-/// Commands that change whether something is so, and whether it is.
+/// Commands of a group that change whether something is so, and whether it is.
 macro_rules! switches {
-    ($(($id:literal, $title:literal, [$($formerly:literal),*], [$($key:literal),*], |$viewing:ident| $place:expr),)*) => {
+    ($group:expr; $(($id:literal, $title:literal, [$($formerly:literal),*], [$($key:literal),*], |$viewing:ident| $place:expr),)*) => {
         pub(super) const SWITCHES: &[Command] = &[$(
-            view!($id, $title, [$($formerly),*], [$($key),*], |$viewing| {
-                let on = &mut $place;
-                *on = !*on;
-            }),
+            Command {
+                group: $group,
+                ..view!($id, $title, [$($formerly),*], [$($key),*], |$viewing| {
+                    let on = &mut $place;
+                    *on = !*on;
+                })
+            },
         )*];
 
         /// Whether what a command switches is so, or nothing for other commands.
@@ -193,7 +196,10 @@ pub(super) const COMMANDS: &[Command] = &[
     view!("lines-none", "Lines: none", ["Hide All"], [], |viewing| viewing.eye_mut().display.lines = LineStyle::Hidden),
 ];
 
+pub(super) use {switches, view};
+
 switches! {
+    Group::View;
     ("left-side", "Left side", [], [], |viewing| viewing.places.left),
     ("right-side", "Right side", [], [], |viewing| viewing.places.right),
     ("text", "Text", [], [], |viewing| viewing.places.text),

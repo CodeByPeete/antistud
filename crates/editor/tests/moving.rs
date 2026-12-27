@@ -302,13 +302,13 @@ fn views_go_to_the_pivot_and_to_what_is_behind_it() {
     bench.editor.set_pivot(Some(pivot)).unwrap();
     bench.run("look-along-handles");
     let camera = bench.viewing.eyes[0].camera;
-    assert_eq!((camera.orientation[0], camera.orientation[2]), (at(0, 1, 0).real(), at(0, 0, 1).real()));
+    assert_eq!((camera.orientation[0], camera.orientation[2]), (at(0, -1, 0).real(), at(0, 0, -1).real()));
     assert_eq!((camera.centre, bench.viewing.eyes[1].camera), (at(2, 3, 9).real(), locked));
     bench.press("2");
     bench.run("turn-around-surface");
-    assert!(bench.viewing.eyes.iter().all(|eye| eye.camera.centre == at(2, 3, 0).real()), "the first one that is seen");
+    assert!(bench.viewing.eyes.iter().all(|eye| eye.camera.centre == at(2, 3, 5).real()), "the first one that is seen");
     let there = bench.editor.pivot();
-    assert_eq!((there.offset, there.matrix.columns()[2].map(Decimal::abs)), (at(2, 3, 0), at(0, 0, 1)));
+    assert_eq!((there.offset, there.matrix.columns()[2].map(Decimal::abs)), (at(2, 3, 5), at(0, 0, 1)));
     bench.editor.set_pivot(Some(Placement::at(at(50, 0, 0)))).unwrap();
     assert_eq!(bench.editor.run(&mut bench.viewing, "turn-around-surface"), Err(Problem::NothingNear));
 }

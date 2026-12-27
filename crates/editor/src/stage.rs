@@ -4,11 +4,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use decimal::Decimal;
-use ldraw::{FileKey, LineId, Point, Shape, flatten_lines};
+use ldraw::{FileKey, LineId, Shape};
 use mesh::{Placement, Vector};
-use viewport::{Camera, Covering, HitKind, Layer, Look, Scene, Tag, View};
+use viewport::{Camera, Look, Scene};
 
-use crate::{Aim, Editor, FaceStyle, Needs, Painter, Part, Subject, Viewing};
+use crate::{Editor, FaceStyle, Needs, Painter, Part, Subject, Viewing};
 
 /// The pictures of a part, and what is where in them.
 #[derive(Default)]
@@ -26,27 +26,6 @@ pub struct Stage {
     /// From where conditional lines were seen.
     seen_from: Vec<Vector<f32>>,
 }
-
-/// What is under the pointer.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Target {
-    /// A point of the part or one of its files.
-    Point(Point),
-    /// A line of the part.
-    Line(LineId),
-    /// A shape that comes with a reference, see [`Placed::inside`](ldraw::Placed::inside).
-    Inside(LineId, u32),
-}
-
-impl Target {
-    /// The point, if it is one.
-    pub fn point(self) -> Option<Point> {
-        if let Self::Point(point) = self { Some(point) } else { None }
-    }
-}
-
-/// How near the pointer has to be to a point or an edge, in pixels.
-const REACH: f64 = 8.0;
 
 impl Stage {
     /// Brings the pictures of the part that is worked on up to date for everything that some view shows. Answers with
@@ -73,10 +52,11 @@ impl Stage {
             palette: editor.palette(),
             main: viewing.main,
             selection: part.selection(),
-            hidden: &part.hidden,
+            hidden: part.hidden(),
             preview: part.preview().unwrap_or(&nothing),
             bodies: &self.bodies,
             limit: viewing.data_limit,
+            dims: viewing.sees_through,
             needs: Needs {
                 borders: shows(&|display| display.borders || display.faces == FaceStyle::Wireframe),
                 logos: shows(&|display| display.logos),
@@ -143,38 +123,4 @@ impl Stage {
             ..camera
         }
     }
-
-    /// What is under a point of a view.
-    pub fn target(&self, editor: &Editor, view: &View, x: f64, y: f64, aim: Aim) -> Option<Target> {
-        let line = |tag: Tag| LineId::from_number(tag.0);
-        match aim {
-            Aim::Points => {
-                let hit = *self
-                    .scene
-                    .strokes_at(view, [x, y], REACH, &[HitKind::Stroke(Layer::Point)], Covering::Every)
-                    .first()?;
-                nearest_point(editor, line(hit.tag), hit.at).map(Target::Point)
-            }
-            Aim::Edges => {
-                let layers = [Layer::Edge, Layer::Conditional].map(HitKind::Stroke);
-                let hit = *self.scene.strokes_at(view, [x, y], REACH, &layers, Covering::Every).first()?;
-                Some(Target::Line(line(hit.tag)))
-            }
-            Aim::Faces | Aim::Subparts => {
-                let hit = self.scene.face_at(view, x, y, Covering::Every)?;
-                Some(Target::Line(line(hit.tag)))
-            }
-        }
-    }
-}
-
-/// The exact point of a line, or of the file it refers to, that is nearest to one on the screen.
-fn nearest_point(editor: &Editor, line: LineId, at: Vector) -> Option<Point> {
-    let part = editor.part()?;
-    let flattened = flatten_lines(part.document(), part.file(), editor.library(), &|id| id == line);
-    let points = flattened.shapes.iter().flat_map(|placed| placed.shape.points().iter().copied());
-    points.min_by(|a, b| {
-        let distance = |point: &Point| (point.real() - at).length();
-        distance(a).total_cmp(&distance(b))
-    })
 }

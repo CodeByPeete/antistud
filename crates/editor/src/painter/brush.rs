@@ -17,9 +17,50 @@ pub struct Manner {
     pub mark: Mark,
 }
 
+/// The colours in which something is drawn.
+#[derive(Clone, Copy)]
+pub struct Tones<'a> {
+    pub palette: &'a Palette,
+    /// Whether everything is dark and can be seen through.
+    pub is_dim: bool,
+}
+
+impl Tones<'_> {
+    fn dimmed(self, [red, green, blue, opacity]: [u8; 4]) -> [u8; 4] {
+        if self.is_dim { [red / 3, green / 3, blue / 3, (opacity / 3).max(64)] } else { [red, green, blue, opacity] }
+    }
+
+    fn surface(self, colour: Colour) -> [u8; 4] {
+        self.dimmed(self.palette.surface(colour).unwrap_or(UNKNOWN))
+    }
+
+    /// The surface and the edge colour of parts with this main colour.
+    pub fn of(self, main: Colour) -> [[u8; 4]; 2] {
+        let [red, green, blue] = self.palette.edge(main);
+        [self.surface(main), self.dimmed([red, green, blue, 255])]
+    }
+
+    /// What surfaces of this colour are made of.
+    pub fn finish(self, colour: Colour) -> viewport::Finish {
+        let Colour::Code(code) = colour else { return viewport::Finish::Plain };
+        let grain =
+            |ldraw::Grain { colour, fraction, smallest, largest }| Grain { colour, fraction, smallest, largest };
+        match self.palette.get(code).map(|paint| paint.finish).unwrap_or_default() {
+            Finish::Plastic => viewport::Finish::Plain,
+            Finish::Chrome => viewport::Finish::Chrome,
+            Finish::Pearlescent => viewport::Finish::Pearl,
+            Finish::Rubber => viewport::Finish::Rubber,
+            Finish::MatteMetallic => viewport::Finish::Matte,
+            Finish::Metal => viewport::Finish::Metal,
+            Finish::Glitter(with) => viewport::Finish::Glitter(grain(with)),
+            Finish::Speckle(with) => viewport::Finish::Speckle(grain(with)),
+        }
+    }
+}
+
 /// Adds shapes to a model.
 pub struct Brush<'a> {
-    palette: &'a Palette,
+    tones: Tones<'a>,
     folds: &'a Folds,
     /// The layer for the borders of surfaces, if they are needed.
     borders: Option<Layer>,
@@ -29,8 +70,8 @@ pub struct Brush<'a> {
 }
 
 impl<'a> Brush<'a> {
-    pub fn new(palette: &'a Palette, folds: &'a Folds, borders: Option<Layer>) -> Self {
-        Self { palette, folds, borders, points: HashSet::new(), controls: Vec::new(), model: Model::default() }
+    pub fn new(tones: Tones<'a>, folds: &'a Folds, borders: Option<Layer>) -> Self {
+        Self { tones, folds, borders, points: HashSet::new(), controls: Vec::new(), model: Model::default() }
     }
 
     /// What was drawn, and all points that belong to it.
@@ -55,11 +96,6 @@ impl<'a> Brush<'a> {
             ShapeKind::Conditional => {
                 let (ends, controls) = ([at(0), at(1)], [at(2), at(3)]);
                 self.edge(Layer::Conditional, manner.mark, Stroke { ends, controls: Some(controls), ink, tag });
-                if manner.mark == Mark::Held {
-                    for (layer, control) in [Layer::HeldControl, Layer::HeldSecondControl].into_iter().zip(controls) {
-                        self.model.draw(layer, line([ends[0], control], tag));
-                    }
-                }
                 self.controls.extend(controls.map(|control| (control, tag)));
                 2
             }
@@ -110,7 +146,7 @@ impl<'a> Brush<'a> {
         self.model.draw(layer, stroke);
         match mark {
             Mark::None => {}
-            Mark::Held => self.model.draw(Layer::Held, stroke),
+            Mark::Held => hold(&mut self.model, stroke),
             Mark::Preview => self.model.draw(Layer::Preview, stroke),
         }
     }
@@ -118,7 +154,7 @@ impl<'a> Brush<'a> {
     fn face(&mut self, corners: [Vector<f32>; 4], manner: Manner, colour: Colour, tag: Tag) {
         let side = manner.clockwise.map_or(Side::Unknown, |_| Side::Known { clipped: manner.clipped });
         let corners = if manner.clockwise == Some(true) { turned(corners) } else { corners };
-        let (ink, finish) = (self.ink(colour), finish(self.palette, colour));
+        let (ink, finish) = (self.ink(colour), self.tones.finish(colour));
         let face = Face { corners, normals: None, bulges: [0.0; 4], ink, finish, side, mark: manner.mark, tag };
         let count = if corners[2] == corners[3] { 3 } else { 4 };
         let normals = self.folds.normals(&corners[..count], face.normal());
@@ -131,8 +167,18 @@ impl<'a> Brush<'a> {
         match colour {
             Colour::MAIN => Ink::Main,
             Colour::EDGE => Ink::Edge,
-            _ => Ink::Fixed(self.palette.surface(colour).unwrap_or(UNKNOWN)),
+            _ => Ink::Fixed(self.tones.surface(colour)),
         }
+    }
+}
+
+/// Draws an edge as a selected one, with lines to its control points.
+pub fn hold(model: &mut Model, stroke: Stroke) {
+    model.draw(Layer::Held, stroke);
+    for (layer, control) in
+        [Layer::HeldControl, Layer::HeldSecondControl].into_iter().zip(stroke.controls.into_iter().flatten())
+    {
+        model.draw(layer, line([stroke.ends[0], control], stroke.tag));
     }
 }
 
@@ -157,20 +203,4 @@ pub const fn line(ends: [Vector<f32>; 2], tag: Tag) -> Stroke {
 
 pub const fn dot(point: Vector<f32>, tag: Tag) -> Stroke {
     line([point; 2], tag)
-}
-
-/// What surfaces of this colour are made of.
-pub fn finish(palette: &Palette, colour: Colour) -> viewport::Finish {
-    let Colour::Code(code) = colour else { return viewport::Finish::Plain };
-    let grain = |ldraw::Grain { colour, fraction, smallest, largest }| Grain { colour, fraction, smallest, largest };
-    match palette.get(code).map(|paint| paint.finish).unwrap_or_default() {
-        Finish::Plastic => viewport::Finish::Plain,
-        Finish::Chrome => viewport::Finish::Chrome,
-        Finish::Pearlescent => viewport::Finish::Pearl,
-        Finish::Rubber => viewport::Finish::Rubber,
-        Finish::MatteMetallic => viewport::Finish::Matte,
-        Finish::Metal => viewport::Finish::Metal,
-        Finish::Glitter(with) => viewport::Finish::Glitter(grain(with)),
-        Finish::Speckle(with) => viewport::Finish::Speckle(grain(with)),
-    }
 }

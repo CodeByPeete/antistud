@@ -21,7 +21,10 @@ pub fn Over() -> Element {
             let follows = viewing.adding.is_some() || viewing.eyes[eye].display.rulers;
             let pointer = follows.then(|| *canvas.pointer.read()).flatten().filter(|[x, y]| area.contains(*x, *y));
             let pointer = pointer.map(|[x, y]| [x - area.x, y - area.y]);
-            let mut sketches = viewing.letters(&editor, eye, frame, pointer);
+            let hint = canvas.hint.read();
+            let hint = hint.as_ref().filter(|(at, _)| *at == eye).map(|(_, hint)| hint.sketches(&frame));
+            let mut sketches = hint.unwrap_or_default();
+            sketches.extend(viewing.letters(&editor, eye, frame, pointer));
             sketches.extend(handles.into_iter().flat_map(|handles| handles.sketches(handling.touched, handling.axes)));
             (area, sketches)
         });
