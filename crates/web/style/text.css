@@ -171,16 +171,16 @@
     sans-serif;
 }
 
-.text .cm-tooltip-autocomplete > ul {
+.text .cm-tooltip.cm-tooltip-autocomplete > ul {
   font: inherit;
   max-width: 640px;
 }
 
-.text .cm-tooltip-autocomplete > ul > li {
+.text .cm-tooltip.cm-tooltip-autocomplete > ul > li {
   padding: 3px 10px;
 }
 
-.text .cm-tooltip-autocomplete > ul > li[aria-selected] {
+.text .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
   background: var(--fill2);
   color: var(--ink);
 }
@@ -250,6 +250,8 @@
 .text-panel {
   flex: 1;
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fill2) transparent;
   padding: 0 8px 8px;
 }
 
@@ -331,11 +333,11 @@
   color: var(--bad);
 }
 
-.problem.warning .icon {
+.problem.level-warning .icon {
   color: light-dark(#9a7400, #fac80a);
 }
 
-.problem.hint .icon {
+.problem.level-hint .icon {
   color: var(--soft);
 }
 

@@ -289,7 +289,7 @@ function extensions(label, listener, locked) {
     EditorView.domEventHandlers({
       keydown(event, view) {
         showLinks(event, view);
-        const closesList = event.key === "Escape" && completionStatus(view.state);
+        const closesList = event.key === "Escape" && completionStatus(view.state) === "active";
         return !event.isComposing && !closesList && listener.press(event);
       },
       keyup: showLinks,
@@ -303,6 +303,7 @@ function extensions(label, listener, locked) {
         if (view.state.readOnly) listener.refused();
         return view.state.readOnly;
       },
+      dragover: (event) => event.dataTransfer.types.includes("text/x-ldraw"),
       drop(event, view) {
         const text = event.dataTransfer.getData("text/x-ldraw");
         if (text) listener.dropped(lineUnder(event, view), text);

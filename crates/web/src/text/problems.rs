@@ -159,9 +159,9 @@ fn go_to(mut app: App, line: Option<usize>) {
 
 const fn level(kind: IssueKind) -> &'static str {
     match kind.severity() {
-        Severity::Error => "error",
-        Severity::Warning => "warning",
-        Severity::Hint => "hint",
+        Severity::Error => "level-error",
+        Severity::Warning => "level-warning",
+        Severity::Hint => "level-hint",
     }
 }
 
