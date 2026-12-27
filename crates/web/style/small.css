@@ -47,8 +47,14 @@
   .app.no-text .work {
     grid-template-rows: minmax(0, 1fr) 0 !important;
   }
+  .app .work {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
   .app.shows-text .work {
     grid-template-rows: 0 minmax(0, 1fr) !important;
+  }
+  .app .text {
+    order: 0 !important;
   }
   .modes {
     grid-template-columns: repeat(3, 1fr);

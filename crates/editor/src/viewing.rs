@@ -75,6 +75,10 @@ pub struct Eye {
     /// Whether the part should be fitted into it as soon as its size is known.
     #[serde(skip)]
     pub needs_fit: bool,
+    /// The camera and the size of the view when the part was fitted into it. As long as nobody moves the camera, the
+    /// part is fitted again when the size changes.
+    #[serde(skip)]
+    fitted: Option<(Camera, Area)>,
     /// How it showed the other open parts.
     #[serde(skip)]
     seen: BTreeMap<PartId, Seen>,
@@ -227,6 +231,20 @@ pub struct Places {
     pub text_share: f64,
     /// The same before one of both got nearly all of the room.
     pub text_share_before: f64,
+    /// Which place is open where there is only room for one, below the views.
+    pub narrow: NarrowPlace,
+}
+
+/// A place of the page beside the views.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NarrowPlace {
+    /// The left side.
+    Library,
+    /// The right side.
+    #[default]
+    Change,
+    /// The text, which takes the room of the views as well.
+    Text,
 }
 
 /// Where the text is, seen from the views.
@@ -280,6 +298,7 @@ impl From<Viewpoint> for Eye {
             part: None,
             stays: false,
             needs_fit: true,
+            fitted: None,
             seen: BTreeMap::new(),
         }
     }
@@ -298,6 +317,7 @@ impl Default for Places {
             text_side: TextSide::Below,
             text_share: TextSide::Below.usual_share(),
             text_share_before: TextSide::Below.usual_share(),
+            narrow: NarrowPlace::Change,
         }
     }
 }
@@ -336,6 +356,11 @@ impl Eye {
         if !self.is_locked {
             self.camera = viewpoint.camera(self.camera.scale);
         }
+    }
+
+    /// Whether the part has to be fitted into this area.
+    pub(crate) fn wants_fit(&self, area: Area) -> bool {
+        self.needs_fit || self.fitted.is_some_and(|(camera, before)| camera == self.camera && before != area)
     }
 
     /// Shows a part, as it did the last time.
@@ -421,6 +446,13 @@ impl Viewing {
                 other.camera.scale = camera.scale;
             }
         }
+    }
+
+    /// Lets a view show the whole part, with the camera that does so in this area.
+    pub fn fit(&mut self, eye: usize, camera: Camera, area: Area) {
+        self.look(eye, camera);
+        let eye = &mut self.eyes[eye];
+        (eye.needs_fit, eye.fitted) = (false, Some((camera, area)));
     }
 
     /// Makes a view larger by some steps, or smaller.

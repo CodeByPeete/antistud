@@ -102,6 +102,7 @@ pub fn commands() -> impl Iterator<Item = Command> {
         add::COMMANDS,
         handles::COMMANDS,
         view::COMMANDS,
+        view::SWITCHES,
     ];
     groups.into_iter().flatten().copied().chain(TOOLS.iter().map(tool))
 }
@@ -110,6 +111,11 @@ impl Command {
     /// Whether it would do something now.
     pub fn is_ready(&self, editor: &Editor) -> bool {
         (self.ready)(editor)
+    }
+
+    /// Whether what it switches is on, if it switches something.
+    pub fn is_on(&self, viewing: &Viewing) -> Option<bool> {
+        view::is_on(self.id, viewing)
     }
 }
 

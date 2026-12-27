@@ -6,7 +6,7 @@
   min-width: 0;
 }
 
-canvas {
+.scene {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -23,8 +23,12 @@ canvas {
   transition: 0.12s;
 }
 
+.view-name.on,
 .view-name:hover {
   color: var(--ink);
+}
+
+.view-name:hover {
   background: var(--fill);
 }
 

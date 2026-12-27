@@ -1,0 +1,153 @@
+//! Menus that open beside a button.
+
+use dioxus::prelude::*;
+use wasm_bindgen::JsCast;
+
+use crate::app::{Overlay, use_app};
+use crate::controls::Icon;
+use crate::views::{AddMenu, DisplayMenu, LayoutMenu, SnapMenu, ViewMenu};
+
+/// A menu beside the button that opened it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Popover {
+    /// What is in it.
+    pub menu: Menu,
+    anchor: Anchor,
+}
+
+/// What a [`Popover`] shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Menu {
+    /// How the views share the page.
+    Layout,
+    /// What the view that was used last shows.
+    Display,
+    /// What can be added.
+    Add,
+    /// How far the steps of a movement go.
+    Snap,
+    /// Everything about one view: where it looks from, and its place.
+    View(usize),
+}
+
+/// The sides of what a menu belongs to, in pixels of the page: left, top, right, bottom.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Anchor([f64; 4]);
+
+/// Below this width of the page a menu takes all of it.
+const NARROW: f64 = 400.0;
+
+impl Menu {
+    /// The class of its style.
+    const fn class(self) -> &'static str {
+        match self {
+            Self::Layout => "lay",
+            Self::Display => "show",
+            Self::Add => "add",
+            Self::Snap => "snap",
+            Self::View(_) => "view",
+        }
+    }
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Layout => "Layout",
+            Self::Display => "Display",
+            Self::Add => "Add",
+            Self::Snap => "Snap",
+            Self::View(_) => "View",
+        }
+    }
+}
+
+impl Popover {
+    /// Beside the button that was pressed.
+    pub fn beside(menu: Menu, event: &MouseEvent) -> Option<Self> {
+        let target = event.data().downcast::<web_sys::MouseEvent>()?.target()?;
+        let sides = target.dyn_into::<web_sys::Element>().ok()?.closest("button").ok()??.get_bounding_client_rect();
+        Some(Self { menu, anchor: Anchor([sides.left(), sides.top(), sides.right(), sides.bottom()]) })
+    }
+
+    /// At a point of the views.
+    pub fn over_views(menu: Menu, x: f64, y: f64) -> Option<Self> {
+        let views = web_sys::window()?.document()?.query_selector(".views").ok()??.get_bounding_client_rect();
+        let (x, y) = (views.left() + x, views.top() + y);
+        Some(Self { menu, anchor: Anchor([x, y, x, y]) })
+    }
+
+    /// On the side of the anchor where there is more room.
+    fn style(&self) -> Option<String> {
+        let window = web_sys::window()?;
+        let (width, height) = (window.inner_width().ok()?.as_f64()?, window.inner_height().ok()?.as_f64()?);
+        let Anchor([left, top, right, bottom]) = self.anchor;
+        let across = if width < NARROW {
+            String::from("left: 4px; right: 4px; width: auto")
+        } else if right > width * 0.6 && left > width * 0.4 {
+            format!("right: {}px; left: auto", (width - right).max(4.0))
+        } else {
+            format!("left: {}px; right: auto", left.max(4.0))
+        };
+        let along = if top > height * 0.6 {
+            format!("bottom: {}px; top: auto; max-height: {}px", height - top + 10.0, top - 20.0)
+        } else {
+            format!("top: {}px; bottom: auto; max-height: {}px", bottom + 6.0, height - bottom - 16.0)
+        };
+        Some(format!("{across}; {along}"))
+    }
+}
+
+/// A button that opens a menu, or closes it again.
+#[component]
+pub fn MenuButton(
+    menu: Menu,
+    icon: String,
+    #[props(default)] text: String,
+    /// Whether the text goes away when there is little room.
+    #[props(default)]
+    optional: bool,
+    #[props(default)] on: bool,
+) -> Element {
+    let mut app = use_app();
+    let is_open = app.overlay.read().is_some_and(|overlay| overlay.menu() == Some(menu));
+    rsx! {
+        button {
+            class: if on || is_open { "on" },
+            title: menu.name(),
+            aria_label: menu.name(),
+            aria_haspopup: "dialog",
+            aria_expanded: is_open,
+            onclick: move |event| {
+                let popover = Popover::beside(menu, &event).filter(|_| !is_open);
+                app.overlay.set(popover.map(Overlay::Popover));
+            },
+            Icon { name: icon }
+            if !text.is_empty() {
+                span { class: if optional { "optional" }, "{text}" }
+            }
+        }
+    }
+}
+
+/// The menu that is open.
+#[component]
+pub fn OpenPopover(popover: Popover) -> Element {
+    rsx! {
+        div {
+            // A new element, so that it is placed and focused again.
+            key: "{popover:?}",
+            class: "popover {popover.menu.class()}",
+            style: popover.style().unwrap_or_default(),
+            role: "dialog",
+            aria_label: popover.menu.name(),
+            tabindex: -1,
+            onmounted: move |event| async move { drop(event.set_focus(true).await) },
+            match popover.menu {
+                Menu::Layout => rsx! { LayoutMenu {} },
+                Menu::Display => rsx! { DisplayMenu {} },
+                Menu::Add => rsx! { AddMenu {} },
+                Menu::Snap => rsx! { SnapMenu {} },
+                Menu::View(eye) => rsx! { ViewMenu { eye } },
+            }
+        }
+    }
+}

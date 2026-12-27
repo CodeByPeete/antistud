@@ -24,23 +24,26 @@ macro_rules! view {
     };
 }
 
-/// A command that changes whether something is so.
-macro_rules! switch {
-    ($id:literal, $title:literal, [$($formerly:literal),*], [$($key:literal),*], $($place:ident).+) => {
-        view!($id, $title, [$($formerly),*], [$($key),*], |viewing| {
-            let on = &mut viewing.$($place).+;
-            *on = !*on;
-        })
-    };
-}
+/// Commands that change whether something is so, and whether it is.
+macro_rules! switches {
+    ($(($id:literal, $title:literal, [$($formerly:literal),*], [$($key:literal),*], |$viewing:ident| $place:expr),)*) => {
+        pub(super) const SWITCHES: &[Command] = &[$(
+            view!($id, $title, [$($formerly),*], [$($key),*], |$viewing| {
+                let on = &mut $place;
+                *on = !*on;
+            }),
+        )*];
 
-/// A command that changes whether the view that was used last shows something.
-macro_rules! show {
-    ($id:literal, $title:literal, [$($formerly:literal),*], [$($key:literal),*], $field:ident) => {
-        view!($id, $title, [$($formerly),*], [$($key),*], |viewing| {
-            let on = &mut viewing.eye_mut().display.$field;
-            *on = !*on;
-        })
+        /// Whether what a command switches is so, or nothing for other commands.
+        pub(super) fn is_on(id: &str, viewing: &Viewing) -> Option<bool> {
+            match id {
+                $($id => {
+                    let $viewing = viewing;
+                    Some($place)
+                })*
+                _ => None,
+            }
+        }
     };
 }
 
@@ -50,9 +53,6 @@ fn pan(viewing: &mut Viewing, right: f64, down: f64) {
 }
 
 pub(super) const COMMANDS: &[Command] = &[
-    switch!("left-side", "Left side", [], [], places.left),
-    switch!("right-side", "Right side", [], [], places.right),
-    switch!("text", "Text", [], [], places.text),
     view!("view-front", "Look from the front", ["Front", "Viewing Angles"], ["Ctrl+Numpad2"], |viewing| viewing
         .eye_mut()
         .look_from(Viewpoint::Front)),
@@ -81,10 +81,6 @@ pub(super) const COMMANDS: &[Command] = &[
             eye.look_from(Viewpoint::next_corner(Viewpoint::of(&eye.camera)));
         }
     ),
-    view!("lock-direction", "Lock the direction of the view", ["Lock Rotation"], [], |viewing| {
-        let eye = viewing.eye_mut();
-        eye.is_locked = !eye.is_locked;
-    }),
     view!("zoom-in", "Larger", ["Zoom-In"], ["+", "="], |viewing| viewing.zoom(viewing.active, 1.0)),
     view!("zoom-out", "Smaller", ["Zoom-Out"], ["-"], |viewing| viewing.zoom(viewing.active, -1.0)),
     view!("fit-view", "Show the whole part", ["Zoom to Fit"], ["Home"], |viewing| viewing.eye_mut().needs_fit = true),
@@ -113,33 +109,6 @@ pub(super) const COMMANDS: &[Command] = &[
     }),
     view!("close-view", "Close the view", ["Close View"], ["Q"], |viewing| viewing.close()),
     view!("open-views", "Show the part", ["Open a new 3D view"], [], |viewing| viewing.places.views = true),
-    view!("keep-part", "Keep this part in the view", ["Lock File on View"], [], |viewing| {
-        let eye = viewing.eye_mut();
-        eye.stays = !eye.stays && eye.part.is_some();
-    }),
-    switch!(
-        "share-position",
-        "Move all views together",
-        ["Synchronise...", "Viewport Translation"],
-        [],
-        shared.position
-    ),
-    switch!("share-zoom", "Zoom all views together", ["Synchronise...", "Zoom"], [], shared.zoom),
-    switch!("swap-mouse-buttons", "Turn with the right mouse button", ["Mouse button layout"], [], mouse.swaps_buttons),
-    switch!(
-        "invert-wheel",
-        "Zoom in by turning the wheel away",
-        ["Invert Wheel Zoom Direction"],
-        [],
-        mouse.inverts_wheel
-    ),
-    switch!(
-        "scroll-at-borders",
-        "Move the picture at the borders",
-        ["Translate the 3D view by moving the cursor to the view border"],
-        [],
-        mouse.scrolls_at_borders
-    ),
     view!("next-unit", "Change the unit", [], [], |viewing| viewing.unit = viewing.unit.next()),
     view!("text-below", "Text below", [], [], |viewing| viewing.places.put_text(TextSide::Below)),
     view!("text-left", "Text on the left", ["Text and 3D editor arrangement"], [], |viewing| viewing
@@ -213,22 +182,35 @@ pub(super) const COMMANDS: &[Command] = &[
     view!("lines-black", "Lines: black", ["Use Always Black Lines"], [], |viewing| viewing.eye_mut().display.lines =
         LineStyle::Black),
     view!("lines-none", "Lines: none", ["Hide All"], [], |viewing| viewing.eye_mut().display.lines = LineStyle::Hidden),
-    show!("show-points", "Points", ["Vertices"], [], points),
-    show!("show-covered-points", "Hidden points", ["Hidden Vertices"], [], covered_points),
-    show!("show-control-points", "Control points", ["Conditional Control Point Vertices"], [], control_points),
-    show!("show-light", "Light", ["Lights"], [], lit),
-    show!("show-smooth", "Smooth shading", ["Smooth Shading"], [], smooth),
-    show!("show-borders", "Mesh lines", ["Mesh Lines"], [], borders),
-    show!("show-inner-borders", "Mesh lines of subparts", ["Subfile Mesh Lines"], [], inner_borders),
-    show!("show-logos", "Stud logo", ["Stud Logo"], [], logos),
-    show!("show-empty-subparts", "Subparts that can't be found", ["Empty Subfiles"], [], empty_subparts),
-    show!("show-pictures", "Pictures", ["Background Image"], [], pictures),
-    show!("show-floor", "Baseplate", [], [], floor),
-    show!("show-grid", "Grid", ["Toggle Grid"], ["Ctrl+G"], grid),
-    show!("show-space-grid", "Grid in space", ["Toggle Grid (3D)"], ["Ctrl+Shift+G"], space_grid),
-    show!("show-origin", "Origin", ["Origin"], [], origin),
-    show!("show-axes", "Axes", ["XYZ-Axis"], [], axes),
-    show!("show-axes-in-middle", "Axes in the middle", ["Center Axis"], [], axes_in_middle),
-    show!("show-rulers", "Rulers", ["Toggle Ruler"], ["Ctrl+L"], rulers),
-    show!("show-stereo", "For glasses in red and cyan", ["Anaglyph 3D"], [], stereo),
 ];
+
+switches! {
+    ("left-side", "Left side", [], [], |viewing| viewing.places.left),
+    ("right-side", "Right side", [], [], |viewing| viewing.places.right),
+    ("text", "Text", [], [], |viewing| viewing.places.text),
+    ("lock-direction", "Lock the direction", ["Lock Rotation"], [], |viewing| viewing.eyes[viewing.active].is_locked),
+    ("keep-part", "Keep this part in the view", ["Lock File on View"], [], |viewing| viewing.eyes[viewing.active].stays),
+    ("share-position", "Move all views together", ["Synchronise...", "Viewport Translation"], [], |viewing| viewing.shared.position),
+    ("share-zoom", "Zoom all views together", ["Synchronise...", "Zoom"], [], |viewing| viewing.shared.zoom),
+    ("swap-mouse-buttons", "Turn with the right mouse button", ["Mouse button layout"], [], |viewing| viewing.mouse.swaps_buttons),
+    ("invert-wheel", "Zoom in by turning the wheel away", ["Invert Wheel Zoom Direction"], [], |viewing| viewing.mouse.inverts_wheel),
+    ("scroll-at-borders", "Move the picture at the borders", ["Translate the 3D view by moving the cursor to the view border"], [], |viewing| viewing.mouse.scrolls_at_borders),
+    ("show-points", "Points", ["Vertices"], [], |viewing| viewing.eyes[viewing.active].display.points),
+    ("show-covered-points", "Hidden points", ["Hidden Vertices"], [], |viewing| viewing.eyes[viewing.active].display.covered_points),
+    ("show-control-points", "Control points", ["Conditional Control Point Vertices"], [], |viewing| viewing.eyes[viewing.active].display.control_points),
+    ("show-light", "Light", ["Lights"], [], |viewing| viewing.eyes[viewing.active].display.lit),
+    ("show-smooth", "Smooth shading", ["Smooth Shading"], [], |viewing| viewing.eyes[viewing.active].display.smooth),
+    ("show-borders", "Mesh lines", ["Mesh Lines"], [], |viewing| viewing.eyes[viewing.active].display.borders),
+    ("show-inner-borders", "Mesh lines of subparts", ["Subfile Mesh Lines"], [], |viewing| viewing.eyes[viewing.active].display.inner_borders),
+    ("show-logos", "Stud logo", ["Stud Logo"], [], |viewing| viewing.eyes[viewing.active].display.logos),
+    ("show-empty-subparts", "Subparts that can't be found", ["Empty Subfiles"], [], |viewing| viewing.eyes[viewing.active].display.empty_subparts),
+    ("show-pictures", "Pictures", ["Background Image"], [], |viewing| viewing.eyes[viewing.active].display.pictures),
+    ("show-floor", "Baseplate", [], [], |viewing| viewing.eyes[viewing.active].display.floor),
+    ("show-grid", "Grid", ["Toggle Grid"], ["Ctrl+G"], |viewing| viewing.eyes[viewing.active].display.grid),
+    ("show-space-grid", "Grid in space", ["Toggle Grid (3D)"], ["Ctrl+Shift+G"], |viewing| viewing.eyes[viewing.active].display.space_grid),
+    ("show-origin", "Origin", ["Origin"], [], |viewing| viewing.eyes[viewing.active].display.origin),
+    ("show-axes", "Axes", ["XYZ-Axis"], [], |viewing| viewing.eyes[viewing.active].display.axes),
+    ("show-axes-in-middle", "Axes in the middle", ["Center Axis"], [], |viewing| viewing.eyes[viewing.active].display.axes_in_middle),
+    ("show-rulers", "Rulers", ["Toggle Ruler"], ["Ctrl+L"], |viewing| viewing.eyes[viewing.active].display.rulers),
+    ("show-stereo", "For glasses in red and cyan", ["Anaglyph 3D"], [], |viewing| viewing.eyes[viewing.active].display.stereo),
+}
