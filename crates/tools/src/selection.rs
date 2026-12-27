@@ -1,10 +1,15 @@
+mod selecting;
+
 use std::collections::{BTreeMap, BTreeSet};
 
-use ldraw::{LineId, Placed, Point};
+use decimal::Decimal;
+use ldraw::{Document, LineId, Placed, Point, ShapeKind};
 use mesh::VertexKey;
 use serde::{Deserialize, Serialize};
 
-use crate::settings::choice;
+pub use selecting::{Reach, Selecting};
+
+use crate::settings::{Kind, Unit, choice, settings};
 
 /// What is selected in a part.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -55,10 +60,50 @@ impl Selection {
         self.points.len() == 1 && self.lines.is_empty() && self.inside.is_empty()
     }
 
-    /// Whether a shape is selected, by itself or with the file it comes with.
+    /// Whether a shape is selected, by itself or with all of its file.
     pub fn holds(&self, placed: &Placed) -> bool {
-        self.lines.contains(&placed.line)
-            || placed.inside.is_some_and(|inside| self.inside.contains(&(placed.line, inside)))
+        self.lines.contains(&placed.line) || placed.inside.is_some_and(|at| self.inside.contains(&(placed.line, at)))
+    }
+
+    /// How much is selected.
+    pub fn len(&self) -> usize {
+        self.lines.len() + self.inside.len() + self.points.len()
+    }
+
+    /// Adds all of another selection.
+    pub fn add(&mut self, other: Self) {
+        self.lines.extend(other.lines);
+        self.inside.extend(other.inside);
+        self.points.extend(other.points);
+        self.tidy();
+    }
+
+    /// Takes away all of another selection.
+    pub fn remove(&mut self, other: &Self) {
+        self.lines.retain(|line| !other.lines.contains(line));
+        self.inside.retain(|shape| !other.inside.contains(shape) && !other.lines.contains(&shape.0));
+        self.points.retain(|key, _| !other.points.contains_key(key));
+    }
+
+    /// What is in both.
+    pub fn common(&self, other: &Self) -> Self {
+        let points = self.points.iter().filter(|(key, _)| other.points.contains_key(key));
+        Self {
+            lines: self.lines.intersection(&other.lines).copied().collect(),
+            inside: self.inside.intersection(&other.inside).copied().collect(),
+            points: points.map(|(key, point)| (*key, *point)).collect(),
+        }
+    }
+
+    /// Leaves out lines that a part doesn't have.
+    pub fn keep_to(&mut self, document: &Document) {
+        self.lines.retain(|line| document.position(*line).is_some());
+        self.inside.retain(|(line, _)| document.position(*line).is_some());
+    }
+
+    /// Leaves out single shapes of files that are selected as a whole.
+    fn tidy(&mut self) {
+        self.inside.retain(|(line, _)| !self.lines.contains(line));
     }
 }
 
@@ -80,6 +125,19 @@ pub struct Kinds {
 impl Kinds {
     /// Everything.
     pub const ALL: Self = Self { points: true, lines: true, triangles: true, quads: true, conditionals: true };
+    /// Nothing.
+    pub const NONE: Self = Self { points: false, lines: false, triangles: false, quads: false, conditionals: false };
+
+    /// Whether shapes like this can be selected.
+    pub const fn has(self, kind: ShapeKind) -> bool {
+        match kind {
+            ShapeKind::Vertex => self.points,
+            ShapeKind::Line | ShapeKind::Distance => self.lines,
+            ShapeKind::Triangle | ShapeKind::Protractor => self.triangles,
+            ShapeKind::Quad => self.quads,
+            ShapeKind::Conditional => self.conditionals,
+        }
+    }
 }
 
 impl Default for Kinds {
@@ -88,29 +146,37 @@ impl Default for Kinds {
     }
 }
 
-/// How a selection grows to what is around it or like it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Growth {
-    /// Only what has a colour that occurs in the selection.
-    pub same_colour: bool,
-    /// Only the kinds that occur in the selection.
-    pub same_kind: bool,
-    /// Only surfaces whose direction differs at most by this many degrees. Below zero, it makes no difference which
-    /// side is the front.
-    pub angle: Option<f64>,
-    /// Points nearer than this count as one.
-    pub distance: Option<f64>,
-    /// Neighbours have to share a whole edge and not only a point.
-    pub by_edges: bool,
-    /// Only what is hidden, instead of only what is shown.
-    pub hidden: bool,
-    /// Nothing that belongs to a subpart.
-    pub without_subparts: bool,
-    /// A subpart is taken as a whole as soon as something of it is taken.
-    pub whole_subparts: bool,
-    /// Lines (type 2) are a border.
-    pub stops_at_edges: bool,
+settings! {
+    /// How a selection grows to what is around it or like it.
+    #[derive(Copy, Serialize, Deserialize)]
+    #[serde(default)]
+    pub struct Growth {
+        /// Only what has a colour that occurs in the selection.
+        same_colour: bool = false, "Same colour", Kind::Switch, "Only colours that are selected already.";
+        /// Only the kinds that occur in the selection.
+        same_kind: bool = false, "Same kind", Kind::Switch, "Only kinds of shapes that are selected already.";
+        /// Only surfaces whose direction differs little.
+        same_direction: bool = false, "Same direction", Kind::Switch, "Only surfaces that face the same way.";
+        /// How many degrees that is at most. Below zero, it makes no difference which side is the front.
+        angle: Decimal = Decimal::ZERO, "Up to",
+            Kind::Number { least: Decimal::new(-90, 0), most: Decimal::new(180, 0), unit: Unit::Angle },
+            "Below zero, it makes no difference which side is the front.";
+        /// Points close to each other count as one.
+        joins: bool = false, "Join close points", Kind::Switch, "Shapes also touch where their points are only close.";
+        /// How close that is.
+        distance: Decimal = Decimal::new(1, 4), "Closer than",
+            Kind::Number { least: Decimal::ZERO, most: Decimal::new(1000, 0), unit: Unit::Length }, "";
+        /// Neighbours have to share a whole edge and not only a point.
+        by_edges: bool = false, "Share an edge", Kind::Switch, "One shared point is not enough.";
+        /// Only what is hidden, instead of only what is shown.
+        hidden: bool = false, "What is hidden", Kind::Switch, "Only hidden things, instead of only shown ones.";
+        /// Nothing that belongs to a subpart.
+        without_subparts: bool = false, "Without subparts", Kind::Switch, "";
+        /// A subpart is taken as a whole as soon as something of it is taken.
+        whole_subparts: bool = false, "Whole subparts", Kind::Switch, "All of a subpart as soon as one shape of it fits.";
+        /// Edges (type 2) are a border.
+        stops_at_edges: bool = false, "Stop at edges", Kind::Switch, "Spreads over surfaces, but not across a line.";
+    }
 }
 
 choice! {
