@@ -1,5 +1,5 @@
 // The left side: the tree and its search, the pictures of the basic forms, and colours.
-// proves: RND-111 RND-113 RND-114 FMT-099 ADD-001 GEB-045C
+// proves: INT-332 INT-345 INT-361 FMT-097 ADD-004a WRK-045 RND-115 RND-111 RND-113 RND-114 FMT-099 ADD-001 GEB-045C
 async (page, url, pictures, start) => {
   const { check, same, until, shot, find, text, done } = await start();
   const tab = (name) => page.getByRole('tab', { name, exact: true }).click();
@@ -17,7 +17,8 @@ async (page, url, pictures, start) => {
   check('lines far below', /\d.*\.dat/.test(await tree.getByRole('button').nth(20).innerText()));
   await tree.evaluate((tree) => (tree.scrollTop = 0));
   const search = page.getByLabel('Search the parts');
-  await search.fill('brick 2 x 4'); await tree.getByRole('button', { name: /^3001.dat/ }).waitFor();
+  await tree.getByRole('button', { name: /^Parts \d/ }).click(); await until('folded again', () => tree.evaluate((tree) => tree.scrollHeight < 2000), true);
+  await search.fill('brick 2 x 4'); await tree.getByRole('button', { name: '3001.dat Brick 2 x 4', exact: true }).waitFor();
   await search.fill('\\d+p0\\d\\.dat'); await until('as an expression', async () => /^\d+p0\d\.dat/.test(await tree.getByRole('button').first().innerText()), true);
   await search.fill('no such thing'); await page.getByText('Nothing has this number or name.').waitFor();
   await search.fill('');
@@ -81,7 +82,8 @@ async (page, url, pictures, start) => {
   const tile = await forms.first().boundingBox(), seen = await picture(tile);
   await page.mouse.move(panel.x + 60, panel.y + 200); await page.mouse.down({ button: 'middle' }); await page.mouse.move(panel.x + 100, panel.y + 220, { steps: 4 }); await page.mouse.up({ button: 'middle' });
   await page.waitForTimeout(200); await shot('library-turned');
-  check('the pictures are turned', await picture(tile) !== seen);
+  const turned = await picture(tile); check('the pictures are turned', turned !== seen);
+  await forms.first().focus(); await page.keyboard.press('Shift+ArrowLeft'); await page.waitForTimeout(200); check('also by keys', await picture(tile) !== turned);
 
   // Colours: what is selected, or how the part is shown.
   await tab('Colours');
@@ -96,6 +98,8 @@ async (page, url, pictures, start) => {
   await until('blue', last, '4 1 0 0 0 20 0 0 20 20 0 0 20 0');
   await page.getByLabel('Mix your own').fill('#12ab34'); await until('a mixture', last, '4 0x212AB34 0 0 0 20 0 0 20 20 0 0 20 0');
   await page.getByRole('button', { name: 'Main colour 16' }).click(); await until('the main colour', last, '4 16 0 0 0 20 0 0 20 20 0 0 20 0');
+  await page.getByRole('button', { name: 'All colours by name' }).click(); await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'detached' }); same('closed without a choice', await last(), '4 16 0 0 0 20 0 0 20 20 0 0 20 0');
   await page.getByRole('button', { name: 'All colours by name' }).click();
   await page.getByRole('dialog').getByLabel('Search').fill('bright green'); await page.getByRole('dialog').getByRole('button', { name: /^Bright Green \d/ }).click();
   await until('by its name', last, '4 10 0 0 0 20 0 0 20 20 0 0 20 0');

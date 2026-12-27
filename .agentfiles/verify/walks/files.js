@@ -1,5 +1,5 @@
 // What a part author does with files: new, save, open, subfile, rename, close with questions, copies, projects, STL.
-// proves: INT-317 INT-318 INT-319 INT-320 INT-323 INT-333 INT-334 INT-335 FMT-092a INT-331
+// proves: INT-286 INT-324 INT-325 INT-317 INT-318 INT-319 INT-320 INT-323 INT-333 INT-334 INT-335 FMT-092a INT-331
 async (page, url, pictures, start) => {
   const { check, same, until, shot, find, text, stored, ready, done } = await start();
   const tab = (name) => page.getByRole('tab', { name, exact: true });

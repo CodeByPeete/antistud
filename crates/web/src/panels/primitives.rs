@@ -331,6 +331,21 @@ fn Pictures(
             onpointermove: turn,
             onpointerup: move |_| turned_from.set(None),
             onpointerleave: move |_| turned_from.set(None),
+            // The arrows with Shift turn the pictures, 15 degrees at a time.
+            onkeydown: move |event| {
+                let step = distance() / 12.0;
+                let (right, down) = match event.key() {
+                    Key::ArrowLeft => (-step, 0.0),
+                    Key::ArrowRight => (step, 0.0),
+                    Key::ArrowUp => (0.0, -step),
+                    Key::ArrowDown => (0.0, step),
+                    _ => return,
+                };
+                if event.modifiers().shift() {
+                    event.prevent_default();
+                    app.settings.write().turn_thumbnails(right, down);
+                }
+            },
             onwheel: move |event| {
                 let held = event.modifiers();
                 if is_zoomed && (held.ctrl() || held.meta()) {

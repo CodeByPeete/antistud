@@ -1,5 +1,5 @@
 // First start, settings, keys, look, settings of the original as a file, help, errors.
-// proves: RND-062 RND-102 INT-236 INT-238 INT-243 INT-244 INT-248 INT-249 TXT-032 INT-232 INT-233 INT-234 RND-103
+// proves: INT-235 WRK-004 WRK-010 WRK-042 WRK-076 RND-062 RND-102 INT-236 INT-238 INT-243 INT-244 INT-248 INT-249 TXT-032 INT-232 INT-233 INT-234 RND-103
 async (page, url, pictures, start) => {
   const { check, same, until, shot, find, text, stored, ready, done } = await start({ name: '' });
   const dialog = page.getByRole('dialog');
@@ -13,6 +13,10 @@ async (page, url, pictures, start) => {
   }, [name, [...content]]);
 
   // The first start says what is missing, and can be left for later.
+  // "Later" leaves the questions, and the settings have them whenever they are wanted.
+  await page.getByRole('button', { name: 'Later' }).click(); await page.getByText('Begin with a part').waitFor();
+  await page.keyboard.press('Control+,'); same('no name yet', await dialog.getByLabel('Your name', { exact: true }).inputValue(), ''); await page.keyboard.press('Escape');
+  await page.evaluate(() => localStorage.clear()); await page.goto('about:blank'); await page.goto(url); await ready();
   const begin = page.getByRole('button', { name: 'Start', exact: true });
   check('a name is needed', await begin.isDisabled());
   await page.getByText('Your real name is missing.').waitFor(); await shot('settings-first');
