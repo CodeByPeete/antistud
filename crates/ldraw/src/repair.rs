@@ -1,19 +1,24 @@
 use std::collections::BTreeSet;
+use std::ops::RangeInclusive;
 
 use decimal::Decimal;
 use mesh::{Matrix, Vector, VertexKey};
 
-use crate::check::{Checks, Quad, Subject, corners, is_never_seen};
+use crate::check::{Checks, Quad, Subject, is_never_seen, is_same_point};
 use crate::facts::is_moved;
 use crate::flatten::DEEPEST;
 use crate::header;
 use crate::issue::{Detail, Issue, IssueKind};
 use crate::library::Found;
-use crate::meaning::{Fault, Meaning, Reference, Shape, ShapeKind, lost_axes};
+use crate::meaning::{Facing, Fault, Meaning, Reference, Shape, ShapeKind, lost_axes};
 use crate::outline::Drawn;
 use crate::parse::{FLATTENED, placement};
-use crate::words::with_words;
-use crate::{Change, Colour, Document, Edit, Line, LineId};
+use crate::words::{numbers, with_words, without_exponents};
+use crate::{Change, Colour, Document, Edit, HeaderField, Line, LineId, Place, Point};
+
+/// The words of a line with the colour and with the name of a file.
+const COLOUR: RangeInclusive<usize> = 1..=1;
+const NAME: RangeInclusive<usize> = 14..=usize::MAX;
 
 /// The Edit that repairs some of the issues of a part.
 ///
@@ -22,15 +27,17 @@ use crate::{Change, Colour, Document, Edit, Line, LineId};
 pub fn fix(subject: &Subject<'_>, issues: &[Issue]) -> Edit {
     let mut checks = Checks::default();
     let mut document = subject.document.clone();
-    let mut wanted: BTreeSet<(IssueKind, Option<LineId>, String)> = issues.iter().map(name).collect();
+    let mut wanted: BTreeSet<(IssueKind, Option<LineId>, usize)> = issues.iter().map(name).collect();
     for kind in IssueKind::ALL.iter().filter(|kind| kind.repair().words().is_some()) {
         while wanted.iter().any(|(wanted, ..)| wanted == kind) {
             let subject = Subject { document: &document, ..*subject };
             let mut found = checks.follow(&subject).to_vec();
             found.retain(|issue| issue.kind == *kind && wanted.contains(&name(issue)));
+            // Repairs that go together may not change the same line.
             if reaches_further(*kind) {
                 found.truncate(1);
             }
+            found.dedup_by_key(|issue| issue.line);
             for issue in &found {
                 wanted.remove(&name(issue));
             }
@@ -46,9 +53,13 @@ pub fn fix(subject: &Subject<'_>, issues: &[Issue]) -> Edit {
 }
 
 /// Tells issues apart, also when the part has changed.
-fn name(issue: &Issue) -> (IssueKind, Option<LineId>, String) {
-    let field = if let Detail::Field(field) = issue.detail { field.words() } else { "" };
-    (issue.kind, issue.line, field.to_owned())
+fn name(issue: &Issue) -> (IssueKind, Option<LineId>, usize) {
+    let detail = match issue.detail {
+        Detail::Field(field) => field as usize,
+        Detail::Axis(axis) => axis,
+        _ => 0,
+    };
+    (issue.kind, issue.line, detail)
 }
 
 /// Whether a repair changes more than the line itself, so that it can't be made together with others of its kind.
@@ -66,14 +77,13 @@ const fn reaches_further(kind: IssueKind) -> bool {
 }
 
 fn repair(issue: &Issue, subject: &Subject<'_>) -> Edit {
-    let Some(line) = issue.line.and_then(|line| subject.document.line(line)) else {
-        return header::repair(issue, subject);
-    };
+    let document = subject.document;
+    let Some(line) = issue.line.and_then(|line| document.line(line)) else { return header::repair(issue, subject) };
     let id = line.id();
-    let words = |change: &dyn Fn(usize, &str) -> Option<String>| Change::Replace(id, with_words(line.text(), change));
-    let shape = if let Meaning::Shape(shape) = line.meaning() { Some(&**shape) } else { None };
-    let is_number = |at: usize| at > 1 && (at < 14 || shape.is_some());
-    let single = match issue.kind {
+    let with = |place: RangeInclusive<usize>, new: &dyn Fn(&str) -> String| {
+        Some(with_words(line.text(), |at, word| place.contains(&at).then(|| new(word))))
+    };
+    let text = match issue.kind {
         IssueKind::NoLineType
         | IssueKind::Circular
         | IssueKind::MissingFile
@@ -85,54 +95,59 @@ fn repair(issue: &Issue, subject: &Subject<'_>) -> Edit {
         | IssueKind::InliningTrace
         | IssueKind::OwnCommand
         | IssueKind::ToDo
-        | IssueKind::OwnPoint => Change::Remove(id),
-        IssueKind::WordCount => Change::Replace(id, fitted(line.text())),
-        IssueKind::Slash => words(&|at, word| (at > 13).then(|| word.replace('/', "\\"))),
-        IssueKind::UpperCase => words(&|at, word| (at > 13).then(|| word.to_lowercase())),
-        IssueKind::CertifiesClipping => {
-            let rest = line.text().split_ascii_whitespace().filter(|word| *word != "CERTIFY");
-            Change::Replace(id, rest.collect::<Vec<_>>().join(" "))
+        | IssueKind::OwnPoint
+        | IssueKind::Double => {
+            // What was only for it would change the next line.
+            let position = document.position(id).unwrap_or_default();
+            let first = if line.is_for_next() { position } else { document.start_of(position) };
+            return document.splice(first..position + 1, &[]);
         }
-        IssueKind::MixedColour => words(&|at, word| {
-            let [red, green, blue, _] = subject.palette.surface(Colour::parse(word)?)?;
-            (at == 1).then(|| Colour::Direct([red, green, blue]).to_string())
-        }),
-        IssueKind::EdgeColour => words(&|at, _| (at == 1).then(|| Colour::EDGE.to_string())),
-        IssueKind::FaceColour => words(&|at, _| (at == 1).then(|| Colour::MAIN.to_string())),
-        IssueKind::Exponent => words(&|at, word| {
-            let number = word.parse::<Decimal>().ok().filter(|_| is_number(at) && word.contains(['e', 'E']))?;
-            Some(number.to_string())
-        }),
-        IssueKind::CommentStroke => words(&|at, _| (at == 1).then(|| "//".to_owned())),
-        IssueKind::Flattened => return restored(line).map(|text| Change::Replace(id, text)).into_iter().collect(),
-        IssueKind::StretchedFlat => return unstretched(line, &issue.detail).into_iter().collect(),
-        IssueKind::Moved => return followed(line, subject).into_iter().collect(),
-        IssueKind::InvertsFlat => return mirrored(line, subject.document, &issue.detail),
-        IssueKind::Constant => return written_out(line, subject.document),
+        IssueKind::InvertsFlat => return mirrored(line, document, &issue.detail),
+        IssueKind::Constant => return written_out(line, document),
         IssueKind::SameControls
         | IssueKind::SameCorners
         | IssueKind::Crossed
         | IssueKind::Concave
         | IssueKind::Bent
         | IssueKind::SlightlyBent
-        | IssueKind::FlatCorner => {
-            let Some(shape) = shape else { return Edit::default() };
-            let shapes = reshaped(shape, issue, subject);
-            return in_place_of(id, shapes.iter().map(ToString::to_string).collect());
+        | IssueKind::FlatCorner => return in_place_of(id, reshaped(line, issue, subject)),
+        IssueKind::WordCount => Some(fitted(line.text())),
+        IssueKind::Slash => with(NAME, &|word| word.replace('/', "\\")),
+        IssueKind::UpperCase => with(NAME, &str::to_lowercase),
+        IssueKind::CertifiesClipping => {
+            let is_kept = match line.meaning() {
+                // Backs are left out anyway behind a line that tells the direction.
+                Meaning::Facing(Facing { clockwise: Some(_), .. }) => |word: &&str| *word != "CLIP",
+                _ => |word: &&str| *word != "CERTIFY",
+            };
+            Some(line.text().split_ascii_whitespace().filter(is_kept).collect::<Vec<_>>().join(" "))
         }
+        IssueKind::MixedColour => {
+            let mix = |word: &str| subject.palette.surface(Colour::parse(word)?);
+            let direct = |[red, green, blue, _]: [u8; 4]| Colour::Direct([red, green, blue]).to_string();
+            with(COLOUR, &|word| mix(word).map_or_else(|| word.to_owned(), direct))
+        }
+        IssueKind::EdgeColour => with(COLOUR, &|_| Colour::EDGE.to_string()),
+        IssueKind::FaceColour => with(COLOUR, &|_| Colour::MAIN.to_string()),
+        IssueKind::Exponent => Some(without_exponents(line.text())),
+        IssueKind::CommentStroke => with(1..=1, &|_| "//".to_owned()),
+        IssueKind::StrayLine => {
+            let words: Vec<&str> = line.text().split_ascii_whitespace().skip(1).collect();
+            Some(HeaderField::Comment.line(&words.join(" ")))
+        }
+        IssueKind::Flattened => restored(line),
+        IssueKind::StretchedFlat => unstretched(line, &issue.detail),
+        IssueKind::Moved => followed(line, subject),
         _ => return header::repair(issue, subject),
     };
-    std::iter::once(single).collect()
+    text.map(|text| Change::Replace(id, text)).into_iter().collect()
 }
 
 /// Lets other lines stand where one was.
 pub(crate) fn in_place_of(line: LineId, mut texts: Vec<String>) -> Edit {
-    if texts.is_empty() {
-        return std::iter::once(Change::Remove(line)).collect();
-    }
-    let rest = texts.split_off(1);
-    let first = texts.into_iter().map(|text| Change::Replace(line, text));
-    first.chain((!rest.is_empty()).then_some(Change::Insert(crate::Place::After(line), rest))).collect()
+    let rest = texts.split_off(texts.len().min(1));
+    let first = texts.pop().map_or(Change::Remove(line), |text| Change::Replace(line, text));
+    [first].into_iter().chain((!rest.is_empty()).then_some(Change::Insert(Place::After(line), rest))).collect()
 }
 
 /// The line with as many words as it needs.
@@ -163,11 +178,8 @@ fn restored(line: &Line) -> Option<String> {
     let Meaning::Faulty(Fault::Flattened) = line.meaning() else { return None };
     let matrix = placement(words.get(2..14)?, |word| word.parse().ok())?.matrix;
     let lost = lost_axes(&matrix);
-    let text = with_words(line.text(), |at, _| {
-        let axis = [5, 9, 13].iter().position(|diagonal| *diagonal == at)?;
-        lost[axis].then(|| "1".to_owned())
-    });
-    (text != line.text()).then_some(text)
+    let is_lost = |at: usize| [5, 9, 13].into_iter().zip(lost).any(|(diagonal, is_lost)| at == diagonal && is_lost);
+    Some(with_words(line.text(), |at, _| is_lost(at).then(|| "1".to_owned())))
 }
 
 /// Replaces one column of the matrix of a reference.
@@ -180,7 +192,7 @@ fn with_column(reference: &Reference, axis: usize, column: Vector<Decimal>) -> R
 }
 
 /// A reference to a flat file, with length 1 along the axis where the file has no size.
-fn unstretched(line: &Line, detail: &Detail) -> Option<Change> {
+fn unstretched(line: &Line, detail: &Detail) -> Option<String> {
     let (Meaning::Reference(reference), Detail::Axis(axis)) = (line.meaning(), detail) else { return None };
     let rows = [[0, 2, 1], [1, 0, 2], [2, 1, 0]][*axis];
     let old = reference.placement.matrix.columns()[*axis];
@@ -190,18 +202,17 @@ fn unstretched(line: &Line, detail: &Detail) -> Option<Change> {
         with_column(reference, *axis, column)
     });
     let is_good = |tried: &Reference| tried.placement.matrix.map(Decimal::to_f32).determinant().abs() >= FLATTENED;
-    tried.into_iter().find(is_good).map(|reference| Change::Replace(line.id(), reference.to_string()))
+    tried.into_iter().find(is_good).map(|reference| reference.to_string())
 }
 
 /// A reference to the file that a moved one names, through as many steps as it takes.
-fn followed(line: &Line, subject: &Subject<'_>) -> Option<Change> {
+fn followed(line: &Line, subject: &Subject<'_>) -> Option<String> {
     let Meaning::Reference(reference) = line.meaning() else { return None };
     let mut reference = (**reference).clone();
     for _ in 0..DEEPEST {
         let Found::Here(_, definition) = subject.library.find(&reference.name) else { return None };
         if !is_moved(&definition) {
-            let text = reference.to_string();
-            return (text != line.text()).then_some(Change::Replace(line.id(), text));
+            return Some(reference.to_string());
         }
         let next = definition.document().lines().find_map(|line| match Drawn::of(line.meaning()) {
             Some(Drawn::Reference(next)) => Some(next.clone()),
@@ -218,9 +229,8 @@ fn followed(line: &Line, subject: &Subject<'_>) -> Option<Change> {
 
 /// Takes away an `INVERTNEXT` and mirrors the flat file behind it instead.
 fn mirrored(line: &Line, document: &Document, detail: &Detail) -> Edit {
-    let position = document.position(line.id()).unwrap_or_default();
-    let next = document.lines().skip(position + 1).find(|line| *line.meaning() != Meaning::Blank);
-    let (Some(next), Detail::Axis(axis)) = (next, detail) else { return Edit::default() };
+    let next = document.position(line.id()).and_then(|at| document.text_behind(at));
+    let (Some((_, next)), Detail::Axis(axis)) = (next, detail) else { return Edit::default() };
     let Meaning::Reference(reference) = next.meaning() else { return Edit::default() };
     let mirrored = with_column(reference, *axis, -reference.placement.matrix.columns()[*axis]);
     [Change::Remove(line.id()), Change::Replace(next.id(), mirrored.to_string())].into_iter().collect()
@@ -234,34 +244,23 @@ fn written_out(line: &Line, document: &Document) -> Edit {
     let mut changes = vec![Change::Remove(line.id())];
     let position = document.position(line.id()).unwrap_or_default();
     for line in document.lines().skip(position + 1) {
-        let text = match line.meaning() {
-            Meaning::Constant(_) => {
-                with_words(line.text(), |at, word| (at == 5).then(|| in_formula(word, name, value)))
-            }
-            Meaning::Shape(_) | Meaning::Reference(_) | Meaning::Solid(_) => {
-                // The names of solids come first and mean something else.
-                let first = match &line.text().split_ascii_whitespace().nth(2) {
-                    Some(word) if word.starts_with("CSG_TRANSFORM") => 5,
-                    Some(word) if word.starts_with("CSG_") => 4,
-                    _ => 1,
-                };
-                let last = if matches!(line.meaning(), Meaning::Reference(_)) { 13 } else { usize::MAX };
-                with_words(line.text(), |at, word| {
-                    if !(first..=last).contains(&at) {
-                        None
-                    } else if word == name {
-                        Some(value.to_owned())
-                    } else {
-                        (word.strip_prefix('-') == Some(name)).then(|| negative.clone())
-                    }
-                })
-            }
+        let other = match line.meaning() {
+            Meaning::Constant(other) => Some(other),
+            Meaning::Shape(_) | Meaning::Reference(_) | Meaning::Solid(_) | Meaning::Faulty(_) => None,
             _ => continue,
         };
+        let numbers = numbers(line.text());
+        let text = with_words(line.text(), |at, word| match other {
+            Some(_) => (at == 5).then(|| in_formula(word, name, value)),
+            // The colour in front of the numbers can be a constant too.
+            None if !(numbers.start() - 1..=*numbers.end()).contains(&at) => None,
+            None if word == name => Some(value.to_owned()),
+            None => (word.strip_prefix('-') == Some(name)).then(|| negative.clone()),
+        });
         if text != line.text() {
             changes.push(Change::Replace(line.id(), text));
         }
-        if matches!(line.meaning(), Meaning::Constant(other) if other.name == name) {
+        if other.is_some_and(|other| other.name == name) {
             break;
         }
     }
@@ -285,68 +284,49 @@ fn in_formula(formula: &str, name: &str, value: &str) -> String {
 }
 
 /// What stands for a broken shape.
-fn reshaped(shape: &Shape, issue: &Issue, subject: &Subject<'_>) -> Vec<Shape> {
-    let [a, b, c, d] = corners(shape);
+fn reshaped(line: &Line, issue: &Issue, subject: &Subject<'_>) -> Vec<String> {
+    let Meaning::Shape(shape) = line.meaning() else { return vec![line.text().to_owned()] };
+    let Some(all @ [a, b, c, d]) = shape.points().first_chunk().copied() else { return Vec::new() };
     let colour = shape.colour;
     // Two triangles along the line that starts at this corner, with an edge between them if it can ever be seen.
     let split = |corner: usize| {
-        let [a, b, c, d] = if corner.is_multiple_of(2) { [a, b, c, d] } else { [b, c, d, a] };
+        let [a, b, c, d] = if corner.is_multiple_of(2) { all } else { [b, c, d, a] };
         let edge = Shape::conditional(Colour::EDGE, [c, a], [b, d]);
+        let is_seen = !is_never_seen(&[c, a, b, d].map(Vector::real));
         let faces = [[a, b, c], [c, d, a]].map(|corners| Shape::triangle(colour, corners));
-        let is_seen = !is_never_seen(&edge.points().iter().map(|point| point.real()).collect::<Vec<_>>());
         faces.into_iter().chain(is_seen.then_some(edge)).collect()
     };
-    let points = [a, b, c, d].map(Vector::real);
-    let quad = Quad::new(&points);
-    match issue.kind {
-        IssueKind::SameControls => vec![Shape::line(colour, [a, b])],
-        IssueKind::Crossed => {
-            let mut points = [a, b, c, d];
-            let first = if let Detail::Swap(first) = issue.detail { first } else { 0 };
-            points.swap(first, first + 1);
+    let quad = Quad::new(&all.map(Vector::real));
+    let shapes: Vec<Shape> = match (issue.kind, &issue.detail) {
+        (IssueKind::SameControls, _) => vec![Shape::line(colour, [a, b])],
+        (IssueKind::Crossed, Detail::Swap(first)) => {
+            let mut points = all;
+            points.swap(*first, first + 1);
             vec![Shape::quad(colour, points)]
         }
-        IssueKind::Concave => split(quad.inward_corner().unwrap_or_default()),
-        IssueKind::Bent | IssueKind::SlightlyBent => {
+        (IssueKind::Concave, _) => split(quad.inward_corner().unwrap_or_default()),
+        (IssueKind::Bent | IssueKind::SlightlyBent, _) => {
             let bend = quad.bend();
             split(usize::from(bend.min(180.0 - bend) <= subject.limits.error))
         }
-        IssueKind::FlatCorner => match quad.straight_corners()[..] {
-            [corner] => {
-                let all = [a, b, c, d];
-                if is_shared(all[corner], subject.document) {
-                    split(corner)
-                } else {
-                    vec![Shape::triangle(colour, std::array::from_fn(|step| all[(corner + 1 + step) % 4]))]
-                }
-            }
+        (IssueKind::FlatCorner, _) => match quad.straight_corners()[..] {
+            [corner] if is_shared(all[corner], subject.document) => split(corner),
+            [corner] => vec![Shape::triangle(colour, std::array::from_fn(|step| all[(corner + 1 + step) % 4]))],
             _ => Vec::new(),
         },
         _ => {
-            let mut left = vec![a, b, c, d];
-            let mut keys = left.iter().map(|point| VertexKey::new(*point)).collect::<Vec<_>>();
-            for at in (0..4).rev() {
-                if keys.len() > 1 && keys[at] == keys[(at + 1) % keys.len()] {
-                    left.remove(at);
-                    keys.remove(at);
-                }
-            }
-            match left[..] {
-                [a, b, c] => vec![Shape::triangle(colour, [a, b, c])],
-                _ => Vec::new(),
-            }
+            let is_last = |at: &usize| !is_same_point(all[*at].real(), all[(at + 1) % 4].real());
+            let left: Vec<Point> = (0..4).filter(is_last).map(|at| all[at]).collect();
+            Shape::new(ShapeKind::Triangle, colour, &left).into_iter().collect()
         }
-    }
+    };
+    shapes.iter().map(ToString::to_string).collect()
 }
 
 /// Whether more than one surface has this corner.
-fn is_shared(corner: crate::Point, document: &Document) -> bool {
+fn is_shared(corner: Point, document: &Document) -> bool {
     let key = VertexKey::new(corner);
-    let has_it = |line: &&std::sync::Arc<Line>| match line.meaning() {
-        Meaning::Shape(shape) if matches!(shape.kind(), ShapeKind::Triangle | ShapeKind::Quad) => {
-            shape.points().iter().any(|point| VertexKey::new(*point) == key)
-        }
-        _ => false,
-    };
-    document.lines().filter(has_it).nth(1).is_some()
+    let has_it = |shape: &Shape| shape.kind().is_face() && shape.points().iter().any(|at| VertexKey::new(*at) == key);
+    let faces = document.lines().filter(|line| matches!(line.meaning(), Meaning::Shape(shape) if has_it(shape)));
+    faces.take(2).count() > 1
 }

@@ -6,14 +6,14 @@ use mesh::Placement;
 
 use crate::flatten::{Context, DEEPEST};
 use crate::library::Found;
-use crate::meaning::{Meaning, Reference, Shape, ShapeKind, tidy};
+use crate::meaning::{Meaning, Reference, ShapeKind, tidy};
 use crate::outline::{Audience, Drawn, Item, Outline};
 use crate::parse;
 use crate::repair::in_place_of;
 use crate::solid::{Form, Solid};
 use crate::texture::TextureLine;
 use crate::words::with_words;
-use crate::{Change, Colour, Definition, Document, Edit, FileKey, Library, Line, LineId};
+use crate::{Change, Colour, Definition, Document, Edit, FileKey, Library, LineId};
 
 /// How the content of a file replaces a reference to it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,8 +30,9 @@ pub enum Inlining {
 
 const LINK: &str = "0 !LPE INLINE ";
 const LINK_END: &str = "0 !LPE INLINE_END";
-/// Stands in front of a linked file that is turned inside out.
-const LINKED_INVERSION: &str = "0 // 0 BFC INVERTNEXT";
+const INVERSION: &str = "0 BFC INVERTNEXT";
+/// Stands in front of what was only for a line that a linked file replaces.
+const ASIDE: &str = "0 // ";
 
 /// The Edit that puts the content of files where some lines refer to them. It looks the same afterwards. References to
 /// files that are missing or not loaded stay.
@@ -42,42 +43,59 @@ pub fn inline(
     lines: &BTreeSet<LineId>,
     how: Inlining,
 ) -> Edit {
-    let outline = Outline::new(document);
-    let mut writer =
-        Writer { library, how, free: free_number(document), path: file.iter().map(|file| file.path.clone()).collect() };
+    let mut writer = Writer {
+        library,
+        how,
+        free: free_number(document),
+        path: file.iter().map(|file| file.path.clone()).collect(),
+        texts: Vec::new(),
+        is_clipped: true,
+    };
     let mut edit = Edit::default();
+    let outline = Outline::new(document);
     for item in outline.items.iter().filter(|item| lines.contains(&item.line)) {
         let Some(line) = document.line_at(item.position) else { continue };
         let Meaning::Reference(reference) = line.meaning() else { continue };
-        let Some((definition, path)) = writer.enter(reference) else { continue };
+        let Some(definition) = writer.enter(reference) else { continue };
         let outside = Outside {
             context: Context::OUTERMOST.below(reference, item.inverted, item.clipped),
             is_inverted: item.inverted,
             clockwise: item.clockwise,
             has_texture: item.texture.is_some(),
         };
-        let mut texts = Vec::new();
-        writer.write(&definition, &outside, &mut texts);
-        writer.path.truncate(path);
         let link = line.text().split_ascii_whitespace().collect::<Vec<_>>().join(" ");
-        let (start, end) = match how {
+        let around = match how {
             Inlining::WithRemarks => {
-                (Some(format!("0 // Inlined: {link}")), Some(format!("0 // Inlined end: {}", reference.name)))
+                Some([format!("0 // Inlined: {link}"), format!("0 // Inlined end: {}", reference.name)])
             }
-            Inlining::Linked => (Some(format!("{LINK}{link}")), Some(LINK_END.to_owned())),
-            Inlining::Plain | Inlining::Deep => (None, None),
+            Inlining::Linked => Some([format!("{LINK}{link}"), LINK_END.to_owned()]),
+            Inlining::Plain | Inlining::Deep => None,
         };
-        // The line that turned the reference inside out has done its work.
-        if item.inverted
-            && let Some(before) = before(document, item.position)
-        {
+        let (start, end) = around.map(|[start, end]| (start, end)).unzip();
+        writer.texts.extend(start);
+        // What was only for the reference has done its work, and a picture for one line is now for a block of them.
+        let before = (document.start_of(item.position)..item.position).filter_map(|at| document.line_at(at));
+        let mut has_block = false;
+        for before in before.filter(|before| before.is_for_next()) {
+            if let Meaning::Texture(command) = before.meaning() {
+                let TextureLine::Next(projection) = &**command else { continue };
+                // Inside a block, only the picture of the block counts.
+                if item.texture.is_none_or(|at| *outline.textures[at] != *projection) {
+                    continue;
+                }
+                has_block = true;
+                writer.texts.push(with_words(before.text(), |at, _| (at == 2).then(|| "START".to_owned())));
+            }
             edit.changes.push(match how {
-                Inlining::Linked => Change::Replace(before.id(), LINKED_INVERSION.to_owned()),
+                Inlining::Linked => Change::Replace(before.id(), format!("{ASIDE}{}", before.text().trim())),
                 _ => Change::Remove(before.id()),
             });
         }
-        let texts = start.into_iter().chain(texts).chain(end).collect();
-        edit.changes.extend(in_place_of(line.id(), texts).changes);
+        writer.is_clipped = outside.context.clipped;
+        writer.write(&definition, &outside);
+        writer.texts.extend(has_block.then(|| "0 !TEXMAP END".to_owned()));
+        writer.texts.extend(end);
+        edit.changes.extend(in_place_of(line.id(), std::mem::take(&mut writer.texts)).changes);
     }
     edit
 }
@@ -87,8 +105,8 @@ pub fn restore(document: &Document, lines: &BTreeSet<LineId>) -> Edit {
     let (mut open, mut wanted) = (Vec::new(), Vec::new());
     for (position, line) in document.lines().enumerate() {
         if let Some(link) = line.text().trim().strip_prefix(LINK) {
-            let is_whole =
-                matches!(Document::parse(link).line_at(0).map(|line| line.meaning()), Some(Meaning::Reference(_)));
+            // Names of constants may stand for its numbers.
+            let is_whole = link.starts_with("1 ") && link.split_ascii_whitespace().count() > 14;
             open.push((position, is_whole.then(|| link.to_owned()), lines.contains(&line.id())));
             continue;
         }
@@ -105,17 +123,17 @@ pub fn restore(document: &Document, lines: &BTreeSet<LineId>) -> Edit {
     }
     let mut edit = Edit::default();
     for (start, end, link) in wanted {
-        if let Some(before) = before(document, start).filter(|line| line.text().trim() == LINKED_INVERSION) {
-            edit.changes.push(Change::Replace(before.id(), "0 BFC INVERTNEXT".to_owned()));
+        let mut first = start;
+        while let Some((before, line)) = document.text_before(first)
+            && let Some(aside) = line.text().trim().strip_prefix(ASIDE)
+            && Document::parse(aside).lines().all(|line| line.is_for_next())
+        {
+            edit.changes.push(Change::Replace(line.id(), aside.to_owned()));
+            first = before;
         }
         edit.changes.extend(document.splice(start..end + 1, &[&link]).changes);
     }
     edit
-}
-
-/// The last line with text in front of a position.
-fn before(document: &Document, position: usize) -> Option<&Arc<Line>> {
-    (0..position).rev().filter_map(|at| document.line_at(at)).find(|line| *line.meaning() != Meaning::Blank)
 }
 
 /// A number that no name of a solid in the part ends with.
@@ -143,156 +161,148 @@ struct Writer<'a> {
     /// Marks the solids of the next file.
     free: usize,
     path: Vec<Arc<str>>,
+    /// What is written so far.
+    texts: Vec<String>,
+    /// Whether the back of what comes next may be left out.
+    is_clipped: bool,
 }
 
 impl Writer<'_> {
-    /// Finds a file to inline. Gives the length of the path before it.
-    fn enter(&mut self, reference: &Reference) -> Option<(Arc<Definition>, usize)> {
+    /// Finds a file to inline, for [`Self::write`].
+    fn enter(&mut self, reference: &Reference) -> Option<Arc<Definition>> {
         let Found::Here(file, definition) = self.library.find(&reference.name) else { return None };
         if self.path.contains(&file.path) || self.path.len() >= DEEPEST {
             return None;
         }
         self.path.push(file.path);
-        Some((definition, self.path.len() - 1))
+        Some(definition)
     }
 
-    /// Writes the lines of a file as they are seen from outside.
-    fn write(&mut self, definition: &Definition, outside: &Outside, texts: &mut Vec<String>) {
+    /// Writes the lines of a file that was entered as they are seen from outside, and leaves it.
+    fn write(&mut self, definition: &Definition, outside: &Outside) {
         let mut items = definition.outline().items.iter().peekable();
-        let mut is_clipped = outside.context.clipped;
         let with_remarks = matches!(self.how, Inlining::WithRemarks | Inlining::Linked);
         let number = self.free;
         self.free += 1;
         for (position, line) in definition.document().lines().enumerate() {
             if let Some(item) = items.next_if(|item| item.position == position) {
-                self.draw(line.meaning(), item, outside, &mut is_clipped, texts);
+                self.draw(line.meaning(), item, outside);
                 continue;
             }
             match line.meaning() {
                 Meaning::Texture(_) | Meaning::Step if outside.has_texture => {}
-                Meaning::Texture(command) => texts.push(moved_texture(command, line.text(), outside)),
-                Meaning::Step | Meaning::PictureData(_) | Meaning::Textured(_) => texts.push(line.text().to_owned()),
-                Meaning::Solid(solid) => self.solid(solid, number, outside, texts),
-                Meaning::Blank if with_remarks => texts.push(String::new()),
+                Meaning::Texture(command) => self.texts.push(moved_texture(command, line.text(), outside)),
+                Meaning::Step | Meaning::PictureData(_) | Meaning::Textured(_) => {
+                    self.texts.push(line.text().to_owned());
+                }
+                Meaning::Solid(solid) => self.solid(solid, number, outside),
+                Meaning::Blank if with_remarks => self.texts.push(String::new()),
                 Meaning::Comment | Meaning::Facing(_) | Meaning::Faulty(_) if with_remarks => {
                     let words = line.text().trim();
-                    let is_remark = words.split_ascii_whitespace().nth(1).is_some_and(|word| word == "//");
-                    texts.push(if is_remark { words.to_owned() } else { format!("0 // {words}") });
+                    let is_remark = words.split_ascii_whitespace().nth(1) == Some("//");
+                    self.texts.push(if is_remark { words.to_owned() } else { format!("0 // {words}") });
                 }
                 // Values stand for constants already, and pictures to draw over don't belong to the content.
                 _ => {}
             }
         }
-        if is_clipped != outside.context.clipped {
-            texts.push(clipping(outside.context.clipped));
+        self.clip(outside.context.clipped, outside);
+        self.path.pop();
+    }
+
+    /// Says whether backs may be left out from here on, if that is new and matters.
+    fn clip(&mut self, is_clipped: bool, outside: &Outside) {
+        if outside.clockwise.is_some() && self.is_clipped != is_clipped {
+            self.is_clipped = is_clipped;
+            self.texts.push(if is_clipped { "0 BFC CLIP" } else { "0 BFC NOCLIP" }.to_owned());
         }
     }
 
-    fn draw(
-        &mut self,
-        meaning: &Meaning,
-        item: &Item,
-        outside: &Outside,
-        is_clipped: &mut bool,
-        texts: &mut Vec<String>,
-    ) {
+    fn draw(&mut self, meaning: &Meaning, item: &Item, outside: &Outside) {
         let is_textured = matches!(meaning, Meaning::Textured(_));
         if is_textured && outside.has_texture {
             return;
         }
         // Lines for programs with pictures say so.
         let prefix = if is_textured && item.audience == Audience::WithTextures { "0 !: " } else { "" };
-        let mut clip = |wanted: bool, texts: &mut Vec<String>| {
-            if outside.clockwise.is_some() && *is_clipped != (wanted && outside.context.clipped) {
-                *is_clipped = !*is_clipped;
-                texts.push(clipping(*is_clipped));
-            }
-        };
+        let context = &outside.context;
         match Drawn::of(meaning) {
             Some(Drawn::Shape(shape)) if !matches!(shape.kind(), ShapeKind::Distance | ShapeKind::Protractor) => {
-                let is_surface = matches!(shape.kind(), ShapeKind::Triangle | ShapeKind::Quad);
-                if is_surface {
-                    clip(item.clipped && item.clockwise.is_some(), texts);
+                let mut moved = shape.clone().map(|point| (context.placement * point).map(tidy));
+                moved.colour = context.colour_of(shape.colour);
+                if shape.kind().is_face() {
+                    self.clip(item.clipped && item.clockwise.is_some() && context.clipped, outside);
+                    let is_clockwise = item.clockwise.map(|clockwise| clockwise ^ context.inverted);
+                    if is_clockwise.is_some_and(|is| is != outside.clockwise.unwrap_or_default()) {
+                        moved = moved.flipped();
+                    }
                 }
-                texts.push(format!("{prefix}{}", self.shape(shape, item, outside, is_surface)));
+                self.texts.push(format!("{prefix}{moved}"));
             }
             Some(Drawn::Reference(reference)) => {
-                clip(item.clipped, texts);
+                self.clip(item.clipped && context.clipped, outside);
                 let is_inverted = outside.is_inverted ^ item.inverted;
                 if self.how == Inlining::Deep
                     && !is_textured
-                    && let Some((definition, path)) = self.enter(reference)
+                    && let Some(definition) = self.enter(reference)
                 {
                     let inside = Outside {
-                        context: outside.context.below(reference, item.inverted, item.clipped),
+                        context: context.below(reference, item.inverted, item.clipped),
                         is_inverted,
                         clockwise: outside.clockwise,
                         has_texture: outside.has_texture || item.texture.is_some(),
                     };
-                    self.write(&definition, &inside, texts);
-                    self.path.truncate(path);
-                    return;
+                    return self.write(&definition, &inside);
                 }
-                if is_inverted {
-                    texts.push("0 BFC INVERTNEXT".to_owned());
-                }
-                let mut reference = reference.clone();
-                reference.placement = outside.context.placement * reference.placement;
-                reference.placement.offset = reference.placement.offset.map(tidy);
-                reference.colour = outside.context.colour_of(reference.colour);
-                texts.push(format!("{prefix}{reference}"));
+                self.texts.extend(is_inverted.then(|| INVERSION.to_owned()));
+                let mut placement = context.placement * reference.placement;
+                placement.offset = placement.offset.map(tidy);
+                let colour = context.colour_of(reference.colour);
+                let reference = Reference { colour, placement, name: reference.name.clone() };
+                self.texts.push(format!("{prefix}{reference}"));
             }
             _ => {}
         }
     }
 
-    fn shape(&self, shape: &Shape, item: &Item, outside: &Outside, is_surface: bool) -> Shape {
-        let mut shape = shape.clone().map(|point| (outside.context.placement * point).map(tidy));
-        shape.colour = outside.context.colour_of(shape.colour);
-        let is_clockwise = item.clockwise.map(|clockwise| clockwise ^ outside.context.inverted);
-        let is_wrong = is_clockwise.is_some_and(|is| is != outside.clockwise.unwrap_or_default());
-        if is_surface && is_wrong { shape.flipped() } else { shape }
-    }
-
     /// Bodies get names of their own, and their place.
-    fn solid(&mut self, solid: &Solid, number: usize, outside: &Outside, texts: &mut Vec<String>) {
-        let own = |name: &str| format!("{name}-{number}");
+    fn solid(&mut self, solid: &Solid, number: usize, outside: &Outside) {
         let place = outside.context.placement;
-        // Around something that is placed already.
-        let around = |inner: Placement<Decimal>| place.inverse().map_or(inner, |back| place * inner * back);
-        let moved = match solid {
-            Solid::Body { form, name, colour, placement } => {
-                // The lines that these are made of are moved themselves.
-                let is_made_of_lines = matches!(form, Form::Mesh | Form::Extrusion);
-                let placement = if is_made_of_lines { around(*placement) } else { place * *placement };
-                Solid::Body { form: *form, name: own(name), colour: *colour, placement }
+        let mut solid = solid.clone();
+        names(&mut solid).into_iter().for_each(|name| name.push_str(&format!("-{number}")));
+        match &mut solid {
+            // The lines that these are made of are moved themselves.
+            Solid::Body { form, placement, .. } if !matches!(form, Form::Mesh | Form::Extrusion) => {
+                *placement = place * *placement;
             }
-            Solid::Copy { source, name, colour, placement } => {
-                Solid::Copy { source: own(source), name: own(name), colour: *colour, placement: around(*placement) }
+            // Around something that is placed already.
+            Solid::Body { placement, .. } | Solid::Copy { placement, .. } => {
+                *placement = place.inverse().map_or(*placement, |back| place * *placement * back);
             }
-            Solid::Combine { operation, sources: [a, b], name } => {
-                Solid::Combine { operation: *operation, sources: [own(a), own(b)], name: own(name) }
-            }
-            Solid::Compile(name) if outside.context.colour == Colour::MAIN => Solid::Compile(own(name)),
-            Solid::Compile(name) => {
-                let coloured = format!("{}-coloured", own(name));
+            Solid::Compile(name) if outside.context.colour != Colour::MAIN => {
+                let coloured = format!("{name}-coloured");
                 let copy = Solid::Copy {
-                    source: own(name),
-                    name: coloured.clone(),
+                    source: std::mem::replace(name, coloured.clone()),
+                    name: coloured,
                     colour: outside.context.colour,
                     placement: Placement::IDENTITY,
                 };
-                texts.push(copy.to_string());
-                Solid::Compile(coloured)
+                self.texts.push(copy.to_string());
             }
-            Solid::Setting(setting) => Solid::Setting(*setting),
-        };
-        texts.push(moved.to_string());
+            _ => {}
+        }
+        self.texts.push(solid.to_string());
     }
 }
 
-fn clipping(is_on: bool) -> String {
-    if is_on { "0 BFC CLIP" } else { "0 BFC NOCLIP" }.to_owned()
+/// The names of bodies in a line.
+fn names(solid: &mut Solid) -> Vec<&mut String> {
+    match solid {
+        Solid::Body { name, .. } | Solid::Compile(name) => vec![name],
+        Solid::Copy { source, name, .. } => vec![source, name],
+        Solid::Combine { sources: [a, b], name, .. } => vec![a, b, name],
+        Solid::Setting(_) => Vec::new(),
+    }
 }
 
 /// A texture command with its three points moved.
@@ -303,8 +313,7 @@ fn moved_texture(command: &TextureLine, line: &str, outside: &Outside) -> String
     let (TextureLine::Start(_) | TextureLine::Next(_), Some(points)) = (command, points) else {
         return line.to_owned();
     };
-    let moved: Vec<_> = points.into_iter().map(|point| (outside.context.placement * point).map(tidy)).collect();
-    with_words(line, |at, _| {
-        POINTS.contains(&at).then(|| moved[(at - POINTS.start) / 3][(at - POINTS.start) % 3].to_string())
-    })
+    let moved = points.into_iter().flat_map(|point| (outside.context.placement * point).map(tidy).0);
+    let moved: Vec<Decimal> = moved.collect();
+    with_words(line, |at, _| Some(moved.get(at.checked_sub(POINTS.start)?)?.to_string()))
 }

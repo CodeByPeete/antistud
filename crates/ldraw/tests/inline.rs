@@ -118,6 +118,16 @@ fn content_replaces_a_reference_and_comes_back() {
     assert_eq!(text(&once), text(&linked));
     let all = nested.apply(&restore(&nested, &nested.lines().map(|line| line.id()).collect())).unwrap().document;
     assert_eq!(text(&all), part);
+    // What stands for a number, and a picture that is only for this reference.
+    let part = "0 BFC CERTIFY CCW\n0 !LPE CONST c = 4\n0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 1 0 a.png\n0 BFC INVERTNEXT\n\
+        1 c 10 0 0 1 0 0 0 1 0 0 0 1 a.dat\n3 16 0 0 0 1 0 0 0 1 0";
+    let texture = text(&inlined(part, &library, Inlining::Deep));
+    assert!(texture.contains("c = 4\n0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 a.png\n4 4"), "{texture}");
+    assert!(texture.ends_with("\n0 !TEXMAP END\n3 16 0 0 0 1 0 0 0 1 0"), "{texture}");
+    let linked_picture = inlined(part, &library, Inlining::Linked);
+    let one = [linked_picture.line_at(6).unwrap().id()].into();
+    let back = linked_picture.apply(&restore(&linked_picture, &one)).unwrap().document;
+    assert_eq!(text(&back), part);
 }
 
 /// proves: FMT-093a

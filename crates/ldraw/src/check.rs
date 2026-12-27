@@ -1,17 +1,19 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::fmt;
 use std::sync::Arc;
 
 use decimal::Decimal;
 use mesh::{Vector, VertexKey};
 use serde::{Deserialize, Serialize};
 
-use crate::facts::KnownFiles;
+use crate::facts::{Facts, KnownFiles};
 use crate::header;
 use crate::issue::{Detail, Issue, IssueKind};
 use crate::library::Found;
-use crate::meaning::{Facing, Fault, Meaning, Point, Reference, Shape, ShapeKind, tidy};
+use crate::meaning::{Fault, Meaning, Reference, Shape, ShapeKind, tidy};
 use crate::outline::Drawn;
 use crate::solid::Solid;
+use crate::words::without_exponents;
 use crate::{Colour, Document, FileKey, Library, Line, LineId, Palette};
 
 /// Points closer than this are the same.
@@ -54,6 +56,14 @@ pub struct Author {
     pub licence: String,
 }
 
+impl fmt::Display for Author {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let space = if self.name.is_empty() { "" } else { " " };
+        f.write_str(&self.name)?;
+        if self.user.is_empty() { Ok(()) } else { write!(f, "{space}[{}]", self.user) }
+    }
+}
+
 /// A part and what is needed to judge it.
 #[derive(Clone, Copy, Debug)]
 pub struct Subject<'a> {
@@ -73,14 +83,11 @@ pub struct Subject<'a> {
     pub author: &'a Author,
 }
 
-/// What is found in one line alone.
-type Found1 = (IssueKind, Detail);
-
-/// What makes two lines draw the same.
+/// What makes two lines draw the same. The colour makes no difference.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 enum Content {
-    Shape(ShapeKind, [Option<VertexKey>; 4]),
-    Reference(Box<(bool, String, [Decimal; 12])>),
+    Shape(ShapeKind, Vec<VertexKey>),
+    Reference(String, Box<[Decimal]>),
 }
 
 /// Everything that is wrong with a part. It follows the part: after a change, only what depends on it is looked at
@@ -91,15 +98,11 @@ pub struct Checks {
     issues: Arc<[Issue]>,
     files: KnownFiles,
     /// What is wrong with single lines.
-    own: BTreeMap<LineId, Vec<Found1>>,
-    /// Lines that draw the same. The ones that occur once are the most.
+    own: BTreeMap<LineId, Vec<(IssueKind, Detail)>>,
+    /// The lines that draw something, by what they draw.
     contents: HashMap<Content, Vec<LineId>>,
-    /// Contents that occur more than once.
-    repeated: BTreeSet<LineId>,
     /// Lines whose meaning depends on those around them.
     neighbourly: BTreeSet<LineId>,
-    /// References that are turned inside out by a line before them.
-    inverted: BTreeSet<LineId>,
 }
 
 /// What was checked the last time.
@@ -113,85 +116,48 @@ struct Seen {
     file: Option<FileKey>,
 }
 
-impl Seen {
-    fn new(subject: &Subject<'_>) -> Self {
-        Self {
-            document: subject.document.clone(),
-            library: subject.library.clone(),
-            palette: subject.palette.clone(),
-            limits: subject.limits,
-            name: subject.name.into(),
-            file: subject.file.cloned(),
-        }
-    }
-
-    /// Whether everything but the text and the files is the same.
-    fn has_rules_of(&self, subject: &Subject<'_>) -> bool {
-        Arc::ptr_eq(&self.palette, subject.palette)
-            && self.limits == subject.limits
-            && self.file.as_ref() == subject.file
-    }
-
-    fn is(&self, subject: &Subject<'_>) -> bool {
-        self.has_rules_of(subject)
-            && self.document.is_same(subject.document)
-            && Arc::ptr_eq(&self.library, subject.library)
-            && *self.name == *subject.name
-    }
-}
-
 impl Checks {
     /// Brings everything up to date and lists it in the order of the lines. What is missing comes first.
     pub fn follow(&mut self, subject: &Subject<'_>) -> Arc<[Issue]> {
-        if self.seen.as_ref().is_some_and(|seen| seen.is(subject)) {
+        let Subject { document, library, palette, limits, .. } = *subject;
+        let now = Seen {
+            document: document.clone(),
+            library: library.clone(),
+            palette: palette.clone(),
+            limits,
+            name: subject.name.into(),
+            file: subject.file.cloned(),
+        };
+        let has_same_rules =
+            |seen: &Seen| Arc::ptr_eq(&seen.palette, palette) && seen.limits == limits && seen.file == now.file;
+        let before = self.seen.take().filter(has_same_rules).unwrap_or_else(|| {
+            *self = Self::default();
+            Seen { document: Document::default(), ..now.clone() }
+        });
+        let has_same_files = Arc::ptr_eq(&before.library, library);
+        if before.document.is_same(document) && has_same_files && before.name == now.name {
+            self.seen = Some(now);
             return self.issues.clone();
         }
-        let document = subject.document;
-        let before = self.seen.replace(Seen::new(subject)).filter(|seen| seen.has_rules_of(subject));
-        let ids = |lines: &mut dyn Iterator<Item = &Arc<Line>>| lines.map(|line| line.id()).collect::<BTreeSet<_>>();
-        let (old, gone, new) = match before {
-            None => {
-                *self = Self { seen: self.seen.take(), ..Self::default() };
-                (Document::default(), Vec::new(), ids(&mut document.lines()))
-            }
-            Some(seen) => {
-                let difference = document.difference(&seen.document);
-                let mut new: BTreeSet<LineId> = difference.changed.into_iter().collect();
-                if !Arc::ptr_eq(&seen.library, subject.library) {
-                    self.files = KnownFiles::default();
-                    new.extend(ids(&mut document.lines().filter(|line| line.text().trim_start().starts_with('1'))));
-                }
-                (seen.document, difference.removed, new)
-            }
-        };
-        for line in gone.iter().chain(&new).filter_map(|id| old.line(*id)) {
+        self.seen = Some(now);
+        let difference = document.difference(&before.document);
+        let mut changed: BTreeSet<LineId> = difference.changed.into_iter().collect();
+        if !has_same_files {
+            self.files = KnownFiles::default();
+            let references = document.lines().filter(|line| line.text().trim_start().starts_with('1'));
+            changed.extend(references.map(|line| line.id()));
+        }
+        for line in difference.removed.iter().chain(&changed).filter_map(|id| before.document.line(*id)) {
             self.forget(line);
         }
-        for line in new.iter().filter_map(|id| document.line(*id)) {
-            let found = self.check(line, subject);
-            if !found.is_empty() {
-                self.own.insert(line.id(), found);
-            }
-            if depends_on_neighbours(line.meaning()) {
-                self.neighbourly.insert(line.id());
-            }
+        for line in changed.iter().filter_map(|id| document.line(*id)) {
+            self.learn(line, subject);
         }
         let mut issues = header::check(subject);
-        let inverted = self.neighbours(subject, &mut issues);
-        let before = std::mem::replace(&mut self.inverted, inverted);
-        let turned: Vec<LineId> = before.symmetric_difference(&self.inverted).copied().collect();
-        for id in turned.iter().filter(|id| !new.contains(id)) {
-            if let Some(line) = document.line(*id) {
-                self.drop_content(line, before.contains(id));
-                self.add_content(line);
-            }
-        }
-        for line in new.iter().filter_map(|id| document.line(*id)) {
-            self.add_content(line);
-        }
-        self.copies(document, &mut issues);
+        let inverted = self.check_neighbours(subject, &mut issues);
+        self.find_copies(document, &inverted, &mut issues);
         for (line, found) in &self.own {
-            issues.extend(found.iter().map(|(kind, detail)| issue(*kind, *line, detail.clone())));
+            issues.extend(found.iter().map(|(kind, detail)| Issue::at(*line, *kind, detail.clone())));
         }
         issues.sort_by_cached_key(|issue| (issue.line.and_then(|line| document.position(line)), issue.kind));
         self.issues = issues.into();
@@ -199,66 +165,65 @@ impl Checks {
     }
 
     fn forget(&mut self, line: &Line) {
-        self.own.remove(&line.id());
-        self.neighbourly.remove(&line.id());
-        self.drop_content(line, self.inverted.contains(&line.id()));
-    }
-
-    fn drop_content(&mut self, line: &Line, inverted: bool) {
-        let Some(content) = content(line, inverted) else { return };
-        if let Some(lines) = self.contents.get_mut(&content) {
-            lines.retain(|id| *id != line.id());
+        let id = line.id();
+        self.own.remove(&id);
+        self.neighbourly.remove(&id);
+        if let Some(content) = content(line)
+            && let Some(lines) = self.contents.get_mut(&content)
+        {
+            lines.retain(|other| *other != id);
             if lines.is_empty() {
                 self.contents.remove(&content);
             }
         }
-        self.repeated.remove(&line.id());
     }
 
-    fn add_content(&mut self, line: &Line) {
-        let Some(content) = content(line, self.inverted.contains(&line.id())) else { return };
-        let lines = self.contents.entry(content).or_default();
-        lines.push(line.id());
-        if lines.len() > 1 {
-            self.repeated.insert(line.id());
+    fn learn(&mut self, line: &Line, subject: &Subject<'_>) {
+        let id = line.id();
+        let Findings(found) = self.check(line, subject);
+        if !found.is_empty() {
+            self.own.insert(id, found);
+        }
+        if depends_on_neighbours(line.meaning()) {
+            self.neighbourly.insert(id);
+        }
+        if let Some(content) = content(line) {
+            self.contents.entry(content).or_default().push(id);
         }
     }
 
-    /// Finds lines that draw the same as one before them.
-    fn copies(&self, document: &Document, issues: &mut Vec<Issue>) {
-        let mut done = BTreeSet::new();
-        for id in &self.repeated {
-            let Some(line) = document.line(*id) else { continue };
-            let Some(content) = content(line, self.inverted.contains(id)) else { continue };
-            let Some(lines) = self.contents.get(&content).filter(|lines| lines.len() > 1) else { continue };
-            let mut lines = lines.clone();
-            lines.sort_by_key(|id| document.position(*id));
-            if done.insert(lines[0]) {
-                let copy = |line: &LineId| issue(IssueKind::Copy, *line, Detail::Line(lines[0]));
-                issues.extend(lines[1..].iter().map(copy));
+    /// Finds lines that draw the same as one before them. Files that are turned inside out are others.
+    fn find_copies(&self, document: &Document, inverted: &BTreeSet<LineId>, issues: &mut Vec<Issue>) {
+        for lines in self.contents.values().filter(|lines| lines.len() > 1) {
+            let (turned, usual): (Vec<LineId>, Vec<LineId>) = lines.iter().partition(|id| inverted.contains(id));
+            for mut same in [turned, usual] {
+                same.sort_by_key(|id| document.position(*id));
+                if let [first, copies @ ..] = &same[..] {
+                    issues.extend(copies.iter().map(|copy| Issue::at(*copy, IssueKind::Copy, Detail::Line(*first))));
+                }
             }
         }
     }
 
     /// Checks lines that depend on those around them. Gives the references that are turned inside out.
-    fn neighbours(&mut self, subject: &Subject<'_>, issues: &mut Vec<Issue>) -> BTreeSet<LineId> {
+    fn check_neighbours(&mut self, subject: &Subject<'_>, issues: &mut Vec<Issue>) -> BTreeSet<LineId> {
         let document = subject.document;
         let mut inverted = BTreeSet::new();
         for id in &self.neighbourly {
             let Some(position) = document.position(*id) else { continue };
             let Some(line) = document.line_at(position) else { continue };
             if matches!(line.meaning(), Meaning::InvertNext) {
-                let next = document.lines().skip(position + 1).find(|line| *line.meaning() != Meaning::Blank);
-                match next.map(|next| (next, next.meaning())) {
+                match document.text_behind(position).map(|(_, next)| (next, next.meaning())) {
                     Some((next, Meaning::Reference(reference))) => {
                         inverted.insert(next.id());
-                        if let Some(axis) = flat_axis(&mut self.files, reference, subject) {
-                            issues.push(issue(IssueKind::InvertsFlat, *id, Detail::Axis(axis)));
+                        let flat = facts(&mut self.files, reference, subject).map_or([false; 3], |facts| facts.flat);
+                        if let Some(axis) = flat.iter().position(|flat| *flat) {
+                            issues.push(Issue::at(*id, IssueKind::InvertsFlat, Detail::Axis(axis)));
                         }
                     }
                     // A broken reference has an issue of its own.
-                    Some((next, Meaning::Faulty(_))) if next.text().trim_start().starts_with("1 ") => {}
-                    _ => issues.push(issue(IssueKind::InvertsNothing, *id, Detail::None)),
+                    Some((next, Meaning::Faulty(_))) if next.text().split_ascii_whitespace().next() == Some("1") => {}
+                    _ => issues.push(Issue::at(*id, IssueKind::InvertsNothing, Detail::None)),
                 }
                 continue;
             }
@@ -267,124 +232,92 @@ impl Checks {
                 !matches!(line.meaning(), Meaning::Blank | Meaning::Comment | Meaning::Facing(_) | Meaning::InvertNext)
             });
             if let Some(before) = before.filter(|before| before.meaning() == line.meaning()) {
-                issues.push(issue(IssueKind::Copy, *id, Detail::Line(before.id())));
+                issues.push(Issue::at(*id, IssueKind::Copy, Detail::Line(before.id())));
             }
         }
         inverted
     }
 
     /// Finds what is wrong with a line, whatever stands around it.
-    fn check(&mut self, line: &Line, subject: &Subject<'_>) -> Vec<Found1> {
-        let mut found = Vec::new();
-        let mut add = |kind, detail| found.push((kind, detail));
-        let words: Vec<&str> = line.text().split_ascii_whitespace().collect();
+    fn check(&mut self, line: &Line, subject: &Subject<'_>) -> Findings {
+        let mut found = Findings::default();
+        let text = line.text();
+        let words: Vec<&str> = text.split_ascii_whitespace().collect();
         match line.meaning() {
             Meaning::Faulty(fault) => {
-                add_fault(*fault, &mut add);
-                let is_named = matches!(fault, Fault::Number | Fault::Slash | Fault::Flattened) && words[0] == "1";
-                if is_named {
+                found.fault(*fault);
+                if matches!(fault, Fault::Number | Fault::Slash | Fault::Flattened) && words[0] == "1" {
                     let name = words[14..].join(" ");
-                    if *fault == Fault::Number && name.contains('/') {
-                        add(IssueKind::Slash, Detail::None);
-                    }
-                    if matches!(subject.library.find(&name), Found::Missing) {
-                        add(IssueKind::MissingFile, Detail::None);
-                    }
-                    check_name(&name, words.len(), &mut add);
+                    found.note(*fault == Fault::Number && name.contains('/'), IssueKind::Slash);
+                    found.note(matches!(subject.library.find(&name), Found::Missing), IssueKind::MissingFile);
+                    found.name(&name, words.len());
                 }
             }
             Meaning::Reference(reference) => {
-                if check_colour(reference.colour, subject.palette, &mut add) {
-                    self.check_reference(reference, subject, &mut add);
-                    check_name(&reference.name, words.len(), &mut add);
-                    if reference.colour == Colour::EDGE {
-                        add(IssueKind::FaceColour, Detail::None);
-                    }
+                if found.colour(reference.colour, subject.palette) {
+                    self.check_reference(reference, subject, &mut found);
+                    found.name(&reference.name, words.len());
+                    found.note(reference.colour == Colour::EDGE, IssueKind::FaceColour);
                 }
             }
             Meaning::Shape(shape) => {
-                if shape.kind() == ShapeKind::Vertex || check_colour(shape.colour, subject.palette, &mut add) {
-                    check_shape(shape, subject.limits, &mut add);
+                if shape.kind() == ShapeKind::Vertex || found.colour(shape.colour, subject.palette) {
+                    found.shape(shape, subject.limits);
                 }
             }
-            Meaning::Facing(facing) => check_facing(*facing, &words, &mut add),
-            Meaning::InvertNext if words.len() > 3 => add(IssueKind::CertifiesClipping, Detail::None),
-            Meaning::Constant(constant) => add(IssueKind::Constant, Detail::Text(constant.name.clone())),
+            Meaning::Facing(facing) => {
+                let clips = words.contains(&"CLIP") || words.contains(&"NOCLIP");
+                found.note(clips && words.contains(&"CERTIFY"), IssueKind::CertifiesClipping);
+                found.note(facing.clockwise == Some(true), IssueKind::Clockwise);
+            }
+            Meaning::InvertNext => found.note(words.len() > 3, IssueKind::CertifiesClipping),
+            Meaning::Constant(constant) => found.add(IssueKind::Constant, Detail::Text(constant.name.clone())),
             Meaning::Solid(solid) => {
                 if let Solid::Compile(name) = &**solid {
-                    add(IssueKind::UnfinishedSolid, Detail::Text(name.clone()));
+                    found.add(IssueKind::UnfinishedSolid, Detail::Text(name.clone()));
                 }
             }
             // Pieces of a picture look like anything.
-            Meaning::Textured(inner) if matches!(**inner, Meaning::Faulty(fault) if fault != Fault::NoType) => {
-                add(IssueKind::Texture, Detail::None);
+            Meaning::Textured(inner) => {
+                found.note(matches!(**inner, Meaning::Faulty(fault) if fault != Fault::NoType), IssueKind::Texture);
             }
             Meaning::Comment => match words[..] {
-                [_, "//", text, ..] if text.starts_with("Inlined") => add(IssueKind::InliningTrace, Detail::None),
-                [_, "/", ..] => add(IssueKind::CommentStroke, Detail::None),
-                [_, "!LPE", "TODO", ref text @ ..] => add(IssueKind::ToDo, Detail::Text(text.join(" "))),
+                [_, "//", text, ..] => found.note(text.starts_with("Inlined"), IssueKind::InliningTrace),
+                [_, "/", ..] => found.add(IssueKind::CommentStroke, Detail::None),
+                [_, "!LPE", "TODO", ref text @ ..] => found.add(IssueKind::ToDo, Detail::Text(text.join(" "))),
                 _ => {}
             },
             _ => {}
         }
-        let is_own = matches!(words.get(1), Some(&"!LPE" | &"!DATA")) && words[0] == "0";
-        if is_own && !matches!(line.meaning(), Meaning::Constant(_) | Meaning::Faulty(Fault::Unnamed)) {
-            add(IssueKind::OwnCommand, Detail::None);
-        }
-        let numbers = match words.first() {
-            Some(&"1") => words.get(2..14),
-            Some(&"2" | &"3" | &"4" | &"5") => words.get(2..),
-            _ => None,
-        };
-        let has_exponent = |word: &&str| word.contains(['e', 'E']) && word.parse::<Decimal>().is_ok();
-        if numbers.is_some_and(|numbers| numbers.iter().any(has_exponent)) {
-            add(IssueKind::Exponent, Detail::None);
-        }
+        let is_own = matches!(words[..], ["0", "!LPE" | "!DATA", ..]);
+        let has_own_issue = matches!(line.meaning(), Meaning::Constant(_) | Meaning::Faulty(Fault::Unnamed));
+        found.note(is_own && !has_own_issue, IssueKind::OwnCommand);
+        found.note(!text.trim_start().starts_with('0') && without_exponents(text) != text, IssueKind::Exponent);
         found
     }
 
-    fn check_reference(
-        &mut self,
-        reference: &Reference,
-        subject: &Subject<'_>,
-        add: &mut dyn FnMut(IssueKind, Detail),
-    ) {
-        let (file, definition) = match subject.library.find(&reference.name) {
-            Found::Here(file, definition) => (file, definition),
-            Found::NotLoaded(_) => return,
-            Found::Missing => return add(IssueKind::MissingFile, Detail::None),
+    fn check_reference(&mut self, reference: &Reference, subject: &Subject<'_>, found: &mut Findings) {
+        let Some(facts) = facts(&mut self.files, reference, subject) else {
+            let is_missing = matches!(subject.library.find(&reference.name), Found::Missing);
+            return found.note(is_missing, IssueKind::MissingFile);
         };
-        let mut path: Vec<FileKey> = subject.file.cloned().into_iter().collect();
-        if path.contains(&file) {
-            return add(IssueKind::Circular, Detail::None);
-        }
-        let facts = self.files.facts(&file, &definition, subject.library, &mut path);
         if facts.circular {
-            return add(IssueKind::Circular, Detail::None);
+            return found.add(IssueKind::Circular, Detail::None);
         }
-        if facts.moved {
-            add(IssueKind::Moved, Detail::None);
-        }
+        found.note(facts.moved, IssueKind::Moved);
         if facts.flat == [true; 3] {
-            return add(IssueKind::EmptyFile, Detail::None);
+            return found.add(IssueKind::EmptyFile, Detail::None);
         }
         for (axis, column) in reference.placement.matrix.columns().into_iter().enumerate() {
             if facts.flat[axis] && (column.real().length() - 1.0).abs() > STRETCHED {
-                add(IssueKind::StretchedFlat, Detail::Axis(axis));
+                found.add(IssueKind::StretchedFlat, Detail::Axis(axis));
             }
         }
     }
 }
 
-/// The axis along which a file that is to be turned inside out has no size.
-fn flat_axis(files: &mut KnownFiles, reference: &Reference, subject: &Subject<'_>) -> Option<usize> {
-    let Found::Here(file, definition) = subject.library.find(&reference.name) else { return None };
-    let mut path = subject.file.cloned().into_iter().collect();
-    files.facts(&file, &definition, subject.library, &mut path).flat.iter().position(|flat| *flat)
-}
-
-fn issue(kind: IssueKind, line: LineId, detail: Detail) -> Issue {
-    Issue { kind, line: Some(line), detail }
+fn facts(files: &mut KnownFiles, reference: &Reference, subject: &Subject<'_>) -> Option<Facts> {
+    files.facts(&reference.name, subject.library, &mut subject.file.cloned().into_iter().collect())
 }
 
 /// Whether what a line says depends on the lines around it.
@@ -400,126 +333,119 @@ fn depends_on_neighbours(meaning: &Meaning) -> bool {
     }
 }
 
-/// What a line draws, in the same words for all lines that draw the same. The colour makes no difference.
-fn content(line: &Line, inverted: bool) -> Option<Content> {
+/// What a line draws, in the same words for all lines that draw the same.
+fn content(line: &Line) -> Option<Content> {
     match line.meaning() {
         Meaning::Shape(shape) => {
-            let keys: Vec<VertexKey> = shape.points().iter().map(|point| VertexKey::new(*point)).collect();
+            let mut keys: Vec<VertexKey> = shape.points().iter().map(|point| VertexKey::new(*point)).collect();
             // Where it starts makes no difference; for surfaces, the direction does.
-            let same = |turned: Vec<VertexKey>| {
-                let mut all = [None; 4];
-                turned.into_iter().zip(&mut all).for_each(|(key, place)| *place = Some(key));
-                all
-            };
-            let keys = match shape.kind() {
-                ShapeKind::Line | ShapeKind::Conditional => same(vec![keys[0].min(keys[1]), keys[0].max(keys[1])]),
+            match shape.kind() {
+                ShapeKind::Line | ShapeKind::Conditional => {
+                    keys.truncate(2);
+                    keys.sort();
+                }
                 ShapeKind::Triangle | ShapeKind::Quad => {
                     let least = (0..keys.len()).min_by_key(|at| keys[*at])?;
-                    same((0..keys.len()).map(|step| keys[(least + step) % keys.len()]).collect())
+                    keys.rotate_left(least);
                 }
                 ShapeKind::Vertex | ShapeKind::Distance | ShapeKind::Protractor => return None,
-            };
+            }
             Some(Content::Shape(shape.kind(), keys))
         }
         Meaning::Reference(reference) => {
             let [x, y, z] = reference.placement.matrix.0;
-            let numbers: Vec<Decimal> = [reference.placement.offset, x, y, z].iter().flat_map(|row| row.0).collect();
-            let name = reference.name.to_lowercase();
-            Some(Content::Reference(Box::new((inverted, name, std::array::from_fn(|at| tidy(numbers[at]).stripped())))))
+            let numbers = [reference.placement.offset, x, y, z].into_iter().flat_map(|row| row.0);
+            let numbers = numbers.map(|number| tidy(number).stripped()).collect();
+            Some(Content::Reference(reference.name.to_lowercase(), numbers))
         }
         _ => None,
     }
 }
 
-fn add_fault(fault: Fault, add: &mut dyn FnMut(IssueKind, Detail)) {
-    let (kind, detail) = match fault {
-        Fault::NoType => (IssueKind::NoLineType, Detail::None),
-        Fault::UnknownType(kind) => (IssueKind::UnknownLineType, Detail::Text(kind.to_string())),
-        Fault::WordCount { found, needed } => (IssueKind::WordCount, Detail::Text(format!("{found} of {needed}"))),
-        Fault::Colour => (IssueKind::Colour, Detail::None),
-        Fault::Number => (IssueKind::Number, Detail::None),
-        Fault::SameEnds => (IssueKind::SamePoints, Detail::None),
-        Fault::Flattened => (IssueKind::Flattened, Detail::None),
-        Fault::Slash => (IssueKind::Slash, Detail::None),
-        Fault::Texture => (IssueKind::Texture, Detail::None),
-        Fault::Unnamed => (IssueKind::UnnamedPicture, Detail::None),
-    };
-    add(kind, detail);
+/// What is found in one line alone.
+#[derive(Default)]
+struct Findings(Vec<(IssueKind, Detail)>);
+
+impl Findings {
+    fn add(&mut self, kind: IssueKind, detail: Detail) {
+        self.0.push((kind, detail));
+    }
+
+    fn note(&mut self, is_wrong: bool, kind: IssueKind) {
+        if is_wrong {
+            self.add(kind, Detail::None);
+        }
+    }
+
+    fn fault(&mut self, fault: Fault) {
+        let kind = match fault {
+            Fault::NoType => IssueKind::NoLineType,
+            Fault::UnknownType(kind) => return self.add(IssueKind::UnknownLineType, Detail::Text(kind.to_string())),
+            Fault::WordCount { found, needed } => {
+                return self.add(IssueKind::WordCount, Detail::Text(format!("{found} of {needed}")));
+            }
+            Fault::Colour => IssueKind::Colour,
+            Fault::Number => IssueKind::Number,
+            Fault::SameEnds => IssueKind::SamePoints,
+            Fault::Flattened => IssueKind::Flattened,
+            Fault::Slash => IssueKind::Slash,
+            Fault::Texture => IssueKind::Texture,
+            Fault::Unnamed => IssueKind::UnnamedPicture,
+        };
+        self.add(kind, Detail::None);
+    }
+
+    fn name(&mut self, name: &str, words: usize) {
+        self.note(words > 15, IssueKind::NameWithSpace);
+        self.note(name.chars().any(char::is_uppercase), IssueKind::UpperCase);
+    }
+
+    /// Says whether the colour exists.
+    fn colour(&mut self, colour: Colour, palette: &Palette) -> bool {
+        let is_known = palette.knows(colour);
+        let is_mixed = matches!(colour, Colour::Code(code) if palette.mixed(code).is_some());
+        self.note(!is_known, IssueKind::Colour);
+        self.note(is_known && is_mixed, IssueKind::MixedColour);
+        is_known
+    }
+
+    fn shape(&mut self, shape: &Shape, limits: Limits) {
+        let points: Vec<Vector> = shape.points().iter().map(|point| point.real()).collect();
+        let is_same = |a: usize, b: usize| is_same_point(points[a], points[b]);
+        let is_edge = shape.colour == Colour::EDGE;
+        self.note(shape.kind().is_face() && is_edge, IssueKind::FaceColour);
+        match shape.kind() {
+            ShapeKind::Vertex => {
+                let [x, y, z] = shape.points()[0].0;
+                self.add(IssueKind::OwnPoint, Detail::Text(format!("{x} {y} {z}")));
+            }
+            ShapeKind::Line => self.note(!is_edge, IssueKind::EdgeColour),
+            ShapeKind::Triangle => {
+                let is_straight = corner_angles(&points).iter().any(|angle| !STRAIGHT.contains(angle));
+                self.note(is_straight, IssueKind::CornersInLine);
+                self.note(is_same(0, 1) || is_same(1, 2) || is_same(2, 0), IssueKind::SamePoints);
+            }
+            ShapeKind::Quad => {
+                if (0..4).any(|at| is_same(at, (at + 1) % 4)) {
+                    self.add(IssueKind::SameCorners, Detail::None);
+                } else if let Some((kind, detail)) = Quad::new(&points).fault(limits) {
+                    self.add(kind, detail);
+                }
+            }
+            ShapeKind::Conditional => {
+                let is_always_seen = is_same(2, 3);
+                self.note(is_always_seen, IssueKind::SameControls);
+                self.note(!is_always_seen && is_never_seen(&points), IssueKind::NeverSeen);
+                self.note(!is_edge, IssueKind::EdgeColour);
+            }
+            ShapeKind::Distance | ShapeKind::Protractor => {}
+        }
+    }
 }
 
-fn check_name(name: &str, words: usize, add: &mut dyn FnMut(IssueKind, Detail)) {
-    if words > 15 {
-        add(IssueKind::NameWithSpace, Detail::None);
-    }
-    if name.chars().any(char::is_uppercase) {
-        add(IssueKind::UpperCase, Detail::None);
-    }
-}
-
-/// Whether the colour exists.
-fn check_colour(colour: Colour, palette: &Palette, add: &mut dyn FnMut(IssueKind, Detail)) -> bool {
-    if !palette.knows(colour) {
-        add(IssueKind::Colour, Detail::None);
-        return false;
-    }
-    if matches!(colour, Colour::Code(code) if palette.mixed(code).is_some()) {
-        add(IssueKind::MixedColour, Detail::None);
-    }
-    true
-}
-
-fn check_facing(facing: Facing, words: &[&str], add: &mut dyn FnMut(IssueKind, Detail)) {
-    if words.contains(&"CERTIFY") && (words.contains(&"CLIP") || words.contains(&"NOCLIP")) {
-        add(IssueKind::CertifiesClipping, Detail::None);
-    }
-    if facing.clockwise == Some(true) {
-        add(IssueKind::Clockwise, Detail::None);
-    }
-}
-
-fn check_shape(shape: &Shape, limits: Limits, add: &mut dyn FnMut(IssueKind, Detail)) {
-    let points: Vec<Vector> = shape.points().iter().map(|point| point.real()).collect();
-    let is_edge = shape.colour == Colour::EDGE;
-    let is_same = |a: usize, b: usize| (points[a] - points[b]).length() < SAME;
-    match shape.kind() {
-        ShapeKind::Vertex => {
-            let [x, y, z] = shape.points()[0].0;
-            add(IssueKind::OwnPoint, Detail::Text(format!("{x} {y} {z}")));
-        }
-        ShapeKind::Line if !is_edge => add(IssueKind::EdgeColour, Detail::None),
-        ShapeKind::Triangle => {
-            if corner_angles(&points).iter().any(|angle| !STRAIGHT.contains(angle)) {
-                add(IssueKind::CornersInLine, Detail::None);
-            }
-            if is_same(0, 1) || is_same(1, 2) || is_same(2, 0) {
-                add(IssueKind::SamePoints, Detail::None);
-            }
-            if is_edge {
-                add(IssueKind::FaceColour, Detail::None);
-            }
-        }
-        ShapeKind::Quad => {
-            if (0..4).any(|at| is_same(at, (at + 1) % 4)) {
-                add(IssueKind::SameCorners, Detail::None);
-            } else if let Some((kind, detail)) = Quad::new(&points).fault(limits) {
-                add(kind, detail);
-            }
-            if is_edge {
-                add(IssueKind::FaceColour, Detail::None);
-            }
-        }
-        ShapeKind::Conditional => {
-            if is_same(2, 3) {
-                add(IssueKind::SameControls, Detail::None);
-            } else if is_never_seen(&points) {
-                add(IssueKind::NeverSeen, Detail::None);
-            }
-            if !is_edge {
-                add(IssueKind::EdgeColour, Detail::None);
-            }
-        }
-        ShapeKind::Line | ShapeKind::Distance | ShapeKind::Protractor => {}
-    }
+/// Whether two points are so close that they count as one.
+pub(crate) fn is_same_point(a: Vector, b: Vector) -> bool {
+    (a - b).length() < SAME
 }
 
 /// The angles at the corners of a surface.
@@ -580,7 +506,7 @@ impl Quad {
         self.normals[0].angle(self.normals[2])
     }
 
-    fn fault(&self, limits: Limits) -> Option<Found1> {
+    fn fault(&self, limits: Limits) -> Option<(IssueKind, Detail)> {
         match self.opposed()[..] {
             [first, _] => return Some((IssueKind::Crossed, Detail::Swap(if first == 1 { 0 } else { 1 }))),
             [_] | [_, _, _] => return Some((IssueKind::Concave, Detail::None)),
@@ -596,9 +522,4 @@ impl Quad {
             (bend > limits.warning).then_some((IssueKind::SlightlyBent, bent))
         }
     }
-}
-
-/// The corners of a shape as exact points, for repairs.
-pub(crate) fn corners(shape: &Shape) -> [Point; 4] {
-    std::array::from_fn(|at| shape.points().get(at).copied().unwrap_or(Point::ZERO))
 }

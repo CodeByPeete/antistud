@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::meaning::Meaning;
 use crate::parse::{Constants, names_constants, parse};
+use crate::texture::TextureLine;
 
 /// Names one line for as long as it exists, wherever it moves and however its text changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -51,6 +52,15 @@ impl Line {
     /// What it says.
     pub const fn meaning(&self) -> &Meaning {
         &self.meaning
+    }
+
+    /// Whether it only says something about the next line, which it can't be parted from.
+    pub fn is_for_next(&self) -> bool {
+        match &self.meaning {
+            Meaning::InvertNext => true,
+            Meaning::Texture(command) => matches!(**command, TextureLine::Next(_)),
+            _ => false,
+        }
     }
 }
 
@@ -125,6 +135,12 @@ impl Edit {
 impl FromIterator<Change> for Edit {
     fn from_iter<I: IntoIterator<Item = Change>>(changes: I) -> Self {
         Self { changes: changes.into_iter().collect() }
+    }
+}
+
+impl From<Change> for Edit {
+    fn from(change: Change) -> Self {
+        Self { changes: vec![change] }
     }
 }
 
@@ -307,6 +323,29 @@ impl Document {
         self.line_at(self.position(id)?)
     }
 
+    /// The nearest line in front of a position that isn't empty, and its position.
+    pub fn text_before(&self, position: usize) -> Option<(usize, &Arc<Line>)> {
+        self.first_text((0..position).rev())
+    }
+
+    /// The nearest line behind a position that isn't empty, and its position.
+    pub fn text_behind(&self, position: usize) -> Option<(usize, &Arc<Line>)> {
+        self.first_text(position + 1..self.len())
+    }
+
+    /// Where a line begins together with those before it that are only for it.
+    pub fn start_of(&self, mut position: usize) -> usize {
+        while let Some((before, _)) = self.text_before(position).filter(|(_, line)| line.is_for_next()) {
+            position = before;
+        }
+        position
+    }
+
+    fn first_text(&self, mut positions: impl Iterator<Item = usize>) -> Option<(usize, &Arc<Line>)> {
+        let line = |at| self.line_at(at).filter(|line| *line.meaning() != Meaning::Blank);
+        positions.find_map(|at| Some((at, line(at)?)))
+    }
+
     /// Makes the next Document.
     pub fn apply(&self, edit: &Edit) -> Result<Applied, Outdated> {
         let known = |id: LineId| self.position(id).ok_or(Outdated(id));
@@ -393,7 +432,7 @@ impl Document {
     /// The Edit that puts other lines in the place of those at some positions. Lines keep their names as long as
     /// there is a new one for them.
     pub fn splice(&self, positions: Range<usize>, texts: &[&str]) -> Edit {
-        let old: Vec<&Arc<Line>> = self.lines.iter().skip(positions.start).take(positions.len()).collect();
+        let old: Vec<&Arc<Line>> = positions.clone().map_while(|at| self.line_at(at)).collect();
         let mut changes: Vec<Change> = old
             .iter()
             .zip(texts)
@@ -506,6 +545,8 @@ impl Document {
 
 impl Line {
     fn new(id: LineId, text: &str, ending: Ending, constants: &mut Constants) -> Self {
+        // A line is one line, whoever made it.
+        let text = &*if text.contains(['\r', '\n']) { text.replace(['\r', '\n'], " ").into() } else { Cow::from(text) };
         let meaning = parse(text, constants);
         if let Meaning::Constant(constant) = &meaning {
             constants.define(constant);

@@ -1,4 +1,4 @@
-use ldraw::{CATEGORIES, HeaderField, LICENCES, Meaning};
+use ldraw::{HeaderField, LICENCES, Meaning, categories};
 
 use crate::Editor;
 
@@ -95,15 +95,11 @@ impl Editor {
             text: format!("{} {value}", field.start()),
             about: about.to_owned(),
         };
-        let author = match (&*self.author.name, &*self.author.user) {
-            (name, "") => name.to_owned(),
-            (name, user) => format!("{name} [{user}]"),
-        };
         let name = self.part().map(|part| part.name()).unwrap_or_default();
         let mut lines = vec![
             Suggestion { text: self.history_line(), about: "History, today".to_owned() },
             line(HeaderField::Name, name, "File name"),
-            line(HeaderField::Author, &author, "Author"),
+            line(HeaderField::Author, &self.author.to_string(), "Author"),
             line(HeaderField::Keywords, "", "Words to find the part by"),
             line(HeaderField::Help, "", "How to use the part"),
             line(HeaderField::CommandLine, "", "Options for old programs"),
@@ -112,7 +108,7 @@ impl Editor {
         lines.extend(KINDS.map(|(kind, about)| line(HeaderField::Kind, kind, about)));
         lines.extend(LICENCES.map(|licence| line(HeaderField::Licence, licence, "Licence")));
         lines.extend(LINES.iter().map(|(text, about)| Suggestion { text: (*text).into(), about: (*about).into() }));
-        lines.extend(CATEGORIES.map(|category| line(HeaderField::Category, category, "Category")));
+        lines.extend(categories().map(|category| line(HeaderField::Category, category, "Category")));
         lines
     }
 

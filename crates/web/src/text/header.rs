@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 use editor::KINDS;
-use ldraw::{CATEGORIES, Detail, Header, HeaderField, LICENCES};
+use ldraw::{Detail, Header, HeaderField, LICENCES, categories};
 
 use super::Issues;
 use crate::app::use_app;
@@ -34,7 +34,7 @@ fn choices(field: HeaderField) -> Vec<[&'static str; 2]> {
         }
         HeaderField::Category => {
             let none = ["", "The first word of the description"];
-            std::iter::once(none).chain(CATEGORIES.map(|name| [name, name])).collect()
+            std::iter::once(none).chain(categories().map(|name| [name, name])).collect()
         }
         _ => Vec::new(),
     }

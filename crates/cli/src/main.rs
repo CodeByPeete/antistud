@@ -153,7 +153,7 @@ async fn check(request: &Request<'_>, paths: &[&str]) -> Result<Value, Failure> 
         let Some(part) = desk.editor.part() else { continue };
         problems.extend(desk.editor.issues().iter().map(|issue| {
             json!({ "file": path, "line": issue.line.and_then(|line| part.document().position(line)).map(|at| at + 1),
-                "severity": issue.kind.severity(), "kind": issue.kind.id(), "problem": issue.words(part.document()),
+                "severity": issue.kind.severity(), "kind": issue.kind, "problem": issue.words(part.document()),
                 "fix": issue.kind.repair().words() })
         }));
         let id = part.id();
@@ -167,12 +167,12 @@ async fn fix(request: &Request<'_>, path: &Path, kinds: &[&str]) -> Result<Value
     if kinds.is_empty() {
         return run(request, "fix-all", path, &[]).await;
     }
-    if let Some(kind) = kinds.iter().find(|kind| IssueKind::ALL.iter().all(|known| known.id() != **kind)) {
-        return Err(format!("There is no kind of problem {kind}").into());
-    }
+    let known =
+        |kind: &&str| serde_json::from_value(json!(kind)).map_err(|_| format!("There is no kind of problem {kind}"));
+    let kinds: Vec<IssueKind> = kinds.iter().map(known).collect::<Result<_, _>>()?;
     let mut editor = open(request, path).await?;
     let mut issues = editor.issues().to_vec();
-    issues.retain(|issue| kinds.contains(&issue.kind.id()));
+    issues.retain(|issue| kinds.contains(&issue.kind));
     editor.fix(&issues)?;
     let changed = save(request, path, &editor).await?;
     Ok(json!({ "changed": changed, "fixed": issues.len(), "left": editor.issues().len() }))

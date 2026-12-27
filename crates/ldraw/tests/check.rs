@@ -83,6 +83,8 @@ impl Bench {
             ("parts/box.dat", "0 Box\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n4 16 0 0 1 1 0 1 1 1 1 0 1 1"),
             ("parts/flat.dat", "0 Flat\n4 16 0 0 0 1 0 0 1 0 1 0 0 1"),
             ("parts/empty.dat", "0 Empty"),
+            ("parts/line.dat", "0 Line\n2 24 0 0 0 1 0 0"),
+            ("parts/uses-old.dat", "0 Uses\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 old.dat"),
             ("parts/old.dat", "0 ~Moved to older\n1 16 1 0 0 0 0 1 0 1 0 -1 0 0 older.dat"),
             ("parts/older.dat", "0 ~Moved to box\n1 4 0 2 0 1 0 0 0 1 0 0 0 1 box.dat"),
             ("parts/ring.dat", "0 Ring\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 ring2.dat"),
@@ -172,6 +174,10 @@ const LINES: &[(&str, &[IssueKind], &str)] = {
         ("1 1 5 0 0 1 0 0 0 1 0 0 0 1 empty.dat", &[EmptyFile], "1 1 5 0 0 1 0 0 0 1 0 0 0 1 empty.dat"),
         ("1 16 0 0 0 1 0 0 0 1 0 0 0 1 BOX.dat", &[UpperCase], "1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat"),
         ("1 16 0 0 0 2 0 0 0 -5 0 0 0 2 flat.dat", &[StretchedFlat], "1 16 0 0 0 2 0 0 0 -1 0 0 0 2 flat.dat"),
+
+        ("1 16 0 0 0 2 0 0 0 5 0 0 0 3 line.dat", &[StretchedFlat; 2], "1 16 0 0 0 2 0 0 0 1 0 0 0 1 line.dat"),
+        // Only the file itself counts, not one in it.
+        ("1 16 0 0 0 1 0 0 0 1 0 0 0 1 uses-old.dat", &[], "1 16 0 0 0 1 0 0 0 1 0 0 0 1 uses-old.dat"),
         ("1 24 0 0 0 1 0 0 0 1 0 0 0 1 box.dat", &[FaceColour], "1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat"),
         // TXT-224 TXT-216
         ("2 24 1 1 1 1 1 1", &[SamePoints], ""),
@@ -221,6 +227,15 @@ const LINES: &[(&str, &[IssueKind], &str)] = {
         ("1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat\n1 4 0 0 0 1.0 0 0 0 1 0 0 0 1 box.dat", &[Copy],
             "1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat"),
         ("0 !TEXMAP END\n0 // same\n0 !TEXMAP END", &[Copy], "0 !TEXMAP END\n0 // same"),
+        // What was only for a line goes with it, so that it doesn't change the next one.
+        ("0 BFC INVERTNEXT\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 none.dat\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat",
+            &[MissingFile], "1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat"),
+        ("0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 1 0 a.png\n0 BFC INVERTNEXT\n3 16 0 0 0 1 0 0 0 1 0", &[InvertsNothing],
+            "0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 1 0 a.png\n3 16 0 0 0 1 0 0 0 1 0"),
+        // A reference with tabs, which has an issue of its own.
+        ("0 BFC INVERTNEXT\n1\t16 0 0 0 1 0 0 0 1 0 0 0 1 s/none.dat", &[Slash, MissingFile], ""),
+        // Two corners that are the same for the check are so for the repair.
+        ("4 16 0 0 0 0.00005 0 0 10 10 0 0 10 0", &[SameCorners], "3 16 .00005 0 0 10 10 0 0 10 0"),
     ]
 };
 
@@ -256,9 +271,40 @@ fn repairs_only_what_is_asked_for() {
     assert!(one.contains("2 4 0 0 0 1 0 0") && one.contains("CONST"));
     let same = bench.fixed(&text, |issue| issue.kind == IssueKind::EdgeColour);
     assert_eq!(same, text.replace("2 4 ", "2 24 "));
+    // A constant in solids, but not where the name is one of a body; and in lines that name something unknown.
+    let used = "0 !LPE CSG_EPSILON q\n0 !LPE CSG_UNION a q out\n2 24 q p 0 0 0 0";
+    let written = bench.fixed(&format!("0 !LPE CONST q = 8\n{used}"), |issue| issue.kind == IssueKind::Constant);
+    assert_eq!(written, used.replace("EPSILON q", "EPSILON 8").replace("24 q", "24 8"));
+    // The direction of the corners isn't lost with what doesn't belong there.
+    let certified = bench.fixed("0 A\n0 BFC CERTIFY CLIP CW", |issue| issue.kind == IssueKind::CertifiesClipping);
+    assert_eq!(certified, "0 A\n0 BFC CERTIFY CW");
     // "Fix all" keeps what only its author may throw away.
     let safe = bench.fixed(&text, |issue| matches!(issue.kind.repair(), ldraw::Repair::Safe(_)));
     assert!(safe.contains("0 !LPE CONST a = 1") && !safe.contains(bent) && !safe.contains("2 4 "));
+}
+
+/// Files that use each other often or in a long chain are judged at once and without an end.
+///
+/// proves: FMT-073
+#[test]
+fn judges_files_in_files() {
+    const PLACE: &str = "1 16 0 0 0 1 0 0 0 1 0 0 0 1";
+    let kinds = |files: &[String]| {
+        let mut bench = Bench::new();
+        let library = Arc::get_mut(&mut bench.library).unwrap();
+        for (at, text) in files.iter().enumerate() {
+            library.insert(FileKey::new(Layer::Beside, &format!("f{at}.dat")), Document::parse(text));
+        }
+        bench.kinds(&format!("{PLACE} f0.dat"))
+    };
+    let chain = |last: usize| (0..=last).map(|at| format!("0 F\n{PLACE} f{}.dat", at + 1));
+    let shape = "0 F\n4 16 0 0 0 1 0 0 1 1 0 0 1 0".to_owned();
+    // The last two use each other.
+    assert_eq!(kinds(&chain(20).chain([format!("{PLACE} f20.dat")]).collect::<Vec<_>>()), [IssueKind::Circular]);
+    assert_eq!(kinds(&chain(20).chain([shape.clone()]).collect::<Vec<_>>()), []);
+    // One shape in 4^30 places.
+    let often = chain(29).map(|text| text.clone() + &text[3..].repeat(3)).chain([shape]).collect::<Vec<_>>();
+    assert_eq!(kinds(&often), [IssueKind::StretchedFlat; 0]);
 }
 
 /// proves: FMT-085
@@ -321,6 +367,20 @@ const HEADERS: &[(&str, &[IssueKind], &str)] = {
 0 Author: Ann [ann1]
 0 !LDRAW_ORG Unofficial_Part
 0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+0 BFC CERTIFY CCW"),
+        // The line that is right stays, wherever it is.
+        ("0 Side
+0 Name: a.dat
+0 Author:
+0 Author: Ann
+0 !LDRAW_ORG Unofficial_Part
+0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt
+0 !LICENSE Free
+0 BFC CERTIFY CCW", &[Double, Double], "0 Side
+0 Name: a.dat
+0 Author: Ann
+0 !LDRAW_ORG Unofficial_Part
+0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt
 0 BFC CERTIFY CCW"),
         // Kind, name and title of a subpart have to agree, and an unofficial file has no release.
         ("0 ~~Side

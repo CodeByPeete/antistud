@@ -14,6 +14,7 @@ mod outline;
 mod parse;
 mod repair;
 mod solid;
+mod table;
 mod texture;
 mod words;
 
@@ -21,7 +22,7 @@ pub use check::{Author, Checks, Limits, Subject};
 pub use colour::{Colour, Finish, Grain, Paint, Palette, Rgb};
 pub use document::{Applied, Change, Difference, Document, Edit, Line, LineId, Outdated, Place};
 pub use flatten::{DEEPEST, Flattened, Placed, flatten, flatten_lines};
-pub use header::{CATEGORIES, Header, HeaderField, LICENCES};
+pub use header::{Header, HeaderField, LICENCES, categories};
 pub use inline::{Inlining, inline, restore};
 pub use issue::{Detail, Issue, IssueKind, Repair, Severity};
 pub use library::{Definition, FileKey, Found, Layer, Library};

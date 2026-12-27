@@ -60,7 +60,7 @@ pub fn Problems(issues: Issues) -> Element {
                 }
             }
             for kind in kinds {
-                Kind { key: "{kind.id()}", kind, issues: issues.clone() }
+                Kind { key: "{kind:?}", kind, issues: issues.clone() }
             }
         }
     }
@@ -89,14 +89,14 @@ fn Kind(kind: IssueKind, issues: Issues) -> Element {
             button { class: "problem-go", aria_expanded: is_open(), onclick: move |_| is_open.toggle(),
                 Icon { name: "problem" }
                 small { "{own.len()} ×" }
-                span { "{kind.summary()}" }
+                span { {kind.words().replace("{}", "…")} }
             }
             button { title: "Select all lines with it", onclick: inspect, "Select" }
             FixButton { issues: own.clone() }
         }
         div { class: "problem-group", hidden: !is_open(),
             for issue in own.iter().take(shown) {
-                Problem { key: "{issue.line:?} {issue.detail}", issue: issue.clone() }
+                Problem { key: "{issue.line:?} {issue.detail:?}", issue: issue.clone() }
             }
             if rest > 0 {
                 button { class: "row", onclick: move |_| most += MOST, "{rest} more" }
