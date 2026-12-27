@@ -31,6 +31,9 @@ pub struct Viewing {
     pub aim: Aim,
     /// Which kinds can be selected.
     pub kinds: Kinds,
+    /// Whether the pointer goes through transparent surfaces. Then what comes from other files is transparent too.
+    #[serde(skip)]
+    pub sees_through: bool,
     /// How a selection grows.
     pub growth: Growth,
     /// What dragging does.
@@ -279,6 +282,7 @@ impl Default for Viewing {
             line_width: 1.5,
             aim: Aim::Faces,
             kinds: Kinds::default(),
+            sees_through: false,
             growth: Growth::default(),
             act: Act::Select,
             snap: Snap::default(),
