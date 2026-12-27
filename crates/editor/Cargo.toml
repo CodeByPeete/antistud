@@ -14,7 +14,6 @@ decimal.workspace = true
 ldraw.workspace = true
 mesh.workspace = true
 serde.workspace = true
-serde_json.workspace = true
 tools.workspace = true
 tracing.workspace = true
 viewport.workspace = true

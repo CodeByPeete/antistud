@@ -11,3 +11,9 @@ workspace = true
 
 [dependencies]
 editor.workspace = true
+ldraw.workspace = true
+png.workspace = true
+pollster.workspace = true
+serde_json.workspace = true
+tools.workspace = true
+viewport.workspace = true

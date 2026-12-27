@@ -65,6 +65,17 @@ pub struct Picture {
     pub pixels: Vec<u8>,
 }
 
+impl Picture {
+    /// The pixels with colours that are independent of their opacity, as picture files have them.
+    pub fn straight(&self) -> impl Iterator<Item = u8> {
+        self.pixels.as_chunks::<4>().0.iter().flat_map(|[colours @ .., opacity]| {
+            let straight = |colour: u8| (u32::from(colour) * 255 / u32::from(*opacity).max(1)).min(255) as u8;
+            let [red, green, blue] = colours.map(straight);
+            [red, green, blue, *opacity]
+        })
+    }
+}
+
 /// Draws scenes. It keeps every [`Model`] on the graphics chip as long as somebody holds it.
 pub struct Renderer {
     device: wgpu::Device,

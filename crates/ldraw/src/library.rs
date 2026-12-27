@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
 use serde::{Deserialize, Serialize};
@@ -141,6 +141,12 @@ impl Library {
             }
         }
         used
+    }
+
+    /// The files whose content has to be loaded before a part is complete, as far as that is known already.
+    pub fn wanted_by(&self, document: &Document) -> BTreeSet<FileKey> {
+        let used = self.used_by(document).files.into_iter();
+        used.filter_map(|(file, content)| content.is_none().then_some(file)).collect()
     }
 
     /// All files that exist, by layer and path.
