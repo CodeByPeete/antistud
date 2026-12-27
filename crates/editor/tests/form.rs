@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, reason = "a test may stop")]
 
 use decimal::Decimal;
-use editor::{Editor, Viewing};
-use ldraw::{Document, Point};
+use editor::{Editor, Problem, Viewing};
+use ldraw::{Document, FileKey, Layer, Point};
 use mesh::{Matrix, Placement, Vector};
 use tools::{Field, Selection, Tool, keyed};
 
@@ -121,4 +121,45 @@ fn a_tool_says_what_it_would_do() {
     assert_eq!(told(&mut editor, "colour"), nothing);
     select(&mut editor, &[0, 1]);
     assert_eq!(told(&mut editor, "colour"), said("2 coloured lines.", "Change 2 lines", true));
+}
+
+/// proves: GEB-129 GEB-130 GEB-131 GEB-132 GEB-127
+#[test]
+fn a_made_file_becomes_a_part_of_its_own() {
+    let (mut editor, mut viewing) = (editor("0 The first one"), Viewing::default());
+    let first = editor.part().unwrap().id();
+    editor.run_with(&mut viewing, "primitive", &[("detail".to_owned(), "48".to_owned())].into()).unwrap();
+    assert_eq!(editor.open_made(), Err(Problem::NothingSelected), "it isn't made yet");
+    editor.answer(editor.job().unwrap().run(&|_| {})).unwrap();
+    let made = editor.open_made().unwrap();
+    let part = editor.part().unwrap();
+    assert_eq!((part.id(), part.name()), (made, "1-4edge.dat"));
+    assert_eq!(part.file(), Some(&FileKey::new(Layer::Project, "p/48/1-4edge.dat")));
+    assert!(part.is_changed(), "it is in no file yet");
+    assert!(part.document().text().starts_with("0 Hi-Res Circle 0.25\n0 Name: 48\\1-4edge.dat"));
+
+    // The tool is still there for the next one, and nothing has changed in its part.
+    editor.show(first);
+    assert!(editor.part().unwrap().trial().is_some());
+    assert_eq!(editor.open_made(), Err(Problem::AlreadyOpen));
+    assert_eq!(editor.part().unwrap().id(), made, "it is shown instead");
+    editor.show(first);
+    editor.drop_tool();
+    assert_eq!(editor.part().unwrap().document().text(), "0 The first one");
+}
+
+#[test]
+fn tools_know_which_primitives_exist() {
+    let mut editor = editor("0");
+    editor.update_library(|library| {
+        for file in ["p/4-4ring3.dat", "p/4-4ring1.dat", "p/4-4ring2.dat", "p/4-4edge.dat"] {
+            library.list(FileKey::new(Layer::Official, file));
+        }
+    });
+    let settings = [("radius1", "1"), ("radius2", "4")].map(|(name, value)| (name.to_owned(), value.to_owned()));
+    editor.run_with(&mut Viewing::default(), "rings-and-cones", &settings.into()).unwrap();
+    editor.answer(editor.job().unwrap().run(&|_| {})).unwrap();
+    editor.apply_tool().unwrap();
+    let text = editor.part().unwrap().document().text();
+    assert!(text.contains("4-4ring1.dat") && !text.contains("4 16"), "{text}");
 }

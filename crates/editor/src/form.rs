@@ -3,7 +3,7 @@
 use decimal::Decimal;
 use ldraw::{Change, Colour, Meaning, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
-use tools::{Axes, Field, Kind, Meant, Select, Selection, SettingValue, Setup, Start, Tool};
+use tools::{Axes, Field, Kind, Meant, NewFile, Select, Selection, SettingValue, Setup, Start, Tool};
 
 use crate::{Answer, Editor, Part, Problem, Viewing, count};
 
@@ -27,6 +27,8 @@ pub struct Told {
     pub is_ready: bool,
     /// A text to take along.
     pub text: Option<String>,
+    /// The same as a file of its own.
+    pub file: Option<NewFile>,
 }
 
 impl Part {
@@ -37,10 +39,11 @@ impl Part {
             Ok(answer) => {
                 let counts = answer.output.counts.iter().filter(|count| count.number > 0).map(ToString::to_string);
                 let sentence = listed(&counts.collect::<Vec<_>>());
-                match answer.action(self.selection()) {
-                    Some(button) => Told { sentence, button, is_ready: true, text: answer.output.text.clone() },
-                    None => Told { text: answer.output.text.clone(), ..nothing(sentence) },
-                }
+                let told = match answer.action(self.selection()) {
+                    Some(button) => Told { sentence, button, is_ready: true, ..Told::default() },
+                    None => nothing(sentence),
+                };
+                Told { text: answer.output.text.clone(), file: answer.output.file.clone(), ..told }
             }
             Err(refusal) => nothing(format!("{refusal}.")),
         })

@@ -46,7 +46,7 @@
   <symbol id="redo" viewBox="0 0 20 20"><path d="M13 5l3 3-3 3M16 8H8a4 4 0 0 0 0 8h3"/></symbol>
   <symbol id="reduce" viewBox="0 0 20 20"><path d="M4 4h12v12H4zM4 4l12 12" opacity=".42"/><path d="M4 4h12v12H4z"/></symbol>
   <symbol id="review" viewBox="0 0 20 20"><path d="M4 4h12v9H9l-3 3v-3H4zM7 8.5l2 2 4-4"/></symbol>
-  <symbol id="ring" viewBox="0 0 20 20"><path d="M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12M10 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5" opacity=".42"/><path d="M10 5.8a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 0 0 0-8.4"/></symbol>
+  <symbol id="rings-and-cones" viewBox="0 0 20 20"><path d="M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12M10 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5" opacity=".42"/><path d="M10 5.8a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 0 0 0-8.4"/></symbol>
   <symbol id="rotate" viewBox="0 0 20 20"><path d="M15.5 7A6.5 6.5 0 1 0 16.5 11M16 3v4h-4"/></symbol>
   <symbol id="round" viewBox="0 0 20 20"><path d="M4 6h3M4 10h6M4 14h10" opacity=".42"/><path d="M14 14v0"/></symbol>
   <symbol id="save" viewBox="0 0 20 20"><path d="M4 4h10l2 2v10H4zM7 4v4h5V4M7 16v-4h6v4"/></symbol>

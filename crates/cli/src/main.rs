@@ -19,6 +19,7 @@ Usage:
   cli picture PART PICTURE.png             draws a part
 Options:
   --library FOLDER   the LDraw library (else the folder in the variable LDRAWDIR)
+  --font FILE        a font for the tool text; its name is that of the file without the ending
   --out FILE         write the changed part here instead
   --size PIXELS      width and height of the picture (1024)
   --view YAW,PITCH   from where the part is seen, in degrees (30,25)
@@ -53,7 +54,7 @@ impl<'a> Request<'a> {
         while let Some(word) = given.next() {
             match word.strip_prefix("--") {
                 Some("wireframe") => request.options.push(("wireframe", "")),
-                Some(name @ ("library" | "out" | "size" | "view")) => {
+                Some(name @ ("library" | "font" | "out" | "size" | "view")) => {
                     request.options.push((name, given.next().ok_or(format!("--{name} needs a value"))?));
                 }
                 Some(name) => return Err(format!("There is no option --{name}\n{HELP}").into()),
@@ -93,6 +94,7 @@ fn list() -> Value {
                     tools::Kind::Segment => json!("the two ends of a line: 6 numbers, or nothing"),
                     tools::Kind::Colour => json!("a colour code or 0x2RRGGBB"),
                     tools::Kind::Text => json!("text"),
+                    tools::Kind::Font => json!("the name of a font"),
                     tools::Kind::Switch => json!(["false", "true"]),
                     tools::Kind::Choice(choices) => choices.iter().map(|choice| choice.id).collect(),
                 } })
@@ -150,12 +152,19 @@ async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str
         Ok::<_, String>((name.to_owned(), value.to_owned()))
     };
     let values = settings.iter().map(value).collect::<Result<_, _>>()?;
+    if let Some(font) = request.option("font").map(Path::new) {
+        let folder = Disk::new(font.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new(".")));
+        let file = font.file_name().ok_or("Name a font file")?.to_string_lossy();
+        let name = font.file_stem().unwrap_or_default().to_string_lossy();
+        editor.add_font(&name, folder.read(&file).await?)?;
+    }
     let done = editor.run_with(&mut Viewing::default(), command, &values)?;
-    let mut counts = Vec::new();
+    let mut output = tools::Output::default();
     if let Some(job) = editor.job() {
         editor.answer(job.run(&|_| {}))?;
-        counts = editor.apply_tool()?.output.counts.iter().map(ToString::to_string).collect();
+        output = editor.apply_tool()?.output;
     }
+    let counts: Vec<_> = output.counts.iter().map(ToString::to_string).collect();
     let part = editor.part().ok_or("The part is gone")?;
     let out = request.option("out").map_or(path, Path::new);
     if part.is_changed() || out != path {
@@ -163,7 +172,9 @@ async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str
         let name = out.file_name().ok_or("Name a file for --out")?.to_string_lossy();
         Disk::new(folder).write(&name, &part.document().write()).await?;
     }
-    Ok(json!({ "changed": part.is_changed(), "message": done.message, "result": counts }))
+    Ok(
+        json!({ "changed": part.is_changed(), "message": done.message, "result": counts, "text": output.text, "file": output.file }),
+    )
 }
 
 async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Value, Failure> {

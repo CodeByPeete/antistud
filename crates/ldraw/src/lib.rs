@@ -7,6 +7,7 @@ mod library;
 mod meaning;
 mod outline;
 mod parse;
+pub mod primitive;
 mod solid;
 mod texture;
 

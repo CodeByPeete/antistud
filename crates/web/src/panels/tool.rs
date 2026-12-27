@@ -6,6 +6,7 @@ use crate::app::use_app;
 use crate::controls::{IconButton, Row};
 
 mod fields;
+mod fonts;
 
 use fields::set;
 pub use fields::{ColourMenu, Fields, OffersMenu};
@@ -82,6 +83,19 @@ fn Trying(tool: &'static str) -> Element {
                             onclick: {
                                 let text = text.clone();
                                 move |()| app.copy(text.clone())
+                            },
+                        }
+                    }
+                }
+                if let Some(file) = &told.file {
+                    div { class: "taken",
+                        code { "{file.path}" }
+                        small { if file.is_official { "Official size" } else { "Not an official size" } }
+                        IconButton {
+                            icon: "open",
+                            label: "Open as a part of its own",
+                            onclick: move |()| {
+                                app.change(Editor::open_made);
                             },
                         }
                     }

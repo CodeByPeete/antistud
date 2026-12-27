@@ -6,6 +6,7 @@
 mod key;
 mod matrix;
 mod nearest;
+pub mod plane;
 mod vector;
 
 pub use key::VertexKey;

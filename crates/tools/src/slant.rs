@@ -100,6 +100,6 @@ impl Operation for Slant {
         };
         let counts = vec![Count::new(edit.changes.len(), "changed line", "changed lines")];
         let line = Reference { colour: Colour::MAIN, placement: frame, name: String::new() };
-        Ok(Output { edit, select: Select::Same, counts, text: Some(line.to_string()) })
+        Ok(Output { edit, select: Select::Same, counts, text: Some(line.to_string()), ..Output::default() })
     }
 }

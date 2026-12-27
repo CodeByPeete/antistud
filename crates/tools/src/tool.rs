@@ -6,7 +6,7 @@ use ldraw::{Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palett
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{Field, Settings, Setup, WrongSetting};
-use crate::{Grip, Scope, Selection};
+use crate::{Fonts, Grip, Scope, Selection};
 
 /// What a tool works on.
 #[derive(Clone, Copy)]
@@ -23,6 +23,8 @@ pub struct Input<'a> {
     pub selection: &'a Selection,
     /// Where new lines go.
     pub place: Place,
+    /// The fonts for texts, besides the one that is always there.
+    pub fonts: &'a Fonts,
     /// Told how much is done, from 0 to 1.
     pub progress: &'a dyn Fn(f32),
 }
@@ -110,6 +112,19 @@ pub struct Output {
     pub counts: Vec<Count>,
     /// A text to take along, such as a line that isn't complete yet.
     pub text: Option<String>,
+    /// The same as a file of its own.
+    pub file: Option<NewFile>,
+}
+
+/// A file that a tool has made beside its changes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewFile {
+    /// Where it belongs in the library, with `/` between folders.
+    pub path: String,
+    /// Its text.
+    pub text: String,
+    /// Whether the official library takes files like this one.
+    pub is_official: bool,
 }
 
 /// Why a tool can't do anything.

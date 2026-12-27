@@ -13,11 +13,14 @@ mod flip;
 mod grip;
 pub mod measure;
 pub mod pivot;
+mod primitive;
+mod rings;
 mod round;
 mod selection;
 mod settings;
 mod slant;
 mod sound;
+mod text;
 mod tool;
 mod transform;
 mod typing;
@@ -29,11 +32,14 @@ pub use edges::{AddEdges, AngleRange, Open};
 pub use extrude::{Extrude, Toward};
 pub use flip::Flip;
 pub use grip::{Grip, drawn, reshaped};
+pub use primitive::{Coverage, Detail, Look, MakePrimitive, Part, TorusSide, coverage};
+pub use rings::{Allowed, Otherwise, RingsAndCones, Slope};
 pub use round::Round;
 pub use selection::{Growth, Kinds, Reach, Scope, Selecting, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, Meant, SettingValue, Settings, Setup, Start, Unit, WrongSetting};
 pub use slant::Slant;
-pub use tool::{Count, Input, Operation, Output, Refusal, Section, Select, Tool};
+pub use text::{Background, Fonts, MakeText, Unreadable};
+pub use tool::{Count, Input, NewFile, Operation, Output, Refusal, Section, Select, Tool};
 pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes, turn};
 pub use typing::{Typed, direction, spherical, stepped, typed};
 
@@ -46,6 +52,9 @@ pub const TOOLS: &[Tool] = &[
     Tool::of::<RemoveColours>(),
     Tool::of::<Round>(),
     Tool::of::<Extrude>(),
+    Tool::of::<MakePrimitive>(),
+    Tool::of::<RingsAndCones>(),
+    Tool::of::<MakeText>(),
     Tool::of::<Move>(),
     Tool::of::<Rotate>(),
     Tool::of::<Scale>(),

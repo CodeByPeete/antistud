@@ -764,3 +764,160 @@ winding.delete0-adjacent.hand	winding.txt	delete	select=11-14	adjacent=true
 stud-grid.length.hand	stud-grid.txt	fields	line=13	select=none	length=12.5
 3001.length.hand	library/parts/3001.dat	fields	with=0 !LPE DISTANCE 16 1 2 3 -4 5 6	select=none	length=3
 4070.length-adjacent.hand	library/parts/4070.dat	fields	with=0 !LPE DISTANCE 16 6 24 6 -6 24 6	select=none	length=6	adjacent=true
+# Making something new: primitives, primitives with finer curves, rings and cones, text.
+circle.quarter.primitive	cw.dat	primitive	type=0
+circle.whole.primitive	cw.dat	primitive	type=0	segments=16
+circle.48.primitive	cw.dat	primitive	type=0	divisions=48	segments=10
+circle.8.primitive	cw.dat	primitive	type=0	divisions=8	segments=2
+ring.quarter.primitive	cw.dat	primitive	type=1
+ring.whole.primitive	cw.dat	primitive	type=1	segments=16
+ring.48.primitive	cw.dat	primitive	type=1	divisions=48	segments=10
+ring.8.primitive	cw.dat	primitive	type=1	divisions=8	segments=2
+ring.cw.primitive	cw.dat	primitive	type=1	ccw=false
+cone.quarter.primitive	cw.dat	primitive	type=2
+cone.whole.primitive	cw.dat	primitive	type=2	segments=16
+cone.48.primitive	cw.dat	primitive	type=2	divisions=48	segments=10
+cone.8.primitive	cw.dat	primitive	type=2	divisions=8	segments=2
+cone.cw.primitive	cw.dat	primitive	type=2	ccw=false
+cyli.quarter.primitive	cw.dat	primitive	type=4
+cyli.whole.primitive	cw.dat	primitive	type=4	segments=16
+cyli.48.primitive	cw.dat	primitive	type=4	divisions=48	segments=10
+cyli.8.primitive	cw.dat	primitive	type=4	divisions=8	segments=2
+cyli.cw.primitive	cw.dat	primitive	type=4	ccw=false
+cyli2.quarter.primitive	cw.dat	primitive	type=-4
+cyli2.whole.primitive	cw.dat	primitive	type=-4	segments=16
+cyli2.48.primitive	cw.dat	primitive	type=-4	divisions=48	segments=10
+cyli2.8.primitive	cw.dat	primitive	type=-4	divisions=8	segments=2
+cyli2.cw.primitive	cw.dat	primitive	type=-4	ccw=false
+cyls.quarter.primitive	cw.dat	primitive	type=-5
+cyls.whole.primitive	cw.dat	primitive	type=-5	segments=16
+cyls.48.primitive	cw.dat	primitive	type=-5	divisions=48	segments=10
+cyls.8.primitive	cw.dat	primitive	type=-5	divisions=8	segments=2
+cyls.cw.primitive	cw.dat	primitive	type=-5	ccw=false
+cyls2.quarter.primitive	cw.dat	primitive	type=-6
+cyls2.whole.primitive	cw.dat	primitive	type=-6	segments=16
+cyls2.48.primitive	cw.dat	primitive	type=-6	divisions=48	segments=10
+cyls2.8.primitive	cw.dat	primitive	type=-6	divisions=8	segments=2
+cyls2.cw.primitive	cw.dat	primitive	type=-6	ccw=false
+cylh.quarter.primitive	cw.dat	primitive	type=-7
+cylh.whole.primitive	cw.dat	primitive	type=-7	segments=16
+cylh.48.primitive	cw.dat	primitive	type=-7	divisions=48	segments=10
+cylh.8.primitive	cw.dat	primitive	type=-7	divisions=8	segments=2
+cylh.cw.primitive	cw.dat	primitive	type=-7	ccw=false
+edgh.quarter.primitive	cw.dat	primitive	type=-8
+edgh.whole.primitive	cw.dat	primitive	type=-8	segments=16
+edgh.48.primitive	cw.dat	primitive	type=-8	divisions=48	segments=10
+edgh.8.primitive	cw.dat	primitive	type=-8	divisions=8	segments=2
+disc.quarter.primitive	cw.dat	primitive	type=5
+disc.whole.primitive	cw.dat	primitive	type=5	segments=16
+disc.48.primitive	cw.dat	primitive	type=5	divisions=48	segments=10
+disc.8.primitive	cw.dat	primitive	type=5	divisions=8	segments=2
+disc.cw.primitive	cw.dat	primitive	type=5	ccw=false
+ndis.quarter.primitive	cw.dat	primitive	type=6
+ndis.whole.primitive	cw.dat	primitive	type=6	segments=16
+ndis.48.primitive	cw.dat	primitive	type=6	divisions=48	segments=10
+ndis.8.primitive	cw.dat	primitive	type=6	divisions=8	segments=2
+ndis.cw.primitive	cw.dat	primitive	type=6	ccw=false
+tndis.quarter.primitive	cw.dat	primitive	type=7
+tndis.48.primitive	cw.dat	primitive	type=7	divisions=48	segments=10
+tndis.8.primitive	cw.dat	primitive	type=7	divisions=8	segments=2
+tndis.cw.primitive	cw.dat	primitive	type=7	ccw=false
+chrd.quarter.primitive	cw.dat	primitive	type=8
+chrd.whole.primitive	cw.dat	primitive	type=8	segments=16
+chrd.48.primitive	cw.dat	primitive	type=8	divisions=48	segments=10
+chrd.8.primitive	cw.dat	primitive	type=8	divisions=8	segments=2
+chrd.cw.primitive	cw.dat	primitive	type=8	ccw=false
+tang.quarter.primitive	cw.dat	primitive	type=9
+tang.whole.primitive	cw.dat	primitive	type=9	segments=16
+tang.48.primitive	cw.dat	primitive	type=9	divisions=48	segments=10
+tang.cw.primitive	cw.dat	primitive	type=9	ccw=false
+circle.12.primitive	cw.dat	primitive	type=0	divisions=12	segments=5
+disc.360.primitive	cw.dat	primitive	type=5	divisions=360	segments=271
+sphe.primitive	cw.dat	primitive	type=-9	segments=2
+sphe.48.primitive	cw.dat	primitive	type=-9	divisions=48	segments=6
+ring.size.primitive	cw.dat	primitive	type=1	size=2.5	width=0.75
+ring.large.primitive	cw.dat	primitive	type=1	size=12	segments=8
+cone.size.primitive	cw.dat	primitive	type=2	size=2.5	width=0.75
+cone.large.primitive	cw.dat	primitive	type=2	size=12	segments=8
+torus.inside.primitive	cw.dat	primitive	type=3	side=0
+torus.inside.whole.primitive	cw.dat	primitive	type=3	side=0	segments=16
+torus.inside.fat.primitive	cw.dat	primitive	type=3	side=0	major=2	minor=5
+torus.inside.48.primitive	cw.dat	primitive	type=3	side=0	divisions=48	segments=12	across=48	major=10	minor=3
+torus.inside.mixed.primitive	cw.dat	primitive	type=3	side=0	divisions=48	segments=8	across=8	major=7	minor=2
+torus.outside.primitive	cw.dat	primitive	type=3	side=1
+torus.outside.whole.primitive	cw.dat	primitive	type=3	side=1	segments=16
+torus.outside.fat.primitive	cw.dat	primitive	type=3	side=1	major=2	minor=5
+torus.outside.48.primitive	cw.dat	primitive	type=3	side=1	divisions=48	segments=12	across=48	major=10	minor=3
+torus.outside.mixed.primitive	cw.dat	primitive	type=3	side=1	divisions=48	segments=8	across=8	major=7	minor=2
+torus.tube.primitive	cw.dat	primitive	type=3	side=2
+torus.tube.whole.primitive	cw.dat	primitive	type=3	side=2	segments=16
+torus.tube.fat.primitive	cw.dat	primitive	type=3	side=2	major=2	minor=5
+torus.tube.48.primitive	cw.dat	primitive	type=3	side=2	divisions=48	segments=12	across=48	major=10	minor=3
+torus.tube.mixed.primitive	cw.dat	primitive	type=3	side=2	divisions=48	segments=8	across=8	major=7	minor=2
+torus.99.primitive	cw.dat	primitive	type=3	segments=6
+torus.unit.primitive	cw.dat	primitive	type=3	side=2	minor=2	segments=1
+torus.cw.primitive	cw.dat	primitive	type=3	ccw=false
+q8.substitute	cw.dat	substitute	quality=8
+q24.substitute	cw.dat	substitute	quality=24
+q48.substitute	cw.dat	substitute	quality=48
+q56.substitute	cw.dat	substitute	quality=56
+q96.substitute	cw.dat	substitute	quality=96
+ring.ringsandcones	cw.dat	ringsandcones	radius1=3	radius2=7
+ring.usual.ringsandcones	cw.dat	ringsandcones
+ring.swapped.ringsandcones	cw.dat	ringsandcones	radius1=7	radius2=3
+ring.fraction.ringsandcones	cw.dat	ringsandcones	radius1=4.25	radius2=9.6
+ring.many.ringsandcones	cw.dat	ringsandcones	radius1=1	radius2=37.5
+ring.near.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.2
+ring.large.ringsandcones	cw.dat	ringsandcones	radius1=200	radius2=361
+ring.small.ringsandcones	cw.dat	ringsandcones	radius1=.3	radius2=.75
+ring.half.ringsandcones	cw.dat	ringsandcones	radius1=6	radius2=14.5	angle=23
+ring.eighth.ringsandcones	cw.dat	ringsandcones	radius1=6	radius2=14.5	angle=5
+ring.few.ringsandcones	cw.dat	ringsandcones	radius1=6	radius2=14.5	angle=26
+ring.48.ringsandcones	cw.dat	ringsandcones	radius1=6	radius2=14.5	usingHiRes=true
+ring.48.part.ringsandcones	cw.dat	ringsandcones	radius1=10	radius2=24	angle=1	usingHiRes=true
+ring.any.ringsandcones	cw.dat	ringsandcones	radius1=6.3	radius2=17.9	usingExistingPrimitives=false
+ring.any.48.ringsandcones	cw.dat	ringsandcones	radius1=6.3	radius2=17.9	angle=10	usingHiRes=true	usingExistingPrimitives=false
+cone.ringsandcones	cw.dat	ringsandcones	radius1=3	radius2=7	height=5	usingCones=true
+cone.usual.ringsandcones	cw.dat	ringsandcones	usingCones=true
+cone.fraction.ringsandcones	cw.dat	ringsandcones	radius1=4.25	radius2=9.6	height=2.75	usingCones=true
+cone.half.ringsandcones	cw.dat	ringsandcones	radius1=6	radius2=14.5	height=20	angle=23	usingCones=true
+cone.48.ringsandcones	cw.dat	ringsandcones	radius1=6	radius2=14.5	height=8	usingCones=true	usingHiRes=true
+cone.any.ringsandcones	cw.dat	ringsandcones	radius1=6.3	radius2=17.9	height=.5	usingCones=true	usingExistingPrimitives=false
+cone.any.48.ringsandcones	cw.dat	ringsandcones	radius1=20	radius2=33	height=12	angle=4	usingCones=true	usingExistingPrimitives=false	usingHiRes=true
+ring.disc.ringsandcones	cw.dat	ringsandcones	radius1=0	radius2=6.5
+ring.disc.48.ringsandcones	cw.dat	ringsandcones	radius1=6.5	radius2=0	angle=11	usingHiRes=true
+ring.disc.missing.ringsandcones	cw.dat	ringsandcones	radius1=0	radius2=6.5	angle=10	usingHiRes=true
+ring.disc.nothing.ringsandcones	cw.dat	ringsandcones	radius1=0	radius2=6.5	angle=10	usingHiRes=true	creatingNothingOnNoSolution=true
+cone.full.ringsandcones	cw.dat	ringsandcones	radius1=0	radius2=8	height=3	usingCones=true
+cone.full.missing.ringsandcones	cw.dat	ringsandcones	radius1=0	radius2=8	height=3	angle=4	usingCones=true	usingHiRes=true
+ring.surfaces.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01
+ring.surfaces.part.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01	angle=11
+ring.surfaces.48.ringsandcones	cw.dat	ringsandcones	radius1=2.1234	radius2=2.13	angle=6	usingHiRes=true
+ring.nothing.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01	creatingNothingOnNoSolution=true
+ring.same.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5
+cone.surfaces.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01	height=4	usingCones=true
+cone.surfaces.part.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01	height=4	angle=17	usingCones=true
+cone.nothing.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01	usingCones=true	creatingNothingOnNoSolution=true
+one.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=gLeo
+each.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=gLeo	mode=0
+none.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=gLeo	mode=1
+holes.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=@B8&%
+holes.none.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=@B8&%	mode=1
+holes.each.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=@B8&%	mode=0
+spaces.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=/A b c
+round.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=QOSC0369	mode=1
+low.first.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=.A
+smooth.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=qR	flatness=.02
+smooth.none.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=qR	flatness=.02	mode=1
+coarse.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=qR	flatness=5
+limit.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=S	flatness=0	mode=1
+margin.none.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=iH!	margin=0
+margin.wide.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=iH!	margin=30	mode=0
+height.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=iH!	height=7
+height.one.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=iH!	height=1
+size.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=bed	fontSize=11
+size.large.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=bed	fontSize=200	mode=1
+missing.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=ÄH中
+dots.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=j;i:	mode=1
+long.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=(jumbled) text: the quick brown fox jumps over the lazy dog 0123456789	mode=2
+exact.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=S	flatness=.001	mode=1

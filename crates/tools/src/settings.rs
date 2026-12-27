@@ -67,6 +67,8 @@ pub enum Kind {
     Colour,
     /// Any text.
     Text,
+    /// The name of a font, one of [`Fonts::names`](crate::Fonts::names).
+    Font,
 }
 
 /// What three numbers mean.
