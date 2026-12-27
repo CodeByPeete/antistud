@@ -25,7 +25,9 @@ import org.nschmidt.ldparteditor.workbench.*;
  * These keys count for every tool; every other key is a setter of the tool's settings object, without "set", such as
  * {@code af=5}:
  * <ul>
- * <li>{@code select}: {@code all} (default), {@code none} or line numbers such as {@code 3,7-9};
+ * <li>{@code select}: {@code all} (default), {@code none} or line numbers such as {@code 3,7-9}. {@code 3#4} is shape 4 (from 0)
+ * of the file in line 3;
+ * <li>{@code hide}: lines to hide before, with their points;
  * <li>{@code points}: points to select as well, such as {@code 1 0 0;0 2 0}, the last one last;
  * <li>{@code view}: from where the part is seen, as the nine numbers of the view's rotation;
  * <li>{@code handle}: where the manipulator is, as three numbers and its three axes;
@@ -37,7 +39,7 @@ public final class Oracle {
     interface Tool { void run(VertexManager v, Map<String, String> keys) throws Exception; }
     /** Tools that belong together. */
     interface Group { void addTo(Map<String, Tool> tools); }
-    private static final String[] GROUPS = {"Place", "Repair", "Cut", "Make", "Solids"};
+    private static final String[] GROUPS = {"Place", "Repair", "Cut", "Make", "Solids", "Select"};
     private static final Map<String, Tool> TOOLS = new HashMap<>();
     static {
         TOOLS.put("none", (v, k) -> { });
@@ -106,7 +108,7 @@ public final class Oracle {
         }
         return out.toString();
     }
-    private static final Set<String> OWN_KEYS = Set.of("select", "points", "view", "handle", "result");
+    private static final Set<String> OWN_KEYS = Set.of("select", "hide", "points", "view", "handle", "result");
 
     /** The main window object without its widgets; the tools ask it for state but never draw. */
     static class Quiet extends Editor3DWindow {
@@ -141,8 +143,13 @@ public final class Oracle {
         return (sun.misc.Unsafe) f.get(null);
     }
 
+    /** An object that nobody has prepared. */
+    static <T> T blank(Class<T> type) throws Exception {
+        return type.cast(unsafe().allocateInstance(type));
+    }
+
     private static void look(DatFile d, Map<String, String> keys) throws Exception {
-        var c = (org.nschmidt.ldparteditor.composite.QuietView) unsafe().allocateInstance(org.nschmidt.ldparteditor.composite.QuietView.class);
+        var c = blank(org.nschmidt.ldparteditor.composite.QuietView.class);
         float[] r = numbers(keys.getOrDefault("view", "1 0 0 0 1 0 0 0 1"));
         var turn = new org.lwjgl.util.vector.Matrix4f();
         turn.m00 = r[0]; turn.m10 = r[1]; turn.m20 = r[2];
@@ -172,15 +179,34 @@ public final class Oracle {
         d.setLastSelectedComposite(c);
     }
 
-    /** Every selected line of the file by its number, everything selected inside of used files as a shape, and all points. */
-    private static String selection(DatFile d) {
+    /** Names everything that can be selected: lines by their number, shapes in files also by their place there. */
+    private static Map<GData, String> names(DatFile d) throws Exception {
+        Map<GData, String> names = new HashMap<>();
+        for (int n = 1; d.getDrawPerLineNoClone().containsKey(n); n++) {
+            GData g = d.getDrawPerLineNoClone().getValue(n);
+            if (g.type() > 0 && g.type() < 6) names.put(g, "line " + n);
+            if (g.type() == 1) inside((GData1) g, "inside " + n + " ", names, new int[1]);
+        }
+        return names;
+    }
+
+    private static void inside(GData1 file, String start, Map<GData, String> names, int[] count) throws Exception {
+        Field f = GData1.class.getDeclaredField("myGData");
+        f.setAccessible(true);
+        for (GData g = (GData) f.get(file); g != null; g = g.getNext()) {
+            if (g.type() == 1) inside((GData1) g, start, names, count);
+            boolean measures = g instanceof GData2 l && !l.isLine || g instanceof GData3 t && !t.isTriangle;
+            if (g.type() > 1 && g.type() < 6 && !measures) names.put(g, start + count[0]);
+            if (g.type() > 1 && g.type() < 6 && !measures || g.type() == 0 && g.toString().startsWith("0 !LPE VERTEX")) count[0]++;
+        }
+    }
+
+    /** Every selected line, every selected shape of a file with its line and its place there, and all points. */
+    private static String selection(DatFile d) throws Exception {
         VertexManager v = d.getVertexManager();
         java.util.TreeSet<String> out = new java.util.TreeSet<>();
-        var lines = d.getDrawPerLineNoClone();
-        for (GData g : v.getSelectedData()) {
-            Integer n = lines.getKey(g);
-            out.add(n != null ? "line " + n : "inside " + g);
-        }
+        Map<GData, String> names = names(d);
+        for (GData g : v.getSelectedData()) if (names.containsKey(g)) out.add(names.get(g));
         for (Vertex p : v.getSelectedVertices()) out.add("point " + p.xp.stripTrailingZeros().toPlainString() + " " + p.yp.stripTrailingZeros().toPlainString() + " " + p.zp.stripTrailingZeros().toPlainString());
         return String.join("\n", out) + "\n";
     }
@@ -203,7 +229,7 @@ public final class Oracle {
     private static void start(String library) throws Exception {
         Field window = Editor3DWindow.class.getDeclaredField("window");
         window.setAccessible(true);
-        window.set(null, unsafe().allocateInstance(Quiet.class));
+        window.set(null, blank(Quiet.class));
         Editor3DWindow.getAlive().set(true);
         UserSettingState s = new UserSettingState();
         s.setLdrawFolderPath(library);
@@ -217,6 +243,7 @@ public final class Oracle {
     private static void select(DatFile d, Map<String, String> keys) throws Exception {
         VertexManager v = d.getVertexManager();
         String what = keys.getOrDefault("select", "all");
+        if (keys.containsKey("hide")) hide(d, keys.get("hide"));
         Vertex last = null;
         for (String p : keys.getOrDefault("points", "").split(";")) {
             if (p.isBlank()) continue;
@@ -231,10 +258,38 @@ public final class Oracle {
         f.set(v, last);
         if (what.equals("none")) return;
         if (what.equals("all")) { v.selectAll(new SelectorSettings(), true); return; }
+        mark(d, what);
+    }
+
+    private static void mark(DatFile d, String what) throws Exception {
+        VertexManager v = d.getVertexManager();
         for (String range : what.split(",")) {
+            if (range.contains("#")) { markInside(d, "inside " + range.replace('#', ' ')); continue; }
             String[] ends = range.split("-");
             for (int n = Integer.parseInt(ends[0]); n <= Integer.parseInt(ends[ends.length - 1]); n++) v.addTextLineToSelection(n);
         }
+    }
+
+    private static void markInside(DatFile d, String name) throws Exception {
+        VertexManager v = d.getVertexManager();
+        for (var e : names(d).entrySet()) if (e.getValue().equals(name)) {
+            v.getSelectedData().add(e.getKey());
+            switch (e.getKey()) {
+                case GData2 g -> v.getSelectedLines().add(g);
+                case GData3 g -> v.getSelectedTriangles().add(g);
+                case GData4 g -> v.getSelectedQuads().add(g);
+                case GData5 g -> v.getSelectedCondlines().add(g);
+                default -> { }
+            }
+        }
+    }
+
+    private static void hide(DatFile d, String what) throws Exception {
+        VertexManager v = d.getVertexManager();
+        mark(d, what);
+        for (GData g : Set.copyOf(v.getSelectedData()))
+            for (VertexInfo i : v.getLineLinkedToVertices().getOrDefault(g, Set.of())) v.getSelectedVertices().add(i.getVertex());
+        v.hideSelection();
     }
 
     /** The tools run off the window thread while that thread keeps answering, as in the real program. */

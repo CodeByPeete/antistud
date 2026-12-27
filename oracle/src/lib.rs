@@ -25,6 +25,8 @@ pub struct Job {
     pub settings: BTreeMap<String, String>,
     /// The numbers of the selected lines, from 1. Without them everything is selected.
     pub lines: Option<BTreeSet<usize>>,
+    /// Single selected shapes of files: the number of the line, and the place of the shape behind it, from 0.
+    pub inside: BTreeSet<(usize, u32)>,
     /// The points that are selected as well.
     pub points: Vec<Point>,
     /// Whether the result is what is selected afterwards, and not the text.
@@ -49,12 +51,18 @@ impl Job {
     /// Numbers may differ by `tolerance`, and it makes no difference from which end an edge or from which corner a
     /// surface is written. The fix `fronts` allows surfaces to face the other way.
     pub fn differences(&self, ours: &str, tolerance: f64) -> Vec<String> {
-        let fixes = include_str!("../fixes.tsv").lines().filter_map(|line| line.split_once('\t'));
-        let own = fixes.filter(|(name, _)| *name == self.name);
-        let fixes: Vec<&str> = own.map(|(_, fix)| fix.split('\t').next().unwrap_or(fix)).collect();
-        let mut found = differences(ours, &self.result(), tolerance, fixes.contains(&"fronts"));
-        found.retain(|difference| !fixes.contains(&difference.as_str()));
+        self.unexpected(differences(ours, &self.result(), tolerance, self.fixes().any(|fix| fix == "fronts")))
+    }
+
+    /// Leaves out the differences that `fixes.tsv` lists.
+    pub fn unexpected(&self, mut found: Vec<String>) -> Vec<String> {
+        found.retain(|difference| self.fixes().all(|fix| fix != difference));
         found
+    }
+
+    fn fixes(&self) -> impl Iterator<Item = &'static str> {
+        let fixes = include_str!("../fixes.tsv").lines().map(|line| line.split('\t'));
+        fixes.filter_map(|mut words| if words.next()? == self.name { words.next() } else { None })
     }
 }
 
@@ -73,6 +81,13 @@ fn numbers(range: &str) -> std::ops::RangeInclusive<usize> {
     number(first).unwrap_or(1)..=number(last).unwrap_or(0)
 }
 
+/// The lines and the single shapes of files that something like `3,7-9,12#4` means.
+pub fn marked(what: &str) -> (BTreeSet<usize>, BTreeSet<(usize, u32)>) {
+    let inside = what.split(',').filter_map(|word| word.split_once('#'));
+    let inside = inside.filter_map(|(line, place)| Some((line.parse().ok()?, place.parse().ok()?)));
+    (what.split(',').flat_map(numbers).collect(), inside.collect())
+}
+
 /// The jobs of a tool.
 pub fn jobs(tool: &str) -> Vec<Job> {
     let line = |line: &str| {
@@ -85,10 +100,8 @@ pub fn jobs(tool: &str) -> Vec<Job> {
         let tool = words.next()?.to_owned();
         let settings = words.filter_map(|word| word.split_once('=')).map(|(a, b)| (a.into(), b.into()));
         let mut settings: BTreeMap<String, String> = settings.collect();
-        let lines = match settings.remove("select").as_deref() {
-            None | Some("all") => None,
-            Some(ranges) => Some(ranges.split(',').flat_map(numbers).collect()),
-        };
+        let selected = settings.remove("select").filter(|what| what != "all");
+        let (lines, inside) = selected.map(|what| marked(&what)).unzip();
         let points = settings.remove("points").unwrap_or_default();
         let points = points.split(';').filter_map(|point| {
             let mut numbers = point.split_whitespace().filter_map(|number| number.parse().ok());
@@ -96,7 +109,7 @@ pub fn jobs(tool: &str) -> Vec<Job> {
         });
         let points = points.collect();
         let shows_selection = settings.remove("result").is_some();
-        Some(Job { name, input, tool, settings, lines, points, shows_selection })
+        Some(Job { name, input, tool, settings, lines, inside: inside.unwrap_or_default(), points, shows_selection })
     };
     let all = include_str!("../jobs.tsv").lines().filter(|line| !line.starts_with('#')).filter_map(line);
     all.filter(|job| job.tool == tool).collect()

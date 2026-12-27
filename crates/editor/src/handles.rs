@@ -7,7 +7,7 @@ use tools::Axes;
 use viewport::Frame;
 
 use crate::snap::whole;
-use crate::{Act, Form, Role, Sketch, Snap};
+use crate::{Act, Editor, Form, Role, Sketch, Snap, Viewing};
 
 pub use motion::Motion;
 use motion::exact;
@@ -158,6 +158,16 @@ pub struct Handles {
     act: Act,
     frame: Frame,
     look: HandleLook,
+}
+
+impl Viewing {
+    /// The handles in a view, if it shows them: where there is something to move, or where they were put.
+    pub fn handles(&self, editor: &Editor, eye: usize, frame: Frame) -> Option<Handles> {
+        let part = editor.part().filter(|part| self.eyes[eye].part == Some(part.id()))?;
+        let has_any = !part.selection().is_empty() || part.pivot.is_some();
+        let shows = self.act != Act::Select && self.adding.is_none() && part.trial().is_none() && has_any;
+        shows.then(|| Handles::new(editor.pivot(), self.act, frame, &self.handling))
+    }
 }
 
 impl Handles {
