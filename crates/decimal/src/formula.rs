@@ -1,0 +1,306 @@
+use std::fmt;
+
+use crate::{Decimal, Tidy};
+
+/// How deep brackets may be nested.
+const DEEPEST: u32 = 64;
+
+/// Why a formula has no result.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormulaError {
+    /// It breaks off or continues with something unexpected at this byte.
+    Unexpected(usize),
+    /// The name at this byte is neither a constant nor a function.
+    UnknownName(usize),
+    /// The result is infinite or undefined, such as a division by zero.
+    NoNumber,
+}
+
+impl fmt::Display for FormulaError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unexpected(at) => write!(f, "can't be read from character {}", at + 1),
+            Self::UnknownName(at) => write!(f, "unknown name at character {}", at + 1),
+            Self::NoNumber => f.write_str("has no result"),
+        }
+    }
+}
+
+impl std::error::Error for FormulaError {}
+
+/// Works out a formula such as `(3 + 1) / 8.0` or `10 * cos(rad(30))`.
+///
+/// It follows the arithmetic of Java, which existing files were written for: whole numbers stay whole, so
+/// `1 / 2` is 0 and `1 / 2.0` is 0.5. Known are `+ - * / %`, comparisons, `a ? b : c`, brackets, `PI`, `sin`,
+/// `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sqrt`, `log`, `log10`, `abs`, `signum`, `round`,
+/// `toDegrees` or `deg`, `toRadians` or `rad`, and every name `constant` has a value for.
+pub fn evaluate(formula: &str, constant: &dyn Fn(&str) -> Option<Decimal>) -> Result<Decimal, FormulaError> {
+    let mut reader = Reader { text: formula, at: 0, depth: 0, constant };
+    let value = reader.choice()?;
+    reader.skip_space();
+    if reader.at < formula.len() {
+        return Err(FormulaError::Unexpected(reader.at));
+    }
+    match value {
+        Value::Whole(value) => Ok(Decimal::from(value)),
+        Value::Long(value) => Ok(Decimal::new(value.into(), 0)),
+        // The shortest spelling that means this float, as people would write it.
+        Value::Real(value) if value.is_finite() => Ok(value.to_string().parse().unwrap_or(Decimal::ZERO)),
+        Value::Real(_) => Err(FormulaError::NoNumber),
+    }
+    .map(|value| value.tidy(Tidy::Usual))
+}
+
+#[derive(Clone, Copy)]
+enum Value {
+    Whole(i32),
+    Long(i64),
+    Real(f64),
+}
+
+impl Value {
+    fn real(self) -> f64 {
+        match self {
+            Self::Whole(value) => value.into(),
+            Self::Long(value) => value as f64,
+            Self::Real(value) => value,
+        }
+    }
+
+    /// Applies an operation in the narrowest kind of number that holds both sides.
+    fn with(
+        self,
+        other: Self,
+        whole: impl Fn(i32, i32) -> Option<i32>,
+        long: impl Fn(i64, i64) -> Option<i64>,
+        real: impl Fn(f64, f64) -> f64,
+    ) -> Result<Self, FormulaError> {
+        let result = match (self, other) {
+            (Self::Whole(a), Self::Whole(b)) => whole(a, b).map(Self::Whole),
+            (Self::Whole(a), Self::Long(b)) => long(a.into(), b).map(Self::Long),
+            (Self::Long(a), Self::Whole(b)) => long(a, b.into()).map(Self::Long),
+            (Self::Long(a), Self::Long(b)) => long(a, b).map(Self::Long),
+            _ => Some(Self::Real(real(self.real(), other.real()))),
+        };
+        result.ok_or(FormulaError::NoNumber)
+    }
+}
+
+struct Reader<'a> {
+    text: &'a str,
+    at: usize,
+    depth: u32,
+    constant: &'a dyn Fn(&str) -> Option<Decimal>,
+}
+
+impl Reader<'_> {
+    fn skip_space(&mut self) {
+        let rest = &self.text[self.at..];
+        self.at += rest.len() - rest.trim_start().len();
+    }
+
+    fn take(&mut self, symbol: &str) -> bool {
+        self.skip_space();
+        let found = self.text[self.at..].starts_with(symbol);
+        if found {
+            self.at += symbol.len();
+        }
+        found
+    }
+
+    fn expect(&mut self, symbol: &str) -> Result<(), FormulaError> {
+        if self.take(symbol) { Ok(()) } else { Err(FormulaError::Unexpected(self.at)) }
+    }
+
+    fn choice(&mut self) -> Result<Value, FormulaError> {
+        self.depth += 1;
+        if self.depth > DEEPEST {
+            return Err(FormulaError::Unexpected(self.at));
+        }
+        let left = self.sum()?;
+        type Comparison = (&'static str, fn(f64, f64) -> bool);
+        const COMPARISONS: [Comparison; 6] = [
+            ("<=", |a, b| a <= b),
+            (">=", |a, b| a >= b),
+            ("==", |a, b| a == b),
+            ("!=", |a, b| a != b),
+            ("<", |a, b| a < b),
+            (">", |a, b| a > b),
+        ];
+        let comparison = COMPARISONS.iter().find(|(symbol, _)| self.take(symbol));
+        let result = if let Some((_, holds)) = comparison {
+            let right = self.sum()?;
+            self.expect("?")?;
+            let yes = self.choice()?;
+            self.expect(":")?;
+            let no = self.choice()?;
+            if holds(left.real(), right.real()) { yes } else { no }
+        } else {
+            left
+        };
+        self.depth -= 1;
+        Ok(result)
+    }
+
+    fn sum(&mut self) -> Result<Value, FormulaError> {
+        let mut value = self.product()?;
+        loop {
+            value = if self.take("+") {
+                value.with(
+                    self.product()?,
+                    |a, b| Some(a.wrapping_add(b)),
+                    |a, b| Some(a.wrapping_add(b)),
+                    |a, b| a + b,
+                )?
+            } else if self.take("-") {
+                value.with(
+                    self.product()?,
+                    |a, b| Some(a.wrapping_sub(b)),
+                    |a, b| Some(a.wrapping_sub(b)),
+                    |a, b| a - b,
+                )?
+            } else {
+                return Ok(value);
+            };
+        }
+    }
+
+    fn product(&mut self) -> Result<Value, FormulaError> {
+        let mut value = self.signed()?;
+        loop {
+            value = if self.take("*") {
+                value.with(
+                    self.signed()?,
+                    |a, b| Some(a.wrapping_mul(b)),
+                    |a, b| Some(a.wrapping_mul(b)),
+                    |a, b| a * b,
+                )?
+            } else if self.take("/") {
+                value.with(self.signed()?, i32::checked_div, i64::checked_div, |a, b| a / b)?
+            } else if self.take("%") {
+                value.with(self.signed()?, i32::checked_rem, i64::checked_rem, |a, b| a % b)?
+            } else {
+                return Ok(value);
+            };
+        }
+    }
+
+    fn signed(&mut self) -> Result<Value, FormulaError> {
+        let mut negative = false;
+        loop {
+            if self.take("-") {
+                negative = !negative;
+            } else if !self.take("+") {
+                break;
+            }
+        }
+        let value = self.single()?;
+        if !negative {
+            return Ok(value);
+        }
+        Ok(match value {
+            Value::Whole(value) => Value::Whole(value.wrapping_neg()),
+            Value::Long(value) => Value::Long(value.wrapping_neg()),
+            Value::Real(value) => Value::Real(-value),
+        })
+    }
+
+    fn single(&mut self) -> Result<Value, FormulaError> {
+        if self.take("(") {
+            let value = self.choice()?;
+            self.expect(")")?;
+            return Ok(value);
+        }
+        self.skip_space();
+        let start = self.at;
+        let rest = &self.text[start..];
+        match rest.chars().next() {
+            Some('0'..='9' | '.') => self.number(rest),
+            Some(first) if first.is_alphabetic() || first == '_' => {
+                let length = rest.find(|c: char| !c.is_alphanumeric() && c != '_').unwrap_or(rest.len());
+                self.at += length;
+                self.named(&rest[..length], start)
+            }
+            _ => Err(FormulaError::Unexpected(start)),
+        }
+    }
+
+    fn number(&mut self, rest: &str) -> Result<Value, FormulaError> {
+        let start = self.at;
+        let bytes = rest.as_bytes();
+        let count = |from: usize| bytes[from..].iter().take_while(|byte| byte.is_ascii_digit()).count();
+        let mut end = count(0);
+        if bytes.get(end) == Some(&b'.') {
+            end += 1 + count(end + 1);
+        }
+        if let Some(b'e' | b'E') = bytes.get(end) {
+            let sign = usize::from(matches!(bytes.get(end + 1), Some(b'+' | b'-')));
+            let exponent = count((end + 1 + sign).min(bytes.len()));
+            if exponent > 0 {
+                end += 1 + sign + exponent;
+            }
+        }
+        let text = &rest[..end];
+        let suffix = bytes.get(end).map(u8::to_ascii_lowercase);
+        self.at += end + usize::from(matches!(suffix, Some(b'l' | b'd' | b'f')));
+        let is_whole = text.bytes().all(|byte| byte.is_ascii_digit());
+        let value = match suffix {
+            Some(b'l') if is_whole => text.parse().ok().map(Value::Long),
+            Some(b'f') => text.parse::<f32>().ok().map(|value| Value::Real(value.into())),
+            Some(b'd') => text.parse().ok().map(Value::Real),
+            _ if is_whole => text.parse().ok().map(Value::Whole),
+            _ => text.parse().ok().map(Value::Real),
+        };
+        value.ok_or(FormulaError::Unexpected(start))
+    }
+
+    fn named(&mut self, name: &str, start: usize) -> Result<Value, FormulaError> {
+        if !self.take("(") {
+            if let Some(value) = (self.constant)(name) {
+                return Ok(Value::Real(value.to_f64()));
+            }
+            return if name == "PI" {
+                Ok(Value::Real(std::f64::consts::PI))
+            } else {
+                Err(FormulaError::UnknownName(start))
+            };
+        }
+        let value = self.choice()?;
+        let x = value.real();
+        let result = match name {
+            "sin" => x.sin(),
+            "cos" => x.cos(),
+            "tan" => x.tan(),
+            "asin" => x.asin(),
+            "acos" => x.acos(),
+            "atan" => x.atan(),
+            "atan2" => {
+                self.expect(",")?;
+                x.atan2(self.choice()?.real())
+            }
+            "sqrt" => x.sqrt(),
+            "log" => x.ln(),
+            "log10" => x.log10(),
+            "toDegrees" | "deg" => x * (180.0 / std::f64::consts::PI),
+            "toRadians" | "rad" => x * (std::f64::consts::PI / 180.0),
+            "signum" => {
+                if x == 0.0 {
+                    x
+                } else {
+                    x.signum()
+                }
+            }
+            "abs" | "round" => x,
+            _ => return Err(FormulaError::UnknownName(start)),
+        };
+        self.expect(")")?;
+        Ok(match (name, value) {
+            ("abs", Value::Whole(value)) => Value::Whole(value.wrapping_abs()),
+            ("abs", Value::Long(value)) => Value::Long(value.wrapping_abs()),
+            ("abs", Value::Real(value)) => Value::Real(value.abs()),
+            ("round", Value::Real(value)) => Value::Long((value + 0.5).floor() as i64),
+            ("round", value) => Value::Long(value.real() as i64),
+            _ => Value::Real(result),
+        })
+    }
+}

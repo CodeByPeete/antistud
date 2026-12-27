@@ -1,0 +1,2522 @@
+{
+  "version": "1.0",
+  "date": "2026-12-27",
+  "model": "gpt-6-luna",
+  "references": [
+    "https://automerge.org/blog/automerge-3/",
+    "https://codemirror.net/",
+    "https://codemirror.net/docs/changelog/",
+    "https://codemirror.net/docs/extensions/",
+    "https://codemirror.net/docs/guide/",
+    "https://codemirror.net/docs/ref/",
+    "https://crates.io/crates/code-engine",
+    "https://crates.io/crates/code-engine/versions",
+    "https://crates.io/crates/dashu",
+    "https://crates.io/crates/monaco-wasm",
+    "https://doc.rust-lang.org/stable/rustc/platform-support/wasm32-unknown-unknown.html",
+    "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/BigDecimal.html",
+    "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/MathContext.html",
+    "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/RoundingMode.html",
+    "https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/math/BigDecimal.html",
+    "https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/math/RoundingMode.html",
+    "https://docs.rs/alum/latest/alum/decimate/index.html",
+    "https://docs.rs/bigdecimal/latest/bigdecimal/struct.Context.html",
+    "https://docs.rs/bigdecimal/latest/src/bigdecimal/context.rs.html",
+    "https://docs.rs/cdt/latest/cdt/",
+    "https://docs.rs/crate/alum/latest",
+    "https://docs.rs/crate/automerge/latest",
+    "https://docs.rs/crate/bigdecimal/latest",
+    "https://docs.rs/crate/bigdecimal/latest/source/README.md",
+    "https://docs.rs/crate/boolmesh/latest",
+    "https://docs.rs/crate/bvh/latest",
+    "https://docs.rs/crate/crop/latest",
+    "https://docs.rs/crate/csgrs/latest",
+    "https://docs.rs/crate/cstree/latest",
+    "https://docs.rs/crate/earcutr/latest",
+    "https://docs.rs/crate/fastnum/latest",
+    "https://docs.rs/crate/fontmesh/latest",
+    "https://docs.rs/crate/geometry-predicates/latest",
+    "https://docs.rs/crate/glam/latest",
+    "https://docs.rs/crate/i_overlay/latest",
+    "https://docs.rs/crate/imbl/latest/source/CHANGELOG.md",
+    "https://docs.rs/crate/imbl/latest/source/PR_DESCRIPTION.md",
+    "https://docs.rs/crate/jumprope/latest",
+    "https://docs.rs/crate/loro/latest",
+    "https://docs.rs/crate/lyon_tessellation/1.0.12",
+    "https://docs.rs/crate/malachite/latest",
+    "https://docs.rs/crate/manifold-rust/latest",
+    "https://docs.rs/crate/manifold3d/latest",
+    "https://docs.rs/crate/meshopt/latest",
+    "https://docs.rs/crate/nalgebra/latest",
+    "https://docs.rs/crate/parry3d/latest",
+    "https://docs.rs/crate/png/0.18.1",
+    "https://docs.rs/crate/png/latest",
+    "https://docs.rs/crate/robust/latest",
+    "https://docs.rs/crate/ropey/latest",
+    "https://docs.rs/crate/rowan/latest",
+    "https://docs.rs/crate/rpds/latest",
+    "https://docs.rs/crate/rstar/latest",
+    "https://docs.rs/crate/rust_decimal/1.43.0",
+    "https://docs.rs/crate/rust_decimal/latest",
+    "https://docs.rs/crate/salsa/latest",
+    "https://docs.rs/crate/skrifa/latest",
+    "https://docs.rs/crate/spade/latest",
+    "https://docs.rs/crate/stl_io/latest",
+    "https://docs.rs/crate/taino-edit-leptos/latest",
+    "https://docs.rs/crate/triangulator/latest",
+    "https://docs.rs/crate/ttf-parser/latest",
+    "https://docs.rs/crate/wasm-bindgen/0.2.130",
+    "https://docs.rs/crate/wuff/0.2.9",
+    "https://docs.rs/crate/yrs/latest",
+    "https://docs.rs/dioxus-code-editor/latest/dioxus_code_editor/",
+    "https://docs.rs/dioxus_codemirror/latest/dioxus_codemirror/",
+    "https://docs.rs/fastnum/latest/fastnum/",
+    "https://docs.rs/fontmesh/latest/src/fontmesh/triangulate.rs.html",
+    "https://docs.rs/glam/latest/glam/",
+    "https://docs.rs/imbl/latest/imbl/",
+    "https://docs.rs/jumprope/latest/jumprope/",
+    "https://docs.rs/jumprope/latest/src/jumprope/lib.rs.html",
+    "https://docs.rs/loro/latest/loro/struct.LoroDoc.html",
+    "https://docs.rs/louvre/latest/louvre/",
+    "https://docs.rs/lyon_tessellation/latest/lyon_tessellation/struct.FillTessellator.html",
+    "https://docs.rs/malachite/latest/src/malachite/lib.rs.html",
+    "https://docs.rs/monaco-wasm/latest/monaco_wasm/",
+    "https://docs.rs/nalgebra/latest/nalgebra/",
+    "https://docs.rs/parry3d/latest/parry3d/",
+    "https://docs.rs/png/latest/png/",
+    "https://docs.rs/robust/latest/robust/",
+    "https://docs.rs/salsa/latest/src/salsa/database.rs.html",
+    "https://docs.rs/skrifa/latest/skrifa/",
+    "https://docs.rs/spade/latest/spade/",
+    "https://docs.rs/stl_io/latest/src/stl_io/lib.rs.html",
+    "https://docs.rs/taino-edit-leptos/latest/taino_edit_leptos/fn.TainoEditor.html",
+    "https://docs.rs/ttf-parser/latest/ttf_parser/struct.Face.html",
+    "https://docs.rs/yrs/latest/src/yrs/transaction.rs.html",
+    "https://github.com/BorgerLand/meshbool",
+    "https://github.com/JustinGeoSci/arithmetica",
+    "https://github.com/Microsoft/monaco-editor/issues/5390",
+    "https://github.com/PoHsuanLai/fontmesh",
+    "https://github.com/Stoeoef/spade/blob/master/delaunay_compare/README.md",
+    "https://github.com/Tavrin/meshoptimizer-rs",
+    "https://github.com/acheul/louvre",
+    "https://github.com/automerge/automerge",
+    "https://github.com/automerge/automerge/blob/main/rust/automerge-wasm/README.md",
+    "https://github.com/bitshifter/glam-rs/blob/main/ARCHITECTURE.md",
+    "https://github.com/canvist/canvist",
+    "https://github.com/canvist/canvist/blob/main/docs/internal/canvas.md",
+    "https://github.com/canvist/canvist/blob/main/docs/src/guides/performance.md",
+    "https://github.com/cessen/ropey",
+    "https://github.com/cmpute/dashu",
+    "https://github.com/domenicquirl/cstree",
+    "https://github.com/elalish/manifold",
+    "https://github.com/elrnv/geometry-predicates-rs",
+    "https://github.com/frewsxcv/earcutr",
+    "https://github.com/googlefonts/fontations/blob/main/skrifa/README.md",
+    "https://github.com/googlefonts/fontations/releases/tag/skrifa-v0.50.0",
+    "https://github.com/harfbuzz/ttf-parser/blob/main/CONTRIBUTING.md",
+    "https://github.com/hmeyer/stl_io",
+    "https://github.com/iShape-Rust/iOverlay",
+    "https://github.com/iShape-Rust/iTriangle",
+    "https://github.com/image-rs/image-png/blob/master/CHANGES.md",
+    "https://github.com/image-rs/image-png/blob/master/Cargo.toml",
+    "https://github.com/ivanceras/ultron",
+    "https://github.com/komietty/boolmesh",
+    "https://github.com/larsbrubaker/manifold-rust",
+    "https://github.com/loro-dev/loro",
+    "https://github.com/loro-dev/loro-docs/blob/main/pages/docs/performance/native.mdx",
+    "https://github.com/matthunz/engrave",
+    "https://github.com/mhogrefe/malachite/releases",
+    "https://github.com/microsoft/monaco-editor",
+    "https://github.com/microsoft/monaco-editor/blob/main/README.md",
+    "https://github.com/neogenie/fastnum",
+    "https://github.com/nical/lyon",
+    "https://github.com/noib3/crop",
+    "https://github.com/orium/rpds",
+    "https://github.com/paupino/rust-decimal",
+    "https://github.com/rust-analyzer/rowan",
+    "https://github.com/salsa-rs/salsa/blob/master/src/lib.rs",
+    "https://github.com/timschmidt/csgrs",
+    "https://github.com/wasm-bindgen/wasm-bindgen/blob/main/Cargo.toml",
+    "https://github.com/wasm-bindgen/wasm-bindgen/releases/tag/0.2.131",
+    "https://github.com/y-crdt/y-crdt",
+    "https://github.com/yjs/ywasm",
+    "https://github.com/zeux/meshoptimizer",
+    "https://ishape-rust.github.io/iShape-js/triangle/performance/performance.html",
+    "https://learn.microsoft.com/en-us/typography/opentype/spec/cff2",
+    "https://learn.microsoft.com/en-us/typography/opentype/spec/ttch01",
+    "https://microsoft.github.io/monaco-editor/",
+    "https://microsoft.github.io/monaco-editor/typedoc/interfaces/editor_editor_api.editor.IGlobalEditorOptions.html",
+    "https://microsoft.github.io/monaco-editor/typedoc/interfaces/editor_editor_api.editor.IStandaloneEditorConstructionOptions.html",
+    "https://microsoft.github.io/monaco-editor/typedoc/interfaces/editor_editor_api.editor.ITextModel.html",
+    "https://rustsec.org/advisories/RUSTSEC-2026-0685.html",
+    "https://rustwasm.github.io/book/reference/add-wasm-support-to-crate.html",
+    "https://www.nalgebra.rs/docs/user_guide/wasm_and_embedded_targets/",
+    "https://www.npmjs.com/package/%40codemirror/view?activeTab=versions",
+    "https://www.npmjs.com/package/monaco-editor?activeTab=versions"
+  ],
+  "scope": "Primary-source research into existing Rust/WASM-ready foundations for a from-scratch LDPartEditor rewrite. Snapshot as of 2026-12-27. Focus is limited to the five requested foundation areas; findings distinguish a published release from repository-main claims and do not infer unverified absolute release dates.",
+  "verification": {
+    "access_date": "2026-12-27",
+    "source_policy": "Prefer upstream repositories, official docs, package registries, specifications, and primary papers/benchmarks. Candidate records retain each dated excerpt and its verification mode.",
+    "status_key": {
+      "directly opened": "The cited URL was opened and the excerpt checked against the page.",
+      "official search-index excerpt": "The text came from an official-source search result. It was not represented as a successful direct page open.",
+      "official repository search-index excerpt": "Official source excerpt indexed from the repository; direct-open limitations are called out where applicable."
+    },
+    "limitations": [
+      "Some official CodeMirror and npm/crates.io pages returned internal errors or client-rendered shells in the available research browser; their records explicitly identify search-index-only evidence. Therefore the strict “every URL opens directly” criterion could not be established for those URLs.",
+      "No primary source located a cross-project apples-to-apples benchmark for BSP CSG versus the alternative engines, or a full editor benchmark at 100,000+ lines.",
+      "A null absolute latest-release date means only relative age or an inaccessible release timestamp was available; it is not guessed."
+    ],
+    "quote_audit": "Exact excerpts are kept short; a per-URL audit of the source reports found no source URL exceeding 25 quoted words."
+  },
+  "boolean_csg": {
+    "candidate_count": 6,
+    "three_dimensional_candidates": [
+      {
+        "name": "manifold3d Rust bindings (manifold-csg)",
+        "category": "3D Boolean / CSG",
+        "primary_sources": [
+          {
+            "kind": "docs and release metadata",
+            "url": "https://docs.rs/crate/manifold3d/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "Tested on Linux, macOS, Windows, wasm32-unknown-emscripten, and wasm32-unknown-unknown (see below)."
+          },
+          {
+            "kind": "upstream algorithm requirements",
+            "url": "https://github.com/elalish/manifold",
+            "access_date": "2026-12-27",
+            "excerpt": "This library is fast with guaranteed manifold output. As such you need manifold meshes as input"
+          }
+        ],
+        "latest_release": {
+          "version": "0.5.1",
+          "date": "2026-12-12",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "Apache-2.0 for current 0.5.x; earlier releases were dual Apache-2.0/MIT.",
+        "wasm": {
+          "status": "documented",
+          "details": "The Rust binding documents tested wasm32-unknown-emscripten and provisional wasm32-unknown-unknown. Bare wasm is constrained: libc++ stubs, no OBJ I/O, no parallelism, and unstable-wasm-uu/build tool requirements."
+        },
+        "maintenance": {
+          "details": "Current release 2026-12-12; docs.rs shows an active release history. Binding builds C++ through FFI and may clone/build the upstream C++ project, so toolchain/build cost is material."
+        },
+        "numeric_and_robustness": {
+          "details": "f64 is default; f32 paths are available. MeshGL64 avoids f32 I/O round trips; built shapes and MeshGL inputs begin with relative precision around f32::EPSILON and coplanar/degenerate handling uses tolerances. Upstream requires manifold input and reports an error for nonmanifold imports; it guarantees manifold output for supported input."
+        },
+        "benchmark_evidence": {
+          "status": "no direct Rust-vs-BSP benchmark found",
+          "details": "No primary benchmark located that compares this binding against BSP CSG on a matched workload."
+        },
+        "bsp_nonmanifold_comparison": "The upstream source establishes manifold-input requirements, not superiority over BSP or support for arbitrary nonmanifold soup. Direct BSP robustness/performance comparison is not established."
+      },
+      {
+        "name": "manifold-rust",
+        "category": "3D Boolean / CSG",
+        "primary_sources": [
+          {
+            "kind": "repository / project README",
+            "url": "https://github.com/larsbrubaker/manifold-rust",
+            "access_date": "2026-12-27",
+            "excerpt": "A second, original 'robust' boolean engine that the C++ library does not have."
+          },
+          {
+            "kind": "crate release metadata",
+            "url": "https://docs.rs/crate/manifold-rust/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "0.19.10 (2026-12-20)"
+          }
+        ],
+        "latest_release": {
+          "version": "0.19.10",
+          "date": "2026-12-20",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "Apache-2.0.",
+        "wasm": {
+          "status": "documented",
+          "details": "Project describes an interactive WASM demo running the whole engine in a browser; browser demo: https://larsbrubaker.github.io/manifold-rust/."
+        },
+        "maintenance": {
+          "details": "Very recent 0.19.10 release and several preceding releases in December 2026; repository includes tests and benchmark/corpus claims. Active, fast-moving implementation."
+        },
+        "numeric_and_robustness": {
+          "details": "Offers a strict Manifold-compatible engine plus an original robust arrangement engine. Project states the latter accepts nonmanifold connectivity, self-intersections, doubled sheets, disconnected shells, internal voids, and inside-out bodies, and uses exact rational arithmetic / exact predicates rather than tolerances. Clean geometry can use the strict engine; auto-selection is described when manifold checks fail. The current README also says the robust engine requires closed input; open/nonclosed input is rejected with Error::NotClosed."
+        },
+        "benchmark_evidence": {
+          "status": "primary author-reported benchmark",
+          "details": "README reports a 2-million-input-triangle sphere subtraction at 2.57 s Rust vs 2.61 s C++, and a 7,999-sphere-grid union at 14.5 s Rust vs 13.5 s C++; author reports identical triangle counts. These are project results, not independent or BSP-comparative measurements.",
+          "source_url": "https://github.com/larsbrubaker/manifold-rust",
+          "source_access_date": "2026-12-27",
+          "source_excerpt": "Sphere-minus-sphere at 2 M input triangles: 2.61 s (C++) vs 2.57 s (Rust); a 7 999-sphere grid union: 13.5 s vs 14.5 s — identical triangle counts throughout."
+        },
+        "bsp_nonmanifold_comparison": "The project explicitly documents nonmanifold input handling in its robust engine, but no direct matched comparison against BSP CSG was found; relative robustness/performance versus BSP is not established."
+      },
+      {
+        "name": "boolmesh",
+        "category": "3D Boolean / CSG",
+        "primary_sources": [
+          {
+            "kind": "repository / README",
+            "url": "https://github.com/komietty/boolmesh",
+            "access_date": "2026-12-27",
+            "excerpt": "Input meshes must be manifold, meaning they must not contain boundaries or overlapping geometry."
+          },
+          {
+            "kind": "crate release metadata",
+            "url": "https://docs.rs/crate/boolmesh/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "0.2.3 (2026-11-25)"
+          }
+        ],
+        "latest_release": {
+          "version": "0.2.3",
+          "date": "2026-11-25",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "MPL-2.0.",
+        "wasm": {
+          "status": "not established",
+          "details": "Pure Rust is stated, but no wasm-specific target/build/CI evidence was found."
+        },
+        "maintenance": {
+          "details": "Latest release 2026-11-25; docs.rs shows multiple 2026 releases and the repository has a substantial commit history. Recent maintenance is evidenced, but project maturity is below long-established libraries."
+        },
+        "numeric_and_robustness": {
+          "details": "Pure-Rust Manifold-inspired mesh Boolean implementation; supports f32/f64. Inputs must be manifold and cannot have boundaries or overlapping geometry. No exact-arithmetic guarantee was found."
+        },
+        "benchmark_evidence": {
+          "status": "project example, not comparative benchmark",
+          "details": "README gives a Menger Sponge M4 example around 8 seconds single-threaded and 4 seconds multithreaded on Apple Silicon M4. This is author-reported and machine-specific.",
+          "source_access_date": "2026-12-27",
+          "source_excerpt": "generating a Menger Sponge of depth 4 (the model shown on the right) takes only around 8 seconds on an Apple Silicon M4 using single-threading, and around 4 seconds with multi-threading enabled.",
+          "source_url": "https://github.com/komietty/boolmesh"
+        },
+        "bsp_nonmanifold_comparison": "Nonmanifold input is outside the stated preconditions. No comparison to BSP CSG was found."
+      },
+      {
+        "name": "meshbool",
+        "category": "3D Boolean / CSG",
+        "primary_sources": [
+          {
+            "kind": "repository / README",
+            "url": "https://github.com/BorgerLand/meshbool",
+            "access_date": "2026-12-27",
+            "excerpt": "given manifold input, will always produce manifold output"
+          },
+          {
+            "kind": "repository / README",
+            "url": "https://github.com/BorgerLand/meshbool",
+            "access_date": "2026-12-27",
+            "excerpt": "many features currently unimplemented, and completeness is not the primary goal."
+          }
+        ],
+        "latest_release": {
+          "version": null,
+          "date": null,
+          "date_status": "not found in accessible primary release/package metadata"
+        },
+        "license": "Apache-2.0.",
+        "wasm": {
+          "status": "not established",
+          "details": "No explicit wasm target or build evidence found."
+        },
+        "maintenance": {
+          "details": "Repository says it tracks Manifold 3.5.1 and passes 245 original C++ tests; however, no published crate release was found and repository activity/popularity signals are modest. It labels itself intentionally incomplete."
+        },
+        "numeric_and_robustness": {
+          "details": "Pure-Rust port of Manifold-style algorithm. Manifold inputs are required; output is stated manifold. No exact numeric contract or arbitrary nonmanifold-input repair support found."
+        },
+        "benchmark_evidence": {
+          "status": "no primary benchmark found",
+          "details": "Test parity is not a performance benchmark; no matched BSP benchmark found."
+        },
+        "bsp_nonmanifold_comparison": "No direct evidence supports a robustness/performance comparison against BSP. Input is restricted to manifold meshes."
+      },
+      {
+        "name": "csgrs",
+        "category": "3D Boolean / CSG",
+        "primary_sources": [
+          {
+            "kind": "published crate metadata",
+            "url": "https://docs.rs/crate/csgrs/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "Constructive solid geometry (CSG) on meshes using BSP trees in Rust"
+          },
+          {
+            "kind": "current repository README",
+            "url": "https://github.com/timschmidt/csgrs",
+            "access_date": "2026-12-27",
+            "excerpt": "Boolean inputs must meet Hypermesh's documented finite, closed, oriented solid preconditions."
+          }
+        ],
+        "latest_release": {
+          "version": "0.20.1 published; repository README identifies current 0.23.0",
+          "date": "2025-07-24",
+          "date_status": "published crate release date verified; repository-main 0.23.0 is a separate, undated snapshot"
+        },
+        "license": "MIT.",
+        "wasm": {
+          "status": "documented for current repository",
+          "details": "Repository documents a wasm feature and wasm-pack build plus browser examples. This should not be assumed to apply to the older published 0.20.1 BSP artifact."
+        },
+        "maintenance": {
+          "details": "Important version distinction: docs.rs latest published version is 0.20.1 and describes BSP trees; current repository README says 0.23.0 and describes Hypermesh-backed geometry. Current source and published crate are not equivalent snapshots."
+        },
+        "numeric_and_robustness": {
+          "details": "Published 0.20.1 is BSP-based; no precise robustness contract for that release was found. Current repository uses hyperreal::Real / Hypermesh predicates with certainty reporting, but finite closed oriented solid preconditions remain; exactness is not a blanket claim for all operations."
+        },
+        "benchmark_evidence": {
+          "status": "no matched primary BSP-vs-alternative benchmark found",
+          "details": "Current repository contains performance documentation, but no directly comparable results establishing robustness or performance against Manifold or other BSP implementations."
+        },
+        "bsp_nonmanifold_comparison": "The published crate itself uses BSP trees. No primary evidence establishes that this BSP implementation accepts arbitrary nonmanifold input or is more/less robust than manifold/exact alternatives."
+      }
+    ],
+    "two_dimensional_overlay_candidates": [
+      {
+        "name": "i_overlay",
+        "category": "2D polygon Boolean / overlay (not 3D CSG)",
+        "primary_sources": [
+          {
+            "kind": "docs.rs package metadata and README",
+            "url": "https://docs.rs/crate/i_overlay/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "Boolean Operations for 2D Polygons: Supports intersection, union, difference, xor, and self-intersections for all polygon varieties."
+          },
+          {
+            "kind": "repository",
+            "url": "https://github.com/iShape-Rust/iOverlay",
+            "access_date": "2026-12-27",
+            "excerpt": "Boolean Operations for 2D Polygons: Supports intersection, union, difference, xor, and self-intersections for all polygon varieties."
+          }
+        ],
+        "latest_release": {
+          "version": "9.5.0",
+          "date": "2026-12-24",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "MIT OR Apache-2.0.",
+        "wasm": {
+          "status": "partial evidence only",
+          "details": "Repository has wasm topic and browser demo link, and no_std topic; no crate-specific wasm target matrix or current CI target was established."
+        },
+        "maintenance": {
+          "details": "Latest release 2026-12-24; docs.rs lists 9.4.0 on Dec 20 and 9.3.0 on Dec 10, with 1,005 repository commits. Active recent release cadence."
+        },
+        "numeric_and_robustness": {
+          "details": "2D overlay supports union/intersection/difference/xor, holes, multiple contours, and self-intersections. Integer i16/i32/i64 paths and floating f32/f64 entry points; floating inputs are quantized/mapped into integer coordinate engines (i32 default, optionally i64). Robustness is bounded by coordinate range and quantization; not 3D mesh CSG."
+        },
+        "benchmark_evidence": {
+          "status": "upstream benchmark material exists, values not extracted here",
+          "details": "Current README links performance comparisons and Rust solver benchmarks. No benchmark was found comparing this 2D overlay with BSP 3D CSG.",
+          "source_access_date": "2026-12-27",
+          "source_excerpt": "Performance Comparison",
+          "source_url": "https://github.com/iShape-Rust/iOverlay"
+        },
+        "bsp_nonmanifold_comparison": "Not a 3D mesh CSG library. BSP/nonmanifold mesh comparison is not applicable."
+      }
+    ],
+    "cross_candidate_findings": [
+      "Only manifold-rust explicitly documents a separate robust Boolean engine intended to handle nonmanifold connectivity, self-intersections, doubled sheets, and related invalid-solid cases using exact rational arithmetic. This is a project statement, not a verified head-to-head advantage over BSP.",
+      "Manifold3d's guarantee is tied to manifold input; boolmesh and meshbool also target manifold meshes. Do not treat their manifold-output guarantee as support for arbitrary nonmanifold soup.",
+      "csgrs presents a version split: published 0.20.1 is BSP-based, while repository main describes a newer Hypermesh-backed 0.23.0 architecture. Select and audit a concrete version before adopting it.",
+      "Benchmark evidence across projects is heterogeneous (different machines, workloads, input validation, and output semantics). No cross-project ranking or direct BSP robustness/performance comparison is supported by collected primary evidence."
+    ],
+    "research_method": {
+      "sources": "Primary project repositories, official project documentation, docs.rs/crates.io package metadata, and primary benchmark documentation were preferred. Each candidate source below has an access date and a short verbatim excerpt.",
+      "verification": "Direct URLs were opened and excerpts checked against the referenced page. Dates use package/release metadata where accessible; 'not found' means no reliable release date was visible in accessible primary sources.",
+      "limitations": "WASM is marked supported only where a project explicitly documents a target/build/demo. no_std or pure Rust alone is not treated as proof of wasm32 support. Benchmarks are author-published unless stated otherwise; results are not generalized across machines/workloads."
+    }
+  },
+  "geometry_and_numeric_foundations": {
+    "constrained_delaunay_and_polygon_triangulation": [
+      {
+        "name": "spade",
+        "category": "2D Delaunay / constrained Delaunay triangulation",
+        "primary_sources": [
+          {
+            "kind": "docs.rs package metadata",
+            "url": "https://docs.rs/crate/spade/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "2.15.1 (2026-03-24)"
+          },
+          {
+            "kind": "API documentation",
+            "url": "https://docs.rs/spade/latest/spade/",
+            "access_date": "2026-12-27",
+            "excerpt": "This function does not panic if any two constraints intersect."
+          }
+        ],
+        "latest_release": {
+          "version": "2.15.1",
+          "date": "2026-03-24",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "MIT OR Apache-2.0.",
+        "wasm": {
+          "status": "wasm-friendly, target not explicitly verified",
+          "details": "no_std is documented when default features are disabled; no wasm-specific CI/target evidence was found."
+        },
+        "maintenance": {
+          "details": "Latest release in March 2026; maintained GeoRust project with package docs and a comparison benchmark suite."
+        },
+        "numeric_and_robustness": {
+          "details": "2D Delaunay and constrained Delaunay with robust adaptive predicates via robust. Incremental constraint insertion can split intersections; bulk loading reports conflicting intersecting constraints. Constructed intersection coordinates remain floating-point and may not lie exactly on the input line after rounding."
+        },
+        "benchmark_evidence": {
+          "status": "primary benchmark suite exists",
+          "details": "The Spade-authored suite compares Spade, cdt, and delaunator; on a 2.9M-vertex / 2.8M-constraint Europe coastline dataset it reports bulk-load times: Spade 3668 ms vs cdt 4032 ms with constraints; without constraints 2897 ms vs 5668 ms. Author notes possible bias and limited input distributions.",
+          "source_access_date": "2026-12-27",
+          "source_excerpt": "With constraint edges 3668ms 4032ms; Without constraint edges 2897ms 5668ms",
+          "source_url": "https://github.com/Stoeoef/spade/blob/master/delaunay_compare/README.md"
+        },
+        "bsp_nonmanifold_comparison": "Not a mesh Boolean/CSG engine; BSP/nonmanifold comparison is not applicable."
+      },
+      {
+        "name": "cdt",
+        "category": "2D constrained Delaunay triangulation",
+        "primary_sources": [
+          {
+            "kind": "crate documentation",
+            "url": "https://docs.rs/cdt/latest/cdt/",
+            "access_date": "2026-12-27",
+            "excerpt": "It is optimized for correctness and speed, using exact predicates to perform point-in-circle and orientation tests."
+          }
+        ],
+        "latest_release": {
+          "version": "0.1.0",
+          "date": null,
+          "date_status": "release date not found in accessible primary metadata"
+        },
+        "license": "Not found in accessible primary docs/metadata.",
+        "wasm": {
+          "status": "not established",
+          "details": "No wasm target/build evidence found."
+        },
+        "maintenance": {
+          "details": "Only 0.1.0 was visible in accessible docs.rs metadata; no newer release evidence found. Maintenance status is uncertain."
+        },
+        "numeric_and_robustness": {
+          "details": "Docs claim exact predicates for point-in-circle and orientation tests. Contour triangulation expects closed contours; open contours produce an error. Exactness of constructed intersections or broader input behavior is not established by cited docs."
+        },
+        "benchmark_evidence": {
+          "status": "included in a primary project-authored comparison",
+          "details": "Spade’s author-authored benchmark compares cdt 0.1.0 and Spade 2.0. On Europe coastline data (~2.9M vertices / 2.8M constraint edges), cdt is reported at 4032 ms with constraints and 5668 ms without. This is historical and author-biased; it is not an independent benchmark of current cdt.",
+          "source_url": "https://github.com/Stoeoef/spade/blob/master/delaunay_compare/README.md",
+          "source_access_date": "2026-12-27",
+          "source_excerpt": "With constraint edges 3668ms 4032ms; Without constraint edges 2897ms 5668ms"
+        },
+        "bsp_nonmanifold_comparison": "Not a mesh Boolean/CSG engine; BSP/nonmanifold comparison is not applicable."
+      },
+      {
+        "name": "louvre",
+        "category": "2D polygon triangulation (not constrained Delaunay)",
+        "primary_sources": [
+          {
+            "kind": "repository README",
+            "url": "https://github.com/acheul/louvre",
+            "access_date": "2026-12-27",
+            "excerpt": "Louvre is a robust triangulation algorithm, which can handle self-intersecting polygons' triangulation."
+          },
+          {
+            "kind": "docs.rs package metadata and API",
+            "url": "https://docs.rs/louvre/latest/louvre/",
+            "access_date": "2026-12-27",
+            "excerpt": "Triangulates a polygon’s flat coordinates array"
+          }
+        ],
+        "latest_release": {
+          "version": "0.3.0",
+          "date": null,
+          "date_status": "latest version verified on crates.io/docs.rs; exact release date not found in accessible primary metadata"
+        },
+        "license": "MIT.",
+        "wasm": {
+          "status": "documented",
+          "details": "Repository README says it can be used in a Rust-supporting wasm environment and shows wasm canvas examples."
+        },
+        "maintenance": {
+          "details": "Current docs.rs/crates.io package is 0.3.0, but GitHub repository README appears to describe 0.2.1, lists 7 commits, and reports no GitHub releases. Treat the package/repository snapshot relationship and current maintenance as uncertain."
+        },
+        "numeric_and_robustness": {
+          "details": "Self-intersecting polygon triangulation; docs.rs API is based on f64 flat coordinates. Repository says holes are not implemented. No exact predicate/construction guarantee is stated; do not infer exactness from the word robust."
+        },
+        "benchmark_evidence": {
+          "status": "primary project benchmark material",
+          "details": "Repository README gives average per-item times (ms) for native Rust and wasm on named workloads, including hilbert 7.22 vs 21.47, water2 7.24 vs 26.48, and inter1 0 vs 0.09. Hardware and methodology are not fully documented, so this is not a standardized comparison.",
+          "source_url": "https://github.com/acheul/louvre",
+          "source_access_date": "2026-12-27",
+          "source_excerpt": "Average performance time required for triangulate processing per item (in milliseconds)."
+        },
+        "bsp_nonmanifold_comparison": "Not a mesh Boolean/CSG engine; BSP/nonmanifold mesh comparison is not applicable."
+      },
+      {
+        "name": "earcutr",
+        "category": "2D polygon triangulation (not constrained Delaunay)",
+        "primary_sources": [
+          {
+            "kind": "crate metadata and README",
+            "url": "https://docs.rs/crate/earcutr/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "The coordinate type in this code is 64-bit floating point."
+          },
+          {
+            "kind": "repository",
+            "url": "https://github.com/frewsxcv/earcutr",
+            "access_date": "2026-12-27",
+            "excerpt": "If you want to get correct triangulation even on very bad data with lots of self-intersections and earcutr is not precise enough"
+          }
+        ],
+        "latest_release": {
+          "version": "0.5.0",
+          "date": "2025-05-29",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "ISC.",
+        "wasm": {
+          "status": "not established",
+          "details": "Pure Rust is not treated as sufficient evidence; no wasm target/build documentation found."
+        },
+        "maintenance": {
+          "details": "GitHub repository was archived on 2026-05-05; latest crate release 0.5.0 predates archival. Treat as not actively maintained upstream."
+        },
+        "numeric_and_robustness": {
+          "details": "Mapbox Earcut polygon triangulation with holes; uses f64 and supports limited self-intersection cleanup. README cautions that bad input with many self-intersections may exceed its precision. This is not a constrained Delaunay triangulator and does not claim exact predicates."
+        },
+        "benchmark_evidence": {
+          "status": "historical primary benchmark material",
+          "details": "The repository README describes cargo bench microbenchmarks comparing checked and unchecked vector indexing on water shapes; it says measured difference is within error except tiny cases. This is a narrow historical implementation microbenchmark, not a modern cross-library ranking.",
+          "source_url": "https://github.com/frewsxcv/earcutr",
+          "source_access_date": "2026-12-27",
+          "source_excerpt": "The benchmark of water shapes shows the difference is within error, except for tiny shapes like water3b"
+        },
+        "bsp_nonmanifold_comparison": "Not a mesh Boolean/CSG engine; BSP/nonmanifold comparison is not applicable."
+      },
+      {
+        "name": "i_triangle",
+        "category": "2D polygon triangulation / Delaunay refinement",
+        "primary_sources": [
+          {
+            "kind": "repository README",
+            "url": "https://github.com/iShape-Rust/iTriangle",
+            "access_date": "2026-12-27",
+            "excerpt": "A fast, efficient and extremely stable 2d triangulation library for rust."
+          },
+          {
+            "kind": "RustSec advisory",
+            "url": "https://rustsec.org/advisories/RUSTSEC-2026-0685.html",
+            "access_date": "2026-12-27",
+            "excerpt": "Versions >= 0.34.0, < 0.53.0 are vulnerable"
+          }
+        ],
+        "latest_release": {
+          "version": "0.53.0",
+          "date": null,
+          "date_status": "latest version visible in primary package metadata; exact release date not established"
+        },
+        "license": "MIT OR Apache-2.0.",
+        "wasm": {
+          "status": "not established",
+          "details": "Repository topics include wasm/no-std, but an explicit current wasm build or CI target was not found."
+        },
+        "maintenance": {
+          "details": "Repository is active and current crate metadata reports 0.53.0. RustSec advisory RUSTSEC-2026-0685 covers versions >=0.34.0 and <0.53.0; use 0.53.0 or later to include the stated fix."
+        },
+        "numeric_and_robustness": {
+          "details": "Polygon triangulation handles holes, self intersections, degenerate edges, and mixed winding; float input is mapped into integer core coordinate types (i16/i32/i64, default i32), so rounding/snap effects apply. Delaunay refinement is available, but a general arbitrary-internal-constraints CDT contract was not established."
+        },
+        "benchmark_evidence": {
+          "status": "upstream comparative benchmark material exists",
+          "details": "The current README links an author benchmark page, but it tests iTriangle v0.36.2 and clean, non-self-intersecting shapes with validation disabled on an Intel i5; it is historical and not representative of current 0.53.0. The triangulator project also provides a newer matched-sample comparison against iTriangle 0.53.0, whose details are recorded under triangulator.",
+          "source_url": "https://ishape-rust.github.io/iShape-js/triangle/performance/performance.html",
+          "source_access_date": "2026-12-27",
+          "source_excerpt": "All input shapes are clean (non-self-intersecting), and the logic was optimized to achieve maximum performance."
+        },
+        "bsp_nonmanifold_comparison": "Not a mesh Boolean/CSG engine; BSP/nonmanifold comparison is not applicable."
+      },
+      {
+        "name": "triangulator (countertype)",
+        "category": "2D polygon triangulation / constrained Delaunay",
+        "primary_sources": [
+          {
+            "kind": "docs.rs package and README",
+            "url": "https://docs.rs/crate/triangulator/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "Triangulate closed contours in Rust with no runtime dependencies."
+          },
+          {
+            "kind": "CDT API and numeric behavior",
+            "url": "https://docs.rs/crate/triangulator/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "retry with exact event ordering."
+          }
+        ],
+        "latest_release": {
+          "version": "0.0.9",
+          "date": "2026-12-22",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "MIT.",
+        "wasm": {
+          "status": "not established",
+          "details": "No explicit wasm target/build statement found; no runtime dependencies alone do not prove wasm support."
+        },
+        "maintenance": {
+          "details": "New project with nine 0.0.x releases from Dec 20-22, 2026. High release velocity but very early maturity."
+        },
+        "numeric_and_robustness": {
+          "details": "Offers polygon triangulation and polygon.cdt(), supporting holes, touching, overlap, and self-intersection. Event-order fallback can use exact ordering, but output intersections are binary64; if distinct events round together or orientation cannot be preserved, it returns failure rather than claiming exact constructions. CDT flips local diagonals based on an in-circle test on native targets."
+        },
+        "benchmark_evidence": {
+          "status": "primary author benchmark and comparative report",
+          "details": "Docs report current 0.0.9 medians on Apple M2 Max for 119,680 integer map polygons (47.265 ms) and 1,247 large fractional polygons (23.475 ms), using 17 passes. A 0.0.7 comparison says 117,005 map polygons: triangulator CDT 66.417 ms vs iTriangle .53 with prepared/earcut 150.706 ms. Author cautions around inputs, validation, and output comparison; machine/workload-specific.",
+          "source_url": "https://docs.rs/crate/triangulator/latest",
+          "source_access_date": "2026-12-27",
+          "source_excerpt": "Rust 0.0.9 triangulated 119,680 integer map polygons in 47.265 ms and 1,247 large fractional polygons in 23.475 ms."
+        },
+        "bsp_nonmanifold_comparison": "Not a mesh Boolean/CSG engine; BSP/nonmanifold comparison is not applicable."
+      }
+    ],
+    "robust_and_exact_predicates": [
+      {
+        "name": "robust",
+        "category": "robust geometric predicates",
+        "primary_sources": [
+          {
+            "kind": "crate docs",
+            "url": "https://docs.rs/robust/latest/robust/",
+            "access_date": "2026-12-27",
+            "excerpt": "The module offers adaptive and precise calculations for orientation queries"
+          },
+          {
+            "kind": "crate metadata",
+            "url": "https://docs.rs/crate/robust/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "1.2.0 (2025-05-10)"
+          }
+        ],
+        "latest_release": {
+          "version": "1.2.0",
+          "date": "2025-05-10",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "MIT OR Apache-2.0.",
+        "wasm": {
+          "status": "wasm-friendly, target not explicitly verified",
+          "details": "no_std feature is documented; no wasm-specific target test was found."
+        },
+        "maintenance": {
+          "details": "GeoRust-owned repository, current docs and release 1.2.0 dated May 2025; no later release found by cutoff."
+        },
+        "numeric_and_robustness": {
+          "details": "Shewchuk-style adaptive floating-point predicates for orient2d/orient3d/incircle/insphere. API accepts f32 and f64 inputs (f32 values are converted to f64); this supplies robust signs, not exact constructions/intersection coordinates."
+        },
+        "benchmark_evidence": {
+          "status": "not found",
+          "details": "No primary timed benchmark result located."
+        },
+        "bsp_nonmanifold_comparison": "Predicate utility only, not a CSG engine; BSP/nonmanifold comparison is not applicable."
+      },
+      {
+        "name": "geometry-predicates",
+        "category": "robust geometric predicates",
+        "primary_sources": [
+          {
+            "kind": "repository/docs",
+            "url": "https://github.com/elrnv/geometry-predicates-rs",
+            "access_date": "2026-12-27",
+            "excerpt": "A Rust port of \"Adaptive Precision Floating-Point Arithmetic and Fast Robust Predicates for Computational Geometry\""
+          },
+          {
+            "kind": "crate metadata",
+            "url": "https://docs.rs/crate/geometry-predicates/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "0.3.0 (2021-02-10)"
+          }
+        ],
+        "latest_release": {
+          "version": "0.3.0",
+          "date": "2021-02-10",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "MIT.",
+        "wasm": {
+          "status": "wasm-friendly, target not explicitly verified",
+          "details": "no_std is documented; explicit wasm target build/test evidence was not found."
+        },
+        "maintenance": {
+          "details": "Latest visible release is 2021-02-10; repository history is limited compared with current alternatives. Maintenance should be considered stale/uncertain."
+        },
+        "numeric_and_robustness": {
+          "details": "Adaptive exact-predicate port for orientation, incircle, orient3d, and insphere plus approximate fast predicates. Project documents an exponent-range caveat: values below 1e-142 or above 1e201 may not produce accurate results. Predicates do not by themselves provide exact constructions."
+        },
+        "benchmark_evidence": {
+          "status": "not found",
+          "details": "No primary timed benchmark located."
+        },
+        "bsp_nonmanifold_comparison": "Predicate utility only, not a CSG engine; BSP/nonmanifold comparison is not applicable."
+      },
+      {
+        "name": "arithmetica",
+        "category": "exact geometric predicates and constructions",
+        "primary_sources": [
+          {
+            "kind": "repository / README",
+            "url": "https://github.com/JustinGeoSci/arithmetica",
+            "access_date": "2026-12-27",
+            "excerpt": "Exact orient2d, incircle, orient3d and insphere for f64 in Rust. Adaptive arithmetic with an exact integer fallback"
+          },
+          {
+            "kind": "repository license and project metadata",
+            "url": "https://github.com/JustinGeoSci/arithmetica",
+            "access_date": "2026-12-27",
+            "excerpt": "Apache-2.0, MIT licenses found"
+          }
+        ],
+        "latest_release": {
+          "version": "0.1.0",
+          "date": null,
+          "date_status": "release date not found in accessible primary metadata"
+        },
+        "license": "MIT OR Apache-2.0.",
+        "wasm": {
+          "status": "wasm target not established",
+          "details": "no_std/no-allocation is claimed in docs, but target-specific wasm build/test evidence was not found."
+        },
+        "maintenance": {
+          "details": "Very new project: repository showed 9 commits and no stars at access; release date not established. Treat mathematical claims as project-published and implementation as early maturity."
+        },
+        "numeric_and_robustness": {
+          "details": "Project claims exact signs for orient2d/incircle/orient3d/insphere over finite f64 inputs including subnormals/extreme exponents, rejects NaN/Inf, and provides exact rational 2D line intersections/comparison. It uses adaptive filters and an exact integer fallback. This is a project claim; exactness depends on its stated IEEE-754 assumptions."
+        },
+        "benchmark_evidence": {
+          "status": "not found",
+          "details": "No primary timed performance benchmark located."
+        },
+        "bsp_nonmanifold_comparison": "Numeric utility only, not a CSG engine; BSP/nonmanifold comparison is not applicable."
+      }
+    ],
+    "spatial_indexes_and_queries": [
+      {
+        "name": "rstar",
+        "category": "spatial index",
+        "primary_sources": [
+          {
+            "kind": "crate metadata / README",
+            "url": "https://docs.rs/crate/rstar/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "0.14.0 (2026-11-01)"
+          },
+          {
+            "kind": "README benchmark",
+            "url": "https://docs.rs/crate/rstar/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "An R*-tree spatial index"
+          }
+        ],
+        "latest_release": {
+          "version": "0.14.0",
+          "date": "2026-11-01",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "MIT OR Apache-2.0.",
+        "wasm": {
+          "status": "wasm target not explicitly verified",
+          "details": "no_std + alloc support is documented; no wasm CI target was found."
+        },
+        "maintenance": {
+          "details": "Active GeoRust project; current 0.14.0 release and substantial repository history."
+        },
+        "numeric_and_robustness": {
+          "details": "N-dimensional R*-tree for bounding objects, range and nearest-neighbor queries, insert/remove, and bulk loading. It indexes supplied bounds; it does not supply robust geometric predicates or certify geometric topology."
+        },
+        "benchmark_evidence": {
+          "status": "primary project benchmark",
+          "details": "README reports i7-8550U results on uniform [f64;2] points: 2k bulk load 229.82 us vs sequential 1.4477 ms; 100k nearest queries 1.32 us bulk loaded vs 1.56 us sequential. Author-reported, hardware/workload-specific.",
+          "source_url": "https://docs.rs/crate/rstar/latest",
+          "source_access_date": "2026-12-27",
+          "source_excerpt": "bulk loading  |  2000  |  229.82 us"
+        },
+        "bsp_nonmanifold_comparison": "Spatial index only, not CSG; BSP/nonmanifold comparison is not applicable."
+      },
+      {
+        "name": "bvh",
+        "category": "spatial index",
+        "primary_sources": [
+          {
+            "kind": "crate metadata / docs",
+            "url": "https://docs.rs/crate/bvh/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "0.13.0 (2026-10-12)"
+          },
+          {
+            "kind": "project benchmark",
+            "url": "https://docs.rs/crate/bvh/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "A fast BVH using SAH"
+          }
+        ],
+        "latest_release": {
+          "version": "0.13.0",
+          "date": "2026-10-12",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "MIT.",
+        "wasm": {
+          "status": "wasm target not explicitly verified",
+          "details": "no_std with default features disabled is documented; no wasm target CI evidence found."
+        },
+        "maintenance": {
+          "details": "Active repository with recent 0.13.0 release and substantial commit history."
+        },
+        "numeric_and_robustness": {
+          "details": "Binary BVH with SAH, ray/AABB operations over f32/f64 and SIMD-related functionality. Spatial acceleration does not itself guarantee robust topology or exact predicates."
+        },
+        "benchmark_evidence": {
+          "status": "primary project benchmark",
+          "details": "Current docs include divan benchmarks on Ryzen 9 9950X3D, including Sponza BVH build and parallel build measurements (reported median 11.53 ms and 1.644 ms respectively). This is author-run and workload-specific.",
+          "source_url": "https://docs.rs/crate/bvh/latest",
+          "source_access_date": "2026-12-27",
+          "source_excerpt": "All benchmarks were captured with divan via cargo bench on an AMD Ryzen 9 9950X3D"
+        },
+        "bsp_nonmanifold_comparison": "Spatial index only, not CSG; BSP/nonmanifold comparison is not applicable."
+      },
+      {
+        "name": "parry3d",
+        "category": "spatial queries / collision geometry",
+        "primary_sources": [
+          {
+            "kind": "crate documentation",
+            "url": "https://docs.rs/parry3d/latest/parry3d/",
+            "access_date": "2026-12-27",
+            "excerpt": "3 dimensional collision detection library in Rust."
+          },
+          {
+            "kind": "crate metadata",
+            "url": "https://docs.rs/crate/parry3d/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "0.31.1 (2026-09-18)"
+          }
+        ],
+        "latest_release": {
+          "version": "0.31.1",
+          "date": "2026-09-18",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "Apache-2.0.",
+        "wasm": {
+          "status": "not established",
+          "details": "No explicit wasm target/build evidence found in accessible primary docs."
+        },
+        "maintenance": {
+          "details": "Active Dimforge project; current release 0.31.1 and substantial repository history."
+        },
+        "numeric_and_robustness": {
+          "details": "Broad 2D/3D collision and geometric query toolkit with partitioning/query modules and shape types; parry3d is the f32 family, with separate parry3d-f64 package. It is not a general CSG library and does not claim exact predicates."
+        },
+        "benchmark_evidence": {
+          "status": "not found in inspected primary docs",
+          "details": "No directly relevant published timed spatial-index benchmark was located in inspected crate documentation."
+        },
+        "bsp_nonmanifold_comparison": "Collision/query toolkit, not mesh Boolean CSG; BSP/nonmanifold comparison is not applicable."
+      }
+    ],
+    "mesh_reduction": [
+      {
+        "name": "meshopt (meshopt-rs FFI)",
+        "category": "mesh simplification / optimization",
+        "primary_sources": [
+          {
+            "kind": "crate metadata / docs",
+            "url": "https://docs.rs/crate/meshopt/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "0.7.0 (2026-10-17)"
+          },
+          {
+            "kind": "upstream algorithm documentation",
+            "url": "https://github.com/zeux/meshoptimizer",
+            "access_date": "2026-12-27",
+            "excerpt": "The simplifier tries to preserve topology of the original mesh"
+          }
+        ],
+        "latest_release": {
+          "version": "0.7.0",
+          "date": "2026-10-17",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "MIT OR Apache-2.0 for the Rust binding; upstream meshoptimizer is MIT.",
+        "wasm": {
+          "status": "documented",
+          "details": "Rust binding has historical explicit WebAssembly build support and wasm32 files. Current target-specific CI status was not independently established; validate exact crate/version/toolchain."
+        },
+        "maintenance": {
+          "details": "Rust wrapper has recent 0.7.0 release and upstream meshoptimizer is highly established with a large active history."
+        },
+        "numeric_and_robustness": {
+          "details": "Rust FFI wrapper over C++ meshoptimizer. Simplification is approximate and error-controlled; topology-preserving simplification follows original topology, may stop around seams/inconsistent topology, and welding identical vertices can be needed. Sloppy simplification trades topology/quality constraints for more reduction."
+        },
+        "benchmark_evidence": {
+          "status": "no current Rust-binding comparative benchmark found",
+          "details": "Upstream project is performance-oriented, but no direct current wrapper-vs-alternative matched benchmark was found in inspected primary docs."
+        },
+        "bsp_nonmanifold_comparison": "Mesh optimization only, not CSG; BSP/nonmanifold comparison is not applicable."
+      },
+      {
+        "name": "meshoptimizer-rs (pure Rust port)",
+        "category": "mesh simplification / optimization",
+        "primary_sources": [
+          {
+            "kind": "repository README",
+            "url": "https://github.com/Tavrin/meshoptimizer-rs",
+            "access_date": "2026-12-27",
+            "excerpt": "For wasm applications, disable default features and enable alloc."
+          },
+          {
+            "kind": "repository benchmark notes",
+            "url": "https://github.com/Tavrin/meshoptimizer-rs",
+            "access_date": "2026-12-27",
+            "excerpt": "instruction counts do not establish wall-time speedups."
+          }
+        ],
+        "latest_release": {
+          "version": "0.2.20",
+          "date": "2026-11-21",
+          "date_status": "verified from primary release listing"
+        },
+        "license": "MIT.",
+        "wasm": {
+          "status": "documented",
+          "details": "README documents wasm use, no_std + alloc, and wasm simd128 support."
+        },
+        "maintenance": {
+          "details": "Recent 0.2.20 release (2026-11-21) and active series; project is small/early compared with C++ upstream."
+        },
+        "numeric_and_robustness": {
+          "details": "Pure-Rust port pinned to meshoptimizer v1.3, tests claim byte-identical output. This is an implementation claim based on its tests, not proof over all inputs. Simplification remains approximate and follows meshoptimizer geometric error/topology trade-offs."
+        },
+        "benchmark_evidence": {
+          "status": "primary instruction-count comparison",
+          "details": "README reports 0.2.17 instruction-count ratios against C++ 1.3 on three real meshes (for example simplify 1.174x, optimize_vertex_cache 0.706x). The latest crate is 0.2.20, so this table is not a benchmark of the current release. The project explicitly states these instruction counts do not establish wall-time speedups.",
+          "source_url": "https://github.com/Tavrin/meshoptimizer-rs",
+          "source_access_date": "2026-12-27",
+          "source_excerpt": "instruction counts do not establish wall-time speedups."
+        },
+        "bsp_nonmanifold_comparison": "Mesh optimization only, not CSG; BSP/nonmanifold comparison is not applicable."
+      },
+      {
+        "name": "alum",
+        "category": "mesh data structures / mesh decimation",
+        "primary_sources": [
+          {
+            "kind": "crate docs",
+            "url": "https://docs.rs/alum/latest/alum/decimate/index.html",
+            "access_date": "2026-12-27",
+            "excerpt": "This module provides a framework for mesh decimation"
+          },
+          {
+            "kind": "crate metadata",
+            "url": "https://docs.rs/crate/alum/latest",
+            "access_date": "2026-12-27",
+            "excerpt": "0.7.1 (2025-11-09)"
+          }
+        ],
+        "latest_release": {
+          "version": "0.7.1",
+          "date": "2025-11-09",
+          "date_status": "verified from docs.rs release history"
+        },
+        "license": "BSD-3-Clause.",
+        "wasm": {
+          "status": "not established",
+          "details": "No explicit wasm support or target build evidence found."
+        },
+        "maintenance": {
+          "details": "Latest visible release is November 2025; project has mesh-processing functionality but less recent activity than several alternatives."
+        },
+        "numeric_and_robustness": {
+          "details": "Half-edge mesh library with configurable decimation framework and out-of-box quadric-error edge-collapse decimater. Uses floating-point adaptors; no exact geometry guarantee found."
+        },
+        "benchmark_evidence": {
+          "status": "no primary published comparison found",
+          "details": "Criterion is used as a development dependency, but no comparable published decimation results were located."
+        },
+        "bsp_nonmanifold_comparison": "Mesh representation/decimation only, not CSG; BSP/nonmanifold comparison is not applicable."
+      }
+    ],
+    "linear_algebra": [
+      {
+        "name": "glam",
+        "latest_release": {
+          "version": "0.34.4",
+          "date": "2026-12-21"
+        },
+        "license": "MIT OR Apache-2.0",
+        "wasm_support": "Explicit wasm32 and wasm64 SIMD support; enable simd128 with target-feature. Tests pass, but upstream says WASM SIMD performance is unbenchmarked. no_std is supported with libm.",
+        "maintenance_evidence": "0.34.4 was published 2026-12-21; the project changelog and current docs are actively updated. Current docs.rs package includes Criterion, Gungraun and wasm-bindgen-test development dependencies.",
+        "semantics_performance": "Focused concrete vector/matrix/quaternion/affine value types with SIMD and scalar backends; smaller and more specialized than a general abstract algebra framework. This scope assessment excludes its geometry features. SIMD can change alignment/padding and floating-point results; scalar-math is available where scalar reproducibility is preferred.",
+        "benchmark_evidence": "Official benchmark harness/dependencies exist (Criterion and Gungraun), but no current official comparative result table was found. The official docs explicitly say wasm32/wasm64 SIMD has not been benchmarked.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/glam/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "0.34.4 (2026-12-21)"
+          },
+          {
+            "url": "https://docs.rs/glam/latest/glam/",
+            "accessed": "2026-12-27",
+            "excerpt": "SIMD on `wasm32`/`wasm64` passes tests but has not been benchmarked, performance may or may not be better than scalar math."
+          },
+          {
+            "url": "https://github.com/bitshifter/glam-rs/blob/main/ARCHITECTURE.md",
+            "accessed": "2026-12-27",
+            "excerpt": "Some of these types have SSE2, NEON, WASM and `core-simd` backends, with scalar fallbacks when SIMD is not available."
+          }
+        ]
+      },
+      {
+        "name": "nalgebra",
+        "latest_release": {
+          "version": "0.35.0",
+          "date": "2026-05-24"
+        },
+        "license": "Apache-2.0",
+        "wasm_support": "Explicit support for wasm32-unknown-unknown for all nalgebra crate features, including pure-Rust decompositions. nalgebra-lapack is not supported on wasm; it is a separate native LAPACK integration.",
+        "maintenance_evidence": "Latest package release is 0.35.0 (2026-05-24); the official repository has a changelog, tests and a benches directory, and docs.rs builds the current release.",
+        "semantics_performance": "Generic Matrix type supports compile-time and run-time dimensions and configurable storage/scalar types. Static dimensions use stack-backed storage; dynamic dimensions allocate. Broader algebra/decomposition coverage and genericity than glam, with corresponding API/type complexity and build footprint.",
+        "benchmark_evidence": "An official benches directory exists, but no current official comparative benchmark results were found in the checked primary docs/repository.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/nalgebra/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "0.35.0 (2026-05-24)"
+          },
+          {
+            "url": "https://www.nalgebra.rs/docs/user_guide/wasm_and_embedded_targets/",
+            "accessed": "2026-12-27",
+            "excerpt": "All features of the nalgebra crate, including pure-rust implementations of matrix decompositions, will work out-of-the-box when compiled for the `wasm32-unknown-unknown` target."
+          },
+          {
+            "url": "https://docs.rs/nalgebra/latest/nalgebra/",
+            "accessed": "2026-12-27",
+            "excerpt": "A single parametrizable type `Matrix` for vectors, (square or rectangular) matrices, and slices with dimensions known either at compile-time ... or at runtime."
+          }
+        ]
+      }
+    ],
+    "decimal_and_arbitrary_precision": [
+      {
+        "name": "rust_decimal",
+        "latest_release": {
+          "version": "1.43.0",
+          "date": "2026-09-02"
+        },
+        "license": "MIT",
+        "wasm_support": "Feature-gated wasm-bindgen support is present (including optional wasm-bindgen dependencies and tests); the checked source does not establish a broader target/feature matrix beyond that integration.",
+        "maintenance_evidence": "1.43.0 was published 2026-09-02. The project documents compiler-version support and maintains a changelog and test/build guidance.",
+        "semantics_performance": "Fixed representation: a 96-bit mantissa with sign/scale control, roughly 28 decimal digits (29 in some cases). Designed for fixed-precision financial arithmetic and preserves decimal scale; it is not an unbounded BigInteger-backed decimal. Bound on representable magnitude/scale is the principal mismatch for Java BigDecimal parity.",
+        "benchmark_evidence": "The package has Criterion dev dependencies and the README discusses optimized performance, but no reproducible current official comparative benchmark table was located in the checked source.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/rust_decimal/1.43.0",
+            "accessed": "2026-12-27",
+            "excerpt": "1.43.0 (2026-09-02)"
+          },
+          {
+            "url": "https://github.com/paupino/rust-decimal",
+            "accessed": "2026-12-27",
+            "excerpt": "mantissa of 96 bits made up of three 32-bit unsigned integers"
+          },
+          {
+            "url": "https://docs.rs/crate/rust_decimal/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "`wasm`"
+          }
+        ]
+      },
+      {
+        "name": "fastnum",
+        "latest_release": {
+          "version": "0.7.5",
+          "date": "2026-06-11"
+        },
+        "license": "MIT OR Apache-2.0",
+        "wasm_support": "Explicitly documented as fully WebAssembly-compatible; also no_std-compatible.",
+        "maintenance_evidence": "0.7.5 is the latest listed release (2026-06-11); current docs and a project-maintained benchmark section are available.",
+        "semantics_performance": "Fixed-size signed/unsigned decimals with N-bit coefficient types (64/128/256/512...) and a 16-bit scale in a 64-bit control block. Values are trivially copyable, stack-resident and allocation-free; trailing zeroes are preserved. It uses IEEE-style special values and condition/trap signaling. Its Context governs rounding and exceptional-condition traps, while type width—not a MathContext-like arbitrary runtime precision field—sets coefficient capacity. Hence it is not Java BigDecimal-compatible over the full domain.",
+        "benchmark_evidence": "Official README reports string-parse and allocation benchmarks. Example from its table: 4-digit string parse is 11.810 ns for fastnum, 12.782 ns for f64, and 86.252 ns for bigdecimal. Author-reported results; hardware/method details were not present in the excerpt inspected, so treat as indicative rather than independent evidence.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/fastnum/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "0.7.5 (2026-06-11)"
+          },
+          {
+            "url": "https://docs.rs/fastnum/latest/fastnum/",
+            "accessed": "2026-12-27",
+            "excerpt": "Any `fastnum` decimal type consists of an N-bit big unsigned integer, paired with a 64-bit control block which contains a 16-bit scaling factor"
+          },
+          {
+            "url": "https://github.com/neogenie/fastnum",
+            "accessed": "2026-12-27",
+            "excerpt": "4  | 12.782 ns  | 11.810 ns  | 86.252 ns"
+          }
+        ]
+      },
+      {
+        "name": "bigdecimal",
+        "latest_release": {
+          "version": "0.4.11",
+          "date": "2026-09-28"
+        },
+        "license": "MIT OR Apache-2.0",
+        "wasm_support": "No explicit WASM target claim was found in the checked primary docs. It is pure Rust and uses num-bigint/libm, but target compatibility was not verified here.",
+        "maintenance_evidence": "0.4.11 is listed as published 2026-09-28; the repository and current docs expose Context APIs and an active changelog.",
+        "semantics_performance": "Arbitrary-precision unscaled BigInt with an i64 scale (not Java's 32-bit scale). Exact arithmetic is generally retained; Context provides precision and rounding for selected methods/operations, and compile-time defaults are configurable. The default Context precision is 100 for operations that may produce infinite digits (e.g. inverse/sqrt); this is not a universal implicit MathContext on every operation. This is the closest listed Rust type structurally to Java BigDecimal, but not an exact full semantic match.",
+        "benchmark_evidence": "No project-owned, current comparative numerical benchmark table was found in the checked official README/docs. The crate has arbitrary-precision algorithmic allocation costs; no numeric performance claim is treated as benchmark evidence here.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/bigdecimal/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "0.4.11 (2026-09-28)"
+          },
+          {
+            "url": "https://docs.rs/bigdecimal/latest/bigdecimal/struct.Context.html",
+            "accessed": "2026-12-27",
+            "excerpt": "Stores rules for numerical operations, such as how to round."
+          },
+          {
+            "url": "https://docs.rs/crate/bigdecimal/latest/source/README.md",
+            "accessed": "2026-12-27",
+            "excerpt": "This will be used as maximum precision for operations which may produce infinite digits (inverse, sqrt, ...)"
+          }
+        ]
+      },
+      {
+        "name": "dashu",
+        "latest_release": {
+          "version": "0.6.4",
+          "date": null,
+          "date_status": "official crates.io primary result reports a relative age only: “4 days ago” as accessed 2026-12-27; exact absolute date not verified"
+        },
+        "license": "MIT OR Apache-2.0",
+        "wasm_support": "Full no_std support is explicit; a WASM target/CI claim was not found in the checked primary sources, so direct WASM compatibility is unverified.",
+        "maintenance_evidence": "The official crates.io package page lists 0.6.4 as current but exposes a relative release date in the inspected result; no absolute date was available from the accessible primary version listing. The official repository contains a benchmark directory, current changelog and active multi-crate workspace.",
+        "semantics_performance": "Arbitrary-precision integers, binary/decimal floats, rationals and complex numbers. Decimal floating point is not the same representation as Java BigDecimal's unscaled-integer-plus-scale/cohort model. Supports chosen precision/rounding for float conversions/operations; full no_std and pure Rust.",
+        "benchmark_evidence": "Official benchmark directory exists, but no current public numerical comparative result table was found in the checked primary sources.",
+        "sources": [
+          {
+            "url": "https://github.com/cmpute/dashu",
+            "accessed": "2026-12-27",
+            "excerpt": "Pure rust, full `no_std` support."
+          },
+          {
+            "url": "https://github.com/cmpute/dashu",
+            "accessed": "2026-12-27",
+            "excerpt": "`dashu-int`: Arbitrary precision integers; `dashu-float`: Arbitrary precision floating point numbers; `dashu-ratio`: Arbitrary precision rational numbers"
+          },
+          {
+            "url": "https://crates.io/crates/dashu",
+            "accessed": "2026-12-27",
+            "excerpt": "Package URL: pkg:cargo/dashu@0.6.4"
+          },
+          {
+            "url": "https://crates.io/crates/dashu",
+            "accessed": "2026-12-27",
+            "excerpt": "Release date: 4 days ago",
+            "verification": "official crates.io search-index result; direct page exposed client-rendered shell, so exact absolute date is unavailable"
+          }
+        ]
+      },
+      {
+        "name": "malachite",
+        "latest_release": {
+          "version": "0.14.0",
+          "date": "2026-10-13"
+        },
+        "license": "LGPL-3.0-or-later",
+        "wasm_support": "The release notes mention no_std builds and other architectures, but no explicit WASM target statement/CI was verified. Mark direct WASM support unverified.",
+        "maintenance_evidence": "0.14.0 release on 2026-10-13 with detailed changelog, ongoing repository activity and a Criterion benchmark workspace. Release notes also document an x86 large-multiplication performance fix.",
+        "semantics_performance": "Arbitrary-precision Natural/Integer/Rational and arbitrary-precision floating point, with efficient algorithms partly derived from GMP, FLINT and MPFR. It does not expose a BigDecimal-style decimal-scale value type; useful for high-precision numeric algorithms but not Java decimal representation parity. Some optional/architecture-specific optimized kernels affect performance.",
+        "benchmark_evidence": "Official `malachite-criterion-bench` exists. The 0.14.0 release note says a prior x86 configuration made large multiplication several times slower than aarch64 and that runtime AVX2/FMA dispatch fixes it; this is a release-note performance finding, not a fully specified benchmark table.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/malachite/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "0.14.0 (2026-10-13)"
+          },
+          {
+            "url": "https://docs.rs/malachite/latest/src/malachite/lib.rs.html",
+            "accessed": "2026-12-27",
+            "excerpt": "GNU Lesser General Public License (LGPL)"
+          },
+          {
+            "url": "https://github.com/mhogrefe/malachite/releases",
+            "accessed": "2026-12-27",
+            "excerpt": "fixes a large slowdown in big-integer multiplication on x86"
+          }
+        ]
+      }
+    ],
+    "java_bigdecimal_mathcontext_parity": {
+      "answer": "No listed Rust type exactly matches Java BigDecimal plus MathContext semantics over the full domain. bigdecimal is the closest representation/API candidate, but it uses an i64 scale rather than Java's 32-bit scale and its Context is not a universal implicit context for every arithmetic operation. fastnum has contexts/rounding but uses fixed-width coefficients and IEEE-style special values. rust_decimal is bounded to roughly 28-29 digits. dashu Decimal is an arbitrary-precision decimal float rather than the same BigDecimal representation; malachite has no BigDecimal-like scaled decimal type.",
+      "java_semantics": "Java BigDecimal stores arbitrary-precision unscaled integer plus signed 32-bit scale; equal numeric values may have different scales, and equals checks representation as well as value. Arithmetic without MathContext is exact (or throws ArithmeticException where exact representation is impossible). With nonzero MathContext precision, operations compute an exact intermediate result then round to the requested significant digits using one of eight RoundingMode values; precision 0 is unlimited. Preferred result scale and cohort behavior are part of the specified semantics; UNNECESSARY throws on inexact results.",
+      "rust_bigdecimal_gap": "Rust bigdecimal uses BigInt plus i64 scale and exposes Context with nonzero precision and a rounding mode. Some Context methods explicitly round, while ordinary exact operations and operations that may produce infinite digits have distinct behavior/defaults. It can implement a close explicit-context subset, but the type domain and operation-by-operation semantics are not identical to Java's complete API.",
+      "compatibility_recommendation": "For a migration, use bigdecimal as the first candidate and wrap it with an explicit compatibility layer that limits scale to Java's i32 range, maps Java rounding names/modes, defines per-operation context application and preferred scale, preserves scale-sensitive equality/hash behavior, and rejects/handles unlimited or nonterminating operations like Java. Differential tests against Java are still required; do not claim drop-in semantic parity.",
+      "sources": [
+        {
+          "url": "https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/math/BigDecimal.html",
+          "accessed": "2026-12-27",
+          "excerpt": "arbitrary precision integer"
+        },
+        {
+          "url": "https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/math/BigDecimal.html",
+          "accessed": "2026-12-27",
+          "excerpt": "exact intermediate result were first calculated and then rounded"
+        },
+        {
+          "url": "https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/math/BigDecimal.html",
+          "accessed": "2026-12-27",
+          "excerpt": "precision setting of 0 ... arithmetic operations are exact"
+        },
+        {
+          "url": "https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/math/RoundingMode.html",
+          "accessed": "2026-12-27",
+          "excerpt": "Specifies a rounding policy for numerical operations capable of discarding precision."
+        },
+        {
+          "url": "https://docs.rs/bigdecimal/latest/bigdecimal/struct.Context.html",
+          "accessed": "2026-12-27",
+          "excerpt": "product rounded to this Context’s precision"
+        },
+        {
+          "url": "https://docs.rs/bigdecimal/latest/src/bigdecimal/context.rs.html",
+          "accessed": "2026-12-27",
+          "excerpt": "precision: NonZeroU64"
+        }
+      ]
+    },
+    "cross_candidate_findings": [
+      "For polygon triangulation, spade offers robust predicates but floating constructions; triangulator documents exact event ordering fallback but binary64 intersection outputs; i_overlay/iTriangle use integer-grid/fixed coordinate approaches with quantization bounds; Louvre handles self-intersections but states no exactness contract. These are distinct robustness models, not interchangeable claims of full exactness.",
+      "For mesh reduction, meshopt has mature upstream lineage and an FFI dependency; meshoptimizer-rs offers a pure-Rust wasm/no_std path with project-reported parity tests but much smaller project maturity. Both remain approximate mesh simplifiers.",
+      "Louvre is a separate self-intersecting 2D polygon triangulator with explicit wasm examples, not a CDT. Its package docs and older, low-activity repository differ in version signals, so audit the exact published artifact before use."
+    ],
+    "wasm_runtime_constraints": [
+      "For the wasm32-unknown-unknown target, 'std' availability alone does not establish that an OS-backed API works; the Rust target documentation explicitly calls out filesystem errors and std::thread::spawn panics. Verify each candidate with the exact chosen target, features, browser/runtime, and CI build/test configuration.",
+      "Browser file access belongs in a browser-facing adapter: acquire bytes asynchronously and pass byte slices or parsed records to portable Rust core code rather than making the core depend on std::fs.",
+      "A crate's advertised 'wasm-compatible' status should be supported by an actual build/test against wasm32-unknown-unknown and any required browser APIs; native-only speed figures do not establish browser/WASM throughput.",
+      "The Rust target guide says wasm32-unknown-unknown has no C/C++ toolchain and recommends wasm32-unknown-emscripten for web C/C++ use. A C++-based candidate such as Manifold therefore needs a separately validated Emscripten/WASM integration path rather than assuming it links into a plain Rust wasm32-unknown-unknown build; no interop overhead has been measured here.",
+      "The wasm-bindgen guide describes Rust/JavaScript bindings for high-level types and APIs; it is an integration layer, not a way to make every crate or native C++ dependency WASM-compatible."
+    ],
+    "wasm_supporting_libraries": [
+      {
+        "name": "wasm-bindgen",
+        "role": "Rust-to-JavaScript/WASM binding and glue-generation layer (supporting integration, not a geometry or editor candidate)",
+        "latest_release": {
+          "version": "0.2.131",
+          "date": "2026-12-24",
+          "latest_status": "GitHub release page marks 0.2.131 Latest; docs.rs versions list shows the release date."
+        },
+        "license": "MIT OR Apache-2.0",
+        "wasm_support": "Primary purpose is Wasm/JavaScript interoperability; current guide documents rich Rust/JS bindings.",
+        "sources": [
+          "wasm_bindgen_current_guide",
+          "wasm_bindgen_crate_release_list",
+          "wasm_bindgen_release_tag",
+          "wasm_bindgen_manifest_license"
+        ]
+      }
+    ]
+  },
+  "text_models": {
+    "rope_text_buffers": [
+      {
+        "name": "ropey",
+        "latest_release": {
+          "stable_version": "1.6.1",
+          "stable_date": "2023-10-18",
+          "newest_prerelease": "2.0.0-beta.1 (2025-08-02)"
+        },
+        "license": "MIT",
+        "wasm_support": "No explicit WASM support claim was found in the checked primary source; target compatibility remains unverified.",
+        "maintenance_evidence": "Stable 1.6.1 dates from 2023-10-18; a 2.0.0-beta.1 docs build is dated 2025-08-02. Official repository remains available with documentation and tests; release history shows relatively long gaps, so stable release cadence is slower than the newer rope options.",
+        "semantics_performance": "UTF-8 rope with Unicode scalar-value (`char`) indexing, line-aware APIs and UTF-16 conversion. O(log n) structure is optimized for larger editor buffers and safe Unicode boundaries. The project reports roughly 10% load-time memory overhead, 8-byte O(1) initial clones, single-digit microsecond edits for multi-GB text, and 1.8M+ incoherent small inserts/s on a recent mobile i7. Its line/Unicode bookkeeping adds cost for byte-index-only workloads and small strings.",
+        "benchmark_evidence": "Official README reports 1.8M+ incoherent and 3.3M+ coherent small insertions/s while building roughly 100 MB, plus about 10% load overhead. Hardware/workload are author-reported and not a controlled comparison with current versions of other ropes.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/ropey/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "1.6.1 (2023-10-18)"
+          },
+          {
+            "url": "https://github.com/cessen/ropey",
+            "accessed": "2026-12-27",
+            "excerpt": "1.8 million small incoherent insertions per second"
+          },
+          {
+            "url": "https://github.com/cessen/ropey",
+            "accessed": "2026-12-27",
+            "excerpt": "Unicode scalar values (or `char`s in Rust) encoded as utf8."
+          }
+        ]
+      },
+      {
+        "name": "crop",
+        "latest_release": {
+          "version": "0.4.3",
+          "date": "2025-04-25"
+        },
+        "license": "MIT",
+        "wasm_support": "No explicit WASM support claim was found in the checked primary docs; direct target support remains unverified.",
+        "maintenance_evidence": "0.4.3 published 2025-04-25. Official docs describe a B-tree, copy-on-write rope and keep benchmark methodology/results in the repository README.",
+        "semantics_performance": "B-tree text rope with UTF-8 byte indexing, logarithmic insert/delete/replace, line APIs for LF and CRLF, and Arc-backed O(1) clone snapshots (16 extra bytes). Byte indexing aligns naturally with Rust String ranges but differs from Ropey/Jumprope character indexing.",
+        "benchmark_evidence": "Official README compares real character-by-character traces on a 2018 MacBook Pro Intel Core i7 (April 2023). For `automerge-paper`: crop 12.39 ms, Jumprope 12.52 ms, Ropey 44.14 ms, String 108.57 ms. The README calls its survey quick/incomplete; these results are old, workload-specific and not current-hardware independent evidence.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/crop/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "0.4.3 (2025-04-25)"
+          },
+          {
+            "url": "https://github.com/noib3/crop",
+            "accessed": "2026-12-27",
+            "excerpt": "crop  | 12.39  | 12.52  | 44.14  | 108.57"
+          },
+          {
+            "url": "https://github.com/noib3/crop",
+            "accessed": "2026-12-27",
+            "excerpt": "crop uses UTF-8 code unit (aka byte) offsets, just like Rust's `String`s."
+          }
+        ]
+      },
+      {
+        "name": "jumprope",
+        "latest_release": {
+          "version": "1.1.2",
+          "date": "2023-05-15",
+          "date_status": "verified by directly opened docs.rs release history"
+        },
+        "license": "ISC OR Apache-2.0",
+        "wasm_support": "Explicitly addresses WASM: disable default features to disable the larger CSRNG/ddos_protection option. Changelog discusses WASM bundle size and allocator trade-offs.",
+        "maintenance_evidence": "Current docs.rs page is version 1.1.2; exact release date was not available from the inspected primary docs. Changelog discusses 1.1.x API stabilization and WASM changes; no later stable release was found. The docs.rs release history directly opened during aggregation identifies 1.1.2 (2023-05-15). The docs.rs release history directly opened during aggregation identifies 1.1.2 (2023-05-15).",
+        "semantics_performance": "Skip list of gap buffers; expected O(log n) edits. Character indexing, no line-oriented API, and cloning reallocates text (as documented by crop's official comparative survey). Security caveat: a predictable PRNG seed lets an adversarial edit trace degrade performance to O(n); default ddos_protection uses a larger CSRNG with binary/bundle-size cost.",
+        "benchmark_evidence": "The directly opened docs.rs crate page reports a Ryzen 5800X editing-trace table where JumpRope is faster than Ropey on the listed traces; for example, automerge-paper is 6.66 ms vs 25.16 ms, and sveltecomponent is 0.59 ms vs 2.31 ms. This is author-reported, not a wasm benchmark.",
+        "sources": [
+          {
+            "url": "https://docs.rs/jumprope/latest/jumprope/",
+            "accessed": "2026-12-27",
+            "excerpt": "A small, fast rope library for rust built on a skip list of gap buffers"
+          },
+          {
+            "url": "https://docs.rs/jumprope/latest/src/jumprope/lib.rs.html",
+            "accessed": "2026-12-27",
+            "excerpt": "To disable it (eg for WASM)"
+          },
+          {
+            "url": "https://docs.rs/jumprope/latest/src/jumprope/lib.rs.html",
+            "accessed": "2026-12-27",
+            "excerpt": "force the rope to degrade to `O(n)` performance."
+          },
+          {
+            "url": "https://docs.rs/crate/jumprope/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "1.1.2 (2023-05-15)",
+            "verification": "directly opened during aggregation"
+          },
+          {
+            "url": "https://docs.rs/crate/jumprope/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "Jumprope is about 3x faster than ropey when processing real editing operations",
+            "verification": "directly opened during aggregation; author-reported comparison, not wasm benchmark"
+          }
+        ]
+      }
+    ],
+    "lossless_syntax_trees": [
+      {
+        "name": "rowan",
+        "latest_release": {
+          "version": "0.17.0",
+          "date": "2026-08-02"
+        },
+        "license": "MIT OR Apache-2.0",
+        "wasm_support": "No explicit WASM target claim was found in the checked primary docs; direct support remains unverified.",
+        "maintenance_evidence": "0.17.0 published 2026-08-02. Official README says it is tested primarily via rust-analyzer integration tests; current rust-analyzer uses Rowan and the package has a current release.",
+        "semantics_performance": "Generic lossless syntax-tree building blocks: retain tokens/trivia and allow malformed/incomplete syntax to round-trip, with immutable green data and red syntax views. It is a primitive for an incremental parser/editor architecture, not a parser or typed AST by itself. Shared immutable data reduces copying, while red-view construction and tree updates have implementation costs.",
+        "benchmark_evidence": "No official published benchmark numbers were found. The current source establishes integration testing, not a quantified speed claim.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/rowan/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "0.17.0 (2026-08-02)"
+          },
+          {
+            "url": "https://github.com/rust-analyzer/rowan",
+            "accessed": "2026-12-27",
+            "excerpt": "Rowan is a library for lossless syntax trees"
+          },
+          {
+            "url": "https://github.com/rust-analyzer/rowan",
+            "accessed": "2026-12-27",
+            "excerpt": "This crate is primarily tested by various integration tests in rust-analyzer."
+          }
+        ]
+      },
+      {
+        "name": "cstree",
+        "latest_release": {
+          "version": "0.15.0",
+          "date": "2026-12-18"
+        },
+        "license": "MIT OR Apache-2.0",
+        "wasm_support": "no_std is supported when disabling std and using alloc, but no explicit WASM target or browser CI claim was found; direct WASM compatibility remains unverified.",
+        "maintenance_evidence": "0.15.0 published 2026-12-18, following 0.14.0 in April 2026; current docs and repo show a maintained release stream.",
+        "semantics_performance": "Rowan-derived generic lossless CST with green immutable nodes and lazily created persistent red nodes. Token text is interned/deduplicated and red traversal can return references, trading retained red-node memory for traversal efficiency. Thread-safe red nodes limit in-place mutation; edits construct a replacement tree. no_std disables some optimizations.",
+        "benchmark_evidence": "Criterion is a dev dependency in the package; no official public numerical benchmark table was found in the checked docs/repo.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/cstree/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "0.15.0 (2026-12-18)"
+          },
+          {
+            "url": "https://github.com/domenicquirl/cstree",
+            "accessed": "2026-12-27",
+            "excerpt": "trees over interned strings."
+          },
+          {
+            "url": "https://github.com/domenicquirl/cstree",
+            "accessed": "2026-12-27",
+            "excerpt": "fully compatible with `#[no_std]`"
+          }
+        ]
+      }
+    ],
+    "incremental_computation": [
+      {
+        "name": "salsa",
+        "latest_release": {
+          "version": "0.29.0",
+          "date": "2026-12-16"
+        },
+        "license": "Apache-2.0 OR MIT",
+        "wasm_support": "No explicit WASM target or browser support statement was found. Salsa has a `persistence` feature and serde-backed database serialization, but that is not proof of wasm32 compilation/runtime compatibility. Treat WASM support as unverified. The current crate is labeled experimental.",
+        "maintenance_evidence": "0.29.0 published 2026-12-16 after several 0.28.x releases; current docs expose a query framework, eviction, persistence and benchmark targets. Docs.rs describes the crate as experimental, so API stability is a material risk.",
+        "semantics_performance": "Database-local inputs are mutable roots; tracked structs/results are derived and memoized with dependency edges, revisions, validation/backdating and optional LRU eviction. Interned values are canonicalized and low-durability values may be reclaimed after active revisions. A memo stores current results, not a history. Persistence API (feature-gated) serializes/deserializes DB state; serialization acquires exclusive storage access and cancels/waits for other workers, and persistent Salsa types need corresponding serde support.",
+        "benchmark_evidence": "Official benchmark targets include creation, field_access, query_fetch, dataflow and eviction. No current public official benchmark result table was found in the checked source.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/salsa/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "0.29.0 (2026-12-16)"
+          },
+          {
+            "url": "https://github.com/salsa-rs/salsa/blob/master/src/lib.rs",
+            "accessed": "2026-12-27",
+            "excerpt": "A memo stores one current result, not a history."
+          },
+          {
+            "url": "https://docs.rs/salsa/latest/src/salsa/database.rs.html",
+            "accessed": "2026-12-27",
+            "excerpt": "Returns a type implementing [`serde::Serialize`], that can be used to serialize the current state of the database."
+          }
+        ]
+      }
+    ],
+    "persistent_undo_structures": [
+      {
+        "name": "imbl",
+        "latest_release": {
+          "version": "7.0.2",
+          "date": "2026-09-09"
+        },
+        "license": "MPL-2.0",
+        "wasm_support": "No explicit WASM target claim was found. The crate supports Arc and Rc pointer strategies; that alone does not establish WASM compatibility.",
+        "maintenance_evidence": "Official changelog dates 7.0.2 to 2026-09-09 and 7.0.1 to 2026-07-18; 7.0.2 removes an unmaintained dependency with a reported soundness issue and fixes OrdMap diff behavior.",
+        "semantics_performance": "Persistent vectors use RRB trees; maps/sets use HAMTs and B+ trees. Clones structurally share nodes. Copy-on-write in-place updates when uniquely owned are documented as about an order of magnitude faster than immutable updates; immutable paths incur path-copying/refcount overhead. Rc is available for single-threaded code; Arc for sharing across threads.",
+        "benchmark_evidence": "Official v7.0.2 PR description reports HAMT optimizations, e.g. lookup_500000 57.5% faster (58.68 ms to 24.94 ms), and insert_mut_10000 35.2% faster (628 µs to 407 µs). These are author PR-reported before/after numbers; the excerpt does not provide a complete reproducible environment comparison.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/imbl/latest/source/CHANGELOG.md",
+            "accessed": "2026-12-27",
+            "excerpt": "## [7.0.2] - 2026-09-09"
+          },
+          {
+            "url": "https://docs.rs/imbl/latest/imbl/",
+            "accessed": "2026-12-27",
+            "excerpt": "this is about an order of magnitude faster than immutable operations"
+          },
+          {
+            "url": "https://docs.rs/crate/imbl/latest/source/PR_DESCRIPTION.md",
+            "accessed": "2026-12-27",
+            "excerpt": "lookup_500000 (i64): 57.5% faster (58.68ms → 24.94ms)"
+          }
+        ]
+      },
+      {
+        "name": "rpds",
+        "latest_release": {
+          "version": "1.2.1",
+          "date": "2026-05-15"
+        },
+        "license": "MIT",
+        "wasm_support": "no_std is reflected in the package keywords/features; no explicit WASM claim/CI was found, so direct support remains unverified.",
+        "maintenance_evidence": "1.2.1 published 2026-05-15; package includes Criterion dev dependency/benchmark targets and the official README documents Rc/Arc choices.",
+        "semantics_performance": "Fully persistent, structurally shared List, Vector, Stack, Queue, HAMT map/set and red-black map/set. The type parameter selects Rc or Arc; Arc enables cross-thread sharing but clone/drop reference counts cost more. Mutable methods are available where the data structure is uniquely owned.",
+        "benchmark_evidence": "Official README states some microbenchmarked operations using Rc can be twice as fast as Arc, and directs users to `cargo bench`; no benchmark data set/environment was specified in the excerpt.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/rpds/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "1.2.1 (2026-05-15)"
+          },
+          {
+            "url": "https://github.com/orium/rpds",
+            "accessed": "2026-12-27",
+            "excerpt": "Rust Persistent Data Structures provides fully persistent data structures with structural sharing."
+          },
+          {
+            "url": "https://github.com/orium/rpds",
+            "accessed": "2026-12-27",
+            "excerpt": "using `Rc` instead of `Arc` can make some operations twice as fast"
+          }
+        ]
+      }
+    ],
+    "crdts_and_costs": [
+      {
+        "name": "loro",
+        "latest_release": {
+          "version": "1.21.3",
+          "date": "2026-12-24"
+        },
+        "license": "MIT",
+        "wasm_support": "Explicitly supported through JavaScript bindings compiled via WASM; official README also links Rust and Swift bindings. For standalone wasm32-wasi/component targets, use target-specific evidence rather than assuming the JS wrapper implies support.",
+        "maintenance_evidence": "1.21.3 released 2026-12-24, preceded by 1.21.2 on 2026-12-19 and 1.21.1 on 2026-12-14; active docs and a maintained Rust workspace are present.",
+        "semantics_performance": "Provides Fugue text, rich text, movable tree/list and LWW map, with merge/sync, export/import, version control, time travel, and shallow snapshots. History and operation log enable checkout/history but add stored operation metadata; shallow snapshots reduce retained history at the cost of not accepting updates that depend on omitted history. Export modes include full history+state, updates, shallow snapshot and state-only snapshot.",
+        "benchmark_evidence": "Official Loro native benchmark page (M2 Max, dated 2024-10-18, compression disabled for Automerge and Loro) reports Automerge-paper apply: Automerge 450.91 ms, Loro 88.19 ms, Yrs 4238.8 ms; decode: Automerge 506.30 ms, Loro 0.189 ms, Yrs 3.82 ms. Old, specific dataset, native implementations only; not a current release/browser benchmark. It also shows task dependence: concurrent list inserts were Loro 130.63 ms vs Automerge 81.07 ms and Yrs 13.95 ms.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/loro/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "1.21.3 (2026-12-24)"
+          },
+          {
+            "url": "https://github.com/loro-dev/loro",
+            "accessed": "2026-12-27",
+            "excerpt": "You can now use it in Rust, JS (via WASM), and Swift."
+          },
+          {
+            "url": "https://docs.rs/loro/latest/loro/struct.LoroDoc.html",
+            "accessed": "2026-12-27",
+            "excerpt": "`ExportMode::Snapshot`: full state + applied history"
+          },
+          {
+            "url": "https://github.com/loro-dev/loro-docs/blob/main/pages/docs/performance/native.mdx",
+            "accessed": "2026-12-27",
+            "excerpt": "automerge - apply  | 450.91 ms  | 88.19 ms  | 15.63 ms  | 4238.8 ms"
+          }
+        ]
+      },
+      {
+        "name": "automerge",
+        "latest_release": {
+          "version": "0.13.0",
+          "date": "2026-12-18"
+        },
+        "license": "MIT",
+        "wasm_support": "Explicit core Rust-to-WebAssembly and JavaScript bindings; official wasm package uses wasm-bindgen. Builds/bundling have specific requirements, so native and browser artifacts are distinct.",
+        "maintenance_evidence": "0.13.0 published 2026-12-18; official repository reports full-time maintainers and describes stable JS package and Rust core. Current docs/repository indicate active Automerge 3-era development.",
+        "semantics_performance": "JSON-like nested collaborative data with change history, automatic merges and sync; Rust core is currently described as low-level and less documented than JS. Automerge 3 retains full document history while compressing metadata at runtime, greatly reducing memory. Saved documents still include all history; incremental saves can be larger than periodic full compaction, and old contents remain accessible to history-capable collaborators.",
+        "benchmark_evidence": "Official Automerge 3 announcement reports >10x lower memory in general; example pasting Moby Dick reduced a reported 700 MB in Automerge 2 to 1.3 MB in Automerge 3. This is project-announced performance evidence, not an independent benchmark. No current official Rust 0.13 comparative table was found. See Loro's dated native comparison separately for non-Automerge-owned results.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/automerge/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "0.13.0 (2026-12-18)"
+          },
+          {
+            "url": "https://github.com/automerge/automerge",
+            "accessed": "2026-12-27",
+            "excerpt": "the core Rust library which is compiled to WebAssembly and exposed in JavaScript"
+          },
+          {
+            "url": "https://github.com/automerge/automerge/blob/main/rust/automerge-wasm/README.md",
+            "accessed": "2026-12-27",
+            "excerpt": "does include all of the change history"
+          },
+          {
+            "url": "https://automerge.org/blog/automerge-3/",
+            "accessed": "2026-12-27",
+            "excerpt": "pasting Moby Dick into an Automerge 2 document consumes 700Mb of memory, in Automerge 3 it only consumes 1.3Mb!"
+          }
+        ]
+      },
+      {
+        "name": "yrs",
+        "latest_release": {
+          "version": "0.28.2",
+          "date": "2026-11-19"
+        },
+        "license": "MIT",
+        "wasm_support": "The core project explicitly has a ywasm wrapper targeting WebAssembly/JavaScript; WASM tests use wasm-pack. Core Rust library and JS wrapper are separate layers.",
+        "maintenance_evidence": "0.28.2 published 2026-11-19 after 0.28.1 (2026-11-04); the official project has current docs, tests, protocol-compatibility table and bindings. Current crate includes Criterion benches for core, ID set, serialization and UTF-16 text.",
+        "semantics_performance": "Rust implementation of Yjs algorithm/protocol with cross-language interoperability, shared text/map/array/XML types, snapshots, Undo Manager, awareness and bindings. Transactions auto-commit on drop; rollbacks are not supported, and undo is provided by UndoManager. Deleted blocks can be garbage-collected to reduce retained history, with implications for historical visibility/sync. Yjs protocol compatibility is a central advantage; keep versions aligned and test cross-client protocol behavior.",
+        "benchmark_evidence": "Official crate has Criterion benchmark targets, but no current Yrs-owned numerical results were found. The official Loro comparison cited above provides a dated, compression-disabled native comparison: Yrs applied Automerge-paper trace in 4238.8 ms and decoded in 3.82 ms on an M2 Max; not a current/browser/general ranking.",
+        "sources": [
+          {
+            "url": "https://docs.rs/crate/yrs/latest",
+            "accessed": "2026-12-27",
+            "excerpt": "0.28.2 (2026-11-19)"
+          },
+          {
+            "url": "https://github.com/y-crdt/y-crdt",
+            "accessed": "2026-12-27",
+            "excerpt": "It aims to maintain behavior and binary protocol compatibility with Yjs"
+          },
+          {
+            "url": "https://github.com/yjs/ywasm",
+            "accessed": "2026-12-27",
+            "excerpt": "Wasm bindings of the Yrs CRDT"
+          },
+          {
+            "url": "https://docs.rs/yrs/latest/src/yrs/transaction.rs.html",
+            "accessed": "2026-12-27",
+            "excerpt": "In Yrs transactions are always auto-committing all of their changes when dropped. Rollbacks are not supported"
+          }
+        ]
+      }
+    ],
+    "scope_and_method": {
+      "as_of": "2026-12-27",
+      "scope": "Implementation foundations only: no geometry feature/design recommendation. Sources are project-maintained repositories, docs, release histories, and project-owned benchmark material. For every candidate, WASM is stated only when explicit primary-source evidence was found; lack of a claim is marked unverified, not interpreted as incompatibility.",
+      "verification": "URLs were opened or returned as primary-source search/open results on 2026-12-27. Each excerpt is a short verbatim fragment from the URL listed with it. Release dates are exact only where a primary release/version page gave an absolute date; otherwise the date is explicitly marked not found. Benchmark caveats are recorded with each result."
+    }
+  },
+  "browser_editors": {
+    "summary": [
+      "CodeMirror 6 is the strongest browser-first option when extensibility, mobile text input and documented accessibility are important. Its state/transaction and extension model is directly bridgeable from Rust through JavaScript interop, but a full 100k-line editor benchmark was not found.",
+      "Monaco is the strongest VS-Code-like standalone editor and has a substantial model, language-provider and decoration API. Its own README says mobile browsers are unsupported and ordinary VS Code extensions do not run in Monaco. Rust/WASM wrappers exist, but they are recent and add another maintenance boundary.",
+      "No reviewed Rust-native web code editor had evidence comparable to CodeMirror or Monaco for a mature general extension ecosystem, decoration API, documented IME/accessibility behavior and measured 100k-line editing. code-engine is the most substantial code-specific native candidate, but it is nascent, GPL-3.0, and still copies each full source snapshot and traverses the full syntax tree for highlighting.",
+      "For a Rust-generated glyph mesh, fontmesh is a ready-made skrifa-plus-lyon pipeline. Its explicit even-odd tessellation choice must be validated against font outline fill semantics, especially overlapping TrueType/CFF2 contours. A custom skrifa or ttf-parser to lyon bridge gives control over that choice.",
+      "png is a pure-Rust PNG decoder/encoder and stl_io reads ASCII or binary STL. Both expose std::io-based input that can be fed from browser-provided bytes using Cursor; neither source establishes a browser-WASM target guarantee, so target-build and browser smoke checks remain necessary."
+    ],
+    "candidates": [
+      {
+        "name": "CodeMirror 6",
+        "category": "mature browser-native JavaScript editor; Rust drives it through a WASM/JS boundary",
+        "latest_release": {
+          "version": "@codemirror/view 6.44.5; @codemirror/state 6.7.6",
+          "date": null,
+          "date_status": "official npm version history reports the latest view version “a day ago” on 2026-12-27; exact calendar date not verified",
+          "source_url": "https://www.npmjs.com/package/%40codemirror/view?activeTab=versions"
+        },
+        "license": "MIT",
+        "browser_wasm_support": "Designed for browsers. A Rust/WASM app can host and control it by JavaScript interop; CodeMirror itself is not a Rust/WASM editor core. Official project material says mobile uses native platform selection/editing behavior.",
+        "extension_api": "Compositional extensions: StateField, Facet, ViewPlugin, transaction filters/extenders, language packages, keymaps, update listeners and DOM event handlers. Rust can send transactions through the JS API; arbitrary Rust code does not become a CodeMirror extension without a JS adapter.",
+        "external_document_state": "EditorState is immutable and transactions create new states. An application can provide state and route transactions through a custom dispatch function, or observe update transactions and synchronize outward. Treat whole-document replacement on every keystroke cautiously: it can conflict with composition and selection state.",
+        "decorations": "First-class Decoration ranges for marks, widgets, replacements and lines. Viewport-only or incremental decoration computation is possible; widgets and overlays still need accessibility equivalents when conveying information.",
+        "ime_and_accessibility": "Project homepage claims screen-reader and keyboard-only support. Changelog documents fixes for Safari compositionend, Android virtual-keyboard composition, IME cursor placement and NVDA announcements. This is evidence of active hardening, not a guarantee across every browser/IME; test target browsers and input methods.",
+        "large_document_evidence": "Official reference documents DOM virtualization to visible content plus a margin, and parser scheduling can defer off-viewport work. No official whole-editor numeric benchmark at 100,000+ lines was found. Very long wrapped lines, folds and viewport over-approximation can increase rendered/parsed work; virtualization does not make the underlying document or extensions free.",
+        "maintenance_evidence": "Official npm version pages showed a current 6.44.5 view release and frequent patch releases. The package is actively published; exact calendar date of the newest release was not surfaced by the official page.",
+        "limitations": [
+          "Core is JavaScript/TypeScript, so Rust/WASM integration crosses a JS boundary and needs careful UTF-16/UTF-8 position conversion for language tooling.",
+          "External controlled-state loops can be composition-sensitive; transactions are safer than blindly replacing the whole doc.",
+          "No 100k-line end-to-end benchmark was located; test the actual language extensions, long lines, decorations and target browser."
+        ],
+        "source_evidence": [
+          {
+            "url": "https://codemirror.net/docs/guide/",
+            "access_date": "2026-12-27",
+            "verification": "official search-index excerpt; direct-open request returned tool internal error",
+            "exact_excerpt": "Changes to that state happen in functional code, by creating a transaction that describes the changes to document, selection, or other state fields."
+          },
+          {
+            "url": "https://codemirror.net/docs/extensions/",
+            "access_date": "2026-12-27",
+            "verification": "official search-index excerpt; direct-open request returned tool internal error",
+            "exact_excerpt": "decorations is a primitive for adding styling to the editor's content"
+          },
+          {
+            "url": "https://codemirror.net/docs/ref/",
+            "access_date": "2026-12-27",
+            "verification": "official search-index excerpt; direct-open request returned tool internal error",
+            "exact_excerpt": "CodeMirror only draws the code that is visible (plus a margin around it) to the DOM."
+          },
+          {
+            "url": "https://codemirror.net/docs/changelog/",
+            "access_date": "2026-12-27",
+            "verification": "official search-index excerpt; direct-open request returned tool internal error",
+            "exact_excerpt": "Fix the editor getting stuck in composition when Safari fails to fire a compositionend event for a dead key composition."
+          },
+          {
+            "url": "https://codemirror.net/",
+            "access_date": "2026-12-27",
+            "verification": "official search-index excerpt",
+            "exact_excerpt": "Works well with screen readers and keyboard-only users."
+          },
+          {
+            "url": "https://www.npmjs.com/package/%40codemirror/view?activeTab=versions",
+            "access_date": "2026-12-27",
+            "verification": "official npm search-index excerpt",
+            "exact_excerpt": "6.44.5 | a day ago | latest"
+          },
+          {
+            "url": "https://www.npmjs.com/package/%40codemirror/view?activeTab=versions",
+            "access_date": "2026-12-27",
+            "verification": "official npm package metadata search-index excerpt",
+            "exact_excerpt": "MIT"
+          }
+        ]
+      },
+      {
+        "name": "Monaco Editor",
+        "category": "mature browser-based standalone editor; Rust drives it through a WASM/JS boundary",
+        "latest_release": {
+          "version": "monaco-editor 0.58.0 stable",
+          "date": null,
+          "date_status": "official npm version history reports 0.58.0 “Published 19 days ago” on 2026-12-27; exact calendar date not verified",
+          "source_url": "https://www.npmjs.com/package/monaco-editor?activeTab=versions"
+        },
+        "license": "MIT",
+        "browser_wasm_support": "Browser editor with web workers. Rust/WASM integration is possible through wasm-bindgen or a wrapper. Official Monaco documentation explicitly does not support mobile browsers or mobile web frameworks. Workers require an HTTP(S) deployment rather than file://.",
+        "extension_api": "Public monaco.d.ts APIs include language providers, commands/actions, model events, markers, editor contributions, widgets and decorations. LSP integration can be built with a JS client/bridge; ordinary VS Code extensions do not run in Monaco.",
+        "external_document_state": "TextModel is the model/source of document content, language and undo history and is identified by URI. Applications can keep model references, listen to onDidChangeContent, and apply edits. Use pushEditOperations/executeEdits when undo semantics matter; setValue replaces the entire text buffer and may be inappropriate for every incremental update.",
+        "decorations": "Model deltaDecorations/createDecorationsCollection and editor decorations collections support tracked line/range styling, glyph margins, minimap and overview-ruler annotations, widgets and zones.",
+        "ime_and_accessibility": "Editor options expose editContext, accessibilitySupport, accessibilityPageSize and ARIA labels. EditContext and textarea fallback have had browser-specific input/IME bugs; an open 2026 WebKit/Safari issue documents a dropped replacement character with the textarea path. Validate real IMEs and accessibility modes on each target browser.",
+        "large_document_evidence": "IGlobalEditorOptions exposes largeFileOptimizations and maxTokenizationLineLength; Monaco documents a 20,000-character default after which a line is not tokenized for performance. No official whole-editor 100,000-line benchmark was found. These options reduce specific costs; they are not a line-count performance guarantee.",
+        "maintenance_evidence": "Official npm reported stable 0.58.0 as latest, with daily 0.59.0 development builds. The official repository and API docs are actively updated; npm reported about 1.38 million downloads over the last seven days at access.",
+        "limitations": [
+          "VS Code extensions are not a drop-in extension ecosystem; rebuild desired functionality on Monaco APIs or use a compatible LSP bridge.",
+          "Officially unsupported on mobile browsers and mobile web app frameworks.",
+          "Worker bundling, CSP and editor worker URLs require deployment integration. No verified 100k-line end-to-end benchmark found."
+        ],
+        "source_evidence": [
+          {
+            "url": "https://github.com/microsoft/monaco-editor",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "Models are at the heart of Monaco editor."
+          },
+          {
+            "url": "https://microsoft.github.io/monaco-editor/typedoc/interfaces/editor_editor_api.editor.ITextModel.html",
+            "access_date": "2026-12-27",
+            "verification": "official API search-index excerpt",
+            "exact_excerpt": "An event emitted when the contents of this model have changed."
+          },
+          {
+            "url": "https://microsoft.github.io/monaco-editor/typedoc/interfaces/editor_editor_api.editor.IGlobalEditorOptions.html",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "Lines above this length will not be tokenized for performance reasons. Defaults to 20000."
+          },
+          {
+            "url": "https://github.com/Microsoft/monaco-editor/issues/5390",
+            "access_date": "2026-12-27",
+            "verification": "official issue search-index excerpt",
+            "exact_excerpt": "The first character typed while a backward selection is active is silently dropped."
+          },
+          {
+            "url": "https://www.npmjs.com/package/monaco-editor?activeTab=versions",
+            "access_date": "2026-12-27",
+            "verification": "official npm search-index excerpt",
+            "exact_excerpt": "0.58.0 • Public • Published 19 days ago"
+          },
+          {
+            "url": "https://microsoft.github.io/monaco-editor/",
+            "access_date": "2026-12-27",
+            "verification": "official homepage search-index excerpt",
+            "exact_excerpt": "Monaco editor is not supported in mobile browsers or mobile web frameworks."
+          },
+          {
+            "url": "https://microsoft.github.io/monaco-editor/typedoc/interfaces/editor_editor_api.editor.ITextModel.html",
+            "access_date": "2026-12-27",
+            "verification": "official API search-index excerpt",
+            "exact_excerpt": "deltaDecorations(oldDecorations, newDecorations, ownerId?): string[]"
+          },
+          {
+            "url": "https://microsoft.github.io/monaco-editor/typedoc/interfaces/editor_editor_api.editor.IStandaloneEditorConstructionOptions.html",
+            "access_date": "2026-12-27",
+            "verification": "official API search-index excerpt",
+            "exact_excerpt": "accessibilitySupport?: \"off\" | \"on\" | \"auto\";"
+          },
+          {
+            "url": "https://github.com/microsoft/monaco-editor/blob/main/README.md",
+            "access_date": "2026-12-27",
+            "verification": "official repository search-index excerpt; FAQ answer to whether VS Code extensions run",
+            "exact_excerpt": "No."
+          }
+        ]
+      },
+      {
+        "name": "monaco-wasm",
+        "category": "Rust/WASM wrapper around Monaco, not a Rust-native editor core",
+        "latest_release": {
+          "version": "0.3.0",
+          "date": "not found exactly in the registry excerpt; it reported '19 days ago' on the access date",
+          "source_url": "https://crates.io/crates/monaco-wasm"
+        },
+        "license": "Apache-2.0 wrapper; bundled Monaco runtime is MIT",
+        "browser_wasm_support": "Explicitly targets wasm32 browser apps; bundles Monaco runtime, CSS, editor and JSON workers via wasm-bindgen snippets, so no npm/CDN/worker URL setup. Deployment output must include snippets; CSP needs worker-src blob:, inline styles and data fonts.",
+        "extension_api": "Safe Rust facade for Editor, EditorHandle, options and schemas; `raw_editor` exposes underlying Monaco for APIs not wrapped. Generic Monaco provider/decoration registration therefore remains a JS binding task.",
+        "external_document_state": "Editor owns its model. Handle can read or replace text, and on-change callback carries a version rather than document text. Efficient for event-based sync; app must read the document if it needs a current full-text mirror. Replace-document semantics should be checked for undo preservation.",
+        "decorations": "Available through the underlying Monaco editor/model via raw_editor; no broad typed decoration API was identified in the safe wrapper.",
+        "ime_and_accessibility": "Inherits Monaco input/accessibility behavior and its mobile-browser non-support; wrapper options include standard Monaco editor options. Test wrapper-specific browser/WASM deployments and target IMEs.",
+        "large_document_evidence": "Inherits Monaco's large-file optimizations and costs. No wrapper or 100k-line benchmark found. Its content-change callback avoids copying the full document automatically, but reading the whole value is O(document length).",
+        "maintenance_evidence": "Crates.io showed 6 published versions and about 4,607 all-time downloads at access. 0.3.0 is a recent release; this is a young adapter, not mature independent editor infrastructure. docs.rs latest was still showing an older 0.1.3 build during this research, so the registry README is the primary version-specific evidence.",
+        "limitations": [
+          "Adds a recent, low-volume wrapper on top of Monaco; app still inherits Monaco's platform and input limitations.",
+          "CSP and packaged worker/runtime requirements must be met. No 100k-line benchmark found."
+        ],
+        "source_evidence": [
+          {
+            "url": "https://crates.io/crates/monaco-wasm",
+            "access_date": "2026-12-27",
+            "verification": "official crate-registry search-index excerpt",
+            "exact_excerpt": "The Monaco editor for Rust/WASM applications, with the editor runtime, its stylesheet, and the editor and JSON workers bundled in the crate."
+          },
+          {
+            "url": "https://docs.rs/monaco-wasm/latest/monaco_wasm/",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs search-index excerpt; latest docs build lagged the registry version",
+            "exact_excerpt": "Editor::set_on_change receives a ContentChange for each change, delivered from a microtask after Monaco applied it."
+          }
+        ]
+      },
+      {
+        "name": "dioxus_codemirror",
+        "category": "Rust/Dioxus bridge to CodeMirror 6; underlying editor remains CodeMirror/JavaScript",
+        "latest_release": {
+          "version": "0.3.1",
+          "date": "2026-06-09",
+          "source_url": "https://docs.rs/dioxus_codemirror/latest/dioxus_codemirror/"
+        },
+        "license": "MIT OR Apache-2.0",
+        "browser_wasm_support": "Dioxus web component; CodeMirror is vendored as a Dioxus folder asset and driven with a long-lived eval channel. The wrapper avoids npm/CDN at runtime but still ships JavaScript editor code.",
+        "extension_api": "Rust API exposes typed Cmd/Evt messages, selected language/theme/feature props, and an in-page WASM LSP bridge. It does not expose an unrestricted CodeMirror extension-injection API; custom extensions require extending its JS glue or raw integration.",
+        "external_document_state": "Two-way bound `CodeMirrorProps::value`; Rust can send a document-set command when app state changes externally.",
+        "decorations": "Underlying CM6 supports decorations, but no general decoration interface was identified in this wrapper's documented Rust API.",
+        "ime_and_accessibility": "Inherits CodeMirror behavior. Wrapper's documented surface does not provide a separate IME/accessibility conformance matrix; test through the Dioxus/browser embed.",
+        "large_document_evidence": "No wrapper-specific large-document benchmark or 100k-line evidence found; JSON string messages crossing eval can add marshalling/copy costs, especially for full-value updates.",
+        "maintenance_evidence": "The docs list a June 2026 release and 74.1% documentation coverage. One maintainer is shown on docs.rs; release cadence and adoption are smaller than the underlying CM6 project.",
+        "limitations": [
+          "Dioxus-specific wrapper; its Rust props are narrower than CM6's native extension API.",
+          "Vendored language bundle is documented as not yet pruned per Cargo feature; evaluate resulting payload.",
+          "No whole-editor 100k-line benchmark."
+        ],
+        "source_evidence": [
+          {
+            "url": "https://docs.rs/dioxus_codemirror/latest/dioxus_codemirror/",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "A Dioxus web component that wraps the CodeMirror 6 editor."
+          },
+          {
+            "url": "https://docs.rs/dioxus_codemirror/latest/dioxus_codemirror/",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "two-way bound CodeMirrorProps::value."
+          },
+          {
+            "url": "https://docs.rs/dioxus_codemirror/latest/dioxus_codemirror/",
+            "access_date": "2026-12-27",
+            "verification": "directly opened; docs header gives version/date/license",
+            "exact_excerpt": "09 June 2026"
+          },
+          {
+            "url": "https://docs.rs/dioxus_codemirror/latest/dioxus_codemirror/",
+            "access_date": "2026-12-27",
+            "verification": "directly opened docs.rs header",
+            "exact_excerpt": "MIT OR Apache-2.0"
+          }
+        ]
+      },
+      {
+        "name": "code-engine",
+        "category": "Rust-native code editor engine/Yew component; strongest reviewed native code-editor candidate, but nascent",
+        "latest_release": {
+          "version": "2.7.1",
+          "date": "not found exactly in the version-page excerpt; it showed '2 days ago' on the access date",
+          "source_url": "https://crates.io/crates/code-engine/versions"
+        },
+        "license": "GPL-3.0",
+        "browser_wasm_support": "Yew browser component; asynchronous highlighting uses worker-based tree-sitter WASM assets. Assets must be exported/served and `.wasm` served as application/wasm; consumers need no npm/CDN.",
+        "extension_api": "Exposes TextDocument, language metadata, syntax service/document, token highlighting and CodeEditor with controlled/uncontrolled values. Public evidence centers on syntax modes and document/cursor utilities, not a general editor plugin/decorations system.",
+        "external_document_state": "Controlled and uncontrolled component modes; document sessions expose async updates and revision/stale-request handling. Controlled value updates still go through asynchronous syntax updates.",
+        "decorations": "Syntax token spans and a rendered block cursor are documented. No general range-decoration, widget or gutter annotation API was found in the published docs.",
+        "ime_and_accessibility": "The published documentation reviewed did not document IME-specific handling, screen-reader behavior or a browser accessibility conformance matrix. Do not assume parity with mature JS editors.",
+        "large_document_evidence": "No 100k-line result found. Docs say parsing reuses the edited tree, but highlight queries traverse the full tree and snapshots still copy the full source; this is a concrete per-edit scaling risk despite incremental parsing.",
+        "maintenance_evidence": "Crates.io shows 36 versions since July 2026 and frequent recent releases. Very young project; a 3.94 MiB crate and GPL-3.0 license are relevant adoption constraints.",
+        "limitations": [
+          "GPL-3.0 may be incompatible with some distribution models.",
+          "No published 100k-line benchmark, documented IME/accessibility matrix, or general decoration/plugin API found.",
+          "Full-source snapshots and full-tree highlighting can dominate large-document edits."
+        ],
+        "source_evidence": [
+          {
+            "url": "https://crates.io/crates/code-engine",
+            "access_date": "2026-12-27",
+            "verification": "official crate-registry search-index excerpt",
+            "exact_excerpt": "Parsing reuses the previous edited tree, while highlight queries currently traverse the full tree and snapshots still copy the full source."
+          },
+          {
+            "url": "https://crates.io/crates/code-engine/versions",
+            "access_date": "2026-12-27",
+            "verification": "official version-page search-index excerpt",
+            "exact_excerpt": "Version 2.7.1 ... License: GPL-3.0"
+          }
+        ]
+      },
+      {
+        "name": "dioxus-code-editor",
+        "category": "Rust/WASM controlled code surface, not a full editor engine",
+        "latest_release": {
+          "version": "0.1.2",
+          "date": "2026-05-08",
+          "source_url": "https://docs.rs/dioxus-code-editor/latest/dioxus_code_editor/"
+        },
+        "license": "MIT",
+        "browser_wasm_support": "Dioxus browser component using wasm-bindgen/web-sys; a native textarea/input layer is paired with Rust/Tree-sitter syntax-highlighted rendering.",
+        "extension_api": "Controlled value, grammar/language, theme, line-number, read-only, spellcheck, label and input props. No general editor extension/provider API documented.",
+        "external_document_state": "Explicitly controlled: application supplies value and updates its signal in oninput. oninput returns the full source string after every input event.",
+        "decorations": "Renders syntax token highlights and line numbers; no generic range/widget decoration API documented.",
+        "ime_and_accessibility": "Textarea provides browser-native input/IME behavior; documented aria_label prop labels the textbox. Overlay alignment and real screen-reader behavior still need testing.",
+        "large_document_evidence": "No 100k-line benchmark found. Full text is emitted on each input and the syntax surface must stay aligned with the editable layer; avoid assuming the incremental parser removes full-value transport/rendering costs.",
+        "maintenance_evidence": "Docs list a single 0.1.2 release on 2026-05-08 and 100% API documentation coverage. This is an early package, not a mature editor framework.",
+        "limitations": [
+          "Textarea overlay approach lacks full editor engine capabilities such as documented selection/cursor APIs, provider ecosystem, widgets and general decorations.",
+          "Whole document input callback can increase copying for large docs; no quantitative benchmark found."
+        ],
+        "source_evidence": [
+          {
+            "url": "https://docs.rs/dioxus-code-editor/latest/dioxus_code_editor/",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "The component is controlled."
+          },
+          {
+            "url": "https://docs.rs/dioxus-code-editor/latest/dioxus_code_editor/",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "CodeEditorProps::oninput Called with the full editor text after each input event."
+          },
+          {
+            "url": "https://docs.rs/dioxus-code-editor/latest/dioxus_code_editor/",
+            "access_date": "2026-12-27",
+            "verification": "directly opened; docs header gives the release date",
+            "exact_excerpt": "08 May 2026"
+          }
+        ]
+      },
+      {
+        "name": "Taino Edit (taino-edit-leptos)",
+        "category": "Rust/WASM rich-text editor, adjacent to rather than a code editor",
+        "latest_release": {
+          "version": "0.7.0",
+          "date": "2026-09-05",
+          "source_url": "https://docs.rs/crate/taino-edit-leptos/latest"
+        },
+        "license": "MIT OR Apache-2.0",
+        "browser_wasm_support": "Leptos component with browser-side DOM bridge and SSR/hydration path. Not a source-code editor.",
+        "extension_api": "Typed editor core/state transforms and plugins for a tree-based rich-text document; it is a useful Rust-native editor architecture reference but not a code language/provider API.",
+        "external_document_state": "TainoEditor is backed by an application `RwSignal<EditorState>`; external signal changes reconcile into the DOM view.",
+        "decorations": "Inline rich-text marks/spans are part of the editor model/view; not equivalent to code-editor range decorations, gutters or inlay widgets.",
+        "ime_and_accessibility": "Docs explicitly say typing, IME commits and paste flow from browser DOM back into the signal. Browser/headless Chromium tests cover IME/selection/clipboard. No general screen-reader audit was found.",
+        "large_document_evidence": "No 100k-line or large-document benchmark found. Its tree-based rich-text document is not a direct code-editor data structure comparison.",
+        "maintenance_evidence": "0.7.0 is a recent pre-1.0 release with current docs and tests; project is substantially newer/smaller than CM6/Monaco.",
+        "limitations": [
+          "Rich-text/WYSIWYG schema, not a plain source text model; not drop-in for code editing.",
+          "No quantified large-document performance evidence."
+        ],
+        "source_evidence": [
+          {
+            "url": "https://docs.rs/taino-edit-leptos/latest/taino_edit_leptos/fn.TainoEditor.html",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs search-index excerpt",
+            "exact_excerpt": "browser-side edits (typing, IME commits, paste) feed back into the signal"
+          },
+          {
+            "url": "https://docs.rs/crate/taino-edit-leptos/latest",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs search-index excerpt; direct-open request returned tool internal error",
+            "exact_excerpt": "0.7.0 (2026-09-05)"
+          },
+          {
+            "url": "https://docs.rs/crate/taino-edit-leptos/latest",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs package metadata search-index excerpt",
+            "exact_excerpt": "MIT OR Apache-2.0"
+          }
+        ]
+      },
+      {
+        "name": "Canvist",
+        "category": "Rust/WASM canvas rich-text editor, adjacent rather than code editor",
+        "latest_release": {
+          "version": "no first release found",
+          "date": "not found",
+          "source_url": "https://github.com/canvist/canvist"
+        },
+        "license": "Unlicense",
+        "browser_wasm_support": "Rust core with web/WASM integration; canvas text surface plus hidden textarea and DOM accessibility mirror. Not a source-code editor.",
+        "extension_api": "Plugin/extension-oriented rich-text model; no code-language provider or syntax editor API established.",
+        "external_document_state": "Model-driven Rust editor core; source docs describe state/model operations rather than a plain-text controlled editor contract.",
+        "decorations": "Canvas/rich-text marks and editor rendering concepts; not a mature code-editor decoration contract.",
+        "ime_and_accessibility": "Project docs say hidden textarea feeds IME, dictation and autocorrect. A parallel hidden DOM is used for screen readers; canvas-based assistive behavior needs real-user/browser verification.",
+        "large_document_evidence": "Project-owned performance guide reports 100,000-block model/relayout timings and browser key-to-paint p95 timings. This is not a 100k-line source editor benchmark and is not independently reproduced.",
+        "maintenance_evidence": "Active-looking source and benchmark docs, but GitHub showed a very small project and no first release. Treat the results as experimental until reproduced in the target application.",
+        "limitations": [
+          "Rich text and canvas model, not a code editor.",
+          "100k-block benchmark cannot be extrapolated to 100k source lines or editor integration overhead."
+        ],
+        "source_evidence": [
+          {
+            "url": "https://github.com/canvist/canvist",
+            "access_date": "2026-12-27",
+            "verification": "official repository search-index excerpt; direct-open request returned tool internal error",
+            "exact_excerpt": "keystroke costs about 0.3 µs in the model and 2.5 µs to lay out"
+          },
+          {
+            "url": "https://github.com/canvist/canvist/blob/main/docs/src/guides/performance.md",
+            "access_date": "2026-12-27",
+            "verification": "official repository search-index excerpt",
+            "exact_excerpt": "100k blocks"
+          },
+          {
+            "url": "https://github.com/canvist/canvist/blob/main/docs/internal/canvas.md",
+            "access_date": "2026-12-27",
+            "verification": "official repository search-index excerpt",
+            "exact_excerpt": "Web uses a hidden text box so IMEs, dictation and autocorrect deliver like a text field."
+          },
+          {
+            "url": "https://github.com/canvist/canvist",
+            "access_date": "2026-12-27",
+            "verification": "official repository search-index excerpt; direct-open request returned tool internal error",
+            "exact_excerpt": "Unlicense"
+          }
+        ]
+      },
+      {
+        "name": "Engrave",
+        "category": "experimental Rust/Dioxus text editor project",
+        "latest_release": {
+          "version": "no GitHub release found",
+          "date": "not found",
+          "source_url": "https://github.com/matthunz/engrave"
+        },
+        "license": "MIT OR Apache-2.0",
+        "browser_wasm_support": "Rust/Dioxus editor intended for desktop and web; no independent browser-WASM validation found in reviewed sources.",
+        "extension_api": "No mature public extension API documented.",
+        "external_document_state": "No stable controlled document contract located.",
+        "decorations": "No stable documented code-decoration API located.",
+        "ime_and_accessibility": "No explicit IME or accessibility evidence located.",
+        "large_document_evidence": "No 100k-line benchmark or large-document evidence found.",
+        "maintenance_evidence": "Small repository (about 80 commits in the checked source snapshot), no published release identified; insufficient evidence to call it mature.",
+        "limitations": [
+          "Insufficient public API, maturity, IME, accessibility and performance evidence for a production code editor recommendation."
+        ],
+        "source_evidence": [
+          {
+            "url": "https://github.com/matthunz/engrave",
+            "access_date": "2026-12-27",
+            "verification": "repository directly opened",
+            "exact_excerpt": "Text editor for desktop and the web with Rust and Dioxus."
+          },
+          {
+            "url": "https://github.com/matthunz/engrave",
+            "access_date": "2026-12-27",
+            "verification": "directly opened repository",
+            "exact_excerpt": "Apache-2.0, MIT licenses found"
+          }
+        ]
+      },
+      {
+        "name": "Ultron",
+        "category": "experimental Rust/WASM web text editor",
+        "latest_release": {
+          "version": "no release date found; repository shows tags but no current release evidence",
+          "date": "not found",
+          "source_url": "https://github.com/ivanceras/ultron"
+        },
+        "license": "MIT",
+        "browser_wasm_support": "Rust compiled to wasm32-unknown-unknown; project uses wasm-pack and browser DOM APIs.",
+        "extension_api": "Basic syntax highlighting/theme scope; not evidence of a mature plugin API.",
+        "external_document_state": "No robust external state ownership contract documented in reviewed sources.",
+        "decorations": "No general decoration API documented.",
+        "ime_and_accessibility": "README explicitly lists key composition/unicode input as missing; this is a decisive blocker for general text editing. No accessibility conformance evidence found.",
+        "large_document_evidence": "No 100k-line benchmark found.",
+        "maintenance_evidence": "Repository has a long history but no current release date and explicit missing core input functionality; commit count alone does not establish production maturity.",
+        "limitations": [
+          "Not suitable where IME/composed Unicode input is required until that documented gap is fixed and verified.",
+          "No documented accessibility, decorations or large-document performance evidence."
+        ],
+        "source_evidence": [
+          {
+            "url": "https://github.com/ivanceras/ultron",
+            "access_date": "2026-12-27",
+            "verification": "repository directly opened",
+            "exact_excerpt": "key composition, ie: typing unicode character"
+          },
+          {
+            "url": "https://github.com/ivanceras/ultron",
+            "access_date": "2026-12-27",
+            "verification": "directly opened repository",
+            "exact_excerpt": "MIT license"
+          }
+        ]
+      }
+    ],
+    "comparison_dimensions": [
+      "extension API",
+      "external document state and transaction synchronization",
+      "decorations",
+      "IME and accessibility",
+      "100k+ line evidence",
+      "Rust/WASM integration",
+      "license and latest release"
+    ]
+  },
+  "font_outline_and_png_stl_io": {
+    "font_outline_candidates": [
+      {
+        "name": "ttf-parser",
+        "role": "low-level TrueType/OpenType/AAT parser and outline callback source; maintenance-only, not preferred for a new project",
+        "latest_release": {
+          "version": "0.25.1",
+          "date": "2024-11-29",
+          "source_url": "https://docs.rs/crate/ttf-parser/latest"
+        },
+        "license": "MIT OR Apache-2.0",
+        "browser_wasm_support": "The official crate docs explicitly say no_std/WASM compatible; it is zero-allocation and no unsafe. Its latest release is old and maintenance-only, so verify your exact target/feature build.",
+        "maintenance_evidence": "Maintainer CONTRIBUTING says bug fixes only and recommends fontations for new projects. RustSec later described 0.25.1 as unmaintained; use skrifa for ongoing support.",
+        "limitations_and_performance": "outline_glyph emits path callbacks and returns None for missing outlines or errors. Official per-font/parser benchmarks report all-glyph outline times (e.g. glyf 0.901 ms and CFF2 1.968 ms on AMD 3700X); these are parser timings, not triangulation or browser measurements. No triangle tessellator. It does not decode WOFF2 directly; decompress first.",
+        "source_evidence": [
+          {
+            "url": "https://docs.rs/ttf-parser/latest/ttf_parser/struct.Face.html",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "Returns None when glyph has no outline or on error."
+          },
+          {
+            "url": "https://github.com/harfbuzz/ttf-parser/blob/main/CONTRIBUTING.md",
+            "access_date": "2026-12-27",
+            "verification": "official repository search-index excerpt",
+            "exact_excerpt": "The crate is in maintenance mode: bug fixes only."
+          },
+          {
+            "url": "https://docs.rs/crate/ttf-parser/latest",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "0.25.1 (2024-11-29)"
+          },
+          {
+            "url": "https://docs.rs/crate/ttf-parser/latest",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "no_std/WASM compatible."
+          },
+          {
+            "url": "https://docs.rs/crate/ttf-parser/latest",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "The benchmark tests how long it takes to outline all glyphs in a font."
+          },
+          {
+            "url": "https://docs.rs/crate/ttf-parser/latest",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "Licensed under either of"
+          }
+        ]
+      },
+      {
+        "name": "skrifa",
+        "role": "actively maintained fontations outline/variation scaler; recommended parser source for new Rust code",
+        "latest_release": {
+          "version": "0.50.0",
+          "date": "2026-11-10",
+          "source_url": "https://github.com/googlefonts/fontations/releases/tag/skrifa-v0.50.0"
+        },
+        "license": "MIT OR Apache-2.0",
+        "browser_wasm_support": "Pure Rust and supports no_std with libm; browser/WASM is plausible without native font APIs, but explicit wasm target support was not located. Confirm wasm32 compile for the selected features.",
+        "maintenance_evidence": "Google Fonts Fontations is actively developed; Skrifa is used as Chrome's font rendering backend on Android/Linux and is glyph-by-glyph tested against FreeType.",
+        "limitations_and_performance": "ScalerFont::outline emits into any PathSink and can draw in font units at no scale. It extracts paths, not triangles; pair with lyon. A reusable DrawMemory buffer is available for repeated glyphs.",
+        "source_evidence": [
+          {
+            "url": "https://docs.rs/skrifa/latest/skrifa/",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "ScalerFont::outline returns a glyph’s outline as a ScalerOutline, which draws into any PathSink."
+          },
+          {
+            "url": "https://github.com/googlefonts/fontations/blob/main/skrifa/README.md",
+            "access_date": "2026-12-27",
+            "verification": "official repository search-index excerpt",
+            "exact_excerpt": "tested glyph by glyph against FreeType."
+          },
+          {
+            "url": "https://docs.rs/crate/skrifa/latest",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs search-index excerpt",
+            "exact_excerpt": "0.50.0 (2026-11-10)"
+          },
+          {
+            "url": "https://github.com/googlefonts/fontations/blob/main/skrifa/README.md",
+            "access_date": "2026-12-27",
+            "verification": "official repository search-index excerpt",
+            "exact_excerpt": "MIT license, at your option."
+          }
+        ]
+      },
+      {
+        "name": "lyon_path + lyon_tessellation",
+        "role": "path construction and CPU fill/stroke tessellation to triangle buffers",
+        "latest_release": {
+          "version": "lyon_tessellation 1.0.23; lyon_path 1.0.19",
+          "date": "lyon_tessellation 1.0.23 published 2026-10-20; exact lyon_path date not found in sources checked",
+          "source_url": "https://docs.rs/lyon_tessellation/latest/lyon_tessellation/struct.FillTessellator.html"
+        },
+        "license": "MIT OR Apache-2.0",
+        "browser_wasm_support": "Pure Rust geometry generation with no renderer/window-system dependency in the tessellator. Can be integrated into WebGL/WebGPU rendering from browser WASM; explicit target matrix not found, so compile wasm32 in the project.",
+        "maintenance_evidence": "Mature Lyon project with 1,600+ commits and broad Rust graphics usage; current 1.x tessellator release in 2026.",
+        "limitations_and_performance": "Takes path events/builders and emits geometry via FillGeometryBuilder. Curve approximation tolerance and fill rule affect correctness/quality. Lyon is not a font parser or SVG renderer and has no built-in antialiasing/render backend.",
+        "source_evidence": [
+          {
+            "url": "https://docs.rs/lyon_tessellation/latest/lyon_tessellation/struct.FillTessellator.html",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "A Context object that can tessellate fill operations for complex paths."
+          },
+          {
+            "url": "https://github.com/nical/lyon",
+            "access_date": "2026-12-27",
+            "verification": "official repository search-index excerpt",
+            "exact_excerpt": "generate geometry made of triangles that can be easily consumed by graphics APIs."
+          },
+          {
+            "url": "https://docs.rs/crate/lyon_tessellation/1.0.12",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs search-index excerpt; version history lists current release",
+            "exact_excerpt": "1.0.23 (2026-10-20)"
+          },
+          {
+            "url": "https://github.com/nical/lyon",
+            "access_date": "2026-12-27",
+            "verification": "official repository search-index excerpt",
+            "exact_excerpt": "MIT license (LICENSE-MIT)"
+          }
+        ]
+      },
+      {
+        "name": "fontmesh",
+        "role": "ready-made glyph outline to 2D/3D triangle mesh glue built on skrifa and lyon",
+        "latest_release": {
+          "version": "0.7.0",
+          "date": "2026-10-09",
+          "source_url": "https://docs.rs/crate/fontmesh/latest"
+        },
+        "license": "MIT OR Apache-2.0",
+        "browser_wasm_support": "Pure Rust crate with no documented wasm32 guarantee found. Dependencies are Rust crates; compile its actual dependency/feature graph for wasm32 before selecting it.",
+        "maintenance_evidence": "Eight releases listed through 0.7.0 in 2026; small, early project (GitHub showed about 30 commits and very low stars at access).",
+        "limitations_and_performance": "Returns em-normalized meshes; curve subdivision trades smoothness for vertex count. Project README claims 2–3× speed over comparable libraries without a sufficiently specified public benchmark method. Source explicitly uses EvenOdd fill, which requires conformance testing against non-zero font-outline semantics.",
+        "source_evidence": [
+          {
+            "url": "https://docs.rs/fontmesh/latest/src/fontmesh/triangulate.rs.html",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs search-index excerpt; direct-open request returned tool internal error",
+            "exact_excerpt": "let options = FillOptions::default().with_fill_rule(lyon_tessellation::FillRule::EvenOdd);"
+          },
+          {
+            "url": "https://github.com/PoHsuanLai/fontmesh",
+            "access_date": "2026-12-27",
+            "verification": "repository directly opened",
+            "exact_excerpt": "Font parsing is handled by skrifa, so both TrueType (`glyf`) and OpenType with CFF/PostScript outlines are supported."
+          },
+          {
+            "url": "https://learn.microsoft.com/en-us/typography/opentype/spec/ttch01",
+            "access_date": "2026-12-27",
+            "verification": "official Microsoft OpenType spec search-index excerpt",
+            "exact_excerpt": "A point is considered to be an interior point of a glyph if it has a non-zero winding number."
+          },
+          {
+            "url": "https://docs.rs/crate/fontmesh/latest",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs search-index excerpt; direct-open request returned tool internal error",
+            "exact_excerpt": "0.7.0 (2026-10-09)"
+          },
+          {
+            "url": "https://docs.rs/crate/fontmesh/latest",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs search-index excerpt; direct-open request returned tool internal error",
+            "exact_excerpt": "Licensed under either of MIT or Apache-2.0 at your option."
+          },
+          {
+            "url": "https://docs.rs/fontmesh/latest/src/fontmesh/triangulate.rs.html",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs source search-index excerpt; direct-open request returned tool internal error",
+            "exact_excerpt": "EvenOdd"
+          }
+        ]
+      },
+      {
+        "name": "wuff",
+        "role": "optional WOFF/WOFF2 decompression glue before parsing SFNT data",
+        "latest_release": {
+          "version": "0.2.9",
+          "date": "2026-09-01",
+          "source_url": "https://docs.rs/crate/wuff/0.2.9"
+        },
+        "license": "MIT",
+        "browser_wasm_support": "Pure Rust decompressor; no explicit wasm target support statement located. Use only if Rust receives compressed font bytes and check browser target build.",
+        "maintenance_evidence": "Current crate release in 2026; no broad adoption evidence found.",
+        "limitations_and_performance": "Decompresses WOFF/WOFF2 to SFNT; decoder only, not a font outline parser or triangulator. For CSS-managed font loading, browser FontFace can be a simpler alternative.",
+        "source_evidence": [
+          {
+            "url": "https://docs.rs/crate/wuff/0.2.9",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs search-index excerpt",
+            "exact_excerpt": "WOFF and WOFF2 decompression to SFNT."
+          },
+          {
+            "url": "https://docs.rs/crate/wuff/0.2.9",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs search-index excerpt",
+            "exact_excerpt": "0.2.9 (2026-09-01)"
+          },
+          {
+            "url": "https://docs.rs/crate/wuff/0.2.9",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs package metadata search-index excerpt",
+            "exact_excerpt": "MIT"
+          }
+        ]
+      }
+    ],
+    "recommended_pipeline": [
+      "For a maintained parser, use skrifa: parse font bytes, choose the correct variable-font instance, obtain the glyph outline through ScalerFont/PathSink, and forward move/line/quadratic/cubic/close events into lyon_path's builder.",
+      "Run lyon_tessellation::FillTessellator into VertexBuffers or a custom FillGeometryBuilder. Specify fill semantics and tolerance deliberately; lyon provides CPU geometry, not a renderer or anti-aliasing.",
+      "Use fontmesh when its fixed pipeline fits: skrifa parsing, outline extraction, curve linearization by subdivision count, lyon triangulation and optional 3D extrusion. Test the fill-rule behavior on counters, overlapping contours, variable-font instances and malformed fonts before relying on it.",
+      "ttf-parser can also directly feed a lyon path through an OutlineBuilder implementation, but the upstream project now recommends fontations/skrifa for new projects.",
+      "If the app receives raw WOFF2 rather than TTF/OTF SFNT bytes, add a decompression step such as wuff before the font parser; CSS FontFace can instead handle browser-loaded web fonts."
+    ],
+    "fill_rule_caution": "fontmesh 0.7.0 explicitly selects lyon's EvenOdd rule. Microsoft OpenType TrueType guidance uses non-zero winding for determining interior points and CFF2 mandates non-zero winding. Do not accept the fontmesh README's general even-odd assumption uncritically: validate TrueType overlap flags, CFF/CFF2 behavior and glyph counters against the target font set. Lyon lets callers choose FillRule; a direct bridge gives the most control.",
+    "font_spec_evidence": [
+      {
+        "url": "https://learn.microsoft.com/en-us/typography/opentype/spec/cff2",
+        "access_date": "2026-12-27",
+        "verification": "official Microsoft OpenType spec search-index excerpt",
+        "exact_excerpt": "For CFF2 tables, the fill rule for CharStrings must always be the nonzero winding number rule, rather than the even-odd rule."
+      }
+    ],
+    "png_stl_candidates": [
+      {
+        "name": "png",
+        "format": "PNG/APNG",
+        "latest_release": {
+          "version": "0.18.1",
+          "date": "2026-02-14",
+          "source_url": "https://docs.rs/crate/png/0.18.1"
+        },
+        "license": "MIT OR Apache-2.0",
+        "browser_wasm_support": "Pure Rust. Decoder wraps std::io::Read; browser File/Blob bytes can be passed through Cursor<&[u8]> without filesystem access. No explicit wasm32/browser support guarantee was located; compile and test the chosen feature set.",
+        "maintenance_evidence": "Active image-rs repo, current 0.18.1 docs and issues through November 2026; OSS-Fuzz and broad ecosystem usage are cited by project materials.",
+        "limitations_and_performance": "Reads lines or whole frames and handles APNG frames; it is an encoder/decoder rather than an image editing library. Adam7/interlaced PNG encoding is explicitly not implemented. Bound dimensions/chunk/text processing for hostile inputs and set decode limits where supported.",
+        "source_evidence": [
+          {
+            "url": "https://docs.rs/png/latest/png/",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "They both wrap a std::io::Read."
+          },
+          {
+            "url": "https://github.com/image-rs/image-png/blob/master/CHANGES.md",
+            "access_date": "2026-12-27",
+            "verification": "official repository search-index excerpt",
+            "exact_excerpt": "Interlaced (Adam7) encoding is a distinct feature that is not yet implemented."
+          },
+          {
+            "url": "https://docs.rs/crate/png/latest",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs search-index excerpt",
+            "exact_excerpt": "0.18.1 (2026-02-14)"
+          },
+          {
+            "url": "https://github.com/image-rs/image-png/blob/master/Cargo.toml",
+            "access_date": "2026-12-27",
+            "verification": "official repository source directly opened",
+            "exact_excerpt": "license = \"MIT OR Apache-2.0\""
+          }
+        ]
+      },
+      {
+        "name": "stl_io",
+        "format": "STL, ASCII or binary input",
+        "latest_release": {
+          "version": "0.11.1",
+          "date": "2026-12-03",
+          "source_url": "https://docs.rs/crate/stl_io/latest"
+        },
+        "license": "MIT",
+        "browser_wasm_support": "No explicit wasm target statement found. `read_stl` needs std::io::Read + Seek, which a `std::io::Cursor` over browser-supplied bytes can provide without filesystem APIs. Verify target compilation and large-file memory use.",
+        "maintenance_evidence": "Docs.rs lists a recent 0.11.1 release and 100% documentation coverage; crate has no runtime dependencies in the current docs metadata.",
+        "limitations_and_performance": "Reads both ASCII and binary safely; writer emits binary only. `read_stl` produces an indexed mesh and reads through seekable input. No performance benchmark or 100k-facet benchmark was found.",
+        "source_evidence": [
+          {
+            "url": "https://docs.rs/crate/stl_io/latest",
+            "access_date": "2026-12-27",
+            "verification": "directly opened",
+            "exact_excerpt": "0.11.1 (2026-12-03)"
+          },
+          {
+            "url": "https://docs.rs/stl_io/latest/src/stl_io/lib.rs.html",
+            "access_date": "2026-12-27",
+            "verification": "official docs.rs search-index excerpt",
+            "exact_excerpt": "R: std::io::Read + std::io::Seek,"
+          },
+          {
+            "url": "https://github.com/hmeyer/stl_io",
+            "access_date": "2026-12-27",
+            "verification": "official repository directly opened",
+            "exact_excerpt": "Licensed under the MIT license."
+          }
+        ]
+      }
+    ]
+  },
+  "source_verification_notes": {
+    "source_reports": [
+      {
+        "path": "/tmp/ldpe/research/foundations/geometry.json",
+        "verification": "Direct URLs were opened and excerpts checked against the referenced page. Dates use package/release metadata where accessible; 'not found' means no reliable release date was visible in accessible primary sources.",
+        "limitations": "WASM is marked supported only where a project explicitly documents a target/build/demo. no_std or pure Rust alone is not treated as proof of wasm32 support. Benchmarks are author-published unless stated otherwise; results are not generalized across machines/workloads."
+      },
+      {
+        "path": "/tmp/ldpe/research/foundations/numeric-text.json",
+        "verification": "URLs were opened or returned as primary-source search/open results on 2026-12-27. Each excerpt is a short verbatim fragment from the URL listed with it. Release dates are exact only where a primary release/version page gave an absolute date; otherwise the date is explicitly marked not found. Benchmark caveats are recorded with each result."
+      },
+      {
+        "path": "/tmp/ldpe/research/foundations/editor-font-io.json",
+        "verification": {
+          "access_date": "2026-12-27",
+          "method": "Primary project docs, source repositories, release registries and crate documentation were searched; directly openable pages were opened and quoted excerpts checked against returned page text. Each evidence item records whether its URL was directly opened or verified from the official search-index excerpt.",
+          "limitations": [
+            "The browser research tool returned internal errors on direct opens of several CodeMirror documentation pages and some crates.io/docs.rs routes. Their official indexed content was available and quoted; those entries are marked search-index-only rather than represented as direct-open verification.",
+            "Where a primary registry showed only a relative publication age, the exact calendar release date is reported as not found rather than inferred.",
+            "No editor was built or exercised in a browser during this research. WASM target claims are distinguished from unverified build assumptions."
+          ]
+        }
+      },
+      {
+        "path": "/tmp/ldpe/research/foundations/wasm-runtime.json",
+        "verification": "Rust/WASM platform and wasm-bindgen source records retained in wasm_runtime_constraints and wasm_supporting_libraries."
+      },
+      {
+        "path": "/tmp/ldpe/research/foundations/java-bigdecimal-reference.json",
+        "verification": "Oracle Java SE 26 API excerpts retained in the BigDecimal parity section."
+      }
+    ],
+    "candidate_coverage": "Every named package candidate carries a latest_release and license field; when a date is unavailable, the reason and best primary evidence are stated."
+  }
+}

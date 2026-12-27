@@ -1,0 +1,91 @@
+//! Compares with answers of the original program, which `oracle/numbers` recorded.
+
+use decimal::{Decimal, Tidy, evaluate};
+
+fn no_constants(_: &str) -> Option<Decimal> {
+    None
+}
+
+/// The answer, how far the original's may be off, and whether both must be spelled the same.
+fn calculate(words: &[&str]) -> Option<(String, &'static str)> {
+    const EXACT: &str = "0";
+    /// The original rounds its series and roots in the last of 32 digits. It also calculates short angles
+    /// with fewer digits, which is a fault, so the recorded angles all have 30.
+    const LAST_DIGITS: &str = "1e-26";
+    if words[0] == "formula" {
+        return Some((evaluate(&words[1].replace(['{', '}'], ""), &no_constants).ok()?.to_string(), "1e-9"));
+    }
+    if words[0] == "fromfloat" {
+        return Some((Decimal::from_f32(words[1].parse().unwrap()).to_string(), "1e-36"));
+    }
+    let a: Decimal = words[1].parse().ok()?;
+    let b: Option<Decimal> = words.get(2).and_then(|word| word.parse().ok());
+    let places = b.map_or(0, |b| b.to_f64() as i32);
+    let (result, tolerance) = match words[0] {
+        "add" => (a + b?, EXACT),
+        "sub" => (a - b?, EXACT),
+        "mul" => (a * b?, EXACT),
+        "div" => (a.checked_div(b?)?, EXACT),
+        "cmp" => (Decimal::from(a.cmp(&b?) as i32), EXACT),
+        "places" => (a.round_places(places), EXACT),
+        "tidy" => (a.tidy(Tidy::Usual), EXACT),
+        "tidypadded" => (a.round_places(places).tidy(Tidy::Usual), EXACT),
+        "fine" => (a.tidy(Tidy::Fine), EXACT),
+        "sqrt" => (a.sqrt()?, LAST_DIGITS),
+        "sin" => (a.sin(), LAST_DIGITS),
+        "cos" => (a.cos(), LAST_DIGITS),
+        "float" => return Some((format!("{:x}", a.to_f32().to_bits()), EXACT)),
+        "double" => return Some((format!("{:x}", a.to_f64().to_bits()), EXACT)),
+        other => panic!("unknown operation {other}"),
+    };
+    Some((result.to_string(), tolerance))
+}
+
+#[test]
+fn calculates_like_the_original() {
+    let mut wrong = Vec::new();
+    for line in include_str!("numbers.tsv").lines() {
+        let mut words: Vec<&str> = line.split('\t').collect();
+        let expected = words.pop().unwrap();
+        if words[0] == "key" {
+            continue; // Checked where the key belongs, in `mesh`.
+        }
+        let same = match calculate(&words) {
+            None => ["none", "NaN", "Infinity", words[1]].contains(&expected),
+            Some((result, "0")) => result == expected,
+            Some((result, tolerance)) => {
+                let distance = expected.parse().map(|expected: Decimal| result.parse::<Decimal>().unwrap() - expected);
+                distance.is_ok_and(|distance| distance.abs() <= tolerance.parse().unwrap())
+            }
+        };
+        if !same {
+            wrong.push(format!("{line} but was {:?}", calculate(&words)));
+        }
+    }
+    assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn refuses_what_is_not_a_number() {
+    for text in ["", "-", ".", "1,5", "1.2.3", "abc", "1e", "1e5000", "0x10", "1 ", "NaN", "∞"] {
+        assert!(text.parse::<Decimal>().is_err(), "{text}");
+    }
+}
+
+#[test]
+fn formulas_use_constants_and_stay_bounded() {
+    let constant = |name: &str| (name == "width").then(|| "2.5".parse().unwrap());
+    assert_eq!(evaluate("width * 2", &constant).unwrap(), Decimal::from(5));
+    assert!(evaluate("height * 2", &constant).is_err());
+    assert!(evaluate("1; 2", &constant).is_err());
+    assert!(evaluate(&"(".repeat(100_000), &constant).is_err());
+}
+
+#[test]
+fn far_apart_numbers_add_up() {
+    let large: Decimal = "1e300".parse().unwrap();
+    let small: Decimal = "1e-300".parse().unwrap();
+    assert_eq!(large + small, large);
+    assert!(large - small <= large);
+    assert_eq!(small * small * small * small, Decimal::ZERO);
+}

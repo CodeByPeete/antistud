@@ -1,0 +1,398 @@
+{
+  "version": "1.0",
+  "date": "2026-12-27",
+  "model": "gpt-6-luna",
+  "scope": "Research evidence on safe behavior-preserving rewrites and methods to prove parity and performance for a Java desktop CAD editor rewritten in Rust for the web.",
+  "method": {
+    "source_policy": "Prefer primary project documentation, official tool documentation, papers, and first-person postmortems. Each source URL below was opened and its excerpt checked against the page. Excerpts are short and exact; recommendations are separated as synthesis.",
+    "limitations": [
+      "Examples vary in scope: some are incremental ports, component rewrites, web clients retaining the original engine, conformance suites, or postmortems rather than full application rewrites.",
+      "No source establishes that a CAD rewrite can achieve 20x speedup while preserving all behavior; this must be measured on a declared workload corpus."
+    ]
+  },
+  "findings": [
+    {
+      "id": "rewrite_strategy",
+      "topic": "1. Full rewrites and ports",
+      "recommendation": "Prefer an incremental, working-system port with stable seams and a continuously runnable compatibility suite over a big-bang replacement. Use the old program as a behavioral oracle, preserve public formats and workflows, and expose the replacement to real users gradually. A new implementation's performance or completeness must be demonstrated, not inferred from other projects.",
+      "evidence": [
+        "fish describes component-by-component C++ to Rust migration while keeping fish working throughout; it reports subtle bugs found by the established suite and acknowledges the extended testing tail and a platform-support tradeoff.",
+        "TypeScript 7 describes a methodical Go port, structurally identical typechecking, its accumulated test suite, partner beta validation, and an approximately 10x claim. It is an example, not a transferable performance promise.",
+        "uutils runs upstream GNU coreutils tests; Oxc uses upstream language suites, snapshots, fuzzing, and idempotence; librsvg kept its public C API during an incremental Rust port. These show independent compatibility oracles and stable boundaries.",
+        "AutoCAD Web retains the original AutoCAD engine, a compatibility-preserving alternative to reimplementing domain semantics. Figma's browser-first hybrid C++/JavaScript design is useful architecture context, not evidence of a successful rewrite.",
+        "The postmortems warn against stopping maintenance of the old system, omitting hidden workflows, and forcing a cutover before users can validate the replacement. Joel Spolsky's Netscape essay is retrospective commentary, not a first-person postmortem."
+      ],
+      "source_ids": ["fish-port", "typescript-port", "uutils-tests", "oxc-tests", "librsvg-port", "pydantic-core", "autocad-web", "figma-architecture", "joel-rewrite-warning", "codeahoy-postmortem", "sherman-postmortem", "resvg-suite"]
+    },
+    {
+      "id": "legacy_oracle",
+      "topic": "2. Characterization, golden-master, and differential testing",
+      "recommendation": "Capture representative old-application inputs and outputs, tagged by feature and environment, then replay them against the replacement. Treat persisted files, geometry, UI state, and rendered images as separate comparison domains. Compare exact bytes where exactness is contractual; use explicit, domain-specific tolerances where floating-point or rendering differences are legitimate. Keep approved failures as regression fixtures.",
+      "evidence": [
+        "Characterization tests record actual behavior, including behavior that may be undesirable, before changing implementation. Review behavior-changing differences instead of silently normalizing them away.",
+        "Use stable serialized snapshots for values whose representation is part of the compatibility contract. Snapshot tools support review workflows; debug-format snapshots may not be stable across toolchain changes.",
+        "Use absolute, relative, or ULP comparisons selected for each numeric domain; there is no universal tolerance. For mesh comparisons, distinguish exact canonicalized topology/attributes from geometric distance comparisons. Symmetric Hausdorff distance is useful when tessellation differs, but does not establish semantic or topological equivalence.",
+        "For screenshots, combine deterministic environment pinning with a pixel threshold and a maximum-different-pixel budget; perceptual measures such as SSIM can complement pixel diffs but should not erase localized functional defects.",
+        "Differential fuzzing can compare the new implementation to a known-correct implementation. Structure-aware input generation reaches deeper states than random bytes alone; shrink failures and retain minimized cases."
+      ],
+      "source_ids": ["feathers-characterization", "insta-snapshots", "expect-test", "proptest", "rust-fuzz-differential", "approx-tolerance", "hausdorff-paper", "playwright-visual", "imagemagick-compare", "resvg-suite", "oxc-tests"]
+    },
+    {
+      "id": "headless_oracle",
+      "topic": "3. Headless Java SWT/OpenGL oracle and baselines",
+      "recommendation": "Run the legacy UI under a virtual display rather than assuming SWT is headless. For X11 tests, start with Xvfb and force Mesa software rendering where required; verify the actual GL context and canvas work in the exact CI image. Treat a Weston headless run as a separate Wayland path. Attach JFR or async-profiler to an existing process for whole-application evidence; use JMH for isolated JVM microbenchmarks.",
+      "evidence": [
+        "Eclipse Equinox documents SWT/UI tests under xvfb-run. SWTBot provides UI-level functional tests, recording/playback, and CI integration.",
+        "Xvfb supplies an X server without physical display hardware. Mesa exposes LIBGL_ALWAYS_SOFTWARE for software rendering, and LLVMpipe is a software rasterizer. These facts do not guarantee that the application's SWT OpenGL widget obtains the needed context: verify the exact SWT, GLX/EGL, Mesa, and driver combination.",
+        "Weston's headless backend is intended to run without input/output and can test a supported Wayland client path; it does not replace Xvfb for X11.",
+        "JFR can be started with jcmd against an already-running JVM. async-profiler is a sampling profiler. JMH is a benchmark harness for targeted methods/operations, not a profiler or whole-application baseline."
+      ],
+      "source_ids": ["swtbot", "equinox-xvfb", "xvfb-manpage", "mesa-envvars", "llvmpipe", "weston-headless", "jmh", "async-profiler", "jfr-jcmd"]
+    },
+    {
+      "id": "inventory_rollout",
+      "topic": "4. Feature inventory and rollout",
+      "recommendation": "Maintain bidirectional traceability from each feature/workflow to implementation and an executable parity check, and from each test back to a real requirement. Inventory menus, shortcuts, dialogs, state transitions, import/export formats, preferences, errors, geometry operations, rendering, and saved outputs. Use UI crawling to discover navigable states, then have domain experts validate semantic workflows and edge cases that crawling cannot infer. Keep the old product available through side-by-side evaluation and an opt-in beta; use explicit feature-parity and migration gates before retiring it.",
+      "evidence": [
+        "NASA's traceability guidance says links reveal requirements without tests and tests unrelated to requirements. Use this to build a two-way feature-to-test matrix and review unlinked rows.",
+        "Crawljax incrementally infers an application's navigational state machine; Playwright Codegen can record reachable browser flows. Both are discovery aids, not proof of domain-level completeness.",
+        "Google SRE's canary approach compares a small rollout population before expanding. For a desktop-to-web rewrite, apply the same controlled rollout principle to opt-in users and declared workflows."
+      ],
+      "source_ids": ["nasa-traceability", "crawljax", "playwright-codegen", "google-canary", "swtbot", "feathers-characterization"]
+    },
+    {
+      "id": "performance_gates",
+      "topic": "5. Performance budgets and benchmark gates",
+      "recommendation": "Publish a baseline and a reproducible workload corpus before setting a 20x target. Benchmark distinct operations and end-to-end user paths with controlled inputs and pinned hardware/software; report cold and warm behavior, latency distributions, throughput, memory, and rendering responsiveness. Gate on per-scenario budgets, with a noise-calibrated PR regression threshold. Benchmark the built WebAssembly application in real target browsers in addition to native Rust kernels.",
+      "evidence": [
+        "Criterion provides statistical run-to-run comparisons and regression detection; Gungraun uses Valgrind counters for repeatable CI measurement, which should complement rather than replace wall-clock and end-to-end timings.",
+        "CodSpeed documents PR checks and threshold-based blocking. Its example threshold is a vendor default, not an automatically correct project budget; calibrate it against observed runner noise.",
+        "wasm-pack supports browser-based wasm tests. Playwright traces capture failed/retried test execution details and can help diagnose UI-path regressions. Neither substitutes for representative CAD workload benchmarks."
+      ],
+      "source_ids": ["criterion", "gungraun", "codspeed", "wasm-pack-browser", "playwright-traces"]
+    }
+  ],
+  "implementation_blueprint": [
+    "Before rewriting, create a feature/workflow inventory with stable IDs, fixture inputs, expected outputs, target test, owner, and parity status. Include operations that only appear in uncommon dialogs or file formats.",
+    "Run the original editor against a curated corpus under a pinned display, GL, font, locale, and OS environment. Record screenshots, exported files, geometry, command results, errors, and timing for each workflow.",
+    "Build adapter seams around file formats, geometry kernels, commands, rendering, and UI state. Port one bounded capability at a time while the old application remains runnable; compare old and new results at each seam.",
+    "Store exact expected files and stable structured snapshots. For numeric/mesh/image comparisons, document the metric, units, tolerances, canonicalization rules, and why each allowed difference is acceptable.",
+    "Add property tests and structure-aware differential fuzzing to the highest-risk parsers and geometry operations; preserve every minimized mismatch as a deterministic regression case.",
+    "Establish scenario-level benchmark baselines before optimization. Gate CI on functional parity and statistically defensible performance budgets, then validate real browser workflows in a small opt-in beta before increasing rollout.",
+    "Do not claim complete parity or a 20x result until the feature matrix is closed, all declared parity gates pass, and all performance scenarios meet their documented thresholds on the target deployment environment."
+  ],
+  "sources": [
+    {
+      "id": "fish-port",
+      "topic": "rewrite_strategy",
+      "title": "Porting fish to Rust",
+      "url": "https://fishshell.com/blog/rustport/",
+      "excerpt": "at every stage of that process, it would remain a working fish.",
+      "verification": "Page opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "typescript-port",
+      "topic": "rewrite_strategy",
+      "title": "Announcing TypeScript 7.0 Beta",
+      "url": "https://devblogs.microsoft.com/typescript/announcing-typescript-7-0-beta/",
+      "excerpt": "methodically ported from our existing implementation rather than rewritten from scratch",
+      "verification": "Official Microsoft page opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "uutils-tests",
+      "topic": "rewrite_strategy",
+      "title": "uutils/coreutils Development Guide",
+      "url": "https://github.com/uutils/coreutils/blob/main/DEVELOPMENT.md",
+      "excerpt": "To run uutils against the GNU test suite locally",
+      "verification": "Project guide opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "oxc-tests",
+      "topic": "rewrite_strategy",
+      "title": "Oxc Test Architecture",
+      "url": "https://oxc.rs/docs/learn/architecture/test",
+      "excerpt": "Parser tests from Test262, Babel, and TypeScript are used to test JavaScript, TypeScript, and JSX syntax.",
+      "verification": "Project documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "librsvg-port",
+      "topic": "rewrite_strategy",
+      "title": "Porting C to Rust: librsvg",
+      "url": "https://viruta.org/docs/fmq-porting-c-to-rust.pdf#page=76",
+      "excerpt": "Port internals (algorithms / parsers) to Rust; Write unit tests; complement with black-box tests with SVG files; Leave public C API intact, for now",
+      "verification": "PDF opened and searched; exact excerpt checked in the PDF text."
+    },
+    {
+      "id": "pydantic-core",
+      "topic": "rewrite_strategy",
+      "title": "Pydantic V2",
+      "url": "https://pydantic.dev/docs/validation/1.10/blog/pydantic-v2/",
+      "excerpt": "The python interface to pydantic shouldn’t change as a result of using pydantic-core",
+      "verification": "Pydantic blog opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "autocad-web",
+      "topic": "rewrite_strategy",
+      "title": "10 Things You Need to Know About the AutoCAD Web App",
+      "url": "https://www.autodesk.com/blogs/autocad/10-things-you-need-to-know-about-the-autocad-web-app/",
+      "excerpt": "The AutoCAD web app is built with the original AutoCAD engine",
+      "verification": "Autodesk page opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "figma-architecture",
+      "topic": "rewrite_strategy",
+      "title": "Figma: Building a multiplayer web-based design tool",
+      "url": "https://madebyevan.com/figma/",
+      "excerpt": "The document representation and canvas area is in C++ while the UI around the canvas is in JavaScript",
+      "verification": "Author's technical page opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "joel-rewrite-warning",
+      "topic": "rewrite_strategy",
+      "title": "Things You Should Never Do, Part I",
+      "url": "https://www.joelonsoftware.com/2000/04/06/things-you-should-never-do-part-i/",
+      "excerpt": "They decided to rewrite the code from scratch.",
+      "verification": "Essay opened; exact excerpt checked on the page. This is retrospective commentary, not a primary postmortem."
+    },
+    {
+      "id": "codeahoy-postmortem",
+      "topic": "rewrite_strategy",
+      "title": "When to rewrite from scratch: Autopsy of a failed software rewrite",
+      "url": "https://codeahoy.com/2016/04/21/when-to-rewrite-from-scratch-autopsy-of-a-failed-software/",
+      "excerpt": "I underestimated the effort of maintaining the old system while the new one is in development.",
+      "verification": "First-person postmortem opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "sherman-postmortem",
+      "topic": "rewrite_strategy",
+      "title": "Case Study: A Failure to Iterate Became a Full Rewrite",
+      "url": "https://shermanonsoftware.com/2024/07/15/case-study-a-failure-to-iterate-became-a-full-rewrite/",
+      "excerpt": "the framework ALSO contained a billing workflow. Because we didn’t know it was there, it wasn’t ported",
+      "verification": "First-person case study opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "resvg-suite",
+      "topic": "rewrite_strategy",
+      "title": "resvg test suite",
+      "url": "https://github.com/linebender/resvg-test-suite",
+      "excerpt": "results.csv - results of manual testing via tools/vdiff of the resvg test suite",
+      "verification": "Project repository page opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "feathers-characterization",
+      "topic": "legacy_oracle",
+      "title": "Characterization Testing",
+      "url": "https://michaelfeathers.silvrback.com/characterization-testing?trk=public_post_comment-text",
+      "excerpt": "The purpose of characterization testing is to document your system’s actual behavior, not check for the behavior you wish it had.",
+      "verification": "Author's page opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "insta-snapshots",
+      "topic": "legacy_oracle",
+      "title": "Insta Snapshot Testing",
+      "url": "https://insta.rs/",
+      "excerpt": "Snapshots tests (also sometimes called approval tests) are tests that assert values against a reference value (the snapshot).",
+      "verification": "Official project documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "expect-test",
+      "topic": "legacy_oracle",
+      "title": "expect-test documentation",
+      "url": "https://docs.rs/expect-test/latest/expect_test/",
+      "excerpt": "stability of the debug representation is not guaranteed",
+      "verification": "Crate documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "proptest",
+      "topic": "legacy_oracle",
+      "title": "proptest Strategy trait",
+      "url": "https://docs.rs/proptest/latest/proptest/strategy/trait.Strategy.html",
+      "excerpt": "shrinking will not only shrink the output from the combinator itself, but also the input",
+      "verification": "Crate documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "rust-fuzz-differential",
+      "topic": "legacy_oracle",
+      "title": "Structure-aware fuzzing",
+      "url": "https://rust-fuzz.github.io/book/cargo-fuzz/structure-aware-fuzzing.html",
+      "excerpt": "This technique is called differential fuzzing.",
+      "verification": "Rust Fuzz Book page opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "approx-tolerance",
+      "topic": "legacy_oracle",
+      "title": "approx crate",
+      "url": "https://docs.rs/approx/latest/approx/",
+      "excerpt": "using either absolute, relative differences or units in the last place (ULPs) comparisons",
+      "verification": "Crate documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "hausdorff-paper",
+      "topic": "legacy_oracle",
+      "title": "Hausdorff Distance for Polygonal Meshes",
+      "url": "https://geom.ivd.kit.edu/downloads/pubs/pub-straub_2007.pdf#page=1",
+      "excerpt": "the maximum of the two one-sided Hausdorff distances is taken which yields the Hausdorff distance",
+      "verification": "Research paper PDF opened; exact excerpt checked in the paper text."
+    },
+    {
+      "id": "playwright-visual",
+      "topic": "legacy_oracle",
+      "title": "Playwright Visual Comparisons",
+      "url": "https://playwright.dev/docs/test-snapshots",
+      "excerpt": "threshold defines which pixels are considered different. It is an acceptable perceived color difference between the same pixel in compared images",
+      "verification": "Official Playwright documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "imagemagick-compare",
+      "topic": "legacy_oracle",
+      "title": "ImageMagick Compare Usage",
+      "url": "https://usage.imagemagick.org/compare/",
+      "excerpt": "SSIM, DSSIM | Structural similarity. Closer to what a person would notice than the above.",
+      "verification": "ImageMagick documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "swtbot",
+      "topic": "headless_oracle",
+      "title": "SWTBot project",
+      "url": "https://projects.eclipse.org/projects/technology.swtbot",
+      "excerpt": "SWTBot can record and playback tests and integrates with Eclipse, and build technologies (Tycho, Ant) to make it easy to use in Continuous Integration.",
+      "verification": "Eclipse project page opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "equinox-xvfb",
+      "topic": "headless_oracle",
+      "title": "Headless JUnit Testing",
+      "url": "https://equinox.eclipseprojects.io/launcher/headless_junit_testing.html",
+      "excerpt": "For tests requiring SWT/UI without a physical display:",
+      "verification": "Eclipse Equinox documentation opened and searched; exact excerpt checked on the page."
+    },
+    {
+      "id": "xvfb-manpage",
+      "topic": "headless_oracle",
+      "title": "Xvfb man page",
+      "url": "https://man.archlinux.org/man/extra/xorg-server-xvfb/Xvfb.1.en",
+      "excerpt": "Xvfb is an X server that can run on machines with no display hardware and no physical input devices.",
+      "verification": "Man page opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "mesa-envvars",
+      "topic": "headless_oracle",
+      "title": "Mesa Environment Variables",
+      "url": "https://docs.mesa3d.org/envvars.html?highlight=variables",
+      "excerpt": "if set to true, always use software rendering",
+      "verification": "Mesa documentation opened and searched; exact excerpt checked on the page."
+    },
+    {
+      "id": "llvmpipe",
+      "topic": "headless_oracle",
+      "title": "LLVMpipe",
+      "url": "https://docs.mesa3d.org/drivers/llvmpipe.html",
+      "excerpt": "The Gallium LLVMpipe driver is a software rasterizer that uses LLVM to do runtime code generation.",
+      "verification": "Mesa driver documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "weston-headless",
+      "topic": "headless_oracle",
+      "title": "Running Weston",
+      "url": "https://wayland.pages.freedesktop.org/weston/toc/running-weston.html",
+      "excerpt": "headless – run without input or output, useful for test suite",
+      "verification": "Weston documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "jmh",
+      "topic": "headless_oracle",
+      "title": "OpenJDK JMH",
+      "url": "https://github.com/openjdk/jmh/blob/master/README.md?plain=1",
+      "excerpt": "JMH is a Java harness for building, running, and analysing nano/micro/milli/macro benchmarks",
+      "verification": "Official project README opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "async-profiler",
+      "topic": "headless_oracle",
+      "title": "async-profiler",
+      "url": "https://github.com/async-profiler/async-profiler",
+      "excerpt": "This project is a low overhead sampling profiler for Java that does not suffer from the Safepoint bias problem.",
+      "verification": "Official project README opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "jfr-jcmd",
+      "topic": "headless_oracle",
+      "title": "Java diagnostic tools",
+      "url": "https://docs.oracle.com/en/java/javase/17/troubleshoot/diagnostic-tools.html",
+      "excerpt": "If the application is already running, use the jcmd utility to start recording.",
+      "verification": "Oracle documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "nasa-traceability",
+      "topic": "inventory_rollout",
+      "title": "SWE-072 Bidirectional Traceability Between Software Test Procedures and Software Requirements",
+      "url": "https://swehb.nasa.gov/spaces/7150/pages/16449898/SWE-072%2B-%2BBidirectional%2BTraceability%2BBetween%2BSoftware%2BTest%2BProcedures%2Band%2BSoftware%2BRequirements",
+      "excerpt": "Traceability is important because it can point out software requirements that are not tested as well as tests that do not serve to test requirements.",
+      "verification": "NASA handbook page opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "crawljax",
+      "topic": "inventory_rollout",
+      "title": "Crawljax: Crawling AJAX-based Web Applications through Dynamic Analysis of User Interface State Changes",
+      "url": "https://repository.tudelft.nl/record/uuid:f7a5f58d-5d36-4105-8ac2-385c0f18cf1a",
+      "excerpt": "incrementally infers a state machine modelling the various navigational paths and states within an Ajax application.",
+      "verification": "TU Delft repository record opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "playwright-codegen",
+      "topic": "inventory_rollout",
+      "title": "Playwright Codegen",
+      "url": "https://playwright.dev/docs/codegen-intro",
+      "excerpt": "Playwright can generate tests automatically, providing a quick way to get started with testing.",
+      "verification": "Official Playwright documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "google-canary",
+      "topic": "inventory_rollout",
+      "title": "Canarying Releases",
+      "url": "https://sre.google/workbook/canarying-releases/",
+      "excerpt": "testing each change on a small portion of traffic to gain confidence that it has no ill effects.",
+      "verification": "Google SRE workbook page opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "criterion",
+      "topic": "performance_gates",
+      "title": "Criterion.rs User Guide",
+      "url": "https://criterion-rs.github.io/book/",
+      "excerpt": "Criterion.rs benchmarks collect and store statistical information from run to run and can automatically detect performance regressions",
+      "verification": "Official Criterion documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "gungraun",
+      "topic": "performance_gates",
+      "title": "Gungraun",
+      "url": "https://docs.rs/gungraun/latest/gungraun/",
+      "excerpt": "With Valgrind, Gungraun can take accurate measurements even in virtualized CI environments",
+      "verification": "Crate documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "codspeed",
+      "topic": "performance_gates",
+      "title": "CodSpeed: CI or in-house benchmarks",
+      "url": "https://codspeed.io/docs/codspeed-or-in-house",
+      "excerpt": "Make it a required check and a regression above the threshold blocks the merge.",
+      "verification": "CodSpeed documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "wasm-pack-browser",
+      "topic": "performance_gates",
+      "title": "wasm-pack Guide",
+      "url": "https://rustwasm.github.io/docs/wasm-pack/print.html",
+      "excerpt": "wasm-pack test wraps the wasm-bindgen-test-runner CLI allowing you to run wasm tests in different browsers",
+      "verification": "Official wasm-pack documentation opened; exact excerpt checked on the page."
+    },
+    {
+      "id": "playwright-traces",
+      "topic": "performance_gates",
+      "title": "Playwright Trace Viewer",
+      "url": "https://playwright.dev/docs/trace-viewer",
+      "excerpt": "Traces should be run on continuous integration on the first retry of a failed test",
+      "verification": "Official Playwright documentation opened; exact excerpt checked on the page."
+    }
+  ]
+}

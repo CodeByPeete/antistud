@@ -1,0 +1,13 @@
+[package]
+name = "viewport"
+description = "Draws parts and finds what is under a point."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+mesh.workspace = true

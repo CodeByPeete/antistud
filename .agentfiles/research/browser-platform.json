@@ -1,0 +1,480 @@
+{
+  "version": "1.0",
+  "date": "2026-12-27",
+  "model": "gpt-6-luna",
+  "references": [
+    "https://github.com/gpuweb/gpuweb/wiki/implementation-status",
+    "https://docs.rs/crate/wgpu/latest",
+    "https://docs.rs/wgpu/latest/wgpu/enum.Backend.html",
+    "https://wgpu.rs/doc/wgpu/documentation/platforms/web/index.html",
+    "https://www.w3.org/TR/2026/CRD-webgpu-20260820/",
+    "https://jcgt.org/published/0002/02/09/paper-lowres.pdf",
+    "https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-22-fast-prefiltered-lines",
+    "https://library.ldraw.org/documentation/ldraw-file-format/ldraw-file-format-specification",
+    "https://html.spec.whatwg.org/multipage/canvas.html",
+    "https://docs.rs/wasm-bindgen-rayon/latest/wasm_bindgen_rayon/",
+    "https://doc.rust-lang.org/core/arch/wasm32/index.html",
+    "https://doc.rust-lang.org/stable/rustc/platform-support/wasm64-unknown-unknown.html",
+    "https://web.dev/articles/coop-coep",
+    "https://developer.mozilla.org/en-US/docs/WebAssembly/Reference/JavaScript_interface/instantiateStreaming_static",
+    "https://rustwasm.github.io/docs/book/reference/code-size.html",
+    "https://wasm-bindgen.github.io/wasm-bindgen/reference/catch-unwind.html",
+    "https://developer.chrome.com/docs/devtools/wasm",
+    "https://developer.chrome.com/docs/capabilities/web-apis/file-system-access",
+    "https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/Window.json",
+    "https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system",
+    "https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria",
+    "https://developer.mozilla.org/en-US/docs/Web/API/FileSystemObserver",
+    "https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/FileSystemObserver.json",
+    "https://developer.mozilla.org/en-US/docs/Web/API/DataTransferItem/getAsFileSystemHandle",
+    "https://developer.mozilla.org/en-US/docs/Web/API/DataTransferItem/webkitGetAsEntry",
+    "https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable",
+    "https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/How_to/Associate_files_with_your_PWA",
+    "https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers",
+    "https://v2.tauri.app/reference/webview-versions/",
+    "https://v2.tauri.app/develop/debug/linux-graphics/",
+    "https://webkitgtk.org/",
+    "https://webkitgtk.org/releases/",
+    "https://developer.chrome.com/blog/new-in-webgpu-144",
+    "https://developer.nvidia.com/content/depth-precision-visualized",
+    "https://webgpu.github.io/webgpu-samples/samples/reversedZ/"
+  ],
+  "scope": "Browser platform capability research for a Rust/WebAssembly web rewrite of LDPartEditor. Focus is browser APIs and platform implementation, not product architecture or a performance guarantee.",
+  "as_of": "2026-12-27",
+  "method": {
+    "source_policy": "Prefer standards, browser/vendor documentation, project-maintainer status pages and original engineering papers. Browser compatibility data is treated as a dated snapshot, not an eternal guarantee.",
+    "verification": "Every URL listed in sources was opened or returned as a readable primary-source search result. Exact excerpts are short, directly visible text from the linked page. Dynamic pages were checked on 2026-12-27.",
+    "performance_caution": "No platform capability or source cited here establishes that a rewrite will be 20x faster. That requires workload-specific measurement against LDPartEditor on named hardware and defined operations."
+  },
+  "findings": [
+    {
+      "id": "webgpu_and_wgpu",
+      "title": "WebGPU availability, limits, and wgpu",
+      "facts": [
+        "The GPUWeb implementation-status snapshot was edited 2026-10-02. It lists Chromium (Chrome, Edge, etc.) as shipped on desktop macOS/Windows/ChromeOS from version 113; Android 12+ ARM/Qualcomm/Intel from 121; Android 16+ Imagination from 139; Linux Intel Gen12+ from 144; and Linux NVIDIA on Wayland with driver 535.183.01+ from 147. Other Linux setups and Windows ARM64 are listed behind flags in that snapshot. These are implementation support gates, not a guarantee for every GPU/driver/device.",
+        "In the same snapshot Firefox is shipped on Windows from 141, Apple Silicon macOS 26+ from 145, and all macOS from 147. Firefox Linux and non-Apple-Silicon Mac are listed Nightly-only (not Stable/Beta); Android is behind a flag. Safari is listed shipped and enabled by default on macOS 26, iOS/iPadOS 26, and visionOS 26. Re-check the live status page before setting a support floor.",
+        "wgpu latest on the checked date is 31.0.1 (released 2026-12-05). It exposes a browser WebGPU backend and a browser WebGL2 backend. Its web-platform guide states WebGL2 is a fallback and is missing features compared with native/WebGPU backends. In particular wgpu documents that WebGL2/GLES3.0 do not support compute shaders, and its WebGL backend lacks read-only depth-stencil and indirect execution. A fallback therefore cannot run GPU compute algorithms unchanged; CPU/WASM or alternate algorithms are needed.",
+        "The W3C 2026-08-20 Candidate Recommendation Draft lists default limits including maxTextureDimension2D 8192 (compatibility mode 4096), maxBufferSize 256 MiB, maxStorageBufferBindingSize 128 MiB, 4 bind groups, 16 sampled textures per shader stage and 8 color attachments. These are API defaults/guarantees, not a capacity promise for every device; query adapter limits and request only what is needed. Limits and optional features must be checked at runtime.",
+        "The GPUWeb status table does not promise WebGPU on every Linux/browser combination. Treat navigator.gpu/device creation as a runtime capability check, with explicit graceful fallback. For Linux Tauri/WebKitGTK, see finding tauri_desktop_wrapper: official WebKitGTK materials currently advertise WebGL, not an explicit WebGPU support commitment."
+      ],
+      "sources": [
+        "gpuweb_status",
+        "wgpu_latest",
+        "wgpu_backend_docs",
+        "wgpu_web_docs",
+        "webgpu_2026_spec"
+      ]
+    },
+    {
+      "id": "rendering_features",
+      "title": "Multi-view rendering, picking, transparency, lines, conditional edges, instancing, and reversed-Z",
+      "facts": [
+        "A GPUDevice is not tied to one canvas: GPUCanvasContext.configure takes a GPUCanvasConfiguration containing a device, so several canvas contexts can be configured with the same device. Alternatively, a single canvas/render pass can draw multiple view regions by setting viewport and scissor rectangles. Keep per-view camera/projection state distinct; render a view again when its camera differs.",
+        "OffscreenCanvas is broadly available and can be transferred from an HTMLCanvasElement to a Worker. The HTML standard provides transferControlToOffscreen(), and WebGPU's spec exposes its interfaces in Window and Worker contexts. This enables moving rendering/command production off the main thread, but Worker WebGPU support should still be feature-tested in each target browser; do not infer identical browser implementation from the spec alone.",
+        "GPU picking can be implemented with a separate ID render pass: output a stable object/submodel integer ID into an integer color attachment while using the scene depth test, copy a 1x1 texel with copyTextureToBuffer to a MAP_READ staging buffer, and read it after mapAsync resolves. This is asynchronous GPU readback, not a synchronous GL-style readPixels call; avoid issuing readback every pointer-move if it creates queue stalls. The implementation is an API construction from the WebGPU copy/map interfaces, not an API-level built-in picking feature.",
+        "Transparency: conventional alpha OVER requires back-to-front ordering (or repeated depth peeling); sorting is imperfect for intersecting geometry. Weighted blended OIT uses commutative/approximate accumulation and bounded extra memory with ordinary blending, so it avoids per-fragment sorting and is plausible for non-refractive transparent CAD surfaces. It is not exact ordered compositing and can visibly approximate colors/overlap. Depth peeling is a more expensive multi-pass option when a closer match to ordered transparency is required.",
+        "WebGPU exposes line-list/line-strip topology but no line-width member in GPUPrimitiveState. For predictable thick, anti-aliased edges, expand each edge into screen-space triangle/quad geometry in the vertex stage (or CPU) and calculate smooth coverage in the fragment stage; use MSAA as an additional option, not as the only thickness mechanism. GPU Gems gives a filter-based line-AA rationale. Geometry shaders are not part of this WebGPU render pipeline, so expansion must occur in another stage or on CPU.",
+        "LDraw type-5 conditional edges have a view-dependent rule: draw the edge when the two control points project to the same side of the projected segment. Pre-store endpoint/control-point tuples and evaluate projected 2D signed cross-products per view in the vertex shader (or per-view CPU preprocessing); the test must use that viewport's projection. Handle clipping/near-plane cases consistently. The LDraw rule, not a browser feature, defines the visibility test.",
+        "Repeated sub-model meshes can share vertex/index buffers and use instanced draw calls with a per-instance transform/color/ID record. WebGPU draw()/drawIndexed() accepts instanceCount and firstInstance; this reduces duplicate geometry uploads and repeated draw-call setup. Instances with different topology/material or transparency ordering may still need separate batches.",
+        "Reversed-Z is supported by WebGPU's floating-point depth format and greater/greater-equal comparisons. The usual recipe is depth32float, clear depth to 0, compare greater, and reverse/remap the projection depth. NVIDIA's engineering article explains the precision rationale: floating-point's distribution then better counters perspective's reciprocal-depth mapping. Validate the projection and depth comparison together; mixing ordinary-Z projection with reversed compare breaks occlusion.",
+        "GPU timestamp-query is optional and must be requested only after feature detection; the WebGPU spec notes timestamps are coarsened and implementation-defined. Use CPU traces and measured frame/interaction latency as well as GPU timestamps where available."
+      ],
+      "sources": [
+        "webgpu_2026_spec",
+        "html_standard",
+        "oit_paper",
+        "gpu_gems_lines",
+        "ldraw_spec",
+        "nvidia_depth",
+        "reversed_z_sample"
+      ]
+    },
+    {
+      "id": "rust_wasm",
+      "title": "Rust/WebAssembly threads, SIMD, memory, startup, size, panic paths, and profiling",
+      "facts": [
+        "wasm-bindgen-rayon 1.3.0 adapts Rayon to Web Workers and SharedArrayBuffer. Its current docs still describe Rust WebAssembly threads as not first-class and prescribe nightly Rust, rebuilding std with build-std, and target flags +atomics,+bulk-memory. Thread-pool initialization is asynchronous and must complete before parallel exports are called. This is not a stable-Rust-only baseline today according to the adapter's own instructions.",
+        "SharedArrayBuffer requires a cross-origin-isolated page for browser use. The common response headers are Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp (or a suitable COEP alternative where deployed). Every third-party resource/embed must comply with CORS/CORP or it can be blocked. Feature-detect crossOriginIsolated and keep a single-thread fallback.",
+        "WebAssembly SIMD v128 is a standardized/stable Wasm instruction feature and Rust's wasm32 core docs expose SIMD intrinsics. Rust's docs explicitly note that there is no portable runtime SIMD detection for one Wasm binary: ship a baseline artifact plus a SIMD artifact selected by reliable feature detection, or accept a SIMD-only browser floor. SIMD support is separate from Wasm threads.",
+        "wasm64-unknown-unknown is Tier 3, not a stable target; memory64 remains an in-progress/non-standardized proposal in the current rustc target page, with few engines and no prebuilt Rust artifacts. wasm32 pointers/usize are 32-bit and address space is capped at 4 GiB; actual browser memory availability can be lower. Do not design a current web build around memory64.",
+        "Startup has multiple measurable components: fetching, streaming compile/instantiate, JS glue/module setup, optional thread-pool startup, GPU adapter/device/pipeline setup, and app/library parsing. instantiateStreaming() overlaps Wasm compilation with download and is documented as the efficient loading path (serve application/wasm MIME); it does not eliminate transfer, compilation, validation or initialization time. Mozilla's 2018 Firefox 58 throughput measurements are historical only and must not be used as current device-wide startup estimates.",
+        "Bundle practice: measure compressed transfer bytes (gzip/Brotli), cold-start time, cache-hit startup, time to first useful interaction, and steady-state runtime separately. Use release builds and selectively evaluate LTO/size optimization plus wasm-opt; size settings can trade runtime speed for download size. The Rust/Wasm Book page explicitly says it is no longer maintained, so its reported 15–20% wasm-opt savings are historical, not a current guarantee. Code-split/defer optional modules when that reduces time-to-first-interaction without forcing repeated compilation.",
+        "wasm-bindgen's current panic guide says exported Rust panics abort by default; conversion to JavaScript PanicError requires panic=unwind, std and a nightly -Zbuild-std rebuild. This adds toolchain/exception-handling constraints. For routine invalid input, cancellation and I/O errors use Result-based error paths instead of panics; a panic hook is diagnostic, not recovery for OOM, traps or device loss.",
+        "Useful measurement/debug tools include Chrome DevTools Performance panel for execution profiles, Sources/debug information for Wasm source mapping, and Memory Inspector for linear memory; DevTools can tier code differently while debugging, so use optimized non-DevTools runs for final timing. Use optional WebGPU timestamp-query for GPU pass timing only when adapter/device feature detection succeeds; timestamps are coarsened and implementation-defined. The Chrome DevTools page's DWARF setup is specifically documented for C/C++; Rust source-debug mapping should be validated with the exact Rust toolchain and emitted debug/source maps."
+      ],
+      "sources": [
+        "wasm_bindgen_rayon",
+        "coop_coep",
+        "rust_wasm32",
+        "rust_wasm64",
+        "wasm_streaming",
+        "rustwasm_size_book",
+        "wasm_panic_guide",
+        "chrome_wasm_devtools",
+        "webgpu_2026_spec"
+      ]
+    },
+    {
+      "id": "local_files_and_pwa",
+      "title": "User files, OPFS, quotas, watching, folder drop, install and offline behavior",
+      "facts": [
+        "Full user-visible File System Access picker/handle APIs are Chromium-centric. The checked MDN browser-compat-data snapshot lists showOpenFilePicker/showDirectoryPicker on Chrome (desktop 86+, Android 132+) and Edge as a Chromium mirror; Firefox and Safari are false/not implemented for those picker methods. Chrome's 2024-08-19 official guide says most Chromium browsers support the broader API on Windows, macOS, ChromeOS, Linux and Android; Brave is a documented flag exception. The APIs require secure context/user activation and permission checks. Feature-detect, and retain input[type=file], multi-file upload/download, and folder-drop fallbacks.",
+        "OPFS is a private origin sandbox rather than the user's selected library directory; MDN marks it widely available since March 2023, secure-context-only and usable in workers. FileSystemSyncAccessHandle offers synchronous file I/O in a worker. It is suitable for a rebuildable/cache index, not direct access to an arbitrary chosen library folder.",
+        "Browser storage quotas and eviction are not a durable disk contract. MDN's 2026-01-05 quota guide says Chromium origin ceilings can be up to 60% of total disk; Safari/WebKit distinguishes browser apps from embedded WebViews (roughly 60% vs 15% in relevant OS versions). Exact quota is dynamic, persistence may be denied, and best-effort data can be evicted under storage pressure (Safari also has proactive policies). Query navigator.storage.estimate(), optionally request persist(), and make OPFS data reproducible from the user library.",
+        "FileSystemObserver provides change notifications for user-visible FS and OPFS, but is still experimental/non-standard in MDN's current docs. The MDN compatibility snapshot reports Chrome 133+ desktop, Edge mirror, and no Firefox/Safari/Chrome Android support. Poll/stat-refresh fallback is still required; an observer should not be the only cache-coherence mechanism.",
+        "Folder drag/drop: DataTransferItem.getAsFileSystemHandle() returns a file or directory handle in Chromium-capable browsers, but is limited/experimental and must be called synchronously inside the drop handler (the promise can be awaited later). For compatibility, webkitGetAsEntry() remains a useful legacy path; MDN says Firefox implements the prefixed method too. Validate every descended entry and avoid assuming the drop contains a single folder.",
+        "PWA installation varies. MDN's current guide says Chromium can install manifest PWAs on supported desktop OSes; Safari offers Add to Dock on macOS Sonoma 14/Safari 17+; Firefox does not install manifest PWAs. On Android some browsers install WebAPKs while others add shortcuts; on iOS 16.4+ installation is available through the Share menu in Safari/Chrome/Edge/Firefox/Orion. An install affordance is therefore not uniform platform behavior.",
+        "File-handler manifest integration is limited: MDN says current file_handlers + LaunchQueue support is Chromium-based desktop only. It is not a cross-browser substitute for a file picker or drag/drop.",
+        "Service workers are widely available in secure contexts. They can cache the app shell and static assets for offline launch, but offline support is app logic (versioning, cache eviction/update and recovery), not automatic persistence of the user's local library. A user-selected directory handle and cached OPFS contents have different ownership/lifecycle boundaries."
+      ],
+      "sources": [
+        "chrome_file_access",
+        "mdn_window_bcd",
+        "opfs_mdn",
+        "storage_quota_mdn",
+        "observer_mdn",
+        "observer_bcd",
+        "drop_handle_mdn",
+        "drop_entry_mdn",
+        "pwa_install_mdn",
+        "pwa_file_handler_mdn",
+        "service_worker_mdn"
+      ]
+    },
+    {
+      "id": "tauri_desktop_wrapper",
+      "title": "Sharing a web application through Tauri 2 and Linux/WebKitGTK GPU caveat",
+      "facts": [
+        "Tauri 2 can package an existing web frontend and Rust application logic; its project page says it supports any frontend framework and a single codebase across target platforms. Tauri does not provide one identical browser engine everywhere: its docs state WebView2 (Chromium-derived) on Windows, system Android WebView on Android, WKWebView on Apple OSes, and webkit2gtk on Linux. Browser API support therefore follows the installed system WebView and its version, not only the app's frontend build.",
+        "For Linux Tauri, the wrapper is WebKitGTK. The official WebKitGTK site as of 2026-12-27 lists 2.54.6 as latest stable and describes GPU-backed compositing and 3D HTML canvas as WebGL. It does not declare WebGPU support in that platform page, and the GPUWeb browser matrix does not list WebKitGTK as a shipped Linux WebGPU target. The evidence supports 'do not assume WebGPU in Linux Tauri'; it is not evidence that every locally patched WebKitGTK build is incapable of it. Check navigator.gpu and test the exact distro WebKitGTK build.",
+        "Tauri's Linux graphics troubleshooting page documents WebKitGTK/driver issues on some setups, most often NVIDIA, including blank/flickering windows or rendering problems. A desktop wrapper does not by itself guarantee identical acceleration or rendering correctness across driver/WebView combinations.",
+        "Sharing the UI/frontend bundle is established; sharing all GPU implementation behavior is not. Any platform-specific native capability or renderer path remains a separate integration and should be tested independently."
+      ],
+      "sources": [
+        "tauri_webview_docs",
+        "tauri_linux_graphics",
+        "webkitgtk_site",
+        "webkitgtk_releases",
+        "gpuweb_status",
+        "wgpu_backend_docs"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "gpuweb_status",
+      "title": "WebGPU implementation status",
+      "publisher": "GPU for the Web Working Group (GPUWeb), GitHub wiki",
+      "url": "https://github.com/gpuweb/gpuweb/wiki/implementation-status",
+      "date": "Edited 2026-10-02; checked 2026-12-27",
+      "verified": "Opened; browser/OS matrix and edit date visible.",
+      "exact_excerpt": "Kai Ninomiya edited this page Oct 2, 2026"
+    },
+    {
+      "id": "wgpu_latest",
+      "title": "wgpu crate release page",
+      "publisher": "wgpu contributors / docs.rs",
+      "url": "https://docs.rs/crate/wgpu/latest",
+      "date": "wgpu 31.0.1 released 2026-12-05; checked 2026-12-27",
+      "verified": "Opened; current release and release date visible.",
+      "exact_excerpt": "31.0.1 (2026-12-05)"
+    },
+    {
+      "id": "wgpu_backend_docs",
+      "title": "wgpu Backend enum",
+      "publisher": "wgpu contributors / docs.rs",
+      "url": "https://docs.rs/wgpu/latest/wgpu/enum.Backend.html",
+      "date": "wgpu 31.0.1 docs; checked 2026-12-27",
+      "verified": "Opened; backend variants and descriptions visible.",
+      "exact_excerpt": "When running in a web browser, we get WebGL2."
+    },
+    {
+      "id": "wgpu_web_docs",
+      "title": "Running on the Web (WebGPU and WebGL)",
+      "publisher": "wgpu contributors",
+      "url": "https://wgpu.rs/doc/wgpu/documentation/platforms/web/index.html",
+      "date": "wgpu 31.0.0 docs; checked 2026-12-27",
+      "verified": "Opened; web target instructions and fallback caveat visible.",
+      "exact_excerpt": "The WebGL2 backend is still missing some features compared to the native and WebGPU backends."
+    },
+    {
+      "id": "webgpu_2026_spec",
+      "title": "WebGPU Candidate Recommendation Draft",
+      "publisher": "W3C GPU for the Web Working Group",
+      "url": "https://www.w3.org/TR/2026/CRD-webgpu-20260820/",
+      "date": "2026-08-20",
+      "verified": "Opened; dated spec, limits, canvas configuration, draws, query and pipeline definitions visible.",
+      "exact_excerpt": "W3C Candidate Recommendation Draft, 20 August 2026"
+    },
+    {
+      "id": "oit_paper",
+      "title": "Weighted Blended Order-Independent Transparency",
+      "publisher": "Journal of Computer Graphics Techniques (McGuire and Bavoil)",
+      "url": "https://jcgt.org/published/0002/02/09/paper-lowres.pdf",
+      "date": "Published 2013-12-19",
+      "verified": "Opened PDF; title, publication and abstract visible on page 1.",
+      "exact_excerpt": "classic OpenGL-style blending and bounded memory"
+    },
+    {
+      "id": "gpu_gems_lines",
+      "title": "GPU Gems 2, Chapter 22: Fast Prefiltered Lines",
+      "publisher": "NVIDIA Developer; Eric Chan and Frédo Durand",
+      "url": "https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-22-fast-prefiltered-lines",
+      "date": "GPU Gems 2, 2005; checked 2026-12-27",
+      "verified": "Opened; line antialiasing method and width discussion visible.",
+      "exact_excerpt": "a line in our case is defined by two end points plus a width parameter"
+    },
+    {
+      "id": "ldraw_spec",
+      "title": "LDraw File Format Specification, revision 1.0.2",
+      "publisher": "LDraw.org Standards Board",
+      "url": "https://library.ldraw.org/documentation/ldraw-file-format/ldraw-file-format-specification",
+      "date": "Revision 1.0.2: 2012-04-29",
+      "verified": "Opened; revision history and conditional-line rule visible.",
+      "exact_excerpt": "only be drawn if the projections of the last two points (the control points) onto the screen are on the same side"
+    },
+    {
+      "id": "html_standard",
+      "title": "HTML Living Standard: canvas and OffscreenCanvas",
+      "publisher": "WHATWG",
+      "url": "https://html.spec.whatwg.org/multipage/canvas.html",
+      "date": "Last updated 2026-12-21",
+      "verified": "Opened; update date and transferControlToOffscreen IDL visible.",
+      "exact_excerpt": "Living Standard — Last Updated 21 December 2026"
+    },
+    {
+      "id": "nvidia_depth",
+      "title": "Depth Precision Visualized",
+      "publisher": "NVIDIA Developer",
+      "url": "https://developer.nvidia.com/content/depth-precision-visualized",
+      "date": "Current vendor engineering article; checked 2026-12-27",
+      "verified": "Opened; reversed range precision explanation visible.",
+      "exact_excerpt": "mapping the near plane to d=1 and the far plane to d=0"
+    },
+    {
+      "id": "reversed_z_sample",
+      "title": "WebGPU Samples: Reversed Z",
+      "publisher": "WebGPU Samples project",
+      "url": "https://webgpu.github.io/webgpu-samples/samples/reversedZ/",
+      "date": "Sample page checked 2026-12-27",
+      "verified": "Opened; text is indexed/rendered as sample content, although the page viewer returned no line-based body.",
+      "exact_excerpt": "depth store value to be 0.0, depth compare function to be greater"
+    },
+    {
+      "id": "wasm_bindgen_rayon",
+      "title": "wasm-bindgen-rayon crate documentation",
+      "publisher": "wasm-bindgen-rayon contributors / docs.rs",
+      "url": "https://docs.rs/wasm-bindgen-rayon/latest/wasm_bindgen_rayon/",
+      "date": "Version 1.3.0; checked 2026-12-27",
+      "verified": "Opened; version, nightly instructions, shared-memory requirements and setup visible.",
+      "exact_excerpt": "WebAssembly thread support is not yet a first-class citizen in Rust - it’s still only available in nightly"
+    },
+    {
+      "id": "rust_wasm32",
+      "title": "Rust core wasm32 architecture intrinsics",
+      "publisher": "Rust standard-library documentation",
+      "url": "https://doc.rust-lang.org/core/arch/wasm32/index.html",
+      "date": "core 1.101.0, dated 2026-12-22",
+      "verified": "Opened; version date, SIMD and atomics sections visible.",
+      "exact_excerpt": "WebAssembly does not currently have dynamic detection at runtime as to whether SIMD is supported"
+    },
+    {
+      "id": "rust_wasm64",
+      "title": "rustc platform support: wasm64-unknown-unknown",
+      "publisher": "The Rust Project",
+      "url": "https://doc.rust-lang.org/stable/rustc/platform-support/wasm64-unknown-unknown.html",
+      "date": "Current stable rustc book page; checked 2026-12-27",
+      "verified": "Opened; Tier 3, memory64 and stability statements visible.",
+      "exact_excerpt": "This target is not a stable target. The memory64 WebAssembly proposal is still in-progress and not standardized."
+    },
+    {
+      "id": "coop_coep",
+      "title": "Make your website cross-origin isolated using COOP and COEP",
+      "publisher": "web.dev / Google Chrome team",
+      "url": "https://web.dev/articles/coop-coep",
+      "date": "Published 2020-04-13; updated 2022-06-21",
+      "verified": "Opened; header pair, resource implications and SharedArrayBuffer section visible.",
+      "exact_excerpt": "Cross-Origin-Embedder-Policy: require-corp\nCross-Origin-Opener-Policy: same-origin"
+    },
+    {
+      "id": "wasm_streaming",
+      "title": "WebAssembly.instantiateStreaming()",
+      "publisher": "MDN Web Docs",
+      "url": "https://developer.mozilla.org/en-US/docs/WebAssembly/Reference/JavaScript_interface/instantiateStreaming_static",
+      "date": "MDN current page; checked 2026-12-27",
+      "verified": "Opened; Baseline date and streaming compilation description visible.",
+      "exact_excerpt": "This is the most efficient, optimized way to load Wasm code."
+    },
+    {
+      "id": "rustwasm_size_book",
+      "title": "Shrinking .wasm Code Size",
+      "publisher": "Rust and WebAssembly Book (historical guidance)",
+      "url": "https://rustwasm.github.io/docs/book/reference/code-size.html",
+      "date": "Page checked 2026-12-27; page states project is no longer maintained",
+      "verified": "Opened; maintenance warning, compression/LTO/size tradeoff guidance visible.",
+      "exact_excerpt": "This project and website is no longer maintained"
+    },
+    {
+      "id": "wasm_panic_guide",
+      "title": "Catching Panics",
+      "publisher": "wasm-bindgen Guide",
+      "url": "https://wasm-bindgen.github.io/wasm-bindgen/reference/catch-unwind.html",
+      "date": "Current guide checked 2026-12-27",
+      "verified": "Opened; default abort behavior and unwind/nightly requirements visible.",
+      "exact_excerpt": "Rust panics will be caught at the JavaScript boundary and converted into JavaScript exceptions"
+    },
+    {
+      "id": "chrome_wasm_devtools",
+      "title": "Debug C/C++ WebAssembly with Chrome DevTools",
+      "publisher": "Chrome for Developers",
+      "url": "https://developer.chrome.com/docs/devtools/wasm",
+      "date": "Current developer documentation checked 2026-12-27",
+      "verified": "Opened; performance caveat, Performance panel and memory inspection visible.",
+      "exact_excerpt": "With DevTools set up and open, the code Chrome runs isn't optimized."
+    },
+    {
+      "id": "chrome_file_access",
+      "title": "The File System Access API: simplifying access to local files",
+      "publisher": "Chrome for Developers",
+      "url": "https://developer.chrome.com/docs/capabilities/web-apis/file-system-access",
+      "date": "Published 2024-08-19",
+      "verified": "Opened; publish date and OS/browser support statement visible.",
+      "exact_excerpt": "supported on most Chromium browsers on Windows, macOS, ChromeOS, Linux, and Android"
+    },
+    {
+      "id": "mdn_window_bcd",
+      "title": "MDN browser-compat-data: Window file picker methods",
+      "publisher": "MDN Browser Compatibility Data project",
+      "url": "https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/Window.json",
+      "date": "Current main-branch snapshot checked 2026-12-27",
+      "verified": "Opened raw compatibility data; showOpenFilePicker/showDirectoryPicker browser rows visible.",
+      "exact_excerpt": "\"chrome_android\": {\n  \"version_added\": \"132\"\n},\n\"firefox\": {\n  \"version_added\": false\n}"
+    },
+    {
+      "id": "opfs_mdn",
+      "title": "Origin private file system (OPFS)",
+      "publisher": "MDN Web Docs",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system",
+      "date": "Last modified 2025-07-14; checked 2026-12-27",
+      "verified": "Opened; baseline/secure-context/worker/OPFS semantics and sync access section visible.",
+      "exact_excerpt": "private to the origin of the page and not visible to the user like the regular file system"
+    },
+    {
+      "id": "storage_quota_mdn",
+      "title": "Storage quotas and eviction criteria",
+      "publisher": "MDN Web Docs",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria",
+      "date": "Last modified 2026-01-05; checked 2026-12-27",
+      "verified": "Opened; Chromium/WebKit quota figures, persistence, estimate and eviction sections visible.",
+      "exact_excerpt": "an origin can store up to 60% of the total disk size"
+    },
+    {
+      "id": "observer_mdn",
+      "title": "FileSystemObserver",
+      "publisher": "MDN Web Docs",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/FileSystemObserver",
+      "date": "Last modified 2025-07-04; checked 2026-12-27",
+      "verified": "Opened; experimental/non-standard flags and use case visible.",
+      "exact_excerpt": "Experimental: This is an experimental technology. Non-standard: This feature is not standardized."
+    },
+    {
+      "id": "observer_bcd",
+      "title": "MDN browser-compat-data: FileSystemObserver",
+      "publisher": "MDN Browser Compatibility Data project",
+      "url": "https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/FileSystemObserver.json",
+      "date": "Current main-branch snapshot checked 2026-12-27",
+      "verified": "Opened raw compatibility data; browser version/status rows visible.",
+      "exact_excerpt": "\"chrome\": {\n  \"version_added\": \"133\"\n},\n\"firefox\": {\n  \"version_added\": false\n}"
+    },
+    {
+      "id": "drop_handle_mdn",
+      "title": "DataTransferItem.getAsFileSystemHandle()",
+      "publisher": "MDN Web Docs",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/DataTransferItem/getAsFileSystemHandle",
+      "date": "Last modified 2026-08-31; checked 2026-12-27",
+      "verified": "Opened; availability warning, file/directory handle return and synchronous event-call constraint visible.",
+      "exact_excerpt": "if the dragged item is a file, or fulfills with a FileSystemDirectoryHandle if the dragged item is a directory."
+    },
+    {
+      "id": "drop_entry_mdn",
+      "title": "DataTransferItem.webkitGetAsEntry()",
+      "publisher": "MDN Web Docs",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/DataTransferItem/webkitGetAsEntry",
+      "date": "Last modified 2026-08-31; checked 2026-12-27",
+      "verified": "Opened; directory entry behavior and Firefox implementation note visible.",
+      "exact_excerpt": "implemented as webkitGetAsEntry() in non-WebKit browsers including Firefox"
+    },
+    {
+      "id": "pwa_install_mdn",
+      "title": "Making PWAs installable",
+      "publisher": "MDN Web Docs",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable",
+      "date": "Last modified 2026-12-10; checked 2026-12-27",
+      "verified": "Opened; desktop/mobile installation differences visible.",
+      "exact_excerpt": "Firefox does not support installing PWAs using a manifest file."
+    },
+    {
+      "id": "pwa_file_handler_mdn",
+      "title": "Associate files with your PWA",
+      "publisher": "MDN Web Docs",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/How_to/Associate_files_with_your_PWA",
+      "date": "Last modified 2025-06-30; checked 2026-12-27",
+      "verified": "Opened; file_handlers/LaunchQueue and platform availability note visible.",
+      "exact_excerpt": "only available on Chromium-based browsers, and only on desktop operating systems"
+    },
+    {
+      "id": "service_worker_mdn",
+      "title": "Using Service Workers",
+      "publisher": "MDN Web Docs",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers",
+      "date": "Last modified 2026-09-25; checked 2026-12-27",
+      "verified": "Opened; offline architecture, cache control and recovery sections visible.",
+      "exact_excerpt": "all in the context of an app with offline functionality"
+    },
+    {
+      "id": "tauri_webview_docs",
+      "title": "Tauri 2 Webview Versions",
+      "publisher": "Tauri project",
+      "url": "https://v2.tauri.app/reference/webview-versions/",
+      "date": "Tauri 2 docs checked 2026-12-27",
+      "verified": "Opened; OS-to-webview mapping visible.",
+      "exact_excerpt": "Tauri uses WebKit on macOS (through WKWebView) and Linux (through webkit2gtk)."
+    },
+    {
+      "id": "tauri_linux_graphics",
+      "title": "Linux Graphics Issues",
+      "publisher": "Tauri project",
+      "url": "https://v2.tauri.app/develop/debug/linux-graphics/",
+      "date": "Tauri 2 docs checked 2026-12-27",
+      "verified": "Opened; Linux WebKitGTK rendering issue description and workarounds visible.",
+      "exact_excerpt": "On some setups, most often NVIDIA GPUs, WebKitGTK and the graphics driver disagree"
+    },
+    {
+      "id": "webkitgtk_site",
+      "title": "WebKitGTK project home",
+      "publisher": "The WebKitGTK Project / Igalia",
+      "url": "https://webkitgtk.org/",
+      "date": "Page lists 2.54.6 on 2026-12-23; checked 2026-12-27",
+      "verified": "Opened; latest stable version and WebGL platform description visible.",
+      "exact_excerpt": "3D HTML canvas (otherwise known as WebGL)"
+    },
+    {
+      "id": "webkitgtk_releases",
+      "title": "WebKitGTK release index",
+      "publisher": "The WebKitGTK Project / Igalia",
+      "url": "https://webkitgtk.org/releases/",
+      "date": "Latest stable marker dated 2026-12-23",
+      "verified": "Opened; latest stable/unstable release markers visible.",
+      "exact_excerpt": "LATEST-STABLE-2.54.6 | 2026-12-23 22:16"
+    },
+    {
+      "id": "chrome_webgpu_linux",
+      "title": "What's New in WebGPU (Chrome 144)",
+      "publisher": "Chrome for Developers",
+      "url": "https://developer.chrome.com/blog/new-in-webgpu-144",
+      "date": "Published 2026-01-07",
+      "verified": "Opened; Linux roll-out section and dated publication visible.",
+      "exact_excerpt": "carefully rolling out WebGPU for Linux, starting with support for Intel Gen12+ GPUs"
+    }
+  ]
+}

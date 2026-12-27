@@ -1,0 +1,13 @@
+[package]
+name = "cli"
+description = "The part editor on the command line."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+editor.workspace = true

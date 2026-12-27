@@ -1,0 +1,2477 @@
+{
+  "version": "1.0",
+  "date": "2026-12-27",
+  "model": "gpt-6-luna",
+  "as_of_date": "2026-12-27",
+  "output_file": "/tmp/ldpe/research/ui-framework/research.json",
+  "scope": "Primary-source evidence for Rust client-side web UI framework choices for a complex editor, including framework maintenance, rendering/accessibility, DOM/GPU boundary examples, benchmark context, and newer contenders. No recommendation is made.",
+  "benchmark_context": {
+    "finding": "The official archive identifies Chrome 158 as latest and warns to compare within one release. Leptos, Dioxus, Yew and Sycamore have validated historical implementation identifiers in Chrome 152; framework versions there differ from current releases. The official interactive result is JavaScript-rendered and exposed no readable result rows to the retrieval tool, so no numerical benchmark values are asserted. The benchmark measures DOM table operations, memory and startup/transfer, not a multi-viewport GPU editor.",
+    "evidence": [
+      "a_benchmark_archive",
+      "a_benchmark_chrome152",
+      "b_benchmark"
+    ]
+  },
+  "frameworks": [
+    {
+      "framework": "Leptos",
+      "latest_version_date": {
+        "finding": "Docs.rs lists stable 0.8.23 (2026-10-31) and prerelease 0.9.0-rc2 (2026-12-04).",
+        "evidence": [
+          "a_leptos_versions"
+        ]
+      },
+      "release_cadence_maintenance": {
+        "finding": "0.8 received dated releases through 2026-10, while the maintainer's 2026-05 status update says the project will be lightly maintained, is feature-complete, and is not expected to receive significant new development.",
+        "evidence": [
+          "a_leptos_versions",
+          "a_leptos_maintainer_status"
+        ]
+      },
+      "rendering_model": {
+        "finding": "Fine-grained reactivity updates real DOM nodes rather than diffing a virtual DOM; the framework is described as full-stack and isomorphic.",
+        "evidence": [
+          "a_leptos_rendering",
+          "a_leptos_versions"
+        ]
+      },
+      "js_framework_benchmark": {
+        "status": "historical_official_result_only",
+        "finding": "The Chrome 152 result identifies leptos-v0.7.0. The archive is now at Chrome 158, so this is not a current-version comparison.",
+        "result_url": "https://krausest.github.io/js-framework-benchmark/2026/chrome152.html",
+        "evidence": [
+          "a_benchmark_archive",
+          "a_benchmark_chrome152"
+        ]
+      },
+      "bundle_wasm_size": {
+        "status": "no_framework_wide_built_app_size_found",
+        "finding": "No fixed built-app transfer or Wasm size was found in the official material checked. The official book documents Wasm optimization and splitting rather than a representative universal size.",
+        "evidence": [
+          "a_leptos_binary_split"
+        ]
+      },
+      "lazy_code_splitting": {
+        "finding": "cargo-leptos supports `--split`; `#[lazy]` emits separately fetched Wasm code, and `#[lazy_route]` can load a route view concurrently with route data.",
+        "evidence": [
+          "a_leptos_binary_split"
+        ]
+      },
+      "accessibility_screen_reader_ime_text_input": {
+        "finding": "Official form guidance documents controlled text input via `on:input` and the live `value` property. No official screen-reader conformance or IME/composition guarantee was located. A community `leptos_aria` repository describes itself as a React Aria port and says Leptos needs better accessibility support; it has no published GitHub releases, so it is not evidence of framework-level conformance.",
+        "evidence": [
+          "a_leptos_forms",
+          "a_leptos_aria"
+        ]
+      },
+      "hot_reload": {
+        "finding": "cargo-leptos documents CSS hot reload without page reload and a watch command with browser live reload. This supports CSS HMR and rebuild/reload feedback, not state-preserving Rust HMR.",
+        "evidence": [
+          "a_leptos_hot_reload"
+        ]
+      },
+      "stability_breaking_change_policy": {
+        "finding": "The 0.9.0 release candidate says most application code should be compatible when moving from 0.8, while enumerating changes. No broader formal stability policy was located.",
+        "evidence": [
+          "a_leptos_stability"
+        ]
+      },
+      "ecosystem_primitives": {
+        "finding": "The Leptos-curated community list names several component libraries. The Leptix repository lists primitives including ScrollArea and Toolbar, and explicitly says dialogs and floating-functionality components are not yet implemented. That list does not establish a virtualized list, docking, menu, or tree primitive; this is not a claim that no other community implementation exists.",
+        "evidence": [
+          "a_leptos_ecosystem",
+          "a_leptix_components"
+        ]
+      },
+      "wgpu_canvas_embedding": {
+        "finding": "The official escape-hatch guide documents direct browser API and DOM access through web-sys. It also labels unstable WebGPU APIs as having no stability guarantees. No first-party Leptos wgpu/canvas integration layer was located.",
+        "evidence": [
+          "a_leptos_web_sys"
+        ]
+      },
+      "wasm_threads_workers": {
+        "finding": "A Leptos maintainer said the framework itself does not handle workers; SSR workers should be managed manually or with community `leptos_workers` / `gloo_workers`. This is dated 2025-03-18, not a 2026 framework guarantee.",
+        "evidence": [
+          "a_leptos_workers"
+        ]
+      },
+      "production_apps_comparable_editor_evidence": {
+        "status": "not_collected",
+        "finding": "No external production-app or editor case study is included in this framework-only scope."
+      }
+    },
+    {
+      "framework": "Dioxus",
+      "latest_version_date": {
+        "finding": "The latest GitHub release is v0.7.12 (2026-12-10), with v0.8.0-alpha.4 (2026-11-27) as the latest listed 0.8 prerelease. Docs.rs reports `dioxus` 0.7.10 as the latest published core crate (2026-07-30), so release-tag and crates.io crate versions are not identical.",
+        "evidence": [
+          "a_dioxus_releases",
+          "a_dioxus_crate_versions"
+        ]
+      },
+      "release_cadence_maintenance": {
+        "finding": "Official releases show repeated 0.7 maintenance and 0.8 alpha releases during 2026 (including alpha.3 on 2026-10-16, alpha.4 on 2026-11-27, and v0.7.12 on 2026-12-10). This is evidence of recent releases, not a guaranteed cadence.",
+        "evidence": [
+          "a_dioxus_releases",
+          "a_dioxus_crate_versions"
+        ]
+      },
+      "rendering_model": {
+        "finding": "Dioxus represents UI as a virtual tree and converts it to real elements and draw calls through a platform-specific renderer. The official Dioxus 0.7 announcement is dated 2025-09-08.",
+        "evidence": [
+          "a_dioxus_rendering",
+          "a_dioxus_07_release"
+        ]
+      },
+      "js_framework_benchmark": {
+        "status": "historical_official_result_only",
+        "finding": "The Chrome 152 result identifies dioxus-v0.7.2. The official archive now identifies Chrome 158 as latest; this is not a measurement of current Dioxus releases.",
+        "result_url": "https://krausest.github.io/js-framework-benchmark/2026/chrome152.html",
+        "evidence": [
+          "a_benchmark_archive",
+          "a_benchmark_chrome152"
+        ]
+      },
+      "bundle_wasm_size": {
+        "status": "official_approximation_only",
+        "finding": "The versioned official web guide estimates a Dioxus web build at roughly 70 kB versus 65 kB for a React build. It does not specify enough build/configuration detail to treat these figures as a reproducible application Wasm-transfer measurement.",
+        "evidence": [
+          "a_dioxus_web_size"
+        ]
+      },
+      "lazy_code_splitting": {
+        "finding": "Dioxus 0.7 documents router-driven Wasm splitting: routes marked `#[wasm_split]` are emitted as separate `.wasm` files and fetched on navigation.",
+        "evidence": [
+          "a_dioxus_wasm_split"
+        ]
+      },
+      "accessibility_screen_reader_ime_text_input": {
+        "finding": "Official next-steps guidance says semantic HTML and ARIA tags provide good screen-reader support. The official accessible primitives project says new interaction/accessibility logic should follow WAI-ARIA Authoring Practices and be tested. The input event is documented; no IME/composition guarantee was located.",
+        "evidence": [
+          "a_dioxus_accessibility",
+          "a_dioxus_primitives",
+          "a_dioxus_input"
+        ]
+      },
+      "hot_reload": {
+        "finding": "Dioxus documents RSX structure/style/content hot reload without recompiling the full app, asset hot reload, and experimental Rust hot-patching. Changes to new expressions or logic outside RSX still require a full rebuild or hot-patch path.",
+        "evidence": [
+          "a_dioxus_hot_reload",
+          "a_dioxus_07_release"
+        ]
+      },
+      "stability_breaking_change_policy": {
+        "finding": "The v0.8.0-alpha.0 announcement explicitly calls out internal API breaking changes and behavior changes. No formal long-term stability policy was located; the latest 0.8 line is still alpha in the checked release listing.",
+        "evidence": [
+          "a_dioxus_releases"
+        ]
+      },
+      "ecosystem_primitives": {
+        "finding": "The first-party component gallery lists context menu, dropdown menu, menubar, alert dialog, dialog, and virtual list. The component repository says main targets Dioxus 0.8 and maintains a v0.7 branch for 0.7 compatibility. No docking or tree widget is shown in the inspected gallery/source inventory.",
+        "evidence": [
+          "a_dioxus_components_gallery",
+          "a_dioxus_components_repo"
+        ]
+      },
+      "wgpu_canvas_embedding": {
+        "finding": "The Dioxus tutorial says WGPU can be overlaid with Dioxus or explored through Dioxus Native; the 0.7 announcement specifies Dioxus Native as a WGPU-based HTML/CSS renderer without a webview. A separate official example mounts a DOM canvas and updates its 2D context. Distinguish the native WGPU renderer from browser canvas embedding.",
+        "evidence": [
+          "a_dioxus_wgpu_overlay",
+          "a_dioxus_wgpu_canvas",
+          "a_dioxus_07_release"
+        ]
+      },
+      "wasm_threads_workers": {
+        "finding": "Dioxus documentation says its futures run on the main thread and recommends a web worker for expensive web tasks. It does not document a first-party worker lifecycle or shared-memory threading API in the checked page.",
+        "evidence": [
+          "a_dioxus_workers"
+        ]
+      },
+      "production_apps_comparable_editor_evidence": {
+        "status": "not_collected",
+        "finding": "No external production-app or editor case study is included in this framework-only scope."
+      }
+    },
+    {
+      "framework": "Yew",
+      "latest_version_date": {
+        "finding": "The official changelog lists Yew 0.23.0 dated 2026-03-10 as latest; preceding listed releases are 0.22.1 (2026-02-28) and 0.22.0 (2025-12-08).",
+        "evidence": [
+          "a_yew_changelog"
+        ]
+      },
+      "release_cadence_maintenance": {
+        "finding": "Official release history shows 0.22.0, 0.22.1, and 0.23.0 over roughly three months spanning late 2025 and early 2026. No newer Yew release was found by the 2026-12-27 check; this establishes release dates, not a maintenance guarantee.",
+        "evidence": [
+          "a_yew_changelog"
+        ]
+      },
+      "rendering_model": {
+        "finding": "Yew builds and diffs copies of a virtual DOM, then applies incremental updates in batches through browser APIs. The currently served docs identify themselves as version 0.23.",
+        "evidence": [
+          "a_yew_rendering",
+          "a_yew_changelog"
+        ]
+      },
+      "js_framework_benchmark": {
+        "status": "historical_official_result_only",
+        "finding": "The Chrome 152 result identifies yew-v0.23.0, matching the current stable major/minor version. The archive now identifies Chrome 158 as latest; no current Chrome 158 result for Yew was validated.",
+        "result_url": "https://krausest.github.io/js-framework-benchmark/2026/chrome152.html",
+        "evidence": [
+          "a_benchmark_archive",
+          "a_benchmark_chrome152"
+        ]
+      },
+      "bundle_wasm_size": {
+        "status": "no_framework_wide_built_app_size_found",
+        "finding": "No official fixed Yew application Wasm size was found. The deployment guide describes generated hashed JavaScript and Wasm asset paths but gives no byte count.",
+        "evidence": [
+          "a_yew_deployment"
+        ]
+      },
+      "lazy_code_splitting": {
+        "status": "not_documented_in_checked_first_party_yew_sources",
+        "finding": "The checked Yew deployment/tutoring docs describe a Trunk-built SPA and generated JS/Wasm assets, but no Yew-specific lazy component or Wasm code-splitting contract was located.",
+        "evidence": [
+          "a_yew_deployment",
+          "a_yew_tutorial"
+        ]
+      },
+      "accessibility_screen_reader_ime_text_input": {
+        "finding": "Yew's HTML macro maps to browser HTML and its official event docs use web-sys event types; the current event table includes `oninput` as `InputEvent`. No official screen-reader conformance or IME/composition guarantee was located.",
+        "evidence": [
+          "a_yew_rendering",
+          "a_yew_events"
+        ]
+      },
+      "hot_reload": {
+        "finding": "The official tutorial says `trunk serve` watches the project and rebuilds on source edits. It does not claim state-preserving module hot reload.",
+        "evidence": [
+          "a_yew_tutorial"
+        ]
+      },
+      "stability_breaking_change_policy": {
+        "finding": "The 0.23.0 changelog says moving from 0.22 should require no code changes for most users, while documenting a behavior change that it labels arguably breaking. No separate formal stability policy was located.",
+        "evidence": [
+          "a_yew_changelog"
+        ]
+      },
+      "ecosystem_primitives": {
+        "finding": "The community Yew Duskmoon UI library lists Dialog, Menu, and TreeSelect. The `yew-virtualized` crate describes a VirtualList that renders visible items only, but the latest package page found is 0.2.0, published about 3.8 years before access. No docking primitive was identified in these sources; TreeSelect is not asserted to be a full tree view.",
+        "evidence": [
+          "a_yew_duskmoon",
+          "a_yew_virtualized"
+        ]
+      },
+      "wgpu_canvas_embedding": {
+        "finding": "Yew's documented HTML/DOM model and web-sys event integration provide ordinary browser DOM interoperability, but no first-party Yew WGPU renderer or canvas bridge was located in the checked sources.",
+        "evidence": [
+          "a_yew_rendering",
+          "a_yew_events"
+        ]
+      },
+      "wasm_threads_workers": {
+        "finding": "Yew Agents are a first-party way to offload tasks to web workers. Official docs describe public and private worker-backed agents and note serialization overhead on messages.",
+        "evidence": [
+          "a_yew_agents"
+        ]
+      },
+      "production_apps_comparable_editor_evidence": {
+        "status": "not_collected",
+        "finding": "No external production-app or editor case study is included in this framework-only scope."
+      }
+    },
+    {
+      "framework": "Sycamore",
+      "latest_version_date": {
+        "finding": "Docs.rs lists stable 0.9.4 (2026-10-06) and prerelease 0.10.0-beta.1 (2026-11-09).",
+        "evidence": [
+          "a_sycamore_versions"
+        ]
+      },
+      "release_cadence_maintenance": {
+        "finding": "After 0.9.2 (2025-09-23), docs.rs lists 0.9.3 (2026-08-31), 0.9.4 (2026-10-06), and 0.10.0-beta.1 (2026-11-09). This shows recent release activity after a long gap, not a guaranteed cadence.",
+        "evidence": [
+          "a_sycamore_versions"
+        ]
+      },
+      "rendering_model": {
+        "finding": "Sycamore is fine-grained reactive: views update corresponding DOM nodes without re-running the component function. Its official homepage documents CSR as well as server rendering and client hydration.",
+        "evidence": [
+          "a_sycamore_rendering",
+          "a_sycamore_versions"
+        ]
+      },
+      "js_framework_benchmark": {
+        "status": "historical_official_result_only",
+        "finding": "The Chrome 152 result identifies sycamore-v0.9.0-beta.2. The official archive now identifies Chrome 158 as latest; this is not a measurement of current Sycamore versions.",
+        "result_url": "https://krausest.github.io/js-framework-benchmark/2026/chrome152.html",
+        "evidence": [
+          "a_benchmark_archive",
+          "a_benchmark_chrome152"
+        ]
+      },
+      "bundle_wasm_size": {
+        "status": "no_framework_wide_built_app_size_found",
+        "finding": "No official built-app Wasm byte size was found. Docs.rs reports a package source-code size, which is not an application bundle or Wasm transfer size.",
+        "evidence": [
+          "a_sycamore_versions",
+          "a_sycamore_size_features"
+        ]
+      },
+      "lazy_code_splitting": {
+        "status": "not_documented_in_checked_first_party_sycamore_sources",
+        "finding": "No first-party lazy Wasm chunking or code-splitting mechanism was located in the official Sycamore docs checked.",
+        "evidence": [
+          "a_sycamore_rendering",
+          "a_sycamore_js_interop"
+        ]
+      },
+      "accessibility_screen_reader_ime_text_input": {
+        "finding": "Sycamore documents `bind:value`, which keeps a String signal and input element synchronized using the DOM `input` event; its view DSL accepts an `aria-label` attribute. No official screen-reader conformance or IME/composition guarantee was located.",
+        "evidence": [
+          "a_sycamore_input",
+          "a_sycamore_view_dsl"
+        ]
+      },
+      "hot_reload": {
+        "finding": "The official Sycamore 0.10 documentation says `cargo sycamore serve` automatically rebuilds after source changes. It does not claim state-preserving Rust HMR.",
+        "evidence": [
+          "a_sycamore_hot_reload"
+        ]
+      },
+      "stability_breaking_change_policy": {
+        "finding": "The official v0.8-to-v0.9 migration guide documents a new reactivity system and removal of `Scope` and `RcSignal`, requiring source migrations. No formal stability policy was located.",
+        "evidence": [
+          "a_sycamore_migration"
+        ]
+      },
+      "ecosystem_primitives": {
+        "finding": "The Sycamore-maintained curated list says its component-libraries section has nothing yet. This is a snapshot of that list, not proof that no third-party component or primitive exists; docking, virtualized list, menu, dialog, and tree support were not established by the checked primary sources.",
+        "evidence": [
+          "a_sycamore_ecosystem"
+        ]
+      },
+      "wgpu_canvas_embedding": {
+        "finding": "Sycamore's JS interop documentation points to wasm-bindgen plus generated web-sys/js-sys bindings for browser APIs, and labels that page incomplete. No first-party WGPU renderer or canvas integration guide was located.",
+        "evidence": [
+          "a_sycamore_js_interop"
+        ]
+      },
+      "wasm_threads_workers": {
+        "status": "not_documented_in_checked_first_party_sycamore_sources",
+        "finding": "No Sycamore-specific worker or shared-memory Wasm threading setup was located in the official pages checked.",
+        "evidence": [
+          "a_sycamore_js_interop"
+        ]
+      },
+      "production_apps_comparable_editor_evidence": {
+        "status": "not_collected",
+        "finding": "No external production-app or editor case study is included in this framework-only scope."
+      }
+    },
+    {
+      "framework": "Xilem / Masonry web",
+      "latest_version_date": {
+        "finding": "Latest Xilem workspace release found: v0.5.0, released 2026-12-03. The release includes xilem_web.",
+        "evidence": [
+          "b_xilem_release"
+        ]
+      },
+      "release_cadence_maintenance": {
+        "finding": "Recent releases found: v0.4.0 on 2026-10-29 and v0.5.0 on 2026-12-03; v0.5.0 calls itself transitory and anticipates a more impactful follow-up. This shows active releases, not a guaranteed schedule.",
+        "evidence": [
+          "b_xilem_release"
+        ]
+      },
+      "rendering_model": {
+        "finding": "Xilem Web reconciles a view tree into browser DOM elements. It is a prototype implementation. This is distinct from native Xilem/Masonry rendering.",
+        "evidence": [
+          "b_xilem_arch",
+          "b_xilem_web_readme"
+        ]
+      },
+      "js_framework_benchmark": {
+        "status": "unavailable_official_entry_not_found",
+        "finding": "No Xilem/Masonry result entry was located in the official published js-framework-benchmark results. The benchmark is a JavaScript-framework comparison, so no Rust-framework score is reported here.",
+        "evidence": [
+          "b_benchmark"
+        ]
+      },
+      "wasm_bundle_size": {
+        "status": "no_official_numeric_wasm_size_located",
+        "finding": "No official numeric .wasm transfer or compressed artifact size was located for xilem_web.",
+        "evidence": [
+          "b_xilem_web_readme"
+        ]
+      },
+      "lazy_loading_code_splitting": {
+        "status": "not_documented_in_official_web_sources_checked",
+        "finding": "The official xilem_web quickstart documents Trunk development serving, but no Xilem-specific lazy Rust/Wasm module or code-splitting facility was located.",
+        "evidence": [
+          "b_xilem_web_readme"
+        ]
+      },
+      "accessibility_screen_reader_ime_text_input": {
+        "finding": "The web backend uses the browser's HTML input element (`HtmlInputElement`). Xilem's web architecture is DOM-based; the checked web docs do not state a web screen-reader validation policy or specific IME behavior.",
+        "evidence": [
+          "b_xilem_arch",
+          "b_xilem_input",
+          "b_xilem_web_readme"
+        ]
+      },
+      "hot_reload": {
+        "status": "framework_specific_hot_reload_not_documented",
+        "finding": "The web README says to run `trunk serve`; it does not describe Xilem-specific runtime hot module replacement.",
+        "evidence": [
+          "b_xilem_web_readme"
+        ]
+      },
+      "stability_breaking_change_policy": {
+        "finding": "The v0.4 release characterized Xilem/Masonry as alpha-quality, with missing features and major breaking changes expected. v0.5.0 remains a transitory release; no stable compatibility guarantee was located.",
+        "evidence": [
+          "b_xilem_stability",
+          "b_xilem_release"
+        ]
+      },
+      "ecosystem_primitives": {
+        "finding": "Native Xilem docs list Split, Portal (scroll region), and TextInput; Masonry releases list Selector (multi-option menu) and Tooltip. No first-party web docking, virtualized-list, dialog, or hierarchical-tree primitive was located in the checked web docs. The DOM backend can of course host browser elements, but that is not evidence of framework-provided widgets.",
+        "evidence": [
+          "b_xilem_readme",
+          "b_xilem_release",
+          "b_xilem_arch",
+          "b_xilem_web_readme"
+        ]
+      },
+      "wgpu_canvas_embedding": {
+        "finding": "Xilem Web targets the DOM rather than a canvas renderer. Native Masonry is a separate backend; no Xilem Web wgpu/canvas embedding API was located.",
+        "evidence": [
+          "b_xilem_arch",
+          "b_xilem_web_readme"
+        ]
+      },
+      "wasm_threads_workers": {
+        "status": "not_documented_in_official_web_sources_checked",
+        "finding": "No Xilem Web worker or shared-memory Wasm threading setup was located in the official web quickstart or architecture documentation.",
+        "evidence": [
+          "b_xilem_web_readme",
+          "b_xilem_arch"
+        ]
+      },
+      "production_apps_comparable_editor_evidence": {
+        "finding": "No production web app or editor claim is made. The official Xilem Web README characterizes the web implementation as experimental/prototype-level.",
+        "evidence": [
+          "b_xilem_web_readme"
+        ]
+      }
+    },
+    {
+      "framework": "egui / eframe web",
+      "latest_version_date": {
+        "finding": "Latest egui/eframe release found: 0.38.1, released 2026-12-15.",
+        "evidence": [
+          "b_egui_release"
+        ]
+      },
+      "release_cadence_maintenance": {
+        "finding": "The official release page shows 0.38.0 on 2026-12-01 and 0.38.1 on 2026-12-15, with multiple intervening 0.36 releases. This is active release maintenance; no fixed cadence is promised.",
+        "evidence": [
+          "b_egui_release",
+          "b_egui_ime"
+        ]
+      },
+      "rendering_model": {
+        "finding": "Immediate-mode egui/eframe is compiled to Wasm and renders through WebGPU when available or WebGL2. The web implementation uses little of the regular DOM.",
+        "evidence": [
+          "b_eframe_web",
+          "b_egui_stability"
+        ]
+      },
+      "js_framework_benchmark": {
+        "status": "unavailable_official_entry_not_found",
+        "finding": "No egui/eframe result entry was located in the official published js-framework-benchmark results.",
+        "evidence": [
+          "b_benchmark"
+        ]
+      },
+      "wasm_bundle_size": {
+        "status": "no_official_numeric_wasm_size_located",
+        "finding": "No numeric official eframe .wasm output size was located. The manifest states that choosing glow over default wgpu can significantly reduce binary size, including a web .wasm, but gives no figure.",
+        "evidence": [
+          "b_eframe_cargo"
+        ]
+      },
+      "lazy_loading_code_splitting": {
+        "status": "not_documented_in_official_web_sources_checked",
+        "finding": "No first-party lazy Rust/Wasm module splitting feature was located in eframe's web documentation.",
+        "evidence": [
+          "b_eframe_web"
+        ]
+      },
+      "accessibility_screen_reader_ime_text_input": {
+        "finding": "Screen-reader support is experimental and must be enabled at runtime. Eframe uses an invisible HTML input agent for IME/mobile keyboard events; the 0.36.0 release says autocomplete, autocorrect and IMEs work on iOS/Android eframe web. The README still cautions that mobile text editing is less integrated than normal web apps.",
+        "evidence": [
+          "b_eframe_web",
+          "b_egui_text_agent",
+          "b_egui_ime"
+        ]
+      },
+      "hot_reload": {
+        "status": "framework_specific_hot_reload_not_documented",
+        "finding": "No eframe framework HMR or in-app hot reload facility was located in its official web README.",
+        "evidence": [
+          "b_eframe_web"
+        ]
+      },
+      "stability_breaking_change_policy": {
+        "finding": "The current egui source says each new version has breaking changes; the official release history records removals and changed APIs.",
+        "evidence": [
+          "b_egui_stability",
+          "b_egui_ime"
+        ]
+      },
+      "ecosystem_primitives": {
+        "finding": "Egui provides popup/context/menu-bar primitives, egui_extras TableBuilder virtualizes rows, and the separate egui_dock crate provides docking. The checked official sources do not establish a first-party hierarchical tree widget or a dedicated dialog primitive; floating windows should not be equated with a dialog API.",
+        "evidence": [
+          "b_egui_menu",
+          "b_egui_virtual_table",
+          "b_egui_dock",
+          "b_eframe_web"
+        ]
+      },
+      "wgpu_canvas_embedding": {
+        "finding": "Eframe renders through WebGPU/WebGL2; egui 0.38.0 added EmbeddedView support, including iframe embedding on web. This is not evidence of an arbitrary externally-owned wgpu surface API.",
+        "evidence": [
+          "b_eframe_web",
+          "b_egui_embedded"
+        ]
+      },
+      "wasm_threads_workers": {
+        "status": "current_first_party_support_not_documented; historical_compatibility_issue",
+        "finding": "No current first-party web worker configuration was located. A 2024 egui issue reported that the wgpu non-atomic wasm configuration conflicted with several shared-memory Wasm threading crates; that issue is historical evidence, not a statement of 2026 support status.",
+        "evidence": [
+          "b_egui_threads"
+        ]
+      },
+      "production_apps_comparable_editor_evidence": {
+        "finding": "The official egui source points to a live web demo; no production browser app or comparable editor case study is included in this report.",
+        "evidence": [
+          "b_egui_stability"
+        ]
+      }
+    },
+    {
+      "framework": "Slint web",
+      "latest_version_date": {
+        "finding": "Latest Slint Rust crate found: 1.19.1, published 2026-11-24.",
+        "evidence": [
+          "b_slint_version"
+        ]
+      },
+      "release_cadence_maintenance": {
+        "finding": "Official crate releases include 1.17.0 (2026-06-24), 1.18.0 (2026-09-16), 1.19.0 (2026-11-16), and patch 1.19.1 (2026-11-24), indicating regular active releases in 2026.",
+        "evidence": [
+          "b_slint_version",
+          "b_slint_blog"
+        ]
+      },
+      "rendering_model": {
+        "finding": "Rust Slint web apps compile to Wasm and render through FemtoVG into an HTML canvas using WebGL; the guide says they do not use DOM or CSS.",
+        "evidence": [
+          "b_slint_web"
+        ]
+      },
+      "js_framework_benchmark": {
+        "status": "unavailable_official_entry_not_found",
+        "finding": "No Slint result entry was located in the official published js-framework-benchmark results.",
+        "evidence": [
+          "b_benchmark"
+        ]
+      },
+      "wasm_bundle_size": {
+        "status": "no_official_numeric_wasm_size_located",
+        "finding": "The official web guide documents generated .wasm and .js files, but no numeric Rust web artifact size was located.",
+        "evidence": [
+          "b_slint_web"
+        ]
+      },
+      "lazy_loading_code_splitting": {
+        "status": "not_documented_for_rust_wasm_in_official_web_guide",
+        "finding": "No Rust Wasm lazy-loading or code-splitting mechanism was located in Slint's official web build guide.",
+        "evidence": [
+          "b_slint_web"
+        ]
+      },
+      "accessibility_screen_reader_ime_text_input": {
+        "finding": "The Slint web guide explicitly says screen-reader accessibility features are unavailable for the canvas web target. Rust web IME behavior is not specified in that guide. This report does not transfer the C++/Emscripten-specific input limitations to the Rust backend.",
+        "evidence": [
+          "b_slint_web"
+        ]
+      },
+      "hot_reload": {
+        "finding": "Slint's viewer/editor tooling reloads a preview as `.slint` files are edited. The checked source does not establish hot replacement of a deployed Rust Wasm app.",
+        "evidence": [
+          "b_slint_viewer"
+        ]
+      },
+      "stability_breaking_change_policy": {
+        "finding": "Slint editions make language behavior changes opt-in by project edition: a release change applies only when the project edition is that release or newer; newer Slint versions preserve the older edition behavior until the project upgrades its edition.",
+        "evidence": [
+          "b_slint_editions"
+        ]
+      },
+      "ecosystem_primitives": {
+        "finding": "Slint documents virtualized ListView, PopupWindow, Dialog and MenuBar. Its accessibility role docs state that a TreeView role/widget is not provided yet. No first-party docking primitive was located.",
+        "evidence": [
+          "b_slint_list",
+          "b_slint_popup",
+          "b_slint_dialog",
+          "b_slint_menu",
+          "b_slint_tree"
+        ]
+      },
+      "wgpu_canvas_embedding": {
+        "finding": "The Rust web target is WebGL on a canvas; no wgpu rendering or external canvas-surface embedding facility was located in the official web guide.",
+        "evidence": [
+          "b_slint_web"
+        ]
+      },
+      "wasm_threads_workers": {
+        "status": "not_documented_in_official_web_sources_checked",
+        "finding": "The official Rust web build guide describes wasm-pack output and canvas setup but does not document web workers or shared-memory Wasm threads.",
+        "evidence": [
+          "b_slint_web"
+        ]
+      },
+      "production_apps_comparable_editor_evidence": {
+        "finding": "No editor/product case study is included. Slint's web guide frames browser builds as demos/examples and tools where native-style rendering is preferred over web integration.",
+        "evidence": [
+          "b_slint_web"
+        ]
+      }
+    },
+    {
+      "framework": "Makepad web",
+      "latest_version_date": {
+        "finding": "The repository's latest official release is a pre-release tagged `pre-alpha`, published 2026-12-08; no numbered project version is given. Separately, the published makepad-widgets crate is 1.0.0 from 2025-05-13, which should not be treated as the current repository release version.",
+        "evidence": [
+          "b_makepad_release",
+          "b_makepad_crate"
+        ]
+      },
+      "release_cadence_maintenance": {
+        "finding": "The official releases page lists a pre-release dated 2026-12-08; no regular release cadence is documented there.",
+        "evidence": [
+          "b_makepad_release"
+        ]
+      },
+      "rendering_model": {
+        "finding": "The repository describes Wasm/WebGL support; its official web-pack documentation uses a WebGL2 shader compiler and packs resources needed by the app.",
+        "evidence": [
+          "b_makepad_webpack"
+        ]
+      },
+      "js_framework_benchmark": {
+        "status": "unavailable_official_entry_not_found",
+        "finding": "No Makepad result entry was located in the official published js-framework-benchmark results.",
+        "evidence": [
+          "b_benchmark"
+        ]
+      },
+      "wasm_bundle_size": {
+        "status": "no_official_numeric_wasm_size_located",
+        "finding": "No numeric official baseline or compressed artifact size was located. The official build docs provide size-reduction and splitting options but no measured output figure.",
+        "evidence": [
+          "b_makepad_webpack",
+          "b_makepad_repo"
+        ]
+      },
+      "lazy_loading_code_splitting": {
+        "finding": "Makepad documents `--split`: a primary Wasm plus secondary payloads, with an automatic cold-first mode that defers the secondary when possible.",
+        "evidence": [
+          "b_makepad_repo"
+        ]
+      },
+      "accessibility_screen_reader_ime_text_input": {
+        "finding": "The web pack has an explicit `text-input` JS feature, but the official web-pack docs do not specify browser IME behavior. The maintainer closed the accessibility issue in 2026 after reviewing current code/plans and deciding not to take it forward; no web screen-reader support documentation was located.",
+        "evidence": [
+          "b_makepad_webpack",
+          "b_makepad_a11y"
+        ]
+      },
+      "hot_reload": {
+        "finding": "The official README documents Relax JIT live editing where saved edits hot-patch a running app. It does not specifically claim that this is browser-Wasm HMR.",
+        "evidence": [
+          "b_makepad_repo"
+        ]
+      },
+      "stability_breaking_change_policy": {
+        "finding": "The latest repository release is marked pre-alpha; no formal API compatibility or breaking-change policy was located.",
+        "evidence": [
+          "b_makepad_release",
+          "b_makepad_repo"
+        ]
+      },
+      "ecosystem_primitives": {
+        "finding": "The published makepad-widgets API includes dock, file tree, flat list, modal, popup menu and portal-list modules. The module list establishes named primitives but not that each supports web identically.",
+        "evidence": [
+          "b_makepad_widgets"
+        ]
+      },
+      "wgpu_canvas_embedding": {
+        "finding": "Makepad's official repository identifies WebGL as the web renderer. No first-party wgpu surface/canvas embedding API was located in the checked web build docs.",
+        "evidence": [
+          "b_makepad_webpack"
+        ]
+      },
+      "wasm_threads_workers": {
+        "finding": "The official Wasm build docs expose a web thread bridge and a `--no-threads` option that removes the bridge/thread exports when threading is disabled. Detailed worker/shared-memory hosting requirements were not located.",
+        "evidence": [
+          "b_makepad_repo"
+        ]
+      },
+      "production_apps_comparable_editor_evidence": {
+        "finding": "The official repository contains a `code_editor` source tree and Makepad Studio tooling. This establishes source-level editor-related material, not a separately verified production web editor deployment.",
+        "evidence": [
+          "b_makepad_repo"
+        ]
+      }
+    },
+    {
+      "framework": "GPUI web",
+      "latest_version_date": {
+        "finding": "Latest published GPUI crate found: 0.3.0, published 2026-12-09.",
+        "evidence": [
+          "b_gpui_crate"
+        ]
+      },
+      "release_cadence_maintenance": {
+        "finding": "The docs.rs version list shows 0.2.2 on 2025-10-22 and 0.3.0 on 2026-12-09; current GPUI docs and examples are maintained. The observed crate-release gap is irregular, not a fixed cadence.",
+        "evidence": [
+          "b_gpui_crate",
+          "b_gpui_versioning",
+          "b_gpui_examples"
+        ]
+      },
+      "rendering_model": {
+        "finding": "GPUI runs in the browser as Wasm using WebGPU or WebGL2. The official implementation creates a wgpu surface on a browser canvas.",
+        "evidence": [
+          "b_gpui_web",
+          "b_gpui_canvas"
+        ]
+      },
+      "js_framework_benchmark": {
+        "status": "unavailable_official_entry_not_found",
+        "finding": "No GPUI result entry was located in the official published js-framework-benchmark results.",
+        "evidence": [
+          "b_benchmark"
+        ]
+      },
+      "wasm_bundle_size": {
+        "status": "no_official_numeric_wasm_size_located",
+        "finding": "No official numeric web Wasm artifact size was located. docs.rs reports a 9.0 MB crate source package size, which is not the compiled web artifact size.",
+        "evidence": [
+          "b_gpui_crate"
+        ]
+      },
+      "lazy_loading_code_splitting": {
+        "status": "not_documented_in_official_web_sources_checked",
+        "finding": "The official web guide documents building/running the example gallery but no lazy application-module or code-splitting facility.",
+        "evidence": [
+          "b_gpui_web"
+        ]
+      },
+      "accessibility_screen_reader_ime_text_input": {
+        "finding": "GPUI documents AccessKit adapters for macOS, Windows and Linux; its accessibility documentation does not list a web adapter. The examples include text editing, selection and clipboard support, but the checked web documentation does not specify browser IME behavior.",
+        "evidence": [
+          "b_gpui_accessibility",
+          "b_gpui_examples",
+          "b_gpui_web"
+        ]
+      },
+      "hot_reload": {
+        "finding": "The web example gallery uses Trunk to rebuild the example and reload the page on source edits; this is page reload, not documented in-app HMR.",
+        "evidence": [
+          "b_gpui_web"
+        ]
+      },
+      "stability_breaking_change_policy": {
+        "finding": "GPUI explicitly says it is pre-1.0 and releases can introduce breaking changes; its versioning docs direct consumers to release notes and migration guidance.",
+        "evidence": [
+          "b_gpui_versioning"
+        ]
+      },
+      "ecosystem_primitives": {
+        "finding": "The official examples list a virtualized uniform list and table, a text input, a nested element-tree example, a popover, and application-menu wiring. The nested tree example is not evidence of a hierarchical TreeView widget. No web docking facility or web-specific dialog primitive was established in the checked sources.",
+        "evidence": [
+          "b_gpui_examples",
+          "b_gpui_web"
+        ]
+      },
+      "wgpu_canvas_embedding": {
+        "finding": "GPUI's web renderer creates a wgpu surface targeting an HTML canvas. The checked official sources do not document arbitrary third-party wgpu render-pass embedding into GPUI web.",
+        "evidence": [
+          "b_gpui_canvas",
+          "b_gpui_web"
+        ]
+      },
+      "wasm_threads_workers": {
+        "finding": "The web target enables multithreading by default (nightly Rust); gallery workers share Wasm memory through SharedArrayBuffer and require secure context/cross-origin isolation. A stable single-threaded web option is documented.",
+        "evidence": [
+          "b_gpui_web"
+        ]
+      },
+      "production_apps_comparable_editor_evidence": {
+        "finding": "The official GPUI homepage lists Zed (multiplayer code editor) and Delta (desktop/browser code forge) among apps built with GPUI; the report records only the official listing and does not analyze product case studies.",
+        "evidence": [
+          "b_gpui_home"
+        ]
+      }
+    }
+  ],
+  "additional_framework_contenders": [
+    {
+      "framework": "Kael web (newer contender)",
+      "latest_version_date": {
+        "finding": "The latest published crate result found is kael 0.4.1 (2026-08-25); the official README calls the 0.4 line pre-1.0.",
+        "evidence": [
+          "kael_registry_versions",
+          "kael_status_primitives"
+        ]
+      },
+      "release_cadence_maintenance": {
+        "finding": "The 0.3.0/0.3.1 and 0.4.0/0.4.1 crate versions were published in August 2026. This is recent activity, not a promised cadence; 0.4 remains pre-1.0.",
+        "evidence": [
+          "kael_registry_versions",
+          "kael_status_primitives"
+        ]
+      },
+      "rendering_model": {
+        "finding": "Retained Rust UI and Scene renderer target a browser WebAssembly/WebGL2 canvas. Browser surfaces also expose a retained ARIA/IME bridge; the app UI is not a DOM/V-DOM framework.",
+        "evidence": [
+          "kael_readme",
+          "kael_browser_platform"
+        ]
+      },
+      "js_framework_benchmark": {
+        "status": "no_official_entry_found",
+        "finding": "No Kael implementation was identified in the official js-framework-benchmark result archive checked; the benchmark is DOM row-operation oriented and is not a GPU-canvas UI comparison.",
+        "evidence": [
+          "a_benchmark_archive"
+        ]
+      },
+      "wasm_bundle_size": {
+        "status": "no_numeric_application_wasm_size_found",
+        "finding": "No reproducible compressed browser-app transfer size was located. docs.rs source-package size, where reported, is not compiled Wasm output size.",
+        "evidence": [
+          "kael_readme"
+        ]
+      },
+      "lazy_loading_code_splitting": {
+        "status": "not_documented_in_checked_sources",
+        "finding": "The checked Kael README documents optimized static web output but no application-level lazy Wasm module or code-splitting contract.",
+        "evidence": [
+          "kael_readme"
+        ]
+      },
+      "accessibility_screen_reader_ime_text_input": {
+        "finding": "The current README names ARIA/IME bridges and retained accessibility support. Detailed screen-reader/IME compatibility and conformance matrices were not established by the README.",
+        "evidence": [
+          "kael_browser_platform",
+          "kael_status_primitives"
+        ]
+      },
+      "hot_reload": {
+        "status": "not_documented_in_checked_sources",
+        "finding": "No web Wasm hot reload or state-preserving HMR claim was located in the checked README.",
+        "evidence": [
+          "kael_readme"
+        ]
+      },
+      "stability_breaking_change_policy": {
+        "finding": "Kael describes 0.4 as a pre-1.0 production candidate and explicitly says the public API may change before 1.0.",
+        "evidence": [
+          "kael_status_primitives"
+        ]
+      },
+      "ecosystem_primitives": {
+        "finding": "The repository lists virtual and recycling lists, menus and dialogs; it also describes optional `kael_ui` data grids, editors, overlays and virtualized surfaces. No docking or tree widget is established in the checked source excerpt.",
+        "evidence": [
+          "kael_status_primitives"
+        ]
+      },
+      "wgpu_canvas_embedding": {
+        "finding": "Kael owns its WebGL2 Scene renderer on browser canvas; the checked sources do not document embedding an arbitrary external wgpu render pass into Kael.",
+        "evidence": [
+          "kael_readme",
+          "kael_browser_platform"
+        ]
+      },
+      "wasm_threads_workers": {
+        "status": "not_documented_in_checked_sources",
+        "finding": "The checked repository README does not document browser workers or shared-memory Wasm threads; worker support is therefore left unverified here.",
+        "evidence": [
+          "kael_readme"
+        ]
+      },
+      "production_apps_comparable_editor_evidence": {
+        "finding": "The repository shows a maintained component showcase and dashboard, messaging and workspace templates. These are framework-repository examples, not independently verified production browser editors.",
+        "evidence": [
+          "kael_status_primitives"
+        ]
+      }
+    },
+    {
+      "framework": "FUI-RS (newer contender)",
+      "latest_version_date": {
+        "finding": "The latest official docs.rs indexed crate result is fui-rs 0.4.2 (2026-12-07).",
+        "evidence": [
+          "fui_registry_versions"
+        ]
+      },
+      "release_cadence_maintenance": {
+        "finding": "The official crate index lists 0.4.0 and 0.4.1 on 2026-11-03 and 0.4.2 on 2026-12-07. The repository labels the project early access and says its ecosystem is new; no fixed cadence is promised.",
+        "evidence": [
+          "fui_registry_versions",
+          "fui_repo"
+        ]
+      },
+      "rendering_model": {
+        "finding": "FUI-RS is a retained-mode Rust UI over EffinDOM; browser apps run through Wasm and the UI is canvas-rendered, without DOM/CSS or VDOM diffing as the app authoring model.",
+        "evidence": [
+          "fui_repo",
+          "fui_maintainer_arch"
+        ]
+      },
+      "js_framework_benchmark": {
+        "status": "no_official_entry_found",
+        "finding": "No FUI-RS entry was identified in the official js-framework-benchmark result archive.",
+        "evidence": [
+          "a_benchmark_archive"
+        ]
+      },
+      "wasm_bundle_size": {
+        "finding": "A dated maintainer update reports an uncached browser runtime of approximately 7.6 MB transferred with Brotli (including renderer/runtime/app Wasm) and a warm demo home route under 500 KB. This is a demo-stack figure, not a framework-independent minimal app size.",
+        "evidence": [
+          "fui_maintainer_arch"
+        ]
+      },
+      "lazy_loading_code_splitting": {
+        "finding": "The official repository says browser-only routed applications use separate Wasm modules and a shared browser shell.",
+        "evidence": [
+          "fui_repo"
+        ]
+      },
+      "accessibility_screen_reader_ime_text_input": {
+        "finding": "The maintainer documents canvas controls projected to ARIA semantics, keyboard navigation, selectable text and IME. The repository warns that broad screen-reader/browser compatibility validation remains early.",
+        "evidence": [
+          "fui_maintainer_arch",
+          "fui_repo"
+        ]
+      },
+      "hot_reload": {
+        "status": "not_documented_in_checked_sources",
+        "finding": "The checked repository and maintainer update describe development tooling but do not establish state-preserving web hot reload.",
+        "evidence": [
+          "fui_repo",
+          "fui_maintainer_arch"
+        ]
+      },
+      "stability_breaking_change_policy": {
+        "finding": "The official repository labels FUI-RS feature-rich early access; breaking API and generated-project changes remain possible before 1.0.",
+        "evidence": [
+          "fui_repo"
+        ]
+      },
+      "ecosystem_primitives": {
+        "finding": "The official repository names controls, popups, dialogs, editable text, selection, custom drawing and workers. A mature docking/tree/virtualized-list library was not established in the checked sources; the repository explicitly says its third-party ecosystem is new.",
+        "evidence": [
+          "fui_repo"
+        ]
+      },
+      "wgpu_canvas_embedding": {
+        "finding": "The framework uses a canvas-rendered retained UI and custom drawing, but no external wgpu surface/render-pass embedding API was established in the checked sources.",
+        "evidence": [
+          "fui_repo",
+          "fui_maintainer_arch"
+        ]
+      },
+      "wasm_threads_workers": {
+        "finding": "The repository and maintainer describe workers. They do not establish shared-memory Wasm threads as a supported general configuration.",
+        "evidence": [
+          "fui_repo",
+          "fui_maintainer_arch"
+        ]
+      },
+      "production_apps_comparable_editor_evidence": {
+        "finding": "The official site links a live browser demo and identifies Galaga-RS as the first known community-built app. This is early-access evidence, not a comparable production editor.",
+        "evidence": [
+          "fui_repo",
+          "fui_maintainer_arch"
+        ]
+      }
+    }
+  ],
+  "browser_editor_cases": [
+    {
+      "product": "Graphite",
+      "current_architecture_and_rendering": "Official contributor docs describe a TypeScript/Svelte HTML+SCSS frontend composed of window, panel, and widget components; it is deliberately lightweight and hands input to a Rust editor compiled to WebAssembly. The Rust editor owns application logic/state and messages to Graphene, the node-graph document engine. Current Graphene docs describe GPU rendering through Vello/wgpu, using WebGL2 in browsers. A 2025 desktop tracking issue describes a CEF-rendered web UI offscreen and a native viewport in the same window; treat this as the documented desktop architecture direction/status rather than a statement that every platform already ships identically.",
+      "dom_canvas_native_evidence": {
+        "explicit": [
+          "The frontend is HTML/SCSS-based GUI components; the document renderer is GPU-backed (WebGL2 on browser).",
+          "The 2025 desktop issue explicitly separates web UI rendering from native viewport rendering."
+        ],
+        "not_established": "The docs do not specify the exact browser DOM/canvas element hierarchy, stacking/compositing, or whether every editing overlay is DOM or GPU-rendered."
+      },
+      "rationale": "The current docs say the frontend is intended to be lightweight and minimal and to hand work quickly to the Wasm editor. The original Vue-to-Svelte issue states the maintainers' migration rationale as runtime performance, TypeScript/tooling support, and a simpler build system. This is direct selection rationale, but it dates to 2022 and does not establish that Svelte was selected specifically for DOM/canvas integration.",
+      "production_scale_and_comparability": "A live open-source editor, but the official feature page still calls the current product an alpha and lists 1.0 and many large workflows as roadmap work; no current user or production usage count was found. Strong architecture comparator for a Rust/Wasm graphics engine with a web component UI and separate GPU document rendering; desktop is also relevant but its cited split is from a 2025 tracking issue.",
+      "source_ids": [
+        "editor_graphite_codebase",
+        "editor_graphite_svelte_choice",
+        "editor_graphite_gpu",
+        "editor_graphite_status",
+        "editor_graphite_desktop"
+      ]
+    },
+    {
+      "product": "Figma",
+      "current_architecture_and_rendering": "Figma Design's document scenegraph is rendered by a custom graphics engine rather than conventional HTML/DOM. Its browser renderer moved from WebGL toward WebGPU, with the 2025 engineering article discussing both backends and compatibility. Figma also has DOM-based application components and, separately, a synthesized Mirror DOM tied to the scenegraph for assistive technology; the latter is explicitly not the visible design renderer.",
+      "dom_canvas_evidence": {
+        "explicit": [
+          "The design canvas takes rendering over from the browser; it is not rendered as traditional HTML/DOM.",
+          "An invisible Mirror DOM is generated from the scenegraph for screen readers and synchronized with canvas selection."
+        ],
+        "not_established": "The cited accessibility post does not inventory every visible toolbar, panel, menu, or overlay as DOM versus GPU-rendered UI; do not generalize its Mirror DOM into a claim that all visible controls are DOM."
+      },
+      "rationale": "Figma's 2026 engineering post directly attributes canvas rendering to performance, infinite zoom, and real-time multiplayer. The 2025 WebGPU post says the original WebGL choice was made to support a smooth infinite browser canvas and performance/collaboration capabilities.",
+      "production_scale_and_comparability": "A mature commercial browser editor. Figma's 2023 engineering post describes a benchmark simulating 100 simultaneous multiplayer editors and separately documents 5,000-comment-pin stress data; these are engineering stress cases, not a production user-count claim. Among listed examples this is the clearest high-scale DOM-accessibility-mirror plus GPU-canvas precedent.",
+      "source_ids": [
+        "editor_figma_canvas",
+        "editor_figma_webgpu",
+        "editor_figma_scale"
+      ]
+    },
+    {
+      "product": "Zed / GPUI web",
+      "current_architecture_and_rendering": "Zed's native editor is built with GPUI, a Rust UI system designed around feeding scene data to GPU shaders; Zed's own blog says every pixel of Zed is drawn by GPUI. GPUI now has official browser/Wasm support with WebGPU or WebGL2. Important scope boundary: the current Zed repository README still lists Web as unavailable for the Zed editor. The official browser example described by Zed is Delta, not a shipped Zed web editor; Zed's engineering video describes a single-canvas browser implementation for that GPUI-based app.",
+      "dom_canvas_evidence": {
+        "explicit": [
+          "Native GPUI is GPU-drawn rather than a DOM-first application.",
+          "The official GPUI web platform compiles apps to Wasm; Zed's official engineering video describes a single canvas for touch, scrolling, and keyboard support in Delta."
+        ],
+        "not_established": "The GPUI platform documentation does not document general DOM control composition. Do not call Delta a browser version of Zed."
+      },
+      "rationale": "Zed says GPUI was created because the team wanted game-like, single-frame responsiveness and did not trust available Rust UI frameworks to meet its bar. GPUI was ported to the browser to reuse the same Rust code for Delta's shareable, install-free web experience.",
+      "production_scale_and_comparability": "Zed itself remains a desktop product per its current repository README. GPUI browser support is an official framework capability and has a first-party web app example (Delta), but this is not evidence that Zed's editor ships on the web. Comparable for an all-Rust GPU-rendered browser UI; not a mature browser-editor product analogue.",
+      "source_ids": [
+        "editor_zed_gpui_blog",
+        "editor_zed_gpui_web_docs",
+        "editor_zed_current_platforms",
+        "editor_zed_gpui_browser_video"
+      ]
+    },
+    {
+      "product": "Rerun Viewer",
+      "current_architecture_and_rendering": "The Rerun Viewer is a Rust app that can run natively or as Wasm in a browser. Its GUI uses egui/eframe on both native and web; visualization rendering uses wgpu, choosing WebGPU when available and falling back to WebGL emulation. The embeddable web-viewer API creates a canvas in a caller-supplied DOM parent and runs the viewer there.",
+      "dom_canvas_evidence": {
+        "explicit": [
+          "The embedding boundary is a caller-provided DOM parent; Rerun creates its own canvas within it.",
+          "The GUI and rendering are part of the same cross-platform Rust viewer, rather than a documented DOM-controls-plus-separate-renderer architecture."
+        ],
+        "not_established": "The architecture page does not specify if any browser-hosted controls outside the viewer canvas exist. It should not be presented as evidence of a separate DOM control layer."
+      },
+      "rationale": "The official architecture document says the same graphics code is used for native and web; the browser backend is capability-selected with a WebGPU-to-WebGL fallback. It does not provide a separate rationale for DOM versus canvas because the viewer is documented as one cross-platform GUI.",
+      "production_scale_and_comparability": "A publicly distributed, embeddable data-visualization viewer with WebAssembly and browser graphics fallback. No product usage count was found in the cited primary sources. Useful Rust/Wasm/GPU precedent, but structurally less comparable to an HTML-control shell around a canvas because its app GUI is itself egui-based.",
+      "source_ids": [
+        "editor_rerun_architecture",
+        "editor_rerun_embed"
+      ]
+    },
+    {
+      "product": "Ruffle",
+      "current_architecture_and_rendering": "Ruffle's web build is a Rust Flash player compiled to Wasm plus a JavaScript interface. For content it prefers WebGL and includes a Canvas API fallback. Its JS API creates a player and appends it into a host page's DOM container.",
+      "dom_canvas_evidence": {
+        "explicit": [
+          "The host integration is DOM-based (append player to a DOM container); the Flash-content renderer uses WebGL or Canvas API fallback."
+        ],
+        "not_established": "The current README does not say whether all player settings, menus, or controls are DOM elements or are drawn into the stage. An old GUI-design issue is a proposal, not current implementation evidence, so it was not treated as such."
+      },
+      "rationale": "Ruffle's project README explicitly cites WebGL accuracy, hardware acceleration, and speed, then its non-universal availability/privacy blocking as the reason for a canvas fallback.",
+      "production_scale_and_comparability": "A public web polyfill distributed for self-hosted sites and browser extensions, replacing embedded Flash content in pages. The reviewed primary sources provide no current usage count. Strong example of a Rust/Wasm graphics core embedded into arbitrary DOM pages, though it is a player rather than a general editor UI.",
+      "source_ids": [
+        "editor_ruffle_web_readme",
+        "editor_ruffle_core_readme"
+      ]
+    },
+    {
+      "product": "Photopea",
+      "current_architecture_and_rendering": "Photopea is a browser image editor whose user-facing help says it runs locally on the user's device. The most explicit first-party technical rendering description located is from 2015: per-layer pixel data in WebGL memory, WebGL used for blend/mask effects and some viewport UI operations (zoom, background grid, selection highlighting). This is historical evidence, not a verified 2026 implementation inventory.",
+      "dom_canvas_evidence": {
+        "explicit": [
+          "The old technical post says WebGL is used both for layer blending and selected UI/viewport operations."
+        ],
+        "not_established": "No current primary-source description was found that identifies whether the surrounding toolbars, menus, and panels are DOM, canvas, or mixed. Current implementation may differ from the 2015 post; the post does not justify a full DOM-versus-canvas claim."
+      },
+      "rationale": "The 2015 first-party post says WebGL acceleration was introduced because modern image editors use GPU acceleration and gives a historical before/after redraw measurement. No current rationale for the overall UI structure was found.",
+      "production_scale_and_comparability": "A mature browser image editor. Its creator reported more than 2.5 million visitors and 120,000 hours of use in a 2017 post; this is historical self-reported usage, not a current scale figure. Product complexity is described by the creator as comparable to Photoshop/GIMP in that same dated post. Useful graphics-editor comparator, but current DOM/canvas structure remains undocumented in the sources checked.",
+      "source_ids": [
+        "editor_photopea_rendering_2015",
+        "editor_photopea_scale_2017"
+      ]
+    },
+    {
+      "product": "Onshape",
+      "current_architecture_and_rendering": "Onshape uses a cloud/client split: server-side geometry services compute CAD geometry/tessellations; the browser JavaScript client presents menus and renders the graphics with WebGL. Current help documentation requires WebGL 2.0. The official architecture post says clients receive triangles rather than pre-rendered screenshots or full precise CAD models, and use a custom renderer to show large models.",
+      "dom_canvas_evidence": {
+        "explicit": [
+          "The company explicitly distinguishes JavaScript-rendered menus from WebGL-rendered graphics.",
+          "WebGL 2.0 is a current browser requirement."
+        ],
+        "not_established": "Sources do not specify the exact DOM node/canvas composition, event routing, or how menu/UI overlays are composited with the WebGL surface."
+      },
+      "rationale": "Onshape's primary architecture account says it avoided a server-side desktop app/screen-scraping design, uses the client GPU for triangle rendering, and built custom renderers for speed on large models. Its current help page documents WebGL 2.0 as a requirement.",
+      "production_scale_and_comparability": "A commercial, cloud-native CAD product with a multi-service architecture, collaborative/browser access, and stated large-assembly use cases. The selected technical sources establish production architecture and large-model intent but do not provide an audited current user count. Strongest example here of a separately described browser menu/UI layer and WebGL model surface, but not Rust-based.",
+      "source_ids": [
+        "editor_onshape_architecture_2018",
+        "editor_onshape_ui_split_2019",
+        "editor_onshape_webgl_help"
+      ]
+    }
+  ],
+  "additional_rust_web_ui_product_candidate": {
+    "product": "PhotoCraft",
+    "inclusion_reason": "The project's own current site identifies it as an image editor written in Rust, lists browser/WebAssembly support, and describes a GPU compositor; this is primary-source support for a serious newer candidate. It is not treated as a mature production peer.",
+    "architecture_and_rendering": "The site says the complete engine and UI compile to WebAssembly and describes a wgpu GPU compositor with WebGPU among its backends. It lists desktop and browser builds, and states the project is in early alpha.",
+    "dom_canvas_evidence": {
+      "explicit": [
+        "Wasm compilation includes both engine and UI; wgpu GPU compositing is documented."
+      ],
+      "not_established": "The site does not say whether the web UI is DOM-rendered, rendered into a canvas, or split between both."
+    },
+    "production_scale_and_comparability": "The official site reports 34 tools and PSD test coverage, but labels the project early alpha and says feature parity remains future work. No user or production usage figure was found. It is a relevant Rust/Wasm photo-editor comparator, not evidence of production maturity.",
+    "source_ids": [
+      "editor_photocraft_site"
+    ]
+  },
+  "comparison_notes": [
+    "The clearest explicit hybrid is Figma: a GPU canvas for the design scenegraph plus a separate synthetic DOM for accessibility. It does not establish that all visible surrounding controls are DOM.",
+    "Onshape explicitly names JavaScript menus and WebGL graphics; it leaves exact canvas/DOM composition undocumented.",
+    "Graphite explicitly documents HTML/Svelte UI components and a GPU document renderer; its exact DOM/canvas embedding and overlays remain undocumented. Its documented desktop plan explicitly separates the web UI from native viewport rendering.",
+    "Rerun, Zed/GPUI browser apps, and PhotoCraft are Rust-first UI/rendering examples, but primary sources do not support describing them as DOM-control shells around separate canvas scenes.",
+    "Ruffle supplies a strong embedding-boundary example: DOM-hosted player element, with Flash stage drawing through WebGL or a Canvas API fallback; the current docs do not specify player control rendering.",
+    "Photopea has the most important recency caveat: its explicit WebGL/UI evidence is from 2015, while a modern primary-source account of its overall DOM/canvas split was not found."
+  ],
+  "validation": {
+    "json_validation": "passed with python3 -m json.tool and json.load",
+    "source_validation": "Framework research subreports preserve their source excerpts and access dates. The Leptos/Dioxus/Yew/Sycamore agent reported direct-open or official-index validation and marks three direct-open exceptions; the Xilem/egui/Slint/Makepad/GPUI source entries did not include per-source validation fields. Editor architecture sources include per-source validation labels. Kael/FUI-RS claims were cross-checked against the direct README/maintainer pages or marked as official search-index-only where direct registry pages were unavailable.",
+    "known_retrieval_limits": [
+      "Official benchmark Chrome 152/158 pages are interactive; Chrome 152 returned no readable direct-open lines, so implementation names were checked through the official indexed results and numerical rows are not reproduced.",
+      "Several registry or documentation pages are search-index-validated because the browser tool did not render/open them directly; this is noted on the source record."
+    ],
+    "evidence_integrity": "all evidence/source_ids references resolve to the consolidated sources array; all source records retain URL, source/access dates and exact excerpt text"
+  },
+  "sources": [
+    {
+      "id": "a_benchmark_archive",
+      "url": "https://krausest.github.io/js-framework-benchmark/index.html",
+      "source_date": "Official archive, current as accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "Latest official release",
+        "Chrome 158",
+        "Compare within the same release."
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_benchmark_chrome152",
+      "url": "https://krausest.github.io/js-framework-benchmark/2026/chrome152.html",
+      "source_date": "Official Chrome 152 result archive, 2026",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "sycamore-v0.9.0-beta.2",
+        "leptos-v0.7.0",
+        "dioxus-v0.7.2",
+        "yew-v0.23.0"
+      ],
+      "validation_note": "The interactive page returns no readable lines on direct open; implementation labels were validated in the official indexed result content.",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_leptos_versions",
+      "url": "https://docs.rs/crate/leptos/latest",
+      "source_date": "Official docs.rs release list, current as accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "0.9.0-rc2 (2026-12-04)",
+        "0.8.23 (2026-10-31)",
+        "A full-stack, isomorphic Rust web framework leveraging fine-grained reactivity"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_leptos_maintainer_status",
+      "url": "https://github.com/leptos-rs/leptos/issues/4707",
+      "source_date": "Issue opened 2026-05-08",
+      "access_date": "2026-12-27",
+      "excerpt": "Leptos is not abandoned but will be lightly maintained going forward. I consider it feature-complete.",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_leptos_rendering",
+      "url": "https://book.leptos.dev/router/17_nested_routing.html",
+      "source_date": "Undated official book page; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "working with real DOM nodes and not diffing a virtual DOM",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_leptos_binary_split",
+      "url": "https://book.leptos.dev/deployment/binary_size.html",
+      "source_date": "Official book page says splitting support released summer 2025",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "cargo leptos (serve|watch|build) --split",
+        "#[lazy]",
+        "#[lazy_route]"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_leptos_forms",
+      "url": "https://book.leptos.dev/view/05_forms.html",
+      "source_date": "Undated official book page; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "The `input` event fires on (almost) every change to the element.",
+        "You usually want to set `prop:value` for this reason."
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_leptos_aria",
+      "url": "https://github.com/ifiokjr/leptos_aria",
+      "source_date": "Community repository README, current snapshot accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "A port of the `react-aria` ecosystem for the leptos framework.",
+        "No releases published"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_leptos_hot_reload",
+      "url": "https://github.com/leptos-rs/cargo-leptos/blob/main/README.md",
+      "source_date": "Official cargo-leptos README, current snapshot accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "CSS hot-reload (no page-reload, only CSS updated).",
+        "watch command for automatic rebuilds with browser live-reload."
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_leptos_ecosystem",
+      "url": "https://github.com/leptos-rs/awesome-leptos",
+      "source_date": "Leptos-curated community list, current snapshot accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "Thaw An easy to use leptos component library.",
+        "leptix Accessible and unstyled components for Leptos.",
+        "Rust shadcn/ui Leptos port of shadcn/ui"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_leptix_components",
+      "url": "https://github.com/leptix/leptix",
+      "source_date": "Community component repository README, current snapshot accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "Dialogs and components that require floating functionality are not yet implemented",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_leptos_web_sys",
+      "url": "https://book.leptos.dev/web_sys.html",
+      "source_date": "Undated official book page; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "bindings for all of the Web APIs provided by the browser",
+        "no stability guarantees are made"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_leptos_workers",
+      "url": "https://github.com/leptos-rs/leptos/discussions/2760",
+      "source_date": "Maintainer response 2025-03-18",
+      "access_date": "2026-12-27",
+      "excerpt": "Leptos proper, as you've mentioned, doesn't do anything about web workers one way or the other.",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_leptos_stability",
+      "url": "https://github.com/leptos-rs/leptos/releases",
+      "source_date": "Official 0.9.0-rc2 release, 2026-12-04",
+      "access_date": "2026-12-27",
+      "excerpt": "0.9 should be mostly compatible with most user application code.",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_releases",
+      "url": "https://github.com/DioxusLabs/dioxus/releases",
+      "source_date": "Official releases: v0.7.12 2026-12-10; v0.8.0-alpha.4 2026-11-27; alpha.3 2026-10-16",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "v0.7.12",
+        "v0.8.0-alpha.4",
+        "breaking changes to internal APIs and slight behavior changes"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_crate_versions",
+      "url": "https://docs.rs/crate/dioxus/latest",
+      "source_date": "Official docs.rs release list, current as accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "0.8.0-alpha.4 (2026-11-27)",
+        "0.7.10 (2026-07-30)"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_07_release",
+      "url": "https://dioxuslabs.com/blog/release-070/",
+      "source_date": "Release post 2025-09-08",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "Dioxus Native: WGPU-based HTML/CSS renderer for Dioxus without webview"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_rendering",
+      "url": "https://dioxuslabs.com/learn/0.7/essentials/ui/render/",
+      "source_date": "Official version 0.7 documentation; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "converts your virtual elements into real elements and draw calls using a platform-specific renderer",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_web_size",
+      "url": "https://dioxuslabs.com/learn/0.7/guides/platforms/web/",
+      "source_date": "Official version 0.7 documentation; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "roughly equivalent to the size of a React build (70kb vs 65kb)",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_wasm_split",
+      "url": "https://dioxuslabs.com/blog/release-070/",
+      "source_date": "Release post 2025-09-08",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "Routes marked with `#[wasm_split]` are split into separate `.wasm` files"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_accessibility",
+      "url": "https://dioxuslabs.com/learn/0.7/tutorial/next_steps/",
+      "source_date": "Official version 0.7 documentation; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "Use semantic HTML and aria-tags for good screen-reader support.",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_primitives",
+      "url": "https://github.com/DioxusLabs/dioxus-components",
+      "source_date": "Official DioxusLabs component repository, current snapshot accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "It adheres to the WAI-ARIA Authoring Practices for accessibility.",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_input",
+      "url": "https://dioxuslabs.com/learn/0.7/essentials/ui/attributes/",
+      "source_date": "Official version 0.7 documentation; accessed 2026-12-27",
+      "excerpt": [
+        "oninput event of the input element",
+        "listen for changes to the input"
+      ],
+      "access_date": "2026-12-27",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_hot_reload",
+      "url": "https://dioxuslabs.com/learn/0.7/essentials/ui/hotreload/",
+      "source_date": "Official version 0.7 documentation; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "modify the structure, styling, and content of your user interface without recompiling your entire application"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_components_gallery",
+      "url": "https://dioxuslabs.github.io/dioxus-components/docs/",
+      "source_date": "Official Dioxus component gallery, current snapshot accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "context menu",
+        "dropdown menu",
+        "alert dialog",
+        "dialog",
+        "virtual list"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_components_repo",
+      "url": "https://github.com/DioxusLabs/dioxus-components",
+      "source_date": "Official component repository, current snapshot accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "The `main` branch targets Dioxus 0.8. Components compatible with Dioxus 0.7 live on the `v0.7` branch.",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_wgpu_canvas",
+      "url": "https://dioxuslabs.com/learn/0.7/essentials/advanced/breaking_out/",
+      "source_date": "Official version 0.7 documentation; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "write to a canvas element",
+        "canvas { id: \"dioxus-canvas\" }"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_workers",
+      "url": "https://dioxuslabs.com/learn/0.7/essentials/basics/async/",
+      "source_date": "Official version 0.7 documentation; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "use a web worker on the web",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_yew_changelog",
+      "url": "https://github.com/yewstack/yew/blob/master/CHANGELOG.md",
+      "source_date": "Official changelog: 0.23.0 (2026-03-10), 0.22.1 (2026-02-28), 0.22.0 (2025-12-08)",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "bumping from 0.22 should require no code changes for most users.",
+        "yew 0.23.0 (2026-03-10)"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_yew_rendering",
+      "url": "https://yew.rs/docs/advanced-topics/how-it-works",
+      "source_date": "Official Yew 0.23 docs; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "build a second copy of the virtual DOM",
+        "directly compare it to a virtual DOM",
+        "closely match the HTML that is generated for the page"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_yew_deployment",
+      "url": "https://yew.rs/docs/more/deployment",
+      "source_date": "Official Yew 0.23 docs; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "index_<hash>.js",
+        "index_bg_<hash>.wasm"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_yew_tutorial",
+      "url": "https://yew.rs/docs/tutorial",
+      "source_date": "Official Yew 0.23 tutorial; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "watch the project directory",
+        "rebuild your application if you modify any source files."
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_yew_events",
+      "url": "https://yew.rs/docs/concepts/html/events",
+      "source_date": "Official Yew 0.23 docs; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "Yew integrates with the `web-sys` crate and uses the events from that crate.",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_yew_agents",
+      "url": "https://yew.rs/docs/concepts/agents",
+      "source_date": "Official Yew 0.23 docs; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "Agents are a way to offload tasks to web workers.",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_yew_duskmoon",
+      "url": "https://github.com/duskmoon-dev/yew-duskmoon-ui",
+      "source_date": "Community Yew component repository, current snapshot accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "Dialog",
+        "Menu",
+        "TreeSelect"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_yew_virtualized",
+      "url": "https://docs.rs/crate/yew-virtualized/latest",
+      "source_date": "Published about 3.8 years before access; package 0.2.0",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "A `VirtualList` yew component that renders only the visible part of a scrollable list."
+      ],
+      "validation_note": "Direct docs.rs page open was unavailable in the browser tool; the official docs.rs indexed package result exposed the exact excerpt and package release age.",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_sycamore_versions",
+      "url": "https://docs.rs/crate/sycamore/latest",
+      "source_date": "Official docs.rs release list, current as accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "0.10.0-beta.1 (2026-11-09)",
+        "0.9.4 (2026-10-06)",
+        "0.9.2 (2025-09-23)"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_sycamore_rendering",
+      "url": "https://sycamore.dev/",
+      "source_date": "Official homepage, current snapshot accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "update the corresponding DOM nodes without re-running the component function",
+        "render HTML on the server and hydrate it on the client"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_sycamore_size_features",
+      "url": "https://docs.rs/crate/sycamore/latest",
+      "source_date": "Official docs.rs package page for Sycamore 0.9.4, current as accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "Source code size: 91.5 kB",
+        "This is the summed size of all the files inside the crates.io package for this release."
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_sycamore_input",
+      "url": "https://sycamore.dev/book/guide/data-binding",
+      "source_date": "Official Sycamore 0.9 docs; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "For instance, `value` uses the `on:input` event.",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_sycamore_view_dsl",
+      "url": "https://sycamore.dev/book/guide/view-dsl",
+      "source_date": "Official Sycamore 0.9 docs; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "aria-label=\"My paragraph\"",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_sycamore_hot_reload",
+      "url": "https://github.com/sycamore-rs/sycamore/blob/main/docs/next/introduction/your-first-app.md",
+      "source_date": "Official Sycamore 0.10 docs; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "This will build your app and automatically rebuild it whenever you make a change to your source file, which is very useful for development.",
+      "validation_note": "Direct GitHub page open was unavailable in the browser tool; the official indexed source result exposed the exact excerpt and the URL resolves in search.",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_sycamore_migration",
+      "url": "https://sycamore.dev/book/migration/0-8-to-0-9",
+      "source_date": "Official 0.8-to-0.9 migration guide; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "removal of the explicit `cx: Scope` in favor of implicitly tracking scopes",
+        "`RcSignal` has also been removed in favor of just using `Signal`"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_sycamore_ecosystem",
+      "url": "https://github.com/sycamore-rs/awesome-sycamore",
+      "source_date": "Sycamore-maintained curated list, current snapshot accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "Component Libraries",
+        "Nothing yet. Have something awesome to share?"
+      ],
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_sycamore_js_interop",
+      "url": "https://sycamore.dev/book/guide/js-interop",
+      "source_date": "Official Sycamore 0.9 docs; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "web-sys and js-sys crates have automatically generated bindings.",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "a_dioxus_wgpu_overlay",
+      "url": "https://dioxuslabs.com/learn/0.7/tutorial/next_steps/",
+      "source_date": "Official version 0.7 documentation; accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "excerpt": "overlay Dioxus on a WGPU scene",
+      "origin_report": "frameworks_a",
+      "validation_status": "delegated researcher reported source opened or official-index checked; see validation_note for direct-open exceptions"
+    },
+    {
+      "id": "b_benchmark",
+      "url": "https://krausest.github.io/js-framework-benchmark/index.html",
+      "access_date": "2026-12-27",
+      "source_date": "Official 2026 results page; Chrome 158 is shown as latest",
+      "excerpt": "JavaScript framework performance, measured.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_xilem_release",
+      "url": "https://github.com/linebender/xilem/releases",
+      "access_date": "2026-12-27",
+      "source_date": "2026-12-03 release",
+      "excerpt": "v0.5.0 released this 03 Dec; xilem_web; v0.4.0 released this 29 Oct; this is a transitory release.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_xilem_arch",
+      "url": "https://github.com/linebender/xilem/blob/main/ARCHITECTURE.md",
+      "access_date": "2026-12-27",
+      "source_date": "Current official architecture document",
+      "excerpt": "in xilem_web, the element tree is the DOM.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_xilem_web_readme",
+      "url": "https://github.com/linebender/xilem/blob/main/xilem_web/README.md",
+      "access_date": "2026-12-27",
+      "source_date": "Current official README",
+      "excerpt": "Experimental implementation of the Xilem architecture for the Web; prototype implementation; Run trunk serve.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_xilem_input",
+      "url": "https://docs.rs/xilem_web/latest/xilem_web/elements/html/struct.Input.html",
+      "access_date": "2026-12-27",
+      "source_date": "xilem_web 0.5.0 docs",
+      "excerpt": "type Element = Pod<HtmlInputElement>",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_xilem_readme",
+      "url": "https://github.com/linebender/xilem/blob/main/xilem/README.md",
+      "access_date": "2026-12-27",
+      "source_date": "Current official README",
+      "excerpt": "split; portal: a scrollable region; text_input: allows text to be edited",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_xilem_stability",
+      "url": "https://github.com/linebender/xilem/releases/tag/v0.4.0",
+      "access_date": "2026-12-27",
+      "source_date": "2026-10-29 release",
+      "excerpt": "alpha-quality software; expect to continue active development, including making major breaking changes.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_egui_release",
+      "url": "https://github.com/emilk/egui/releases",
+      "access_date": "2026-12-27",
+      "source_date": "2026-12-15 release",
+      "excerpt": "0.38.1; released this 15 Dec.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_eframe_web",
+      "url": "https://github.com/emilk/egui/blob/main/crates/eframe/README.md",
+      "access_date": "2026-12-27",
+      "source_date": "Current official README",
+      "excerpt": "WebGPU (when available) or WebGL2 for rendering; experimental screen reader; enabled explicitly; invisible DOM elements.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_eframe_cargo",
+      "url": "https://github.com/emilk/egui/blob/main/crates/eframe/Cargo.toml",
+      "access_date": "2026-12-27",
+      "source_date": "Current official manifest",
+      "excerpt": "Switching from wgpu (the default) to glow can significantly reduce your binary size (including the .wasm of a web app).",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_egui_ime",
+      "url": "https://github.com/emilk/egui/releases/tag/0.36.0",
+      "access_date": "2026-12-27",
+      "source_date": "2026-08-05 release",
+      "excerpt": "Autocomplete, autocorrect and IMEs now work correctly on iOS and android (on eframe web)!",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_egui_text_agent",
+      "url": "https://github.com/emilk/egui/blob/main/crates/eframe/src/web/text_agent.rs",
+      "access_date": "2026-12-27",
+      "source_date": "Current official source file",
+      "excerpt": "hidden <input> element used to capture IME and mobile keyboard input events.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_egui_stability",
+      "url": "https://github.com/emilk/egui/blob/main/crates/egui/src/lib.rs",
+      "access_date": "2026-12-27",
+      "source_date": "Current official source file",
+      "excerpt": "each new version having breaking changes.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_egui_menu",
+      "url": "https://docs.rs/egui/latest/egui/containers/menu/index.html",
+      "access_date": "2026-12-27",
+      "source_date": "Official egui API docs",
+      "excerpt": "Popup menus, context menus and menu bars.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_egui_virtual_table",
+      "url": "https://github.com/emilk/egui/issues/8092",
+      "access_date": "2026-12-27",
+      "source_date": "Maintainer-repository issue, opened 2026-04-11",
+      "excerpt": "TableBuilder virtualizes rows: only visible rows are laid out each frame.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_egui_dock",
+      "url": "https://docs.rs/egui_dock/latest/egui_dock/",
+      "access_date": "2026-12-27",
+      "source_date": "egui_dock 0.23.0 docs",
+      "excerpt": "provides docking support for egui.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_egui_threads",
+      "url": "https://github.com/emilk/egui/issues/4914",
+      "access_date": "2026-12-27",
+      "source_date": "Official issue opened 2024-08-04; historical compatibility report",
+      "excerpt": "fundamentally incompatible with wasm_thread, wasm-bindgen-rayon and wasm-mt",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_egui_embedded",
+      "url": "https://github.com/emilk/egui/releases/tag/0.38.0",
+      "access_date": "2026-12-27",
+      "source_date": "2026-12-01 release",
+      "excerpt": "support for using iframes on the web",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_slint_version",
+      "url": "https://docs.rs/crate/slint/latest",
+      "access_date": "2026-12-27",
+      "source_date": "slint 1.19.1 docs; release list through 2026-11-24",
+      "excerpt": "1.19.1 (2026-11-24); 1.19.0 (2026-11-16); 1.18.0 (2026-09-16); 1.17.0 (2026-06-24)",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_slint_blog",
+      "url": "https://slint.dev/blog/slint-1.19-released",
+      "access_date": "2026-12-27",
+      "source_date": "2026-11-16",
+      "excerpt": "Slint 1.19 introduces editions so we can make those improvements carefully, with you choosing when to adopt them.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_slint_editions",
+      "url": "https://docs.slint.dev/latest/docs/slint/guide/language/concepts/editions/",
+      "access_date": "2026-12-27",
+      "source_date": "Current official language-editions documentation",
+      "excerpt": "When a Slint release changes the behavior of the language, the change applies only if your edition is that release or newer.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_slint_web",
+      "url": "https://docs.slint.dev/latest/docs/slint/guide/platforms/web/",
+      "access_date": "2026-12-27",
+      "source_date": "Current official web guide",
+      "excerpt": "HTML <canvas> element using WebGL, without using the DOM or CSS; Accessibility features (such as screen readers) are not available.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_slint_list",
+      "url": "https://docs.slint.dev/latest/docs/slint/reference/std-widgets/views/listview/",
+      "access_date": "2026-12-27",
+      "source_date": "Current official widget documentation",
+      "excerpt": "elements are only instantiated if they are visible",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_slint_popup",
+      "url": "https://docs.slint.dev/latest/docs/slint/reference/window/popupwindow/",
+      "access_date": "2026-12-27",
+      "source_date": "Current official widget documentation",
+      "excerpt": "show a popup window like a tooltip or a popup menu.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_slint_dialog",
+      "url": "https://docs.slint.dev/latest/docs/slint/reference/window/dialog/",
+      "access_date": "2026-12-27",
+      "source_date": "Current official widget documentation",
+      "excerpt": "Dialog can be used in place of Window, but it has buttons that are automatically laid out.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_slint_menu",
+      "url": "https://docs.slint.dev/latest/docs/slint/reference/window/window/",
+      "access_date": "2026-12-27",
+      "source_date": "Current official widget documentation",
+      "excerpt": "Use the MenuBar element in a Window to declare the structure of a menu bar",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_slint_tree",
+      "url": "https://docs.slint.dev/latest/docs/slint/reference/property-types/builtin-enums/",
+      "access_date": "2026-12-27",
+      "source_date": "Current official API documentation",
+      "excerpt": "tree: The role for a TreeView or behaves like one. (Not provided yet)",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_slint_viewer",
+      "url": "https://docs.slint.dev/latest/docs/slint/guide/tooling/slint-viewer/",
+      "access_date": "2026-12-27",
+      "source_date": "Current official tooling documentation",
+      "excerpt": "reloading it as you edit",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_makepad_release",
+      "url": "https://github.com/makepad/makepad/releases",
+      "access_date": "2026-12-27",
+      "source_date": "2026-12-08 pre-release",
+      "excerpt": "Pre alpha release; pre-alpha",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_makepad_repo",
+      "url": "https://github.com/makepad/makepad",
+      "access_date": "2026-12-27",
+      "source_date": "Current official repository and README",
+      "excerpt": "saved edits hot-patch into the running app; --split emits a primary wasm plus secondary payloads; --no-threads trims the web thread bridge; code_editor",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_makepad_webpack",
+      "url": "https://github.com/makepad/makepad/blob/main/docs/agents/web-pack.md",
+      "access_date": "2026-12-27",
+      "source_date": "Current official build documentation",
+      "excerpt": "WebGL2 shader compiler; wasm is linked with the shader pack; fonts are cut to the glyphs used",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_makepad_a11y",
+      "url": "https://github.com/makepad/makepad/issues/196",
+      "access_date": "2026-12-27",
+      "source_date": "Maintainer comment and closure on 2026-11-23",
+      "excerpt": "reviewed it against the current code and our plans, and we have decided not to take it forward",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_makepad_widgets",
+      "url": "https://docs.rs/makepad-widgets/latest/makepad_widgets/index.html",
+      "access_date": "2026-12-27",
+      "source_date": "makepad-widgets 1.0.0 docs",
+      "excerpt": "dock; file_tree; flat_list; modal; popup_menu; portal_list",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_makepad_crate",
+      "url": "https://docs.rs/crate/makepad-widgets/latest",
+      "access_date": "2026-12-27",
+      "source_date": "2025-05-13 crate publication",
+      "excerpt": "1.0.0 (2025-05-13)",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_gpui_web",
+      "url": "https://gpui.rs/docs/platforms/web/",
+      "access_date": "2026-12-27",
+      "source_date": "Current official web documentation",
+      "excerpt": "GPUI apps run in the browser as WebAssembly; Trunk rebuilds the example and reloads the page; workers share WebAssembly memory through SharedArrayBuffer.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_gpui_versioning",
+      "url": "https://gpui.rs/docs/reference/versioning/",
+      "access_date": "2026-12-27",
+      "source_date": "Current official release policy documentation",
+      "excerpt": "GPUI is pre-1.0, so releases can introduce breaking changes.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_gpui_accessibility",
+      "url": "https://gpui.rs/docs/app/accessibility/",
+      "access_date": "2026-12-27",
+      "source_date": "Current official accessibility documentation",
+      "excerpt": "AccessKit adapters for macOS native accessibility, Windows UI Automation, and Linux AT-SPI.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_gpui_examples",
+      "url": "https://gpui.rs/docs/examples/",
+      "access_date": "2026-12-27",
+      "source_date": "Current official examples documentation",
+      "excerpt": "uniform_list: render visible rows; data_table: combine virtualized rows; input: text editing, selection, clipboard; tree; popover; set_menus",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_gpui_crate",
+      "url": "https://docs.rs/crate/gpui/latest",
+      "access_date": "2026-12-27",
+      "source_date": "gpui 0.3.0 published 2026-12-09",
+      "excerpt": "0.3.0 (2026-12-09); 0.2.2 (2025-10-22); Source code size: 9.0 MB",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_gpui_home",
+      "url": "https://gpui.rs/",
+      "access_date": "2026-12-27",
+      "source_date": "Current official homepage",
+      "excerpt": "Built with GPUI; Zed Multiplayer code editor; Delta Code forge on desktop and in the browser.",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "b_gpui_canvas",
+      "url": "https://github.com/zed-industries/zed/blob/main/crates/gpui_wgpu/src/wgpu_context.rs",
+      "access_date": "2026-12-27",
+      "source_date": "Current official GPUI renderer source",
+      "excerpt": "create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))",
+      "origin_report": "frameworks_b",
+      "validation_status": "delegated research source; per-source validation method was not recorded in the source object"
+    },
+    {
+      "id": "editor_graphite_codebase",
+      "title": "Graphite codebase overview",
+      "url": "https://graphite.art/volunteer/guide/codebase-overview/",
+      "source_date": "Undated live project documentation",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "The frontend's philosophy is to be as lightweight and minimal as possible.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_graphite_svelte_choice",
+      "title": "Switch from Vue to Svelte, Graphite issue #635",
+      "url": "https://github.com/GraphiteEditor/Graphite/issues/635",
+      "source_date": "Opened 2022-05-09",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present in maintainer comment.",
+      "excerpt": "This is probably a better long-term choice for runtime performance, better TypeScript and tooling support, and a simpler build system.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_graphite_gpu",
+      "title": "Graphene contributor documentation",
+      "url": "https://graphite.art/volunteer/guide/graphene/",
+      "source_date": "Undated live project documentation",
+      "access_date": "2026-12-27",
+      "validation": "Loaded through official search index; exact excerpt present in source result.",
+      "excerpt": "the renderer draws their results on the GPU with Vello through wgpu (WebGL2 in browsers).",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_graphite_status",
+      "title": "Graphite features and roadmap",
+      "url": "https://graphite.art/features/",
+      "source_date": "Undated live project page; page footer shows 2026 copyright",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "The current alpha version of Graphite is a tool for vector art and graphic design.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_graphite_desktop",
+      "title": "Graphite desktop application tracking issue #2535",
+      "url": "https://github.com/GraphiteEditor/Graphite/issues/2535",
+      "source_date": "Opened 2025-04-09",
+      "access_date": "2026-12-27",
+      "validation": "Loaded through official search index; exact excerpt present.",
+      "excerpt": "Web technologies, via CEF, are used to render just the editor UI to an offscreen texture",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_figma_canvas",
+      "title": "Building accessibility into a canvas-based product",
+      "url": "https://www.figma.com/blog/building-accessibility-into-a-canvas-based-product/",
+      "source_date": "2026-07-01",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "Figma’s canvas takes over rendering from the browser to maximize performance.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_figma_webgpu",
+      "title": "Figma rendering: Powered by WebGPU",
+      "url": "https://www.figma.com/blog/figma-rendering-powered-by-webgpu/",
+      "source_date": "2025-09-18",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "power a smooth, infinite canvas in the browser.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_figma_scale",
+      "title": "Keeping Figma fast",
+      "url": "https://www.figma.com/blog/keeping-figma-fast/",
+      "source_date": "2023-08-29",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "100 multiplayer editors moving layers and typing new text simultaneously.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_zed_gpui_blog",
+      "title": "GPUI Has Its Own Repository",
+      "url": "https://zed.dev/blog/gpui-own-repository",
+      "source_date": "2026-12-09",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "every pixel of Zed has been drawn by it since the beginning.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_zed_gpui_web_docs",
+      "title": "GPUI web platform documentation",
+      "url": "https://github.com/zed-industries/gpui/blob/main/docs/src/platforms/web.md",
+      "source_date": "Undated live repository documentation",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "GPUI apps run in the browser as WebAssembly.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_zed_current_platforms",
+      "title": "Zed repository README",
+      "url": "https://github.com/zed-industries/zed",
+      "source_date": "Undated live repository README",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "Other platforms are not yet available: Web.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_zed_gpui_browser_video",
+      "title": "How we got GPUI into the browser",
+      "url": "https://www.youtube.com/watch?v=4fj9CynHK64",
+      "source_date": "2026-11-24 (Zed Industries official channel)",
+      "access_date": "2026-12-27",
+      "validation": "Official video page and description returned; excerpt present in first-party description.",
+      "excerpt": "Building touch, scrolling and mobile keyboard support inside a single canvas",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_rerun_architecture",
+      "title": "Rerun architecture",
+      "url": "https://github.com/rerun-io/rerun/blob/main/ARCHITECTURE.md",
+      "source_date": "Undated live main-branch documentation",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "On web builds, we use WebGPU when available on the Web, but automatically fall back to a WebGL based emulation layer.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_rerun_embed",
+      "title": "Embed the Rerun Web Viewer",
+      "url": "https://github.com/rerun-io/rerun/blob/main/docs/content/howto/integrations/embed-web.md",
+      "source_date": "Undated live main-branch documentation",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "The Viewer creates a `<canvas>` on the provided `parentElement` and executes within it.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_ruffle_web_readme",
+      "title": "Ruffle web README",
+      "url": "https://github.com/ruffle-rs/ruffle/blob/master/web/README.md",
+      "source_date": "Undated live master-branch documentation",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "The actual Flash player written in Rust, and a javascript interface to it.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_ruffle_core_readme",
+      "title": "Ruffle core README",
+      "url": "https://github.com/ruffle-rs/ruffle/blob/master/web/packages/core/README.md",
+      "source_date": "Undated live master-branch documentation",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact code excerpt present.",
+      "excerpt": "container.appendChild(player);",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_photopea_rendering_2015",
+      "title": "Photopea 1.3: WebGL acceleration",
+      "url": "https://blog.photopea.com/photopea-1-3.html",
+      "source_date": "2015-08-26",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "WebGL is used for blending (for all blend modes), weighted average (used in masking and layer styles) and for user interface",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_photopea_scale_2017",
+      "title": "Creating Photopea",
+      "url": "https://blog.photopea.com/creating-photopea.html",
+      "source_date": "2017-12-14",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "has been visited by more than 2.5 millions of people, who spent 120 000 hours using it.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_onshape_architecture_2018",
+      "title": "How Does Onshape Really Work?",
+      "url": "https://www.onshape.com/en/blog/how-does-onshape-really-work",
+      "source_date": "2018-06-28",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "rendered with WebGL (in browsers) or OpenGL (for mobile apps).",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_onshape_ui_split_2019",
+      "title": "CAD Tech Support Has Never Been Easy, Until Now",
+      "url": "https://www.onshape.com/de/blog/cad-tech-support-has-never-been-easy-until-now",
+      "source_date": "Originally published 2019-05-09; live page accessed 2026-12-27",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "The local web browser displays menus using JavaScript and graphics using WebGL",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_onshape_webgl_help",
+      "title": "Hardware and Graphics Performance Recommendations",
+      "url": "https://cad.onshape.com/help/Content/Home/hardware_and_graphics_performance_recommendations.htm",
+      "source_date": "Undated current help documentation",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpt present.",
+      "excerpt": "Onshape requires WebGL 2.0.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "editor_photocraft_site",
+      "title": "PhotoCraft official product site",
+      "url": "https://photocraft.one/",
+      "source_date": "Undated live product site",
+      "access_date": "2026-12-27",
+      "validation": "Loaded; exact excerpts present.",
+      "excerpt": "The entire engine and UI compile directly to WebAssembly.",
+      "origin_report": "editor_cases"
+    },
+    {
+      "id": "kael_registry_versions",
+      "title": "Kael crate release history",
+      "url": "https://docs.rs/crate/kael/latest",
+      "source_date": "Crate release list: 0.4.1 and 0.4.0 on 2026-08-25; 0.3.1 on 2026-08-12; 0.3.0 on 2026-08-07",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "0.4.1 (2026-08-25)",
+        "0.4.0 (2026-08-25)",
+        "0.3.1 (2026-08-12)"
+      ],
+      "validation_status": "Official docs.rs indexed result confirmed these version/date strings; direct open served an older cached 0.2.0 page."
+    },
+    {
+      "id": "kael_readme",
+      "title": "Kael official repository README",
+      "url": "https://github.com/Augani/kael",
+      "source_date": "Current repository README snapshot accessed 2026-12-27; no authored date shown",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "WebAssembly/WebGL2 canvas in the browser."
+      ],
+      "validation_status": "Opened directly; exact excerpt present."
+    },
+    {
+      "id": "kael_status_primitives",
+      "title": "Kael status and shipped primitives",
+      "url": "https://github.com/Augani/kael",
+      "source_date": "Current repository README snapshot accessed 2026-12-27; no authored date shown",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "Kael 0.4 is a pre-1.0 production candidate.",
+        "The public API can still change before 1.0.",
+        "virtual and recycling lists",
+        "menus, dialogs"
+      ],
+      "validation_status": "Opened directly; exact excerpts present."
+    },
+    {
+      "id": "kael_browser_platform",
+      "title": "Kael official browser platform matrix",
+      "url": "https://github.com/Augani/kael",
+      "source_date": "Current repository README snapshot accessed 2026-12-27; no authored date shown",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "HTML canvas with in-page retained window surfaces",
+        "ARIA/IME bridges"
+      ],
+      "validation_status": "Opened directly; exact excerpts present."
+    },
+    {
+      "id": "fui_registry_versions",
+      "title": "FUI-RS crate release history",
+      "url": "https://docs.rs/crate/fui-rs/latest",
+      "source_date": "Crate release list: 0.4.2 published 2026-12-07; 0.4.1 and 0.4.0 published 2026-11-03",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "0.4.2 (2026-12-07)",
+        "0.4.1 (2026-11-03)",
+        "0.4.0 (2026-11-03)"
+      ],
+      "validation_status": "Official docs.rs indexed result confirmed the version/date strings; direct open was unavailable."
+    },
+    {
+      "id": "fui_repo",
+      "title": "FUI-RS official repository README",
+      "url": "https://github.com/zion-sati/fui-rs",
+      "source_date": "Current repository README snapshot accessed 2026-12-27; no authored date shown",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "retained-mode UI framework for Rust",
+        "browsers through WebAssembly",
+        "The third-party control and integration ecosystem is new."
+      ],
+      "validation_status": "Opened directly; exact excerpts present."
+    },
+    {
+      "id": "fui_maintainer_arch",
+      "title": "FUI-RS maintainer architecture update",
+      "url": "https://github.com/WebAssembly/design/discussions/1590",
+      "source_date": "Maintainer update 2026-07-30",
+      "access_date": "2026-12-27",
+      "excerpt": [
+        "FUI-RS now exists as a published retained Rust UI SDK",
+        "canvas-rendered controls can support ARIA, keyboard navigation, selectable text, IME",
+        "The current uncached browser runtime is approximately 7.6 MB transferred with Brotli."
+      ],
+      "validation_status": "Opened directly; exact excerpts present in dated maintainer update."
+    }
+  ],
+  "references": [
+    "https://krausest.github.io/js-framework-benchmark/index.html",
+    "https://krausest.github.io/js-framework-benchmark/2026/chrome152.html",
+    "https://docs.rs/crate/leptos/latest",
+    "https://github.com/leptos-rs/leptos/issues/4707",
+    "https://book.leptos.dev/router/17_nested_routing.html",
+    "https://book.leptos.dev/deployment/binary_size.html",
+    "https://book.leptos.dev/view/05_forms.html",
+    "https://github.com/ifiokjr/leptos_aria",
+    "https://github.com/leptos-rs/cargo-leptos/blob/main/README.md",
+    "https://github.com/leptos-rs/awesome-leptos",
+    "https://github.com/leptix/leptix",
+    "https://book.leptos.dev/web_sys.html",
+    "https://github.com/leptos-rs/leptos/discussions/2760",
+    "https://github.com/leptos-rs/leptos/releases",
+    "https://github.com/DioxusLabs/dioxus/releases",
+    "https://docs.rs/crate/dioxus/latest",
+    "https://dioxuslabs.com/blog/release-070/",
+    "https://dioxuslabs.com/learn/0.7/essentials/ui/render/",
+    "https://dioxuslabs.com/learn/0.7/guides/platforms/web/",
+    "https://dioxuslabs.com/learn/0.7/tutorial/next_steps/",
+    "https://github.com/DioxusLabs/dioxus-components",
+    "https://dioxuslabs.com/learn/0.7/essentials/ui/attributes/",
+    "https://dioxuslabs.com/learn/0.7/essentials/ui/hotreload/",
+    "https://dioxuslabs.github.io/dioxus-components/docs/",
+    "https://dioxuslabs.com/learn/0.7/essentials/advanced/breaking_out/",
+    "https://dioxuslabs.com/learn/0.7/essentials/basics/async/",
+    "https://github.com/yewstack/yew/blob/master/CHANGELOG.md",
+    "https://yew.rs/docs/advanced-topics/how-it-works",
+    "https://yew.rs/docs/more/deployment",
+    "https://yew.rs/docs/tutorial",
+    "https://yew.rs/docs/concepts/html/events",
+    "https://yew.rs/docs/concepts/agents",
+    "https://github.com/duskmoon-dev/yew-duskmoon-ui",
+    "https://docs.rs/crate/yew-virtualized/latest",
+    "https://docs.rs/crate/sycamore/latest",
+    "https://sycamore.dev/",
+    "https://sycamore.dev/book/guide/data-binding",
+    "https://sycamore.dev/book/guide/view-dsl",
+    "https://github.com/sycamore-rs/sycamore/blob/main/docs/next/introduction/your-first-app.md",
+    "https://sycamore.dev/book/migration/0-8-to-0-9",
+    "https://github.com/sycamore-rs/awesome-sycamore",
+    "https://sycamore.dev/book/guide/js-interop",
+    "https://github.com/linebender/xilem/releases",
+    "https://github.com/linebender/xilem/blob/main/ARCHITECTURE.md",
+    "https://github.com/linebender/xilem/blob/main/xilem_web/README.md",
+    "https://docs.rs/xilem_web/latest/xilem_web/elements/html/struct.Input.html",
+    "https://github.com/linebender/xilem/blob/main/xilem/README.md",
+    "https://github.com/linebender/xilem/releases/tag/v0.4.0",
+    "https://github.com/emilk/egui/releases",
+    "https://github.com/emilk/egui/blob/main/crates/eframe/README.md",
+    "https://github.com/emilk/egui/blob/main/crates/eframe/Cargo.toml",
+    "https://github.com/emilk/egui/releases/tag/0.36.0",
+    "https://github.com/emilk/egui/blob/main/crates/eframe/src/web/text_agent.rs",
+    "https://github.com/emilk/egui/blob/main/crates/egui/src/lib.rs",
+    "https://docs.rs/egui/latest/egui/containers/menu/index.html",
+    "https://github.com/emilk/egui/issues/8092",
+    "https://docs.rs/egui_dock/latest/egui_dock/",
+    "https://github.com/emilk/egui/issues/4914",
+    "https://github.com/emilk/egui/releases/tag/0.38.0",
+    "https://docs.rs/crate/slint/latest",
+    "https://slint.dev/blog/slint-1.19-released",
+    "https://docs.slint.dev/latest/docs/slint/guide/language/concepts/editions/",
+    "https://docs.slint.dev/latest/docs/slint/guide/platforms/web/",
+    "https://docs.slint.dev/latest/docs/slint/reference/std-widgets/views/listview/",
+    "https://docs.slint.dev/latest/docs/slint/reference/window/popupwindow/",
+    "https://docs.slint.dev/latest/docs/slint/reference/window/dialog/",
+    "https://docs.slint.dev/latest/docs/slint/reference/window/window/",
+    "https://docs.slint.dev/latest/docs/slint/reference/property-types/builtin-enums/",
+    "https://docs.slint.dev/latest/docs/slint/guide/tooling/slint-viewer/",
+    "https://github.com/makepad/makepad/releases",
+    "https://github.com/makepad/makepad",
+    "https://github.com/makepad/makepad/blob/main/docs/agents/web-pack.md",
+    "https://github.com/makepad/makepad/issues/196",
+    "https://docs.rs/makepad-widgets/latest/makepad_widgets/index.html",
+    "https://docs.rs/crate/makepad-widgets/latest",
+    "https://gpui.rs/docs/platforms/web/",
+    "https://gpui.rs/docs/reference/versioning/",
+    "https://gpui.rs/docs/app/accessibility/",
+    "https://gpui.rs/docs/examples/",
+    "https://docs.rs/crate/gpui/latest",
+    "https://gpui.rs/",
+    "https://github.com/zed-industries/zed/blob/main/crates/gpui_wgpu/src/wgpu_context.rs",
+    "https://graphite.art/volunteer/guide/codebase-overview/",
+    "https://github.com/GraphiteEditor/Graphite/issues/635",
+    "https://graphite.art/volunteer/guide/graphene/",
+    "https://graphite.art/features/",
+    "https://github.com/GraphiteEditor/Graphite/issues/2535",
+    "https://www.figma.com/blog/building-accessibility-into-a-canvas-based-product/",
+    "https://www.figma.com/blog/figma-rendering-powered-by-webgpu/",
+    "https://www.figma.com/blog/keeping-figma-fast/",
+    "https://zed.dev/blog/gpui-own-repository",
+    "https://github.com/zed-industries/gpui/blob/main/docs/src/platforms/web.md",
+    "https://github.com/zed-industries/zed",
+    "https://www.youtube.com/watch?v=4fj9CynHK64",
+    "https://github.com/rerun-io/rerun/blob/main/ARCHITECTURE.md",
+    "https://github.com/rerun-io/rerun/blob/main/docs/content/howto/integrations/embed-web.md",
+    "https://github.com/ruffle-rs/ruffle/blob/master/web/README.md",
+    "https://github.com/ruffle-rs/ruffle/blob/master/web/packages/core/README.md",
+    "https://blog.photopea.com/photopea-1-3.html",
+    "https://blog.photopea.com/creating-photopea.html",
+    "https://www.onshape.com/en/blog/how-does-onshape-really-work",
+    "https://www.onshape.com/de/blog/cad-tech-support-has-never-been-easy-until-now",
+    "https://cad.onshape.com/help/Content/Home/hardware_and_graphics_performance_recommendations.htm",
+    "https://photocraft.one/",
+    "https://docs.rs/crate/kael/latest",
+    "https://github.com/Augani/kael",
+    "https://github.com/Augani/kael",
+    "https://github.com/Augani/kael",
+    "https://docs.rs/crate/fui-rs/latest",
+    "https://github.com/zion-sati/fui-rs",
+    "https://github.com/WebAssembly/design/discussions/1590"
+  ]
+}

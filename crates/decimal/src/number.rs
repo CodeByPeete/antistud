@@ -1,0 +1,419 @@
+use std::cmp::Ordering;
+use std::fmt;
+use std::hash::{Hash, Hasher};
+use std::ops::{Add, Mul, Neg, Sub};
+use std::str::FromStr;
+
+use ethnum::{I256, U256};
+
+/// Significant digits kept by arithmetic.
+const DIGITS: u32 = 32;
+/// Significant digits a number can hold at all.
+const CAPACITY: u32 = 38;
+/// The largest power of ten, up or down, a number can reach. Beyond it, it becomes zero or stays at the limit.
+const LARGEST_SCALE: i32 = 1_000;
+
+/// `mantissa / 10^scale`, with at most 38 significant digits.
+///
+/// Trailing zeros are kept, as `1.50` is a different spelling of `1.5`; comparing ignores them.
+#[derive(Clone, Copy, Default)]
+pub struct Decimal {
+    mantissa: i128,
+    scale: i32,
+}
+
+/// The text is not a number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ParseError;
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("not a number")
+    }
+}
+
+impl std::error::Error for ParseError {}
+
+impl Decimal {
+    /// 0
+    pub const ZERO: Self = Self::new(0, 0);
+    /// 1
+    pub const ONE: Self = Self::new(1, 0);
+    /// 2
+    pub const TWO: Self = Self::new(2, 0);
+    /// The ratio of a circle's circumference to its diameter.
+    pub const PI: Self = Self::new(31_415_926_535_897_932_384_626_433_832_795, 31);
+
+    /// `mantissa / 10^scale`. A mantissa beyond 38 digits is not accepted by the compiler or saturates.
+    pub const fn new(mantissa: i128, scale: i32) -> Self {
+        Self { mantissa, scale }
+    }
+
+    /// How many digits stand behind the point, trailing zeros included. Negative for whole tens.
+    pub const fn scale(self) -> i32 {
+        self.scale
+    }
+
+    /// Whether the value is zero.
+    pub const fn is_zero(self) -> bool {
+        self.mantissa == 0
+    }
+
+    /// Whether the value is below zero.
+    pub const fn is_negative(self) -> bool {
+        self.mantissa < 0
+    }
+
+    /// The value without its sign.
+    pub const fn abs(self) -> Self {
+        Self::new(self.mantissa.abs(), self.scale)
+    }
+
+    /// The exact value of a 32-bit float, or zero if it has none. Values below 10^-14 keep 38 digits.
+    pub fn from_f32(value: f32) -> Self {
+        Self::from_f64(f64::from(value))
+    }
+
+    /// The value of a 64-bit float to 38 digits, or zero if it has none.
+    pub fn from_f64(value: f64) -> Self {
+        if value == 0.0 || !value.is_finite() {
+            return Self::ZERO;
+        }
+        let bits = value.to_bits();
+        let exponent = ((bits >> 52) & 0x7ff) as i32;
+        let fraction = bits & ((1 << 52) - 1);
+        let (mut mantissa, mut power) =
+            if exponent == 0 { (fraction, -1074) } else { (fraction | (1 << 52), exponent - 1075) };
+        let spare = mantissa.trailing_zeros();
+        mantissa >>= spare;
+        power += spare as i32;
+
+        // m * 2^p = m * 5^-p / 10^-p; the wide number is shortened whenever it runs full.
+        let (mut digits, mut scale) = (U256::from(mantissa), 0);
+        let factor = if power < 0 { U256::new(5) } else { U256::new(2) };
+        for _ in 0..power.unsigned_abs() {
+            if digits.leading_zeros() < 4 {
+                digits /= U256::new(10);
+                scale -= 1;
+            }
+            digits *= factor;
+        }
+        scale += (-power).max(0);
+        let result = Self::rounded(digits, scale, CAPACITY);
+        if value < 0.0 { -result } else { result }
+    }
+
+    /// The nearest 64-bit float.
+    pub fn to_f64(self) -> f64 {
+        const EXACT: [f64; 23] = [
+            1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18,
+            1e19, 1e20, 1e21, 1e22,
+        ];
+        if self.mantissa.unsigned_abs() < 1 << 53 {
+            // Both sides are exact floats, so one operation rounds once and correctly.
+            let mantissa = self.mantissa as f64;
+            if let Some(power) = EXACT.get(self.scale.unsigned_abs() as usize) {
+                return if self.scale >= 0 { mantissa / power } else { mantissa * power };
+            }
+        }
+        self.reparsed()
+    }
+
+    /// The nearest 32-bit float.
+    pub fn to_f32(self) -> f32 {
+        const HALFWAY: u64 = 1 << 28;
+        let near = self.to_f64();
+        // Rounding twice only goes wrong when the first step lands exactly between two 32-bit floats.
+        if near.to_bits() & (2 * HALFWAY - 1) == HALFWAY { self.reparsed() } else { near as f32 }
+    }
+
+    fn reparsed<F: FromStr + Default>(self) -> F {
+        format!("{}e{}", self.mantissa, -self.scale).parse().unwrap_or_default()
+    }
+
+    /// Rounded to this many digits behind the point, halves away from zero.
+    pub fn round_places(self, places: i32) -> Self {
+        if self.scale > places {
+            Self::shortened(self.mantissa, self.scale, (self.scale - places) as u32)
+        } else {
+            let missing = (places - self.scale) as u32;
+            let padded = power_of_ten(missing).and_then(|power| self.mantissa.checked_mul(power));
+            padded.map_or(self, |mantissa| Self::new(mantissa, places))
+        }
+    }
+
+    /// Without the zeros at its end.
+    pub fn stripped(self) -> Self {
+        if self.mantissa == 0 {
+            return Self::ZERO;
+        }
+        let mut result = self;
+        while result.mantissa % 10 == 0 {
+            result = Self::new(result.mantissa / 10, result.scale - 1);
+        }
+        result
+    }
+
+    /// The quotient, or nothing when dividing by zero.
+    pub fn checked_div(self, divisor: Self) -> Option<Self> {
+        if divisor.is_zero() {
+            return None;
+        }
+        // Enough extra digits for a quotient of at least 33; a remainder can only matter for exact halves.
+        let wanted = DIGITS + 2 + digits(divisor.mantissa.unsigned_abs());
+        let extra = wanted.saturating_sub(digits(self.mantissa.unsigned_abs()));
+        let numerator = U256::from(self.mantissa.unsigned_abs()) * U256::new(10).pow(extra);
+        let denominator = U256::from(divisor.mantissa.unsigned_abs());
+        let quotient = numerator / denominator;
+        let scale = self.scale.saturating_sub(divisor.scale);
+        let result = Self::rounded(quotient, scale.saturating_add(extra as i32), DIGITS);
+        // An exact quotient is as short as possible, but not shorter than the operands ask for.
+        let mut shortest = result;
+        while shortest.scale > scale && shortest.mantissa % 10 == 0 {
+            shortest = Self::new(shortest.mantissa / 10, shortest.scale - 1);
+        }
+        let result = if quotient * denominator == numerator { shortest } else { result };
+        Some(if (self.mantissa < 0) != (divisor.mantissa < 0) { -result } else { result })
+    }
+
+    /// The square root, or nothing for a value below zero.
+    pub fn sqrt(self) -> Option<Self> {
+        if self.is_negative() {
+            return None;
+        }
+        // The root of m * 10^2k is the root of m times 10^k.
+        let mut extra = 2 * (DIGITS + 2) - digits(self.mantissa.unsigned_abs());
+        if (self.scale + extra as i32) % 2 != 0 {
+            extra += 1;
+        }
+        let square = U256::from(self.mantissa.unsigned_abs()) * U256::new(10).pow(extra);
+        if square == U256::ZERO {
+            return Some(Self::ZERO);
+        }
+        let mut root = U256::ONE << (256 - square.leading_zeros()).div_ceil(2);
+        loop {
+            let next = (root + square / root) >> 1;
+            if next >= root {
+                break;
+            }
+            root = next;
+        }
+        Some(Self::rounded(root, (self.scale + extra as i32) / 2, DIGITS))
+    }
+
+    /// The remainder of a division that rounds towards zero, or nothing when dividing by zero.
+    pub fn checked_rem(self, divisor: Self) -> Option<Self> {
+        let times = self.checked_div(divisor)?;
+        let whole = if times.scale > 0 {
+            power_of_ten(times.scale as u32).map_or(Self::ZERO, |power| Self::new(times.mantissa / power, 0))
+        } else {
+            times
+        };
+        Some(self - whole * divisor)
+    }
+
+    /// The number the digits stand for, rounded to at most `limit` of them.
+    fn rounded(mut mantissa: U256, mut scale: i32, limit: u32) -> Self {
+        let length = wide_digits(mantissa);
+        if length > limit {
+            let surplus = length - limit;
+            let power = U256::new(10).pow(surplus);
+            mantissa = (mantissa + power / 2) / power;
+            scale = scale.saturating_sub(surplus as i32);
+            if wide_digits(mantissa) > limit {
+                mantissa /= U256::new(10);
+                scale -= 1;
+            }
+        }
+        if scale > LARGEST_SCALE { Self::ZERO } else { Self::new(mantissa.as_i128(), scale.max(-LARGEST_SCALE)) }
+    }
+
+    fn shortened(mantissa: i128, scale: i32, surplus: u32) -> Self {
+        let scale = scale - surplus as i32;
+        let Some(power) = power_of_ten(surplus) else { return Self::new(0, scale) };
+        let half_away = if mantissa < 0 { -(power / 2) } else { power / 2 };
+        Self::new((mantissa / power) + (mantissa % power + half_away) / power, scale)
+    }
+}
+
+fn power_of_ten(exponent: u32) -> Option<i128> {
+    10i128.checked_pow(exponent)
+}
+
+fn digits(value: u128) -> u32 {
+    value.checked_ilog10().map_or(1, |log| log + 1)
+}
+
+fn wide_digits(value: U256) -> u32 {
+    if *value.high() == 0 {
+        return digits(*value.low());
+    }
+    let mut count = 38;
+    let mut rest = value / U256::new(10).pow(38);
+    while rest != U256::ZERO {
+        rest /= U256::new(10);
+        count += 1;
+    }
+    count
+}
+
+impl Neg for Decimal {
+    type Output = Self;
+    fn neg(self) -> Self {
+        Self::new(-self.mantissa, self.scale)
+    }
+}
+
+impl Add for Decimal {
+    type Output = Self;
+    fn add(self, other: Self) -> Self {
+        let (fine, coarse) = if self.scale >= other.scale { (self, other) } else { (other, self) };
+        let distance = (fine.scale - coarse.scale) as u32;
+        let sum = power_of_ten(distance)
+            .and_then(|power| coarse.mantissa.checked_mul(power))
+            .and_then(|aligned| aligned.checked_add(fine.mantissa));
+        if let Some(sum) = sum {
+            let result = Self::rounded(U256::from(sum.unsigned_abs()), fine.scale, DIGITS);
+            return if sum < 0 { -result } else { result };
+        }
+        // Too far apart to align in full: what is far below the last digit only counts as a trace.
+        let room = (DIGITS + 4).min(distance);
+        let aligned = I256::from(coarse.mantissa) * I256::new(10).pow(room);
+        let scale = coarse.scale + room as i32;
+        let lost = distance - room;
+        let trace = power_of_ten(lost).map_or(0, |power| fine.mantissa / power);
+        let trace = if trace == 0 { fine.mantissa.signum() } else { trace };
+        let sum = aligned + I256::from(trace);
+        let result = Self::rounded(sum.unsigned_abs(), scale, DIGITS);
+        if sum < I256::ZERO { -result } else { result }
+    }
+}
+
+impl Sub for Decimal {
+    type Output = Self;
+    fn sub(self, other: Self) -> Self {
+        self + -other
+    }
+}
+
+impl Mul for Decimal {
+    type Output = Self;
+    fn mul(self, other: Self) -> Self {
+        let product = U256::from(self.mantissa.unsigned_abs()) * U256::from(other.mantissa.unsigned_abs());
+        let result = Self::rounded(product, self.scale.saturating_add(other.scale), DIGITS);
+        if (self.mantissa < 0) != (other.mantissa < 0) { -result } else { result }
+    }
+}
+
+impl Ord for Decimal {
+    fn cmp(&self, other: &Self) -> Ordering {
+        if self.scale == other.scale {
+            return self.mantissa.cmp(&other.mantissa);
+        }
+        (*self - *other).mantissa.cmp(&0)
+    }
+}
+
+impl PartialOrd for Decimal {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for Decimal {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for Decimal {}
+
+impl Hash for Decimal {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        let short = self.stripped();
+        (short.mantissa, short.scale).hash(state);
+    }
+}
+
+impl From<i32> for Decimal {
+    fn from(value: i32) -> Self {
+        Self::new(i128::from(value), 0)
+    }
+}
+
+impl FromStr for Decimal {
+    type Err = ParseError;
+
+    /// Reads `1.5`, `.5`, `1.`, `+1`, `1e-3`; never a comma. Digits beyond the 32nd are rounded away.
+    fn from_str(text: &str) -> Result<Self, ParseError> {
+        let bytes = text.as_bytes();
+        let (negative, unsigned) = match bytes {
+            [b'-', rest @ ..] => (true, rest),
+            [b'+', rest @ ..] => (false, rest),
+            rest => (false, rest),
+        };
+        let (mut mantissa, mut scale) = (0u128, 0i32);
+        let (mut any, mut point, mut kept, mut round_up) = (false, false, 0, None);
+        let mut rest = unsigned;
+        while let [byte, tail @ ..] = rest {
+            match byte {
+                b'0'..=b'9' => {
+                    any = true;
+                    let digit = u128::from(byte - b'0');
+                    if kept < DIGITS {
+                        mantissa = mantissa * 10 + digit;
+                        kept += u32::from(mantissa != 0);
+                        scale += i32::from(point);
+                    } else {
+                        round_up.get_or_insert(digit >= 5);
+                        scale -= i32::from(!point);
+                    }
+                }
+                b'.' if !point => point = true,
+                _ => break,
+            }
+            if scale.abs() > LARGEST_SCALE {
+                return Err(ParseError);
+            }
+            rest = tail;
+        }
+        if !any {
+            return Err(ParseError);
+        }
+        if let [b'e' | b'E', exponent @ ..] = rest {
+            let exponent: i32 = std::str::from_utf8(exponent).ok().and_then(|t| t.parse().ok()).ok_or(ParseError)?;
+            scale = scale.checked_sub(exponent).ok_or(ParseError)?;
+        } else if !rest.is_empty() {
+            return Err(ParseError);
+        }
+        if scale.abs() > LARGEST_SCALE {
+            return Err(ParseError);
+        }
+        let mantissa = U256::from(mantissa + u128::from(round_up == Some(true)));
+        let result = Self::rounded(mantissa, scale, DIGITS);
+        Ok(if negative { -result } else { result })
+    }
+}
+
+impl fmt::Display for Decimal {
+    /// The shortest plain spelling: no exponent, no trailing zeros, no zero before the point.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let short = self.stripped();
+        let digits = short.mantissa.unsigned_abs().to_string();
+        let sign = if short.mantissa < 0 { "-" } else { "" };
+        if short.scale <= 0 {
+            return write!(f, "{sign}{digits}{:0<1$}", "", short.scale.unsigned_abs() as usize);
+        }
+        let places = short.scale as usize;
+        match digits.len().checked_sub(places) {
+            Some(whole) => write!(f, "{sign}{}.{}", &digits[..whole], &digits[whole..]),
+            None => write!(f, "{sign}.{digits:0>places$}"),
+        }
+    }
+}
+
+impl fmt::Debug for Decimal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}

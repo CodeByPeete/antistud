@@ -1,0 +1,15 @@
+[package]
+name = "tools"
+description = "Everything that changes a part by itself."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+decimal.workspace = true
+mesh.workspace = true
+ldraw.workspace = true

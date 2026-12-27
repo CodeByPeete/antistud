@@ -1,0 +1,761 @@
+{
+  "version": "1.0",
+  "date": "2026-12-27",
+  "model": "gpt-6-luna",
+  "scope": "Comparative reference research for the interface redesign of a web rewrite of LDPartEditor. This is not a product specification or a claim of feature parity.",
+  "method": "Primary product documentation, standards, release notes and design write-ups were opened and exact snippets confirmed on-page. When the web index could not read a live application/forum, T3 browser preview was used. Saved screenshots are browser captures of referenced UI or documentation imagery.",
+  "summary": [
+    "The most reusable pattern is not to reproduce one CAD layout: retain predictable, resizable panels; vary commands by workflow/selection; make the full command catalog searchable; preserve direct numeric input during transforms; and let experts personalize shortcuts and panels.",
+    "The LDraw ecosystem strongly validates part/library palettes, color selection, viewports, step/timeline structures, part hierarchy and status/shortcut hints. Part authoring and pattern/geometry utilities are distinct jobs from general brick assembly.",
+    "Text/visual systems work best when their relationship is explicit: a documented source of truth, synchronized focus/selection, live preview, visible errors and a recoverable last-valid visual state.",
+    "For canvas accessibility, keep semantic DOM controls and an accessible object/tree representation alongside the canvas; include keyboard operation, non-drag alternatives, visible focus, appropriately sized targets, and progressive enhancement for nonstandard hardware."
+  ],
+  "research_areas": [
+    {
+      "id": "1",
+      "title": "Browser and modern 3D/CAD editors",
+      "coverage": [
+        "Plasticity",
+        "Onshape",
+        "Shapr3D",
+        "Spline",
+        "Womp",
+        "Blender 4.5 LTS and 5.3",
+        "Nomad",
+        "Rhino 8",
+        "Fusion",
+        "SketchUp for Web",
+        "Blockbench web"
+      ],
+      "practice_notes": [
+        "Use workflow- or selection-sensitive tool groups and command search so a smaller default toolbar does not make the feature surface undiscoverable.",
+        "Keep a stable scene/object inspector; swap contextual fields based on selection rather than moving the whole interface unpredictably.",
+        "Combine a quick radial/context menu for high-frequency local operations with command search and ordinary menus for breadth.",
+        "Keep direct numeric entry in the transform gesture; offer adjustable visual scale, theme and panel layout as preferences.",
+        "Use dock/resizable layouts for expert work, but ship a coherent default arrangement with a reset-to-default action."
+      ],
+      "source_ids": [
+        "p1-plasticity-radial",
+        "p1-plasticity-release",
+        "p1-onshape-ui",
+        "p1-onshape-search",
+        "p1-shapr3d",
+        "p1-spline",
+        "p1-womp",
+        "p1-blender45",
+        "p1-blender53",
+        "p1-blender-numeric",
+        "p1-nomad",
+        "p1-rhino-window",
+        "p1-rhino-docking",
+        "p1-fusion-ui",
+        "p1-fusion-marking",
+        "p1-sketchup",
+        "p1-blockbench",
+        "p1-blockbench-web"
+      ]
+    },
+    {
+      "id": "2",
+      "title": "LEGO and LDraw ecosystem",
+      "coverage": [
+        "BrickLink Studio and PartDesigner",
+        "LDCad",
+        "LeoCAD",
+        "Mecabricks Workshop",
+        "LDPatternCreator",
+        "Philo's SlicerPro and utilities",
+        "LDraw.org viewer",
+        "LDrawJS",
+        "Chris Collins LDraw browser viewer/builder",
+        "Tessera WIP"
+      ],
+      "practice_notes": [
+        "Repeated spatial primitives are a part picker/library, color palette, scene viewport, model/part tree and optional steps/timeline.",
+        "A specialized part editor can share library semantics with a brick assembly editor without forcing part-authoring controls into everyday building.",
+        "Status lines and contextual item actions can expose compatibility, mirrors, copy/transform, snap state and shortcut help near the selected object.",
+        "Current web projects range from an official transient-upload viewer to beta/independent editors; label their maturity and limitations rather than treating them as parity benchmarks."
+      ],
+      "source_ids": [
+        "p2-studio",
+        "p2-partdesigner",
+        "p2-ldcad",
+        "p2-leocad",
+        "p2-mecabricks",
+        "p2-pattern",
+        "p2-pattern-files",
+        "p2-ldraw-catalog",
+        "p2-philo-slicer",
+        "p2-ldraw-viewer",
+        "p2-ldrawjs-forum",
+        "p2-collins",
+        "p2-tessera"
+      ]
+    },
+    {
+      "id": "3",
+      "title": "Dense professional interfaces and low-cognitive-load practices",
+      "coverage": [
+        "Figma UI3",
+        "Linear",
+        "Zed",
+        "VS Code",
+        "Raycast"
+      ],
+      "practice_notes": [
+        "Make the command palette searchable and reachable by a stable keyboard gesture; display results with short descriptions, context and shortcut assignments.",
+        "Offer both key-to-command and command-to-key lookup, searchable shortcut help, editable context-aware bindings, and tooltips/status hints for discovery.",
+        "Keep panels visible and resize/collapse predictably; Figma's own redesign retrospective documents reverting floating panels after professional-user feedback.",
+        "Use property inspectors and contextual/radial menus together: keep the inspector for persistent state and expose a small local command set near the cursor when helpful.",
+        "Distinguish a live preview affordance from modality: Onshape documents preview inside feature dialogs; combine that affordance with a non-modal inspector only if the editor interaction model supports it."
+      ],
+      "source_ids": [
+        "p3-figma-approach",
+        "p3-figma-redesign",
+        "p3-linear",
+        "p3-zed",
+        "p3-vscode",
+        "p3-raycast",
+        "p1-onshape-search",
+        "p1-spline",
+        "p1-plasticity-radial",
+        "p1-fusion-marking"
+      ]
+    },
+    {
+      "id": "4",
+      "title": "Text and visual views of the same document",
+      "coverage": [
+        "OpenSCAD",
+        "CadQuery/CQ-editor",
+        "build123d",
+        "Zoo Design Studio/KCL",
+        "SVG Edit",
+        "Typst web app"
+      ],
+      "practice_notes": [
+        "State which representation is authoritative. Zoo explicitly declares KCL the source of truth; OpenSCAD and CQ-editor demonstrate file-change reload from an external editor.",
+        "Keep code and visual selection linked, and make split, editor-only, preview-only and second-window arrangements available.",
+        "Show live geometry when text changes; keep last-valid geometry during syntax errors, highlight the code location and preserve coherent undo histories.",
+        "Use native text inputs/editors rather than drawing code editing inside canvas; provide an accessible object tree as a bridge between source and geometry."
+      ],
+      "source_ids": [
+        "p4-openscad",
+        "p4-cqeditor",
+        "p4-build123d",
+        "p4-zoo-kcl",
+        "p4-zoo-editor",
+        "p4-svgedit",
+        "p4-typst"
+      ]
+    },
+    {
+      "id": "5",
+      "title": "Accessibility and non-mouse input",
+      "coverage": [
+        "WCAG 2.2",
+        "ARIA toolbar pattern",
+        "HTML canvas standard",
+        "Pointer Events Level 3",
+        "WebHID SpaceMouse"
+      ],
+      "practice_notes": [
+        "Treat canvas as a visual interaction surface, not the only semantic interface: include focusable, equivalently actionable DOM controls and an accessible scene/part tree.",
+        "All operations must be keyboard operable; transform, pan, resize, reorder and other drag operations need a non-drag single-pointer alternative unless dragging is essential.",
+        "Use visible focus and a toolbar's one-tab-stop/arrow-key pattern when it is semantically a grouped toolbar; use native controls and names wherever possible.",
+        "Design pointer handling for mouse, touch and pen through Pointer Events; add WebHID as optional SpaceMouse progressive enhancement because browser support is limited.",
+        "Target WCAG 2.2 AA pointer target minimum of 24×24 CSS px or a documented exception/spacing allowance; avoid carrying a dense desktop icon grid unchanged into touch layouts.",
+        "Keep focus visibly indicated in all keyboard-operated chrome and follow the user's platform conventions for activation and navigation."
+      ],
+      "source_ids": [
+        "p5-wcag",
+        "p5-drag-target",
+        "p5-aria-toolbar",
+        "p5-canvas",
+        "p5-pointerevents",
+        "p5-webhid",
+        "p5-spacemouse",
+        "p5-keyboard",
+        "p5-focus"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "p1-plasticity-radial",
+      "title": "Plasticity Manual — Radial Menu",
+      "url": "https://plasticity-document-revisions.vercel.app/plasticity-essentials/radial-menu.en",
+      "kind": "official product manual",
+      "excerpt": "The Radial Menu is a circular interface for executing commands.",
+      "relevance": "Cursor-centered command wheel; it can be keyboard-bound, searched from the command palette and customized.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-plasticity-release",
+      "title": "Plasticity 26.2 Release Notes",
+      "url": "https://plasticity-document-revisions.vercel.app/whats-new",
+      "kind": "official release notes",
+      "excerpt": "a number of interface refinements across the Outliner, panels, and gizmos.",
+      "relevance": "Current release demonstrates continuing interface tuning alongside feature additions.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-onshape-ui",
+      "title": "Onshape Help — User Interface Basics",
+      "url": "https://cad.onshape.com/help/Content/Home/user_interface_basics.htm",
+      "kind": "official product documentation",
+      "excerpt": "Located at the top of the page, these toolbars change based on the current workflow.",
+      "relevance": "Workflow groups, resolution-aware toolbar compaction and search help manage a broad feature surface.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-onshape-search",
+      "title": "Onshape Help — Search Tools",
+      "url": "https://cad.onshape.com/help/Content/Home/search_tools.htm",
+      "kind": "official product documentation",
+      "excerpt": "As you type, Onshape provides suggestions and results on the left side of the dialog.",
+      "relevance": "Tool lookup includes descriptions, custom features, recently used items and an option to highlight tools in the toolbar.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-shapr3d",
+      "title": "Shapr3D Help — Accessing Tools",
+      "url": "https://support.shapr3d.com/hc/en-us/articles/7378907587484-Accessing-tools",
+      "kind": "official product documentation",
+      "excerpt": "As you make selections in your project, Shapr3D predicts what tools you want to use next and makes them available at the left.",
+      "relevance": "Selection-sensitive tool suggestions and command search reduce menu hunting; the UI also documents platform/handedness customization.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-spline",
+      "title": "Spline Documentation — Understanding Spline's UI",
+      "url": "https://docs.spline.design/basics/understanding-splines-ui",
+      "kind": "official product documentation",
+      "excerpt": "With nothing selected these are the scene's own settings",
+      "relevance": "A persistent property inspector can stay in place while changing fields between scene-level settings and selected-object properties.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-womp",
+      "title": "Womp Docs — Get Started",
+      "url": "https://flowerpecker.womp.com/docs/get-started/",
+      "kind": "official product documentation",
+      "excerpt": "Inside a project, switch views with the buttons Flow, Split and 3D Stage.",
+      "relevance": "Browser-first 3D modeling exposes a distinct split view alongside node/flow and 3D stage; docs checked as of Nov 2026.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-blender45",
+      "title": "Blender 4.5 LTS Manual — Window System Introduction",
+      "url": "https://docs.blender.org/manual/en/4.5/interface/window_system/introduction.html",
+      "kind": "official product documentation",
+      "excerpt": "Blender makes heavy use of keyboard shortcuts to speed up work. These can be customized in the Keymap Editor.",
+      "relevance": "Blender 4.5 explicitly supports a shortcut-heavy workflow with editable keymaps.",
+      "checked_via": "T3 preview navigation and page text confirmed"
+    },
+    {
+      "id": "p1-blender53",
+      "title": "Blender 5.3 Manual — Window System Introduction",
+      "url": "https://docs.blender.org/manual/en/latest/interface/window_system/introduction.html",
+      "kind": "official product documentation",
+      "excerpt": "Blender has several options for visibility customization, including resolution scale, and the ability to load custom fonts.",
+      "relevance": "Current manual documents adjustable UI scale/font and theme customization; the Topbar / Areas / Status Bar structure remains documented.",
+      "checked_via": "T3 preview navigation and page text confirmed"
+    },
+    {
+      "id": "p1-blender-numeric",
+      "title": "Blender 5.3 Manual — Numeric Input",
+      "url": "https://docs.blender.org/manual/en/latest/scene_layout/object/editing/transform/control/numeric_input.html",
+      "kind": "official product documentation",
+      "excerpt": "Using the mouse for transformations is convenient, but if you require more precise control, you can also enter numeric values.",
+      "relevance": "After starting a transform, users can type exact values without switching to a separate dialog; the viewport footer shows entered values.",
+      "checked_via": "T3 preview navigation and page text confirmed"
+    },
+    {
+      "id": "p1-nomad",
+      "title": "Nomad Manual — Interface Menu",
+      "url": "https://nomadsculpt.com/manual/interface",
+      "kind": "official product documentation",
+      "excerpt": "The interface tab controls the color, size and layout of Nomad's user interface.",
+      "relevance": "Nomad exposes appearance and layout controls, plus keyboard/stylus/gamepad bindings; a useful touch/pen reference.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-rhino-window",
+      "title": "Rhino 8 Help — The Rhino Window",
+      "url": "https://docs.mcneel.com/rhino/8/help/en-us/user_interface/rhino_window.htm",
+      "kind": "official product documentation",
+      "excerpt": "What you type will input to the command-line unless you are typing in a value box on a panel.",
+      "relevance": "Rhino treats command entry as a global interaction surface while respecting focus in numeric property fields.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-rhino-docking",
+      "title": "Rhino 8 Help — Manage Toolbars",
+      "url": "https://docs.mcneel.com/rhino/8/help/en-us/user_interface/using_toolbars.htm",
+      "kind": "official product documentation",
+      "excerpt": "Dock sites (blue squares) appear around the target container.",
+      "relevance": "Rhino documents floating, tabbed, resizable and dockable tool/panel containers; it starts with a curated subset of many toolbars.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-fusion-ui",
+      "title": "Autodesk Fusion Help — Fusion Interface",
+      "url": "https://help.autodesk.com/view/fusion360/ENU/?contextId=LP-STEPS-P13N-SNP-GS-OTH-CRD-1",
+      "kind": "official product documentation",
+      "excerpt": "The contextual tab displays on the Toolbar alongside the other tabs within the workspace, while the contextual tools are active.",
+      "relevance": "Contextual command groups appear with an active mode and disappear on exit rather than permanently expanding the toolbar.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-fusion-marking",
+      "title": "Autodesk Fusion Help — Marking Menu Reference",
+      "url": "https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GUID-6514ABC1-CB75-4F0B-AB0E-316FAD36BA93.htm",
+      "kind": "official product documentation",
+      "excerpt": "Right-click anywhere in the canvas, and the Marking menu will appear around your cursor.",
+      "relevance": "The radial menu combines a frequently used first-level ring with contextual/overflow commands; contents vary by workspace and active command.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-sketchup",
+      "title": "SketchUp for Web Help — Navigating SketchUp for Web",
+      "url": "https://help.sketchup.com/en/sketchup-web/navigating-sketchup-web",
+      "kind": "official product documentation",
+      "excerpt": "The Expanded Toolset is home to all of your other SketchUp tools.",
+      "relevance": "The web editor separates starter tools from the full toolset; status/instructor and measurements support active-tool guidance and precise entry.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-blockbench",
+      "title": "Blockbench Wiki — Overview & Tips",
+      "url": "https://blockbench.net/wiki/guides/blockbench-overview-tips/",
+      "kind": "official product documentation",
+      "excerpt": "The default Blockbench interface consists of the Viewport, Left Sidebar, Right Sidebar, Menu Bar, Main Toolbar, Mode Tabs and Status Bar.",
+      "relevance": "Mode-dependent sidebars contain different panels; a strong browser-based example of preserving a structured, dense 3D workspace.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p1-blockbench-web",
+      "title": "Microsoft Learn — Getting Started with Blockbench",
+      "url": "https://learn.microsoft.com/en-us/minecraft/creator/documents/blockbench",
+      "kind": "platform documentation",
+      "excerpt": "Blockbench is available both as a web application and as a downloadable desktop application.",
+      "relevance": "Confirms browser access and equivalent editing functionality; Microsoft clearly labels Blockbench as third-party software.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p2-studio",
+      "title": "BrickLink Studio Help — Build Mode Interface",
+      "url": "https://studiohelp.bricklink.com/hc/en-us/articles/5406574588823-Build-mode-interface",
+      "kind": "official product documentation",
+      "excerpt": "Building mode is Studio’s main interface. This is where you can view models and create your designs.",
+      "relevance": "Layout includes viewport, building palette, color palette, project tabs, step list, toolbar and status line with contextual part actions.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p2-partdesigner",
+      "title": "BrickLink Studio Help — What is PartDesigner?",
+      "url": "https://studiohelp.bricklink.com/hc/en-us/articles/5872512112663-What-is-PartDesigner",
+      "kind": "official product documentation",
+      "excerpt": "PartDesigner is a desktop application that allows you to create parts and connectivity info to use in Studio.",
+      "relevance": "Reference for specialized part authoring integrated with a larger assembly/build application.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p2-ldcad",
+      "title": "LDCad Docs — GUI Introduction",
+      "url": "https://www.melkert.net/LDCad/docs/gui",
+      "kind": "official product documentation",
+      "excerpt": "By default the screen is divided into five regions, namely: A toolbar, The color bin, The part bin, The editing area and a status bar.",
+      "relevance": "Dense interface has pinned/reusable context menus, shortcut hints in the status bar, resizable/undockable bins and a source window.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p2-leocad",
+      "title": "LeoCAD Docs — Basic Tutorial",
+      "url": "https://www.leocad.org/docs/tutorial1.html",
+      "kind": "official product documentation",
+      "excerpt": "a workspace to the left and tool windows to the right.",
+      "relevance": "Standard layout combines model views, searchable parts with preview, colors, step/timeline tools and configurable keyboard controls.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p2-mecabricks",
+      "title": "Mecabricks — Workshop 101",
+      "url": "https://stage.mecabricks.com/en/forum/discussions/63c9d6455ca7e62179f36e96?page=1",
+      "kind": "community-authored guide hosted on Mecabricks",
+      "excerpt": "The lower part of your browser window is where you select the part that you want to add.",
+      "relevance": "Primer documents bottom parts/category strip, color palette, selection/target points, transform gizmos and keyboard rotation; warns LDD/MLCad users need a mindset shift.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p2-pattern",
+      "title": "SourceForge — LDPatternCreator Home",
+      "url": "https://sourceforge.net/p/patterncreator/home/Home/",
+      "kind": "project-maintained product page",
+      "excerpt": "The LDPatternCreator is the vector based development tool for textured DAT-parts.",
+      "relevance": "A dedicated vector pattern-authoring workflow is distinct from general part geometry editing.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p2-pattern-files",
+      "title": "SourceForge — LDPatternCreator Files",
+      "url": "https://sourceforge.net/projects/patterncreator/files/",
+      "kind": "project file listing",
+      "excerpt": "Download Latest Version LPC_1_7_7_SRC.7z (18.3 MB)",
+      "relevance": "The listing is dated 2024-09-15 and shows 1.7.7 source; the LDraw wiki says 1.6.9 (2019), so treat version metadata as inconsistent/stale.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p2-ldraw-catalog",
+      "title": "LDraw.org — Third Party Software",
+      "url": "https://www.ldraw.org/downloads-2/third-party-software.html",
+      "kind": "official community catalog",
+      "excerpt": "a multiplatform LDraw editor that lets you edit LDraw model documents in real-time.",
+      "relevance": "Directory classifies editors, viewers/publishing, utilities and part-author tools; lists LDPartEditor and LDPatternCreator separately.",
+      "checked_via": "web.open/find; exact excerpt confirmed"
+    },
+    {
+      "id": "p2-philo-slicer",
+      "title": "Philo — SlicerPro, a LDraw slicing and stamping tool",
+      "url": "https://philohome.com/isecalc/slicerpro.htm",
+      "kind": "utility author documentation",
+      "excerpt": "It is a simple console application, source code is provided below to anyone willing to integrate it in a more palatable user interface.",
+      "relevance": "SlicerPro is a geometry utility, not a finished GUI; author recommends a front end (LETGUI), reinforcing the value of cohesive orchestration.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p2-ldraw-viewer",
+      "title": "LDraw.org — LDraw Model Viewer",
+      "url": "https://www.ldraw.org/tools/ldraw-model-viewer.html",
+      "kind": "official community tool",
+      "excerpt": "The model submitted here is uploaded to LDraw.org for processing but is not permanently stored.",
+      "relevance": "A basic browser viewer/upload path exists, but it is not a full part editor and server-side upload is transient.",
+      "checked_via": "web.open; redirected to live library.ldraw.org/model-viewer"
+    },
+    {
+      "id": "p2-ldrawjs-forum",
+      "title": "LDraw.org Forums — New web studio for ldraw",
+      "url": "https://forums.ldraw.org/t/new-web-studio-for-ldraw/6667",
+      "kind": "developer announcement and community feedback",
+      "excerpt": "I just released my first beta version.",
+      "relevance": "Late-2026 open-source browser replacement beta is live at ldrawjs.github.io; early feedback flags Undo routing, part search and snapping as usability gaps.",
+      "checked_via": "T3 preview navigation and page text confirmed"
+    },
+    {
+      "id": "p2-collins",
+      "title": "Chris Collins — LDraw Viewer and Brick Builder",
+      "url": "https://geekychris.github.io/tools/ldraw/",
+      "kind": "live independent web tool",
+      "excerpt": "Open LDraw .ldr, .mpd and .dat models in the browser",
+      "relevance": "Nov 2026 browser viewer combines step playback, submodels, section plane and per-step parts lists with a stud-grid builder; discloses a limited packaged library and older remote mirror.",
+      "checked_via": "web.open and T3 preview navigation; exact excerpt confirmed"
+    },
+    {
+      "id": "p2-tessera",
+      "title": "LDraw.org Forums — Tessera (work in progress)",
+      "url": "https://forums.ldraw.org/t/tessera-a-new-viewer-for-ldraw-models-work-in-progress-teaser/6675",
+      "kind": "developer announcement and community discussion",
+      "excerpt": "It is still in development and there is nothing to download yet.",
+      "relevance": "Author describes a cross-platform desktop studio, browser studio and embeddable viewer with staged rendering, animation and instructions; treat it as WIP.",
+      "checked_via": "T3 preview navigation and page text confirmed"
+    },
+    {
+      "id": "p3-figma-approach",
+      "title": "Figma Blog — Our Approach to Designing UI3",
+      "url": "https://www.figma.com/blog/our-approach-to-designing-ui3/",
+      "kind": "official design write-up",
+      "excerpt": "For the full rollout of UI3, we’re reversing the change so that panels are fixed, but still resizable to allow for greater flexibility.",
+      "relevance": "After beta feedback, floating panels that cramped the canvas and slowed habitual users were reversed; fixed/resizable panels are a lesson for long-session CAD.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p3-figma-redesign",
+      "title": "Figma Blog — Inside the Redesigned Figma",
+      "url": "https://www.figma.com/blog/behind-our-redesign-ui3/",
+      "kind": "official design write-up",
+      "excerpt": "These iterations made the work environment too unstable",
+      "relevance": "Keep panels predictable; allow resize/collapse and keep canvas central without hover-only disappearing chrome.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p3-linear",
+      "title": "Linear Changelog — Keyboard Shortcuts Help",
+      "url": "https://linear.app/changelog/2021-03-25-keyboard-shortcuts-help",
+      "kind": "official changelog",
+      "excerpt": "we’ve redesigned our keyboard shortcuts help screen and made it searchable.",
+      "relevance": "Keyboard accelerators need a searchable discovery surface, not just a static list known to experts.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p3-zed",
+      "title": "Zed Docs — Key Bindings",
+      "url": "https://zed.dev/docs/key-bindings",
+      "kind": "official product documentation",
+      "excerpt": "Zed’s key binding system is fully customizable. You can rebind any action, create key sequences, and define context-specific bindings.",
+      "relevance": "Keymap editor is reachable from command palette and shows defaults with direct edit affordances; keymap presets ease migration.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p3-vscode",
+      "title": "VS Code Docs — Keyboard Shortcuts",
+      "url": "https://code.visualstudio.com/docs/configure/keybindings",
+      "kind": "official product documentation",
+      "excerpt": "In the Keyboard Shortcuts editor, you can filter on specific keystrokes to see which commands are bound to which keys.",
+      "relevance": "Support both key-to-command and command-to-key lookup, plus context-sensitive shortcuts.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p3-raycast",
+      "title": "Raycast Manual — Search Bar",
+      "url": "https://manual.raycast.com/search-bar",
+      "kind": "official product documentation",
+      "excerpt": "The Search Bar is the single input at the top of the Raycast window, where everything starts.",
+      "relevance": "Keyboard-first root search uses live results, aliases, favorites, hotkeys and an action panel as a single discoverable entry point.",
+      "checked_via": "web.open/find; exact excerpt confirmed"
+    },
+    {
+      "id": "p4-openscad",
+      "title": "OpenSCAD Manual — Using an External Editor",
+      "url": "https://files.openscad.org/documentation/manual/Using_an_external_Editor_with_OpenSCAD.html",
+      "kind": "official product manual",
+      "excerpt": "OpenSCAD recognizes the file change and automatically recompiles accordingly.",
+      "relevance": "Text editor can remain the editing authority while geometry auto-refreshes on save; docs explicitly support separate monitors.",
+      "checked_via": "T3 preview navigation and exact page text confirmed"
+    },
+    {
+      "id": "p4-cqeditor",
+      "title": "CadQuery — CQ-editor Repository",
+      "url": "https://github.com/CadQuery/CQ-editor",
+      "kind": "official project repository",
+      "excerpt": "Automatic code reloading - you can use your favourite editor",
+      "relevance": "Desktop PyQt reference provides automatic code reload, script debugger that steps through model changes and an object-stack inspector.",
+      "checked_via": "web.open/find; exact excerpt confirmed"
+    },
+    {
+      "id": "p4-build123d",
+      "title": "build123d Docs — Installation and Browser Viewer",
+      "url": "https://github.com/build123d/build123d/blob/main/docs/getting_started/installation.rst",
+      "kind": "official project documentation",
+      "excerpt": "write the script in whatever you already use, and run it with the Python that build123d is installed in.",
+      "relevance": "Separates source editor choice from a browser-hosted OCP geometry viewer; useful boundary for an integrated text/visual workspace.",
+      "checked_via": "official page retrieved by web search; exact excerpt confirmed"
+    },
+    {
+      "id": "p4-zoo-kcl",
+      "title": "Zoo Docs — KCL",
+      "url": "https://zoo.dev/docs/kcl",
+      "kind": "official product documentation",
+      "excerpt": "KCL is the source of truth behind Zoo models",
+      "relevance": "Explicit source-of-truth statement, with generated geometry editable as readable text and shareable in versionable .kcl files.",
+      "checked_via": "web.open/find; exact excerpt confirmed"
+    },
+    {
+      "id": "p4-zoo-editor",
+      "title": "Zoo Design Studio Docs — Text Editor",
+      "url": "https://zoo.dev/docs/zoo-design-studio/features/workspace/code-editor",
+      "kind": "official product documentation",
+      "excerpt": "Place Text Editor beside Modeling using Arrange.",
+      "relevance": "Guide demonstrates inspecting and changing the same extrusion via feature tree and KCL text; errors highlight source lines.",
+      "checked_via": "web.open/find; exact excerpt confirmed"
+    },
+    {
+      "id": "p4-svgedit",
+      "title": "SVG Edit Guide — Live SVG Source",
+      "url": "https://svgedit.app/guide/",
+      "kind": "official product documentation",
+      "excerpt": "Valid edits update the canvas live.",
+      "relevance": "Canvas selection highlights corresponding source/inspector fields, source edits update artwork, invalid drafts retain last-valid drawing, and source undo is separated by context.",
+      "checked_via": "web.open/find; exact excerpt confirmed"
+    },
+    {
+      "id": "p4-typst",
+      "title": "Typst Docs — Export and Preview",
+      "url": "https://typst.app/docs/web-app/export-and-preview/",
+      "kind": "official product documentation",
+      "excerpt": "the preview panel which shows what your project looks like as you type.",
+      "relevance": "Web app defaults to editor/preview split, can show either alone or pop preview to another window; strong live-preview layout reference.",
+      "checked_via": "web.open/find; exact excerpt confirmed"
+    },
+    {
+      "id": "p5-wcag",
+      "title": "W3C — WCAG 2.2 Recommendation",
+      "url": "https://www.w3.org/TR/WCAG22/",
+      "kind": "W3C Recommendation",
+      "excerpt": "WCAG 2.2 covers a wide range of recommendations for making web content more accessible.",
+      "relevance": "Use WCAG 2.2 as conformance target, including keyboard operability, focus visibility, dragging alternatives and pointer target size.",
+      "checked_via": "web.open; page states W3C Recommendation"
+    },
+    {
+      "id": "p5-drag-target",
+      "title": "W3C WAI — What's New in WCAG 2.2",
+      "url": "https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/",
+      "kind": "W3C guidance",
+      "excerpt": "All functionality that uses a dragging movement for operation can be achieved by a single pointer without dragging",
+      "relevance": "Provide click/keyboard/numeric alternatives for drag-only transforms and panel resizing; minimum target is 24×24 CSS px unless an exception applies.",
+      "checked_via": "web.open/find; exact excerpt confirmed"
+    },
+    {
+      "id": "p5-aria-toolbar",
+      "title": "W3C WAI-ARIA APG — Toolbar Pattern",
+      "url": "https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/",
+      "kind": "W3C authoring guidance",
+      "excerpt": "the keyboard tab sequence includes one stop for the toolbar and arrow keys move focus among the controls",
+      "relevance": "Use one tab stop plus arrow navigation for true grouped toolbars; use native semantic buttons and labels rather than applying toolbar role indiscriminately.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p5-canvas",
+      "title": "WHATWG HTML Standard — Canvas",
+      "url": "https://html.spec.whatwg.org/multipage/canvas.html",
+      "kind": "web platform standard",
+      "excerpt": "must also provide content that, when presented to the user, conveys essentially the same function or purpose as the canvas's bitmap.",
+      "relevance": "Expose scene/object structure and equivalent actionable controls outside the canvas; interactive canvas parts need corresponding focusable fallback elements.",
+      "checked_via": "web.open/find; exact excerpt confirmed"
+    },
+    {
+      "id": "p5-pointerevents",
+      "title": "W3C — Pointer Events Level 3",
+      "url": "https://www.w3.org/TR/pointerevents3/",
+      "kind": "W3C Recommendation",
+      "excerpt": "hardware-agnostic pointer input from devices including a mouse, pen, or touchscreen.",
+      "relevance": "Build common pointer interactions with Pointer Events so mouse, pen and touch are first-class inputs, while handling each device's available capabilities appropriately.",
+      "checked_via": "web.open; page states W3C Recommendation"
+    },
+    {
+      "id": "p5-webhid",
+      "title": "MDN — WebHID API",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebHID_API",
+      "kind": "browser API reference",
+      "excerpt": "This feature is not Baseline because it does not work in some of the most widely-used browsers.",
+      "relevance": "SpaceMouse/WebHID should be optional progressive enhancement with explicit compatibility checks, connection permission and standard mouse/touch fallback.",
+      "checked_via": "web.open/find; exact excerpt confirmed"
+    },
+    {
+      "id": "p5-spacemouse",
+      "title": "IFC-Lite Docs — SpaceMouse through 3Dconnexion Driver",
+      "url": "https://ltplus-ag.github.io/ifc-lite/guide/spacemouse-driver/",
+      "kind": "live browser product documentation",
+      "excerpt": "The viewer supports 3Dconnexion SpaceMouse devices over WebHID by default.",
+      "relevance": "Concrete browser implementation exists, but docs limit default support to Chromium and report testing only on macOS/Chrome/SpaceMouse Compact.",
+      "checked_via": "web.open/find; exact excerpt confirmed"
+    },
+    {
+      "id": "p5-keyboard",
+      "title": "W3C WAI — Understanding WCAG 2.1.1 Keyboard",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",
+      "kind": "W3C guidance",
+      "excerpt": "Most actions carried out by a pointing device can also be done from the keyboard",
+      "relevance": "WAI explicitly notes moving, sizing and dragging objects can be keyboard-operated when movement path itself is not essential; keyboard equivalents should be discoverable.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    },
+    {
+      "id": "p5-focus",
+      "title": "W3C WAI — Understanding WCAG 2.4.7 Focus Visible",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html",
+      "kind": "W3C guidance",
+      "excerpt": "Ensure each item receiving focus has a visible indicator.",
+      "relevance": "Keyboard focus should remain visible in dense editor chrome, including panels, command search, tree rows, numeric inputs and toolbars.",
+      "checked_via": "web.open; exact excerpt confirmed"
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/blender.png",
+      "source_url": "https://docs.blender.org/manual/en/latest/interface/window_system/introduction.html",
+      "caption": "Blender 5.3 default workspace and editor/area structure."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/blockbench.png",
+      "source_url": "https://blockbench.net/wiki/guides/blockbench-overview-tips/",
+      "caption": "Blockbench viewport, panels, mode tabs and toolbar layout."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/bricklink-studio.png",
+      "source_url": "https://studiohelp.bricklink.com/hc/en-us/articles/5406574588823-Build-mode-interface",
+      "caption": "BrickLink Studio build-mode interface and model/parts/steps panels."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/figma-ui3.png",
+      "source_url": "https://www.figma.com/blog/our-approach-to-designing-ui3/",
+      "caption": "Figma UI3 redesigned canvas and panel arrangement."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/fusion.png",
+      "source_url": "https://help.autodesk.com/view/fusion360/ENU/?contextId=LP-STEPS-P13N-SNP-GS-OTH-CRD-1",
+      "caption": "Fusion desktop UI map and workspace-based command organization."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/ldcad.png",
+      "source_url": "https://www.melkert.net/LDCad/docs/gui",
+      "caption": "LDCad dense editing area, palette/bin and toolbar layout."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/leocad.png",
+      "source_url": "https://www.leocad.org/docs/tutorial1.html",
+      "caption": "LeoCAD workspace and parts/tool windows."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/nomad.png",
+      "source_url": "https://nomadsculpt.com/manual/interface",
+      "caption": "Nomad interface customization and tool organization."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/onshape.png",
+      "source_url": "https://cad.onshape.com/help/Content/Home/user_interface_basics.htm",
+      "caption": "Onshape Part Studio toolbar and property/feature layout."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/plasticity.png",
+      "source_url": "https://plasticity-document-revisions.vercel.app/plasticity-essentials/plasticity-interface/outliner",
+      "caption": "Plasticity Outliner and viewport interface documentation image."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/rhino8.png",
+      "source_url": "https://docs.mcneel.com/rhino/8/help/en-us/user_interface/rhino_window.htm",
+      "caption": "Rhino 8 window with command line, viewport and panels."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/shapr3d.png",
+      "source_url": "https://support.shapr3d.com/hc/en-us/articles/7378907587484-Accessing-tools",
+      "caption": "Shapr3D adaptive tool access and floating side menus."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/spline.png",
+      "source_url": "https://docs.spline.design/basics/understanding-splines-ui",
+      "caption": "Spline editor with outliner, stage tabs, property panel and viewport."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/typst.png",
+      "source_url": "https://typst.app/docs/tutorial/writing-in-typst/",
+      "caption": "Typst web editor and live document preview."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/womp-editor-doc.png",
+      "source_url": "https://flowerpecker.womp.com/docs/get-started/",
+      "caption": "Womp browser editor navigation and views from product documentation."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/zoo-studio.png",
+      "source_url": "https://zoo.dev/design-studio",
+      "caption": "Zoo Design Studio visual model and code-oriented workspace."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/ldrawjs.png",
+      "source_url": "https://ldrawjs.github.io/ldrawjs/",
+      "caption": "Live LDrawJS browser Studio beta (captured from the running app)."
+    },
+    {
+      "path": "/tmp/ldpe/research/reference-ui/images/ldraw-viewer-builder.png",
+      "source_url": "https://geekychris.github.io/tools/ldraw/",
+      "caption": "Independent browser LDraw viewer and stud-grid builder (captured from the running app)."
+    }
+  ],
+  "limitations": [
+    "Evidence for interface behavior comes primarily from product documentation, not controlled usability studies; this records documented practice and design write-ups rather than measured superiority.",
+    "Mecabricks Workshop 101 is a community-authored guide hosted on Mecabricks, not a vendor-authored help-center article.",
+    "The LDPatternCreator wiki and SourceForge listing disagree on version metadata; this report preserves the discrepancy instead of asserting an authoritative current stable version.",
+    "Tessera is explicitly WIP; LDrawJS is explicitly a first beta; the independent browser viewer/builder discloses a limited packaged library and older remote mirror. None should be treated as established full LDPartEditor equivalents.",
+    "WebHID does not have broad baseline browser availability. A SpaceMouse feature should remain optional and retain accessible standard input alternatives."
+  ]
+}
