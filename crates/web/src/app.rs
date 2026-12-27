@@ -286,7 +286,7 @@ impl App {
             Request::ChooseFolder(layer) => self.choose_folder(layer).await,
             Request::UsualFolder(layer) => self.usual_folder(layer).await,
             Request::KeepLibrary => self.keep_library().await,
-            Request::SecondWindow => window::open(self),
+            Request::SecondWindow => window::open(self).await,
             Request::ResetSettings => settings::reset(self).await,
             Request::Set(..) | Request::Toggle(_) | Request::ResizePalette(_) => {
                 let answered = self.settings.write().answer(&request);

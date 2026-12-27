@@ -4,6 +4,7 @@ use editor::{Screen, Shelf, commands};
 use super::Dialog;
 use crate::app::{Overlay, use_app};
 use crate::controls::Row;
+use crate::device;
 use crate::settings::read_text;
 
 /// What this program is, who made it and what it is made of.
@@ -130,12 +131,7 @@ pub fn Help() -> Element {
                 button { class: "push", onclick: move |_| app.overlay.set(Some(Overlay::Screen(Screen::Keys))), "All keys" }
                 button {
                     class: "push",
-                    onclick: move |_| {
-                        if let Some(window) = web_sys::window() {
-                            // Only a page without a window can't print.
-                            let _ = window.print();
-                        }
-                    },
+                    onclick: move |_| async { drop(device::print().await) },
                     "Print or save as PDF"
                 }
             }

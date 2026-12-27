@@ -50,6 +50,10 @@ extern "C" {
     pub async fn keep_only(beginnings: Array) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(catch)]
     pub async fn persist() -> Result<JsValue, JsValue>;
+    #[wasm_bindgen(catch, js_name = openWindow)]
+    pub async fn open_window(address: &str, name: &str) -> Result<JsValue, JsValue>;
+    #[wasm_bindgen(catch)]
+    pub async fn print() -> Result<JsValue, JsValue>;
     #[wasm_bindgen(catch)]
     pub async fn hold(name: &str) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(catch)]

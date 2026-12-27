@@ -169,7 +169,21 @@ export async function keepOnly(beginnings) {
 /** Asks the browser not to throw anything away when it runs out of space. */
 export const persist = async () => Boolean(await navigator.storage.persist?.());
 
-// Windows of this program.
+// Windows of this program. Browsers do other work while they open or print one, which Rust can't take while it waits, so
+// both begin after it is done.
+
+/** Opens a window, or finds it again by its name. Says whether the browser allows it. */
+export async function openWindow(address, name) {
+  await null;
+  const opened = window.open(address, name, "popup,width=1200,height=800");
+  opened?.focus();
+  return Boolean(opened);
+}
+
+export async function print() {
+  await null;
+  window.print();
+}
 
 /** Holds a name as long as this window lives. */
 export const hold = (name) => new Promise((done) => void navigator.locks.request(name, () => (done(), new Promise(() => {}))));

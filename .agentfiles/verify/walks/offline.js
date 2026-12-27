@@ -34,7 +34,10 @@ async (page, url, pictures, start) => {
   // It can be installed: a manifest with everything a browser wants.
   const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
   same('the name', manifest.name, await page.title()); same('icons', await Promise.all(manifest.icons.map(async ({ src }) => (await page.request.get(url + src)).ok())), [true, true, true]);
-  const cdp = await page.context().newCDPSession(page); same('the browser would install it', (await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.map((error) => error.errorId).filter((error) => error !== 'in-incognito'), []);
+  // Only Chrome tells.
+  if (page.context().browser().browserType().name() === 'chromium') {
+    const cdp = await page.context().newCDPSession(page); same('the browser would install it', (await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.map((error) => error.errorId).filter((error) => error !== 'in-incognito'), []);
+  }
 
   // Without the graphics chip the page says so, and the text can still be changed.
   const other = await page.context().newPage(); other.setDefaultTimeout(10000);

@@ -34,7 +34,7 @@ pub fn first() -> Option<String> {
 }
 
 /// Opens the second window, or shows it if it is there.
-pub fn open(app: App) {
+pub async fn open(app: App) {
     if app.is_second {
         return app.say("This is the second window");
     }
@@ -44,11 +44,8 @@ pub fn open(app: App) {
         begin(app, Mirror::first());
     }
     let address = format!("?{WITH}={session}");
-    let opened = web_sys::window()
-        .map(|window| window.open_with_url_and_target_and_features(&address, &session, "popup,width=1200,height=800"));
-    match opened {
-        Some(Ok(Some(second))) => drop(second.focus()),
-        _ => app.fail("The browser doesn't allow a second window. Let it open windows for this page"),
+    if !device::open_window(&address, &session).await.is_ok_and(|opened| opened.is_truthy()) {
+        app.fail("The browser doesn't allow a second window. Let it open windows for this page");
     }
 }
 

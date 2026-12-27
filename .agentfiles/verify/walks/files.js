@@ -69,6 +69,7 @@ async (page, url, pictures, start) => {
   const copy = page.waitForEvent('download');
   await find('Save as'); await fill({ 'File name': 'all.zip' });
   same('a name with zip gives a copy with all files', (await copy).suggestedFilename(), 'all.zip');
+  const chunks = []; for await (const chunk of await (await copy).createReadStream()) chunks.push(chunk);
 
   // A file by its number, from the library. It can't be changed there, so saving makes an own one.
   await page.keyboard.press('Control+k'); await page.getByRole('textbox', { name: 'Search' }).fill('3005'); await shot('files-search');
@@ -87,5 +88,23 @@ async (page, url, pictures, start) => {
   await page.getByRole('dialog').getByRole('button', { name: /^My parts/ }).first().click(); await answer('Close them');
   await page.getByRole('heading', { name: 'My parts' }).waitFor();
   await until('the first project again', () => page.getByRole('button', { name: /^one.dat/ }).count(), 1);
+
+  // A browser that lets nobody write into files of the device takes copies into the project, one by one or as an archive.
+  await page.evaluate(() => { delete window.showOpenFilePicker; });
+  // The browser's own window can't be used here, so its input gets the files right away.
+  const open = async (...files) => {
+    await page.evaluate((files) => {
+      HTMLInputElement.prototype.click = function () { const data = new DataTransfer(); for (const [name, content] of files) data.items.add(new File([Uint8Array.from(content)], name)); this.files = data.files; this.dispatchEvent(new Event('change')); };
+    }, files.map(([name, content]) => [name, [...Buffer.from(content)]]));
+    await page.keyboard.press('Control+o');
+  };
+  await find('New project'); await fill({ 'Name of the project': 'Copies' }); await page.getByRole('heading', { name: 'Copies' }).waitFor();
+  await open(['all.zip', Buffer.concat(chunks)]); await until('what nothing else in it needs is open', tabs, ['3024.dat', 'two.dat']);
+  await until('all of the archive', async () => Object.keys(await stored()).filter((path) => path.startsWith('projects/Copies/')).sort(), ['projects/Copies/parts/s/ones01.dat', 'projects/Copies/parts/two.dat']);
+  await open(['three.dat', '0 Third\r\n0 !LDRAW_ORG Unofficial_Primitive\r\n'], ['four.dat', '0 Fourth\r\n']); await until('two files at once', tabs, ['3024.dat', 'two.dat', 'three.dat', 'four.dat']);
+  const there = await stored(); check('each in its folder', ['p/three.dat', 'parts/four.dat'].every((path) => 'projects/Copies/' + path in there));
+  await type('0 // changed'); await saved(); check('saved in the browser', (await stored())['projects/Copies/parts/four.dat'].includes('// changed'));
+  await open(['two.dat', '0 Another two']); await page.getByRole('dialog').getByText('The project has these with other content: two.dat').waitFor(); await answer('Cancel');
+  same('it stays as it was', (await stored())['projects/Copies/parts/two.dat'].includes('Another'), false);
   return done();
 }
