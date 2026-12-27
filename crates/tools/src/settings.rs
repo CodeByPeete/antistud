@@ -61,6 +61,8 @@ pub enum Kind {
     Axes,
     /// Where an origin is and where its three axes point to: four points.
     Frame,
+    /// A line between two points, or nothing.
+    Segment,
     /// A colour of the palette or a free one.
     Colour,
     /// Any text.
@@ -73,8 +75,12 @@ pub enum Kind {
 pub enum Start {
     /// The place and the axes of the handle.
     Handle,
-    /// The middle of the selection.
-    Middle,
+    /// The axes of the view: its right, down and away.
+    View,
+    /// The grid of the view.
+    Grid,
+    /// The selected line with this colour.
+    Line(u32),
     /// The point that was selected last.
     LastPoint,
     /// Whether neighbours move too.
@@ -215,6 +221,16 @@ impl SettingValue for Placement<Decimal> {
     }
 }
 
+impl SettingValue for Option<[Point; 2]> {
+    fn write(&self) -> String {
+        self.map(|ends| ends.map(|end| end.write()).join(" ")).unwrap_or_default()
+    }
+
+    fn read(text: &str, _: &Kind) -> Option<Self> {
+        if text.trim().is_empty() { Some(None) } else { points(text).map(Some) }
+    }
+}
+
 /// So many points, with white space between all numbers.
 fn points<const N: usize>(text: &str) -> Option<[Point; N]> {
     let numbers = text.split_whitespace().map(|word| decimal::evaluate(word, &|_| None).ok());
@@ -252,6 +268,24 @@ impl SettingValue for Axes {
 /// `when "field" = ["value"]` for a setting that doesn't always count, and `start Start::…` for one that begins with
 /// something else than its usual value.
 macro_rules! settings {
+    ($(#[$about:meta])* pub struct $name:ident {}) => {
+        $(#[$about])*
+        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+        pub struct $name;
+
+        impl $crate::settings::Settings for $name {
+            const FIELDS: &'static [$crate::settings::Field] = &[];
+
+            fn write(&self) -> $crate::settings::Setup {
+                $crate::settings::Setup::new()
+            }
+
+            fn read(setup: &$crate::settings::Setup) -> Result<Self, $crate::settings::WrongSetting> {
+                let wrong = setup.keys().next().map(|id| $crate::settings::WrongSetting { id: id.clone() });
+                wrong.map_or(Ok(Self), Err)
+            }
+        }
+    };
     ($(#[$about:meta])* pub struct $name:ident {
         $($(#[$doc:meta])* $field:ident: $type:ty = $value:expr, $label:literal, $kind:expr, $help:expr
             $(, when $when:literal = $values:expr)? $(, start $start:expr)?;)*

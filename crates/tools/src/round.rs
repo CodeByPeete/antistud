@@ -35,11 +35,11 @@ impl Operation for Round {
             return Err(Refusal::NeedsSelection("what you want to round".into()));
         }
         let point = |point: Point| self.axes.choose(rounded_point(point, self.coordinates as i32), point);
-        let edit = grip.changed(false, point, |placement| Placement {
-            matrix: placement.matrix.map(|value| rounded(value, self.matrices as i32)),
-            offset: point(placement.offset),
+        let edit = grip.changed(false, point, |reference| Placement {
+            matrix: reference.placement.matrix.map(|value| rounded(value, self.matrices as i32)),
+            offset: point(reference.placement.offset),
         });
         let counts = vec![Count::new(edit.changes.len(), "line", "lines")];
-        Ok(Output { edit, select: Select::Same, counts })
+        Ok(Output { edit, select: Select::Same, counts, ..Output::default() })
     }
 }

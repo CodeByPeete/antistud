@@ -59,21 +59,26 @@ impl Grip {
         self.shapes.is_empty() && self.references.is_empty()
     }
 
+    /// The names of the files that move.
+    pub(crate) fn files(&self) -> impl Iterator<Item = &str> {
+        self.references.iter().map(|(_, reference)| &*reference.name)
+    }
+
     /// The Edit that puts everything somewhere else, starting from where it was when the grip was made. Surfaces that
     /// are mirrored as a whole keep their front.
     pub fn moved(&self, by: &Placement<Decimal>) -> Edit {
-        self.flattened(by, by.matrix)
+        self.flattened(by, |old| by.matrix * old.placement.matrix)
     }
 
-    /// Like [`Grip::moved`], but files are turned and stretched by another matrix, as they must not become flat.
-    pub fn flattened(&self, by: &Placement<Decimal>, files: Matrix<Decimal>) -> Edit {
+    /// Like [`Grip::moved`], but files are turned and stretched in another way, as they must not become flat.
+    pub(crate) fn flattened(&self, by: &Placement<Decimal>, files: impl Fn(&Reference) -> Matrix<Decimal>) -> Edit {
         // Cleaning up would undo the very smallest steps.
         let is_tiny = |value: &Decimal| !value.is_zero() && value.abs() < Decimal::new(1, 3);
         let tidy = if by.offset.0.iter().any(is_tiny) { Tidy::Fine } else { Tidy::Usual };
         self.changed(
-            files.determinant().is_negative(),
+            by.matrix.determinant().is_negative(),
             |point| *by * point.map(|value| value.tidy(tidy)),
-            |old| Placement { matrix: files * old.matrix, offset: *by * old.offset },
+            |old| Placement { matrix: files(old), offset: *by * old.placement.offset },
         )
     }
 
@@ -83,7 +88,7 @@ impl Grip {
         &self,
         mirrors: bool,
         point: impl Fn(Point) -> Point,
-        placement: impl Fn(Placement<Decimal>) -> Placement<Decimal>,
+        placement: impl Fn(&Reference) -> Placement<Decimal>,
     ) -> Edit {
         let shapes = self.shapes.iter().map(|(line, shape, moves)| {
             let mut shape = shape.clone();
@@ -98,7 +103,7 @@ impl Grip {
             sound(shape).map_or(Change::Remove(*line), |shape| Change::Replace(*line, shape.to_string()))
         });
         let references = self.references.iter().map(|(line, reference)| {
-            let reference = Reference { placement: placement(reference.placement), ..reference.clone() };
+            let reference = Reference { placement: placement(reference), ..reference.clone() };
             Change::Replace(*line, reference.to_string())
         });
         shapes.chain(references).collect()
@@ -112,7 +117,7 @@ impl Grip {
 }
 
 /// The points that belong to a shape itself. The controls of a conditional line only tell when it is seen.
-fn ends(shape: &Shape) -> &[Point] {
+pub(crate) fn ends(shape: &Shape) -> &[Point] {
     match shape.kind() {
         ShapeKind::Conditional => &shape.points()[..2],
         _ => shape.points(),

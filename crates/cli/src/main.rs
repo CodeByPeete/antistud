@@ -90,6 +90,7 @@ fn list() -> Value {
                         tools::Kind::Point => json!("X Y Z"),
                         tools::Kind::Axes => json!("some of XYZ"),
                         tools::Kind::Frame => json!("where the origin is, then where x, y and z point to: 12 numbers"),
+                        tools::Kind::Segment => json!("the two ends of a line: 6 numbers, or nothing"),
                         tools::Kind::Colour => json!("a colour code or 0x2RRGGBB"),
                         tools::Kind::Text => json!("text"),
                         tools::Kind::Switch => json!(["false", "true"]),

@@ -7,3 +7,67 @@ surface.xz.swap	fronts	swapping two axes mirrors, which the original forgets for
 cw.local.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 cw.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 fulltest.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+loop.plane.ytruder	diagonals	some flat walls were divided because the angle of two equal directions was not a number
+chains2.plane.ytruder	diagonals	some flat walls were divided because the angle of two equal directions was not a number
+pattern.plane.ytruder	diagonals	some flat walls were divided because the angle of two equal directions was not a number
+subdivision.plane.ytruder	diagonals	some flat walls were divided because the angle of two equal directions was not a number
+loop.outward.ytruder	diagonals	flat walls had a conditional line on their diagonal
+chains2.outward.ytruder	diagonals	flat walls had a conditional line on their diagonal
+chains3.outward.ytruder	diagonals	flat walls had a conditional line on their diagonal
+chains4.outward.ytruder	diagonals	flat walls had a conditional line on their diagonal
+pattern.outward.ytruder	diagonals	flat walls had a conditional line on their diagonal
+subdivision.along.ytruder	fronts	which way a chain runs, and with it the front of its walls, was a matter of chance
+subdivision.plane.ytruder	fronts	which way a chain runs, and with it the front of its walls, was a matter of chance
+subdivision.mirrored.ytruder	fronts	which way a chain runs, and with it the front of its walls, was a matter of chance
+subdivision.round.ytruder	fronts	which way a chain runs, and with it the front of its walls, was a matter of chance
+chains2.outward.ytruder	only theirs: 2 24 17 -26 0 21 -26 0	the diagonal of a wall without area, on top of its other edges
+chains2.outward.ytruder	only theirs: 2 24 19 -29 0 23 -29 0	the diagonal of a wall without area, on top of its other edges
+chains3.outward.ytruder	only theirs: 2 24 0 -7.071 0 0 -3.827 0	the line itself again: it lies on the axis, so there is no way outward
+chains3.outward.ytruder	only theirs: 2 24 0 -3.827 0 0 0 0	the line itself again: it lies on the axis, so there is no way outward
+chains3.outward.ytruder	only theirs: 2 24 0 0 0 0 3.827 0	the line itself again: it lies on the axis, so there is no way outward
+chains3.outward.ytruder	only theirs: 2 24 0 3.827 0 0 7.071 0	the line itself again: it lies on the axis, so there is no way outward
+chains3.outward.ytruder	only theirs: 2 24 0 7.071 0 0 9.239 0	the line itself again: it lies on the axis, so there is no way outward
+slant.xyz.slant	fronts	these axes mirror, which the original forgets for surfaces
+slant.xyz.corner.slant	fronts	these axes mirror, which the original forgets for surfaces
+slant.xyz.files.slant	fronts	these axes mirror, which the original forgets for surfaces
+slant.xyz.straight.slant	fronts	these axes mirror, which the original forgets for surfaces
+slant.xyz.files.slant	only ours:   1 16 -19.5 .5 -2.5 -1 -2 .5 -3 0 .5 1 -.5 2.5 axlehol2.dat	the original forgets the slant of a flat file's own axis
+slant.xyz.files.slant	only theirs: 1 16 -19.5 .5 -2.5 -1 0 .5 -3 1 .5 1 0 2.5 axlehol2.dat	the original forgets the slant of a flat file's own axis
+slant.xyz.files.slant	only ours:   1 16 -13.5 .5 -1 -1 -2 .5 -3 0 .5 1 -.5 2.5 axlehol2.dat	the original forgets the slant of a flat file's own axis
+slant.xyz.files.slant	only theirs: 1 16 -13.5 .5 -1 -1 0 .5 -3 1 .5 1 0 2.5 axlehol2.dat	the original forgets the slant of a flat file's own axis
+slant.xyz.files.slant	only ours:   1 16 18.5 .5 7 -1 -2 .5 -3 0 .5 1 -.5 2.5 axlehol2.dat	the original forgets the slant of a flat file's own axis
+slant.xyz.files.slant	only theirs: 1 16 18.5 .5 7 -1 0 .5 -3 1 .5 1 0 2.5 axlehol2.dat	the original forgets the slant of a flat file's own axis
+slant.xyz.files.slant	only ours:   1 16 24.5 .5 8.5 -1 -2 .5 -3 0 .5 1 -.5 2.5 axlehol2.dat	the original forgets the slant of a flat file's own axis
+slant.xyz.files.slant	only theirs: 1 16 24.5 .5 8.5 -1 0 .5 -3 1 .5 1 0 2.5 axlehol2.dat	the original forgets the slant of a flat file's own axis
+mirror.edger2-full	only theirs: 2 24 -11.68 12.94 5.9 -6.2 12.94 11.44	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+mirror.edger2-full	only theirs: 2 24 -8 0 0 -6 0 0	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+mirror.edger2-full	only theirs: 2 24 -7.3912 0 -3.0616 -5.5434 0 -2.2962	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+mirror.edger2-full	only theirs: 2 24 -7.3912 0 3.0616 -5.5434 0 2.2962	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+mirror.edger2-full	only theirs: 2 24 -5.6568 0 5.6568 -4.2426 0 4.2426	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+mirror.edger2-full	only theirs: 2 24 -5.6568 0 -5.6568 -4.2426 0 -4.2426	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+mirror.edger2-full	only theirs: 2 24 -2.2962 0 -5.5434 -3.0616 0 -7.3912	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+mirror.edger2-full	only theirs: 2 24 -3.0616 0 7.3912 -2.2962 0 5.5434	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+3001.edger2-full	only theirs: 2 24 -36 24 16 -40 24 20	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+3001.edger2-full	only theirs: 2 24 -36 24 -16 -40 24 -20	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+3001.edger2-full	only theirs: 2 24 36 24 -16 40 24 -20	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+3001.edger2-full	only theirs: 2 24 40 24 20 36 24 16	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 -6.2 12.94 11.44 -11.68 12.94 5.9	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 -8 0 0 -6 0 0	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 -7.3912 0 -3.0616 -5.5434 0 -2.2962	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 -7.3912 0 3.0616 -5.5434 0 2.2962	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 -5.6568 0 5.6568 -4.2426 0 4.2426	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 -5.6568 0 -5.6568 -4.2426 0 -4.2426	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 -3.0616 0 7.3912 -2.2962 0 5.5434	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 -3.0616 0 -7.3912 -2.2962 0 -5.5434	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 0 0 8 0 0 6	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 0 0 -6 0 0 -8	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 6.37 12.94 11.13 .03 12.94 12.97	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 3.0616 0 7.3912 2.2962 0 5.5434	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 3.0616 0 -7.3912 2.2962 0 -5.5434	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 5.6568 0 5.6568 4.2426 0 4.2426	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 5.6568 0 -5.6568 4.2426 0 -4.2426	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 7.3912 0 3.0616 5.5434 0 2.2962	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 7.3912 0 -3.0616 5.5434 0 -2.2962	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 8 0 0 6 0 0	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 11.34 12.94 5.9 6.37 12.94 11.13	a flat edge: the original turns the front of a rectangle over again with every angle it measures
+subdivision.edger2-full	only theirs: 2 24 12.95 12.94 .23 11.34 12.94 5.9	a flat edge: the original turns the front of a rectangle over again with every angle it measures

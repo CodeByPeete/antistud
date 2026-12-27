@@ -47,12 +47,14 @@ impl Job {
 impl Job {
     /// How our result differs from the original's, apart from what `fixes.tsv` lists. Lines may be in any order.
     /// Numbers may differ by `tolerance`, and it makes no difference from which end an edge or from which corner a
-    /// surface is written. The fix `fronts` allows surfaces to face the other way.
+    /// surface is written. The fix `fronts` allows surfaces to face the other way, and `diagonals` allows the original
+    /// to draw a diagonal across a flat rectangle of ours, or to divide it there.
     pub fn differences(&self, ours: &str, tolerance: f64) -> Vec<String> {
         let fixes = include_str!("../fixes.tsv").lines().filter_map(|line| line.split_once('\t'));
         let own = fixes.filter(|(name, _)| *name == self.name);
         let fixes: Vec<&str> = own.map(|(_, fix)| fix.split('\t').next().unwrap_or(fix)).collect();
-        let mut found = differences(ours, &self.result(), tolerance, fixes.contains(&"fronts"));
+        let [fronts, diagonals] = ["fronts", "diagonals"].map(|fix| fixes.contains(&fix));
+        let mut found = differences(ours, &self.result(), tolerance, fronts, diagonals);
         found.retain(|difference| !fixes.contains(&difference.as_str()));
         found
     }
@@ -155,7 +157,7 @@ pub fn palette() -> Palette {
 }
 
 /// Lines that only one of the two texts has. Empty lines don't count.
-fn differences(ours: &str, theirs: &str, tolerance: f64, either_side: bool) -> Vec<String> {
+fn differences(ours: &str, theirs: &str, tolerance: f64, either_side: bool, diagonals: bool) -> Vec<String> {
     let words = |text| -> Vec<Words> {
         let lines = str::lines(text).filter(|line| !line.trim().is_empty());
         lines.map(|line| Words::new(line, either_side)).collect()
@@ -173,12 +175,18 @@ fn differences(ours: &str, theirs: &str, tolerance: f64, either_side: bool) -> V
         let near = theirs[from..].iter_mut().take_while(|other| other.first() <= line.first() + 2.0 * tolerance);
         match near.into_iter().find(|other| !other.taken && other.equals(line, tolerance)) {
             Some(other) => other.taken = true,
-            None => only_ours.push(format!("only ours:   {}", line.text)),
+            None => only_ours.push(line),
         }
     }
-    let only_theirs = theirs.iter().filter(|line| !line.taken).map(|line| format!("only theirs: {}", line.text));
-    only_ours.extend(only_theirs);
-    only_ours
+    let mut only_theirs: Vec<_> = theirs.iter().filter(|line| !line.taken).collect();
+    if diagonals {
+        let is = |line: &Words, kind| line.head.first() == Some(&kind);
+        let is_across = |line: &Words, quad: &Words| is(quad, "4") && quad.has_corners(line, tolerance);
+        only_ours.retain(|line| only_theirs.iter().filter(|half| is(half, "3") && is_across(half, line)).count() != 2);
+        only_theirs.retain(|line| !(is(line, "3") || is(line, "5")) || !ours.iter().any(|quad| is_across(line, quad)));
+    }
+    let only_ours = only_ours.iter().map(|line| format!("only ours:   {}", line.text));
+    only_ours.chain(only_theirs.iter().map(|line| format!("only theirs: {}", line.text))).collect()
 }
 
 struct Words<'a> {
@@ -197,6 +205,7 @@ impl<'a> Words<'a> {
         let words: Vec<&str> = normal.split_whitespace().collect();
         let start = match words.first() {
             Some(&"1" | &"2" | &"3" | &"4" | &"5") => 2,
+            _ if normal.starts_with("0 !LPE VERTEX ") => 3,
             _ => words.len(),
         };
         let end = if words.first() == Some(&"1") { 14.min(words.len()) } else { words.len() };
@@ -237,6 +246,13 @@ impl<'a> Words<'a> {
 
     fn order(&self, other: &Self) -> std::cmp::Ordering {
         self.first().total_cmp(&other.first())
+    }
+
+    /// Whether all points of another line are corners of this one.
+    fn has_corners(&self, other: &Self, tolerance: f64) -> bool {
+        let is_near = |a: &[f64; 3], b: &[f64; 3]| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= tolerance);
+        let corners = self.numbers.as_chunks::<3>().0;
+        other.numbers.as_chunks::<3>().0.iter().all(|point| corners.iter().any(|corner| is_near(corner, point)))
     }
 
     fn equals(&self, other: &Self, tolerance: f64) -> bool {

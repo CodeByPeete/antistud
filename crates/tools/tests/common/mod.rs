@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
-use ldraw::{Document, Drawn, Library, Line, Place, flatten};
+use ldraw::{Document, Drawn, Library, Line, Palette, Place, flatten};
 use oracle::Job;
 use tools::{Input, Output, Refusal, Select, Selection, Setup, Tool, keyed};
 
@@ -81,12 +81,46 @@ fn report(selection: &Selection, document: &Document, library: &Library) -> Stri
     text
 }
 
+/// Runs a tool with everything selected on a part without files. Gives the part afterwards, and what the tool answered.
+#[allow(dead_code, reason = "not every file of tests needs it")]
+pub fn change(tool: &str, part: &str, setup: &[(&str, &str)]) -> Result<(String, Output), Refusal> {
+    let document = Document::read(part.as_bytes());
+    let lines = document.lines().map(|line| line.id()).collect();
+    let selection = Selection { lines, ..Selection::default() };
+    let setup = setup.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
+    let input = Input {
+        document: &document,
+        file: None,
+        library: &Library::default(),
+        palette: &Palette::default(),
+        selection: &selection,
+        place: Place::End,
+        progress: &|_| {},
+    };
+    let output = Tool::named(tool).unwrap().run(&input, &setup)?;
+    Ok((document.apply(&output.edit).unwrap().document.text(), output))
+}
+
 /// Fails if a tool doesn't make the same lines as the original in one of its jobs. `translate` gives the settings of a
 /// job in our words.
+#[allow(dead_code, reason = "not every file of tests needs it")]
 pub fn compare(tool: &str, original: &str, tolerance: f64, translate: impl Fn(&Given) -> Vec<(&'static str, String)>) {
+    compare_some(tool, original, tolerance, |_| true, translate);
+}
+
+/// Like [`compare`], for a tool that does only `some` of the original tool's jobs.
+#[allow(dead_code, reason = "not every file of tests has such a tool")]
+pub fn compare_some(
+    tool: &str,
+    original: &str,
+    tolerance: f64,
+    some: impl Fn(&Given) -> bool,
+    translate: impl Fn(&Given) -> Vec<(&'static str, String)>,
+) {
     let mut library = oracle::library();
     let mut failed = Vec::new();
-    let jobs = oracle::jobs(original);
+    let mut jobs = oracle::jobs(original);
+    jobs.retain(|job| some(&job.settings));
     assert!(!jobs.is_empty(), "there are no jobs for {original}");
     for job in jobs {
         let setup = translate(&job.settings).into_iter().map(|(name, value)| (name.to_owned(), value)).collect();

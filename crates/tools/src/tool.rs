@@ -101,6 +101,8 @@ pub struct Output {
     pub select: Select,
     /// What was made or found, the most important first.
     pub counts: Vec<Count>,
+    /// A text to take along, such as a line that isn't complete yet.
+    pub text: Option<String>,
 }
 
 /// Why a tool can't do anything.

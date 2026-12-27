@@ -114,6 +114,7 @@ public final class Oracle {
         @Override public void disableSelectionTab() { }
         @Override public void updateBgPictureTab() { }
         @Override public org.eclipse.swt.widgets.Shell getShell() { return null; }
+        @Override public org.nschmidt.ldparteditor.composite.Composite3D getCurrentCoposite3d() { return view; }
     }
 
     /** The file these points belong to. */
@@ -140,6 +141,9 @@ public final class Oracle {
         f.setAccessible(true);
         return (sun.misc.Unsafe) f.get(null);
     }
+
+    /** From where the part of this job is seen. */
+    private static org.nschmidt.ldparteditor.composite.Composite3D view;
 
     private static void look(DatFile d, Map<String, String> keys) throws Exception {
         var c = (org.nschmidt.ldparteditor.composite.QuietView) unsafe().allocateInstance(org.nschmidt.ldparteditor.composite.QuietView.class);
@@ -169,7 +173,9 @@ public final class Oracle {
             }
         }
         field(c, "manipulator", handle);
+        field(c, "lockableDatFileReference", d);
         d.setLastSelectedComposite(c);
+        view = c;
     }
 
     /** Every selected line of the file by its number, everything selected inside of used files as a shape, and all points. */
