@@ -78,7 +78,7 @@
 }
 
 .text .line-current,
-.text .cm-line:hover {
+.text .cm-line:where(:hover) {
   background: var(--fill);
 }
 
@@ -267,6 +267,11 @@
 .form .field {
   padding: 0;
   align-content: start;
+}
+
+.form label {
+  flex-wrap: wrap;
+  column-gap: 8px;
 }
 
 .form em {

@@ -16,7 +16,7 @@ const FIELDS: [(HeaderField, &str); 12] = [
     (HeaderField::Kind, "Kind"),
     (HeaderField::Licence, "Licence"),
     (HeaderField::Keywords, "Keywords"),
-    (HeaderField::Facing, "Points of a front face run"),
+    (HeaderField::Facing, "Corner direction"),
     (HeaderField::Category, "Category"),
     (HeaderField::Help, "How to use the part"),
     (HeaderField::History, "History"),

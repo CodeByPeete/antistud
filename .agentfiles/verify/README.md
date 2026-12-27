@@ -15,6 +15,10 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
 
 - A walk is a function `async (page, url, pictures)` in `walks/`. Look at the pictures it makes.
 - Files are opened in a walk through the browser's own storage, see `walks/first-steps.js`; a file window can't be used.
+- Each walk gets a new page. A page with unsaved changes would ask before it closes, and that question blocks
+  `playwright-cli`; `walks/text.js` tests it with an event instead.
+- `walks/text.js` does everything in the text, `problems.js` search, header and problems, `looks.js` colours, dark theme
+  and a small window. They answer `ok …`, `WRONG …` or `ERR …` for each check.
 - `walks/speed.js` measures the largest part (28,499 lines). An action must stay below 16 ms.
 - Only one graphics device may open at a time in a test program: NVIDIA's driver hangs otherwise. Share one `Renderer`.
 - Chrome without a window draws on the processor and loses the graphics chip after each picture; `browser` avoids that.

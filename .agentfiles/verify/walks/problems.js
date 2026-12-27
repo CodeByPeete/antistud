@@ -50,7 +50,7 @@ async (page, url, pictures) => {
 
   // The header.
   const field = (label) => page.getByLabel(label, { exact: true });
-  is('says what the file says', [await field('Description').inputValue(), await field('File name').inputValue(), await field('Kind').inputValue(), await field('Points of a front face run').inputValue()], ['Faulty', 'other.dat', 'Unofficial_Part', 'CERTIFY CCW']); await shot('header');
+  is('says what the file says', [await field('Description').inputValue(), await field('File name').inputValue(), await field('Kind').inputValue(), await field('Corner direction').inputValue()], ['Faulty', 'other.dat', 'Unofficial_Part', 'CERTIFY CCW']); await shot('header');
   await field('Description').fill('Brick  1 x  1'); await press('Enter'); await field('Licence').selectOption({ label: 'CC0 1.0' }); await field('Category').selectOption('Brick'); await field('Keywords').fill('one, two\nthree'); await press('Tab'); await settle();
   await field('Author').fill(''); await press('Tab'); is('says what is missing', await page.locator('.form em').allInnerTexts(), ['There is no author']); await field('Author').fill('Ann [ann1]'); await press('Tab'); await shot('header-filled');
   await tab('Text'); is('written into the part', (await lines()).slice(0, 13), ['0 Brick  1 x  1', '0 Name: other.dat', '0 Author: Ann [ann1]', '0 !LDRAW_ORG Unofficial_Part', '0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt', '', '0 BFC CERTIFY CCW', '', '0 !CATEGORY Brick', '0 !KEYWORDS one, two', '0 !KEYWORDS three', '', '4 16 10 0 0 0 0 0 0 10 0 10 10 0']);
