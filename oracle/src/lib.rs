@@ -37,6 +37,19 @@ impl Job {
     }
 }
 
+impl Job {
+    /// How our result differs from the original's, apart from what `fixes.tsv` lists. Lines may be in any order.
+    /// Numbers may differ by `tolerance`, and it makes no difference from which end an edge is written.
+    pub fn differences(&self, ours: &str, tolerance: f64) -> Vec<String> {
+        let fixes = include_str!("../fixes.tsv").lines().filter_map(|line| line.split_once('\t'));
+        let own = fixes.filter(|(name, _)| *name == self.name);
+        let fixes: Vec<&str> = own.map(|(_, fix)| fix.split('\t').next().unwrap_or(fix)).collect();
+        let mut found = differences(ours, &self.result(), tolerance);
+        found.retain(|difference| !fixes.contains(&difference.as_str()));
+        found
+    }
+}
+
 fn reference() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../.reference")
 }
@@ -114,10 +127,10 @@ pub fn palette() -> Palette {
     Palette::read(&read(&reference().join("library/LDConfig.ldr")).text())
 }
 
-/// Lines that only one of the two texts has, no matter in which order. Numbers may differ by `tolerance`.
-pub fn differences(ours: &str, theirs: &str, tolerance: f64) -> Vec<String> {
-    let mut ours: Vec<Words> = ours.lines().map(Words::new).collect();
-    let mut theirs: Vec<Words> = theirs.lines().map(Words::new).collect();
+/// Lines that only one of the two texts has. Empty lines don't count.
+fn differences(ours: &str, theirs: &str, tolerance: f64) -> Vec<String> {
+    let mut ours: Vec<Words> = ours.lines().filter(|line| !line.trim().is_empty()).map(Words::new).collect();
+    let mut theirs: Vec<Words> = theirs.lines().filter(|line| !line.trim().is_empty()).map(Words::new).collect();
     ours.sort_by(Words::order);
     theirs.sort_by(Words::order);
     let mut only_ours = Vec::new();
@@ -148,7 +161,9 @@ struct Words<'a> {
 impl<'a> Words<'a> {
     /// Splits a line into what must be the same and its coordinates.
     fn new(text: &'a str) -> Self {
-        let words: Vec<&str> = text.split_whitespace().collect();
+        // The original writes these again in its own way.
+        let normal = if text == "0 BFC CERTIFY INVERTNEXT" { "0 BFC INVERTNEXT" } else { text };
+        let words: Vec<&str> = normal.split_whitespace().collect();
         let start = match words.first() {
             Some(&"1" | &"2" | &"3" | &"4" | &"5") => 2,
             _ => words.len(),
@@ -157,7 +172,15 @@ impl<'a> Words<'a> {
         let mut head = words[..start.min(end)].to_vec();
         head.extend(&words[end..]);
         let numbers = words[start.min(end)..end].iter();
-        let numbers = numbers.map(|word| word.parse::<Decimal>().map_or(f64::NAN, Decimal::to_f64)).collect();
+        let mut numbers: Vec<_> =
+            numbers.map(|word| word.parse::<Decimal>().map_or(f64::NAN, Decimal::to_f64)).collect();
+        if let (Some(&"2" | &"5"), [_, _, _, _, _, _, ..]) = (words.first(), &numbers[..]) {
+            let order = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a.total_cmp(b)).find(|order| order.is_ne());
+            let (points, _) = numbers.as_chunks_mut::<3>();
+            points.chunks_mut(2).filter(|pair| pair.len() == 2).for_each(|pair| {
+                pair.sort_by(|a, b| order(a, b).unwrap_or(std::cmp::Ordering::Equal));
+            });
+        }
         Self { text, head, numbers, taken: false }
     }
 

@@ -34,7 +34,7 @@ fn flattens_like_the_original() {
         oracle::add_neighbours(&mut library, &job);
         let part = job.part();
         oracle::load(&mut library, &part);
-        let mut different = oracle::differences(&text(&part, &library), &job.result(), 1e-6);
+        let mut different = job.differences(&text(&part, &library), 1e-6);
         // The original puts a point into files without content to have something to click on.
         different.retain(|line| !line.starts_with("only theirs: 0 !LPE VERTEX"));
         assert!(different.is_empty(), "{}: {different:#?}", job.name);

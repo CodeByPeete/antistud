@@ -113,3 +113,33 @@ u9328ap02.flatten	library/parts/u9328ap02.dat	flatten
 u9328ap02.problems	library/parts/u9328ap02.dat	problems
 stug-4x4.flatten	library/p/stug-4x4.dat	flatten
 stug-4x4.problems	library/p/stug-4x4.dat	problems
+ccw.edger2	ccw.dat	edger2
+cw.edger2	cw.dat	edger2
+nocertify.edger2	nocertify.dat	edger2
+fulltest.edger2	fulltest.txt	edger2
+mirror.edger2	mirror.txt	edger2
+rectifierAndUnrectifier.edger2	rectifierAndUnrectifier.txt	edger2
+slicerpro.edger2	slicerpro.txt	edger2
+slicerpro2.edger2	slicerpro2.txt	edger2
+subdivision.edger2	subdivision.txt	edger2
+surface_intersection.edger2	surface_intersection.txt	edger2
+symsplitter.edger2	symsplitter.txt	edger2
+tjunctionfinder.edger2	tjunctionfinder.txt	edger2
+meshreduce.edger2	meshreduce.txt	edger2
+intersector.edger2	intersector.txt	edger2
+heatmap.edger2	heatmap.txt	edger2
+3001.edger2	library/parts/3001.dat	edger2
+3024.edger2	library/parts/3024.dat	edger2
+3001s01.edger2	library/parts/s/3001s01.dat	edger2
+973p1b.edger2	library/parts/973p1b.dat	edger2
+32062.edger2	library/parts/32062.dat	edger2
+u9411-f1.edger2	library/parts/u9411-f1.dat	edger2
+u9328ap02.edger2	library/parts/u9328ap02.dat	edger2
+mirror.edger2-open	mirror.txt	edger2	af=5	ac=40	ae=80	unmatchedMode=0	condlineOnQuads=true
+mirror.edger2-own	mirror.txt	edger2	equalDistance=0.1	scope=1	unmatchedMode=2	condlineOnQuads=true
+slicerpro2.edger2-open	slicerpro2.txt	edger2	af=5	ac=40	ae=80	unmatchedMode=0	condlineOnQuads=true
+slicerpro2.edger2-own	slicerpro2.txt	edger2	equalDistance=0.1	scope=1	unmatchedMode=2	condlineOnQuads=true
+32062.edger2-open	library/parts/32062.dat	edger2	af=5	ac=40	ae=80	unmatchedMode=0	condlineOnQuads=true
+32062.edger2-own	library/parts/32062.dat	edger2	equalDistance=0.1	scope=1	unmatchedMode=2	condlineOnQuads=true
+u9411-f1.edger2-open	library/parts/u9411-f1.dat	edger2	af=5	ac=40	ae=80	unmatchedMode=0	condlineOnQuads=true
+u9411-f1.edger2-own	library/parts/u9411-f1.dat	edger2	equalDistance=0.1	scope=1	unmatchedMode=2	condlineOnQuads=true

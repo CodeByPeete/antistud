@@ -921,6 +921,7 @@ dependencies = [
  "decimal",
  "ldraw",
  "mesh",
+ "oracle",
 ]
 
 [[package]]
