@@ -1,6 +1,6 @@
 //! Lengths and angles: of measuring lines, in other units, and of a picture to draw over.
 
-use decimal::Decimal;
+use decimal::{Decimal, Tidy};
 use ldraw::{Backdrop, Point, Shape, ShapeKind};
 use mesh::{Matrix, Scalar, Vector};
 
@@ -81,7 +81,7 @@ fn far_end(shape: &Shape) -> Option<(usize, Point)> {
 pub fn with_length(shape: &Shape, length: Decimal) -> Option<Shape> {
     let (at, direction) = far_end(shape).filter(|_| (LENGTHS[0]..=LENGTHS[1]).contains(&length))?;
     let mut shape = shape.clone();
-    shape.points_mut()[at] = shape.points()[0] + direction * length;
+    shape.points_mut()[at] = tidied(shape.points()[0] + direction * length);
     Some(shape)
 }
 
@@ -111,15 +111,19 @@ pub fn with_angle(shape: &Shape, degrees: Decimal, locked: bool) -> Option<Shape
     };
     let angle = radians(degrees);
     let mut shape = shape.clone();
-    shape.points_mut()[2] = *corner + (along * angle.cos() + across * angle.sin()) * length;
+    shape.points_mut()[2] = tidied(*corner + (along * angle.cos() + across * angle.sin()) * length);
     Some(shape)
+}
+
+fn tidied(point: Point) -> Point {
+    point.map(|value| value.tidy(Tidy::Usual))
 }
 
 /// A line for people that tells what a measuring line shows. Distances along the axes are seen in `axes`.
 pub fn comment(shape: &Shape, axes: &Matrix<Decimal>) -> Option<String> {
     match (shape.kind(), shape.points()) {
         (ShapeKind::Distance, [a, b]) => {
-            let [x, y, z] = (axes.transposed() * (*a - *b)).map(|value| value.tidy(decimal::Tidy::Usual)).0;
+            let [x, y, z] = tidied(axes.transposed() * (*a - *b)).0;
             Some(format!("0 //~  DIST: {} DX: {x} DY: {y} DZ: {z}", length(shape)?))
         }
         (ShapeKind::Protractor, _) => Some(format!(
@@ -136,7 +140,7 @@ pub fn comment(shape: &Shape, axes: &Matrix<Decimal>) -> Option<String> {
 pub fn calibrated(backdrop: &Backdrop, line: [Point; 2], length: Decimal) -> Option<Backdrop> {
     let factor = length.over((line[1] - line[0]).length()).filter(|factor| !factor.is_zero())?.abs();
     let start: Point = (backdrop.placement().matrix.transposed() * line[0].real()).to();
-    let tidy = |value: Decimal| value.tidy(decimal::Tidy::Usual);
+    let tidy = |value: Decimal| value.tidy(Tidy::Usual);
     let mut origin = backdrop.origin;
     for axis in [0, 1] {
         origin[axis] = tidy(start[axis] + (origin[axis] - start[axis]) * factor);

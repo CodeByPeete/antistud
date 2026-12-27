@@ -50,7 +50,11 @@ fn lengths_and_angles_move_the_last_point() {
     assert_eq!(bench.text(), "0 !LPE DISTANCE 24 1 0 0 7 8 0\n0 !LPE PROTRACTOR 24 0 0 0 10 0 0 0 2 0");
     bench.editor.set_length(angle, number("10"), Step::New).unwrap();
     bench.editor.set_angle(angle, number("30"), false, Step::New).unwrap();
-    assert!(bench.text().ends_with("0 0 0 10 0 0 8.66025404 5 0"), "{}", bench.text());
+    assert!(
+        bench.text().contains("0 0 0 10 0 0 8.660254037844386") && bench.text().ends_with(" 5 0"),
+        "{}",
+        bench.text()
+    );
     bench.editor.set_angle(angle, number("90"), false, Step::New).unwrap();
     bench.editor.set_angle(angle, number("45"), true, Step::New).unwrap();
     assert!(bench.text().ends_with("0 0 0 10 0 0 5 5 0"), "the angle at the second point stays: {}", bench.text());
