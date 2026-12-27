@@ -67,6 +67,8 @@ pub enum Fault {
     Slash,
     /// The texture command has a mistake.
     Texture,
+    /// The picture has no name.
+    Unnamed,
 }
 
 /// A line of type 1.

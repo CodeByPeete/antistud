@@ -409,6 +409,28 @@ impl Document {
         Edit { changes }
     }
 
+    /// The Edit that makes the same changes at once that led from this Document to a later one.
+    pub fn changes_to(&self, later: &Self) -> Edit {
+        let difference = later.difference(self);
+        let mut changes: Vec<Change> = difference.removed.into_iter().map(Change::Remove).collect();
+        let mut place = Place::Start;
+        for line in later.lines.iter().filter(|_| !difference.changed.is_empty()) {
+            match self.line(line.id) {
+                Some(old) => {
+                    place = Place::After(line.id);
+                    if old.text != line.text {
+                        changes.push(Change::Replace(line.id, line.text.clone().into()));
+                    }
+                }
+                None => match changes.last_mut() {
+                    Some(Change::Insert(last, texts)) if *last == place => texts.push(line.text.clone().into()),
+                    _ => changes.push(Change::Insert(place, vec![line.text.clone().into()])),
+                },
+            }
+        }
+        Edit { changes }
+    }
+
     /// The position behind the last line with text.
     fn content_end(&self) -> usize {
         let empty = self.lines.iter().rev().take_while(|line| line.text.trim_ascii().is_empty()).count();

@@ -155,7 +155,7 @@ impl Reader<'_> {
                 let content = self.line.split_once("!:").map_or("", |(_, content)| content);
                 Meaning::Textured(Box::new(parse(content, &Constants::default())))
             }
-            ("!DATA", []) => Meaning::Faulty(Fault::WordCount { found: 2, needed: 3 }),
+            ("!DATA", []) => Meaning::Faulty(Fault::Unnamed),
             ("!DATA", name) => Meaning::PictureData(name.join(" ").into()),
             _ => Meaning::Comment,
         }
