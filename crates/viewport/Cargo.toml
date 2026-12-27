@@ -10,4 +10,11 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+bytemuck.workspace = true
+futures-channel.workspace = true
 mesh.workspace = true
+tracing.workspace = true
+wgpu.workspace = true
+
+[dev-dependencies]
+pollster.workspace = true

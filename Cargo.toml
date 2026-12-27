@@ -16,8 +16,13 @@ tools = { path = "crates/tools" }
 viewport = { path = "crates/viewport" }
 oracle = { path = "oracle" }
 editor = { path = "crates/editor" }
+bytemuck = { version = "1.25", features = ["derive"] }
 ethnum = "1.5"
+futures-channel = "0.3"
 imbl = "7"
+pollster = "1"
+tracing = "0.1"
+wgpu = { version = "31", default-features = false, features = ["webgpu", "webgl", "wgsl", "vulkan", "std"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -1,1 +1,17 @@
-//! Draws parts and finds what is under a point.
+//! Draws a [`Scene`] and finds what is under a point of the screen.
+//!
+//! It knows nothing of part files: whoever fills the Scene decides what is shown in which [`Layer`] and how the
+//! [`Look`] draws it. [`Renderer`] needs WebGPU, WebGL2 or Vulkan; picking needs no graphics at all.
+
+mod camera;
+mod gpu;
+mod pick;
+mod renderer;
+mod scene;
+
+pub use camera::{Area, Camera, Frame};
+pub use pick::{Hit, HitKind};
+pub use renderer::{Picture, Renderer, Screen, SetupError};
+pub use scene::{
+    Face, FaceMode, Ink, Instance, Layer, Look, Mark, Model, Scene, Side, Stroke, StrokeRule, StrokeStyle, Tag, View,
+};
