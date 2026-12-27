@@ -61,7 +61,7 @@ pub struct Field {
     pub kind: Kind,
 }
 
-/// The settings of a tool. Made by [`settings!`](crate::settings::settings).
+/// The settings of a tool or a command. Made by [`settings!`](crate::settings!).
 pub trait Settings: Default {
     /// What can be set, in the order in which people see it.
     const FIELDS: &'static [Field];
@@ -118,6 +118,7 @@ impl SettingValue for bool {
 }
 
 /// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`.
+#[macro_export]
 macro_rules! settings {
     ($(#[$about:meta])* pub struct $name:ident {
         $($(#[$doc:meta])* $field:ident: $type:ty = $value:expr, $label:literal, $kind:expr, $help:literal;)*
@@ -132,24 +133,24 @@ macro_rules! settings {
             }
         }
 
-        impl $crate::settings::Settings for $name {
-            const FIELDS: &'static [$crate::settings::Field] =
-                &[$($crate::settings::Field { id: stringify!($field), label: $label, help: $help, kind: $kind },)*];
+        impl $crate::Settings for $name {
+            const FIELDS: &'static [$crate::Field] =
+                &[$($crate::Field { id: stringify!($field), label: $label, help: $help, kind: $kind },)*];
 
-            fn write(&self) -> $crate::settings::Setup {
-                use $crate::settings::SettingValue;
+            fn write(&self) -> $crate::Setup {
+                use $crate::SettingValue;
                 [$((stringify!($field).to_owned(), self.$field.write()),)*].into()
             }
 
-            fn read(setup: &$crate::settings::Setup) -> Result<Self, $crate::settings::WrongSetting> {
+            fn read(setup: &$crate::Setup) -> Result<Self, $crate::WrongSetting> {
                 let mut settings = Self::default();
                 for (id, text) in setup {
                     match id.as_str() {
                         $(stringify!($field) => {
-                            settings.$field = $crate::settings::SettingValue::read(text, &$kind)
-                                .ok_or_else(|| $crate::settings::WrongSetting { id: id.clone() })?;
+                            settings.$field = $crate::SettingValue::read(text, &$kind)
+                                .ok_or_else(|| $crate::WrongSetting { id: id.clone() })?;
                         })*
-                        _ => return Err($crate::settings::WrongSetting { id: id.clone() }),
+                        _ => return Err($crate::WrongSetting { id: id.clone() }),
                     }
                 }
                 Ok(settings)
