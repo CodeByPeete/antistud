@@ -7,6 +7,7 @@ mod crossing;
 mod cut_crossing;
 mod edges;
 mod grip;
+mod pattern;
 mod round;
 mod selection;
 mod settings;
@@ -19,6 +20,7 @@ pub use crossing::{CrossingEdges, CrossingPoints, Meeting, Reference};
 pub use cut_crossing::CutCrossing;
 pub use edges::{AddEdges, AngleRange, Open};
 pub use grip::Grip;
+pub use pattern::Pattern;
 pub use round::Round;
 pub use selection::{Scope, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, Lines, Settings, Setup, Start, Unit, WrongSetting};
@@ -32,6 +34,7 @@ pub const TOOLS: &[Tool] = &[
     Tool::of::<CrossingPoints>(),
     Tool::of::<Round>(),
     Tool::of::<CutCrossing>(),
+    Tool::of::<Pattern>(),
     Tool::of::<Move>(),
     Tool::of::<Rotate>(),
     Tool::of::<Scale>(),

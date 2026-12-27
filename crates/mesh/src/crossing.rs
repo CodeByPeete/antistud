@@ -91,3 +91,21 @@ pub fn meeting_points(surface: &[Vector<Decimal>], other: &[Vector<Decimal>]) ->
 pub fn inner_point([a, b, c]: [Vector; 3]) -> Vector {
     a * INSIDE[0] + b * INSIDE[1] + c * INSIDE[2]
 }
+
+/// How long the part of a line is that lies over a triangle, as seen from its front or back.
+pub fn length_over([from, to]: [Vector; 2], corners: [Vector; 3]) -> f64 {
+    let [a, b, c] = corners;
+    let front = (b - a).cross(c - a);
+    let (mut start, mut end) = (0.0_f64, 1.0_f64);
+    for [a, b] in sides(&corners) {
+        // Positive on the inner side of this side.
+        let [first, last] = [from, to].map(|point| (b - a).cross(point - a).dot(front));
+        match (first >= 0.0, last >= 0.0) {
+            (true, true) => {}
+            (false, false) => return 0.0,
+            (false, true) => start = start.max(first / (first - last)),
+            (true, false) => end = end.min(first / (first - last)),
+        }
+    }
+    (end - start).max(0.0) * (to - from).length()
+}

@@ -6,7 +6,7 @@ mod common;
 use std::collections::{BTreeMap, BTreeSet};
 
 use ldraw::{Colour, Document, Meaning, ShapeKind, flatten};
-use mesh::crossing::{crossing, triangles};
+use mesh::crossing::{crossing, inner_point, pierces, triangles};
 use mesh::{Vector, VertexKey};
 
 type Line = [Vector; 2];
@@ -290,5 +290,51 @@ fn points_on_lines() {
                 }
             }
         }
+    }
+}
+
+/// The colour of the surface at a point, if there is one.
+fn colour_at(point: Vector, faces: &[ldraw::Shape]) -> Option<Colour> {
+    let is_here = |face: &&ldraw::Shape| {
+        let corners: Vec<Vector> = face.points().iter().map(|point| point.real()).collect();
+        let up = Vector([0.0, 0.0, 1.0]);
+        triangles(&corners).any(|half| pierces([point - up, point + up], half))
+    };
+    faces.iter().find(is_here).map(|face| face.colour)
+}
+
+/// The original flips edges by chance until the triangles are less narrow, so they differ each time. It fills the
+/// notches around an outline as well. What is compared is the colour in the middle of every triangle of both.
+///
+/// proves: GEA-136
+#[test]
+#[ignore = "needs oracle/setup"]
+fn pattern() {
+    let mut library = oracle::library();
+    for job in oracle::jobs("lines2pattern").iter().filter(|job| !job.shows_selection) {
+        let before = shapes(&job.part().text());
+        let [ours, theirs] = [done("pattern", job, &mut library, &BTreeMap::new()), job.result()].map(|text| {
+            let mut faces = shapes(&text);
+            faces.retain(|shape| shape.kind().is_face() && !before.contains(shape));
+            faces
+        });
+        println!("{} {}", ours.len(), theirs.len());
+        let middle = |face: &ldraw::Shape| inner_point([0, 1, 2].map(|at| face.points()[at].real()));
+        for face in &ours {
+            assert_eq!(Some(face.colour), colour_at(middle(face), &theirs), "{}: {face}", job.name);
+        }
+        for face in &theirs {
+            let own = colour_at(middle(face), &ours);
+            assert!(
+                own == Some(face.colour) || own.is_none() && face.colour == Colour::MAIN,
+                "{}: {face} {own:?}",
+                job.name
+            );
+        }
+        let front = |face: &ldraw::Shape| {
+            let [a, b, c] = [0, 1, 2].map(|at| face.points()[at].real());
+            (b - a).cross(c - a).0[2] > 0.0
+        };
+        assert!(ours.iter().chain(&theirs).all(|face| front(face) == front(&ours[0])), "{}", job.name);
     }
 }
