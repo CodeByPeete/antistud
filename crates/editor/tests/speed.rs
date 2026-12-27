@@ -34,25 +34,26 @@ fn large_parts_answer_within_a_frame() {
     oracle::load(&mut library, &document);
     editor.update_library(|own| *own = library);
     editor.open("4510086c.dat", None, document);
+    let viewing = Viewing::default();
     best("paint all", Duration::from_millis(250), || {
         let mut stage = Stage::default();
-        assert!(stage.refresh(&editor).is_empty());
+        assert!(stage.refresh(&editor, &viewing).is_empty());
     });
     let mut stage = Stage::default();
-    stage.refresh(&editor);
+    stage.refresh(&editor, &viewing);
     let frame = Duration::from_millis(8);
-    best("paint without a change", frame, || drop(stage.refresh(&editor)));
+    best("paint without a change", frame, || drop(stage.refresh(&editor, &viewing)));
 
     let mut at = 14_000;
     best("type a character and paint", frame, || {
         at += 1;
         let text = format!("{} ", editor.part().unwrap().document().line_at(at).unwrap().text());
         editor.write(at..at + 1, &[&text], Step::New).unwrap();
-        stage.refresh(&editor);
+        stage.refresh(&editor, &viewing);
     });
     best("add a line and paint", frame, || {
         editor.write(at..at, &["2 24 0 0 0 1 1 1"], Step::New).unwrap();
-        stage.refresh(&editor);
+        stage.refresh(&editor, &viewing);
     });
     let point = editor.part().unwrap().document().lines().find_map(|line| match line.meaning() {
         ldraw::Meaning::Shape(shape) => Some(shape.points()[0]),
@@ -64,11 +65,11 @@ fn large_parts_answer_within_a_frame() {
     best("drag a point and paint", frame, || {
         moved += 1;
         editor.drag(&Placement::at(Vector([Decimal::new(moved, 1), Decimal::ZERO, Decimal::ZERO]))).unwrap();
-        stage.refresh(&editor);
+        stage.refresh(&editor, &viewing);
     });
     editor.release();
     best("undo and paint", frame, || {
         editor.run(&mut Viewing::default(), "undo").unwrap();
-        stage.refresh(&editor);
+        stage.refresh(&editor, &viewing);
     });
 }

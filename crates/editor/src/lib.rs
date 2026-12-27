@@ -4,24 +4,36 @@
 //! elsewhere. Files are reached only through a [`Store`], and what the editor can't do itself it asks for with a
 //! [`Request`].
 
+mod adding;
 mod command;
+mod display;
 mod editor;
 mod history;
 mod job;
+mod layout;
 mod painter;
 mod part;
 mod settings;
+mod sketch;
+mod snap;
 mod stage;
 mod store;
+mod theme;
 mod viewing;
 
+pub use adding::{Adding, Addition};
 pub use command::{Command, Done, Group, Request, commands};
+pub use display::{Display, FaceStyle, LineStyle};
 pub use editor::{Editor, Problem};
 pub use history::Step;
 pub use job::{Job, JobResult};
+pub use layout::{Direction, Layout, Split};
 pub use painter::{Painter, Painting, Subject};
 pub use part::{Answer, Part, PartId, Trial};
 pub use settings::Settings;
-pub use stage::{Aim, Display, FaceStyle, Stage, Target, Theme};
+pub use sketch::{Form, Role, Sketch};
+pub use snap::{Snap, SnapSize, Steps};
+pub use stage::{Stage, Target};
 pub use store::{Store, StoreError};
-pub use viewing::{Places, Viewing};
+pub use theme::{Theme, Tone};
+pub use viewing::{Act, Aim, Eye, Places, Viewing};

@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 
+use decimal::Decimal;
 use ldraw::{Document, FileKey, LineId};
+use mesh::Placement;
 use serde::{Deserialize, Serialize};
 use tools::{Grip, Output, Selection, Setup, Tool};
 
@@ -23,6 +25,8 @@ pub struct Part {
     pub(crate) hidden: BTreeSet<LineId>,
     pub(crate) trial: Option<Trial>,
     pub(crate) drag: Option<Drag>,
+    /// Where the handles are and which way they point, if they don't follow what is selected.
+    pub(crate) pivot: Option<Placement<Decimal>>,
 }
 
 /// A tool that shows what it would do.
@@ -72,6 +76,7 @@ impl Part {
             hidden: BTreeSet::new(),
             trial: None,
             drag: None,
+            pivot: None,
         }
     }
 

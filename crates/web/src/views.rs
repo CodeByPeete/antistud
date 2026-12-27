@@ -79,21 +79,22 @@ impl Canvas {
     fn view(&self, camera: Camera, ratio: f64, width: f64, height: f64) -> View {
         let camera = Camera { scale: camera.scale * ratio, ..camera };
         let area = Area { width: width * ratio, height: height * ratio, ..Area::default() };
-        self.stage.view(Frame { camera, area }, &self.theme())
+        let viewing = self.app.viewing.peek();
+        self.stage.view(Frame { camera, area }, &viewing.eye().display, &viewing, &self.theme())
     }
 
     /// The view at the pointer, measured in pixels of the page.
     fn page_view(&self) -> Option<View> {
         let (width, height, _) = self.size()?;
-        Some(self.view(*self.app.viewing.peek().cameras.first()?, 1.0, width, height))
+        let camera = self.app.viewing.peek().eye().camera;
+        Some(self.view(camera, 1.0, width, height))
     }
 
     fn theme(&self) -> Theme {
         let is_dark = web_sys::window()
             .and_then(|window| window.match_media("(prefers-color-scheme: dark)").ok()?)
             .is_some_and(|query| query.matches());
-        let ink = if is_dark { [0.93, 0.93, 0.94] } else { [0.1, 0.11, 0.12] };
-        Theme { ink, held: [0.98, 0.784, 0.04], on_held: [0.1, 0.11, 0.12] }
+        if is_dark { Theme::DARK } else { Theme::LIGHT }
     }
 
     fn draw(&mut self) {
@@ -104,17 +105,16 @@ impl Canvas {
         let mut app = self.app;
         if std::mem::take(&mut self.is_stale) {
             let editor = app.editor.peek();
-            self.stage.display = app.viewing.peek().display.clone();
-            let missing = self.stage.refresh(&editor);
+            let missing = self.stage.refresh(&editor, &app.viewing.peek());
             let part = editor.part().map(|part| part.id());
             if part != self.fitted && missing.is_empty() {
                 self.fitted = part;
-                let fitted = self.stage.fitting(app.viewing.peek().cameras[0], width, height);
-                spawn_local(async move { app.viewing.write().cameras[0] = fitted });
+                let fitted = self.stage.fitting(app.viewing.peek().eye().camera, width, height);
+                spawn_local(async move { app.viewing.write().eye_mut().camera = fitted });
             }
             library::load(app, missing);
         }
-        let view = self.view(app.viewing.peek().cameras[0], ratio, width, height);
+        let view = self.view(app.viewing.peek().eye().camera, ratio, width, height);
         let Some((renderer, screen)) = &mut self.graphics else { return };
         let size = [width * ratio, height * ratio].map(|size| size.round() as u32);
         renderer.show(screen, size, self.stage.scene(), &[view]);
@@ -151,7 +151,8 @@ pub fn Views() -> Element {
             fitted: None,
         }))
     });
-    let display = use_viewing(|viewing| viewing.display.clone());
+    let display =
+        use_viewing(|viewing| (viewing.main, viewing.eyes.iter().map(|eye| eye.display.clone()).collect::<Vec<_>>()));
     use_effect({
         let canvas = Rc::clone(&canvas);
         move || {
@@ -267,7 +268,7 @@ fn use_pointer(mut app: App, canvas: &Shared) -> PointerHandlers {
                 Gesture::Drag => {
                     let Some(view) = canvas.borrow().page_view() else { return };
                     let way = view.frame.unproject(x, y) - view.frame.unproject(start().0, start().1);
-                    let snap = app.viewing.peek().snap;
+                    let snap = app.viewing.peek().snap.steps().shift.to_f64();
                     let by = way.map(|value| Decimal::from_f64((value / snap).round() * snap).round_places(6));
                     app.change(|editor| editor.drag(&Placement::at(by)));
                 }
@@ -295,7 +296,7 @@ fn use_pointer(mut app: App, canvas: &Shared) -> PointerHandlers {
 
 /// Moves the camera.
 fn look(mut app: App, change: impl FnOnce(Camera) -> Camera) {
-    app.viewing.with_mut(|viewing| viewing.cameras[0] = change(viewing.cameras[0]));
+    app.viewing.with_mut(|viewing| viewing.eye_mut().camera = change(viewing.eye().camera));
 }
 
 fn is_selected(app: App, target: &Target) -> bool {
@@ -353,7 +354,7 @@ fn Dock() -> Element {
                     onclick: move |_| {
                         app.viewing.with_mut(|viewing| {
                             viewing.aim = aim;
-                            viewing.display.points = aim == Aim::Points;
+                            viewing.eye_mut().display.points = aim == Aim::Points;
                         });
                     },
                     Icon { name: icon }

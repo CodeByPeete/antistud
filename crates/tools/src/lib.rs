@@ -12,7 +12,7 @@ mod welding;
 
 pub use edges::{AddEdges, AngleRange, Open};
 pub use grip::Grip;
-pub use selection::{Scope, Selection, keyed};
+pub use selection::{Growth, Kinds, Scope, Selection, keyed};
 pub use settings::{Choice, Field, Kind, Settings, Setup, Unit, WrongSetting};
 pub use tool::{Count, Input, Operation, Output, Refusal, Select, Tool};
 
