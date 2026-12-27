@@ -1,4 +1,5 @@
 use std::collections::{BTreeSet, HashMap};
+use std::ops::Range;
 use std::sync::Arc;
 
 use ldraw::{
@@ -27,12 +28,14 @@ pub struct Subject<'a> {
     pub main: Colour,
     /// What is selected.
     pub selection: &'a Selection,
-    /// Lines that are not shown.
-    pub hidden: &'a BTreeSet<LineId>,
+    /// What is not shown.
+    pub hidden: &'a Selection,
     /// Lines that a tool would add or change.
     pub preview: &'a BTreeSet<LineId>,
     /// Whether the borders of all surfaces are needed.
     pub borders: bool,
+    /// Whether what comes from other files is dark and can be seen through.
+    pub dims: bool,
 }
 
 /// Turns parts into scenes. It remembers the pieces, so that a change costs as much as what changed.
@@ -53,6 +56,7 @@ struct Base {
     palette: Arc<Palette>,
     main: Colour,
     borders: bool,
+    dims: bool,
 }
 
 impl Base {
@@ -61,13 +65,23 @@ impl Base {
             && Arc::ptr_eq(&self.palette, subject.palette)
             && self.main == subject.main
             && self.borders == subject.borders
+            && self.dims == subject.dims
+    }
+
+    /// A colour of something that comes from another file.
+    fn dimmed(&self, [red, green, blue, opacity]: [u8; 4]) -> [u8; 4] {
+        if self.dims { [red / 3, green / 3, blue / 3, (opacity / 3).max(64)] } else { [red, green, blue, opacity] }
     }
 }
 
 /// What a file draws by itself, and the files it uses.
 struct Piece {
+    /// The tag of everything in it is its place among all shapes that come with the file.
     model: Arc<Model>,
-    children: Vec<(Reference, Item)>,
+    /// The files it uses, with how many shapes come before each.
+    children: Vec<(Reference, Item, u32)>,
+    /// How many shapes come with the file.
+    count: u32,
 }
 
 /// Lines of the part that are drawn together.
@@ -77,12 +91,14 @@ struct Chunk {
 }
 
 /// Everything besides its text that decides how a line looks.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 struct State {
     clockwise: Option<bool>,
     clipped: bool,
     inverted: bool,
     mark: Mark,
+    /// Shapes behind a reference that differ from the others.
+    singles: Singles,
 }
 
 /// What a scene consists of, and what is missing.
@@ -106,6 +122,7 @@ impl Painter {
             palette: Arc::clone(subject.palette),
             main: subject.main,
             borders: subject.borders,
+            dims: subject.dims,
         });
         let outline = Outline::new(subject.document);
         let mut painting = Painting::default();
@@ -144,7 +161,7 @@ fn chunks<'a>(
     let visible = outline
         .items
         .iter()
-        .filter(|item| item.audience != Audience::WithTextures && !subject.hidden.contains(&item.line));
+        .filter(|item| item.audience != Audience::WithTextures && !subject.hidden.lines.contains(&item.line));
     let mut lines = visible.filter_map(|item| {
         let mark = if subject.selection.lines.contains(&item.line) {
             Mark::Held
@@ -153,7 +170,13 @@ fn chunks<'a>(
         } else {
             Mark::None
         };
-        let state = State { clockwise: item.clockwise, clipped: item.clipped, inverted: item.inverted, mark };
+        let state = State {
+            clockwise: item.clockwise,
+            clipped: item.clipped,
+            inverted: item.inverted,
+            mark,
+            singles: Singles::of(subject, item.line),
+        };
         Some((subject.document.line_at(item.position)?.clone(), state))
     });
     let mut next = lines.next();
@@ -173,6 +196,53 @@ fn chunks<'a>(
     })
 }
 
+/// Which shapes behind a reference are selected or hidden by themselves.
+#[derive(Clone, Default, PartialEq, Eq)]
+struct Singles {
+    held: BTreeSet<u32>,
+    hidden: BTreeSet<u32>,
+}
+
+impl Singles {
+    fn of(subject: &Subject<'_>, line: LineId) -> Self {
+        let of = |selection: &Selection| {
+            selection.inside.range((line, 0)..=(line, u32::MAX)).map(|(_, place)| *place).collect()
+        };
+        Self { held: of(subject.selection), hidden: of(subject.hidden) }
+    }
+
+    /// The model of a file with these differences, where its shapes are the ones in a range.
+    fn applied(&self, model: &Arc<Model>, places: Range<u32>) -> Arc<Model> {
+        if self.held.range(places.clone()).chain(self.hidden.range(places.clone())).next().is_none() {
+            return Arc::clone(model);
+        }
+        let has = |set: &BTreeSet<u32>, tag: Tag| set.contains(&(places.start + tag.0 as u32));
+        let mut changed = Model::clone(model);
+        changed.faces.retain(|face| !has(&self.hidden, face.tag));
+        changed.strokes.iter_mut().for_each(|strokes| strokes.retain(|stroke| !has(&self.hidden, stroke.tag)));
+        for face in changed.faces.iter_mut().filter(|face| has(&self.held, face.tag)) {
+            face.mark = Mark::Held;
+        }
+        for face in model.faces.iter().filter(|face| has(&self.held, face.tag)) {
+            let [a, b, c, d] = face.corners;
+            for ends in [[a, b], [b, c], [c, d], [d, a]] {
+                changed.draw(Layer::HeldBorder, Stroke { ends, controls: None, ink: Ink::Edge, tag: face.tag });
+            }
+        }
+        let edges = [Layer::Edge, Layer::Conditional].into_iter().flat_map(|layer| model.layer(layer));
+        edges.filter(|stroke| has(&self.held, stroke.tag)).for_each(|stroke| changed.draw(Layer::Held, *stroke));
+        // A point belongs to the first shape that has it, which may be hidden while others are not.
+        let shown = changed.faces.iter().flat_map(|face| face.corners);
+        let edges = [Layer::Edge, Layer::Conditional].into_iter().flat_map(|layer| changed.layer(layer));
+        let shown: BTreeSet<_> =
+            shown.chain(edges.flat_map(|stroke| stroke.ends)).map(VertexKey::from_floats).collect();
+        let gone = model.layer(Layer::Point).iter().filter(|dot| has(&self.hidden, dot.tag));
+        let back: Vec<_> = gone.filter(|dot| shown.contains(&VertexKey::from_floats(dot.ends[0]))).collect();
+        back.into_iter().for_each(|dot| changed.draw(Layer::Point, *dot));
+        Arc::new(changed)
+    }
+}
+
 struct PiecePainter<'a> {
     base: &'a Base,
     files: &'a mut HashMap<FileKey, Arc<Piece>>,
@@ -181,13 +251,16 @@ struct PiecePainter<'a> {
 
 /// Where a file is used.
 #[derive(Clone, Copy)]
-struct Use {
+struct Use<'a> {
     placement: Placement,
     main: Colour,
     inverted: bool,
     clipped: bool,
     mark: Mark,
     line: LineId,
+    /// How many shapes the reference in the part brings before this file.
+    first: u32,
+    singles: &'a Singles,
 }
 
 impl PiecePainter<'_> {
@@ -205,9 +278,16 @@ impl PiecePainter<'_> {
                         clipped: true,
                         mark: state.mark,
                         line: line.id(),
+                        first: 0,
+                        singles: &state.singles,
                     };
                     let mut path = file.cloned().into_iter().collect();
-                    self.reference(reference, state.inverted, state.clipped, place, &mut path, &mut instances);
+                    let count =
+                        self.reference(reference, state.inverted, state.clipped, place, &mut path, &mut instances);
+                    if count == Some(0) {
+                        // An empty file still has a place where it can be taken.
+                        brush.point(reference.placement.offset.drawn(), Tag(line.id().number()));
+                    }
                 }
                 None => {}
             }
@@ -219,24 +299,26 @@ impl PiecePainter<'_> {
         instances
     }
 
+    /// Answers how many shapes come with the reference, if its file can be used.
     fn reference(
         &mut self,
         reference: &Reference,
         inverted: bool,
         clipped: bool,
-        above: Use,
+        above: Use<'_>,
         path: &mut Vec<FileKey>,
         instances: &mut Vec<Instance>,
-    ) {
+    ) -> Option<u32> {
         let (file, definition) = match self.base.library.find(&reference.name) {
             Found::Here(file, definition) if path.len() < DEEPEST && !path.contains(&file) => (file, definition),
             Found::NotLoaded(file) => {
                 self.not_loaded.insert(file);
-                return;
+                return None;
             }
-            _ => return,
+            _ => return None,
         };
-        let piece = self.piece(&file, &definition);
+        path.push(file);
+        let piece = self.piece(&definition, path);
         let mirrored = reference.placement.matrix.determinant().is_negative();
         let place = Use {
             placement: above.placement * reference.placement.to(),
@@ -246,9 +328,9 @@ impl PiecePainter<'_> {
             ..above
         };
         if !piece.model.is_empty() {
-            let [main, edge] = self.colours(place.main);
+            let [main, edge] = self.colours(place.main).map(|colour| self.base.dimmed(colour));
             instances.push(Instance {
-                model: Arc::clone(&piece.model),
+                model: place.singles.applied(&piece.model, place.first..place.first + piece.count),
                 placement: place.placement.to(),
                 main,
                 edge,
@@ -256,14 +338,15 @@ impl PiecePainter<'_> {
                 clipped: place.clipped,
                 mark: place.mark,
                 tag: Some(Tag(place.line.number())),
-                first: 0,
+                first: place.first.into(),
             });
         }
-        path.push(file);
-        for (child, item) in &piece.children {
+        for (child, item, before) in &piece.children {
+            let place = Use { first: place.first + before, ..place };
             self.reference(child, item.inverted, item.clipped, place, path, instances);
         }
         path.pop();
+        Some(piece.count)
     }
 
     /// The surface and the edge colour of parts with this main colour.
@@ -272,27 +355,51 @@ impl PiecePainter<'_> {
         [self.base.palette.surface(main).unwrap_or(UNKNOWN), [red, green, blue, 255]]
     }
 
-    fn piece(&mut self, file: &FileKey, definition: &Definition) -> Arc<Piece> {
-        if let Some(piece) = self.files.get(file) {
+    /// What the last file of a path draws.
+    fn piece(&mut self, definition: &Definition, path: &mut Vec<FileKey>) -> Arc<Piece> {
+        if let Some(piece) = path.last().and_then(|file| self.files.get(file)) {
             return Arc::clone(piece);
         }
+        let mut count = 0;
         let mut brush = Brush::new(self.base, true);
         let mut children = Vec::new();
         for item in definition.outline().items.iter().filter(|item| item.audience != Audience::WithTextures) {
             let Some(line) = definition.document().line_at(item.position) else { continue };
             match Drawn::of(line.meaning()) {
                 Some(Drawn::Shape(shape)) => {
-                    let state =
-                        State { clockwise: item.clockwise, clipped: item.clipped, inverted: false, mark: Mark::None };
-                    brush.shape(shape, &state, Tag::default());
+                    let state = State {
+                        clockwise: item.clockwise,
+                        clipped: item.clipped,
+                        inverted: false,
+                        mark: Mark::None,
+                        singles: Singles::default(),
+                    };
+                    brush.shape(shape, &state, Tag(u64::from(count)));
+                    count += u32::from(!matches!(shape.kind(), ShapeKind::Distance | ShapeKind::Protractor));
                 }
-                Some(Drawn::Reference(reference)) => children.push((reference.clone(), *item)),
+                Some(Drawn::Reference(reference)) => {
+                    children.push((reference.clone(), *item, count));
+                    count += self.count(reference, path);
+                }
                 None => {}
             }
         }
-        let piece = Arc::new(Piece { model: Arc::new(brush.model), children });
-        self.files.insert(file.clone(), Arc::clone(&piece));
+        let piece = Arc::new(Piece { model: Arc::new(brush.model), children, count });
+        self.files.extend(path.last().map(|file| (file.clone(), Arc::clone(&piece))));
         piece
+    }
+
+    /// How many shapes come with a reference in the last file of a path.
+    fn count(&mut self, reference: &Reference, path: &mut Vec<FileKey>) -> u32 {
+        match self.base.library.find(&reference.name) {
+            Found::Here(file, definition) if path.len() < DEEPEST && !path.contains(&file) => {
+                path.push(file);
+                let count = self.piece(&definition, path).count;
+                path.pop();
+                count
+            }
+            _ => 0,
+        }
     }
 }
 
@@ -340,10 +447,12 @@ impl<'a> Brush<'a> {
             (ShapeKind::Vertex, _) => 1,
             _ => 0,
         };
-        for point in points.into_iter().take(corners) {
-            if self.points.insert(VertexKey::from_floats(point)) {
-                self.model.draw(Layer::Point, dot(point, tag));
-            }
+        points.into_iter().take(corners).for_each(|point| self.point(point, tag));
+    }
+
+    fn point(&mut self, point: Vector<f32>, tag: Tag) {
+        if self.points.insert(VertexKey::from_floats(point)) {
+            self.model.draw(Layer::Point, dot(point, tag));
         }
     }
 
@@ -386,7 +495,10 @@ impl<'a> Brush<'a> {
         match colour {
             Colour::MAIN => Ink::Main,
             Colour::EDGE => Ink::Edge,
-            _ => Ink::Fixed(self.base.palette.surface(colour).unwrap_or(UNKNOWN)),
+            _ => {
+                let colour = self.base.palette.surface(colour).unwrap_or(UNKNOWN);
+                Ink::Fixed(if self.is_inside { self.base.dimmed(colour) } else { colour })
+            }
         }
     }
 }
