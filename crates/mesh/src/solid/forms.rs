@@ -19,7 +19,8 @@ impl<T: Copy> Solid<T> {
 
     /// A round body around the y axis, closed by flat surfaces. Its outline is given by radii and rising heights; each
     /// is a ring with so many segments, whose first corner is in the direction `start`.
-    pub fn turned(segments: usize, start: Vector, outline: &[[f64; 2]], mark: T) -> Self {
+    pub fn turned(segments: u8, start: Vector, outline: &[[f64; 2]], mark: T) -> Self {
+        let segments = usize::from(segments);
         let ring = |[radius, height]: &[f64; 2]| -> Vec<Vector> {
             let point = |at: usize| {
                 let (sin, cos) = (TAU * at as f64 / segments as f64).sin_cos();
@@ -44,9 +45,9 @@ impl<T: Copy> Solid<T> {
     }
 
     /// A ball of radius 1 around the origin made of rings around the y axis, half as many as each has segments.
-    pub fn ringed_ball(segments: usize, mark: T) -> Self {
+    pub fn ringed_ball(segments: u8, mark: T) -> Self {
         let rings = segments / 2;
-        let angle = |ring: usize| PI * ring as f64 / rings as f64;
+        let angle = |ring: u8| PI * f64::from(ring) / f64::from(rings);
         // The same width on both sides of the middle, so that it is exactly nothing at both ends.
         let outline: Vec<_> =
             (0..=rings).map(|ring| [angle(ring.min(rings - ring)).sin(), -angle(ring).cos()]).collect();
@@ -55,8 +56,8 @@ impl<T: Copy> Solid<T> {
 
     /// A ball of radius 1 around the origin made of eight curved triangles, like the official 1-8sphe. A full circle
     /// has this many segments, rounded down to a multiple of four.
-    pub fn ball(segments: usize, mark: T) -> Self {
-        let count = segments / 4;
+    pub fn ball(segments: u8, mark: T) -> Self {
+        let count = usize::from(segments / 4);
         // How far a point is on the way between two axes, on the straight line there instead of the arc.
         let share = |at: usize| {
             let (sin, cos) = (FRAC_PI_2 * at as f64 / count as f64).sin_cos();

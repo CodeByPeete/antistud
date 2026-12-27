@@ -10,6 +10,8 @@ const SAME_CORNER: f64 = 1e-3;
 const BENT: f64 = 0.95;
 /// Nothing is made if it would have more surfaces than this.
 const MOST_FACES: f64 = 200_000.0;
+/// Of more ends of lines in one place only the first ones are looked at.
+const MOST_ENDS: usize = 1000;
 
 /// A line from one point to another.
 pub type Segment = [Vector; 2];
@@ -104,16 +106,12 @@ impl Sweep {
             (bend, shape.collect::<Vec<_>>())
         };
         let places: Vec<_> = (0..=count).map(place).collect();
-        let is_edge = |at: &usize| [&from, &to].iter().all(|shape| shape[*at][0] == shape[*at][1]);
-        let edges: Vec<usize> = (0..from.len()).filter(is_edge).collect();
-        let along = |pair: &[(f64, Vec<Segment>)]| {
-            edges.iter().map(|at| [0, 1].map(|end| pair[end].1[*at][0])).collect::<Vec<_>>()
-        };
-        let between = |pair: &[(f64, Vec<Segment>)]| {
-            pair[0].1.iter().zip(&pair[1].1).flat_map(|(a, b)| surface(*a, *b)).collect::<Vec<_>>()
-        };
-        let edges = places.windows(2).flat_map(along).collect();
-        let faces = places.windows(2).flat_map(between).collect();
+        let is_edge: Vec<_> = from.iter().zip(&to).map(|(a, b)| a[0] == a[1] && b[0] == b[1]).collect();
+        // Every line of the shape on its way from one place to the next.
+        let ways = || places.windows(2).flat_map(|pair| pair[0].1.iter().zip(&pair[1].1));
+        let edges = ways().zip(is_edge.iter().cycle()).filter(|(_, is_edge)| **is_edge);
+        let edges = edges.map(|((a, b), _)| [a[0], b[0]]).collect();
+        let faces = ways().flat_map(|(a, b)| surface(*a, *b)).collect();
         let is_usable = places.iter().flat_map(|(_, shape)| shape).flatten().all(|point| point.is_finite());
         is_usable.then_some(Swept { faces, edges, places })
     }
@@ -134,7 +132,7 @@ impl Sweep {
             if self.longest > 0.0 { ((b - a).length() / self.longest).floor() + 1.0 } else { 1.0 }
         };
         let counts: Vec<f64> = pairs.iter().map(|[a, b]| pieces(*a).max(pieces(*b))).collect();
-        if counts.iter().sum::<f64>() * sides as f64 > MOST_FACES {
+        if counts.iter().sum::<f64>() * sides.max(1) as f64 > MOST_FACES {
             return None;
         }
         let cut = |(pair, count): ([Segment; 2], f64)| {
@@ -191,7 +189,7 @@ fn chained(lines: &[Segment]) -> (Vec<Segment>, bool) {
     ends.iter().enumerate().for_each(|(end, point)| cells.add(*point, end));
     // The end of another line that belongs to an end.
     let nearest = |end: usize| {
-        let others = cells.near(ends[end]).filter(|other| other / 2 != end / 2);
+        let others = cells.near(ends[end]).take(MOST_ENDS).filter(|other| other / 2 != end / 2);
         let distance = |other: usize| (ends[end] - ends[other]).0.iter().map(|value| value.abs()).sum::<f64>();
         let nearest = others.map(|other| (distance(other), other)).filter(|(distance, _)| *distance <= JOINED);
         nearest.min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|(_, other)| other)

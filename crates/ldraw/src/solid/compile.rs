@@ -87,7 +87,7 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
             }
             Solid::Body { form, name, colour, placement } => {
                 let own = Origin { colour: *colour, line: line.id() };
-                let segments = if detail == Detail::Draft { segments.min(DRAFT_SEGMENTS) } else { segments }.into();
+                let segments = if detail == Detail::Draft { segments.min(DRAFT_SEGMENTS) } else { segments };
                 let body = match form {
                     Form::Cuboid => mesh::Solid::cuboid(Vector([1.0; 3]), own),
                     Form::Quad => mesh::Solid::cuboid(Vector([1.0, 0.5 / FINE, 1.0]), own),

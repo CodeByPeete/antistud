@@ -155,3 +155,58 @@ fn what_cannot_be_swept_is_nothing() {
     let nowhere = Profile { direction: [Vector::ZERO; 2], ..shape };
     assert!(Sweep::default().along([&path, &other], [shape, nowhere]).is_none());
 }
+
+#[test]
+fn any_tolerance_gives_an_answer() {
+    let (cube, nothing) = (Solid::cuboid(Vector([1.0; 3]), 'a'), Solid::new([]));
+    for tolerance in [0.0, -1.0, f64::INFINITY, f64::NAN] {
+        for operation in [Operation::Union, Operation::Difference, Operation::Intersection] {
+            assert!(cube.combined(operation, &nothing, tolerance).is_some());
+            assert!(cube.combined(operation, &cube, tolerance).is_some());
+        }
+    }
+}
+
+/// Parts have triangles without a height where a corner of one surface lies on the side of another.
+#[test]
+fn triangles_without_height_change_nothing() {
+    let [a, b, c, d] = [[0.0; 3], [17.6, 4.6, 4.6], [0.7, 19.8, 2.7], [1.1, 0.4, 7.2]].map(|at| Vector(at) * 1000.0);
+    let middle = Vector([12.53, 9.16, 4.03]) * 1000.0;
+    let other = cube([9000.0, 7000.0, 8000.0], 8000.0, 'b');
+    let results = |triangles: &[Triangle]| {
+        let body = Solid::new(triangles.iter().map(|corners| (corners.to_vec(), 'a')));
+        [Operation::Union, Operation::Difference, Operation::Intersection]
+            .map(|operation| volume(body.combined(operation, &other, TOLERANCE).unwrap().triangles()))
+    };
+    let shared = [[a, b, d], [a, d, c], [b, c, d]];
+    let whole = results(&[&[[a, c, b]][..], &shared].concat());
+    let divided = results(&[&[[b, middle, c], [a, c, middle], [a, middle, b]][..], &shared].concat());
+    for (whole, divided) in whole.into_iter().zip(divided) {
+        assert!((whole - divided).abs() < 1e-6 * whole.abs(), "{whole} {divided}");
+    }
+}
+
+/// Many small steps in a row, as a file with bodies on a grid has them.
+#[test]
+fn bodies_on_a_grid_leave_no_gaps() {
+    let turned = |degrees, reach: [f64; 3], at| {
+        let matrix = Matrix::rotation(Vector::AXES[1], degrees);
+        Solid::cuboid(Vector(reach), 'a').placed(&Placement { matrix, offset: Vector(at) }).unwrap()
+    };
+    let one = turned(90.0, [1500.0, 1000.0, 500.0], [-500.0, 1000.0, -500.0]);
+    let two = turned(270.0, [500.0, 500.0, 1500.0], [-500.0, 500.0, 500.0]);
+    let place = Placement { matrix: Matrix::rotation(Vector::AXES[1], 90.0), offset: Vector([1000.0, 500.0, 1000.0]) };
+    let three = Solid::turned(4, Vector::AXES[2], &[[1000.0, 0.0], [1000.0, 1000.0]], 'a').placed(&place).unwrap();
+    let joined = one.combined(Operation::Union, &two, TOLERANCE).unwrap();
+    let joined = joined.combined(Operation::Union, &three, TOLERANCE).unwrap();
+    assert_eq!(open_sides(&reduced(&joined)), 0);
+}
+
+#[test]
+fn bodies_with_many_surfaces_can_be_cut() {
+    let ball =
+        Solid::ball(128, 'a').placed(&Placement { matrix: Matrix::scale(Vector([1e3; 3])), offset: Vector::ZERO });
+    let ball = ball.unwrap();
+    let other = ball.placed(&Placement::at(Vector([700.0, 300.0, 100.0]))).unwrap();
+    assert!(ball.combined(Operation::Difference, &other, TOLERANCE).is_some());
+}

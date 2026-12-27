@@ -7,10 +7,13 @@ mod tree;
 pub use reduce::Reduction;
 
 use crate::{Placement, Vector};
-use tree::{Knife, Side, Space, part};
+use tree::{Knife, Side, part};
 
 /// Nothing exact can be said about bodies that reach farther out than this.
 const FARTHEST: f64 = 1e30;
+
+/// A surface lower than this part of its length is none: its corners don't tell where its front is.
+const THINNEST: f64 = 1e-9;
 
 /// A plane that is the front of a surface.
 #[derive(Clone, Copy, Debug)]
@@ -86,7 +89,8 @@ impl<T: Copy> Solid<T> {
             let first = *corners.first()?;
             let spanned = corners.windows(2).map(|pair| (pair[0] - first).cross(pair[1] - first));
             let front = spanned.fold(Vector::ZERO, |sum, part| sum + part);
-            Face::new(corners, front, mark)
+            let length = corners.iter().map(|corner| (*corner - first).length()).fold(0.0, f64::max);
+            if front.length() > THINNEST * length * length { Face::new(corners, front, mark) } else { None }
         };
         Self { faces: faces.into_iter().filter_map(face).collect() }
     }
@@ -123,9 +127,9 @@ impl<T: Copy> Solid<T> {
     /// Where surfaces of both lie on each other, that of the first is kept, if any.
     pub fn combined(&self, operation: Operation, other: &Self, tolerance: f64) -> Option<Self> {
         let (of_self, beside, of_other) = match operation {
-            Operation::Union => (Space::Outside, Side::Front, Space::Outside),
-            Operation::Difference => (Space::Outside, Side::Back, Space::Inside),
-            Operation::Intersection => (Space::Inside, Side::Back, Space::Inside),
+            Operation::Union => (Side::Front, Side::Front, Side::Front),
+            Operation::Difference => (Side::Front, Side::Back, Side::Back),
+            Operation::Intersection => (Side::Back, Side::Back, Side::Back),
         };
         let mut knife = Knife::new(tolerance);
         let mut faces = part(&self.faces, of_self, &other.faces, &[beside], &mut knife)?;

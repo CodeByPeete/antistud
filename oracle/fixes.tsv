@@ -10,10 +10,8 @@ fulltest.copy.swap	fronts	swapping two axes mirrors, which the original forgets 
 fulltest.xz.solid-swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 csg_mesh_csg_extrude.solids	only theirs in colour 16	where two joined bodies touch, the original keeps the walls between them inside the result
 csg_mesh_csg_extrude.solids	only theirs in colour 42	where two joined bodies touch, the original keeps the walls between them inside the result
-csg_mesh_csg_extrude.solids	only ours in colour 42	the original leaves holes where the fronts of two joined bodies lie on each other
 csg_mesh_csg_extrude.reduced.solids	only theirs in colour 16	where two joined bodies touch, the original keeps the walls between them inside the result
 csg_mesh_csg_extrude.reduced.solids	only theirs in colour 42	where two joined bodies touch, the original keeps the walls between them inside the result
-csg_mesh_csg_extrude.reduced.solids	only ours in colour 42	the original leaves holes where the fronts of two joined bodies lie on each other
 solid.union-same.solids	only ours in colour 1	the original leaves holes where the fronts of two joined bodies lie on each other; two equal bodies leave nothing
 solid.union-flush.solids	only ours in colour 1	the original leaves holes where the fronts of two joined bodies lie on each other
 solid.union-touching.solids	only theirs in colour 1	where two joined bodies touch, the original keeps the walls between them inside the result

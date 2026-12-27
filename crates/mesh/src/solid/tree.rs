@@ -3,12 +3,12 @@ use std::collections::VecDeque;
 use super::{Face, Plane};
 use crate::Vector;
 
-/// How much work is done for two bodies before giving up: a few seconds, and less memory than a browser has.
-const MOST_WORK: u32 = 100_000_000;
+/// How much work is done for two bodies before giving up: some seconds, and less memory than a browser has.
+const MOST_WORK: u32 = 1_000_000_000;
 /// The work of cutting a surface, which also takes memory, compared to that of finding out on which side it is.
-const CUTTING: u32 = 100;
+const CUTTING: u32 = 1000;
 
-/// A side of a plane or of a surface.
+/// A side of a plane, of a surface, or of a body, whose front is outside and whose back is inside.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Side {
     Front,
@@ -77,12 +77,12 @@ impl Knife {
     }
 }
 
-/// A part of space, seen from a body.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Space {
-    Inside,
-    Outside,
-    /// Partly inside, partly outside: the node with this number divides it.
+/// A part of space.
+#[derive(Clone, Copy)]
+enum Space {
+    /// All of it is on this side of the body.
+    Only(Side),
+    /// The node with this number divides it.
     Divided(usize),
 }
 
@@ -92,13 +92,15 @@ struct Node {
     sides: Sides<Space>,
 }
 
+/// A surface, or a part of one, and its plane.
+type Piece = (Vec<Vector>, Plane);
+
 /// Divides space by the planes of a body, over and over, until every part is inside or outside. Nothing if it is too
 /// much work.
-fn divided<T>(body: &[Face<T>], knife: &mut Knife) -> Option<Vec<Node>> {
+fn divided(body: Vec<Piece>, knife: &mut Knife) -> Option<Vec<Node>> {
     let mut nodes = Vec::new();
-    let all: Vec<_> = body.iter().map(|face| (face.corners.clone(), face.plane)).collect();
     // What the nodes that come next divide, in their order.
-    let mut waiting = VecDeque::from([all]);
+    let mut waiting = VecDeque::from([body]);
     while let Some(faces) = waiting.pop_front() {
         let Some(&(_, plane)) = faces.first() else { break };
         let mut sides = [Vec::new(), Vec::new()];
@@ -109,10 +111,10 @@ fn divided<T>(body: &[Face<T>], knife: &mut Knife) -> Option<Vec<Node>> {
                 }
             }
         }
-        let [front, back] = sides;
-        let sides = [(front, Space::Outside), (back, Space::Inside)].map(|(faces, space)| {
+        let sides = Side::BOTH.map(|side| {
+            let faces = std::mem::take(&mut sides[side as usize]);
             if faces.is_empty() {
-                return space;
+                return Space::Only(side);
             }
             waiting.push_back(faces);
             Space::Divided(nodes.len() + waiting.len())
@@ -122,51 +124,73 @@ fn divided<T>(body: &[Face<T>], knife: &mut Knife) -> Option<Vec<Node>> {
     Some(nodes)
 }
 
-/// The parts of surfaces that are inside or outside of a body. What lies on the body counts as there if everything at
-/// `sides` is. Nothing if it is too much work.
+/// The parts of surfaces on one side of a body. What lies on the body counts as there if everything at `sides` is.
+/// Nothing if it is too much work.
 pub(super) fn part<T: Copy>(
     faces: &[Face<T>],
-    region: Space,
+    region: Side,
     body: &[Face<T>],
     sides: &[Side],
     knife: &mut Knife,
 ) -> Option<Vec<Face<T>>> {
-    let [least, most] = bounds(body.iter().flat_map(|face| &face.corners));
     let reach = knife.tolerance;
-    // Everything out there is outside, even if the body is open.
-    let is_beyond = |face: &Face<T>| {
+    let [around_faces, around_body] = [faces, body].map(|faces| bounds(faces.iter().flat_map(|face| &face.corners)));
+    let is_apart = |face: &Face<T>, [least, most]: Sides<Vector>| {
         let [low, high] = bounds(&face.corners);
         (0..3).any(|axis| low[axis] > most[axis] + reach || high[axis] < least[axis] - reach)
     };
-    let nodes = if faces.iter().all(is_beyond) { Vec::new() } else { divided(body, knife)? };
+    // Everything out there is outside, even if the body is open.
+    let is_beyond = |face: &Face<T>| is_apart(face, around_body);
+    // What is around the surfaces tells where they are. If nothing is, they are all inside or all outside.
+    let near = body.iter().filter(|face| !is_apart(face, around_faces));
+    let near = near.map(|face| Some((clipped(face.corners.clone(), around_faces, knife)?, face.plane)));
+    let mut near = near.collect::<Option<Vec<_>>>()?;
+    near.retain(|(corners, _)| !corners.is_empty());
+    if near.is_empty() && !faces.iter().all(is_beyond) {
+        near = body.iter().map(|face| (face.corners.clone(), face.plane)).collect();
+    }
+    let nodes = divided(near, knife)?;
     let mut found = Vec::new();
     for face in faces {
-        let everything = if is_beyond(face) { Space::Outside } else { Space::Divided(0) };
+        if nodes.is_empty() || is_beyond(face) {
+            found.extend((region == Side::Front).then(|| face.clone()));
+            continue;
+        }
         let mut pieces = vec![face.corners.clone()];
         let mut is_whole = true;
         for side in sides {
-            let mut waiting: Vec<_> = pieces.drain(..).map(|piece| (piece, everything)).collect();
+            let mut waiting: Vec<_> = pieces.drain(..).map(|piece| (piece, Space::Divided(0))).collect();
             while let Some((piece, space)) = waiting.pop() {
-                if let Space::Divided(node) = space {
-                    let Node { plane, sides } = nodes[node];
-                    let is_along = face.plane.normal.dot(plane.normal) > 0.0;
-                    let on = if is_along { *side } else { side.other() };
-                    let parts = knife.split(piece, plane, Some(on))?.into_iter().zip(sides);
-                    waiting.extend(parts.filter(|(part, _)| !part.is_empty()));
-                } else if space == region {
-                    pieces.push(piece);
-                } else {
-                    is_whole = false;
+                match space {
+                    Space::Divided(node) => {
+                        let Node { plane, sides } = nodes[node];
+                        let is_along = face.plane.normal.dot(plane.normal) > 0.0;
+                        let on = if is_along { *side } else { side.other() };
+                        let parts = knife.split(piece, plane, Some(on))?.into_iter().zip(sides);
+                        waiting.extend(parts.filter(|(part, _)| !part.is_empty()));
+                    }
+                    Space::Only(own) if own == region => pieces.push(piece),
+                    Space::Only(_) => is_whole = false,
                 }
             }
         }
         if is_whole {
-            found.push(face.clone());
-        } else {
-            found.extend(pieces.into_iter().map(|corners| Face { corners, ..*face }));
+            pieces = vec![face.corners.clone()];
         }
+        found.extend(pieces.into_iter().map(|corners| Face { corners, ..*face }));
     }
     Some(found)
+}
+
+/// The part of a surface within bounds.
+fn clipped(mut corners: Vec<Vector>, [least, most]: Sides<Vector>, knife: &mut Knife) -> Option<Vec<Vector>> {
+    for (axis, direction) in Vector::AXES.into_iter().enumerate() {
+        for (normal, distance) in [(direction, most[axis]), (-direction, -least[axis])] {
+            let plane = Plane { normal, distance: distance + knife.tolerance };
+            [_, corners] = knife.split(corners, plane, Some(Side::Back))?;
+        }
+    }
+    Some(corners)
 }
 
 fn bounds<'a>(points: impl IntoIterator<Item = &'a Vector>) -> Sides<Vector> {

@@ -1,16 +1,16 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 
-use super::{Solid, Triangle};
+use super::{Solid, THINNEST, Triangle};
 use crate::{Vector, cells::Cells};
 
 /// Neighbouring surfaces are flat together if the cosine between their fronts is at least this.
 const FLAT: f64 = 1.0 - 1e-7;
-/// Triangles lower than this part of their longest side are none.
-const THINNEST: f64 = 1e-9;
 /// Smaller differences come from the calculation itself.
 const SMALLEST: f64 = 1e-6;
-/// Gaps are no longer closed if there are more triangles than this.
-const MOST_TRIANGLES: usize = 1_000_000;
+/// How many corners are looked at to close gaps before the others are left: about a second.
+const MOST_LOOKS: usize = 300_000_000;
+/// How many looks a side costs at least, which also limits the memory.
+const SIDE_LOOKS: usize = 300;
 
 /// Describes the same body with fewer triangles: every corner goes that isn't needed for its shape and its marks.
 #[derive(Clone, Copy, Debug)]
@@ -27,7 +27,7 @@ impl Reduction {
     /// The triangles of the body. The same body always gives the same ones.
     pub fn triangles<T: Copy + PartialEq>(&self, solid: &Solid<T>) -> Vec<(Triangle, T)> {
         let mut net = Net::new(solid, self.join.max(SMALLEST));
-        net.close_gaps(self.gap);
+        net.close_gaps(self.gap.max(SMALLEST));
         net.simplify(self);
         let parts = net.parts.iter().enumerate().filter(|(at, part)| net.around[part.corners[0]].contains(at));
         parts.map(|(_, part)| (part.corners.map(|corner| net.points[corner]), part.mark)).collect()
@@ -78,20 +78,27 @@ impl<T: Copy + PartialEq> Net<T> {
     }
 
     /// Divides triangles at corners of others that lie on their sides. Only sides without a triangle beyond have any.
+    /// Several bodies may touch at a side, so it counts how many go along it there and back.
     fn close_gaps(&mut self, distance: f64) {
         let points = &self.points;
-        let mut sides: HashSet<[usize; 2]> =
-            self.parts.iter().flat_map(|part| turns(part.corners)).map(|[a, b, _]| [a, b]).collect();
-        let mut open: Vec<usize> =
-            sides.iter().filter(|[a, b]| !sides.contains(&[*b, *a])).flatten().copied().collect();
+        // How many triangles go along a side in this direction.
+        let mut along: HashMap<[usize; 2], usize> = HashMap::new();
+        for [a, b, _] in self.parts.iter().flat_map(|part| turns(part.corners)) {
+            *along.entry([a, b]).or_default() += 1;
+        }
+        let is_open = |along: &HashMap<_, _>, [a, b]: [usize; 2]| along.get(&[a, b]) > along.get(&[b, a]);
+        let mut open: Vec<_> = along.keys().filter(|side| is_open(&along, **side)).flatten().copied().collect();
         open.sort_by(|a, b| points[*a][0].total_cmp(&points[*b][0]).then(a.cmp(b)));
         open.dedup();
         // The first corner of others on the way from one corner to the next one.
-        let between = |[a, b, c]: [usize; 3]| {
+        let mut left = MOST_LOOKS;
+        let mut between = |[a, b, c]: [usize; 3]| {
             let (start, end) = (points[a], points[b]);
             let length = (end - start).length();
             let first = open.partition_point(|corner| points[*corner][0] < start[0].min(end[0]) - distance);
-            let near = open[first..].iter().take_while(|corner| points[**corner][0] <= start[0].max(end[0]) + distance);
+            let last = open.partition_point(|corner| points[*corner][0] <= start[0].max(end[0]) + distance);
+            let near = open.get(first..last)?;
+            left = left.checked_sub(near.len() + SIDE_LOOKS)?;
             let place = |corner: &usize| {
                 let [from, to] = [points[*corner] - start, points[*corner] - end];
                 let is_on = from.length() < length
@@ -100,15 +107,15 @@ impl<T: Copy + PartialEq> Net<T> {
                     && ![a, b, c].contains(corner);
                 is_on.then_some((from.length(), *corner))
             };
-            near.filter_map(place).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, corner)| corner)
+            near.iter().filter_map(place).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, corner)| corner)
         };
         let mut waiting = std::mem::take(&mut self.parts);
         while let Some(part) = waiting.pop() {
-            let is_full = waiting.len() + self.parts.len() > MOST_TRIANGLES;
-            let open = turns(part.corners).into_iter().filter(|[a, b, _]| !is_full && !sides.contains(&[*b, *a]));
+            let open = turns(part.corners).into_iter().filter(|[a, b, _]| is_open(&along, [*a, *b]));
             let cut = { open }.find_map(|[a, b, c]| Some(([a, b, c], between([a, b, c])?)));
             if let Some(([a, b, c], corner)) = cut {
-                sides.extend([[corner, c], [c, corner]]);
+                along.entry([a, b]).and_modify(|count| *count -= 1);
+                [a, corner, b].windows(2).for_each(|side| *along.entry([side[0], side[1]]).or_default() += 1);
                 waiting.extend([[a, corner, c], [corner, b, c]].map(|corners| Part { corners, ..part }));
             } else {
                 self.parts.push(part);
@@ -126,11 +133,6 @@ impl<T: Copy + PartialEq> Net<T> {
         let mut is_waiting = vec![true; self.points.len()];
         while let Some(point) = waiting.pop_front() {
             is_waiting[point] = false;
-            if self.targets(point, limits).is_empty() {
-                continue;
-            }
-            // With fewer triangles around it there is always a way.
-            while self.flip(point) {}
             let targets = self.targets(point, limits);
             let Some(target) = targets.into_iter().find(|target| self.can_move(point, *target, limits)) else {
                 continue;
@@ -176,33 +178,6 @@ impl<T: Copy + PartialEq> Net<T> {
             },
             _ => Vec::new(),
         }
-    }
-
-    /// Gives a point one neighbour less, by exchanging a side at it for the other diagonal of the two triangles there.
-    fn flip(&mut self, point: usize) -> bool {
-        let turned = |at: usize| turns(self.parts[at].corners).into_iter().find(|corners| corners[0] == point);
-        let flipped = |at: usize| {
-            let [_, a, b] = turned(at)?;
-            let beyond =
-                |other: &usize| turned(*other).filter(|corners| corners[1] == b).map(|corners| (*other, corners[2]));
-            let (other, c) = self.around[point].iter().find_map(beyond)?;
-            let part = &self.parts[at];
-            let corners = [[point, a, c], [a, b, c]];
-            let shape =
-                corners.map(|corners| self.shape(corners, part.normal)).into_iter().fold(f64::INFINITY, f64::min);
-            let is_side = self.around[a].iter().any(|at| self.parts[*at].corners.contains(&c));
-            let is_better = part.is_flat_with(&self.parts[other]) && !is_side && shape > THINNEST;
-            is_better.then_some((shape, [at, other], corners))
-        };
-        let best = self.around[point].iter().filter_map(|at| flipped(*at)).max_by(|a, b| a.0.total_cmp(&b.0));
-        let Some((_, [at, other], corners)) = best else { return false };
-        [self.parts[at].corners, self.parts[other].corners] = corners;
-        let [a, b, c] = corners[1];
-        self.around[point].retain(|own| *own != other);
-        self.around[b].retain(|own| *own != at);
-        self.around[a].push(other);
-        self.around[c].push(at);
-        true
     }
 
     /// How high a triangle is compared to its longest side; below zero if it faces the other way.

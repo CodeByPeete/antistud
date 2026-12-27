@@ -73,7 +73,8 @@ impl Grip {
         self.flattened(by, by.matrix)
     }
 
-    /// Like [`Grip::moved`], but files and solid bodies are turned and stretched by another matrix, as they must not become flat.
+    /// Like [`Grip::moved`], but files and solid bodies are turned and stretched by another matrix, as they must not
+    /// become flat.
     pub fn flattened(&self, by: &Placement<Decimal>, files: Matrix<Decimal>) -> Edit {
         // Cleaning up would undo the very smallest steps.
         let is_tiny = |value: &Decimal| !value.is_zero() && value.abs() < Decimal::new(1, 3);
