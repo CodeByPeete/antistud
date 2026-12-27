@@ -1077,6 +1077,7 @@ dependencies = [
  "oracle",
  "pollster",
  "serde",
+ "serde_json",
  "tools",
  "tracing",
  "viewport",

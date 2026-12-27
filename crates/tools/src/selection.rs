@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use ldraw::{LineId, Point};
+use ldraw::{LineId, Placed, Point};
 use mesh::VertexKey;
 use serde::{Deserialize, Serialize};
 
@@ -42,6 +42,18 @@ impl Selection {
     /// Whether nothing is selected.
     pub fn is_empty(&self) -> bool {
         self.lines.is_empty() && self.inside.is_empty() && self.points.is_empty()
+    }
+
+    /// The one line that is selected, if nothing else is.
+    pub fn single(&self) -> Option<LineId> {
+        let is_single = self.lines.len() == 1 && self.inside.is_empty() && self.points.is_empty();
+        self.lines.first().copied().filter(|_| is_single)
+    }
+
+    /// Whether a shape is selected, by itself or with the file it comes with.
+    pub fn holds(&self, placed: &Placed) -> bool {
+        self.lines.contains(&placed.line)
+            || placed.inside.is_some_and(|inside| self.inside.contains(&(placed.line, inside)))
     }
 }
 

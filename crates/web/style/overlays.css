@@ -19,6 +19,21 @@
   }
 }
 
+.popover:focus {
+  outline: none;
+}
+
+.popover hr {
+  border: 0;
+  height: 1px;
+  margin: 5px 10px;
+  background: var(--line);
+}
+
+.row.saved button:first-child {
+  flex: 1;
+}
+
 .popover[hidden] {
   display: none;
 }
@@ -45,9 +60,12 @@
   width: 300px;
 }
 
-.popover.snap,
-.popover[class*="view"] {
+.popover.snap {
   width: 176px;
+}
+
+.popover.view {
+  width: 244px;
 }
 
 .popover.lay,

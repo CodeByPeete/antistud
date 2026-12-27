@@ -6,7 +6,7 @@
   min-width: 0;
 }
 
-canvas {
+.scene {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -23,14 +23,22 @@ canvas {
   transition: 0.12s;
 }
 
+.view-name.on,
 .view-name:hover {
   color: var(--ink);
+}
+
+.view-name:hover {
   background: var(--fill);
 }
 
 .view-divider {
   position: absolute;
   background: var(--line);
+}
+
+.views .divider path {
+  display: none;
 }
 
 .view-tools {
@@ -124,6 +132,12 @@ canvas {
   color: var(--soft);
   pointer-events: none;
   white-space: nowrap;
+  max-width: calc(50% - 230px);
+}
+
+.status .notes {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status b {

@@ -26,6 +26,22 @@ pub enum FaceStyle {
     Wireframe,
 }
 
+impl FaceStyle {
+    /// All, with the command that chooses it.
+    pub const ALL: [(Self, &str); 10] = [
+        (Self::Own, "faces-own"),
+        (Self::RandomShapes, "faces-random"),
+        (Self::Sides, "faces-sides"),
+        (Self::MarkedBack, "faces-marked-back"),
+        (Self::FrontOnly, "faces-fronts"),
+        (Self::Flatness, "faces-flatness"),
+        (Self::Bulges, "faces-bulges"),
+        (Self::Wireframe, "faces-wireframe"),
+        (Self::RandomSubparts, "faces-random-subparts"),
+        (Self::Real, "faces-real"),
+    ];
+}
+
 /// Which edges are shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LineStyle {
@@ -42,6 +58,18 @@ pub enum LineStyle {
     Black,
     /// None.
     Hidden,
+}
+
+impl LineStyle {
+    /// All, with the command that chooses it.
+    pub const ALL: [(Self, &str); 6] = [
+        (Self::AsSeen, "lines-as-seen"),
+        (Self::All, "lines-all"),
+        (Self::Edges, "lines-edges"),
+        (Self::Conditional, "lines-conditional"),
+        (Self::Black, "lines-black"),
+        (Self::Hidden, "lines-none"),
+    ];
 }
 
 /// What a view shows, and how.
