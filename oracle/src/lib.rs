@@ -5,6 +5,8 @@
 
 #![allow(clippy::panic, reason = "only tests use it, and they may stop")]
 
+pub mod selection;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};

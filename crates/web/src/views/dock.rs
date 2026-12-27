@@ -33,7 +33,14 @@ pub fn Dock() -> Element {
                     title: name,
                     aria_label: name,
                     aria_pressed: aim == this,
-                    onclick: move |_| choose(&|viewing| viewing.aim = this),
+                    onclick: move |event| {
+                        choose(&|viewing| viewing.aim = this);
+                        let keys = event.modifiers();
+                        if keys.alt() {
+                            let keeps = keys.ctrl() || keys.meta();
+                            app.run_with("deselect-kind", &[("keeps_subparts".to_owned(), keeps.to_string())].into());
+                        }
+                    },
                     Icon { name: icon }
                 }
             }

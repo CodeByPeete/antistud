@@ -47,8 +47,11 @@ pub fn Search() -> Element {
     };
     let editor = app.editor.read();
     let files = editor.library().files().filter(|file| !wanted.is_empty() && file.path.contains(&*wanted));
-    let found: Vec<Found> = editor::commands()
-        .filter(is_wanted)
+    let mut commands: Vec<_> = editor::commands().filter(is_wanted).collect();
+    // What begins with the wanted words is meant more often than what only has them somewhere.
+    commands.sort_by_key(|command| !command.title.to_lowercase().starts_with(&wanted));
+    let found: Vec<Found> = commands
+        .into_iter()
         .map(Found::Command)
         .chain(files.take(MOST_FILES).cloned().map(Found::File))
         .collect();

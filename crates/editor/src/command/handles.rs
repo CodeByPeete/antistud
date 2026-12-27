@@ -2,7 +2,7 @@ use mesh::{Matrix, Placement, Vector};
 use tools::Axes;
 use tools::pivot::Spot;
 
-use super::{Action, Command, Done, Group};
+use super::{Action, Command, Done, Group, always, has_part, has_selection};
 use crate::{Act, Editor, Handle, Motion, Problem, SnapSize, Viewing};
 
 /// A command for the handles that works if `$ready` is so.
@@ -273,18 +273,6 @@ const Z: Axes = Axes([false, false, true]);
 const XY: Axes = Axes([true, true, false]);
 const XZ: Axes = Axes([true, false, true]);
 const YZ: Axes = Axes([false, true, true]);
-
-const fn always(_: &Editor) -> bool {
-    true
-}
-
-fn has_part(editor: &Editor) -> bool {
-    editor.part().is_some()
-}
-
-fn has_selection(editor: &Editor) -> bool {
-    editor.part().is_some_and(|part| !part.selection().is_empty())
-}
 
 fn has_subpart(editor: &Editor) -> bool {
     !editor.selected_references().is_empty()

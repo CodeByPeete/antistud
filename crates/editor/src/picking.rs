@@ -38,8 +38,6 @@ pub enum Combine {
     Add,
     /// It is added or let go, depending on whether it was selected.
     Toggle,
-    /// It is let go.
-    Remove,
 }
 
 /// How near the pointer has to be to a point or an edge, in pixels.
@@ -215,7 +213,8 @@ fn meaning<'a>(part: &'a Part, line: &LineId) -> Option<&'a Meaning> {
     part.document().line(*line).map(|line| line.meaning())
 }
 
-fn is_file(part: &Part, line: &LineId) -> bool {
+/// Whether a line uses a file.
+pub(crate) fn is_file(part: &Part, line: &LineId) -> bool {
     matches!(meaning(part, line), Some(Meaning::Reference(_)))
 }
 
@@ -229,21 +228,13 @@ impl Editor {
         if combine != Combine::Add {
             self.divide(&mut before, &picked);
         }
-        let mut gone = match combine {
-            Combine::Replace => Selection::default(),
-            Combine::Add | Combine::Toggle => before.common(&picked),
-            Combine::Remove => picked.clone(),
-        };
+        let mut gone = if combine == Combine::Replace { Selection::default() } else { before.common(&picked) };
         if combine == Combine::Add {
-            gone = Selection {
-                lines: gone.lines.into_iter().filter(|line| is_file(part, line)).collect(),
-                ..Selection::default()
-            };
+            gone.lines.retain(|line| is_file(part, line));
+            gone = Selection { lines: gone.lines, ..Selection::default() };
         }
         let has_points = !picked.points.is_empty();
-        if combine != Combine::Remove {
-            before.add(picked);
-        }
+        before.add(picked);
         before.remove(&gone);
         if self.moves_neighbours && has_points {
             let selecting = Selecting::new(part.document(), part.file(), self.library(), &before, part.hidden());

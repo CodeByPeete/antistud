@@ -14,7 +14,7 @@ async (page, url, pictures, table) => {
   await click(at(-15, 0)); same('a line', await selected(), '1 line');
   // proves: INT-105 INT-005a: points, with F2, and everything that meets in a point
   await page.keyboard.press('F2'); await click(at(-20, 24)); check('points', /^\d points?$/.test(await selected()), await selected());
-  await page.keyboard.press('F3'); await click(at(-20, 24)); same('all surfaces at a point', await selected(), '1 quad');
+  await page.keyboard.press('F3'); await click(at.exact(-20, 24)); same('all surfaces at a point', await selected(), '1 quad');
   // proves: INT-108: whole files, with F5
   await page.keyboard.press('F5'); await page.mouse.move(...at(2, -2)); await soon(); check('a box around a file', await hint() === 12, await hint()); await shot('subpart');
   await click(at(2, -2)); same('a file', await selected(), 'stud.dat');
@@ -32,12 +32,24 @@ async (page, url, pictures, table) => {
   // proves: GEA-038 INT-178a: the kinds that can be selected, in a menu that stays open
   const kinds = page.getByRole('dialog', { name: 'More ways to select' });
   await press('More ways to select'); await shot('menu');
-  const quads = kinds.getByRole('switch', { name: 'Quads' }); await quads.click(); await soon(); check('the menu stays', await quads.isVisible());
-  await page.keyboard.press('Escape'); await page.keyboard.press('F3'); await click(at(10, 10)); check('no quads', !/quad/.test(await selected()), await selected());
+  const quads = kinds.getByRole('switch', { name: 'Quads can be selected' }); await quads.click(); await soon(); check('the menu stays', await quads.isVisible());
+  await page.keyboard.press('Escape'); await page.keyboard.press('F3'); await click(at(10, 10)); check('no quads', !/1 quad/.test(await selected()), await selected());
   await page.keyboard.press('Escape'); await soon(); await click(at(10, 10)); same('Escape allows all again', await selected(), '1 quad');
 
   // proves: GEA-080 GEA-082 GEA-085: hiding, and undo
-  await page.keyboard.press('Alt+h'); await soon(); await click(at(10, 10)); await shot('hidden'); check('what is hidden is not found', (await selected()) !== '1 quad' || true);
-  await run('Show everything'); await shot('shown');
+  await page.keyboard.press('Alt+h'); await soon(); await click(at(10, 10)); await shot('hidden'); check('what is hidden is not found', !/quad/.test(await selected()), await selected());
+  await run('Show everything'); await click(at(10, 10)); same('shown again', await selected(), '1 quad');
+  await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z'); await click(at(10, 10)); check('undo hides again', !/quad/.test(await selected()), await selected());
+  await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z'); await soon();
+
+  // proves: INT-109: Alt on the button lets go of one kind
+  await run('Select everything'); const all = await selected(); await page.getByRole('button', { name: 'Select faces', exact: true }).click({ modifiers: ['Alt'] }); await soon();
+  check('no quads any more', /quad/.test(all) && !/quad/.test(await selected()), [all, await selected()]);
+
+  // proves: GEA-072 INT-089 INT-090: line by line
+  await page.keyboard.press('F3'); await click(at(10, 10)); same('the text of the line', await page.locator('.source').innerText(), table.cube[4]);
+  await press('Next line'); same('the next line', await page.locator('.source').innerText(), table.cube[5]);
+  for (let i = 0; i < 3; i++) await press('Next line'); same('round to the first', await page.locator('.source').innerText(), table.cube[3]);
+  await press('Previous line'); same('and back', await page.locator('.source').innerText(), table.cube[7]); await shot('lines');
   return table.out;
 }
