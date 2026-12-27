@@ -143,6 +143,116 @@ slicerpro2.edger2-own	slicerpro2.txt	edger2	equalDistance=0.1	scope=1	unmatchedM
 32062.edger2-own	library/parts/32062.dat	edger2	equalDistance=0.1	scope=1	unmatchedMode=2	condlineOnQuads=true
 u9411-f1.edger2-open	library/parts/u9411-f1.dat	edger2	af=5	ac=40	ae=80	unmatchedMode=0	condlineOnQuads=true
 u9411-f1.edger2-own	library/parts/u9411-f1.dat	edger2	equalDistance=0.1	scope=1	unmatchedMode=2	condlineOnQuads=true
+axle.select-all	library/parts/32062.dat	select-all	select=none	result=selection
+axle-kinds.select-all	library/parts/32062.dat	select-all	lines=false	hide=20,96,102,114	select=none	result=selection
+axle.select-shown	library/parts/32062.dat	select-shown	hide=20,96,102,114	select=none	result=selection
+axle-kinds.select-shown	library/parts/32062.dat	select-shown	hide=20,96,102,114	vertices=false	quads=false	select=none	result=selection
+axle.select-inverse	library/parts/32062.dat	select-inverse	hide=20,96,102,114	select=20,30	result=selection
+head.select-all	library/parts/3626bp01.dat	select-all	select=none	result=selection
+head-kinds.select-all	library/parts/3626bp01.dat	select-all	lines=false	hide=32,42	select=none	result=selection
+head.select-shown	library/parts/3626bp01.dat	select-shown	hide=32,42	select=none	result=selection
+head-kinds.select-shown	library/parts/3626bp01.dat	select-shown	hide=32,42	vertices=false	quads=false	select=none	result=selection
+head.select-inverse	library/parts/3626bp01.dat	select-inverse	hide=32,42	select=32,30	result=selection
+full.select-all	fulltest.txt	select-all	select=none	result=selection
+full-kinds.select-all	fulltest.txt	select-all	lines=false	hide=28,40,41	select=none	result=selection
+full.select-shown	fulltest.txt	select-shown	hide=28,40,41	select=none	result=selection
+full-kinds.select-shown	fulltest.txt	select-shown	hide=28,40,41	vertices=false	quads=false	select=none	result=selection
+full.select-inverse	fulltest.txt	select-inverse	hide=28,40,41	select=28,30	result=selection
+axle-points.select-shown	library/parts/32062.dat	select-shown	hide=20,96	triangles=false	condlines=false	select=none	result=selection
+axle-inside.select-inverse	library/parts/32062.dat	select-inverse	select=20#0,20#3,114	points=11 3.58 -2	result=selection
+empty.select-all	empty_subfiles.txt	select-all	select=none	result=selection
+empty.select-isolated	empty_subfiles.txt	select-isolated	select=none	result=selection
+axle.select-none	library/parts/32062.dat	select-none	select=20,114	result=selection
+full.select-isolated	fulltest.txt	select-isolated	select=none	result=selection
+full.select-colours	fulltest.txt	select-colours	select=40,49	result=selection
+full-kinds.select-colours	fulltest.txt	select-colours	select=40,49	quads=false	result=selection
+head.select-colours	library/parts/3626bp01.dat	select-colours	select=42	result=selection
+head-kinds.select-colours	library/parts/3626bp01.dat	select-colours	select=42	quads=false	result=selection
+axle.select-colours	library/parts/32062.dat	select-colours	select=20	result=selection
+axle-kinds.select-colours	library/parts/32062.dat	select-colours	select=20	quads=false	result=selection
+full-file.select-colours	fulltest.txt	select-colours	select=68	result=selection
+full-file-kinds.select-colours	fulltest.txt	select-colours	select=68	quads=false	result=selection
+full.select-shown-colours	fulltest.txt	select-shown-colours	select=40,49	hide=59	result=selection
+none.select-colours	library/parts/32062.dat	select-colours	select=none	result=selection
+full-colour-alike.select-grown	fulltest.txt	select-grown	scope=0	select=40,28	colour=true	result=selection
+full-type-alike.select-grown	fulltest.txt	select-grown	scope=0	select=40	type=true	result=selection
+full-both-alike.select-grown	fulltest.txt	select-grown	scope=0	select=40,28	colour=true	type=true	points=10 10 46.3	result=selection
+full-hidden-alike.select-grown	fulltest.txt	select-grown	scope=0	hide=40,41,49	select=40	hidden=true	result=selection
+axle-own-alike.select-grown	library/parts/32062.dat	select-grown	scope=0	select=114	type=true	noSubfiles=true	result=selection
+axle-whole-alike.select-grown	library/parts/32062.dat	select-grown	scope=0	select=20#2	type=true	wholeSubfiles=true	result=selection
+full-turned-alike.select-grown	fulltest.txt	select-grown	scope=0	select=40	orientation=true	angle=10	result=selection
+full-turned-wide-alike.select-grown	fulltest.txt	select-grown	scope=0	select=40	orientation=true	angle=120	noSubfiles=true	result=selection
+sub-turned-alike.select-grown	subdivision.txt	select-grown	scope=0	select=150	orientation=true	angle=5	result=selection
+full-connected.select-grown	fulltest.txt	select-grown	scope=1	select=40	result=selection
+axle-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	result=selection
+axle-line-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=96	result=selection
+axle-condline-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=102	result=selection
+axle-file-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=20	result=selection
+axle-shape-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=20#3	result=selection
+axle-edges-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	edgeAdjacency=true	result=selection
+axle-condline-edges-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=102	edgeAdjacency=true	result=selection
+axle-colour-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	colour=true	result=selection
+axle-type-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	type=true	result=selection
+axle-type-points-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	type=true	points=11 2 -2	result=selection
+axle-own-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	noSubfiles=true	result=selection
+axle-whole-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	wholeSubfiles=true	edgeAdjacency=true	result=selection
+axle-hidden-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	hide=114,96,102,20	hidden=true	result=selection
+axle-shown-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	hide=96,102,20,120	result=selection
+axle-kinds-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	lines=false	quads=false	result=selection
+axle-stop-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	edgeStop=true	result=selection
+axle-stop-more-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114,96,20	edgeStop=true	edgeAdjacency=true	result=selection
+sub-stop-connected.select-grown	subdivision.txt	select-grown	scope=1	select=150	edgeStop=true	result=selection
+sub-connected.select-grown	subdivision.txt	select-grown	scope=1	select=40	result=selection
+sub-edges-connected.select-grown	subdivision.txt	select-grown	scope=1	select=40	edgeAdjacency=true	vertices=false	result=selection
+head-near-connected.select-grown	library/parts/3626bp01.dat	select-grown	scope=1	select=42	distance=true	equalDistance=0.5	result=selection
+head-near-edges-connected.select-grown	library/parts/3626bp01.dat	select-grown	scope=1	select=42	distance=true	equalDistance=0.01	edgeAdjacency=true	result=selection
+nocertify-turned-connected.select-grown	nocertify.dat	select-grown	scope=1	select=30	orientation=true	angle=10	result=selection
+full-touching.select-grown	fulltest.txt	select-grown	scope=2	select=40	result=selection
+axle-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	result=selection
+axle-line-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=96	result=selection
+axle-condline-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=102	result=selection
+axle-file-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=20	result=selection
+axle-shape-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=20#3	result=selection
+axle-edges-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	edgeAdjacency=true	result=selection
+axle-condline-edges-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=102	edgeAdjacency=true	result=selection
+axle-colour-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	colour=true	result=selection
+axle-type-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	type=true	result=selection
+axle-type-points-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	type=true	points=11 2 -2	result=selection
+axle-own-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	noSubfiles=true	result=selection
+axle-whole-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	wholeSubfiles=true	edgeAdjacency=true	result=selection
+axle-hidden-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	hide=114,96,102,20	hidden=true	result=selection
+axle-shown-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	hide=96,102,20,120	result=selection
+axle-kinds-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	lines=false	quads=false	result=selection
+axle-stop-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	edgeStop=true	result=selection
+axle-stop-more-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114,96,20	edgeStop=true	edgeAdjacency=true	result=selection
+sub-stop-touching.select-grown	subdivision.txt	select-grown	scope=2	select=150	edgeStop=true	result=selection
+sub-touching.select-grown	subdivision.txt	select-grown	scope=2	select=40	result=selection
+sub-edges-touching.select-grown	subdivision.txt	select-grown	scope=2	select=40	edgeAdjacency=true	vertices=false	result=selection
+head-near-touching.select-grown	library/parts/3626bp01.dat	select-grown	scope=2	select=42	distance=true	equalDistance=0.5	result=selection
+head-near-edges-touching.select-grown	library/parts/3626bp01.dat	select-grown	scope=2	select=42	distance=true	equalDistance=0.01	edgeAdjacency=true	result=selection
+sub-turned-stop-touching.select-grown	subdivision.txt	select-grown	scope=2	select=150	orientation=true	angle=20	edgeStop=true	result=selection
+nocertify-turned-touching.select-grown	nocertify.dat	select-grown	scope=2	select=30	orientation=true	angle=10	result=selection
+full.select-point	fulltest.txt	select-point	x=10	y=10.0	z=46.3	select=none	result=selection
+none.select-point	fulltest.txt	select-point	x=10	y=10.001	z=46.3	select=none	result=selection
+added.select-point	fulltest.txt	select-point	x=10	y=10	z=46.3	select=28	points=-10 10 46.3	result=selection
+axle.select-hidden	library/parts/32062.dat	select-hidden	select=20,96	hide=30	result=selection
+axle.select-showed	library/parts/32062.dat	select-showed	select=20	hide=20,96,30	result=selection
+axle.select-showed-all	library/parts/32062.dat	select-showed-all	hide=20,96	select=none	result=selection
+full.select-hidden	fulltest.txt	select-hidden	select=28,40,68	hide=30	result=selection
+full.select-showed	fulltest.txt	select-showed	select=28	hide=28,40,68,30	result=selection
+full.select-showed-all	fulltest.txt	select-showed-all	hide=28,40,68	select=none	result=selection
+axle-inside.select-hidden	library/parts/32062.dat	select-hidden	select=20#1,20#2	result=selection
+sub-turned1-connected.select-grown	subdivision.txt	select-grown	scope=1	select=150	orientation=true	angle=1	result=selection
+cap-turned1-connected.select-grown	subdivision.txt	select-grown	scope=1	select=52	orientation=true	angle=1	result=selection
+flip-turned1-connected.select-grown	flipper.txt	select-grown	scope=1	select=13	orientation=true	angle=1	result=selection
+sub-turned-back-connected.select-grown	subdivision.txt	select-grown	scope=1	select=150	orientation=true	angle=-1	result=selection
+cap-turned-back-connected.select-grown	subdivision.txt	select-grown	scope=1	select=52	orientation=true	angle=-1	result=selection
+flip-turned-back-connected.select-grown	flipper.txt	select-grown	scope=1	select=13	orientation=true	angle=-1	result=selection
+flip-turned179-connected.select-grown	flipper.txt	select-grown	scope=1	select=13	orientation=true	angle=179	result=selection
+mesh-turned-stop-connected.select-grown	meshreduce.txt	select-grown	scope=1	select=13	orientation=true	angle=1	edgeStop=true	result=selection
+cap-turned-stop-connected.select-grown	subdivision.txt	select-grown	scope=1	select=52	orientation=true	angle=1	edgeStop=true	result=selection
+mesh-turned-stop-touching.select-grown	meshreduce.txt	select-grown	scope=2	select=13	orientation=true	angle=1	edgeStop=true	result=selection
+cap-turned-stop-touching.select-grown	subdivision.txt	select-grown	scope=2	select=52	orientation=true	angle=1	edgeStop=true	result=selection
 cw.by.translate	cw.dat	translate	x=1.25	y=-.5	z=1000.05
 cw.turned.rotate	cw.dat	rotate	z=30	axes=Z
 cw.quarter.rotate	cw.dat	rotate	y=-90	axes=Y	px=10	pz=2
@@ -196,6 +306,108 @@ fulltest.few-with-neighbours.set	fulltest.txt	set	y=24	axes=Y	select=20,21,30	ad
 fulltest.few-selected.translate	fulltest.txt	translate	y=24	select=20,21,30	x=1	result=selection
 rects.up.scale	library/parts/s/3001s01.dat	scale	x=2	y=3	z=1.5
 3001.copies.rotate	library/parts/3001.dat	rotate	y=30	axes=Y	copy=true	times=3
+cw.winding	cw.dat	winding
+fulltest.winding	fulltest.txt	winding	select=27-93
+surface.winding	surface_intersection.txt	winding
+s01.winding	library/parts/s/3001s01.dat	winding
+winding.winding	winding.txt	winding
+mirror.winding	mirror.txt	winding
+6015425b.winding	library/parts/6015425b.dat	winding
+cw.colour	cw.dat	colour	code=4
+cw.main.colour	cw.dat	colour	code=16
+fulltest.colour	fulltest.txt	colour	code=4	select=27-93
+fulltest.main.colour	fulltest.txt	colour	code=16	select=27-93
+surface.colour	surface_intersection.txt	colour	code=4
+surface.main.colour	surface_intersection.txt	colour	code=16
+winding.colour	winding.txt	colour	code=4
+winding.main.colour	winding.txt	colour	code=16
+mirror.colour	mirror.txt	colour	code=4
+mirror.main.colour	mirror.txt	colour	code=16
+cw.free.colour	cw.dat	colour	code=-1
+cw.few.colour	cw.dat	colour	code=24	select=20,21,30-32
+loop.along.ytruder	lines2pattern.txt	ytruder	mode=1	distance=4	select=5-16,22-27
+loop.mirrored.ytruder	lines2pattern.txt	ytruder	mode=2	distance=100	axis=0	select=5-16,22-27
+loop.plane.ytruder	lines2pattern.txt	ytruder	mode=3	distance=100	axis=2	select=5-16,22-27
+loop.outward.ytruder	lines2pattern.txt	ytruder	mode=4	distance=3	select=5-16,22-27
+chains2.along.ytruder	pathtruder2.txt	ytruder	mode=1	distance=4	select=6-19,22-37,39,41-55
+chains2.mirrored.ytruder	pathtruder2.txt	ytruder	mode=2	distance=100	axis=0	select=6-19,22-37,39,41-55
+chains2.plane.ytruder	pathtruder2.txt	ytruder	mode=3	distance=100	axis=2	select=6-19,22-37,39,41-55
+chains2.outward.ytruder	pathtruder2.txt	ytruder	mode=4	distance=3	select=6-19,22-37,39,41-55
+chains2.round.ytruder	pathtruder2.txt	ytruder	mode=1	distance=4	axis=2	condlineAngleThreshold=89	select=6-19,22-37,39,41-55
+chains3.along.ytruder	pathtruder3.txt	ytruder	mode=1	distance=4	select=4-15,17-28,32-37,42-47
+chains3.mirrored.ytruder	pathtruder3.txt	ytruder	mode=2	distance=100	axis=0	select=4-15,17-28,32-37,42-47
+chains3.plane.ytruder	pathtruder3.txt	ytruder	mode=3	distance=100	axis=2	select=4-15,17-28,32-37,42-47
+chains3.outward.ytruder	pathtruder3.txt	ytruder	mode=4	distance=3	select=4-15,17-28,32-37,42-47
+chains3.round.ytruder	pathtruder3.txt	ytruder	mode=1	distance=4	axis=2	condlineAngleThreshold=89	select=4-15,17-28,32-37,42-47
+chains4.along.ytruder	pathtruder4.txt	ytruder	mode=1	distance=4	select=7-8,10-26
+chains4.mirrored.ytruder	pathtruder4.txt	ytruder	mode=2	distance=100	axis=0	select=7-8,10-26
+chains4.plane.ytruder	pathtruder4.txt	ytruder	mode=3	distance=100	axis=2	select=7-8,10-26
+chains4.outward.ytruder	pathtruder4.txt	ytruder	mode=4	distance=3	select=7-8,10-26
+chains4.round.ytruder	pathtruder4.txt	ytruder	mode=1	distance=4	axis=2	condlineAngleThreshold=89	select=7-8,10-26
+pattern.along.ytruder	lines2pattern.txt	ytruder	mode=1	distance=4	select=5-7,10,16,22-27,30-66
+pattern.mirrored.ytruder	lines2pattern.txt	ytruder	mode=2	distance=100	axis=0	select=5-7,10,16,22-27,30-66
+pattern.plane.ytruder	lines2pattern.txt	ytruder	mode=3	distance=100	axis=2	select=5-7,10,16,22-27,30-66
+pattern.outward.ytruder	lines2pattern.txt	ytruder	mode=4	distance=3	select=5-7,10,16,22-27,30-66
+pattern.round.ytruder	lines2pattern.txt	ytruder	mode=1	distance=4	axis=2	condlineAngleThreshold=89	select=5-7,10,16,22-27,30-66
+subdivision.along.ytruder	subdivision.txt	ytruder	mode=1	distance=4	select=20-51,761-767,770-799,803-808,811-858,1000,1009,1014,1018,1072,1076,1131
+subdivision.mirrored.ytruder	subdivision.txt	ytruder	mode=2	distance=100	axis=0	select=20-51,761-767,770-799,803-808,811-858,1000,1009,1014,1018,1072,1076,1131
+subdivision.plane.ytruder	subdivision.txt	ytruder	mode=3	distance=100	axis=2	select=20-51,761-767,770-799,803-808,811-858,1000,1009,1014,1018,1072,1076,1131
+subdivision.round.ytruder	subdivision.txt	ytruder	mode=1	distance=4	axis=2	condlineAngleThreshold=89	select=20-51,761-767,770-799,803-808,811-858,1000,1009,1014,1018,1072,1076,1131
+align.X_MIN.align	align-and-distribute.txt	align	what=align	side=X_MIN
+align.X_MIN.distribute	align-and-distribute.txt	align	what=distribute	side=X_MIN
+align.X_AVG.align	align-and-distribute.txt	align	what=align	side=X_AVG
+align.X_AVG.distribute	align-and-distribute.txt	align	what=distribute	side=X_AVG
+align.X_MAX.align	align-and-distribute.txt	align	what=align	side=X_MAX
+align.X_MAX.distribute	align-and-distribute.txt	align	what=distribute	side=X_MAX
+align.X.equally	align-and-distribute.txt	align	what=equally	side=X
+align.Y_MIN.align	align-and-distribute.txt	align	what=align	side=Y_MIN
+align.Y_MIN.distribute	align-and-distribute.txt	align	what=distribute	side=Y_MIN
+align.Y_AVG.align	align-and-distribute.txt	align	what=align	side=Y_AVG
+align.Y_AVG.distribute	align-and-distribute.txt	align	what=distribute	side=Y_AVG
+align.Y_MAX.align	align-and-distribute.txt	align	what=align	side=Y_MAX
+align.Y_MAX.distribute	align-and-distribute.txt	align	what=distribute	side=Y_MAX
+align.Y.equally	align-and-distribute.txt	align	what=equally	side=Y
+align.Z_MIN.align	align-and-distribute.txt	align	what=align	side=Z_MIN
+align.Z_MIN.distribute	align-and-distribute.txt	align	what=distribute	side=Z_MIN
+align.Z_AVG.align	align-and-distribute.txt	align	what=align	side=Z_AVG
+align.Z_AVG.distribute	align-and-distribute.txt	align	what=distribute	side=Z_AVG
+align.Z_MAX.align	align-and-distribute.txt	align	what=align	side=Z_MAX
+align.Z_MAX.distribute	align-and-distribute.txt	align	what=distribute	side=Z_MAX
+align.Z.equally	align-and-distribute.txt	align	what=equally	side=Z
+align.together.align	align-and-distribute.txt	align	what=align	side=X_MIN	adjacent=true
+align.together.distribute	align-and-distribute.txt	align	what=distribute	side=Z_AVG	adjacent=true	select=13,14,16,17,27,43,44
+align.together.equally	align-and-distribute.txt	align	what=equally	side=X	adjacent=true	select=13,14,16,17,27,43,44
+slant.xy.slant	align-and-distribute.txt	slant	x=0 0 0 4 0 1	y=0 0 0 1 3 0	select=13-18,23-29
+slant.adjacent.slant	align-and-distribute.txt	slant	x=0 0 0 4 0 1	y=0 0 0 1 3 0	select=13-18,23-29	adjacent=true
+slant.xy.corner.slant	align-and-distribute.txt	slant	x=0 0 0 4 0 1	y=0 0 0 1 3 0	centre=false	reset=false	select=13-18,23-29
+slant.xy.files.slant	library/parts/32062.dat	slant	x=0 0 0 4 0 1	y=0 0 0 1 3 0	reset=false	select=19-27
+slant.xy.straight.slant	library/parts/32062.dat	slant	x=0 0 0 4 0 1	y=0 0 0 1 3 0	select=19-22,27
+slant.xz.slant	align-and-distribute.txt	slant	x=0 0 0 4 0 1	z=4 0 1 5 1 6	select=13-18,23-29
+slant.xz.corner.slant	align-and-distribute.txt	slant	x=0 0 0 4 0 1	z=4 0 1 5 1 6	centre=false	reset=false	select=13-18,23-29
+slant.xz.files.slant	library/parts/32062.dat	slant	x=0 0 0 4 0 1	z=4 0 1 5 1 6	reset=false	select=19-27
+slant.xz.straight.slant	library/parts/32062.dat	slant	x=0 0 0 4 0 1	z=4 0 1 5 1 6	select=19-22,27
+slant.yz.slant	align-and-distribute.txt	slant	y=0 0 0 1 3 0	z=1 3 0 1 5 6	select=13-18,23-29
+slant.yz.corner.slant	align-and-distribute.txt	slant	y=0 0 0 1 3 0	z=1 3 0 1 5 6	centre=false	reset=false	select=13-18,23-29
+slant.yz.files.slant	library/parts/32062.dat	slant	y=0 0 0 1 3 0	z=1 3 0 1 5 6	reset=false	select=19-27
+slant.yz.straight.slant	library/parts/32062.dat	slant	y=0 0 0 1 3 0	z=1 3 0 1 5 6	select=19-22,27
+slant.xyz.slant	align-and-distribute.txt	slant	x=0 0 0 4 0 1	y=4 0 1 5 3 0	z=4 0 1 5 1 6	select=13-18,23-29
+slant.xyz.corner.slant	align-and-distribute.txt	slant	x=0 0 0 4 0 1	y=4 0 1 5 3 0	z=4 0 1 5 1 6	centre=false	reset=false	select=13-18,23-29
+slant.xyz.files.slant	library/parts/32062.dat	slant	x=0 0 0 4 0 1	y=4 0 1 5 3 0	z=4 0 1 5 1 6	reset=false	select=19-27
+slant.xyz.straight.slant	library/parts/32062.dat	slant	x=0 0 0 4 0 1	y=4 0 1 5 3 0	z=4 0 1 5 1 6	select=19-22,27
+mirror.decolour	mirror.txt	decolour
+subfilecompile.decolour	subfilecompile.txt	decolour
+align.decolour	align-and-distribute.txt	decolour
+mirror.edger2-full	mirror.txt	edger2	extendedRange=true
+3001.edger2-full	library/parts/3001.dat	edger2	extendedRange=true
+mirror.edger2-selection	mirror.txt	edger2	scope=2	unmatchedMode=0	condlineOnQuads=true	select=12-40
+slicerpro2.edger2-selection	slicerpro2.txt	edger2	scope=2	unmatchedMode=0	condlineOnQuads=true	select=8-60
+subdivision.edger2-selection	subdivision.txt	edger2	scope=2	unmatchedMode=0	condlineOnQuads=true	select=20-400
+32062.edger2-selection	library/parts/32062.dat	edger2	scope=2	unmatchedMode=0	condlineOnQuads=true	select=162-169,171-178,180-187,189-196
+cw.edger2-full	cw.dat	edger2	extendedRange=true	ac=30	ae=100
+nocertify.edger2-full	nocertify.dat	edger2	extendedRange=true	ac=30	ae=100
+subdivision.edger2-full	subdivision.txt	edger2	extendedRange=true	ac=30	ae=100
+slicerpro.edger2-full	slicerpro.txt	edger2	extendedRange=true	ac=30	ae=100
+cw.point.round	cw.dat	round	coordinates=1	select=none	points=.692925 -.225 -.287025	adjacent=true
 intersector.intersector	intersector.txt	intersector	select=4,7,8
 surface.intersector	surface_intersection.txt	intersector	select=6-8
 intersector-colours.intersector	intersector.txt	intersector	select=4,7,8	colourise=true

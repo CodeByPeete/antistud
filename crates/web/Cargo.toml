@@ -28,7 +28,7 @@ viewport.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = [
-    "DomRect", "Element", "File", "FileSystemDirectoryHandle", "FileSystemFileHandle", "FileSystemGetFileOptions",
-    "FileSystemWritableFileStream", "HtmlCanvasElement", "HtmlElement", "MessageEvent", "PointerEvent", "Response", "Storage",
+    "CanvasRenderingContext2d", "Clipboard", "DomRect", "Element", "EventTarget", "File", "FileSystemDirectoryHandle", "FileSystemFileHandle", "FileSystemGetFileOptions",
+    "FileSystemWritableFileStream", "FocusEvent", "HtmlCanvasElement", "HtmlElement", "HtmlInputElement", "MediaQueryList", "MessageEvent", "MouseEvent", "Navigator", "PointerEvent", "Response", "Storage",
     "Window", "Worker", "WorkerOptions", "WorkerType", "CssStyleDeclaration", "console",
 ] }

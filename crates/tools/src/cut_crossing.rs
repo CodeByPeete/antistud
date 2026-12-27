@@ -191,6 +191,12 @@ impl Operation for CutCrossing {
             lines.extend(rest.map(|line| line.id()).filter(|line| !removed.contains(line)));
             Hidden { lines, added: BTreeSet::new() }
         });
-        Ok(Output { edit: Edit { changes }, select: Select::These(Selection::default()), hide, counts })
+        Ok(Output {
+            edit: Edit { changes },
+            select: Select::These(Selection::default()),
+            hide,
+            counts,
+            ..Output::default()
+        })
     }
 }

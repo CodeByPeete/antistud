@@ -140,7 +140,7 @@ impl Reader<'_> {
             }
         }
         let shape = Shape::new(kind, colour, &points).ok_or(Fault::Number)?;
-        Ok(Meaning::Shape(Box::new(shape)))
+        Ok(Meaning::Shape(Arc::new(shape)))
     }
 
     fn comment(&self, words: &[&str]) -> Meaning {
@@ -168,7 +168,7 @@ impl Reader<'_> {
             "VERTEX" => {
                 let vertex = points(rest, |word| self.number(word))
                     .and_then(|points| Shape::new(ShapeKind::Vertex, Colour::MAIN, &points));
-                vertex.map_or(Meaning::Faulty(Fault::Number), |vertex| Meaning::Shape(Box::new(vertex)))
+                vertex.map_or(Meaning::Faulty(Fault::Number), |vertex| Meaning::Shape(Arc::new(vertex)))
             }
             "DISTANCE" | "PROTRACTOR" => {
                 let kind = if *command == "DISTANCE" { ShapeKind::Distance } else { ShapeKind::Protractor };

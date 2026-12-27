@@ -8,4 +8,4 @@ mod tool;
 pub use colours::Colours;
 pub use parts::Parts;
 pub use selection::SelectionPanel;
-pub use tool::Tools;
+pub use tool::{ColourMenu, OffersMenu, Tools};

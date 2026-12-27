@@ -5,7 +5,7 @@ mod common;
 
 use common::compare;
 
-/// proves: GEA-100 GEA-102 GEA-104 GEA-105 GEA-106 GEA-107 GEA-108
+/// proves: GEA-100 GEA-101 GEA-102 GEA-103 GEA-104 GEA-105 GEA-106 GEA-107 GEA-108 DLG-033
 #[test]
 #[ignore = "needs oracle/setup"]
 fn add_edges() {
@@ -17,7 +17,8 @@ fn add_edges() {
             "ac" => ("round", value.clone()),
             "ae" => ("sharp", value.clone()),
             "condlineOnQuads" => ("bent", value.clone()),
-            "scope" => ("scope", choice(&["everything", "own"], value)),
+            "scope" => ("scope", choice(&["everything", "own", "selection"], value)),
+            "extendedRange" => ("range", "180".into()),
             "unmatchedMode" => ("open", choice(&["include", "exclude", "only"], value)),
             _ => unreachable!("{name}"),
         };
