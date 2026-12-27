@@ -61,6 +61,11 @@ impl Pattern {
         Some(Self { words: words.or_else(|| Some(vec![expression(text)?]))? })
     }
 
+    /// Takes every sign for itself.
+    pub fn plain(text: &str) -> Self {
+        Self { words: text.split_whitespace().map(|word| Word::Plain(word.to_lowercase())).collect() }
+    }
+
     /// Whether everything fits, so that there is nothing to look for.
     pub const fn is_empty(&self) -> bool {
         self.words.is_empty()

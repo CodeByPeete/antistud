@@ -2,7 +2,7 @@ use ldraw::{Kind, Layer};
 use tools::{Choice, Field, SettingValue, Setup};
 
 use super::{Action, Command, Copying, Done, Form, Group, Request, Screen};
-use crate::project::{extract, new_part, spread};
+use crate::project::{extract, new_part};
 use crate::settings::whole;
 use crate::{Editor, Home, OwnColours, Part, PartId, Problem, Step, Viewing};
 
@@ -614,32 +614,9 @@ fn subfile(editor: &mut Editor, _: &mut Viewing, setup: &Setup) -> Result<Done, 
 
 /// Every file of a block is opened or gets its new content, but nothing is saved.
 fn compile_subfiles(editor: &mut Editor, _: &mut Viewing) -> Result<Done, Problem> {
-    let part = editor.part().ok_or(Problem::NoPart)?;
-    let (id, layer) = (part.id(), part.home().layer);
-    let layer = if layer == Layer::Official { Layer::Project } else { layer };
-    let (files, wrong) = spread(part.document());
-    if files.is_empty() && wrong.is_empty() {
-        return Err(Problem::Nothing("block of a subfile"));
-    }
-    let count = files.len();
-    for (path, document) in files {
-        let path = if layer == Layer::Beside { path.rsplit('/').next().unwrap_or(&path).to_owned() } else { path };
-        let home = Home { layer, path };
-        let file = home.key();
-        let open = editor.parts().iter().find(|part| part.file() == Some(&file)).map(Part::id);
-        let known = editor.library().document(&file).cloned();
-        match (open, known) {
-            (Some(open), _) => editor.replace(open, &document)?,
-            (None, Some(known)) => {
-                let open = editor.add(home, true, known);
-                editor.replace(open, &document)?;
-            }
-            (None, None) => drop(editor.add(home, false, document.clone())),
-        }
-        editor.update_library(|library| library.insert(file, document));
-    }
-    editor.show(id);
+    let (count, wrong) = editor.update_subfiles(true)?;
     let wrong = match &wrong[..] {
+        [] if count == 0 => return Err(Problem::Nothing("changed block of a subfile")),
         [] => String::new(),
         lines => format!(
             ". The blocks in these lines can't be read: {}",

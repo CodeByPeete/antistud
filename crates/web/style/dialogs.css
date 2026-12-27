@@ -179,14 +179,27 @@
 }
 
 @media print {
+  :root[data-theme] {
+    color-scheme: light;
+  }
+
+  :is(body, .app),
+  .box::backdrop {
+    background: none;
+  }
+
   .app:has(.cheats) > :not(dialog) {
     display: none;
   }
 
   .box {
+    --ink: #000;
+    --soft: #444;
     position: static;
     max-height: none;
+    background: none;
     box-shadow: none;
+    color: var(--ink);
   }
 
   .box :is(footer, .icon-button) {

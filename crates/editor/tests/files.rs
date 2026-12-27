@@ -194,6 +194,13 @@ fn compiled_subfiles_are_open_and_not_saved() -> Outcome {
     let changed: Vec<(&str, bool)> =
         editor.parts().iter().filter(|part| part.is_changed()).map(|part| (part.name(), part.is_new())).collect();
     assert_eq!(changed, [("inner.dat", false), ("outer.dat", true), ("fine.dat", true)]);
+    // What is equal already stays as it is.
+    assert_eq!(editor.update_subfiles(true), Ok((0, Vec::new())));
+    // While somebody types a name, no files with half of it appear.
+    let mut editor = Editor::new();
+    editor.open_at(home(Layer::Project, "parts/example.dat"), Document::read(&case("blocks.dat")?));
+    assert_eq!(editor.update_subfiles(false), Ok((0, Vec::new())));
+    assert_eq!(editor.parts().len(), 1);
     Ok(())
 }
 

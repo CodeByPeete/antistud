@@ -24,6 +24,7 @@ case ${1:-} in
     stop
     [ -e "$root/.reference/library/files.txt" ] || (cd "$root/.reference/library" && find -L parts p -iname '*.dat' | sort > files.txt)
     [ -e "$root/dist/library" ] || ln -s "$root/.reference/library" "$root/dist/library"
+    ln -sfn "$root/crates/editor/tests/files" "$root/dist/cases"
     [ -e "$root/dist/packs" ] || (cd "$root" && cargo run --release -q -j 5 -p cli -- pack dist/packs --library .reference/library)
     rm -f "$state/port"
     cat > "$state/serve.py" <<'PY'

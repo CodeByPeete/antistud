@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
 use editor::{Editor, Home, PartId, TypedColour};
-use ldraw::{Colour, Layer};
+use ldraw::{Colour, Document, Layer};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen_futures::spawn_local;
@@ -28,6 +28,7 @@ pub fn Shell() -> Element {
         listen(app);
     });
     safety::use_safety(app);
+    use_live_subfiles(app);
     work::use_worker(app);
     settings::use_kept(app);
     let places = use_viewing(|viewing| viewing.places)();
@@ -74,6 +75,20 @@ pub fn Shell() -> Element {
             Over {}
         }
     }
+}
+
+/// Puts changed blocks of subfiles into their files at once, if the user wants that.
+fn use_live_subfiles(mut app: App) {
+    let mut last = use_hook(|| CopyValue::new(None::<Document>));
+    use_effect(move || {
+        let Some(now) = app.editor.read().part().map(|part| part.document().clone()) else { return };
+        let is_new = !last.peek().as_ref().is_some_and(|last| last.is_same(&now));
+        if is_new && app.settings.read().compiles_subfiles {
+            last.set(Some(now));
+            // Lines that are only half there now are complete the next time.
+            let _ = app.editor.write().update_subfiles(false);
+        }
+    });
 }
 
 /// Hears every key as long as the page is there, wherever the focus is.

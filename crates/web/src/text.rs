@@ -144,7 +144,15 @@ pub fn TextPlace() -> Element {
                 Tabs { label: "What is written", names: vec!["Text".into()], chosen: 0, onchoose: |_| {} }
                 IconButton { icon: "panel-bottom", label: "Text", onclick: move |()| app.run("text") }
             }
-            div { class: "lines", onmounted: mount }
+            div {
+                class: "lines",
+                onmounted: mount,
+                onpaste: move |_| {
+                    if app.settings.peek().pasted_text_is_free && app.editor.peek().moves_neighbours {
+                        app.editor.clone().write().moves_neighbours = false;
+                    }
+                },
+            }
         }
     }
 }

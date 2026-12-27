@@ -218,17 +218,14 @@ impl Library {
         self.files.keys()
     }
 
-    /// The files with their titles in whose name or title all words occur, in any spelling. The best fits come first:
-    /// files whose name or title is or begins with what was typed, and at the end what only others use.
+    /// The files with their titles in whose name or title a [`Pattern`] occurs. What is no pattern counts as words. The
+    /// best fits come first: files whose name or title is or begins with what was typed, and at the end what only
+    /// others use.
     pub fn search(&self, wanted: &str) -> Vec<(&FileKey, &str)> {
+        let pattern = Pattern::new(wanted).unwrap_or_else(|| Pattern::plain(wanted));
+        let fits = |file: &FileKey, title: &str| pattern.finds(&format!("{} {title}", file.path));
         let wanted = wanted.to_lowercase();
         let words: Vec<&str> = wanted.split_whitespace().collect();
-        let fits = |file: &FileKey, title: &str| {
-            let mut lower = None;
-            words.iter().all(|word| {
-                file.path.contains(word) || lower.get_or_insert_with(|| title.to_lowercase()).contains(word)
-            })
-        };
         let mut found: Vec<(&FileKey, &str)> = self
             .files
             .iter()

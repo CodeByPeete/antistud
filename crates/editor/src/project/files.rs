@@ -3,7 +3,7 @@ use std::sync::Arc;
 use ldraw::{Document, Edit, FileKey, Kind, Layer};
 use tools::Select;
 
-use super::{Home, News, Saving, check_name, difference, file_content, renamed};
+use super::{Home, News, Saving, check_name, difference, file_content, renamed, spread};
 use crate::{Editor, Part, PartId, Problem, Step};
 
 /// What drafts are called: `draft-1.dat`, `draft-2.dat` and so on.
@@ -119,6 +119,39 @@ impl Editor {
     pub fn replace(&mut self, id: PartId, document: &Document) -> Result<(), Problem> {
         let edit = difference(self.open_part(id)?.document(), document);
         self.edit_part(id, &edit, Step::New)
+    }
+
+    /// Puts the blocks of the shown part that begin with `0 !LPE INLINE` into the files they are made from, which are
+    /// open then. A file that doesn't exist is made only if `makes_new` says so. Answers how many files changed, and
+    /// the lines of the blocks that can't be read.
+    pub fn update_subfiles(&mut self, makes_new: bool) -> Result<(usize, Vec<usize>), Problem> {
+        let part = self.part().ok_or(Problem::NoPart)?;
+        let (id, layer) = (part.id(), part.home().layer);
+        let layer = if layer == Layer::Official { Layer::Project } else { layer };
+        let (files, wrong) = spread(part.document());
+        let mut changed = 0;
+        for (path, document) in files {
+            let path = if layer == Layer::Beside { path.rsplit('/').next().unwrap_or(&path).to_owned() } else { path };
+            let home = Home { layer, path };
+            let file = home.key();
+            let known = self.library().document(&file).cloned();
+            if known.as_ref() == Some(&document) {
+                continue;
+            }
+            match (self.find_open(&file), known) {
+                (Some(open), _) => self.replace(open, &document)?,
+                (None, Some(known)) => {
+                    let open = self.add(home, true, known);
+                    self.replace(open, &document)?;
+                }
+                (None, None) if makes_new => drop(self.add(home, false, document.clone())),
+                (None, None) => continue,
+            }
+            self.update_library(|library| library.insert(file, document));
+            changed += 1;
+        }
+        self.show(id);
+        Ok((changed, wrong))
     }
 
     /// Closes a part, with everything in it that isn't saved.
