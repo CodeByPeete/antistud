@@ -131,6 +131,11 @@ impl Command {
         view::is_on(self.id, viewing)
     }
 
+    /// Whether it wants to know something before it does anything.
+    pub const fn asks(&self) -> bool {
+        matches!(self.action, Action::Ask(_))
+    }
+
     /// The values it can be given.
     pub const fn fields(&self) -> &'static [Field] {
         match &self.action {

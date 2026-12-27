@@ -1,9 +1,11 @@
 use dioxus::prelude::*;
 use editor::Command;
 use ldraw::FileKey;
+use wasm_bindgen::JsCast;
 
 use crate::app::use_app;
 use crate::controls::Icon;
+use crate::panels::Setting;
 
 /// The last message, for a moment.
 #[component]
@@ -111,5 +113,65 @@ pub fn Search() -> Element {
                 }
             }
         }
+    }
+}
+
+/// Asks for what a command wants to know, starting with what is usual.
+#[component]
+pub fn Ask(id: String) -> Element {
+    let mut app = use_app();
+    let command = editor::commands().find(|command| command.id == id);
+    let mut setup = use_signal(|| {
+        let command = command.as_ref();
+        command.map(|command| command.usual_setup(&app.editor.peek(), &app.viewing.peek())).unwrap_or_default()
+    });
+    let Some(command) = command else { return rsx! {} };
+    let mut run = move || {
+        app.overlay.set(None);
+        app.run_with(command.id, &setup.read());
+    };
+    let press = move |event: KeyboardEvent| {
+        event.stop_propagation();
+        match event.key() {
+            Key::Escape => app.overlay.set(None),
+            // The field that is being typed in tells its value first.
+            Key::Enter => drop(spawn(async move { run() })),
+            _ => {}
+        }
+    };
+    rsx! {
+        div { class: "palette on", onclick: move |_| app.overlay.set(None),
+            div {
+                class: "palette-box ask",
+                role: "dialog",
+                aria_label: command.title,
+                onclick: |event| event.stop_propagation(),
+                onkeydown: press,
+                onmounted: |event| focus_first(&event),
+                tabindex: -1,
+                h3 { class: "title", "{command.title}" }
+                for field in command.fields() {
+                    Setting {
+                        key: "{field.id}",
+                        field: *field,
+                        value: setup.read().get(field.id).cloned().unwrap_or_default(),
+                        onchange: move |value| drop(setup.write().insert(field.id.to_owned(), value)),
+                    }
+                }
+                div { class: "field",
+                    button { class: "apply", onclick: move |_| run(), "{command.title}" }
+                }
+            }
+        }
+    }
+}
+
+/// Lets the keys go to the first field, and to the dialog itself if it has none.
+fn focus_first(event: &Event<MountedData>) {
+    let Some(dialog) = event.downcast::<web_sys::Element>() else { return };
+    let first = dialog.query_selector("input, select").ok().flatten();
+    if let Ok(element) = first.unwrap_or_else(|| dialog.clone()).dyn_into::<web_sys::HtmlElement>() {
+        // Without it, one has to press Tab first.
+        let _ = element.focus();
     }
 }

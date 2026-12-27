@@ -1,12 +1,14 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{Command, FaceStyle, Layout, LineStyle, SnapSize, SnapValue, TextSide, ViewCount, Viewing, Viewpoint};
+use editor::{
+    Command, FaceStyle, Group, Layout, LineStyle, SnapSize, SnapValue, TextSide, ViewCount, Viewing, Viewpoint,
+};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlCanvasElement;
 
 use super::canvas::{Canvas, Sample};
 use crate::app::{use_app, use_viewing};
-use crate::controls::{IconButton, Number, Row, Switch};
+use crate::controls::{Icon, IconButton, Number, Row, Switch};
 
 fn command(id: &str) -> Option<Command> {
     editor::commands().find(|command| command.id == id)
@@ -219,10 +221,45 @@ fn capital(words: &str) -> String {
     letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
 }
 
+/// All commands of a group: first what they do, then what they switch.
+#[component]
+pub fn GroupMenu(group: Group) -> Element {
+    let app = use_app();
+    let viewing = app.viewing.peek();
+    let commands = editor::commands().filter(|command| command.group == group);
+    let (switches, others): (Vec<_>, Vec<_>) = commands.partition(|command| command.is_on(&viewing).is_some());
+    let ids = |commands: Vec<Command>| commands.iter().map(|command| command.id).collect::<Vec<_>>();
+    rsx! {
+        Commands { ids: ids(others) }
+        if !switches.is_empty() {
+            hr {}
+            Commands { ids: ids(switches) }
+        }
+    }
+}
+
 /// What can be added.
 #[component]
 pub fn AddMenu() -> Element {
-    rsx! {}
+    let mut app = use_app();
+    rsx! {
+        div { class: "actions",
+            for command in editor::commands().filter(|command| command.group == Group::Add) {
+                if command.is_on(&app.viewing.read()).is_none() {
+                    button {
+                        key: "{command.id}",
+                        title: command.title,
+                        onclick: move |_| {
+                            app.overlay.set(None);
+                            app.run(command.id);
+                        },
+                        Icon { name: command.id.trim_start_matches("add-") }
+                        {capital(command.title.trim_start_matches("Add ").trim_start_matches("a ").trim_start_matches("an "))}
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// How far the steps of a movement go.
@@ -239,10 +276,10 @@ pub fn SnapMenu() -> Element {
     let shown = snap.read();
     let steps = shown.steps().clone();
     let values = [
-        (SnapValue::Shift, "Move", "LDU", steps.shift),
-        (SnapValue::Turn, "Turn", "°", steps.turn),
-        (SnapValue::Scale, "Scale", "times", steps.scale),
-        (SnapValue::Length, "Length that scaling changes", "0 = none", shown.length),
+        (SnapValue::Shift, "Move", steps.shift),
+        (SnapValue::Turn, "Turn °", steps.turn),
+        (SnapValue::Scale, "Scale ×", steps.scale),
+        (SnapValue::Length, "Scale this length step by step, 0 for none", shown.length),
     ];
     rsx! {
         for (size, name) in sizes {
@@ -255,13 +292,11 @@ pub fn SnapMenu() -> Element {
             }
         }
         hr {}
-        for (which, label, note, value) in values {
-            // The steps from plate to plate are what they are.
-            if which != SnapValue::Shift || shown.size != SnapSize::Plate {
+        div { class: "steps",
+            for (which, label, value) in values {
                 Number {
                     key: "{label}",
                     label,
-                    note,
                     value,
                     step: which.range()[0].max(Decimal::new(1, 2)),
                     onchange: move |(value, _)| app.viewing.with_mut(|viewing| viewing.snap.set(which, value)),

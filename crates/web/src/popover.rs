@@ -1,11 +1,12 @@
 //! Menus that open beside a button.
 
 use dioxus::prelude::*;
+use editor::Group;
 use wasm_bindgen::JsCast;
 
 use crate::app::{Overlay, use_app};
 use crate::controls::Icon;
-use crate::views::{AddMenu, DisplayMenu, LayoutMenu, SnapMenu, ViewMenu};
+use crate::views::{AddMenu, DisplayMenu, GroupMenu, LayoutMenu, SnapMenu, ViewMenu};
 
 /// A menu beside the button that opened it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -22,6 +23,10 @@ pub enum Menu {
     Layout,
     /// What the view that was used last shows.
     Display,
+    /// What can be selected and how a selection grows.
+    Select,
+    /// Where the handles are and which way they point.
+    Handles,
     /// What can be added.
     Add,
     /// How far the steps of a movement go.
@@ -43,6 +48,8 @@ impl Menu {
         match self {
             Self::Layout => "lay",
             Self::Display => "show",
+            Self::Select => "select",
+            Self::Handles => "place",
             Self::Add => "add",
             Self::Snap => "snap",
             Self::View(_) => "view",
@@ -53,6 +60,8 @@ impl Menu {
         match self {
             Self::Layout => "Layout",
             Self::Display => "Display",
+            Self::Select => "More ways to select",
+            Self::Handles => "Place of the handles",
             Self::Add => "Add",
             Self::Snap => "Snap",
             Self::View(_) => "View",
@@ -144,6 +153,8 @@ pub fn OpenPopover(popover: Popover) -> Element {
             match popover.menu {
                 Menu::Layout => rsx! { LayoutMenu {} },
                 Menu::Display => rsx! { DisplayMenu {} },
+                Menu::Select => rsx! { GroupMenu { group: Group::Select } },
+                Menu::Handles => rsx! { GroupMenu { group: Group::Handles } },
                 Menu::Add => rsx! { AddMenu {} },
                 Menu::Snap => rsx! { SnapMenu {} },
                 Menu::View(eye) => rsx! { ViewMenu { eye } },
