@@ -7,3 +7,11 @@ surface.xz.swap	fronts	swapping two axes mirrors, which the original forgets for
 cw.local.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 cw.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 fulltest.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+97790.beside-conditional.rectifier	only ours:   1 16 -26.769 -1.75 0 .519 0 0 0 -1 0 0 0 -1.375 rect1.dat	the original asks for conditional lines at three of four edges even when the setting says that they don't matter
+97790.beside-conditional.rectifier	only ours:   1 16 -26.7225 -8.75 0 .4725 0 0 0 1 0 0 0 1.625 rect1.dat	as above
+97790.beside-conditional.rectifier	only theirs: 4 16 -26.25 -1.75 1.375 -26.25 -1.75 -1.375 -27.288 -1.75 -1.375 -27.288 -1.75 1.375	as above
+97790.beside-conditional.rectifier	only theirs: 4 16 -27.195 -8.75 1.625 -27.195 -8.75 -1.625 -26.25 -8.75 -1.625 -26.25 -8.75 1.625	as above
+97790.beside-conditional.rectifier	only theirs: 2 24 -26.25 -1.75 1.375 -26.25 -1.75 -1.375	as above
+97790.beside-conditional.rectifier	only theirs: 2 24 -26.25 -8.75 1.625 -26.25 -8.75 -1.625	as above
+rectifierAndUnrectifier.unrectifier	fronts	0 BFC INVERTNEXT counts for one reference; the original turns the next ones, too
+rectifierAndUnrectifier.inline.unrectifier	fronts	0 BFC INVERTNEXT counts for one reference; the original turns the next ones, too

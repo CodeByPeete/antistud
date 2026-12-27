@@ -127,6 +127,16 @@ impl<S: Scalar> Vector<S> {
         self + (other - self) * part
     }
 
+    /// The middle of some points, or nothing if there are none.
+    pub fn mean(points: impl IntoIterator<Item = Self>) -> Option<Self> {
+        let (mut sum, mut count) = (Self::ZERO, S::ZERO);
+        for point in points {
+            (sum, count) = (sum + point, count + S::ONE);
+        }
+        let [x, y, z] = sum.0;
+        Some(Self([x.over(count)?, y.over(count)?, z.over(count)?]))
+    }
+
     /// Whether every coordinate is a usable number.
     pub fn is_finite(self) -> bool {
         self.0.iter().all(|value| value.real().is_finite())

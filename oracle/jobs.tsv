@@ -196,3 +196,177 @@ fulltest.few-with-neighbours.set	fulltest.txt	set	y=24	axes=Y	select=20,21,30	ad
 fulltest.few-selected.translate	fulltest.txt	translate	y=24	select=20,21,30	x=1	result=selection
 rects.up.scale	library/parts/s/3001s01.dat	scale	x=2	y=3	z=1.5
 3001.copies.rotate	library/parts/3001.dat	rotate	y=30	axes=Y	copy=true	times=3
+# Tools that improve what is there.
+mirror.rectifier	mirror.txt	rectifier
+rectifierAndUnrectifier.rectifier	rectifierAndUnrectifier.txt	rectifier
+rectifierSameEdges.rectifier	rectifierSameEdges.txt	rectifier
+subdivision.rectifier	subdivision.txt	rectifier
+tjunctionfinder.rectifier	tjunctionfinder.txt	rectifier
+meshreduce.rectifier	meshreduce.txt	rectifier
+slicerpro.rectifier	slicerpro.txt	rectifier
+slicerpro2.rectifier	slicerpro2.txt	rectifier
+symsplitter.rectifier	symsplitter.txt	rectifier
+fulltest.rectifier	fulltest.txt	rectifier
+winding.rectifier	winding.txt	rectifier
+flipper.rectifier	flipper.txt	rectifier
+cw.rectifier	cw.dat	rectifier
+ccw.rectifier	ccw.dat	rectifier
+nocertify.rectifier	nocertify.dat	rectifier
+2654a.rectifier	library/parts/2654a.dat	rectifier
+97790.rectifier	library/parts/97790.dat	rectifier
+3626bpaa.rectifier	library/parts/3626bpaa.dat	rectifier
+165985g.rectifier	library/parts/165985g.dat	rectifier
+mirror.rects.rectifier	mirror.txt	rectifier	noBorderedQuadToRectConversation=false
+rectifierAndUnrectifier.rects.rectifier	rectifierAndUnrectifier.txt	rectifier	noBorderedQuadToRectConversation=false
+rectifierSameEdges.rects.rectifier	rectifierSameEdges.txt	rectifier	noBorderedQuadToRectConversation=false
+subdivision.rects.rectifier	subdivision.txt	rectifier	noBorderedQuadToRectConversation=false
+tjunctionfinder.rects.rectifier	tjunctionfinder.txt	rectifier	noBorderedQuadToRectConversation=false
+meshreduce.rects.rectifier	meshreduce.txt	rectifier	noBorderedQuadToRectConversation=false
+slicerpro.rects.rectifier	slicerpro.txt	rectifier	noBorderedQuadToRectConversation=false
+slicerpro2.rects.rectifier	slicerpro2.txt	rectifier	noBorderedQuadToRectConversation=false
+symsplitter.rects.rectifier	symsplitter.txt	rectifier	noBorderedQuadToRectConversation=false
+fulltest.rects.rectifier	fulltest.txt	rectifier	noBorderedQuadToRectConversation=false
+winding.rects.rectifier	winding.txt	rectifier	noBorderedQuadToRectConversation=false
+flipper.rects.rectifier	flipper.txt	rectifier	noBorderedQuadToRectConversation=false
+cw.rects.rectifier	cw.dat	rectifier	noBorderedQuadToRectConversation=false
+ccw.rects.rectifier	ccw.dat	rectifier	noBorderedQuadToRectConversation=false
+nocertify.rects.rectifier	nocertify.dat	rectifier	noBorderedQuadToRectConversation=false
+2654a.rects.rectifier	library/parts/2654a.dat	rectifier	noBorderedQuadToRectConversation=false
+97790.rects.rectifier	library/parts/97790.dat	rectifier	noBorderedQuadToRectConversation=false
+3626bpaa.rects.rectifier	library/parts/3626bpaa.dat	rectifier	noBorderedQuadToRectConversation=false
+165985g.rects.rectifier	library/parts/165985g.dat	rectifier	noBorderedQuadToRectConversation=false
+rectifierAndUnrectifier.angle5.rectifier	rectifierAndUnrectifier.txt	rectifier	maximumAngle=5
+rectifierAndUnrectifier.angle0.rectifier	rectifierAndUnrectifier.txt	rectifier	maximumAngle=0
+rectifierAndUnrectifier.colours.rectifier	rectifierAndUnrectifier.txt	rectifier	noBorderedQuadToRectConversation=false	colourise=true
+rectifierAndUnrectifier.only-rects.rectifier	rectifierAndUnrectifier.txt	rectifier	noBorderedQuadToRectConversation=false	noQuadConversation=true
+rectifierAndUnrectifier.beside-conditional.rectifier	rectifierAndUnrectifier.txt	rectifier	noBorderedQuadToRectConversation=false	noRectConversationOnAdjacentCondlines=false
+rectifierAndUnrectifier.any-matrix.rectifier	rectifierAndUnrectifier.txt	rectifier	noBorderedQuadToRectConversation=false	noDecimalsInRectPrims=false
+mirror.angle5.rectifier	mirror.txt	rectifier	maximumAngle=5
+mirror.angle0.rectifier	mirror.txt	rectifier	maximumAngle=0
+mirror.colours.rectifier	mirror.txt	rectifier	noBorderedQuadToRectConversation=false	colourise=true
+mirror.only-rects.rectifier	mirror.txt	rectifier	noBorderedQuadToRectConversation=false	noQuadConversation=true
+mirror.beside-conditional.rectifier	mirror.txt	rectifier	noBorderedQuadToRectConversation=false	noRectConversationOnAdjacentCondlines=false
+mirror.any-matrix.rectifier	mirror.txt	rectifier	noBorderedQuadToRectConversation=false	noDecimalsInRectPrims=false
+97790.angle5.rectifier	library/parts/97790.dat	rectifier	maximumAngle=5
+97790.angle0.rectifier	library/parts/97790.dat	rectifier	maximumAngle=0
+97790.colours.rectifier	library/parts/97790.dat	rectifier	noBorderedQuadToRectConversation=false	colourise=true
+97790.only-rects.rectifier	library/parts/97790.dat	rectifier	noBorderedQuadToRectConversation=false	noQuadConversation=true
+97790.beside-conditional.rectifier	library/parts/97790.dat	rectifier	noBorderedQuadToRectConversation=false	noRectConversationOnAdjacentCondlines=false
+97790.any-matrix.rectifier	library/parts/97790.dat	rectifier	noBorderedQuadToRectConversation=false	noDecimalsInRectPrims=false
+rectifierAndUnrectifier.selection.rectifier	rectifierAndUnrectifier.txt	rectifier	scope=1	select=200-330
+mirror.selection.rectifier	mirror.txt	rectifier	scope=1	select=400-700
+subdivision.selection.rectifier	subdivision.txt	rectifier	scope=1	select=100-700
+97790.selection.rectifier	library/parts/97790.dat	rectifier	scope=1	select=100-180
+mirror.splitquads	mirror.txt	splitquads
+rectifierAndUnrectifier.splitquads	rectifierAndUnrectifier.txt	splitquads
+rectifierSameEdges.splitquads	rectifierSameEdges.txt	splitquads
+subdivision.splitquads	subdivision.txt	splitquads
+tjunctionfinder.splitquads	tjunctionfinder.txt	splitquads
+meshreduce.splitquads	meshreduce.txt	splitquads
+slicerpro.splitquads	slicerpro.txt	splitquads
+slicerpro2.splitquads	slicerpro2.txt	splitquads
+symsplitter.splitquads	symsplitter.txt	splitquads
+fulltest.splitquads	fulltest.txt	splitquads
+winding.splitquads	winding.txt	splitquads
+flipper.splitquads	flipper.txt	splitquads
+cw.splitquads	cw.dat	splitquads
+ccw.splitquads	ccw.dat	splitquads
+nocertify.splitquads	nocertify.dat	splitquads
+2654a.splitquads	library/parts/2654a.dat	splitquads
+97790.splitquads	library/parts/97790.dat	splitquads
+3626bpaa.splitquads	library/parts/3626bpaa.dat	splitquads
+165985g.splitquads	library/parts/165985g.dat	splitquads
+mirror.selection.splitquads	mirror.txt	splitquads	select=3-20	result=selection
+mirror.unrectifier	mirror.txt	unrectifier
+rectifierAndUnrectifier.unrectifier	rectifierAndUnrectifier.txt	unrectifier
+rectifierSameEdges.unrectifier	rectifierSameEdges.txt	unrectifier
+subdivision.unrectifier	subdivision.txt	unrectifier
+tjunctionfinder.unrectifier	tjunctionfinder.txt	unrectifier
+meshreduce.unrectifier	meshreduce.txt	unrectifier
+slicerpro.unrectifier	slicerpro.txt	unrectifier
+slicerpro2.unrectifier	slicerpro2.txt	unrectifier
+symsplitter.unrectifier	symsplitter.txt	unrectifier
+fulltest.unrectifier	fulltest.txt	unrectifier
+winding.unrectifier	winding.txt	unrectifier
+flipper.unrectifier	flipper.txt	unrectifier
+cw.unrectifier	cw.dat	unrectifier
+ccw.unrectifier	ccw.dat	unrectifier
+nocertify.unrectifier	nocertify.dat	unrectifier
+2654a.unrectifier	library/parts/2654a.dat	unrectifier
+97790.unrectifier	library/parts/97790.dat	unrectifier
+3626bpaa.unrectifier	library/parts/3626bpaa.dat	unrectifier
+165985g.unrectifier	library/parts/165985g.dat	unrectifier
+rectifierAndUnrectifier.inline.unrectifier	rectifierAndUnrectifier.txt	unrectifier	split=false
+97790.inline.unrectifier	library/parts/97790.dat	unrectifier	split=false
+cw.inline.unrectifier	cw.dat	unrectifier	split=false
+mirror.splitlines	mirror.txt	splitlines
+rectifierAndUnrectifier.splitlines	rectifierAndUnrectifier.txt	splitlines
+rectifierSameEdges.splitlines	rectifierSameEdges.txt	splitlines
+subdivision.splitlines	subdivision.txt	splitlines
+tjunctionfinder.splitlines	tjunctionfinder.txt	splitlines
+meshreduce.splitlines	meshreduce.txt	splitlines
+slicerpro.splitlines	slicerpro.txt	splitlines
+slicerpro2.splitlines	slicerpro2.txt	splitlines
+symsplitter.splitlines	symsplitter.txt	splitlines
+winding.splitlines	winding.txt	splitlines
+flipper.splitlines	flipper.txt	splitlines
+cw.splitlines	cw.dat	splitlines
+ccw.splitlines	ccw.dat	splitlines
+nocertify.splitlines	nocertify.dat	splitlines
+2654a.splitlines	library/parts/2654a.dat	splitlines
+97790.splitlines	library/parts/97790.dat	splitlines
+3626bpaa.splitlines	library/parts/3626bpaa.dat	splitlines
+165985g.splitlines	library/parts/165985g.dat	splitlines
+mirror.three.splitlines	mirror.txt	splitlines	parts=3
+rectifierAndUnrectifier.three.splitlines	rectifierAndUnrectifier.txt	splitlines	parts=3
+rectifierSameEdges.three.splitlines	rectifierSameEdges.txt	splitlines	parts=3
+subdivision.three.splitlines	subdivision.txt	splitlines	parts=3
+tjunctionfinder.three.splitlines	tjunctionfinder.txt	splitlines	parts=3
+meshreduce.three.splitlines	meshreduce.txt	splitlines	parts=3
+slicerpro.three.splitlines	slicerpro.txt	splitlines	parts=3
+slicerpro2.three.splitlines	slicerpro2.txt	splitlines	parts=3
+symsplitter.three.splitlines	symsplitter.txt	splitlines	parts=3
+winding.three.splitlines	winding.txt	splitlines	parts=3
+flipper.three.splitlines	flipper.txt	splitlines	parts=3
+cw.three.splitlines	cw.dat	splitlines	parts=3
+ccw.three.splitlines	ccw.dat	splitlines	parts=3
+nocertify.three.splitlines	nocertify.dat	splitlines	parts=3
+2654a.three.splitlines	library/parts/2654a.dat	splitlines	parts=3
+97790.three.splitlines	library/parts/97790.dat	splitlines	parts=3
+3626bpaa.three.splitlines	library/parts/3626bpaa.dat	splitlines	parts=3
+165985g.three.splitlines	library/parts/165985g.dat	splitlines	parts=3
+rectifierAndUnrectifier.parts5.splitlines	rectifierAndUnrectifier.txt	splitlines	parts=5
+97790.parts5.splitlines	library/parts/97790.dat	splitlines	parts=5
+rectifierAndUnrectifier.parts8.splitlines	rectifierAndUnrectifier.txt	splitlines	parts=8
+97790.parts8.splitlines	library/parts/97790.dat	splitlines	parts=8
+flipper.faces.splitlines	flipper.txt	splitlines	parts=4	select=9-11
+flipper.face.splitlines	flipper.txt	splitlines	parts=5	select=13
+flipper.conditional.splitlines	flipper.txt	splitlines	parts=3	select=19
+mirror.quad-two.splitlines	mirror.txt	splitlines	parts=3	select=6,8
+mirror.quad-corner.splitlines	mirror.txt	splitlines	parts=3	select=none	points=-5.6568 0 -5.6568;-4.2426 0 -4.2426;-2.2962 0 -5.5434
+mirror.quad-three.splitlines	mirror.txt	splitlines	parts=3	select=6,8	points=-4.2426 0 -4.2426;-2.2962 0 -5.5434
+mirror.faces.splitlines	mirror.txt	splitlines	parts=2	select=6-9
+mirror.faces5.splitlines	mirror.txt	splitlines	parts=5	select=6-9
+flipper.points.splitlines	flipper.txt	splitlines	select=none	points=-4 -10 14;2.43 -.45 3.08;-10.62 -6.09 19.5
+mirror.flip	mirror.txt	flip
+rectifierAndUnrectifier.flip	rectifierAndUnrectifier.txt	flip
+rectifierSameEdges.flip	rectifierSameEdges.txt	flip
+subdivision.flip	subdivision.txt	flip
+tjunctionfinder.flip	tjunctionfinder.txt	flip
+slicerpro.flip	slicerpro.txt	flip
+symsplitter.flip	symsplitter.txt	flip
+fulltest.flip	fulltest.txt	flip
+winding.flip	winding.txt	flip
+cw.flip	cw.dat	flip
+ccw.flip	ccw.dat	flip
+nocertify.flip	nocertify.dat	flip
+2654a.flip	library/parts/2654a.dat	flip
+97790.flip	library/parts/97790.dat	flip
+flipper.two.flip	flipper.txt	flip	select=9-10	result=selection
+flipper.pair.flip	flipper.txt	flip	select=9-10
+flipper.pair-in-two-colours.flip	flipper.txt	flip	select=9,11
+flipper.pairs.flip	flipper.txt	flip	select=9-12
+flipper.conditional.flip	flipper.txt	flip	select=19-22
+slicerpro2.pairs.flip	slicerpro2.txt	flip	select=9-14
+meshreduce.pairs.flip	meshreduce.txt	flip	select=20-23
+3626bpaa.pairs.flip	library/parts/3626bpaa.dat	flip	select=60-120
