@@ -109,3 +109,28 @@ fn large_parts_answer_within_a_frame() {
         });
     }
 }
+
+#[test]
+#[ignore = "needs oracle/setup"]
+fn large_parts_are_drawn_within_a_frame() {
+    let mut renderer = pollster::block_on(viewport::Renderer::new()).unwrap();
+    let mut editor = Editor::new();
+    editor.set_palette(oracle::palette());
+    let mut library = oracle::library();
+    for (name, colour) in [("solid", 1), ("glass", 33)] {
+        let document = Document::read(format!("1 {colour} 0 0 0 1 0 0 0 1 0 0 0 1 4510086c.dat").as_bytes());
+        oracle::load(&mut library, &document);
+        editor.update_library(|own| *own = library.clone());
+        editor.open(name, None, document);
+        let viewing = Viewing::default();
+        let mut stage = Stage::default();
+        assert!(stage.refresh(&editor, &viewing).is_empty());
+        let (width, height) = (1440.0, 900.0);
+        let camera = stage.fitting(viewing.eye().camera, width, height);
+        let frame = Frame { camera, area: Area { x: 0.0, y: 0.0, width, height } };
+        let view = stage.view(frame, &viewing.eye().display, &viewing, &Theme::default());
+        best(&format!("draw in {name}"), Duration::from_millis(16), || {
+            pollster::block_on(renderer.picture(stage.scene(), &view)).unwrap();
+        });
+    }
+}
