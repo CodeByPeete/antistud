@@ -224,12 +224,34 @@ fn points<const N: usize>(text: &str) -> Option<[Point; N]> {
 }
 
 /// Some of the axes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Axes(pub [bool; 3]);
 
 impl Axes {
+    /// None of them.
+    pub const NONE: Self = Self([false; 3]);
     /// All three.
     pub const ALL: Self = Self([true; 3]);
+
+    /// A single one, 0 for x, 1 for y and 2 for z.
+    pub fn only(axis: usize) -> Self {
+        Self([0, 1, 2].map(|other| other == axis))
+    }
+
+    /// All but one.
+    pub fn without(axis: usize) -> Self {
+        Self([0, 1, 2].map(|other| other != axis))
+    }
+
+    /// Those that are in one of both.
+    pub fn with(self, other: Self) -> Self {
+        Self([0, 1, 2].map(|axis| self.0[axis] || other.0[axis]))
+    }
+
+    /// Their numbers.
+    pub fn each(self) -> impl Iterator<Item = usize> {
+        (0..3).filter(move |axis| self.0[*axis])
+    }
 
     /// The first point's coordinate on these axes, the second one's on all others.
     pub fn choose(self, chosen: Point, other: Point) -> Point {
