@@ -30,6 +30,7 @@ impl Status {
     ) -> Self {
         let mut notes = Vec::new();
         notes.extend(adding(viewing));
+        notes.extend(adding_keys(viewing));
         if viewing.measuring.is_some() {
             notes.push("Draw or select a line on the picture whose real length you know".to_owned());
         }
@@ -155,6 +156,13 @@ const fn filter(viewing: &Viewing) -> Option<&'static str> {
         (Aim::Edges, _, _, false, true) => Some("Only conditional lines can be selected. Escape allows lines too"),
         _ => None,
     }
+}
+
+/// Which keys help while something is added, except for what needs only one place.
+fn adding_keys(viewing: &Viewing) -> Option<String> {
+    let adding = viewing.adding.as_ref()?;
+    let is_single = matches!(adding.what, Addition::Point | Addition::Subpart(_));
+    (!is_single).then(|| "Shift starts at the nearest edge, Ctrl keeps the start".to_owned())
 }
 
 /// How long the line is that is being added.
