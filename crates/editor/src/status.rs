@@ -13,6 +13,8 @@ pub struct Status {
     pub place: Option<[String; 3]>,
     /// Everything else, the most important first.
     pub notes: Vec<String>,
+    /// How something goes on that was begun.
+    pub guide: Vec<String>,
 }
 
 /// Steps below this are so small that numbers must not be tidied up.
@@ -29,11 +31,9 @@ impl Status {
         pointer: Option<[f64; 2]>,
     ) -> Self {
         let mut notes = Vec::new();
-        notes.extend(adding(viewing));
-        notes.extend(adding_keys(viewing));
-        if viewing.measuring.is_some() {
-            notes.push("Draw or select a line on the picture whose real length you know".to_owned());
-        }
+        let measuring = "Draw or select a line on the picture whose real length you know";
+        let measuring = viewing.measuring.map(|_| measuring.to_owned());
+        let guide = [measuring, adding(viewing), adding_keys(viewing)].into_iter().flatten().collect();
         notes.extend(selected);
         if let Some((part, frame)) = editor.part().zip(frame) {
             notes.extend(selected_points(part, frame, viewing.unit));
@@ -46,7 +46,7 @@ impl Status {
             notes.push(format!("{} %", rounded(frame.camera.scale / 10.0, 2)));
         }
         let place = frame.zip(pointer).map(|(frame, [x, y])| place(viewing, frame.unproject(x, y).0));
-        Self { place, notes }
+        Self { place, notes, guide }
     }
 }
 
