@@ -289,6 +289,23 @@ fn a_new_part_has_a_header_and_no_file() -> Outcome {
     Ok(())
 }
 
+#[test]
+fn a_part_whose_file_is_gone_is_worth_saving() -> Outcome {
+    let mut editor = Editor::new();
+    let notes = editor.open_at(home(Layer::Project, "parts/notes.dat"), Document::parse("0 // nothing to see"));
+    assert!(editor.note_file(notes, None)?);
+    let part = editor.part().ok_or("no part")?;
+    assert!(part.is_new() && part.is_changed() && !part.is_untouched());
+    // One that never had a file has nothing to lose.
+    let mut viewing = Viewing::default();
+    editor.run_with(&mut viewing, "new", &setup([("name", "empty")]))?;
+    let new = editor.part().ok_or("no part")?.id();
+    editor.note_file(new, None)?;
+    assert!(editor.part().is_some_and(Part::is_untouched));
+    assert_eq!(editor.run(&mut viewing, "save-all")?.request, Some(Request::Save(vec![notes])));
+    Ok(())
+}
+
 /// proves: INT-311
 #[test]
 fn drafts_get_the_first_free_number() -> Outcome {

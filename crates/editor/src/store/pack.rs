@@ -164,7 +164,7 @@ impl PackedFile {
 
     /// Its content out of its block.
     pub fn cut(&self, block: &[u8]) -> Result<Vec<u8>, StoreError> {
-        let content = block.get(self.start..self.start + self.length);
+        let content = block.get(self.start..).and_then(|rest| rest.get(..self.length));
         content.map(<[u8]>::to_vec).ok_or_else(|| StoreError::Damaged(self.path.to_string()))
     }
 }

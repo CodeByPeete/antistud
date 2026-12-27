@@ -20,9 +20,9 @@ pub fn read_stl(bytes: &[u8], name: &str, author: &Author) -> Imported {
     let mut lines = author.header(Kind::Part, name, "STL-Import");
     lines.extend(["0 BFC CERTIFY CCW", ""].map(str::to_owned));
     let before = lines.len();
-    let count = bytes.get(80..84).and_then(|count| count.try_into().ok()).map_or(0, u32::from_le_bytes) as usize;
+    let count = bytes.get(80..84).and_then(|count| count.try_into().ok()).map_or(0, u32::from_le_bytes);
     // Some programs also begin files of numbers with "solid". Their length gives them away.
-    let is_text = bytes.trim_ascii_start().starts_with(b"solid") && bytes.len() != 84 + 50 * count;
+    let is_text = bytes.trim_ascii_start().starts_with(b"solid") && bytes.len() as u64 != 84 + 50 * u64::from(count);
     let faulty = if is_text { text(&String::from_utf8_lossy(bytes), &mut lines) } else { numbers(bytes, &mut lines) };
     let facets = lines.len() - before;
     lines.push(String::new());

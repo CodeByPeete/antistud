@@ -36,7 +36,10 @@ pub fn Search() -> Element {
         let commands = editor::commands().filter(|command| {
             is_wanted(&format!("{} {} {}", said(command.title), command.title, command.formerly.join(" ")))
         });
-        let mut found: Vec<Found> = commands.map(Found::Command).collect();
+        let mut commands: Vec<Command> = commands.collect();
+        // What was typed as it is called comes before what only has the same words.
+        commands.sort_by_key(|command| !said(command.title).to_lowercase().starts_with(&wanted));
+        let mut found: Vec<Found> = commands.into_iter().map(Found::Command).collect();
         if !wanted.trim().is_empty() {
             let preferences = PREFERENCES.iter();
             let preferences = preferences.filter(|known| {

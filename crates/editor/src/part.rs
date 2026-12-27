@@ -186,9 +186,11 @@ impl Part {
         self.begun = begun.unwrap_or_else(|| self.begun.clone());
     }
 
-    /// Notes that its file is gone.
+    /// Notes that its file is gone, so all of it has to be saved.
     pub(crate) fn note_gone(&mut self) {
-        self.saved = None;
+        if self.saved.take().is_some() {
+            self.begun = Document::default();
+        }
     }
 
     /// Gives it another place.
