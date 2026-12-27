@@ -133,8 +133,8 @@ pub struct StyleValues {
 }
 
 impl StyleValues {
-    /// `most` is the largest width that leaves the picture readable.
-    pub fn new(style: &StrokeStyle, most: f32) -> Self {
+    /// `most` is the largest width in pixels that leaves the picture readable.
+    pub fn new(style: &StrokeStyle, density: f32, most: f32) -> Self {
         let (colours, source) = match style.colour {
             StrokeColour::Own => ([[0.0; 4]; 3], 0),
             StrokeColour::Fixed(colour) => ([colour; 3], 1),
@@ -143,7 +143,7 @@ impl StyleValues {
             StrokeColour::Memory(colours) => (colours.map(|[red, green, blue]| [red, green, blue, 1.0]), 4),
         };
         let is_ruled = u32::from(style.rule == StrokeRule::Controls);
-        Self { colours, width: style.width.min(most), covered: style.covered, source, is_ruled }
+        Self { colours, width: (style.width * density).min(most), covered: style.covered, source, is_ruled }
     }
 }
 
@@ -193,7 +193,7 @@ pub struct SheetValues {
 
 impl SheetValues {
     /// Nothing if the sheet is seen from its edge.
-    pub fn new(sheet: &Sheet, Frame { camera, area }: Frame) -> Option<Self> {
+    pub fn new(sheet: &Sheet, density: f32, Frame { camera, area }: Frame) -> Option<Self> {
         let [right, up, away] = camera.orientation.0;
         let normal = sheet.axes[0].cross(sheet.axes[1]);
         let slope = normal.dot(away);
@@ -218,7 +218,7 @@ impl SheetValues {
             step: sheet.step as f32,
             circles: sheet.circles as f32,
             fade: sheet.fade.unwrap_or(0.0) as f32,
-            width: 1.0,
+            width: density,
             softness: softness as f32,
             strength,
             strong: sheet.strong,

@@ -210,10 +210,12 @@ impl Drawing {
             frames.push(FrameValues::new(view, camera, &crowd.corners));
             let Some(area) = visible(view, size) else { continue };
             let first = styles.len();
-            styles.extend(view.look.strokes.iter().map(|style| StyleValues::new(style, crowd.widest(style, camera))));
+            let density = view.look.density;
+            let style = |style| StyleValues::new(style, density, crowd.widest(style, camera));
+            styles.extend(view.look.strokes.iter().map(style));
             let frame = crate::Frame { camera, ..view.frame };
             let own = view.look.sheets.iter().filter_map(|sheet| {
-                patterns.push(SheetValues::new(sheet, frame)?);
+                patterns.push(SheetValues::new(sheet, view.look.density, frame)?);
                 Some((patterns.len() - 1, sheet.is_before))
             });
             let patterns = own.collect();

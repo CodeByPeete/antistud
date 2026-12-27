@@ -114,8 +114,10 @@ pub enum Layer {
     Empty,
     /// Lines of a grid or a guide in space.
     Guide,
-    /// Measuring lines.
-    Measure,
+    /// Lines that show how far something is apart.
+    Distance,
+    /// Lines that show how wide an angle is.
+    Angle,
     /// Borders of what is selected.
     HeldBorder,
     /// Selected edges.
@@ -366,6 +368,8 @@ pub struct Look {
     pub sheets: Vec<Sheet>,
     /// Whether it is for glasses in red and cyan.
     pub stereo: bool,
+    /// How many pixels of the picture a width of 1 takes. Screens with small pixels need more than 1.
+    pub density: f32,
 }
 
 impl Look {

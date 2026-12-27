@@ -30,6 +30,7 @@ fn look() -> Look {
         seen_from: Vec::new(),
         sheets: Vec::new(),
         stereo: false,
+        density: 1.0,
     }
 }
 

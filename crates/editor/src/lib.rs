@@ -41,7 +41,7 @@ pub use handles::{Handle, HandleLook, Handles, Handling, Motion};
 pub use history::Step;
 pub use job::{Job, JobResult};
 pub use layout::{Direction, Divider, Layout, Split, ViewCount};
-pub use painter::{Painter, Painting, Subject};
+pub use painter::{Needs, Painter, Painting, Subject};
 pub use part::{Answer, Part, PartId, Trial};
 pub use pictures::Measured;
 pub use settings::{SavedLayout, Settings};
