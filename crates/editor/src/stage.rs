@@ -91,7 +91,7 @@ impl Stage {
         if display.lines != LineStyle::Hidden {
             strokes.push(style(Layer::Edge, viewing.line_width, None));
             strokes.push(StrokeStyle {
-                rule: StrokeRule::Controls,
+                rule: if display.lines == LineStyle::All { StrokeRule::Always } else { StrokeRule::Controls },
                 ..style(Layer::Conditional, viewing.line_width, None)
             });
         }

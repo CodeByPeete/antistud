@@ -285,7 +285,7 @@ impl PiecePainter<'_> {
                     let count =
                         self.reference(reference, state.inverted, state.clipped, place, &mut path, &mut instances);
                     if count == Some(0) {
-                        // An empty file still has a place where it can be taken.
+                        // A file that is empty or missing still has a place where it can be taken.
                         brush.point(reference.placement.offset.drawn(), Tag(line.id().number()));
                     }
                 }
@@ -299,7 +299,7 @@ impl PiecePainter<'_> {
         instances
     }
 
-    /// Answers how many shapes come with the reference, if its file can be used.
+    /// Answers how many shapes come with the reference, if its file is loaded or can't be used.
     fn reference(
         &mut self,
         reference: &Reference,
@@ -315,7 +315,7 @@ impl PiecePainter<'_> {
                 self.not_loaded.insert(file);
                 return None;
             }
-            _ => return None,
+            _ => return Some(0),
         };
         path.push(file);
         let piece = self.piece(&definition, path);
