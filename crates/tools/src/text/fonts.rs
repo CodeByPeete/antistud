@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
 
-use mesh::plane::Flat;
+use mesh::plane::{Flat, bends, bounds, straighten};
 use serde::{Deserialize, Serialize};
 use skrifa::font::name::NameId;
 use skrifa::{DrawMemory, Font, PathSink, ScaleError, ScalerFont};
@@ -83,28 +83,31 @@ pub(super) struct Letter {
 
 /// The letters of a text one after the other, without any further typography. A curve is divided until its control points
 /// are nearer to the straight lines than `flatness`. The size is the one of the usual square of a letter.
-pub(super) fn letters(font: &Font, text: &str, size: u32, flatness: f64) -> Result<Vec<Letter>, ScaleError> {
+pub(super) fn letters(
+    font: &Font,
+    text: &str,
+    size: u32,
+    flatness: f64,
+) -> impl Iterator<Item = Result<Letter, ScaleError>> {
     let scaled = ScalerFont::unhinted(font.clone(), Some(size as f32));
-    let characters = text.chars().filter(|character| !character.is_control());
     let mut from = 0.0;
-    let letter = |character| {
+    text.chars().filter(|character| !character.is_control()).map(move |character| {
         let glyph = font.charmap().map_unicode(character).unwrap_or_default();
-        let mut pen =
-            Pen { from, flatness, outlines: Vec::new(), curve: Vec::new(), lowest: f64::MAX, highest: f64::MIN };
+        let mut pen = Pen { from, flatness, outlines: Vec::new(), curve: Vec::new(), bends: Vec::new() };
         if let Some(outline) = scaled.outline(glyph) {
             outline.draw(DrawMemory::Scratch, &mut pen)?;
         }
         // The original has whole steps between letters, as on a screen.
         from += f64::from(font.glyph_metrics().scaled_f32(size as f32).h_advance(glyph)).round();
+        let [[_, highest], [_, lowest]] = bounds(pen.outlines.iter().flatten().chain(&pen.bends));
         for outline in &mut pen.outlines {
             outline.dedup();
             if outline.len() > 1 && outline.first() == outline.last() {
                 outline.pop();
             }
         }
-        Ok(Letter { outlines: pen.outlines, height: (pen.highest - pen.lowest).max(0.0) })
-    };
-    characters.map(letter).collect()
+        Ok(Letter { outlines: pen.outlines, height: (lowest - highest).max(0.0) })
+    })
 }
 
 /// Turns what a font draws into straight lines.
@@ -114,22 +117,16 @@ struct Pen {
     outlines: Vec<Vec<Flat>>,
     /// The place of the pen, then the points of the curve it draws.
     curve: Vec<Flat>,
-    lowest: f64,
-    highest: f64,
+    /// Where curves turn from up to down or back.
+    bends: Vec<Flat>,
 }
-
-/// How often a curve is halved at most.
-const HALVINGS: u32 = 10;
 
 impl Pen {
     fn draw(&mut self, points: &[[f32; 2]]) {
         self.curve.extend(points.iter().map(|[x, y]| [self.from + f64::from(*x), -f64::from(*y)]));
-        for height in bends(&self.curve).into_iter().chain(self.curve.last().map(|point| point[1])) {
-            self.lowest = self.lowest.min(height);
-            self.highest = self.highest.max(height);
-        }
+        self.bends.extend(bends(&self.curve));
         if let Some(outline) = self.outlines.last_mut() {
-            straighten(&self.curve, self.flatness, HALVINGS, outline);
+            straighten(&self.curve, self.flatness, outline);
         }
         self.curve.drain(..self.curve.len() - 1);
     }
@@ -155,56 +152,4 @@ impl PathSink for Pen {
     }
 
     fn close(&mut self) {}
-}
-
-/// The point between the points of a curve, one fewer each time: with the last one it has divided the curve there.
-fn between(points: &[Flat], at: f64) -> Vec<Flat> {
-    points.windows(2).map(|pair| [0, 1].map(|axis| pair[0][axis] + (pair[1][axis] - pair[0][axis]) * at)).collect()
-}
-
-/// Adds the ends of straight lines that are near enough to a curve, as Java's `FlatteningPathIterator` does.
-fn straighten(curve: &[Flat], flatness: f64, halvings: u32, line: &mut Vec<Flat>) {
-    let [start, controls @ .., end] = curve else { return line.extend(curve) };
-    if halvings == 0 || controls.iter().all(|control| distance(*control, *start, *end) < flatness) {
-        return line.push(*end);
-    }
-    let (mut first, mut second) = (vec![*start], vec![*end]);
-    let mut points = between(curve, 0.5);
-    while let (Some(a), Some(b)) = (points.first(), points.last()) {
-        first.push(*a);
-        second.push(*b);
-        points = between(&points, 0.5);
-    }
-    second.reverse();
-    straighten(&first, flatness, halvings - 1, line);
-    straighten(&second, flatness, halvings - 1, line);
-}
-
-/// From a point to the nearest point of a line between two others.
-fn distance(point: Flat, from: Flat, to: Flat) -> f64 {
-    let ([x, y], [along_x, along_y]) = ([point[0] - from[0], point[1] - from[1]], [to[0] - from[0], to[1] - from[1]]);
-    let length = along_x * along_x + along_y * along_y;
-    let part = if length > 0.0 { ((x * along_x + y * along_y) / length).clamp(0.0, 1.0) } else { 0.0 };
-    (x - part * along_x).hypot(y - part * along_y)
-}
-
-/// The heights where a curve turns from up to down or back.
-fn bends(curve: &[Flat]) -> Vec<f64> {
-    // How fast it goes up, as a sum of powers of the way along the curve.
-    let speeds: Vec<f64> = curve.windows(2).map(|pair| pair[1][1] - pair[0][1]).collect();
-    let (square, half, rest) = match speeds[..] {
-        [a, b] => (0.0, (b - a) / 2.0, a),
-        [a, b, c] => (a - 2.0 * b + c, b - a, a),
-        _ => return Vec::new(),
-    };
-    let root = -(half + (half * half - square * rest).sqrt().copysign(half));
-    let places = [root / square, rest / root].into_iter().filter(|at| (0.0..=1.0).contains(at));
-    let height = |at| {
-        let mut points = curve.to_vec();
-        while points.len() > 1 {
-            points = between(&points, at);
-        }
-        points.first().map(|point| point[1])
-    };
-    places.filter_map(height).collect()
 }

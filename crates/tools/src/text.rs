@@ -1,15 +1,15 @@
 mod fonts;
 
 use decimal::Decimal;
-use ldraw::{Change, Colour, Shape};
+use ldraw::{Colour, Shape};
 use mesh::Vector;
 use mesh::plane::{Flat, area, bounds, divided, winding};
 
 use crate::primitive::made;
 use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
 use crate::tool::{Input, Operation, Output, Refusal, Section};
+use fonts::Letter;
 pub use fonts::{Fonts, Unreadable};
-use fonts::{Letter, letters};
 
 choice! {
     /// What is behind the letters.
@@ -79,10 +79,11 @@ impl MakeText {
         if letters.iter().all(Vec::is_empty) {
             return Vec::new();
         }
-        let margin = [0, 1].map(|axis| (most[axis] - least[axis]) * self.margin.to_f64() / 100.0);
-        let ([left, top], [right, bottom]) =
-            ([0, 1].map(|axis| least[axis] - margin[axis]), [0, 1].map(|axis| most[axis] + margin[axis]));
-        let frame = [[left, top], [right, top], [right, bottom], [left, bottom]].map(placed);
+        let margin = self.margin.to_f64() / 100.0;
+        let beyond =
+            |corner: Flat, other: Flat| placed([0, 1].map(|axis| corner[axis] + (corner[axis] - other[axis]) * margin));
+        let [low, high] = [beyond(least, most), beyond(most, least)];
+        let frame = [low, [high[0], low[1]], high, [low[0], high[1]]];
         let behind = (self.background != Background::None).then_some(BEHIND);
         let outlines = letters.iter().flatten().map(Vec::as_slice);
         let triangles = divided(outlines.chain(behind.map(|_| &frame[..])));
@@ -115,14 +116,19 @@ impl Operation for MakeText {
             return Err(WrongSetting { id: "text".into() }.into());
         }
         let font = input.fonts.get(&self.font).ok_or_else(|| WrongSetting { id: "font".into() })?;
-        let letters = letters(&font, text, self.size, self.flatness.to_f64())
-            .map_err(|_| Refusal::Impossible("The font can't draw this text".into()))?;
+        let mut letters = Vec::new();
+        let mut corners = 0;
+        for letter in fonts::letters(&font, text, self.size, self.flatness.to_f64()) {
+            let letter = letter.map_err(|_| Refusal::Impossible("The font can't draw this text".into()))?;
+            corners += letter.outlines.iter().map(Vec::len).sum::<usize>();
+            if corners > CORNERS {
+                return Err(Refusal::Impossible("The text gets too many triangles, make its curves coarser".into()));
+            }
+            letters.push(letter);
+        }
         let highest = letters.iter().map(|letter| letter.height).fold(0.0, f64::max);
         if highest <= 0.0 {
             return Err(Refusal::Impossible("The font has nothing to draw for this text".into()));
-        }
-        if letters.iter().flat_map(|letter| &letter.outlines).map(Vec::len).sum::<usize>() > CORNERS {
-            return Err(Refusal::Impossible("The text gets too many triangles, make its curves coarser".into()));
         }
         let groups = letters.chunks(if self.background == Background::One { letters.len() } else { 1 });
         let scale = self.height.to_f64() / highest;
@@ -132,16 +138,11 @@ impl Operation for MakeText {
             Shape::triangle(colour, corners.map(point)).flipped()
         };
         let shapes: Vec<Shape> = groups.flat_map(|group| self.triangles(group, scale)).map(shape).collect();
-        let mut output = made(input.place, &shapes);
-        if let Some(Change::Insert(_, lines)) = output.edit.changes.first_mut() {
-            let height = self.height.stripped();
-            let about = [
-                format!("0 !LPE Font         : {}", self.font),
-                format!("0 !LPE Font size    : {}", self.size),
-                format!("0 !LPE Height (LDU) : {height}"),
-            ];
-            lines.splice(..0, about);
-        }
-        Ok(output)
+        let about = vec![
+            format!("0 !LPE Font         : {}", self.font),
+            format!("0 !LPE Font size    : {}", self.size),
+            format!("0 !LPE Height (LDU) : {}", self.height.stripped()),
+        ];
+        Ok(made(input.place, about, &shapes))
     }
 }
