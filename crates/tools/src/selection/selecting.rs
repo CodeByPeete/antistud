@@ -277,7 +277,8 @@ impl<'a> Selecting<'a> {
 
     /// What is selected, and every shown shape that has all its points selected.
     pub fn completed(&self) -> Selection {
-        let has_all = |item: &Item| keys([item]).all(|key| self.selection.points.contains_key(&key));
+        let held: HashSet<_> = self.selection.points.keys().copied().collect();
+        let has_all = |item: &Item| keys([item]).all(|key| held.contains(&key));
         let shapes = self.which(|item| item.is_held || !item.is_hidden && has_all(item));
         let points = self.selection.points.values().copied().collect();
         self.selected(Taken { shapes, files: self.which_files(|file| file.is_held), points })

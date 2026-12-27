@@ -8,8 +8,9 @@ use std::process::ExitCode;
 
 use disk::Disk;
 use editor::{Editor, FaceStyle, Stage, Store, Theme, Viewing, commands};
-use ldraw::{Document, FileKey, Layer, Palette};
+use ldraw::{Document, FileKey, Layer, LineId, Palette};
 use serde_json::{Value, json};
+use tools::Selection;
 use viewport::{Area, Camera, Frame, Renderer};
 
 const HELP: &str = "\
@@ -19,6 +20,7 @@ Usage:
   cli picture PART PICTURE.png             draws a part
 Options:
   --library FOLDER   the LDraw library (else the folder in the variable LDRAWDIR)
+  --select LINES     what is selected before: 3,7-9 are lines, and 12#0 is the first shape that comes with line 12
   --out FILE         write the changed part here instead
   --size PIXELS      width and height of the picture (1024)
   --view YAW,PITCH   from where the part is seen, in degrees (30,25)
@@ -53,7 +55,7 @@ impl<'a> Request<'a> {
         while let Some(word) = given.next() {
             match word.strip_prefix("--") {
                 Some("wireframe") => request.options.push(("wireframe", "")),
-                Some(name @ ("library" | "out" | "size" | "view")) => {
+                Some(name @ ("library" | "out" | "select" | "size" | "view")) => {
                     request.options.push((name, given.next().ok_or(format!("--{name} needs a value"))?));
                 }
                 Some(name) => return Err(format!("There is no option --{name}\n{HELP}").into()),
@@ -149,6 +151,10 @@ async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str
         Ok::<_, String>((name.to_owned(), value.to_owned()))
     };
     let values = settings.iter().map(value).collect::<Result<_, _>>()?;
+    if let Some(lines) = request.option("select") {
+        let part = editor.part().ok_or("The part is gone")?;
+        editor.select(marked(part.document(), lines).ok_or("--select needs lines of the part, like 3,7-9,12#0")?)?;
+    }
     let done = editor.run_with(&mut Viewing::default(), command, &values)?;
     let mut counts = Vec::new();
     if let Some(job) = editor.job() {
@@ -162,7 +168,38 @@ async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str
         let name = out.file_name().ok_or("Name a file for --out")?.to_string_lossy();
         Disk::new(folder).write(&name, &part.document().write()).await?;
     }
-    Ok(json!({ "changed": part.is_changed(), "message": done.message, "result": counts }))
+    let points: Vec<_> = part.selection().points.values().map(tools::SettingValue::write).collect();
+    Ok(json!({ "changed": part.is_changed(), "message": done.message, "result": counts,
+        "selected": { "lines": mark(part.document(), part.selection()), "points": points } }))
+}
+
+/// The lines, and single shapes that come with them, that something like `3,7-9,12#0` means.
+fn marked(document: &Document, text: &str) -> Option<Selection> {
+    let mut selection = Selection::default();
+    let line = |number: &str| Some(document.line_at(number.parse::<usize>().ok()?.checked_sub(1)?)?.id());
+    for word in text.split(',') {
+        if let Some((number, place)) = word.split_once('#') {
+            selection.inside.insert((line(number)?, place.parse().ok()?));
+        } else {
+            let (first, last) = word.split_once('-').unwrap_or((word, word));
+            let [first, last] = [first, last].map(|number| document.position(line(number)?));
+            selection.lines.extend((first?..=last?).filter_map(|at| Some(document.line_at(at)?.id())));
+        }
+    }
+    Some(selection)
+}
+
+/// Selected lines and shapes, as [`marked`] reads them.
+fn mark(document: &Document, selection: &Selection) -> String {
+    let number = |line: &LineId| document.position(*line).map(|at| at + 1);
+    let mut lines: Vec<usize> = selection.lines.iter().filter_map(number).collect();
+    lines.sort_unstable();
+    let ranges = lines.chunk_by(|a, b| a + 1 == *b).map(|range| match range {
+        [first, .., last] => format!("{first}-{last}"),
+        _ => range.iter().map(ToString::to_string).collect(),
+    });
+    let inside = selection.inside.iter().filter_map(|(line, place)| Some(format!("{}#{place}", number(line)?)));
+    ranges.chain(inside).collect::<Vec<_>>().join(",")
 }
 
 async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Value, Failure> {

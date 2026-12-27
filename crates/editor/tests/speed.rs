@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use decimal::Decimal;
-use editor::{Editor, Stage, Step, Theme, Viewing};
+use editor::{Aim, Combine, Editor, Stage, Step, Theme, Viewing, Zone};
 use ldraw::Document;
 use mesh::{Matrix, Placement, Vector};
 use tools::{Selection, keyed};
@@ -23,6 +23,7 @@ fn best(name: &str, limit: Duration, mut work: impl FnMut()) {
     assert!(time < limit, "{name} took {time:?}");
 }
 
+/// proves: GEA-009
 #[test]
 #[ignore = "needs oracle/setup"]
 fn large_parts_answer_within_a_frame() {
@@ -45,6 +46,7 @@ fn large_parts_answer_within_a_frame() {
     stage.refresh(&editor, &viewing);
     let frame = Duration::from_millis(8);
     let quick = Duration::from_millis(1);
+    let limit = Duration::from_millis(250);
     best("paint without a change", frame, || drop(stage.refresh(&editor, &viewing)));
 
     let mut at = 14_000;
@@ -78,6 +80,25 @@ fn large_parts_answer_within_a_frame() {
     for kind in [points[0], HitKind::Face] {
         best("all in a rectangle", frame, || {
             assert!(stage.scene().within(&view, [[0.0; 2], [width, height]], &[kind], Covering::Every).len() > 20_000);
+        });
+    }
+    // Nothing takes long enough to need a way to cancel it.
+    let mut viewing = viewing;
+    for (aim, zone) in [Aim::Points, Aim::Edges, Aim::Faces, Aim::Subparts]
+        .into_iter()
+        .flat_map(|aim| [Zone::At(x, y), Zone::Within([[0.0; 2], [width, height]])].map(|zone| (aim, zone)))
+    {
+        viewing.aim = aim;
+        best(&format!("select {aim:?} by hand"), limit, || {
+            let picked = stage.pick(&editor, &viewing, &view, zone).unwrap();
+            editor.select_by_hand(picked, Combine::Replace).unwrap();
+        });
+    }
+    for id in ["select-all", "select-inverse", "select-touching", "select-connected", "select-same-plane", "hide"] {
+        best(id, limit, || {
+            editor.run(&mut viewing, "select-next").unwrap();
+            editor.run(&mut viewing, id).unwrap();
+            editor.run(&mut viewing, "undo").unwrap();
         });
     }
     let point = editor.part().unwrap().document().lines().find_map(|line| match line.meaning() {

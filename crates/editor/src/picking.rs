@@ -1,6 +1,6 @@
 //! Finding what is under the pointer or in a rectangle, and selecting it.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use ldraw::{LineId, Meaning, Placed, Point, Shape, ShapeKind, flatten_lines};
 use mesh::Vector;
@@ -121,45 +121,58 @@ impl Search<'_> {
     fn points(&self, zone: Zone, with_controls: bool) -> Selection {
         let kinds = [POINT, HitKind::Control];
         let hits = self.hits(zone, REACH, if with_controls { &kinds } else { &kinds[..1] });
-        let shapes = self.exact(&hits);
+        let inner = self.inner(&hits);
         let points = hits.iter().filter_map(|hit| {
             // The picture only knows rounded coordinates.
             let distance = |point: &&Point| (point.real() - hit.at).length();
-            shapes.get(&of(hit))?.points().iter().min_by(|a, b| distance(a).total_cmp(&distance(b)))
+            self.shape(hit, &inner)?.points().iter().min_by(|a, b| distance(a).total_cmp(&distance(b)))
         });
         Selection { points: keyed(points.copied()), ..Selection::default() }
     }
 
     /// Edges or surfaces.
     fn shapes(&self, zone: Zone, are_faces: bool) -> Selection {
-        let meeting = self.hits(zone, ON, &[POINT]);
-        let is_one = meeting.windows(2).all(|pair| (pair[0].at - pair[1].at).length() < 0.001);
-        let hits = match (&meeting[..], zone) {
-            ([first, ..], _) if is_one => {
-                let edges = [EDGE, CONDITIONAL, HitKind::Control, MEASURE];
-                self.scene.at_point(self.view, first.at, if are_faces { &[HitKind::Face, MEASURE] } else { &edges })
-            }
-            ([], Zone::Within(_)) => Vec::new(),
-            _ if !are_faces => self.hits(zone, REACH, &[EDGE, CONDITIONAL, MEASURE]),
-            (_, Zone::Within(_)) => self.hits(zone, REACH, &[HitKind::Face, MEASURE]),
-            (_, Zone::At(x, y)) => {
-                let face = self.scene.face_at(self.view, x, y, self.covering);
-                face.map_or_else(|| self.hits(zone, REACH, &[MEASURE]), |face| vec![face])
+        let kinds: &[HitKind] = if are_faces { &[HitKind::Face, MEASURE] } else { &[EDGE, CONDITIONAL, MEASURE] };
+        let hits = match zone {
+            Zone::At(x, y) => self.meeting(zone, are_faces).unwrap_or_else(|| {
+                let face = if are_faces { self.scene.face_at(self.view, x, y, self.covering) } else { None };
+                face.map_or_else(
+                    || self.hits(zone, REACH, if are_faces { &[MEASURE] } else { kinds }),
+                    |face| vec![face],
+                )
+            }),
+            Zone::Within(_) => {
+                let mut hits = self.hits(zone, REACH, kinds);
+                if are_faces {
+                    // An angle is only inside with both of its legs.
+                    let mut legs = HashMap::new();
+                    hits.iter().for_each(|hit| *legs.entry(of(hit)).or_insert(0) += 1);
+                    hits.retain(|hit| hit.kind == HitKind::Face || legs[&of(hit)] > 1);
+                }
+                if hits.is_empty() { self.meeting(zone, are_faces).unwrap_or_default() } else { hits }
             }
         };
-        let shapes = self.exact(&hits);
-        let mut found = Selection::default();
-        for hit in &hits {
-            let Some(kind) = shapes.get(&of(hit)).map(|shape| shape.kind()) else { continue };
-            let is_face = kind.is_face() || kind == ShapeKind::Protractor;
-            if is_face == are_faces && self.kinds.has(kind) {
-                match of(hit) {
-                    (line, None) => found.lines.insert(line),
-                    (line, Some(place)) => found.inside.insert((line, place)),
-                };
-            }
+        let inner = self.inner(&hits);
+        let takes = |hit: &&Hit| {
+            let Some(kind) = self.shape(hit, &inner).map(|shape| shape.kind()) else { return false };
+            (kind.is_face() || kind == ShapeKind::Protractor) == are_faces && self.kinds.has(kind)
+        };
+        let found: Vec<_> = hits.iter().filter(takes).map(of).collect();
+        Selection {
+            lines: found.iter().filter(|(_, place)| place.is_none()).map(|(line, _)| *line).collect(),
+            inside: found.iter().filter_map(|(line, place)| Some((*line, (*place)?))).collect(),
+            ..Selection::default()
         }
-        found
+    }
+
+    /// Everything that meets in the only point that is there.
+    fn meeting(&self, zone: Zone, are_faces: bool) -> Option<Vec<Hit>> {
+        let points = self.hits(zone, ON, &[POINT]);
+        let first = points.first()?.at;
+        let kinds: &[HitKind] =
+            if are_faces { &[HitKind::Face, MEASURE] } else { &[EDGE, CONDITIONAL, HitKind::Control, MEASURE] };
+        let is_one = points.iter().all(|point| (point.at - first).length() < 0.001);
+        is_one.then(|| self.scene.at_point(self.view, first, kinds))
     }
 
     /// A rectangle takes files of which it holds a whole shape, or their points if they have nothing else.
@@ -197,17 +210,24 @@ impl Search<'_> {
             .shapes
     }
 
-    /// The shapes that were hit, with exact coordinates. What a tool only shows isn't there.
-    fn exact(&self, hits: &[Hit]) -> HashMap<(LineId, Option<u32>), Shape> {
-        let hits: BTreeSet<_> = hits.iter().map(of).collect();
-        let own =
-            hits.iter().filter(|(_, place)| place.is_none()).filter_map(|key| match meaning(self.part, &key.0)? {
-                Meaning::Shape(shape) => Some((*key, Shape::clone(shape))),
+    /// The shapes behind lines of the part that were hit.
+    fn inner(&self, hits: &[Hit]) -> HashMap<(LineId, u32), Shape> {
+        let hits = hits.iter().map(of);
+        let hits: HashSet<_> = hits.filter_map(|(line, place)| Some((line, place?))).collect();
+        let shapes = self.behind(&hits.iter().map(|(line, _)| *line).collect()).into_iter();
+        let shapes = shapes.filter_map(|placed| Some(((placed.line, placed.inside?), placed.shape)));
+        shapes.filter(|(key, _)| hits.contains(key)).collect()
+    }
+
+    /// The shape that was hit, with exact coordinates. Nothing if it is only shown by a tool.
+    fn shape<'b>(&'b self, hit: &Hit, inner: &'b HashMap<(LineId, u32), Shape>) -> Option<&'b Shape> {
+        match of(hit) {
+            (line, Some(place)) => inner.get(&(line, place)),
+            (line, None) => match meaning(self.part, &line)? {
+                Meaning::Shape(shape) => Some(shape),
                 _ => None,
-            });
-        let files: BTreeSet<_> = hits.iter().filter(|(_, place)| place.is_some()).map(|(line, _)| *line).collect();
-        let shapes = self.behind(&files).into_iter().map(|placed| ((placed.line, placed.inside), placed.shape));
-        own.chain(shapes.filter(|(key, _)| hits.contains(key))).collect()
+            },
+        }
     }
 }
 
@@ -240,10 +260,11 @@ impl Editor {
             gone.lines.retain(|line| is_file(part, line));
             gone = Selection { lines: gone.lines, ..Selection::default() };
         }
-        let has_points = !picked.points.is_empty();
+        // No shape has only one point.
+        let has_new_points = !picked.points.is_empty() && picked.points.len() + before.points.len() > 1;
         before.add(picked);
         before.remove(&gone);
-        if self.moves_neighbours && has_points {
+        if self.moves_neighbours && has_new_points {
             let selecting = Selecting::new(part.document(), part.file(), self.library(), &before, part.hidden());
             before = selecting.completed();
         }

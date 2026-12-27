@@ -54,6 +54,7 @@ fn the_pointer_takes_what_it_looks_for() {
     assert_eq!(table.picked("aim-edges", from, to), (vec![1, 2, 5], vec![0], 0));
     assert_eq!(table.picked("aim-subparts", from, to), (vec![6], vec![], 0));
     assert_eq!(table.picked("aim-faces", [70.0, 0.0], [70.0, 0.0]), (vec![4], vec![], 0));
+    assert_eq!(table.picked("aim-faces", [55.0, -5.0], [85.0, 5.0]).0, [], "only one leg of the angle is inside");
 }
 
 /// proves: INT-005a
