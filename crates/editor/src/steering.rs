@@ -78,6 +78,24 @@ pub fn zoomed(camera: Camera, steps: f64) -> Camera {
     Camera { scale: (camera.scale * 10_f64.powf(steps / STEPS)).clamp(least, most), ..camera }
 }
 
+/// How deep the places at the borders of a view are that move the picture, and how far they reach to both sides of the
+/// middle of a border, in pixels.
+const BORDER: [f64; 2] = [25.0, 75.0];
+
+/// Where the picture goes while the pointer rests at this place of a view: towards the border that it is at, as a
+/// direction to the right and down.
+pub fn border(area: Area, [x, y]: [f64; 2]) -> Option<[f64; 2]> {
+    let [depth, reach] = BORDER;
+    let is_middle = |at: f64, size: f64| (at - size / 2.0).abs() <= reach;
+    let side = |at: f64, size: f64| match at {
+        at if (0.0..=depth).contains(&at) => Some(-1.0),
+        at if (size - depth..=size).contains(&at) => Some(1.0),
+        _ => None,
+    };
+    let across = side(x, area.width).filter(|_| is_middle(y, area.height)).map(|right| [right, 0.0]);
+    across.or_else(|| side(y, area.height).filter(|_| is_middle(x, area.width)).map(|down| [0.0, down]))
+}
+
 /// The camera on the shortest way from one direction to another, after this part of the way, from 0 to 1. Everything
 /// else is already as at the end.
 pub fn between(from: &Camera, to: &Camera, part: f64) -> Camera {
@@ -167,6 +185,14 @@ mod tests {
         assert_eq!(zoomed(usual, 41.0).scale, 100_000.0);
         assert_eq!(zoomed(usual, -21.0).scale, 0.1);
         assert_eq!(zoomed(usual, 1.0).centre, usual.centre);
+    }
+
+    /// proves: RND-057
+    #[test]
+    fn the_middle_of_each_border_moves_the_picture() {
+        let found = [[5.0, 100.0], [395.0, 30.0], [200.0, 10.0], [130.0, 199.0], [5.0, 10.0], [200.0, 100.0]];
+        let expected = [Some([-1.0, 0.0]), Some([1.0, 0.0]), Some([0.0, -1.0]), Some([0.0, 1.0]), None, None];
+        assert_eq!(found.map(|at| border(AREA, at)), expected);
     }
 
     #[test]

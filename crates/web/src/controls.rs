@@ -242,7 +242,10 @@ pub fn Splitter(
             aria_valuenow: "{value:.0}",
             onpointerdown: press,
             onpointermove: moved,
-            onpointerup: move |_| start.set(None),
+            onpointerup: move |_| {
+                start.set(None);
+                bend.set(None);
+            },
             onpointercancel: move |_| start.set(None),
             onpointerleave: move |_| {
                 if start().is_none() {

@@ -244,16 +244,20 @@ fn press(mut app: App, event: &Press) {
         app.overlay.set(Some(Overlay::Search));
         return;
     }
-    let is_typing = web_sys::window()
-        .and_then(|window| window.document()?.active_element())
-        .is_some_and(|element| element.matches("input, select, [contenteditable=true]").unwrap_or(false));
-    if is_typing && !control {
+    if is_typing() && !control {
         return;
     }
     if let Some(command) = app.settings.peek().command(&keys) {
         event.prevent_default();
         app.run(command.id);
     }
+}
+
+/// Whether keys go into some text.
+pub fn is_typing() -> bool {
+    web_sys::window()
+        .and_then(|window| window.document()?.active_element())
+        .is_some_and(|element| element.matches("input, select, [contenteditable=true]").unwrap_or(false))
 }
 
 /// What a key is called in the keys of a command.

@@ -5,10 +5,12 @@ use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
 use editor::{Button, Deed, Hand, Held, Press, Sight};
 use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::Closure;
 
 use super::canvas::Canvas;
 use crate::app::{App, Overlay};
 use crate::popover::{Menu, Popover};
+use crate::shell::is_typing;
 
 /// What to do when something happens on the canvas.
 #[derive(Clone, Copy)]
@@ -26,6 +28,7 @@ const NOTCH: f64 = 100.0;
 
 /// Connects the events of the canvas with the [`Hand`].
 pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
+    let mut here = canvas.pointer;
     let hand = use_hook(|| Rc::new(RefCell::new(Hand::default())));
     let act = {
         let canvas = canvas.clone();
@@ -37,6 +40,10 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
                     &Sight { editor: &editor, viewing: &viewing, stages, room: *canvas.room.peek() },
                 )
             });
+            let (busy, mut is_busy) = (hand.borrow().is_busy(), canvas.is_busy);
+            if *is_busy.peek() != busy {
+                is_busy.set(busy);
+            }
             for deed in deeds {
                 perform(app, deed);
             }
@@ -54,6 +61,7 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
         let act = act.clone();
         move |event: PointerEvent| {
             let (at, held) = (place(&event), held(event.modifiers()));
+            here.set(Some(at));
             act(&mut |hand, sight| hand.moved(sight, event.pointer_id(), at, held));
         }
     });
@@ -67,7 +75,7 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
         let act = act.clone();
         move |()| act(&mut |hand, _| hand.cancel())
     });
-    let leave = use_callback(|()| {});
+    let leave = use_callback(move |()| here.set(None));
     let wheel = use_callback({
         let canvas = canvas.clone();
         move |event: WheelEvent| {
@@ -94,6 +102,7 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
             });
         }
     });
+    use_hook(|| listen(act, here));
     Handlers { down, moved, up, cancel, leave, wheel }
 }
 
@@ -103,6 +112,35 @@ fn perform(mut app: App, deed: Deed) {
         Deed::View(deed) => app.viewing.with_mut(|viewing| deed.apply(viewing)),
         Deed::Edit(deed) => drop(app.change(|editor| deed.apply(editor))),
         Deed::Menu(eye, [x, y]) => app.overlay.set(Popover::over_views(Menu::View(eye), x, y).map(Overlay::Popover)),
+    }
+}
+
+/// The keys that act like the left, the middle and the right button at the place where the pointer is.
+const KEYS: [(&str, Button); 3] = [("KeyK", Button::Left), ("KeyM", Button::Middle), ("KeyL", Button::Right)];
+/// What the pointer of these keys is called. Real pointers have other numbers.
+const KEY_POINTER: i32 = -1;
+
+/// Lets keys act like the buttons of the mouse, for hands that can't press and move at once.
+fn listen(act: impl Fn(&mut dyn FnMut(&mut Hand, &Sight<'_>) -> Vec<Deed>) + 'static, here: Signal<Option<[f64; 2]>>) {
+    let hear = move |event: web_sys::KeyboardEvent| {
+        let Some((_, button)) = KEYS.into_iter().find(|(code, _)| *code == event.code()) else { return };
+        let is_down = event.type_() == "keydown";
+        if is_down && (event.repeat() || is_typing() || event.ctrl_key() || event.meta_key()) {
+            return;
+        }
+        if let Some(at) = *here.peek() {
+            act(&mut |hand, sight| match is_down {
+                true => hand.press(sight, Press { pointer: KEY_POINTER, at, button }),
+                false => hand.release(sight, KEY_POINTER, Held::default()),
+            });
+        }
+    };
+    let hear = Closure::<dyn Fn(_)>::new(hear).into_js_value();
+    for kind in ["keydown", "keyup"] {
+        if let Some(window) = web_sys::window() {
+            // It only fails for things that are no functions.
+            let _ = window.add_event_listener_with_callback(kind, hear.unchecked_ref());
+        }
     }
 }
 

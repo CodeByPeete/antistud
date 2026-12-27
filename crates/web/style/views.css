@@ -37,6 +37,10 @@
   background: var(--line);
 }
 
+.views .divider path {
+  display: none;
+}
+
 .view-tools {
   position: absolute;
   right: 8px;
@@ -128,6 +132,12 @@
   color: var(--soft);
   pointer-events: none;
   white-space: nowrap;
+  max-width: calc(50% - 230px);
+}
+
+.status .notes {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status b {

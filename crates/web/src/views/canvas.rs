@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use editor::{Stage, Stages, Theme, Viewing, Viewpoint, between};
+use editor::{Stage, Stages, Theme, Viewing, Viewpoint, between, border};
 use viewport::{Area, Camera, Frame, Renderer, Screen, SurfaceTarget, View};
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast, JsValue};
@@ -18,6 +18,10 @@ pub struct Canvas {
     app: App,
     /// The room for all views, in pixels of the page.
     pub room: Signal<Area>,
+    /// Where the pointer is in that room, if it is there.
+    pub pointer: Signal<Option<[f64; 2]>>,
+    /// Whether the hand holds or draws something.
+    pub is_busy: Signal<bool>,
     inner: Rc<RefCell<Inner>>,
 }
 
@@ -36,6 +40,8 @@ struct Inner {
     is_waiting: bool,
     /// Where each view looked from in the last picture, and the turn to another direction that it is in.
     seen: Vec<Seen>,
+    /// When the last picture was made, in milliseconds.
+    last: f64,
     /// Small pictures that are wanted as well.
     samples: Vec<Sample>,
 }
@@ -68,6 +74,10 @@ pub struct Sample {
 const MOST_LOSSES: usize = 10;
 /// How long a turn to another direction takes, in milliseconds.
 const TURN: f64 = 220.0;
+/// How fast the picture moves while the pointer rests at a border, in pixels per millisecond.
+const DRIFT: f64 = 0.2;
+/// The longest time between two pictures that still counts as movement, in milliseconds.
+const LONGEST_FRAME: f64 = 50.0;
 
 /// Asks the browser whether something is so, in the words of a media query.
 fn matches(query: &str) -> bool {
@@ -85,6 +95,8 @@ impl Canvas {
         let canvas = use_context_provider(|| Self {
             app,
             room: Signal::new(Area::default()),
+            pointer: Signal::new(None),
+            is_busy: Signal::new(false),
             inner: Rc::new(RefCell::new(Inner { is_stale: true, ..Inner::default() })),
         });
         let look = crate::app::use_viewing(|viewing| {
@@ -102,7 +114,7 @@ impl Canvas {
         use_effect({
             let canvas = canvas.clone();
             move || {
-                drop((app.viewing.read(), canvas.room.read()));
+                drop((app.viewing.read(), canvas.room.read(), canvas.pointer.read()));
                 canvas.redraw();
             }
         });
@@ -185,6 +197,8 @@ impl Canvas {
         if inner.is_complete {
             self.fit(&inner.stages, room);
         }
+        let passed = (now - std::mem::replace(&mut inner.last, now)).min(LONGEST_FRAME);
+        let is_drifting = self.drift(room, passed);
         let viewing = self.app.viewing.peek();
         let theme = theme(&viewing);
         inner.seen.truncate(viewing.eyes.len());
@@ -220,10 +234,30 @@ impl Canvas {
         if let Some(first) = shown.first() {
             renderer.show(screen, size, first.stage.scene(), &views);
         }
-        if is_turning {
+        if is_turning || is_drifting {
             let canvas = self.clone();
             spawn_local(async move { canvas.redraw() });
         }
+    }
+
+    /// Moves the picture of the view that was used last while the pointer rests at one of its borders. Answers whether
+    /// it does.
+    fn drift(&self, room: Area, passed: f64) -> bool {
+        let mut app = self.app;
+        let viewing = app.viewing.peek();
+        if !viewing.mouse.scrolls_at_borders || *self.is_busy.peek() {
+            return false;
+        }
+        let eye = viewing.active;
+        let frame = viewing.frames(room).into_iter().find_map(|(at, frame)| (at == eye).then_some(frame));
+        let direction = frame
+            .zip(*self.pointer.peek())
+            .and_then(|(Frame { area, .. }, [x, y])| border(area, [x - area.x, y - area.y]));
+        let Some(([right, down], Frame { camera, .. })) = direction.zip(frame) else { return false };
+        drop(viewing);
+        let camera = camera.panned(-right * DRIFT * passed, -down * DRIFT * passed);
+        app.viewing.with_mut(|viewing| viewing.look(eye, camera));
+        true
     }
 
     /// Makes the scenes again. Parts are only fitted into their views once all of their files are there.

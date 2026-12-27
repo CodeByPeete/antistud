@@ -1,6 +1,7 @@
 use decimal::{Decimal, evaluate};
 use dioxus::prelude::*;
-use ldraw::{Meaning, ShapeKind};
+use editor::{count, kind_name};
+use ldraw::Meaning;
 
 use crate::app::{App, use_app};
 use crate::controls::{Input, Switch};
@@ -20,7 +21,7 @@ pub fn SelectionPanel() -> Element {
     let title = match only {
         Some(line) => {
             let position = part.document().position(line.id()).unwrap_or_default() + 1;
-            format!("{}, line {position}", kind(line.meaning()))
+            format!("{}, line {position}", kind_name(line.meaning()))
         }
         None if !selection.points.is_empty() => count(selection.points.len(), "point"),
         None if !selection.lines.is_empty() => count(selection.lines.len(), "line"),
@@ -72,24 +73,4 @@ pub fn SelectionPanel() -> Element {
 /// What a typed formula gives.
 fn number(app: App, text: &str) -> Option<Decimal> {
     evaluate(text, &|_| None).map_err(|error| app.say(error.to_string())).ok()
-}
-
-fn kind(meaning: &Meaning) -> &'static str {
-    match meaning {
-        Meaning::Reference(_) => "Subpart",
-        Meaning::Shape(shape) => match shape.kind() {
-            ShapeKind::Line => "Line",
-            ShapeKind::Triangle => "Triangle",
-            ShapeKind::Quad => "Quad",
-            ShapeKind::Conditional => "Conditional line",
-            ShapeKind::Vertex => "Point",
-            ShapeKind::Distance => "Distance",
-            ShapeKind::Protractor => "Angle",
-        },
-        _ => "Text",
-    }
-}
-
-fn count(number: usize, word: &str) -> String {
-    if number == 1 { format!("1 {word}") } else { format!("{number} {word}s") }
 }

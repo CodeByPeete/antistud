@@ -14,6 +14,7 @@
   }
   .status {
     bottom: 60px;
+    max-width: calc(100% - 32px);
   }
 }
 
