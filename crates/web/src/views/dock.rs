@@ -33,10 +33,18 @@ pub fn Dock() -> Element {
                     title: name,
                     aria_label: name,
                     aria_pressed: aim == this,
-                    onclick: move |_| choose(&|viewing| viewing.aim = this),
+                    onclick: move |event| {
+                        choose(&|viewing| viewing.aim = this);
+                        let keys = event.modifiers();
+                        if keys.alt() {
+                            let keeps = keys.ctrl() || keys.meta();
+                            app.run_with("deselect-kind", &[("keeps_subparts".to_owned(), keeps.to_string())].into());
+                        }
+                    },
                     Icon { name: icon }
                 }
             }
+            MenuButton { menu: Menu::Select, icon: "more" }
             i { class: "separator" }
             for (this, icon, name) in acts {
                 button {
@@ -51,6 +59,7 @@ pub fn Dock() -> Element {
                     Icon { name: icon }
                 }
             }
+            MenuButton { menu: Menu::Handles, icon: "more" }
             i { class: "separator" }
             MenuButton { menu: Menu::Add, icon: "plus", text: "Add", optional: true, on: is_adding }
             MenuButton { menu: Menu::Snap, icon: "snap", text: "{shift}" }

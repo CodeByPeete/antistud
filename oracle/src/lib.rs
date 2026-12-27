@@ -5,6 +5,8 @@
 
 #![allow(clippy::panic, reason = "only tests use it, and they may stop")]
 
+pub mod selection;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -219,6 +221,8 @@ impl<'a> Words<'a> {
         let start = match words.first() {
             Some(&"1" | &"2" | &"3" | &"4" | &"5") => 2,
             _ if normal.starts_with("0 !LPE VERTEX ") => 3,
+            // These have a colour, too.
+            _ if matches!(words[..], ["0", "!LPE", "DISTANCE" | "PROTRACTOR", ..]) => 4,
             _ => words.len(),
         };
         let end = if words.first() == Some(&"1") { 14.min(words.len()) } else { words.len() };

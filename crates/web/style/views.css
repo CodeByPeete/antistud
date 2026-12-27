@@ -235,6 +235,10 @@
   color: #fff;
 }
 
+.sketches .held + .on-colour {
+  color: var(--on);
+}
+
 .sketches text {
   font:
     600 11px "Inter Variable",

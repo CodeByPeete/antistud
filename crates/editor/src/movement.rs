@@ -161,9 +161,24 @@ impl Editor {
     pub fn set_pivot_on(&mut self, line: LineId, inside: Option<u32>, at: Vector) -> Result<(), Problem> {
         let part = self.part().ok_or(Problem::NoPart)?;
         let shapes = self.flattened(part, &[line].into());
-        let shape = shapes.iter().find(|placed| placed.inside == inside).map(|placed| &placed.shape);
-        let pivot = shape.and_then(|shape| pivot::on_surface(shape, at.to()));
+        let surface = shapes.iter().find(|placed| placed.inside == inside);
+        let pivot = surface.and_then(|surface| pivot::on_surface(surface, at.to()));
         self.set_pivot(Some(pivot.ok_or(Problem::NothingNear)?))
+    }
+
+    /// Puts the pivot where the first used file is that is selected.
+    pub fn set_pivot_on_subpart(&mut self) -> Result<(), Problem> {
+        let references = self.selected_references();
+        let pivot = references.first().and_then(|(_, placement)| pivot::on_reference(placement));
+        self.set_pivot(Some(pivot.ok_or(Problem::NothingSelected)?))
+    }
+
+    /// The surface that is seen first along a line, and where that is.
+    pub(crate) fn first_surface(&self, through: Vector, along: Vector) -> Option<(LineId, Option<u32>, Vector)> {
+        let part = self.part()?;
+        let mut shapes = flatten(part.document(), part.file(), self.library()).shapes;
+        shapes.retain(|placed| !part.hidden().holds(placed));
+        pivot::first_surface(&shapes, through, along).map(|(placed, at)| (placed.line, placed.inside, at))
     }
 
     /// The used files that are selected, in the order of the part.

@@ -154,7 +154,7 @@ mod tests {
         (Viewpoint::Corner(Corner::FrontBottomLeft), [[-C, 0.5, -0.5], [0.0, C, C], [C, 0.5, -0.5]]),
         (Viewpoint::Corner(Corner::BackBottomLeft), [[C, 0.5, -0.5], [0.0, C, C], [C, -0.5, 0.5]]),
     ];
-    const C: f64 = 0.7071;
+    const C: f64 = std::f64::consts::FRAC_1_SQRT_2;
 
     /// proves: RND-044 RND-045
     #[test]

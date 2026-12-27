@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
@@ -197,7 +196,8 @@ impl Editor {
             Select::Added => Selection { lines: applied.inserted.into_iter().collect(), ..Selection::default() },
             Select::These(selection) => selection,
         };
-        part.change(Moment { document: applied.document, selection }, step);
+        let hidden = part.hidden().clone();
+        part.change(Moment { document: applied.document, selection, hidden }, step);
         Ok(())
     }
 
@@ -276,7 +276,8 @@ impl Editor {
             // It has found something without changing it.
             self.select(selection)?;
         } else {
-            part.change(Moment { document: answer.document.clone(), selection }, Step::New);
+            let hidden = part.hidden().clone();
+            part.change(Moment { document: answer.document.clone(), selection, hidden }, Step::New);
         }
         Ok(answer)
     }
@@ -294,10 +295,5 @@ impl Editor {
     /// Where new lines go.
     pub(crate) fn place(&self) -> Place {
         Place::End
-    }
-
-    /// Lines that aren't shown.
-    pub fn hidden(&self) -> Option<&BTreeSet<LineId>> {
-        self.part().map(|part| &part.hidden)
     }
 }

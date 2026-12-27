@@ -62,11 +62,8 @@ pub fn SelectionPanel() -> Element {
     rsx! {
         div { class: "heading",
             h3 { "{kind}, line {position}" }
-            for (id, icon, name) in [("previous-item", "previous", "Previous line"), ("next-item", "next", "Next line")] {
-                if editor::commands().any(|command| command.id == id) {
-                    IconButton { icon, label: name, onclick: move |()| app.run(id) }
-                }
-            }
+            IconButton { icon: "previous", label: "Previous line", onclick: move |()| app.run("select-previous") }
+            IconButton { icon: "next", label: "Next line", onclick: move |()| app.run("select-next") }
         }
         {details}
         p { class: "source", "{line.text()}" }
@@ -83,6 +80,7 @@ fn Overview() -> Element {
     let canvas = use_context::<Canvas>();
     let kinds = use_memo(move || app.editor.read().part().map(|part| overview(part.document())).unwrap_or_default());
     let size = use_memo(move || canvas.size());
+    let hidden = use_memo(move || app.editor.read().part().map_or(0, |part| part.hidden().len()));
     let studs = |size: f64, whole: f64, word: &str| {
         let number = Decimal::from_f64(size / whole).round_places(2).stripped();
         if number == Decimal::ONE { format!("1 {word}") } else { format!("{number} {word}s") }
@@ -110,6 +108,9 @@ fn Overview() -> Element {
                 span { "{name}s" }
                 small { "{lines.len()}" }
             }
+        }
+        if hidden() > 0 {
+            Row { icon: "eye", text: "Show what is hidden", note: "{hidden}", onclick: move |()| app.run("show-all") }
         }
         if let Some([width, height, depth]) = size() {
             h3 { "Size" }

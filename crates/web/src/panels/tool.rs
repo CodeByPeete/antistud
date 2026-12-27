@@ -7,8 +7,8 @@ use crate::controls::{IconButton, Row};
 
 mod fields;
 
-use fields::Fields;
-pub use fields::{ColourMenu, OffersMenu};
+use fields::set;
+pub use fields::{ColourMenu, Fields, OffersMenu};
 
 /// All tools, or the one that shows what it would do.
 #[component]
@@ -66,7 +66,11 @@ fn Trying(tool: &'static str) -> Element {
         // Enter in a field applies the tool.
         form { onsubmit: apply,
             h3 { class: "title", "{title}" }
-            Fields { tool: tool.id, setup: setup.clone() }
+            Fields {
+                fields: tool.fields,
+                setup: setup.clone(),
+                onchange: move |(field, value): (&str, String)| set(app, field, value),
+            }
             div { class: "field",
                 p { class: "result", role: "status", "{told.sentence}" }
                 if let Some(text) = &told.text {
@@ -77,7 +81,7 @@ fn Trying(tool: &'static str) -> Element {
                             label: "Copy",
                             onclick: {
                                 let text = text.clone();
-                                move |()| copy(app, text.clone())
+                                move |()| app.copy(text.clone())
                             },
                         }
                     }
@@ -102,16 +106,4 @@ fn Progress() -> Element {
             i { style: "width: {done}%" }
         }
     }
-}
-
-/// Puts a text on the clipboard of the system.
-fn copy(app: crate::app::App, text: String) {
-    wasm_bindgen_futures::spawn_local(async move {
-        let clipboard = web_sys::window().map(|window| window.navigator().clipboard());
-        let copied = match clipboard {
-            Some(clipboard) => wasm_bindgen_futures::JsFuture::from(clipboard.write_text(&text)).await.is_ok(),
-            None => false,
-        };
-        app.say(if copied { "Copied" } else { "This browser doesn't allow copying" });
-    });
 }

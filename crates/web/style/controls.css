@@ -113,6 +113,27 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A row with a button of its own, which shows when the row is used. */
+.row-with {
+  display: flex;
+  align-items: center;
+}
+
+.row-with .icon-button {
+  opacity: 0;
+}
+
+.row-with:hover .icon-button,
+.row-with .icon-button:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .row-with .icon-button {
+    opacity: 1;
+  }
+}
+
 .row.on,
 .row.open {
   background: var(--fill2);
