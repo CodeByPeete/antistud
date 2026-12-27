@@ -3,6 +3,7 @@ mod clipboard;
 mod edit;
 mod file;
 mod handles;
+mod pictures;
 mod select;
 mod view;
 
@@ -101,6 +102,7 @@ pub fn commands() -> impl Iterator<Item = Command> {
         select::COMMANDS,
         add::COMMANDS,
         handles::COMMANDS,
+        pictures::COMMANDS,
         view::COMMANDS,
         view::SWITCHES,
     ];

@@ -139,15 +139,43 @@ pub fn comment(shape: &Shape, axes: &Matrix<Decimal>) -> Option<String> {
 /// stays where it is on the picture. Nothing if one of the lengths is zero.
 pub fn calibrated(backdrop: &Backdrop, line: [Point; 2], length: Decimal) -> Option<Backdrop> {
     let factor = length.over((line[1] - line[0]).length()).filter(|factor| !factor.is_zero())?.abs();
-    let [a, b, c] = backdrop.angles.real().0;
-    let [x, y, z] = Vector::AXES;
-    let away = Matrix::rotation(z, c) * Matrix::rotation(x, b) * Matrix::rotation(y, a) * z;
-    let way = backdrop.origin.real() - line[0].real();
-    let in_picture: Point = (way - away * away.dot(way)).to();
+    let start: Point = (backdrop.placement().matrix.transposed() * line[0].real()).to();
     let tidy = |value: Decimal| value.tidy(Tidy::Usual);
-    Some(Backdrop {
-        origin: (backdrop.origin + in_picture * (factor - Decimal::ONE)).map(tidy),
-        scale: backdrop.scale.map(|size| tidy(size * factor)),
-        ..backdrop.clone()
-    })
+    let mut origin = backdrop.origin;
+    for axis in [0, 1] {
+        origin[axis] = tidy(start[axis] + (origin[axis] - start[axis]) * factor);
+    }
+    Some(Backdrop { origin, scale: backdrop.scale.map(|size| tidy(size * factor)), ..backdrop.clone() })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "a test may stop")]
+mod tests {
+    use mesh::Placement;
+
+    use super::*;
+
+    /// What lies under the start of the line on the picture stays there, however the picture is turned.
+    #[test]
+    fn a_line_on_the_picture_gets_its_length_and_keeps_its_start() {
+        let number = |text: &str| text.parse::<Decimal>().unwrap();
+        let point = |numbers: [&str; 3]| Vector(numbers.map(number));
+        let picture = Backdrop {
+            origin: point(["10", "-4", "3"]),
+            angles: point(["30", "20", "70"]),
+            scale: [number("40"), number("30")],
+            path: String::new(),
+        };
+        let line = [point(["7", "2", "1"]), point(["7", "2", "6"])];
+        let larger = calibrated(&picture, line, number("20")).unwrap();
+        assert_eq!(larger.scale, [number("160"), number("120")]);
+        let on_picture = |picture: &Backdrop| {
+            let Placement { matrix, offset } = picture.placement();
+            let [x, y, _] = (matrix.transposed() * (line[0].real() - offset)).0;
+            [x / picture.scale[0].to_f64(), y / picture.scale[1].to_f64()]
+        };
+        let (before, after) = (on_picture(&picture), on_picture(&larger));
+        assert!((0..2).all(|axis| (before[axis] - after[axis]).abs() < 1e-5), "{before:?} {after:?}");
+        assert_eq!(calibrated(&picture, [line[0]; 2], Decimal::ONE), None);
+    }
 }

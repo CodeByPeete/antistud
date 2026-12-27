@@ -2,7 +2,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
-use mesh::{Placement, Vector};
+use mesh::{Matrix, Placement, Vector};
 use serde::{Deserialize, Serialize};
 
 use crate::{Colour, solid::Solid, texture::TextureLine};
@@ -217,14 +217,25 @@ pub struct Facing {
 /// `0 !LPE PNG …`: a picture to draw over.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Backdrop {
-    /// The middle of the picture.
+    /// The middle of the picture, measured along its own axes, see [`Backdrop::placement`].
     pub origin: Point,
-    /// Turned in degrees around the first, the second and the third axis.
+    /// Turned in degrees around y, then around x, then around z.
     pub angles: Vector<Decimal>,
     /// Half its width and half its height.
     pub scale: [Decimal; 2],
     /// Its file.
     pub path: String,
+}
+
+impl Backdrop {
+    /// Where the picture is in the part: x points to its right, y down, and z away from who looks at its front. Its
+    /// size is left out.
+    pub fn placement(&self) -> Placement<f64> {
+        let [a, b, c] = self.angles.real().0;
+        let [x, y, z] = Vector::AXES;
+        let matrix = Matrix::rotation(z, c) * Matrix::rotation(x, b) * Matrix::rotation(y, a);
+        Placement { matrix, offset: matrix * self.origin.real() }
+    }
 }
 
 /// `0 !LPE CONST name = value`

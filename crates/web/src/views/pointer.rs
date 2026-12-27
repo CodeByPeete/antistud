@@ -9,6 +9,7 @@ use wasm_bindgen::prelude::Closure;
 
 use super::canvas::Canvas;
 use crate::app::{App, Overlay};
+use crate::controls::capture;
 use crate::popover::{Menu, Popover};
 use crate::shell::is_typing;
 
@@ -161,14 +162,4 @@ fn press_of(event: &PointerEvent) -> Press {
         _ => Button::Left,
     };
     Press { pointer: event.pointer_id(), at: place(event), button }
-}
-
-/// Hears the pointer even when it leaves the canvas.
-fn capture(event: &PointerEvent) {
-    if let Some(pressed) = event.data().downcast::<web_sys::PointerEvent>()
-        && let Some(element) = pressed.target().and_then(|target| target.dyn_into::<web_sys::Element>().ok())
-    {
-        // Without it, only moves outside the canvas are missed.
-        let _ = element.set_pointer_capture(pressed.pointer_id());
-    }
 }
