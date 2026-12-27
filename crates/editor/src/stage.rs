@@ -24,6 +24,13 @@ pub enum Target {
     Inside(LineId, u32),
 }
 
+impl Target {
+    /// The point, if it is one.
+    pub fn point(self) -> Option<Point> {
+        if let Self::Point(point) = self { Some(point) } else { None }
+    }
+}
+
 /// How near the pointer has to be to a point or an edge, in pixels.
 const REACH: f64 = 8.0;
 

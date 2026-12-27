@@ -227,7 +227,8 @@ pub fn GroupMenu(group: Group) -> Element {
     let app = use_app();
     let viewing = app.viewing.peek();
     let commands = editor::commands().filter(|command| command.group == group);
-    let (switches, others): (Vec<_>, Vec<_>) = commands.partition(|command| command.is_on(&viewing).is_some());
+    let (switches, others): (Vec<_>, Vec<_>) =
+        commands.partition(|command| command.is_on(&app.editor.peek(), &viewing).is_some());
     let ids = |commands: Vec<Command>| commands.iter().map(|command| command.id).collect::<Vec<_>>();
     rsx! {
         Commands { ids: ids(others) }
@@ -245,7 +246,7 @@ pub fn AddMenu() -> Element {
     rsx! {
         div { class: "actions",
             for command in editor::commands().filter(|command| command.group == Group::Add) {
-                if command.is_on(&app.viewing.read()).is_none() {
+                if command.is_on(&app.editor.read(), &app.viewing.read()).is_none() {
                     button {
                         key: "{command.id}",
                         title: command.title,

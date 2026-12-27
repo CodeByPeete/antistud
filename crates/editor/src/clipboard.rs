@@ -32,6 +32,11 @@ impl Clip {
         self.0.is_empty()
     }
 
+    /// Whether something in it can be seen in a part.
+    pub fn draws(&self) -> bool {
+        self.0.lines().any(|line| Drawn::of(line.meaning()).is_some())
+    }
+
     /// The single point it holds, if that is all: it can be used as coordinates.
     pub fn point(&self) -> Option<Point> {
         let mut lines = self.0.lines().filter(|line| *line.meaning() != Meaning::Blank);
