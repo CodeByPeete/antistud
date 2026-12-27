@@ -5,6 +5,7 @@
 
 mod key;
 mod matrix;
+pub mod plane;
 mod vector;
 
 pub use key::VertexKey;

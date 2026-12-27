@@ -11,6 +11,7 @@ mod round;
 mod selection;
 mod settings;
 mod sound;
+mod text;
 mod tool;
 mod transform;
 mod welding;
@@ -22,6 +23,7 @@ pub use rings::{Allowed, Otherwise, RingsAndCones, Slope};
 pub use round::Round;
 pub use selection::{Scope, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, Settings, Setup, Start, Unit, WrongSetting};
+pub use text::{Background, Fonts, MakeText, Unreadable};
 pub use tool::{Count, Input, Operation, Output, Refusal, Section, Select, Tool};
 pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes};
 
@@ -31,6 +33,7 @@ pub const TOOLS: &[Tool] = &[
     Tool::of::<Round>(),
     Tool::of::<MakePrimitive>(),
     Tool::of::<RingsAndCones>(),
+    Tool::of::<MakeText>(),
     Tool::of::<Move>(),
     Tool::of::<Rotate>(),
     Tool::of::<Scale>(),

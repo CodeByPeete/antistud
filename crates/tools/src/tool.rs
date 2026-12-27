@@ -5,7 +5,7 @@ use ldraw::{Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palett
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{Field, Settings, Setup, WrongSetting};
-use crate::{Scope, Selection};
+use crate::{Fonts, Scope, Selection};
 
 /// What a tool works on.
 #[derive(Clone, Copy)]
@@ -22,6 +22,8 @@ pub struct Input<'a> {
     pub selection: &'a Selection,
     /// Where new lines go.
     pub place: Place,
+    /// The fonts for texts, besides the one that is always there.
+    pub fonts: &'a Fonts,
     /// Told how much is done, from 0 to 1.
     pub progress: &'a dyn Fn(f32),
 }

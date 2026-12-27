@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ldraw::{Document, FileKey, Library, Palette, Place};
 use serde::{Deserialize, Serialize};
-use tools::{Input, Output, Refusal, Selection, Setup, Tool};
+use tools::{Fonts, Input, Output, Refusal, Selection, Setup, Tool};
 
 use crate::PartId;
 
@@ -41,6 +41,7 @@ impl Job {
             palette: &self.palette,
             selection: &self.selection,
             place: self.place,
+            fonts: &Fonts::default(),
             progress,
         };
         JobResult { part: self.part, version: self.version, output: self.tool.run(&input, &self.setup) }

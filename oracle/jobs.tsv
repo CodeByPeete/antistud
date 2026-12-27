@@ -330,3 +330,26 @@ ring.same.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5
 cone.surfaces.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01	height=4	usingCones=true
 cone.surfaces.part.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01	height=4	angle=17	usingCones=true
 cone.nothing.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01	usingCones=true	creatingNothingOnNoSolution=true
+one.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=gLeo
+each.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=gLeo	mode=0
+none.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=gLeo	mode=1
+holes.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=@B8&%
+holes.none.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=@B8&%	mode=1
+holes.each.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=@B8&%	mode=0
+spaces.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=/A b c
+round.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=QOSC0369	mode=1
+low.first.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=.A
+smooth.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=qR	flatness=.02
+smooth.none.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=qR	flatness=.02	mode=1
+coarse.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=qR	flatness=5
+limit.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=S	flatness=0	mode=1
+margin.none.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=iH!	margin=0
+margin.wide.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=iH!	margin=30	mode=0
+height.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=iH!	height=7
+height.one.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=iH!	height=1
+size.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=bed	fontSize=11
+size.large.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=bed	fontSize=200	mode=1
+missing.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=ÄH中
+dots.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=j;i:	mode=1
+long.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=(jumbled) text: the quick brown fox jumps over the lazy dog 0123456789	mode=2
+exact.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=S	flatness=.001	mode=1

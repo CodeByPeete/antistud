@@ -9,8 +9,9 @@ use std::fmt::Write;
 use common::{Given, run};
 use decimal::Decimal;
 use ldraw::primitive::{Band, Form, Primitive, Quality, Side, Torus};
-use ldraw::{Document, Edit, FileKey, Layer, Library, Meaning, Palette, Place, flatten};
-use tools::{Coverage, Input, MakePrimitive, Refusal, Selection, Settings, Setup, Tool, coverage};
+use ldraw::{Change, Document, Edit, FileKey, Layer, Library, Meaning, Palette, Place, flatten};
+use mesh::Vector;
+use tools::{Coverage, Fonts, Input, MakePrimitive, Refusal, Selection, Settings, Setup, Tool, Unreadable, coverage};
 
 /// The settings of the dialog of the original in our words.
 fn primitive_settings(given: &Given) -> Setup {
@@ -394,6 +395,7 @@ fn added(tool: &str, setup: &[(&str, &str)], names: &[&str]) -> Result<(Document
         palette: &Palette::default(),
         selection: &Selection::default(),
         place: Place::End,
+        fonts: &Fonts::default(),
         progress: &|_| {},
     };
     let setup = setup.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
@@ -506,4 +508,160 @@ fn rings_are_found_quickly() {
     }
     println!("slowest: {slowest:?}");
     assert!(slowest.0 < std::time::Duration::from_millis(500), "{slowest:?}");
+}
+
+/// The settings of the dialog of the original in our words.
+fn text_settings(given: &Given) -> Setup {
+    let text = |name: &str, usual: &str| given.get(name).cloned().unwrap_or_else(|| usual.to_owned());
+    let background = ["each", "none", "one"][text("mode", "2").parse::<usize>().unwrap()];
+    let settings = [
+        ("text", text("text", "")),
+        ("size", text("fontSize", "32")),
+        ("height", text("height", "100")),
+        ("flatness", text("flatness", ".2")),
+        ("margin", text("margin", "1")),
+        ("background", background.to_owned()),
+    ];
+    settings.into_iter().map(|(name, value)| (name.to_owned(), value)).collect()
+}
+
+/// What triangles in a plane show, however they divide it.
+struct Picture {
+    /// The sides where a colour ends, with the colour.
+    borders: Vec<(String, [[f64; 2]; 2])>,
+    /// How near points have to be to be the same. All are rounded to three places, by the original with 32-bit floats.
+    near: f64,
+}
+
+impl Picture {
+    fn read(text: &str) -> Self {
+        let mut sides: BTreeMap<(String, [String; 2]), i32> = BTreeMap::new();
+        for line in text.lines().filter(|line| line.starts_with('3')) {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            let corners = [2, 5, 8].map(|at| [words[at], words[at + 1]].map(|word| number(word).to_f64()));
+            assert!(mesh::plane::area(&corners) <= 0.0, "a triangle turns its back: {line}");
+            for at in 0..3 {
+                let [from, to] =
+                    [corners[at], corners[(at + 1) % 3]].map(|corner| format!("{} {}", corner[0], corner[1]));
+                // Two triangles with the same colour go along their common side in opposite directions.
+                let (side, turn) = if from < to { ([from, to], 1) } else { ([to, from], -1) };
+                *sides.entry((words[1].to_owned(), side)).or_insert(0) += turn;
+            }
+        }
+        let borders = sides.into_iter().filter(|(_, turns)| *turns != 0).map(|((colour, side), _)| {
+            let corner = |text: &String| {
+                let mut numbers = text.split(' ').map(|word| word.parse().unwrap());
+                [numbers.next().unwrap(), numbers.next().unwrap()]
+            };
+            (colour, side.each_ref().map(corner))
+        });
+        Self { borders: borders.collect(), near: 0.0015 }
+    }
+
+    /// The borders that the other one doesn't have. It can have them in pieces, or longer.
+    fn others(&self, other: &Self, near: f64) -> Vec<String> {
+        let point = |[x, y]: [f64; 2]| Vector([x, y, 0.0]);
+        let is_on = |[a, b]: [[f64; 2]; 2], [from, to]: [[f64; 2]; 2]| {
+            let (from, along) = (point(from), point(to) - point(from));
+            [a, b].iter().all(|end| {
+                let way = point(*end) - from;
+                (way - along * (way.dot(along) / along.dot(along)).clamp(0.0, 1.0)).length() < near
+            })
+        };
+        let length = |[a, b]: [[f64; 2]; 2]| (point(b) - point(a)).length();
+        let has = |(colour, side): &&(String, [[f64; 2]; 2])| {
+            let same = || other.borders.iter().filter(|(other, _)| other == colour).map(|(_, side)| *side);
+            let pieces = || same().filter(|piece| is_on(*piece, *side));
+            same().any(|whole| is_on(*side, whole)) || pieces().map(length).sum::<f64>() > length(*side) - 2.0 * near
+        };
+        let name = |(colour, [a, b]): &(String, [[f64; 2]; 2])| format!("{colour} {} {} {} {}", a[0], a[1], b[0], b[1]);
+        self.borders.iter().filter(|border| !has(border)).map(name).collect()
+    }
+}
+
+/// The outlines, the colours and the comments are compared. How a surface is divided into triangles is an arbitrary choice
+/// of the original, which also puts points in the middle of long sides.
+///
+/// proves: GEB-135 GEB-136 GEB-137 GEB-138 DLG-136 DLG-138 DLG-139 DLG-140
+#[test]
+#[ignore = "needs oracle/setup"]
+fn texts() {
+    let mut library = Library::default();
+    let mut failed = Vec::new();
+    let fixes: BTreeSet<[&str; 2]> = include_str!("../../../oracle/fixes.tsv")
+        .lines()
+        .filter_map(|line| line.splitn(3, '\t').collect::<Vec<_>>().first_chunk().copied())
+        .collect();
+    for job in oracle::jobs("txt2dat") {
+        let (_, output) = run("text", &job, &mut library, &text_settings(&job.settings));
+        let output = output.unwrap();
+        let [Change::Insert(_, lines)] = &output.edit.changes[..] else { panic!("{:?}", output.edit) };
+        let (ours, theirs) = (lines.join("\n"), job.result());
+        let comments =
+            |text: &str| text.lines().filter(|line| line.starts_with('0')).map(str::to_owned).collect::<Vec<_>>();
+        assert_eq!(comments(&ours), comments(&theirs), "{}", job.name);
+        let mut ours = Picture::read(&ours);
+        let theirs = Picture::read(&theirs);
+        if fixes.contains(&[job.name.as_str(), "stops early"]) {
+            assert!(theirs.borders.len() < ours.borders.len(), "{}", job.name);
+            continue;
+        }
+        if fixes.contains(&[job.name.as_str(), "height"]) {
+            // Everything is so many times larger, which is all that is different.
+            let highest =
+                |picture: &Picture| picture.borders.iter().map(|(_, [a, b])| a[1].min(b[1])).fold(0.0, f64::min);
+            let ratio = highest(&theirs) / highest(&ours);
+            assert!(ratio > 1.0, "{}", job.name);
+            ours.borders.iter_mut().flat_map(|(_, side)| side).flatten().for_each(|value| *value *= ratio);
+            ours.near *= ratio;
+        }
+        let only = |whose: &str, borders: Vec<String>| -> Vec<String> {
+            borders.into_iter().map(|border| format!("only {whose}: border {border}")).collect()
+        };
+        let mut differences = only("ours", ours.others(&theirs, ours.near));
+        differences.extend(only("theirs", theirs.others(&ours, ours.near)));
+        differences.retain(|difference| !fixes.contains(&[job.name.as_str(), difference]));
+        failed.extend(differences.into_iter().map(|difference| format!("{}\t{difference}", job.name)));
+    }
+    assert!(failed.is_empty(), "\n{}\n", failed.join("\n"));
+}
+
+/// proves: DLG-135 DLG-135a DLG-136
+#[test]
+fn a_text_needs_letters_and_a_font_that_is_there() {
+    let built_in = "0 !LPE Font         : JetBrains Mono Regular";
+    assert!(added("text", &[("text", " A ")], &[]).unwrap().0.text().contains(built_in));
+    assert!(matches!(added("text", &[("text", " ")], &[]), Err(Refusal::Impossible(_))));
+    let wrong = |setup: &[(&str, &str)]| match added("text", setup, &[]) {
+        Err(Refusal::Setting(wrong)) => wrong.id,
+        other => panic!("{:?}", other.map(|_| ())),
+    };
+    assert_eq!(wrong(&[("text", "A"), ("font", "Nobody has this")]), "font");
+    assert_eq!(wrong(&[("text", &"A".repeat(1001))]), "text");
+}
+
+/// proves: DLG-135
+#[test]
+fn fonts_are_added_by_name() {
+    let file = include_bytes!("../fonts/JetBrainsMono-Regular.ttf");
+    let mut fonts = Fonts::default();
+    assert_eq!(fonts.names().collect::<Vec<_>>(), [Fonts::BUILT_IN]);
+    fonts.add("My font", &file[..]).unwrap();
+    fonts.add("A font", &file[..]).unwrap();
+    assert_eq!(fonts.add("Broken", &file[..100]), Err(Unreadable));
+    assert_eq!(fonts.names().collect::<Vec<_>>(), ["A font", Fonts::BUILT_IN, "My font"]);
+    let input = Input {
+        document: &Document::parse(""),
+        file: None,
+        library: &Library::default(),
+        palette: &Palette::default(),
+        selection: &Selection::default(),
+        place: Place::End,
+        fonts: &fonts,
+        progress: &|_| {},
+    };
+    let mut setup = Tool::named("text").unwrap().usual_setup();
+    setup.extend([("text".to_owned(), "A".to_owned()), ("font".to_owned(), "My font".to_owned())]);
+    let output = Tool::named("text").unwrap().run(&input, &setup).unwrap();
+    assert!(format!("{:?}", output.edit).contains("0 !LPE Font         : My font"));
 }

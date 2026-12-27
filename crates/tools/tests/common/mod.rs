@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use ldraw::{Document, Drawn, Library, Line, Place, flatten};
 use oracle::Job;
-use tools::{Input, Output, Refusal, Select, Selection, Setup, Tool, keyed};
+use tools::{Fonts, Input, Output, Refusal, Select, Selection, Setup, Tool, keyed};
 
 /// The settings of a job, by their names in the original.
 pub type Given = BTreeMap<String, String>;
@@ -35,6 +35,7 @@ pub fn run(tool: &str, job: &Job, library: &mut Library, setup: &Setup) -> (Docu
         palette: &palette,
         selection: &selection,
         place: Place::End,
+        fonts: &Fonts::default(),
         progress: &|_| {},
     };
     let output = Tool::named(tool).unwrap().run(&input, setup);

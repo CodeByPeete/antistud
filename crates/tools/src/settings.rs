@@ -65,6 +65,8 @@ pub enum Kind {
     Colour,
     /// Any text.
     Text,
+    /// The name of a font, one of [`Fonts::names`](crate::Fonts::names).
+    Font,
 }
 
 /// What a setting begins with when somebody opens the tool, if that depends on what they do. Tools don't know it: the
