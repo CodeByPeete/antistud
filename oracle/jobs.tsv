@@ -143,3 +143,113 @@ slicerpro2.edger2-own	slicerpro2.txt	edger2	equalDistance=0.1	scope=1	unmatchedM
 32062.edger2-own	library/parts/32062.dat	edger2	equalDistance=0.1	scope=1	unmatchedMode=2	condlineOnQuads=true
 u9411-f1.edger2-open	library/parts/u9411-f1.dat	edger2	af=5	ac=40	ae=80	unmatchedMode=0	condlineOnQuads=true
 u9411-f1.edger2-own	library/parts/u9411-f1.dat	edger2	equalDistance=0.1	scope=1	unmatchedMode=2	condlineOnQuads=true
+axle.select-all	library/parts/32062.dat	select-all
+axle-kinds.select-all	library/parts/32062.dat	select-all	lines=false	hide=20,96,102,114
+axle.select-shown	library/parts/32062.dat	select-shown	hide=20,96,102,114
+axle-kinds.select-shown	library/parts/32062.dat	select-shown	hide=20,96,102,114	vertices=false	quads=false
+axle.select-inverse	library/parts/32062.dat	select-inverse	hide=20,96,102,114	select=20,30
+head.select-all	library/parts/3626bp01.dat	select-all
+head-kinds.select-all	library/parts/3626bp01.dat	select-all	lines=false	hide=32,42
+head.select-shown	library/parts/3626bp01.dat	select-shown	hide=32,42
+head-kinds.select-shown	library/parts/3626bp01.dat	select-shown	hide=32,42	vertices=false	quads=false
+head.select-inverse	library/parts/3626bp01.dat	select-inverse	hide=32,42	select=32,30
+full.select-all	fulltest.txt	select-all
+full-kinds.select-all	fulltest.txt	select-all	lines=false	hide=28,40,41
+full.select-shown	fulltest.txt	select-shown	hide=28,40,41
+full-kinds.select-shown	fulltest.txt	select-shown	hide=28,40,41	vertices=false	quads=false
+full.select-inverse	fulltest.txt	select-inverse	hide=28,40,41	select=28,30
+axle-points.select-shown	library/parts/32062.dat	select-shown	hide=20,96	triangles=false	condlines=false
+axle-inside.select-inverse	library/parts/32062.dat	select-inverse	select=20#0,20#3,114	points=11 3.58 -2
+empty.select-all	empty_subfiles.txt	select-all
+empty.select-isolated	empty_subfiles.txt	select-isolated
+axle.select-none	library/parts/32062.dat	select-none	select=20,114
+full.select-isolated	fulltest.txt	select-isolated
+full.select-colours	fulltest.txt	select-colours	select=40,49
+full-kinds.select-colours	fulltest.txt	select-colours	select=40,49	quads=false
+head.select-colours	library/parts/3626bp01.dat	select-colours	select=42
+head-kinds.select-colours	library/parts/3626bp01.dat	select-colours	select=42	quads=false
+axle.select-colours	library/parts/32062.dat	select-colours	select=20
+axle-kinds.select-colours	library/parts/32062.dat	select-colours	select=20	quads=false
+full-file.select-colours	fulltest.txt	select-colours	select=68
+full-file-kinds.select-colours	fulltest.txt	select-colours	select=68	quads=false
+full.select-shown-colours	fulltest.txt	select-shown-colours	select=40,49	hide=59
+none.select-colours	library/parts/32062.dat	select-colours
+full-colour-alike.select-grown	fulltest.txt	select-grown	scope=0	select=40,28	colour=true
+full-type-alike.select-grown	fulltest.txt	select-grown	scope=0	select=40	type=true
+full-both-alike.select-grown	fulltest.txt	select-grown	scope=0	select=40,28	colour=true	type=true	points=10 10 46.3
+full-hidden-alike.select-grown	fulltest.txt	select-grown	scope=0	hide=40,41,49	select=40	hidden=true
+axle-own-alike.select-grown	library/parts/32062.dat	select-grown	scope=0	select=114	type=true	noSubfiles=true
+axle-whole-alike.select-grown	library/parts/32062.dat	select-grown	scope=0	select=20#2	type=true	wholeSubfiles=true
+full-turned-alike.select-grown	fulltest.txt	select-grown	scope=0	select=40	orientation=true	angle=10
+full-turned-wide-alike.select-grown	fulltest.txt	select-grown	scope=0	select=40	orientation=true	angle=120	noSubfiles=true
+sub-turned-alike.select-grown	subdivision.txt	select-grown	scope=0	select=150	orientation=true	angle=5
+full-connected.select-grown	fulltest.txt	select-grown	scope=1	select=40
+axle-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114
+axle-line-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=96
+axle-condline-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=102
+axle-file-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=20
+axle-shape-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=20#3
+axle-edges-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	edgeAdjacency=true
+axle-condline-edges-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=102	edgeAdjacency=true
+axle-colour-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	colour=true
+axle-type-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	type=true
+axle-type-points-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	type=true	points=11 2 -2
+axle-own-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	noSubfiles=true
+axle-whole-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	wholeSubfiles=true	edgeAdjacency=true
+axle-hidden-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	hide=114,96,102,20	hidden=true
+axle-shown-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	hide=96,102,20,120
+axle-kinds-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	lines=false	quads=false
+axle-stop-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114	edgeStop=true
+axle-stop-more-connected.select-grown	library/parts/32062.dat	select-grown	scope=1	select=114,96,20	edgeStop=true	edgeAdjacency=true
+sub-stop-connected.select-grown	subdivision.txt	select-grown	scope=1	select=150	edgeStop=true
+sub-connected.select-grown	subdivision.txt	select-grown	scope=1	select=40
+sub-edges-connected.select-grown	subdivision.txt	select-grown	scope=1	select=40	edgeAdjacency=true	vertices=false
+head-near-connected.select-grown	library/parts/3626bp01.dat	select-grown	scope=1	select=42	distance=true	equalDistance=0.5
+head-near-edges-connected.select-grown	library/parts/3626bp01.dat	select-grown	scope=1	select=42	distance=true	equalDistance=0.01	edgeAdjacency=true
+nocertify-turned-connected.select-grown	nocertify.dat	select-grown	scope=1	select=30	orientation=true	angle=10
+full-touching.select-grown	fulltest.txt	select-grown	scope=2	select=40
+axle-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114
+axle-line-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=96
+axle-condline-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=102
+axle-file-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=20
+axle-shape-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=20#3
+axle-edges-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	edgeAdjacency=true
+axle-condline-edges-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=102	edgeAdjacency=true
+axle-colour-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	colour=true
+axle-type-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	type=true
+axle-type-points-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	type=true	points=11 2 -2
+axle-own-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	noSubfiles=true
+axle-whole-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	wholeSubfiles=true	edgeAdjacency=true
+axle-hidden-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	hide=114,96,102,20	hidden=true
+axle-shown-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	hide=96,102,20,120
+axle-kinds-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	lines=false	quads=false
+axle-stop-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114	edgeStop=true
+axle-stop-more-touching.select-grown	library/parts/32062.dat	select-grown	scope=2	select=114,96,20	edgeStop=true	edgeAdjacency=true
+sub-stop-touching.select-grown	subdivision.txt	select-grown	scope=2	select=150	edgeStop=true
+sub-touching.select-grown	subdivision.txt	select-grown	scope=2	select=40
+sub-edges-touching.select-grown	subdivision.txt	select-grown	scope=2	select=40	edgeAdjacency=true	vertices=false
+head-near-touching.select-grown	library/parts/3626bp01.dat	select-grown	scope=2	select=42	distance=true	equalDistance=0.5
+head-near-edges-touching.select-grown	library/parts/3626bp01.dat	select-grown	scope=2	select=42	distance=true	equalDistance=0.01	edgeAdjacency=true
+sub-turned-stop-touching.select-grown	subdivision.txt	select-grown	scope=2	select=150	orientation=true	angle=20	edgeStop=true
+nocertify-turned-touching.select-grown	nocertify.dat	select-grown	scope=2	select=30	orientation=true	angle=10
+full.select-point	fulltest.txt	select-point	x=10	y=10.0	z=46.3
+none.select-point	fulltest.txt	select-point	x=10	y=10.001	z=46.3
+added.select-point	fulltest.txt	select-point	x=10	y=10	z=46.3	select=28	points=-10 10 46.3
+axle.select-hidden	library/parts/32062.dat	select-hidden	select=20,96	hide=30
+axle.select-showed	library/parts/32062.dat	select-showed	select=20	hide=20,96,30
+axle.select-showed-all	library/parts/32062.dat	select-showed-all	hide=20,96
+full.select-hidden	fulltest.txt	select-hidden	select=28,40,68	hide=30
+full.select-showed	fulltest.txt	select-showed	select=28	hide=28,40,68,30
+full.select-showed-all	fulltest.txt	select-showed-all	hide=28,40,68
+axle-inside.select-hidden	library/parts/32062.dat	select-hidden	select=20#1,20#2
+sub-turned1-connected.select-grown	subdivision.txt	select-grown	scope=1	select=150	orientation=true	angle=1
+cap-turned1-connected.select-grown	subdivision.txt	select-grown	scope=1	select=52	orientation=true	angle=1
+flip-turned1-connected.select-grown	flipper.txt	select-grown	scope=1	select=13	orientation=true	angle=1
+sub-turned-back-connected.select-grown	subdivision.txt	select-grown	scope=1	select=150	orientation=true	angle=-1
+cap-turned-back-connected.select-grown	subdivision.txt	select-grown	scope=1	select=52	orientation=true	angle=-1
+flip-turned-back-connected.select-grown	flipper.txt	select-grown	scope=1	select=13	orientation=true	angle=-1
+flip-turned179-connected.select-grown	flipper.txt	select-grown	scope=1	select=13	orientation=true	angle=179
+mesh-turned-stop-connected.select-grown	meshreduce.txt	select-grown	scope=1	select=13	orientation=true	angle=1	edgeStop=true
+cap-turned-stop-connected.select-grown	subdivision.txt	select-grown	scope=1	select=52	orientation=true	angle=1	edgeStop=true
+mesh-turned-stop-touching.select-grown	meshreduce.txt	select-grown	scope=2	select=13	orientation=true	angle=1	edgeStop=true
+cap-turned-stop-touching.select-grown	subdivision.txt	select-grown	scope=2	select=52	orientation=true	angle=1	edgeStop=true
