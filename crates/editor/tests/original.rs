@@ -16,7 +16,7 @@ use viewport::{Area, Camera, Frame};
 fn points(text: &str) -> Vec<Point> {
     let numbers: Vec<Decimal> =
         text.split([' ', ';']).filter(|word| !word.is_empty()).map(|word| word.parse().unwrap()).collect();
-    numbers.chunks_exact(3).map(|point| Vector([point[0], point[1], point[2]])).collect()
+    numbers.as_chunks::<3>().0.iter().copied().map(Vector).collect()
 }
 
 /// Whether a job has a switch on.
