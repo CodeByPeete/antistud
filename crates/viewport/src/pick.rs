@@ -1,7 +1,7 @@
 use mesh::{Placement, Vector};
 
-use crate::scene::{Face, FaceMode, Instance, Layer, Look, Scene, Side, Tag};
-use crate::{Frame, View};
+use crate::View;
+use crate::scene::{Face, FaceMode, Ink, Instance, Layer, Look, Scene, Side, Tag};
 
 /// What was found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,7 +37,7 @@ impl Scene {
             return None;
         }
         let mut nearest: Option<Hit> = None;
-        self.each_face(&view.frame, |instance, face, corners| {
+        self.each_face(view, |instance, face, corners| {
             let tag = instance.tag.unwrap_or(face.tag);
             let Some(depth) = depth_at(corners, x, y) else { return };
             if nearest.is_none_or(|hit| depth < hit.depth) && sees(tag) && is_seen(&view.look, instance, face, corners)
@@ -55,7 +55,7 @@ impl Scene {
     pub fn strokes_at(&self, view: &View, x: f64, y: f64, reach: f64, layers: &[Layer], through: bool) -> Vec<Hit> {
         let frame = &view.frame;
         let mut hits = Vec::new();
-        for instance in &self.instances {
+        for instance in self.instances.iter().filter(|instance| view.shows(instance)) {
             for layer in layers {
                 for stroke in instance.model.layer(*layer) {
                     let [a, b] = stroke.ends.map(|end| frame.project((instance.placement * end).real()));
@@ -96,11 +96,11 @@ impl Scene {
         })
     }
 
-    fn each_face(&self, frame: &Frame, mut visit: impl FnMut(&Instance, &Face, &[Vector<f64>; 4])) {
-        for instance in &self.instances {
+    fn each_face(&self, view: &View, mut visit: impl FnMut(&Instance, &Face, &[Vector<f64>; 4])) {
+        for instance in self.instances.iter().filter(|instance| view.shows(instance)) {
             let placement: Placement = instance.placement.to();
             for face in &instance.model.faces {
-                let corners = face.corners.map(|corner| frame.project(placement * corner.real()));
+                let corners = face.corners.map(|corner| view.frame.project(placement * corner.real()));
                 visit(instance, face, &corners);
             }
         }
@@ -110,7 +110,13 @@ impl Scene {
 /// Whether the look shows this surface from here at all.
 fn is_seen(look: &Look, instance: &Instance, face: &Face, [a, b, c, d]: &[Vector<f64>; 4]) -> bool {
     let clipped = instance.clipped && face.side == Side::Known { clipped: true };
-    if look.faces != FaceMode::FrontOnly || !clipped {
+    // A transparent surface is seen from both sides.
+    let is_clear = match face.ink {
+        Ink::Main => instance.main[3] < 255,
+        Ink::Fixed([.., opacity]) => opacity < 255,
+        Ink::Edge => false,
+    };
+    if look.faces != FaceMode::FrontOnly || !clipped || is_clear {
         return true;
     }
     // On the screen y points down, so corners that go counter-clockwise around the front have a negative area here.

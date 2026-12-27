@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use mesh::{Placement, Vector};
 
-use crate::Frame;
+use crate::{Decal, Finish, Frame};
 
 /// Names what something belongs to, for whoever fills the Scene.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -48,10 +48,14 @@ pub enum Mark {
 pub struct Face {
     /// Its corners. A triangle has the third one twice.
     pub corners: [Vector<f32>; 4],
-    /// The directions of light at its corners, for round looking surfaces. Without them it looks flat.
+    /// The directions of light at its corners, for looks in which round surfaces look round. Without them it is flat.
     pub normals: Option<[Vector<f32>; 4]>,
+    /// How much the surface bulges at its corners, from 0 to 1, for [`FaceMode::Bulges`].
+    pub bulges: [f32; 4],
     /// Its colour.
     pub ink: Ink,
+    /// What it is made of, unless it has the main colour.
+    pub finish: Finish,
     /// Which side is the front.
     pub side: Side,
     /// What sets it apart.
@@ -66,6 +70,17 @@ impl Face {
         let [a, b, c, d] = self.corners;
         // The diagonals span the mean plane of a bent surface, and exactly the plane of a triangle.
         (c - a).cross(d - b) + (b - a).cross(c - a)
+    }
+
+    /// By how many degrees the directions of opposite corners differ. It is 0 if the surface is flat.
+    pub fn bend(&self) -> f32 {
+        let corners = self.corners.map(Vector::real);
+        if corners[2] == corners[3] {
+            return 0.0;
+        }
+        let [a, b, c, d] = [0, 1, 2, 3]
+            .map(|at: usize| (corners[(at + 1) % 4] - corners[at]).cross(corners[(at + 3) % 4] - corners[at]));
+        a.angle(c).max(b.angle(d)) as f32
     }
 }
 
@@ -85,8 +100,6 @@ pub struct Stroke {
 /// Groups strokes that look alike and are shown or hidden together.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Layer {
-    /// The ground below the part.
-    Ground,
     /// Borders of surfaces.
     Border,
     /// Borders of surfaces that come from other files.
@@ -95,6 +108,12 @@ pub enum Layer {
     Edge,
     /// Edges that are only seen from some directions.
     Conditional,
+    /// Letters on surfaces.
+    Logo,
+    /// What stands for something that can't be seen.
+    Empty,
+    /// Lines of a grid or a guide in space.
+    Guide,
     /// Measuring lines.
     Measure,
     /// Borders of what is selected.
@@ -103,6 +122,12 @@ pub enum Layer {
     Held,
     /// Lines that would come into being.
     Preview,
+    /// Lines from a selected edge to its first control point.
+    HeldControl,
+    /// Lines from a selected edge to its second control point.
+    HeldSecondControl,
+    /// Points that only decide whether edges are seen.
+    Control,
     /// Points.
     Point,
     /// Selected points.
@@ -160,13 +185,48 @@ pub struct Instance {
     pub mark: Mark,
     /// What it belongs to. Without one, the tags inside count.
     pub tag: Option<Tag>,
+    /// What comes on top of the tags inside, so that they differ from those of other models under the same tag.
+    pub first: u64,
+    /// What the surfaces with the main colour are made of.
+    pub finish: Finish,
+    /// The picture on it, and where that is, from the coordinates of the model to those of the picture.
+    pub decal: Option<(Arc<Decal>, Placement<f32>)>,
+    /// When it is seen.
+    pub occasion: Occasion,
+}
+
+/// When an [`Instance`] is seen.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Occasion {
+    /// Always.
+    #[default]
+    Always,
+    /// In [`FaceMode::Real`] only.
+    Real,
+    /// In all modes but [`FaceMode::Real`].
+    Working,
+    /// In all modes but [`FaceMode::Real`], and only by who looks exactly in this direction. Its length is 1.
+    Facing(Vector<f32>),
 }
 
 impl Instance {
     /// A model where it is, with everything as it says itself.
     pub fn plain(model: Arc<Model>, main: [u8; 4], edge: [u8; 4]) -> Self {
         let placement = Placement::IDENTITY;
-        Self { model, placement, main, edge, inverted: false, clipped: true, mark: Mark::None, tag: None }
+        Self {
+            model,
+            placement,
+            main,
+            edge,
+            inverted: false,
+            clipped: true,
+            mark: Mark::None,
+            tag: None,
+            first: 0,
+            finish: Finish::Plain,
+            decal: None,
+            occasion: Occasion::Always,
+        }
     }
 }
 
@@ -183,12 +243,22 @@ pub enum FaceMode {
     /// In their own colour, seen from both sides.
     #[default]
     Own,
+    /// Each in a random colour that belongs to its tag.
+    RandomShapes,
+    /// Each in a random colour that belongs to the tag of its instance, if that has one.
+    RandomInstances,
     /// The front in one colour, the back in another.
     Sides,
     /// Their own colour, and the back in a warning colour.
     MarkedBack,
     /// Only fronts are seen.
     FrontOnly,
+    /// From blue over green to red, the more a surface with four corners is bent.
+    Flatness,
+    /// From blue over green to red, by [`Face::bulges`].
+    Bulges,
+    /// With pictures and materials, and without marks.
+    Real,
     /// Not at all.
     Hidden,
 }
@@ -203,21 +273,70 @@ pub enum StrokeRule {
     Controls,
 }
 
+/// The colour of the strokes of a layer.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum StrokeColour {
+    /// Their own.
+    #[default]
+    Own,
+    /// This one.
+    Fixed([f32; 4]),
+    /// The random colour of the shape they belong to, as in [`FaceMode::RandomShapes`].
+    RandomShapes,
+    /// The random colour of the instance they belong to, as in [`FaceMode::RandomInstances`].
+    RandomInstances,
+    /// By their controls: one for those that are seen from here, one for those that would be seen from one of the
+    /// directions in [`Look::seen_from`], and one for the others.
+    Memory([[f32; 3]; 3]),
+}
+
 /// How the strokes of a layer look.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StrokeStyle {
     /// Which strokes.
     pub layer: Layer,
-    /// The width in pixels.
+    /// The width in pixels. They get thinner where they would cover too much of the picture.
     pub width: f32,
-    /// The colour for all of them, or nothing for their own.
-    pub colour: Option<[f32; 4]>,
-    /// How far they are pulled towards the eye, so that surfaces they lie on don't cover them. 0.001 is usual.
-    pub lift: f32,
+    /// Their colour.
+    pub colour: StrokeColour,
     /// When they are seen.
     pub rule: StrokeRule,
-    /// How far from the origin they fade away, if they do.
-    pub fade: Option<f32>,
+    /// How much is left of them behind surfaces, from 0 for nothing to 1 for all.
+    pub covered: f32,
+}
+
+/// Something flat and endless with a pattern, like the ground or a grid.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sheet {
+    /// A point of it, where lines cross.
+    pub origin: Vector<f64>,
+    /// The two directions in which its lines run. They have length 1 and are at right angles.
+    pub axes: [Vector<f64>; 2],
+    /// How far its lines are apart.
+    pub step: f64,
+    /// Every line of this number is twice as wide. 0 is none.
+    pub strong: u32,
+    /// The radius of the circles between the lines. 0 is none.
+    pub circles: f64,
+    /// The colour of its lines and circles.
+    pub colour: [f32; 4],
+    /// The distance from the origin where it has faded away, if it does.
+    pub fade: Option<f64>,
+    /// The shadow on it.
+    pub shadow: Option<Shadow>,
+    /// Whether it is before everything else or behind it.
+    pub is_before: bool,
+}
+
+/// The shadow of a box on a [`Sheet`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shadow {
+    /// The lowest and the highest place in the directions of the sheet, seen from its origin.
+    pub range: [[f64; 2]; 2],
+    /// How far it reaches beyond them.
+    pub softness: f64,
+    /// How dark it is.
+    pub strength: f32,
 }
 
 /// How a view looks.
@@ -227,6 +346,8 @@ pub struct Look {
     pub faces: FaceMode,
     /// Whether light falls on them.
     pub lit: bool,
+    /// Whether [`Face::normals`] count.
+    pub smooth: bool,
     /// The layers to draw, from the lowest to the highest. A layer may come twice, for an outline.
     pub strokes: Vec<StrokeStyle>,
     /// The colour of fronts, for [`FaceMode::Sides`].
@@ -237,6 +358,19 @@ pub struct Look {
     pub unknown: [f32; 3],
     /// The colour of what is selected or would come into being.
     pub held: [f32; 3],
+    /// From how many degrees on [`FaceMode::Flatness`] warns, and from how many on it is an error.
+    pub bends: [f32; 2],
+    /// Directions for [`StrokeColour::Memory`]. No more than [`Look::MEMORY`] of them count.
+    pub seen_from: Vec<Vector<f32>>,
+    /// What lies behind or before everything.
+    pub sheets: Vec<Sheet>,
+    /// Whether it is for glasses in red and cyan.
+    pub stereo: bool,
+}
+
+impl Look {
+    /// The most directions that can be remembered.
+    pub const MEMORY: usize = 96;
 }
 
 /// One picture: from where, and how it looks.
@@ -246,4 +380,21 @@ pub struct View {
     pub frame: Frame,
     /// Colours, layers and light.
     pub look: Look,
+    /// What only this view shows, besides its scene. It can't be pointed at.
+    pub own: Vec<Instance>,
+}
+
+impl View {
+    /// Whether an instance is seen here.
+    pub fn shows(&self, instance: &Instance) -> bool {
+        let is_real = self.look.faces == FaceMode::Real;
+        match instance.occasion {
+            Occasion::Always => true,
+            Occasion::Real => is_real,
+            Occasion::Working => !is_real,
+            Occasion::Facing(direction) => {
+                !is_real && (direction.real() - self.frame.away()).0.iter().all(|part| part.abs() < 0.001)
+            }
+        }
+    }
 }

@@ -239,7 +239,7 @@ pub(crate) fn tidy(value: Decimal) -> Decimal {
     value.tidy(Tidy::Usual)
 }
 
-fn write_point(f: &mut fmt::Formatter<'_>, point: &Vector<Decimal>) -> fmt::Result {
+pub(crate) fn write_point(f: &mut fmt::Formatter<'_>, point: &Vector<Decimal>) -> fmt::Result {
     let [x, y, z] = point.0;
     write!(f, " {x} {y} {z}")
 }
