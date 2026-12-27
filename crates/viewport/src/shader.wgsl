@@ -35,6 +35,7 @@ const INVERTED = 32u;
 const FAR_END = 64u;
 const OTHER_SIDE = 128u;
 const CONDITIONAL = 256u;
+const PREVIEW = 512u;
 
 const SIDES = 1u;
 const MARKED_BACK = 2u;
@@ -96,7 +97,7 @@ fn face_vertex(
     );
     out.colour = ink(flags, colour, instance);
     let clipped = flags & instance.flags & CLIPPED;
-    out.flags = (flags & KNOWN) | clipped | ((flags | instance.flags) & MARKED);
+    out.flags = (flags & KNOWN) | clipped | ((flags | instance.flags) & (MARKED | PREVIEW)) | (flags & MAIN_INK);
     return out;
 }
 
@@ -127,7 +128,12 @@ fn face_colour(in: FacePoint) -> vec4f {
         shine = 0.18 * pow(max(dot(normal, normalize(sun + vec3f(0.0, 0.0, -1.0))), 0.0), 36.0);
         colour = mix(colour, vec3f(1.0), 0.05);
     }
-    if (in.flags & MARKED) != 0u { return vec4f(frame.held.rgb * (0.82 + 0.2 * diffuse), max(in.colour.a, 0.8)); }
+    if (in.flags & MARKED) != 0u {
+        // Before it exists, what has a colour of its own shows a little of it, such as letters on their background.
+        let has_own = (in.flags & PREVIEW) != 0u && (in.flags & MAIN_INK) == 0u;
+        let marked = mix(frame.held.rgb, in.colour.rgb, select(0.0, 0.4, has_own));
+        return vec4f(marked * (0.82 + 0.2 * diffuse), max(in.colour.a, 0.8));
+    }
     return vec4f(colour * light + shine, in.colour.a);
 }
 

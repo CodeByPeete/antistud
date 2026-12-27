@@ -1,7 +1,7 @@
 //! The fields of a tool: what they begin with, what can be put into them from around, and which ones follow others.
 
 use decimal::Decimal;
-use ldraw::{Change, Colour, Meaning, Point, ShapeKind};
+use ldraw::{Change, Colour, Drawn, Meaning, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
 use tools::{Axes, Field, Kind, Meant, NewFile, Select, Selection, SettingValue, Setup, Start, Tool};
 
@@ -32,6 +32,11 @@ pub struct Told {
 }
 
 impl Part {
+    /// Whether there is nothing to see in it, apart from what a tool shows.
+    pub fn draws_nothing(&self) -> bool {
+        self.document().lines().all(|line| Drawn::of(line.meaning()).is_none())
+    }
+
     /// What the tool that is tried says, as soon as its result is known.
     pub fn told(&self) -> Option<Told> {
         let nothing = |sentence| Told { sentence, button: "Nothing to do".into(), ..Told::default() };

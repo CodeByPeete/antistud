@@ -47,10 +47,14 @@ fn Trying(tool: &'static str) -> Element {
     // While something new is calculated, the last sentence stays.
     let mut told = use_signal(Default::default);
     use_effect(move || {
-        if let Some(now) = app.editor.read().part().and_then(|part| part.told())
-            && now != *told.peek()
-        {
+        let editor = app.editor.read();
+        let Some((part, now)) = editor.part().and_then(|part| Some((part, part.told()?))) else { return };
+        if now != *told.peek() {
             told.set(now);
+            // There is nothing else to look at yet.
+            if part.draws_nothing() {
+                app.viewing.with_mut(|viewing| viewing.eyes.iter_mut().for_each(|eye| eye.needs_fit = true));
+            }
         }
     });
     let is_known = part.told().is_some();

@@ -15,6 +15,7 @@ const INVERTED: u32 = 1 << 5;
 const FAR_END: u32 = 1 << 6;
 const OTHER_SIDE: u32 = 1 << 7;
 const CONDITIONAL: u32 = 1 << 8;
+const PREVIEW: u32 = 1 << 9;
 
 /// One corner of a surface.
 #[repr(C)]
@@ -117,7 +118,11 @@ fn split(ink: Ink) -> ([u8; 4], u32) {
 }
 
 fn marked(mark: Mark) -> u32 {
-    if mark == Mark::None { 0 } else { MARKED }
+    match mark {
+        Mark::None => 0,
+        Mark::Held => MARKED,
+        Mark::Preview => MARKED | PREVIEW,
+    }
 }
 
 /// Rectangles in the memory of the graphics chip: four corners each, in the order of [`corner_indices`].
