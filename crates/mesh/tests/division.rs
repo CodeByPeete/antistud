@@ -18,7 +18,7 @@ fn close_points_leave_no_gap() {
     for join in [Join::InOrder, Join::Nearest] {
         let front = (corners[1] - corners[0]).cross(corners[2] - corners[0]).real();
         let divided = divide(front, &corners, near.map(|end| [corners[1], end]), join).unwrap();
-        let sum: f64 = divided.triangles.iter().map(|corners| area(corners.map(|at| divided.points[at]))).sum();
-        assert!((whole - sum).abs() < 0.1, "{whole} {sum} {:?} {:?}", divided.triangles, divided.lines);
+        let sum: f64 = divided.triangles().map(area).sum();
+        assert!((whole - sum).abs() < 0.1, "{whole} {sum} {divided:?}");
     }
 }

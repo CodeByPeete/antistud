@@ -1,28 +1,20 @@
 use crate::{Scalar, Vector};
 
-/// The smallest box along the axes that holds some points.
-#[derive(Clone, Copy, Debug)]
-struct Bounds {
-    least: Vector,
-    most: Vector,
+/// The lowest and the highest coordinates of something.
+type Bounds = [Vector; 2];
+
+const NOTHING: Bounds = [Vector([f64::INFINITY; 3]), Vector([f64::NEG_INFINITY; 3])];
+
+fn both([least, most]: Bounds, [low, high]: Bounds) -> Bounds {
+    [least.zip(low, f64::min), most.zip(high, f64::max)]
 }
 
-impl Bounds {
-    /// Holds nothing.
-    const EMPTY: Self = Self { least: Vector([f64::INFINITY; 3]), most: Vector([f64::NEG_INFINITY; 3]) };
+fn around<S: Scalar>(points: &[Vector<S>]) -> Bounds {
+    points.iter().map(|point| point.real()).fold(NOTHING, |all, point| both(all, [point, point]))
+}
 
-    fn of<S: Scalar>(points: &[Vector<S>]) -> Self {
-        let points = points.iter().map(|point| point.real());
-        points.fold(Self::EMPTY, |all, point| all.with(Self { least: point, most: point }))
-    }
-
-    fn with(self, other: Self) -> Self {
-        Self { least: self.least.zip(other.least, f64::min), most: self.most.zip(other.most, f64::max) }
-    }
-
-    fn touches(&self, other: &Self) -> bool {
-        (0..3).all(|axis| self.least[axis] <= other.most[axis] && other.least[axis] <= self.most[axis])
-    }
+fn touch([least, most]: Bounds, [low, high]: Bounds) -> bool {
+    (0..3).all(|axis| least[axis] <= high[axis] && low[axis] <= most[axis])
 }
 
 /// Finds which of many shapes can be close to another one, without looking at all of them: those whose boxes are.
@@ -44,11 +36,8 @@ struct Node {
 impl BoxTree {
     /// Sorts shapes, each given by its points. Something is close to them up to this distance along every axis.
     pub fn new<S: Scalar>(shapes: impl IntoIterator<Item: AsRef<[Vector<S>]>>, distance: f64) -> Self {
-        let grown = |Bounds { least, most }| Bounds {
-            least: least.map(|value| value - distance),
-            most: most.map(|value| value + distance),
-        };
-        let boxes = shapes.into_iter().map(|points| grown(Bounds::of(points.as_ref())));
+        let grown = |[least, most]: Bounds| [least.map(|value| value - distance), most.map(|value| value + distance)];
+        let boxes = shapes.into_iter().map(|points| grown(around(points.as_ref())));
         let mut boxes: Vec<(usize, Bounds)> = boxes.enumerate().collect();
         let mut tree = Self { nodes: Vec::with_capacity(2 * boxes.len()) };
         tree.add(&mut boxes);
@@ -56,16 +45,16 @@ impl BoxTree {
     }
 
     fn add(&mut self, boxes: &mut [(usize, Bounds)]) {
-        let bounds = boxes.iter().fold(Bounds::EMPTY, |all, (_, bounds)| all.with(*bounds));
+        let bounds = boxes.iter().fold(NOTHING, |all, (_, bounds)| both(all, *bounds));
         let at = self.nodes.len();
         let item = if let [(item, _)] = boxes { Some(*item) } else { None };
         self.nodes.push(Node { bounds, next: 0, item });
         if boxes.len() > 1 {
-            let size = bounds.most - bounds.least;
+            let size = bounds[1] - bounds[0];
             let longest = (1..3).fold(0, |longest, axis| if size[axis] > size[longest] { axis } else { longest });
-            let middle = |bounds: &Bounds| bounds.least[longest] + bounds.most[longest];
+            let middle = |[least, most]: Bounds| least[longest] + most[longest];
             let half = boxes.len() / 2;
-            boxes.select_nth_unstable_by(half, |(_, a), (_, b)| middle(a).total_cmp(&middle(b)));
+            boxes.select_nth_unstable_by(half, |(_, a), (_, b)| middle(*a).total_cmp(&middle(*b)));
             let (low, high) = boxes.split_at_mut(half);
             self.add(low);
             self.add(high);
@@ -75,11 +64,11 @@ impl BoxTree {
 
     /// The numbers of all shapes that can be close to these points, in their order.
     pub fn near<S: Scalar>(&self, points: &[Vector<S>]) -> Vec<usize> {
-        let bounds = Bounds::of(points);
+        let bounds = around(points);
         let mut found = Vec::new();
         let mut at = 0;
         while let Some(node) = self.nodes.get(at) {
-            if node.bounds.touches(&bounds) {
+            if touch(node.bounds, bounds) {
                 found.extend(node.item);
                 at += 1;
             } else {

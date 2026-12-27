@@ -1,8 +1,7 @@
 //! Where lines and surfaces meet. The limits are those of the original program: existing parts were made with them.
 
-use decimal::Decimal;
-
-use crate::{Scalar, Vector};
+use crate::lines::along;
+use crate::{Exact, Scalar, Vector, nearest_on_triangle};
 
 /// How far outside of a triangle, as a part of its sides, or beyond the end of a line something may be and still meet.
 const SLACK: f64 = 1e-5;
@@ -42,18 +41,18 @@ pub fn pierces([from, to]: [Vector; 2], corners: [Vector; 3]) -> bool {
 }
 
 /// The point where a line between two points goes through a triangle.
-pub fn piercing(ends: [Vector<Decimal>; 2], corners: [Vector<Decimal>; 3]) -> Option<Vector<Decimal>> {
+pub fn piercing(ends: [Exact; 2], corners: [Exact; 3]) -> Option<Exact> {
     if pierces(ends.map(Vector::real), corners.map(Vector::real)) { on_plane(ends, corners) } else { None }
 }
 
 /// The point where a line through two points goes through the plane of a triangle.
-fn on_plane([from, to]: [Vector<Decimal>; 2], corners: [Vector<Decimal>; 3]) -> Option<Vector<Decimal>> {
+fn on_plane([from, to]: [Exact; 2], corners: [Exact; 3]) -> Option<Exact> {
     let [.., part] = meet(from, to - from, corners)?;
     Some(from.toward(to, part))
 }
 
 /// The point where two lines between points cross or touch. If they pass each other closely, it is on the second one.
-pub fn crossing(line: [Vector<Decimal>; 2], other: [Vector<Decimal>; 2]) -> Option<Vector<Decimal>> {
+pub fn crossing(line: [Exact; 2], other: [Exact; 2]) -> Option<Exact> {
     let [seen, across] = [line, other].map(|ends| ends.map(Vector::real));
     if pierces(across, upright(seen, across)) { on_plane(other, upright(line, other)) } else { None }
 }
@@ -82,14 +81,30 @@ pub fn sides<T: Copy>(corners: &[T]) -> impl Iterator<Item = [T; 2]> {
 }
 
 /// All points where a side of one surface goes through the other one.
-pub fn meeting_points(surface: &[Vector<Decimal>], other: &[Vector<Decimal>]) -> Vec<Vector<Decimal>> {
-    let through = |surface: &[_], other: &[_]| -> Vec<_> {
-        let pairs = triangles(surface).flat_map(|corners| sides(other).map(move |side| (side, corners)));
-        pairs.filter_map(|(side, corners)| piercing(side, corners)).collect()
+fn meeting_points(surface: &[Exact], other: &[Exact]) -> Vec<Exact> {
+    let through = |surface: &[Exact], other: &[Exact]| -> Vec<Exact> {
+        triangles(surface).flat_map(|half| sides(other).filter_map(move |side| piercing(side, half))).collect()
     };
-    let mut points = through(surface, other);
-    points.extend(through(other, surface));
-    points
+    [through(surface, other), through(other, surface)].concat()
+}
+
+/// The two points that are farthest apart. Nothing if that is not more than `least`.
+fn farthest(points: &[Exact], least: f64) -> Option<[Exact; 2]> {
+    let pairs = points.iter().enumerate().flat_map(|(at, a)| points[at + 1..].iter().map(move |b| [*a, *b]));
+    let pairs = pairs.map(|[a, b]| ((b - a).real().length(), [a, b])).filter(|(length, _)| *length > least);
+    pairs.max_by(|(a, _), (b, _)| a.total_cmp(b)).map(|(_, pair)| pair)
+}
+
+/// The line where two surfaces go through each other, if it is longer than `least`; several if the points where their
+/// sides do are not on one line, as they are bent.
+pub fn meeting_lines(surface: &[Exact], other: &[Exact], least: f64) -> Vec<[Exact; 2]> {
+    let points = meeting_points(surface, other);
+    let Some(ends) = farthest(&points, least) else { return vec![] };
+    if points.iter().all(|point| along(ends.map(Vector::real), point.real())[1] < least) {
+        return vec![ends];
+    }
+    let halves = triangles(surface).flat_map(|half| triangles(other).map(move |other| (half, other)));
+    halves.filter_map(|(half, other)| farthest(&meeting_points(&half, &other), least)).collect()
 }
 
 /// A point inside a triangle.
@@ -100,39 +115,38 @@ pub fn inner_point([a, b, c]: [Vector; 3]) -> Vector {
 /// Whether two surfaces have more in common than a corner of both: one goes through the other, lies on it or touches it
 /// with a side. Two surfaces with the same corners in the same order lie on each other completely and are not found.
 pub fn meets(surface: &[Vector], other: &[Vector]) -> bool {
-    let is_corner = |point: Vector, corners: &[Vector]| corners.iter().any(|at| (*at - point).length() < ONE_CORNER);
+    let is_within = |point: Vector, corners: [Vector; 3]| {
+        (nearest_on_triangle(point, corners) - point).length() < TOUCHING
+            && corners.iter().all(|corner| (*corner - point).length() >= ONE_CORNER)
+    };
+    // A side of one that has a point in the other ends there, or has a point there in its plane or in one that stands
+    // upright on one of its sides.
     let enters = |surface: &[Vector], other: &[Vector]| {
-        let mut pairs = triangles(surface).flat_map(|corners| sides(other).map(move |side| (corners, side)));
-        pairs.any(|(corners, [from, to])| {
-            let Some(front) = front(corners).unit() else { return false };
-            let way = to - from;
-            let is_on = |point: &Vector| distance_along(*point, front, corners).is_some_and(|far| far.abs() < TOUCHING);
-            let is_beside = front.dot(way).abs() < SLACK * way.length();
-            let through = meet(from, way, corners).filter(|[u, v, part]| {
-                !is_beside && *u >= 0.0 && *v >= 0.0 && u + v <= 1.0 && (0.0..=1.0).contains(part)
-            });
-            let through = through.map(|[.., part]| from.toward(to, part));
-            [from, to].into_iter().filter(is_on).chain(through).any(|point| !is_corner(point, &corners))
+        triangles(surface).any(|[a, b, c]| {
+            let front = front([a, b, c]);
+            let planes = [
+                [a, front],
+                [a, -front],
+                [a, (b - a).cross(front)],
+                [b, (c - b).cross(front)],
+                [c, (a - c).cross(front)],
+            ];
+            let height = |point: Vector, [place, normal]: [Vector; 2]| (point - place).dot(normal);
+            let is_beyond = |plane: &[Vector; 2]| {
+                let far = TOUCHING * plane[1].length();
+                other.iter().all(|point| height(*point, *plane) > far)
+            };
+            !planes.iter().any(is_beyond)
+                && sides(other).any(|[from, to]| {
+                    let hits = planes[1..].iter().filter_map(|plane| {
+                        let [start, end] = [from, to].map(|point| height(point, *plane));
+                        (start * end < 0.0).then(|| from.toward(to, start / (start - end)))
+                    });
+                    [from].into_iter().chain(hits).any(|point| is_within(point, [a, b, c]))
+                })
         })
     };
-    let mut pairs = sides(surface).flat_map(|side| sides(other).map(move |line| (side, line)));
-    enters(surface, other)
-        || enters(other, surface)
-        || pairs.any(|(side, line)| {
-            let is_near = |[a, b]: &[Vector; 2]| (*a - *b).length() < TOUCHING;
-            nearest(side, line).filter(is_near).is_some_and(|[a, b]| !is_corner(a, &side) || !is_corner(b, &line))
-        })
-}
-
-/// The points of two lines that are closest to each other. Nothing if they run side by side.
-fn nearest([from, to]: [Vector; 2], [start, end]: [Vector; 2]) -> Option<[Vector; 2]> {
-    let (way, other, between) = (to - from, end - start, start - from);
-    let across = way.cross(other);
-    if across.length() < SLACK * way.length() * other.length() {
-        return None;
-    }
-    let part = |line: Vector| Some(between.cross(line).dot(across).over(across.dot(across))?.clamp(0.0, 1.0));
-    Some([from.toward(to, part(other)?), start.toward(end, part(way)?)])
+    enters(surface, other) || enters(other, surface)
 }
 
 /// How long the part of a line is that lies over a triangle, as seen from its front or back.

@@ -30,3 +30,13 @@ fn a_shared_corner_is_nothing_in_common() {
     // All its sides run along sides of the other one.
     assert!(!meets_face([[-0.3, 0.1, 0.2], [-0.3, 7.7, 0.2], [-0.3, 7.7, 4.1], [-0.3, 0.1, 4.1]]), "beside it");
 }
+
+/// Two surfaces of u9328ap02.dat: a side of one lies within the other, but its ends are close to corners of it.
+#[test]
+fn a_side_within_a_surface_counts_although_its_ends_are_corners() {
+    let surface =
+        [[67.70489, 14.54415], [43.95015, 29.89711], [44.666529255, 27.381460229], [65.116984921, 14.164096965]];
+    let other = [[66.271, 45.252], [67.705, 14.544], [43.95, 29.897], [43.359, 32.383]];
+    let [surface, other] = [surface, other].map(|corners| corners.map(|[x, z]| Vector([x, 0.0, z])));
+    assert!(meets(&surface, &other) && meets(&other, &surface));
+}

@@ -106,11 +106,49 @@ fn changed(tool: &str, part: &str, files: &[(&str, &str)], selected: usize, word
 #[test]
 fn files_that_use_each_other_cross_once() {
     let place = "0 0 0 1 0 0 0 1 0 0 0 1";
-    let a = format!("3 16 -5 -5 0 5 -5 0 0 5 0\n3 16 0 -4 -4 0 -4 4 0 4 0\n1 16 {place} b.dat");
+    // Measuring lines only count in the part itself.
+    let a = format!(
+        "0 !LPE DISTANCE 16 0 0 0 1 0 0\n3 16 -5 -5 0 5 -5 0 0 5 0\n3 16 0 -4 -4 0 -4 4 0 4 0\n1 16 {place} b.dat"
+    );
     let b = format!("3 16 -5 1 -5 5 1 -5 0 1 5\n1 16 {place} a.dat");
     let part = format!("1 16 {place} a.dat");
     let after = changed("crossing-edges", &part, &[("parts/a.dat", &a), ("parts/b.dat", &b)], 1, &[]);
     assert_eq!(lines(&after).len(), 2, "{after}");
+}
+
+/// A stencil that is seen from the side covers nothing, and neither does one that has no area.
+#[test]
+fn a_stencil_without_area_cuts_nothing() {
+    for stencil in ["3 4 0 0 0 0 0 5 0 0 10", "3 4 0 0 0 1 0 5 2 0 10"] {
+        let part = format!("{stencil}\n3 16 -10 -10 20 10 -10 20 -10 5 20");
+        assert_eq!(changed("slice", &part, &[], 1, &[]), part);
+    }
+}
+
+/// The other surface ends below the bend of this one, so that the cut has two parts.
+#[test]
+fn a_bent_surface_is_only_cut_where_the_other_one_is() {
+    let part = "4 16 0 0 0 10 0 0 10 10 4 0 10 0\n4 16 -1 5 0 11 5 3.6 11 5 -5 -1 5 -5";
+    let after = changed("cut-crossing", part, &[], 1, &[]);
+    for end in ["0 5 0", "3 5 1.2", "5.666667 5 2", "10 5 2"] {
+        assert!(after.lines().any(|line| line.starts_with('3') && line.contains(end)), "{end} is no corner:\n{after}");
+    }
+}
+
+/// Lines that say something about the next one stay with it, and none gets lost.
+#[test]
+fn halving_keeps_statements_with_their_lines() {
+    let place = "0 0 5 1 0 0 0 1 0 0 0 1 box.dat";
+    let part = format!(
+        "3 16 0 0 5 1 0 5 0 1 5\n0 !TEXMAP START PLANAR 0 0 0 10 0 0 0 0 10 a.png\n0 !: 0 BFC INVERTNEXT\n\
+         0 !: 1 16 {place}\n0 !TEXMAP END\n0 BFC INVERTNEXT\n\n1 16 {place}\n0 BFC INVERTNEXT\n0 // done\n\
+         0 BFC INVERTNEXT"
+    );
+    let after = changed("halve", &part, &[], 0, &[]);
+    let count = |text: &str| after.matches(text).count();
+    assert_eq!((count("0 !: 0 BFC INVERTNEXT\n0 !: 1 16"), count("0 !: 0 BFC")), (1, 1), "{after}");
+    assert_eq!(count("\n0 BFC INVERTNEXT\n\n1 16"), 1, "{after}");
+    assert_eq!((count("0 BFC INVERTNEXT\n0 // done"), count("INVERTNEXT")), (3, 8), "{after}");
 }
 
 /// The numbers of lines in our words.
@@ -440,8 +478,11 @@ fn patterns_need_a_flat_closed_outline() {
     assert_eq!(refused(&["0 0 0", "10 0 0", "10 10 0", "0 10 0"]), "The outline has an open end");
     assert_eq!(refused(&["0 0 0", "10 0 0", "10 10 5", "0 10 0", "0 0 0"]), "The outline isn't flat");
     assert_eq!(refused(&["0 0 0", "10 0 0", "20 0 0", "0 0 0"]), "The outline has no area");
-    let (text, output) = tried(&["0 0 0", "10 0 0", "10 10 0", "0 10 0", "0 0 0"]).unwrap();
-    assert!((area(&text) - 100.0).abs() < 1e-9 && output.select == Select::Added, "{text}");
+    // Ends that differ by less than anybody can see make no difference.
+    for end in ["0 0 0", "0 0 -.000001", "-.0005 0 0", "0 0 .0005"] {
+        let (text, output) = tried(&["0 0 0", "10 0 0", "10 10 0", "0 10 0", end]).unwrap();
+        assert!((area(&text) - 100.0).abs() < 1e-2 && output.select == Select::Added, "{text}");
+    }
 }
 
 /// The plane of a job of the original, in our words.

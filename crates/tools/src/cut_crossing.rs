@@ -1,10 +1,10 @@
 use std::collections::{BTreeSet, HashSet};
 
 use ldraw::{Colour, Drawn, Placed, Point, Shape, ShapeKind};
-use mesh::crossing::{distance_along, front, inner_point, meeting_points, piercing, triangles};
+use mesh::crossing::{distance_along, front, inner_point, meeting_lines, piercing, triangles};
 use mesh::{BoxTree, Join, Vector, VertexKey, divide};
 
-use crate::crossing::{farthest, finished};
+use crate::crossing::finished;
 use crate::grip::ends;
 use crate::settings::{Kind, Lines, Start, settings};
 use crate::tool::{Count, Hidden, Input, Operation, Output, Refusal, Section};
@@ -27,6 +27,11 @@ settings! {
         /// Lines that cut nothing.
         hidden: Lines = Lines::default(), "Hidden lines", Kind::Text, "What isn't shown doesn't cut.", start Start::Hidden;
     }
+}
+
+/// Whether shapes of this kind have pieces.
+pub(crate) const fn can_cut(kind: ShapeKind) -> bool {
+    kind.is_face() || matches!(kind, ShapeKind::Line | ShapeKind::Conditional)
 }
 
 /// Surfaces that cut others.
@@ -74,14 +79,13 @@ impl Knives {
 
     fn cut_face(&self, face: &Shape) -> Option<Vec<Shape>> {
         let corners = face.points();
-        let cuts = self.near(corners).filter_map(|knife| farthest(&meeting_points(corners, knife), SAME));
+        let cuts = self.near(corners).flat_map(|knife| meeting_lines(corners, knife, SAME));
         let cuts: Vec<[Point; 2]> = cuts.collect();
         if cuts.is_empty() {
             return None;
         }
         let area = divide(front(triangles(corners).next()?).real(), corners, cuts, Join::InOrder)?;
-        let pieces = area.triangles.iter().map(|corners| corners.map(|at| area.points[at]));
-        Some(pieces.filter_map(|corners| finished(Shape::triangle(face.colour, corners))).collect())
+        Some(area.triangles().filter_map(|corners| finished(Shape::triangle(face.colour, corners))).collect())
     }
 }
 
@@ -117,7 +121,6 @@ impl Operation for CutCrossing {
     const FORMERLY: &'static [&'static str] = &["Intersector"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let can_cut = |kind: ShapeKind| kind.is_face() || matches!(kind, ShapeKind::Line | ShapeKind::Conditional);
         let selected: Vec<_> = input.selected_shapes().filter(|(_, shape)| can_cut(shape.kind())).collect();
         if selected.is_empty() {
             return Err(Refusal::NeedsSelection("surfaces or lines".into()));

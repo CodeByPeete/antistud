@@ -7,7 +7,9 @@ mod box_tree;
 pub mod crossing;
 mod division;
 pub mod drawing;
+mod groups;
 mod key;
+mod lines;
 mod matrix;
 mod nearest;
 mod vector;
@@ -15,6 +17,10 @@ mod vector;
 pub use box_tree::BoxTree;
 pub use division::{Divided, Join, divide};
 pub use key::VertexKey;
+pub use lines::united;
 pub use matrix::{Matrix, Placement};
 pub use nearest::{nearest_on_segment, nearest_on_triangle};
 pub use vector::{Scalar, Vector};
+
+/// A point that is known exactly.
+type Exact = Vector<decimal::Decimal>;

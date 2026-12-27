@@ -1,11 +1,10 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use ldraw::{Colour, Point, Shape, ShapeKind};
 use mesh::crossing::{length_over, sides};
-use mesh::{Divided, Join, Vector, divide};
+use mesh::{Join, Vector, divide};
 
 use crate::crossing::finished;
-use crate::groups::groups;
 use crate::settings::settings;
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
 
@@ -42,12 +41,10 @@ impl Operation for Pattern {
             return Err(Refusal::NeedsSelection("the edges of an outline".into()));
         }
         let divided = divide(plane(&outline)?, &[], outline, Join::Nearest).ok_or(NO_AREA)?;
-        let mut uses = vec![0; divided.points.len()];
-        divided.lines.iter().flatten().for_each(|point| uses[*point] += 1);
-        if uses.contains(&1) {
+        if divided.has_open_end() {
             return Err(Refusal::Impossible("The outline has an open end".into()));
         }
-        let triangles = areas(&divided).into_iter().flat_map(|area| {
+        let triangles = divided.areas().into_iter().flat_map(|area| {
             let colour = colour(&area, &colours);
             area.into_iter().filter_map(move |corners| finished(Shape::triangle(colour, corners)))
         });
@@ -67,36 +64,22 @@ fn plane(outline: &[[Point; 2]]) -> Result<Vector, Refusal> {
     let mut points: Vec<Vector> = outline.iter().flatten().map(|point| point.real()).collect();
     points.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     let first = points[0];
-    let along = points.iter().find_map(|point| (*point - first).unit()).ok_or(NO_AREA)?;
-    // The first three points say which side is the front, the one farthest beside the others in which direction it is.
-    let mut fronts: Vec<Vector> = points.iter().map(|point| (*point - first).cross(along)).collect();
-    fronts.retain(|front| front.length() > FLAT);
-    let farthest = fronts.iter().max_by(|a, b| a.length().total_cmp(&b.length())).ok_or(NO_AREA)?;
-    let front = (*farthest * farthest.dot(fronts[0])).unit().ok_or(NO_AREA)?;
+    let mut ways: Vec<Vector> = points.iter().map(|point| *point - first).collect();
+    ways.retain(|way| way.length() > FLAT);
+    let longer = |a: &&Vector, b: &&Vector| a.length().total_cmp(&b.length());
+    let fronts = |way: &Vector| -> Vec<Vector> {
+        let fronts = way.unit().into_iter().flat_map(|way| ways.iter().map(move |other| other.cross(way)));
+        fronts.filter(|front| front.length() > FLAT).collect()
+    };
+    // The points farthest away say in which plane it is, the first three which side is the front.
+    let across = fronts(ways.iter().max_by(longer).ok_or(NO_AREA)?);
+    let across = across.iter().max_by(longer).ok_or(NO_AREA)?;
+    let side = fronts(&ways[0]).first().map_or(0.0, |front| front.dot(*across));
+    let front = (*across * side).unit().ok_or(NO_AREA)?;
     match points.iter().all(|point| (*point - first).dot(front).abs() <= FLAT) {
         true => Ok(front),
         false => Err(Refusal::Impossible("The outline isn't flat".into())),
     }
-}
-
-/// The triangles inside of the outline, one list for each area that lines enclose.
-fn areas(divided: &Divided) -> Vec<Vec<[Point; 3]>> {
-    let mut beside: HashMap<[usize; 2], Vec<usize>> = HashMap::new();
-    // The sides of a triangle that aren't given lines.
-    let open = |triangle: usize| {
-        let pairs = sides(&divided.triangles[triangle]).map(|[a, b]| [a.min(b), a.max(b)]);
-        pairs.filter(|side| !divided.lines.contains(side)).collect::<Vec<_>>()
-    };
-    for triangle in 0..divided.triangles.len() {
-        open(triangle).into_iter().for_each(|side| beside.entry(side).or_default().push(triangle));
-    }
-    let mut areas = groups(divided.triangles.len(), |triangle| {
-        open(triangle).iter().flat_map(|side| &beside[side]).copied().collect::<Vec<_>>()
-    });
-    // Without a neighbour at an open side this is the end of everything, and outside of the outline.
-    areas.retain(|area| area.iter().flat_map(|triangle| open(*triangle)).all(|side| beside[&side].len() > 1));
-    let corners = |triangle: usize| divided.triangles[triangle].map(|corner| divided.points[corner]);
-    areas.into_iter().map(|area| area.into_iter().map(corners).collect()).collect()
 }
 
 /// The colour of the lines that run through an area; the one with the longest lines if there are several.

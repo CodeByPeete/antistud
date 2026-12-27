@@ -13,7 +13,6 @@ mod extrude;
 mod files;
 mod flip;
 mod grip;
-mod groups;
 mod halve;
 pub mod measure;
 mod overlaps;

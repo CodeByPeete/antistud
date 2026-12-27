@@ -1,10 +1,9 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
-use decimal::Decimal;
-
-use crate::Vector;
 use crate::crossing::{crossing, sides};
 use crate::drawing::turn;
+use crate::groups::groups;
+use crate::{Exact, Vector};
 
 /// Points closer than this are one point, and a given line this close to a point goes through it.
 const APART: f64 = 1e-3;
@@ -23,12 +22,48 @@ pub enum Join {
 /// A divided area.
 #[derive(Clone, Debug)]
 pub struct Divided {
-    /// All corners of triangles.
-    pub points: Vec<Vector<Decimal>>,
-    /// The numbers of the corners of each triangle, counter-clockwise as seen from the front.
-    pub triangles: Vec<[usize; 3]>,
-    /// The given lines in their final pieces; the lower number comes first.
-    pub lines: BTreeSet<[usize; 2]>,
+    points: Vec<Exact>,
+    /// The numbers of the corners of each triangle.
+    triangles: Vec<[usize; 3]>,
+    /// The given lines in their final pieces, by the numbers of their ends.
+    lines: BTreeSet<[usize; 2]>,
+}
+
+impl Divided {
+    fn triangle(&self, number: usize) -> [Exact; 3] {
+        self.triangles[number].map(|corner| self.points[corner])
+    }
+
+    /// The triangles, counter-clockwise as seen from the front.
+    pub fn triangles(&self) -> impl Iterator<Item = [Exact; 3]> {
+        (0..self.triangles.len()).map(|number| self.triangle(number))
+    }
+
+    /// Whether one of the given lines ends where no other one is.
+    pub fn has_open_end(&self) -> bool {
+        let mut uses = vec![0; self.points.len()];
+        self.lines.iter().flatten().for_each(|point| uses[*point] += 1);
+        uses.contains(&1)
+    }
+
+    /// The triangles of each area that the given lines enclose.
+    pub fn areas(&self) -> Vec<Vec<[Exact; 3]>> {
+        // The sides of a triangle that aren't given lines.
+        let open = |triangle: usize| {
+            let pairs = sides(&self.triangles[triangle]).map(|[a, b]| pair(a, b));
+            pairs.filter(|side| !self.lines.contains(side)).collect::<Vec<_>>()
+        };
+        let mut beside: HashMap<[usize; 2], Vec<usize>> = HashMap::new();
+        for triangle in 0..self.triangles.len() {
+            open(triangle).into_iter().for_each(|side| beside.entry(side).or_default().push(triangle));
+        }
+        let mut areas = groups(self.triangles.len(), |triangle| {
+            open(triangle).iter().flat_map(|side| &beside[side]).copied().collect::<Vec<_>>()
+        });
+        // An open side without a neighbour is the end of everything, so nothing encloses this.
+        areas.retain(|area| area.iter().flat_map(|triangle| open(*triangle)).all(|side| beside[&side].len() > 1));
+        areas.into_iter().map(|area| area.into_iter().map(|triangle| self.triangle(triangle)).collect()).collect()
+    }
 }
 
 /// Divides a flat area into triangles, without gaps: everything between the outermost points. The lines stay edges of
@@ -36,8 +71,8 @@ pub struct Divided {
 /// Nothing if the direction has no length.
 pub fn divide(
     front: Vector,
-    corners: &[Vector<Decimal>],
-    lines: impl IntoIterator<Item = [Vector<Decimal>; 2]>,
+    corners: &[Exact],
+    lines: impl IntoIterator<Item = [Exact; 2]>,
     join: Join,
 ) -> Option<Divided> {
     let front = front.unit()?;
@@ -64,14 +99,14 @@ fn pair(a: usize, b: usize) -> [usize; 2] {
 struct Plan {
     /// The directions in which the area reaches.
     across: [Vector; 2],
-    points: Vec<Vector<Decimal>>,
+    points: Vec<Exact>,
     /// The points as a drawing of the front.
     seen: Vec<Vector>,
 }
 
 impl Plan {
     /// The number of a point; it is added if there is none at its place.
-    fn number(&mut self, point: Vector<Decimal>) -> usize {
+    fn number(&mut self, point: Exact) -> usize {
         let [x, y] = self.across.map(|axis| axis.dot(point.real()));
         let here = Vector([x, y, 0.0]);
         self.seen.iter().position(|other| (*other - here).length() < APART).unwrap_or_else(|| {
@@ -107,7 +142,7 @@ impl Plan {
     }
 
     /// Divides lines where they cross each other or go through points.
-    fn split(&mut self, given: impl IntoIterator<Item = [Vector<Decimal>; 2]>) -> BTreeSet<[usize; 2]> {
+    fn split(&mut self, given: impl IntoIterator<Item = [Exact; 2]>) -> BTreeSet<[usize; 2]> {
         let mut lines: Vec<[usize; 2]> = Vec::new();
         for [a, b] in given {
             let line = pair(self.number(a), self.number(b));
@@ -140,8 +175,8 @@ impl Plan {
         // Lines that hardly miss a point make narrow triangles, so they only get the place that is left. Without them
         // there would be gaps.
         let is_late = |pair| self.on(pair, APART).next().is_some();
-        let pairs =
-            pairs.map(|pair| (is_late(pair), if join == Join::Nearest { self.length(pair) } else { 0.0 }, pair));
+        let length = |pair| if join == Join::Nearest { self.length(pair) } else { 0.0 };
+        let pairs = pairs.map(|pair| (is_late(pair), length(pair), pair));
         let mut pairs: Vec<_> =
             pairs.filter(|(late, _, pair)| !late || self.on(*pair, ON_IT).next().is_none()).collect();
         pairs.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));

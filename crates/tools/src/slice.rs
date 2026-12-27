@@ -44,16 +44,19 @@ impl Seen {
     fn point_at(&self, place: Point) -> Option<Point> {
         let [a, b, c] = self.corners;
         let [start, right, left] = self.flat;
-        let part = |corners: [Point; 3]| turn(corners).checked_div(turn(self.flat));
-        Some(a + (b - a) * part([start, place, left])? + (c - a) * part([start, right, place])?)
+        let size = turn(self.flat);
+        let [to_b, to_c] = [[start, place, left], [start, right, place]].map(|part| turn(part).checked_div(size));
+        Some(a + (b - a) * to_b? + (c - a) * to_c?)
     }
 }
 
 impl Slice {
+    /// The triangles of a surface. What is seen from the side has no area to cut or to cover something with.
     fn seen<'a>(&self, line: LineId, shape: &'a Shape) -> impl Iterator<Item = Seen> + 'a {
         let [right, down, _] = self.view.matrix.columns();
         let flat = move |point: Point| Vector([right.dot(point), down.dot(point), Decimal::ZERO]);
-        triangles(shape.points()).map(move |corners| Seen { line, corners, flat: corners.map(flat) })
+        let seen = triangles(shape.points()).map(move |corners| Seen { line, corners, flat: corners.map(flat) });
+        seen.filter(|seen| !turn(seen.flat).is_zero())
     }
 
     /// The pieces of a triangle that a triangle of the stencil covers.
@@ -82,9 +85,7 @@ impl Operation for Slice {
         }
         let is_target = |line| !input.selection.lines.contains(&line) && !self.hidden.0.contains(&line);
         let others = input.own_shapes().filter(|(line, shape)| shape.kind().is_face() && is_target(*line));
-        let targets = others.flat_map(|(line, shape)| self.seen(line, shape));
-        // What is seen from the side has no area to cut.
-        let targets: Vec<Seen> = targets.filter(|target| !turn(target.flat).is_zero()).collect();
+        let targets: Vec<Seen> = others.flat_map(|(line, shape)| self.seen(line, shape)).collect();
         let tree = BoxTree::new(targets.iter().map(|target| target.flat), 0.0);
         let mut pieces = Vec::new();
         let mut cut = BTreeSet::new();

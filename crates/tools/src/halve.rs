@@ -5,7 +5,7 @@ use ldraw::{Colour, Drawn, Fault, Line, Meaning, Place, Point, Reference, Shape,
 use mesh::crossing::sides;
 use mesh::{Vector, VertexKey};
 
-use crate::cut_crossing::Knives;
+use crate::cut_crossing::{Knives, can_cut};
 use crate::grip::ends;
 use crate::settings::{Kind, Unit, choice, settings};
 use crate::tool::{Count, Hidden, Input, Operation, Output, Refusal, Section};
@@ -86,10 +86,11 @@ fn is_stud(reference: &Reference) -> bool {
 }
 
 /// Whether a line only says something about the next one.
-fn is_for_next(line: &Line) -> bool {
-    match line.meaning() {
+fn is_for_next(meaning: &Meaning) -> bool {
+    match meaning {
         Meaning::InvertNext => true,
         Meaning::Texture(command) => matches!(**command, TextureLine::Next(_)),
+        Meaning::Textured(inner) => is_for_next(inner),
         _ => false,
     }
 }
@@ -111,15 +112,10 @@ impl Halve {
         if is_ahead { height } else { -height }
     }
 
-    /// Whether any of these points is in front of the plane, and whether any is behind it.
-    fn reaches(&self, points: &[Point]) -> (bool, bool) {
-        let heights = || points.iter().map(|point| self.height(*point));
-        (heights().any(|height| height > Decimal::ZERO), heights().any(|height| height < Decimal::ZERO))
-    }
-
     /// Where something with these points is. What only touches the plane is on its own side.
     fn side(&self, points: &[Point]) -> Half {
-        match self.reaches(points) {
+        let heights = || points.iter().map(|point| self.height(*point));
+        match (heights().any(|height| height > Decimal::ZERO), heights().any(|height| height < Decimal::ZERO)) {
             (true, false) => Half::Front,
             (false, true) => Half::Behind,
             _ => Half::Between,
@@ -137,7 +133,7 @@ impl Halve {
     fn is_symmetric(&self, points: &[Point]) -> bool {
         sides(points).all(|ends| {
             let [a, b] = ends.map(|end| self.height(end));
-            (a.is_zero(), a.is_negative()) == (b.is_zero(), b.is_negative()) || (a.abs() - b.abs()).abs() <= self.snap
+            a.cmp(&Decimal::ZERO) == b.cmp(&Decimal::ZERO) || (a.abs() - b.abs()).abs() <= self.snap
         })
     }
 
@@ -164,8 +160,8 @@ impl Halve {
 
     /// What a shape becomes. Shapes that are only a point are left out.
     fn pieces(&self, shape: &Shape, knife: &Knives) -> Vec<Shape> {
-        let is_across = self.reaches(ends(shape)) == (true, true);
-        let pieces = if self.cut && is_across { knife.cut(shape) } else { None };
+        let is_between = self.side(ends(shape)) == Half::Between;
+        let pieces = if self.cut && is_between { knife.cut(shape) } else { None };
         let mut pieces = pieces.unwrap_or_else(|| vec![shape.clone()]);
         pieces.iter_mut().flat_map(Shape::points_mut).for_each(|point| *point = self.snapped(*point));
         pieces.retain(|piece| {
@@ -179,7 +175,7 @@ impl Halve {
     fn sort(&self, line: &Line, knife: &Knives) -> Vec<(Half, String)> {
         let start = if matches!(line.meaning(), Meaning::Textured(_)) { "0 !: " } else { "" };
         match Drawn::of(line.meaning()) {
-            Some(Drawn::Shape(shape)) if shape.kind().is_face() || ends(shape).len() == 2 => {
+            Some(Drawn::Shape(shape)) if can_cut(shape.kind()) => {
                 let pieces = self.pieces(shape, knife).into_iter().map(|mut piece| {
                     let side = self.side(ends(&piece));
                     let colour = self.colour(side, piece.kind().is_face(), self.is_symmetric(ends(&piece)));
@@ -217,21 +213,18 @@ impl Operation for Halve {
         let knife = self.knife();
         // Everything with its side, together with the lines before it that only count for the next one.
         let mut sorted: Vec<(Half, Vec<String>)> = Vec::new();
-        let mut before = Vec::new();
+        let mut before: Vec<String> = Vec::new();
         for (at, line) in body.iter().enumerate() {
             (input.progress)(at as f32 / body.len() as f32);
-            if is_for_next(line) {
+            if is_for_next(line.meaning()) || !before.is_empty() && matches!(line.meaning(), Meaning::Blank) {
                 before.push(line.text().to_owned());
                 continue;
             }
-            for (side, text) in self.sort(line, &knife) {
-                let before = if side == Half::All { &[] } else { &before[..] };
-                sorted.push((side, [before, &[text]].concat()));
-            }
-            if !matches!(line.meaning(), Meaning::Blank) {
-                before.clear();
-            }
+            let before = std::mem::take(&mut before);
+            let own = self.sort(line, &knife).into_iter();
+            sorted.extend(own.map(|(side, text)| (side, [&before[..], &[text]].concat())));
         }
+        sorted.push((Half::All, before));
         let (mut texts, mut added, mut counts) = (Vec::new(), BTreeSet::new(), Vec::new());
         for (part, words) in PARTS {
             let comment = if part == Half::Front { "in front of" } else { words };
