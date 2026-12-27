@@ -13,3 +13,7 @@ workspace = true
 decimal.workspace = true
 imbl.workspace = true
 mesh.workspace = true
+
+[dev-dependencies]
+decimal.workspace = true
+oracle.workspace = true

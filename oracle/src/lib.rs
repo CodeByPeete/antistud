@@ -1,0 +1,177 @@
+//! For tests: the official library, and what the original program made of the same files.
+//!
+//! `oracle/setup` fetches both, `oracle/record` runs the jobs in `jobs.tsv` through the original. Tests that need
+//! them are marked `#[ignore = "needs oracle/setup"]`.
+
+#![allow(clippy::panic, reason = "only tests use it, and they may stop")]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use decimal::Decimal;
+use ldraw::{Document, FileKey, Layer, Library, Palette, flatten};
+
+/// One thing the original did.
+#[derive(Clone, Debug)]
+pub struct Job {
+    /// The name of its result.
+    pub name: String,
+    /// The file it worked on.
+    pub input: PathBuf,
+    /// The tool.
+    pub tool: String,
+    /// The settings that differ from the usual ones, by name.
+    pub settings: Vec<(String, String)>,
+}
+
+impl Job {
+    /// The part it worked on.
+    pub fn part(&self) -> Document {
+        read(&self.input)
+    }
+
+    /// What came out.
+    pub fn result(&self) -> String {
+        let path = reference().join("results").join(&self.name);
+        fs::read_to_string(&path).unwrap_or_else(|_| panic!("run oracle/record: {} is missing", self.name))
+    }
+}
+
+fn reference() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../.reference")
+}
+
+fn read(path: &Path) -> Document {
+    Document::read(&fs::read(path).unwrap_or_else(|error| panic!("run oracle/setup: {}: {error}", path.display())))
+}
+
+/// The jobs of a tool.
+pub fn jobs(tool: &str) -> Vec<Job> {
+    let line = |line: &str| {
+        let mut words = line.split('\t');
+        let (name, file) = (words.next()?.to_owned(), words.next()?);
+        let input = match file.strip_prefix("library/") {
+            Some(file) => reference().join("library").join(file),
+            None => reference().join("original/test").join(file),
+        };
+        let tool = words.next()?.to_owned();
+        let settings = words.filter_map(|word| word.split_once('=')).map(|(a, b)| (a.into(), b.into())).collect();
+        Some(Job { name, input, tool, settings })
+    };
+    let all = include_str!("../jobs.tsv").lines().filter(|line| !line.starts_with('#')).filter_map(line);
+    all.filter(|job| job.tool == tool).collect()
+}
+
+/// The official library, without the contents of its files.
+pub fn library() -> Library {
+    let root = reference().join("library");
+    let mut library = Library::default();
+    let mut folders = vec![root.join("parts"), root.join("p")];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(&folder).unwrap_or_else(|_| panic!("run oracle/setup")).flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "dat") {
+                let name = path.strip_prefix(&root).unwrap_or(&path).to_string_lossy();
+                library.list(FileKey::new(Layer::Official, &name));
+            }
+        }
+    }
+    library
+}
+
+/// Adds the files in the folder of a sample, which it may refer to.
+pub fn add_neighbours(library: &mut Library, job: &Job) {
+    library.clear(Layer::Beside);
+    if job.input.starts_with(reference().join("library")) {
+        return;
+    }
+    for entry in job.input.parent().and_then(|folder| fs::read_dir(folder).ok()).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if let (Some("dat"), Some(name)) = (path.extension().and_then(|e| e.to_str()), path.file_name()) {
+            library.insert(FileKey::new(Layer::Beside, &name.to_string_lossy()), read(&path));
+        }
+    }
+}
+
+/// Loads the contents of all files that a part needs.
+pub fn load(library: &mut Library, document: &Document) {
+    loop {
+        let wanted = flatten(document, None, library).not_loaded;
+        if wanted.is_empty() {
+            return;
+        }
+        for file in wanted {
+            let content = read(&reference().join("library").join(&*file.path));
+            library.insert(file, content);
+        }
+    }
+}
+
+/// The official colour table.
+pub fn palette() -> Palette {
+    Palette::read(&read(&reference().join("library/LDConfig.ldr")).text())
+}
+
+/// Lines that only one of the two texts has, no matter in which order. Numbers may differ by `tolerance`.
+pub fn differences(ours: &str, theirs: &str, tolerance: f64) -> Vec<String> {
+    let mut ours: Vec<Words> = ours.lines().map(Words::new).collect();
+    let mut theirs: Vec<Words> = theirs.lines().map(Words::new).collect();
+    ours.sort_by(Words::order);
+    theirs.sort_by(Words::order);
+    let mut only_ours = Vec::new();
+    let mut from = 0;
+    for line in &ours {
+        // Lines that may be equal lie close together, but tiny differences can change their order a little.
+        while theirs.get(from).is_some_and(|other| other.taken || other.first() < line.first() - 2.0 * tolerance) {
+            from += 1;
+        }
+        let near = theirs[from..].iter_mut().take_while(|other| other.first() <= line.first() + 2.0 * tolerance);
+        match near.into_iter().find(|other| !other.taken && other.equals(line, tolerance)) {
+            Some(other) => other.taken = true,
+            None => only_ours.push(format!("only ours:   {}", line.text)),
+        }
+    }
+    let only_theirs = theirs.iter().filter(|line| !line.taken).map(|line| format!("only theirs: {}", line.text));
+    only_ours.extend(only_theirs);
+    only_ours
+}
+
+struct Words<'a> {
+    text: &'a str,
+    head: Vec<&'a str>,
+    numbers: Vec<f64>,
+    taken: bool,
+}
+
+impl<'a> Words<'a> {
+    /// Splits a line into what must be the same and its coordinates.
+    fn new(text: &'a str) -> Self {
+        let words: Vec<&str> = text.split_whitespace().collect();
+        let start = match words.first() {
+            Some(&"1" | &"2" | &"3" | &"4" | &"5") => 2,
+            _ => words.len(),
+        };
+        let end = if words.first() == Some(&"1") { 14.min(words.len()) } else { words.len() };
+        let mut head = words[..start.min(end)].to_vec();
+        head.extend(&words[end..]);
+        let numbers = words[start.min(end)..end].iter();
+        let numbers = numbers.map(|word| word.parse::<Decimal>().map_or(f64::NAN, Decimal::to_f64)).collect();
+        Self { text, head, numbers, taken: false }
+    }
+
+    fn first(&self) -> f64 {
+        self.numbers.first().copied().unwrap_or(0.0)
+    }
+
+    fn order(&self, other: &Self) -> std::cmp::Ordering {
+        self.first().total_cmp(&other.first())
+    }
+
+    fn equals(&self, other: &Self, tolerance: f64) -> bool {
+        self.head == other.head
+            && self.numbers.len() == other.numbers.len()
+            && self.numbers.iter().zip(&other.numbers).all(|(a, b)| (a - b).abs() <= tolerance)
+    }
+}

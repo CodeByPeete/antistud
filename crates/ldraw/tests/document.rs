@@ -1,5 +1,7 @@
 //! Reading, changing and writing part files.
 
+#![allow(clippy::unwrap_used, clippy::panic, reason = "a test may stop")]
+
 use ldraw::{Change, Colour, Document, Edit, Fault, Meaning, Place, ShapeKind};
 
 fn meaning(line: &str) -> Meaning {

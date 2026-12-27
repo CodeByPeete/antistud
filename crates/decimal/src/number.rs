@@ -212,6 +212,12 @@ impl Decimal {
         Some(self - whole * divisor)
     }
 
+    /// The usual case of [`Decimal::rounded`]: nothing to round.
+    fn short(mantissa: i128, scale: i32) -> Option<Self> {
+        let fits = mantissa.unsigned_abs() < POWERS_OF_TEN[DIGITS as usize].unsigned_abs();
+        (fits && scale.abs() <= LARGEST_SCALE).then_some(Self::new(mantissa, scale))
+    }
+
     /// The number the digits stand for, rounded to at most `limit` of them.
     fn rounded(mut mantissa: U256, mut scale: i32, limit: u32) -> Self {
         let length = wide_digits(mantissa);
@@ -236,8 +242,18 @@ impl Decimal {
     }
 }
 
+const POWERS_OF_TEN: [i128; CAPACITY as usize + 1] = {
+    let mut powers = [1; CAPACITY as usize + 1];
+    let mut at = 1;
+    while at < powers.len() {
+        powers[at] = powers[at - 1] * 10;
+        at += 1;
+    }
+    powers
+};
+
 fn power_of_ten(exponent: u32) -> Option<i128> {
-    10i128.checked_pow(exponent)
+    POWERS_OF_TEN.get(exponent as usize).copied()
 }
 
 fn digits(value: u128) -> u32 {
@@ -273,6 +289,9 @@ impl Add for Decimal {
             .and_then(|power| coarse.mantissa.checked_mul(power))
             .and_then(|aligned| aligned.checked_add(fine.mantissa));
         if let Some(sum) = sum {
+            if let Some(result) = Self::short(sum, fine.scale) {
+                return result;
+            }
             let result = Self::rounded(U256::from(sum.unsigned_abs()), fine.scale, DIGITS);
             return if sum < 0 { -result } else { result };
         }
@@ -299,8 +318,13 @@ impl Sub for Decimal {
 impl Mul for Decimal {
     type Output = Self;
     fn mul(self, other: Self) -> Self {
+        let product = self.mantissa.checked_mul(other.mantissa);
+        let scale = self.scale.saturating_add(other.scale);
+        if let Some(result) = product.and_then(|product| Self::short(product, scale)) {
+            return result;
+        }
         let product = U256::from(self.mantissa.unsigned_abs()) * U256::from(other.mantissa.unsigned_abs());
-        let result = Self::rounded(product, self.scale.saturating_add(other.scale), DIGITS);
+        let result = Self::rounded(product, scale, DIGITS);
         if (self.mantissa < 0) != (other.mantissa < 0) { -result } else { result }
     }
 }

@@ -1,5 +1,7 @@
 //! Points, matrices and the identity of vertices.
 
+#![allow(clippy::unwrap_used, clippy::panic, reason = "a test may stop")]
+
 use decimal::Decimal;
 use mesh::{Matrix, Placement, Vector, VertexKey};
 

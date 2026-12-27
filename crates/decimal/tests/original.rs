@@ -1,5 +1,7 @@
 //! Compares with answers of the original program, which `oracle/numbers` recorded.
 
+#![allow(clippy::unwrap_used, clippy::panic, reason = "a test may stop")]
+
 use decimal::{Decimal, Tidy, evaluate};
 
 fn no_constants(_: &str) -> Option<Decimal> {

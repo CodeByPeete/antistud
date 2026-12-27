@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs jobs of the original program; see src/Oracle.java for the format of a job.
+# Runs jobs of the original program; see java/Oracle.java for the format of a job.
 # Its window toolkit insists on a screen, so it gets a hidden one of its own (sway without outputs).
 set -euo pipefail
 ref=$(cd "$(dirname "$0")/.." && pwd)/.reference

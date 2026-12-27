@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "oracle"]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,6 +14,7 @@ mesh = { path = "crates/mesh" }
 ldraw = { path = "crates/ldraw" }
 tools = { path = "crates/tools" }
 viewport = { path = "crates/viewport" }
+oracle = { path = "oracle" }
 editor = { path = "crates/editor" }
 ethnum = "1.5"
 imbl = "7"

@@ -43,6 +43,52 @@ public final class Oracle {
             new BigDecimal(k.getOrDefault("x", "0")), new BigDecimal(k.getOrDefault("y", "0")), new BigDecimal(k.getOrDefault("z", "0"))}),
             null, Boolean.parseBoolean(k.getOrDefault("adjacent", "false")), false));
     }
+
+    /** Reports about a file instead of changing it. */
+    private interface Report { String make(DatFile d) throws Exception; }
+    private static final Map<String, Report> REPORTS = Map.of("flatten", Oracle::flatten, "problems", Oracle::problems);
+
+    /** Every shape of the file and of all files in it, one per line, without anything else. */
+    private static String flatten(DatFile d) throws Exception {
+        Class<?> inliner = Class.forName("org.nschmidt.ldparteditor.helper.compositetext.Inliner");
+        for (String flag : new String[] {"recursively", "noComment"}) {
+            Field f = inliner.getDeclaredField(flag);
+            f.setAccessible(true);
+            f.setBoolean(null, true);
+        }
+        StringBuilder out = new StringBuilder();
+        BFC facing = BFC.NOCERTIFY;
+        boolean inverted = false;
+        for (int n = 1; d.getDrawPerLineNoClone().containsKey(n); n++) {
+            GData g = d.getDrawPerLineNoClone().getValue(n);
+            if (g.type() == 6) {
+                BFC t = ((GDataBFC) g).getType();
+                if (t == BFC.INVERTNEXT) inverted = true;
+                else facing = t == BFC.CCW ? BFC.CCW_CLIP : t == BFC.CW ? BFC.CW_CLIP : t;
+                continue;
+            }
+            if (g.type() == 0 && g.toString().isBlank()) continue;
+            BFC seen = !inverted ? facing : facing == BFC.CCW_CLIP ? BFC.CW_CLIP : facing == BFC.CW_CLIP ? BFC.CCW_CLIP : facing;
+            inverted = false;
+            String text = g.type() == 1 ? g.inlinedString(seen, LDConfig.getColour16()) : g.toString();
+            for (String line : text.split("<br>")) if (line.matches("(0 !LPE VERTEX|[2-5]) .*")) out.append(line).append('\n');
+        }
+        return out.toString();
+    }
+
+    /** What the editor lists as problems: line, kind, code and message. */
+    private static String problems(DatFile d) throws Exception {
+        StringBuilder out = new StringBuilder();
+        int n = 0;
+        for (String line : Files.readAllLines(Path.of(d.getOldName()))) {
+            n++;
+            if (line.isBlank()) continue;
+            var found = org.nschmidt.ldparteditor.text.DatParser.parseLine(line, n, 0, .5f, .5f, .5f, 1f, View.DUMMY_REFERENCE, View.ID, View.ACCURATE_ID, d, true, new java.util.HashSet<>());
+            for (ParsingResult r : found)
+                if (r.getMessage() != null) out.append(n).append('\t').append(r.getResultType()).append('\t').append(r.getType()).append('\t').append(r.getMessage()).append('\n');
+        }
+        return out.toString();
+    }
     private static final Set<String> OWN_KEYS = Set.of("select", "x", "y", "z", "adjacent");
 
     /** The main window object without its widgets; the tools ask it for state but never draw. */
@@ -116,19 +162,22 @@ public final class Oracle {
             Map<String, String> keys = new HashMap<>();
             for (int i = 3; i < job.length; i++) keys.put(job[i].substring(0, job[i].indexOf('=')), job[i].substring(job[i].indexOf('=') + 1));
             Tool tool = TOOLS.get(job[2]);
-            if (tool == null) { System.out.println("failed\t0\tunknown tool " + job[2]); continue; }
+            Report report = REPORTS.get(job[2]);
+            if (tool == null && report == null) { System.out.println("failed\t0\tunknown tool " + job[2]); continue; }
             MessageBox.SHOWN.clear();
             DatFile d = new DatFile(job[0], "", false, DatType.PART);
             d.parseForData(false);
             String failure = null;
             long t = System.nanoTime();
-            try { select(d, keys.getOrDefault("select", "all")); failure = runOffThread(tool, d.getVertexManager(), keys); }
+            String result = null;
+            if (report != null) try { result = report.make(d); } catch (Exception e) { failure = e.toString(); }
+            else try { select(d, keys.getOrDefault("select", "all")); failure = runOffThread(tool, d.getVertexManager(), keys); }
             catch (Exception e) { failure = e.toString(); }
             long ms = (System.nanoTime() - t) / 1_000_000;
             d.getVertexManager().setModifiedNoSync();
             Path out = Path.of(job[1]);
             if (out.getParent() != null) Files.createDirectories(out.getParent());
-            Files.writeString(out, d.getText());
+            Files.writeString(out, result == null ? d.getText() : result);
             // Otherwise the next job on this file would start from this one's result.
             Project.getUnsavedFiles().clear();
             Project.getParsedFiles().clear();

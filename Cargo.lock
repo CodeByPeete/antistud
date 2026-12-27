@@ -79,6 +79,7 @@ dependencies = [
  "decimal",
  "imbl",
  "mesh",
+ "oracle",
 ]
 
 [[package]]
@@ -86,6 +87,14 @@ name = "mesh"
 version = "0.1.0"
 dependencies = [
  "decimal",
+]
+
+[[package]]
+name = "oracle"
+version = "0.1.0"
+dependencies = [
+ "decimal",
+ "ldraw",
 ]
 
 [[package]]

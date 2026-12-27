@@ -1,5 +1,7 @@
 //! Reads the whole official library. Needs `oracle/setup`.
 
+#![allow(clippy::unwrap_used, clippy::panic, reason = "a test may stop")]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;

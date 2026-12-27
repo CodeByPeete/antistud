@@ -58,4 +58,4 @@ echo "$classpath" > "$ref/classpath"
   mv "$ref/classes.part" "$ref/classes"
 }
 mkdir -p "$ref/harness"
-"$ref/jdk/bin/javac" -nowarn -d "$ref/harness" -cp "$ref/classes:$classpath" $(find oracle/src -name '*.java')
+"$ref/jdk/bin/javac" -nowarn -d "$ref/harness" -cp "$ref/classes:$classpath" $(find oracle/java -name '*.java')
