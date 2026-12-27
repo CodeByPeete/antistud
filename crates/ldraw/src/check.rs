@@ -88,6 +88,7 @@ enum Content {
 #[derive(Clone, Debug, Default)]
 pub struct Checks {
     seen: Option<Seen>,
+    issues: Arc<[Issue]>,
     files: KnownFiles,
     /// What is wrong with single lines.
     own: BTreeMap<LineId, Vec<Found1>>,
@@ -108,6 +109,7 @@ struct Seen {
     library: Arc<Library>,
     palette: Arc<Palette>,
     limits: Limits,
+    name: Box<str>,
     file: Option<FileKey>,
 }
 
@@ -118,21 +120,34 @@ impl Seen {
             library: subject.library.clone(),
             palette: subject.palette.clone(),
             limits: subject.limits,
+            name: subject.name.into(),
             file: subject.file.cloned(),
         }
+    }
+
+    /// Whether everything but the text and the files is the same.
+    fn has_rules_of(&self, subject: &Subject<'_>) -> bool {
+        Arc::ptr_eq(&self.palette, subject.palette)
+            && self.limits == subject.limits
+            && self.file.as_ref() == subject.file
+    }
+
+    fn is(&self, subject: &Subject<'_>) -> bool {
+        self.has_rules_of(subject)
+            && self.document.is_same(subject.document)
+            && Arc::ptr_eq(&self.library, subject.library)
+            && *self.name == *subject.name
     }
 }
 
 impl Checks {
     /// Brings everything up to date and lists it in the order of the lines. What is missing comes first.
-    pub fn follow(&mut self, subject: &Subject<'_>) -> Vec<Issue> {
+    pub fn follow(&mut self, subject: &Subject<'_>) -> Arc<[Issue]> {
+        if self.seen.as_ref().is_some_and(|seen| seen.is(subject)) {
+            return self.issues.clone();
+        }
         let document = subject.document;
-        let now = Seen::new(subject);
-        let before = self.seen.replace(now).filter(|seen| {
-            Arc::ptr_eq(&seen.palette, subject.palette)
-                && seen.limits == subject.limits
-                && seen.file.as_ref() == subject.file
-        });
+        let before = self.seen.replace(Seen::new(subject)).filter(|seen| seen.has_rules_of(subject));
         let ids = |lines: &mut dyn Iterator<Item = &Arc<Line>>| lines.map(|line| line.id()).collect::<BTreeSet<_>>();
         let (old, gone, new) = match before {
             None => {
@@ -179,7 +194,8 @@ impl Checks {
             issues.extend(found.iter().map(|(kind, detail)| issue(*kind, *line, detail.clone())));
         }
         issues.sort_by_cached_key(|issue| (issue.line.and_then(|line| document.position(line)), issue.kind));
-        issues
+        self.issues = issues.into();
+        self.issues.clone()
     }
 
     fn forget(&mut self, line: &Line) {

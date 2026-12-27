@@ -9,9 +9,10 @@ use crate::library::Found;
 use crate::meaning::{Meaning, Reference, Shape, ShapeKind, tidy};
 use crate::outline::{Audience, Drawn, Item, Outline};
 use crate::parse;
-use crate::repair::{in_place_of, with_words};
+use crate::repair::in_place_of;
 use crate::solid::{Form, Solid};
 use crate::texture::TextureLine;
+use crate::words::with_words;
 use crate::{Change, Colour, Definition, Document, Edit, FileKey, Library, Line, LineId};
 
 /// How the content of a file replaces a reference to it.

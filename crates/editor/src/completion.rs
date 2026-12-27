@@ -1,0 +1,188 @@
+use ldraw::{CATEGORIES, HeaderField, LICENCES, Meaning};
+
+use crate::Editor;
+
+/// Something that can be written at a place.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Suggestion {
+    /// What gets written.
+    pub text: String,
+    /// What it is, in plain words.
+    pub about: String,
+}
+
+/// What can be written at a place in a line.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Completion {
+    /// The byte from which on the text up to the cursor gives way.
+    pub start: usize,
+    /// The best first.
+    pub suggestions: Vec<Suggestion>,
+}
+
+/// Longer lists don't help.
+const MOST: usize = 60;
+
+/// Beginnings of lines and what they are for.
+const LINES: &[(&str, &str)] = &[
+    ("0 // ", "Remark"),
+    ("0 // Needs work: ", "Remark about what is missing"),
+    ("0 BFC CERTIFY CCW", "Corners go counter-clockwise around fronts"),
+    ("0 BFC CERTIFY CW", "Corners go clockwise around fronts"),
+    ("0 BFC NOCERTIFY", "Fronts aren't certain"),
+    ("0 BFC INVERTNEXT", "Turn the next subpart inside out"),
+    ("0 BFC NOCLIP", "Show both sides from here on"),
+    ("0 BFC CLIP", "Show only fronts from here on"),
+    ("0 BFC CLIP CCW", "Show only fronts, corners go counter-clockwise"),
+    ("0 BFC CLIP CW", "Show only fronts, corners go clockwise"),
+    ("0 BFC CCW", "Corners go counter-clockwise from here on"),
+    ("0 BFC CW", "Corners go clockwise from here on"),
+    ("1 16 0 0 0 1 0 0 0 1 0 0 0 1 ", "Subpart"),
+    ("1 16 0 0 0 -1 0 0 0 1 0 0 0 1 ", "Subpart, mirrored"),
+    ("2 24 0 0 0 1 0 0", "Edge"),
+    ("3 16 0 0 0 1 0 0 0 0 1", "Triangle"),
+    ("4 16 0 0 0 1 0 0 1 0 1 0 0 1", "Quad"),
+    ("5 24 0 0 0 1 0 0 0 1 0 0 0 1", "Conditional line"),
+    ("0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 0 1 ", "Picture on what follows, from a flat sheet"),
+    ("0 !TEXMAP START CYLINDRICAL 0 1 0 0 0 0 0 0 1 360 ", "Picture on what follows, from a tube"),
+    ("0 !TEXMAP START SPHERICAL 0 0 0 0 0 1 1 0 0 360 180 ", "Picture on what follows, from a ball"),
+    ("0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 0 1 ", "Picture on the next line only"),
+    ("0 !TEXMAP FALLBACK", "What follows is for programs without pictures"),
+    ("0 !TEXMAP END", "No picture from here on"),
+    ("0 STEP", "Step of a building instruction"),
+    ("0 !LPE TODO ", "Note for later"),
+    ("0 !LPE VERTEX 0 0 0", "Single point"),
+    ("0 !LPE CONST name = 1", "Name for a number"),
+    ("0 !LPE DISTANCE 24 0 0 0 1 0 0", "Distance between two points"),
+    ("0 !LPE PROTRACTOR 24 0 0 0 1 0 0 0 1 0", "Angle at the first point"),
+    ("0 !LPE CSG_CUBOID name 16 0 0 0 1 0 0 0 1 0 0 0 1", "Solid box"),
+    ("0 !LPE CSG_ELLIPSOID name 16 0 0 0 1 0 0 0 1 0 0 0 1", "Solid ball"),
+    ("0 !LPE CSG_CYLINDER name 16 0 0 0 1 0 0 0 1 0 0 0 1", "Solid cylinder"),
+    ("0 !LPE CSG_CONE name 16 0 0 0 1 0 0 0 1 0 0 0 1", "Solid cone"),
+    ("0 !LPE CSG_UNION a b name", "Two solids together"),
+    ("0 !LPE CSG_DIFFERENCE a b name", "The first solid without the second"),
+    ("0 !LPE CSG_INTERSECTION a b name", "Where two solids overlap"),
+    ("0 !LPE CSG_COMPILE name", "Show a solid"),
+];
+
+/// What a kind of file can be, and in words.
+pub const KINDS: [(&str, &str); 9] = [
+    ("Unofficial_Part", "Part, unofficial"),
+    ("Unofficial_Subpart", "Subpart, unofficial"),
+    ("Unofficial_Primitive", "Primitive, unofficial"),
+    ("Unofficial_8_Primitive", "Rough primitive, unofficial"),
+    ("Unofficial_48_Primitive", "Fine primitive, unofficial"),
+    ("Unofficial_Shortcut", "Shortcut, unofficial"),
+    ("Unofficial_Part Alias", "Part under another number, unofficial"),
+    ("Unofficial_Shortcut Alias", "Shortcut under another number, unofficial"),
+    ("Unofficial_Part Flexible_Section", "Piece of a flexible part, unofficial"),
+];
+
+impl Editor {
+    /// A history line of today, up to what was done.
+    pub fn history_line(&self) -> String {
+        let who = match (&*self.author.user, &*self.author.name) {
+            ("", "") => String::new(),
+            ("", name) => format!(" {{{name}}}"),
+            (user, _) => format!(" [{user}]"),
+        };
+        format!("{} {}{who} ", HeaderField::History.start(), (self.today)())
+    }
+
+    /// Every line that can be begun, with all its known values.
+    fn lines_to_write(&self) -> Vec<Suggestion> {
+        let line = |field: HeaderField, value: &str, about: &str| Suggestion {
+            text: format!("{} {value}", field.start()),
+            about: about.to_owned(),
+        };
+        let author = match (&*self.author.name, &*self.author.user) {
+            (name, "") => name.to_owned(),
+            (name, user) => format!("{name} [{user}]"),
+        };
+        let name = self.part().map(|part| part.name()).unwrap_or_default();
+        let mut lines = vec![
+            Suggestion { text: self.history_line(), about: "History, today".to_owned() },
+            line(HeaderField::Name, name, "File name"),
+            line(HeaderField::Author, &author, "Author"),
+            line(HeaderField::Keywords, "", "Words to find the part by"),
+            line(HeaderField::Help, "", "How to use the part"),
+            line(HeaderField::CommandLine, "", "Options for old programs"),
+            line(HeaderField::Preview, "16 0 0 0 1 0 0 0 1 0 0 0 1", "From where it looks best"),
+        ];
+        lines.extend(KINDS.map(|(kind, about)| line(HeaderField::Kind, kind, about)));
+        lines.extend(LICENCES.map(|licence| line(HeaderField::Licence, licence, "Licence")));
+        lines.extend(LINES.iter().map(|(text, about)| Suggestion { text: (*text).into(), about: (*about).into() }));
+        lines.extend(CATEGORIES.map(|category| line(HeaderField::Category, category, "Category")));
+        lines
+    }
+
+    /// What can be written in a line of the part at a byte. `text` is the line as it is.
+    pub fn complete(&self, position: usize, text: &str, column: usize) -> Completion {
+        let before = text.get(..column).unwrap_or(text);
+        let start = before.rfind(|c: char| c.is_ascii_whitespace()).map_or(0, |at| at + 1);
+        let word = before[start..].to_lowercase();
+        let count = before[..start].split_ascii_whitespace().count();
+        let first = text.split_ascii_whitespace().next().filter(|_| count > 0);
+        let is_wanted = |suggestion: &str| suggestion.to_lowercase().contains(&word);
+        let mut suggestions: Vec<Suggestion> = match (first, count) {
+            (Some("1"), 14) => self.files(&word),
+            (Some("1" | "2" | "3" | "4" | "5"), 1) => {
+                let paint = |(code, paint): (u32, &ldraw::Paint)| Suggestion {
+                    text: code.to_string(),
+                    about: paint.name.replace('_', " "),
+                };
+                let mut colours: Vec<_> = self.palette().iter().map(paint).collect();
+                colours.retain(|colour| colour.text.starts_with(&word) || is_wanted(&colour.about));
+                colours
+            }
+            (Some(kind @ ("1" | "2" | "3" | "4" | "5")), _) if !word.is_empty() && (kind != "1" || count < 14) => {
+                let lines = self.part().into_iter().flat_map(|part| part.document().lines().take(position));
+                let constants = lines.filter_map(|line| match line.meaning() {
+                    Meaning::Constant(constant) => {
+                        Some(Suggestion { text: constant.name.clone(), about: constant.value.clone() })
+                    }
+                    _ => None,
+                });
+                constants.filter(|constant| is_wanted(&constant.text)).collect()
+            }
+            (Some("1" | "2" | "3" | "4" | "5"), _) => Vec::new(),
+            _ => {
+                let written = before.trim_start().to_lowercase();
+                let mut lines = self.lines_to_write();
+                // Words for what a line does find it too, so that nobody has to know how it begins.
+                lines.retain(|line| {
+                    let text = line.text.to_lowercase();
+                    let is_begun = text.starts_with(&written) && text != written;
+                    let is_named = text.contains(&written) || line.about.to_lowercase().contains(&written);
+                    is_begun || first != Some("0") && is_named
+                });
+                lines.truncate(MOST);
+                return Completion { start: before.len() - before.trim_start().len(), suggestions: lines };
+            }
+        };
+        suggestions.truncate(MOST);
+        Completion { start, suggestions }
+    }
+
+    /// Files whose name contains a text, those that begin with it first.
+    fn files(&self, word: &str) -> Vec<Suggestion> {
+        let word = word.replace('/', "\\");
+        let mut found: Vec<Suggestion> = Vec::new();
+        for file in self.library().files() {
+            let path = &*file.path;
+            let (folder, name) = ["parts/", "p/"]
+                .iter()
+                .find_map(|folder| Some((*folder, path.strip_prefix(folder)?)))
+                .unwrap_or(("", path));
+            let name = name.replace('/', "\\");
+            if name.contains(&word) {
+                let about = if folder == "p/" { "Primitive" } else { "" };
+                found.push(Suggestion { text: name, about: about.to_owned() });
+            }
+        }
+        found.sort_by_cached_key(|file| (!file.text.starts_with(&word), file.text.len(), file.text.clone()));
+        found.dedup();
+        found.truncate(MOST);
+        found
+    }
+}

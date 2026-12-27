@@ -1,0 +1,247 @@
+use std::collections::BTreeSet;
+use std::ops::Range;
+use std::sync::Arc;
+
+use ldraw::{
+    Change, Document, Drawn, Edit, Header, HeaderField, Issue, LineId, Meaning, Place, Repair, Subject, calculated, fix,
+};
+use mesh::VertexKey;
+use tools::{Select, Selection, reorder};
+
+use crate::editor::{Editor, Problem};
+use crate::history::Step;
+use crate::part::Part;
+use crate::search::{Query, Span};
+
+impl Editor {
+    /// What is wrong with the part. Only what changed since the last time is looked at.
+    pub fn issues(&self) -> Arc<[Issue]> {
+        // Nobody else holds the checks, as they don't ask for issues themselves.
+        let part = self.part().and_then(|part| Some((part, part.checks.try_borrow_mut().ok()?)));
+        part.map_or_else(Arc::default, |(part, mut checks)| checks.follow(&self.subject(part)))
+    }
+
+    fn subject<'a>(&'a self, part: &'a Part) -> Subject<'a> {
+        Subject {
+            document: part.document(),
+            name: part.name(),
+            file: part.file(),
+            library: self.library(),
+            palette: self.palette(),
+            limits: self.limits,
+            author: &self.author,
+        }
+    }
+
+    /// Repairs issues, all as one step for undo.
+    pub fn fix(&mut self, issues: &[Issue]) -> Result<(), Problem> {
+        let edit = fix(&self.subject(self.part().ok_or(Problem::NoPart)?), issues);
+        self.edit(&edit, Select::Same, Step::New)
+    }
+
+    /// Selects the lines that issues are about.
+    pub fn inspect(&mut self, issues: &[Issue]) -> Result<(), Problem> {
+        let lines = issues.iter().filter_map(|issue| issue.line).collect();
+        self.select(Selection { lines, ..Selection::default() })
+    }
+
+    /// Issues as text for other programs: the number of the line, then what is wrong.
+    pub fn describe(&self, issues: &[Issue]) -> String {
+        let Some(part) = self.part() else { return String::new() };
+        let mut lines: Vec<(Option<usize>, String)> = issues
+            .iter()
+            .map(|issue| (issue.line.and_then(|id| part.document().position(id)), issue.words(part.document())))
+            .collect();
+        lines.sort();
+        let line = |(position, words): &(Option<usize>, String)| match position {
+            Some(position) => format!("{:<10} : {words}\r\n", format!("line {}", position + 1)),
+            None => format!(" - {words}\r\n"),
+        };
+        lines.iter().map(line).collect()
+    }
+
+    /// Notes where the text cursor is, and selects what is drawn there. Commands for lines work on these lines.
+    pub fn put_cursor(&mut self, lines: Range<usize>, column: usize) -> Result<(), Problem> {
+        let part = self.part_mut()?;
+        let found: Vec<_> = part.document().lines().skip(lines.start).take(lines.len()).cloned().collect();
+        let drawn = found.iter().filter(|line| Drawn::of(line.meaning()).is_some()).map(|line| line.id());
+        let selection = Selection { lines: drawn.collect(), ..Selection::default() };
+        let together = std::mem::take(&mut part.together);
+        self.select(selection)?;
+        let part = self.part_mut()?;
+        part.marked = found.iter().map(|line| line.id()).collect();
+        part.cursor = found.last().map(|line| (line.id(), column));
+        // The point stays the same while the cursor is on one of its lines.
+        if found.len() == 1 && together.iter().any(|(line, _)| Some(line) == part.marked.first()) {
+            part.together = together;
+        }
+        Ok(())
+    }
+
+    /// Changes a point in all lines that use it from now on, whenever it is changed in one of them. Without a point it
+    /// takes the one at the text cursor. Says in how many lines it is.
+    pub fn tie_point(&mut self, point: Option<ldraw::Point>) -> Result<usize, Problem> {
+        let part = self.writable()?;
+        let written = || {
+            let line = part.document().line(part.cursor?.0)?;
+            let Meaning::Shape(shape) = line.meaning() else { return None };
+            Some(shape.points()[line.point_at(part.cursor?.1)?])
+        };
+        let point = point.or_else(written).ok_or(Problem::NoPoint)?;
+        part.together = uses(part.document(), VertexKey::new(point));
+        Ok(part.together.len())
+    }
+
+    /// Changes only single lines again.
+    pub fn untie_point(&mut self) {
+        if let Ok(part) = self.part_mut() {
+            part.together.clear();
+        }
+    }
+
+    /// Lets a line of the header say something else, see [`Header::set`].
+    pub fn set_header(&mut self, field: HeaderField, values: &[String]) -> Result<(), Problem> {
+        let part = self.part().ok_or(Problem::NoPart)?;
+        let edit = Header::read(part.document()).set(part.document(), field, values);
+        self.edit(&edit, Select::Same, Step::New)
+    }
+
+    /// Puts a line below the text cursor, or into its line if that is empty. Gives the place behind the text.
+    pub fn insert_line(&mut self, text: &str) -> Result<Span, Problem> {
+        let part = self.part().ok_or(Problem::NoPart)?;
+        let position = part.cursor.and_then(|(line, _)| part.document().position(line));
+        let position = position.unwrap_or_else(|| part.document().len().saturating_sub(1));
+        let line = part.document().line_at(position);
+        let is_empty = line.is_none_or(|line| *line.meaning() == Meaning::Blank);
+        let position = position + usize::from(!is_empty);
+        self.write(position..position + usize::from(is_empty), &[text], Step::New)?;
+        self.put_cursor(position..position + 1, text.len())?;
+        Ok(Span::at(position, text.len()))
+    }
+
+    /// Works out the formulas in the line of the text cursor. Says whether there were any.
+    pub fn calculate(&mut self) -> Result<bool, Problem> {
+        let part = self.writable()?;
+        let Some((line, _)) = part.cursor else { return Ok(false) };
+        let Some(text) = calculated(part.document(), line) else { return Ok(false) };
+        self.rewrite(line, &text)?;
+        Ok(true)
+    }
+
+    /// Replaces some text if it is a match. Gives the place of the new text.
+    pub fn replace(&mut self, query: &Query, span: Span) -> Result<Option<Span>, Problem> {
+        let part = self.part().ok_or(Problem::NoPart)?;
+        let Some(line) = part.document().line_at(span.start.line).filter(|_| query.is_match(part.document(), span))
+        else {
+            return Ok(None);
+        };
+        let mut text = line.text().to_owned();
+        text.replace_range(span.start.column..span.end.column, &query.replacement);
+        let id = line.id();
+        self.rewrite(id, &text)?;
+        Ok(Some(Span::within(span.start.line, span.start.column..span.start.column + query.replacement.len())))
+    }
+
+    /// Replaces all matches as one step, and says how many there were.
+    pub fn replace_all(&mut self, query: &Query) -> Result<usize, Problem> {
+        let (edit, count) = query.replace_all(self.part().ok_or(Problem::NoPart)?.document());
+        self.edit(&edit, Select::Same, Step::New)?;
+        Ok(count)
+    }
+
+    /// Puts lines in another order, see [`reorder`].
+    pub(crate) fn arrange(&mut self, start: usize, order: &[usize]) -> Result<(), Problem> {
+        let part = self.part().ok_or(Problem::NoPart)?;
+        let (edit, selection) = reorder(part.document(), start, order, part.selection());
+        self.edit(&edit, Select::These(selection), Step::New)
+    }
+
+    /// Repairs the lines of the text cursor. What throws something away is only done if nothing else can be.
+    pub(crate) fn fix_marked(&mut self) -> Result<usize, Problem> {
+        let marked: BTreeSet<LineId> = self.part().ok_or(Problem::NoPart)?.marked.iter().copied().collect();
+        let mut found = self.issues().to_vec();
+        found.retain(|issue| {
+            issue.kind.repair().words().is_some() && issue.line.is_some_and(|line| marked.contains(&line))
+        });
+        let is_safe = |issue: &Issue| matches!(issue.kind.repair(), Repair::Safe(_));
+        if found.iter().any(is_safe) {
+            found.retain(is_safe);
+        }
+        self.fix(&found)?;
+        Ok(found.len())
+    }
+
+    /// The next selected line behind the one that was shown last, or the first one.
+    pub(crate) fn next_selected(&mut self) -> Result<usize, Problem> {
+        let part = self.part_mut()?;
+        let document = part.document();
+        let points: Vec<_> = part.selection().points.keys().flat_map(|key| uses(document, *key)).collect();
+        let lines = part.selection().lines.iter().chain(points.iter().map(|(line, _)| line));
+        let lines = lines.chain(part.selection().inside.iter().map(|(line, _)| line));
+        let mut positions: Vec<usize> = lines.filter_map(|line| document.position(*line)).collect();
+        positions.sort_unstable();
+        let last = part.shown.and_then(|line| document.position(line));
+        let next = positions.iter().find(|at| Some(**at) > last).or(positions.first());
+        let next = *next.ok_or(Problem::NothingSelected)?;
+        part.shown = document.line_at(next).map(|line| line.id());
+        Ok(next)
+    }
+
+    /// Where new lines go.
+    pub fn place(&self) -> Place {
+        let cursor = self.part().filter(|_| self.inserts_at_cursor).and_then(|part| {
+            let position = part.document().position(part.cursor?.0)?;
+            Some((part.document(), position))
+        });
+        match cursor {
+            None => Place::End,
+            // An empty line stays behind what is new.
+            Some((document, position))
+                if document.line_at(position).is_some_and(|line| *line.meaning() == Meaning::Blank) =>
+            {
+                let before = position.checked_sub(1).and_then(|at| document.line_at(at));
+                before.map_or(Place::Start, |line| Place::After(line.id()))
+            }
+            Some((document, position)) => document.line_at(position).map_or(Place::End, |line| Place::After(line.id())),
+        }
+    }
+}
+
+/// All lines of a part that use a point, with the number of the point in their shape.
+pub(crate) fn uses(document: &Document, point: VertexKey) -> Vec<(LineId, usize)> {
+    let of_line = |line: &Arc<ldraw::Line>| {
+        let Meaning::Shape(shape) = line.meaning() else { return Vec::new() };
+        let same = shape.points().iter().enumerate().filter(|(_, other)| VertexKey::new(**other) == point);
+        same.map(|(at, _)| (line.id(), at)).collect()
+    };
+    document.lines().flat_map(of_line).collect()
+}
+
+impl Part {
+    /// The same Edit with the changes that keep a tied point the same everywhere. If a shape would collapse, the other
+    /// lines wait for the next change.
+    pub(crate) fn tied(&self, edit: Edit) -> Edit {
+        let [Change::Replace(typed, _)] = &edit.changes[..] else { return edit };
+        let Ok(after) = self.document().apply(&edit) else { return edit };
+        let place = |document: &Document, (line, at): (LineId, usize)| match document.line(line)?.meaning() {
+            Meaning::Shape(shape) => shape.points().get(at).copied(),
+            _ => None,
+        };
+        let others = || self.together.iter().filter(|(line, _)| line != typed);
+        let old = others().find_map(|other| place(self.document(), *other));
+        let mut own = self.together.iter().filter(|(line, _)| line == typed);
+        let new = own.find_map(|own| place(&after.document, *own).filter(|new| Some(*new) != old));
+        let Some(new) = new else { return edit };
+        let mut all = edit.clone();
+        for (line, at) in others() {
+            let Some(line) = self.document().line(*line) else { continue };
+            let Meaning::Shape(shape) = line.meaning() else { return edit };
+            let mut rest = shape.points().iter().enumerate().filter(|(other, _)| other != at);
+            if rest.any(|(_, other)| VertexKey::new(*other) == VertexKey::new(new)) {
+                return edit;
+            }
+            all.changes.push(Change::Replace(line.id(), line.with_point(*at, new)));
+        }
+        all
+    }
+}

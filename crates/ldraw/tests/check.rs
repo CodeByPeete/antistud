@@ -119,7 +119,7 @@ impl Bench {
     }
 
     fn issues(&self, document: &Document) -> Vec<Issue> {
-        Checks::default().follow(&self.subject(document))
+        Checks::default().follow(&self.subject(document)).to_vec()
     }
 
     /// The kinds of issues in the lines behind a header without mistakes.
@@ -294,7 +294,7 @@ fn follows_changes() {
             _ => Change::Insert(ldraw::Place::End, texts()),
         };
         document = document.apply(&std::iter::once(change).collect::<Edit>()).unwrap().document;
-        assert_eq!(checks.follow(&bench.subject(&document)), bench.issues(&document), "step {step}");
+        assert_eq!(*checks.follow(&bench.subject(&document)), bench.issues(&document), "step {step}");
     }
 }
 

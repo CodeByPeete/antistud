@@ -73,7 +73,7 @@ fn official_headers_follow_the_rules() {
             limits,
             author: &author,
         };
-        for issue in Checks::default().follow(&subject) {
+        for issue in Checks::default().follow(&subject).iter() {
             if issue.kind >= IssueKind::Missing {
                 let line = issue.line.and_then(|line| document.line(line)).map_or("", |line| line.text());
                 let words = format!("{:?} {}", issue.kind, issue.words(&document));

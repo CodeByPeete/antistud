@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Command, Places};
+use ldraw::{Author, Limits};
+
+use crate::{Command, Group, Places};
 
 /// What the user has chosen and what is still there the next time. Whatever a stored version doesn't know gets its
 /// usual value.
@@ -13,6 +15,10 @@ pub struct Settings {
     pub keys: BTreeMap<String, Vec<String>>,
     /// Which places of the page are open.
     pub places: Places,
+    /// How much a quad may be bent.
+    pub limits: Limits,
+    /// Who makes the parts.
+    pub author: Author,
 }
 
 impl Settings {
@@ -24,8 +30,17 @@ impl Settings {
         }
     }
 
-    /// Which command these keys stand for.
+    /// Which command these keys stand for outside of the text.
     pub fn command(&self, keys: &str) -> Option<Command> {
-        crate::commands().find(|command| self.keys(command).contains(&keys))
+        self.commands(keys).find(|command| command.group != Group::Text)
+    }
+
+    /// Which command for the text these keys stand for.
+    pub fn text_command(&self, keys: &str) -> Option<Command> {
+        self.commands(keys).find(|command| command.group == Group::Text)
+    }
+
+    fn commands(&self, keys: &str) -> impl Iterator<Item = Command> {
+        crate::commands().filter(move |command| self.keys(command).contains(&keys))
     }
 }

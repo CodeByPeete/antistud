@@ -12,6 +12,7 @@ use crate::library::Found;
 use crate::meaning::{Fault, Meaning, Reference, Shape, ShapeKind};
 use crate::outline::Drawn;
 use crate::parse::{FLATTENED, placement};
+use crate::words::with_words;
 use crate::{Change, Colour, Document, Edit, Line, LineId};
 
 /// The Edit that repairs some of the issues of a part.
@@ -25,7 +26,7 @@ pub fn fix(subject: &Subject<'_>, issues: &[Issue]) -> Edit {
     for kind in IssueKind::ALL.iter().filter(|kind| kind.repair().words().is_some()) {
         while wanted.iter().any(|(wanted, ..)| wanted == kind) {
             let subject = Subject { document: &document, ..*subject };
-            let mut found = checks.follow(&subject);
+            let mut found = checks.follow(&subject).to_vec();
             found.retain(|issue| issue.kind == *kind && wanted.contains(&name(issue)));
             if reaches_further(*kind) {
                 found.truncate(1);
@@ -62,21 +63,6 @@ const fn reaches_further(kind: IssueKind) -> bool {
             | IssueKind::Split
             | IssueKind::HistoryOrder
     )
-}
-
-/// Changes words of a line and keeps the spaces between them. Words count from 0.
-pub(crate) fn with_words(line: &str, change: impl Fn(usize, &str) -> Option<String>) -> String {
-    let mut text = String::with_capacity(line.len());
-    let mut rest = line;
-    let mut at = 0;
-    while let Some(start) = rest.find(|c: char| !c.is_ascii_whitespace()) {
-        let end = rest[start..].find(|c: char| c.is_ascii_whitespace()).map_or(rest.len(), |end| start + end);
-        text.push_str(&rest[..start]);
-        text.push_str(&change(at, &rest[start..end]).unwrap_or_else(|| rest[start..end].to_owned()));
-        rest = &rest[end..];
-        at += 1;
-    }
-    text + rest
 }
 
 fn repair(issue: &Issue, subject: &Subject<'_>) -> Edit {

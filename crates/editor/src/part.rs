@@ -1,6 +1,7 @@
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
-use ldraw::{Document, FileKey, LineId};
+use ldraw::{Checks, Document, FileKey, Layer, LineId};
 use serde::{Deserialize, Serialize};
 use tools::{Grip, Output, Selection, Setup, Tool};
 
@@ -23,6 +24,16 @@ pub struct Part {
     pub(crate) hidden: BTreeSet<LineId>,
     pub(crate) trial: Option<Trial>,
     pub(crate) drag: Option<Drag>,
+    /// The lines that commands for lines work on.
+    pub(crate) marked: Vec<LineId>,
+    /// The line with the text cursor, and the byte in it.
+    pub(crate) cursor: Option<(LineId, usize)>,
+    /// Where the point is written that changes in all lines together: in which line, as which point of its shape.
+    pub(crate) together: Vec<(LineId, usize)>,
+    /// The selected line that the text showed last.
+    pub(crate) shown: Option<LineId>,
+    /// They follow the part whenever somebody asks for its issues.
+    pub(crate) checks: RefCell<Checks>,
 }
 
 /// A tool that shows what it would do.
@@ -72,6 +83,11 @@ impl Part {
             hidden: BTreeSet::new(),
             trial: None,
             drag: None,
+            marked: Vec::new(),
+            cursor: None,
+            together: Vec::new(),
+            shown: None,
+            checks: RefCell::default(),
         }
     }
 
@@ -88,6 +104,26 @@ impl Part {
     /// Where it is in the library, if it has a place there.
     pub const fn file(&self) -> Option<&FileKey> {
         self.file.as_ref()
+    }
+
+    /// Whether it can only be looked at, like all files of the official library.
+    pub fn is_read_only(&self) -> bool {
+        self.file.as_ref().is_some_and(|file| file.layer == Layer::Official)
+    }
+
+    /// The lines that commands for lines work on: those of the text cursor, or what was selected after that.
+    pub fn marked(&self) -> &[LineId] {
+        &self.marked
+    }
+
+    /// Whether a point changes in all lines together, see [`Editor::tie_point`](crate::Editor::tie_point).
+    pub fn ties_point(&self) -> bool {
+        !self.together.is_empty()
+    }
+
+    /// The lines with that point.
+    pub fn tied_lines(&self) -> impl Iterator<Item = LineId> {
+        self.together.iter().map(|(line, _)| *line)
     }
 
     /// The part as it is now.
