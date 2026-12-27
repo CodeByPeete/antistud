@@ -45,12 +45,10 @@ impl Viewing {
             sketches.push(line(vec![[0.0, y], [frame.area.width, y]], 1.5, Role::Quiet));
             sketches.push(line(vec![[x, 0.0], [x, frame.area.height]], 1.5, Role::Quiet));
         }
-        if display.faces != FaceStyle::Real {
+        if display.faces != FaceStyle::Real && self.line_width > 0.0 {
             let document = part.answer().map_or(part.document(), |answer| &answer.document);
             let hidden = |line| part.hidden().lines.contains(&line);
-            // Only a part with handles of its own can have other axes.
-            let axes =
-                self.handling.pivot(if is_active { editor.pivot() } else { Default::default() }).matrix.columns();
+            let axes = self.handling.pivot(editor.pivot_of(part)).matrix.columns();
             for line in document.lines().filter(|line| !hidden(line.id())) {
                 let Meaning::Shape(shape) = line.meaning() else { continue };
                 match (shape.kind(), shape.points()) {
@@ -66,7 +64,8 @@ impl Viewing {
             let Area { width, height, .. } = frame.area;
             let middle =
                 if display.axes_in_middle { [width / 2.0, height / 2.0] } else { [width - CORNER, height - CORNER] };
-            sketches.extend(small_axes(frame, middle));
+            let is_shown = |sketch: &Sketch| display.axis_letters || !matches!(sketch.form, Form::Words { .. });
+            sketches.extend(small_axes(frame, middle).into_iter().filter(is_shown));
         }
         if display.rulers {
             sketches.extend(rulers(frame, self.unit, pointer));

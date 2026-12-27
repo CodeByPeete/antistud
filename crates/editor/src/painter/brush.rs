@@ -144,10 +144,9 @@ impl<'a> Brush<'a> {
 
     fn edge(&mut self, layer: Layer, mark: Mark, stroke: Stroke) {
         self.model.draw(layer, stroke);
-        match mark {
-            Mark::None => {}
-            Mark::Held => hold(&mut self.model, stroke),
-            Mark::Preview => self.model.draw(Layer::Preview, stroke),
+        match marked(mark) {
+            Some(Layer::Held) => hold(&mut self.model, stroke),
+            layer => layer.into_iter().for_each(|layer| self.model.draw(layer, stroke)),
         }
     }
 
@@ -169,6 +168,15 @@ impl<'a> Brush<'a> {
             Colour::EDGE => Ink::Edge,
             _ => Ink::Fixed(self.tones.surface(colour)),
         }
+    }
+}
+
+/// Where edges with this mark are drawn once more.
+pub const fn marked(mark: Mark) -> Option<Layer> {
+    match mark {
+        Mark::None => None,
+        Mark::Held => Some(Layer::Held),
+        Mark::Preview => Some(Layer::Preview),
     }
 }
 

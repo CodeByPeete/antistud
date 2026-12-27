@@ -114,6 +114,8 @@ pub struct Display {
     pub axes: bool,
     /// Whether they are in the middle and not in the corner.
     pub axes_in_middle: bool,
+    /// Whether they have letters.
+    pub axis_letters: bool,
     /// Whether there are rulers.
     pub rulers: bool,
     /// Whether the view is drawn for glasses in red and cyan.
@@ -142,6 +144,7 @@ impl Default for Display {
             origin: false,
             axes: false,
             axes_in_middle: false,
+            axis_letters: true,
             rulers: false,
             stereo: false,
         }

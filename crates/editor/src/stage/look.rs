@@ -38,8 +38,9 @@ impl Stage {
         viewing.eyes.iter().any(|eye| shows_conditionals(&eye.display, viewing))
     }
 
-    /// How a view looks.
-    pub fn view(&self, frame: Frame, display: &Display, viewing: &Viewing, theme: &Theme) -> View {
+    /// How a view looks. `eye` is its place in [`Viewing::eyes`].
+    pub fn view(&self, frame: Frame, eye: usize, viewing: &Viewing, theme: &Theme) -> View {
+        let display = &viewing.eyes[eye].display;
         let is_real = display.faces == FaceStyle::Real;
         let [held, on_held] = if self.is_yellow { ON_YELLOW } else { [theme.held, theme.on_held] };
         let faces = match display.faces {
@@ -73,7 +74,7 @@ impl Stage {
         let mut own = Model::default();
         if !is_real {
             self.guide(&mut own, frame, display, viewing, theme);
-            if let Some(adding) = &viewing.adding {
+            if let Some(adding) = viewing.adding.as_ref().filter(|_| eye == viewing.active) {
                 draw_adding(&mut own, adding);
             }
         }

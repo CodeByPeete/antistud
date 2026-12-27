@@ -45,7 +45,7 @@ impl Stages {
     /// What a view shows with some camera in some place.
     pub fn show(&self, viewing: &Viewing, theme: &Theme, eye: usize, frame: Frame) -> Option<Shown<'_>> {
         let stage = self.get(viewing.eyes[eye].part?)?;
-        Some(Shown { eye, stage, view: stage.view(frame, &viewing.eyes[eye].display, viewing, theme) })
+        Some(Shown { eye, stage, view: stage.view(frame, eye, viewing, theme) })
     }
 
     /// The view at a point of the room for all views.

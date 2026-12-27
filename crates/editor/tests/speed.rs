@@ -63,7 +63,7 @@ fn large_parts_answer_within_a_frame() {
         camera: stage.fitting(viewing.eye().camera, width, height),
         area: Area { x: 0.0, y: 0.0, width, height },
     };
-    let view = stage.view(frame_of_view, &viewing.eye().display, &viewing, &Theme::default());
+    let view = stage.view(frame_of_view, viewing.active, &viewing, &Theme::default());
     let points = [HitKind::Stroke(Layer::Point)];
     let [x, y] = [width / 2.0, height / 2.0];
     let hover = |scene: &Scene| scene.strokes_at(&view, [x, y], 8.0, &points, Covering::Every);
@@ -128,7 +128,7 @@ fn large_parts_are_drawn_within_a_frame() {
         let (width, height) = (1440.0, 900.0);
         let camera = stage.fitting(viewing.eye().camera, width, height);
         let frame = Frame { camera, area: Area { x: 0.0, y: 0.0, width, height } };
-        let view = stage.view(frame, &viewing.eye().display, &viewing, &Theme::default());
+        let view = stage.view(frame, viewing.active, &viewing, &Theme::default());
         best(&format!("draw in {name}"), Duration::from_millis(16), || {
             pollster::block_on(renderer.picture([1440, 900], &[Shot { scene: stage.scene(), view: &view }])).unwrap();
         });

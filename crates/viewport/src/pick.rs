@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 use mesh::{Bounds, Placement, Vector};
 
-use crate::scene::{Face, FaceMode, Instance, Layer, Look, Model, Scene, Side, StrokeRule, Tag};
+use crate::scene::{Face, FaceMode, Instance, Layer, Look, Model, Occasion, Scene, Side, StrokeRule, Tag};
 use crate::{Frame, View};
 use rays::{Ray, Rays};
 use tree::Tree;
@@ -303,12 +303,17 @@ impl Scene {
         rays.all()
     }
 
-    /// All corners of surfaces and ends of strokes, to find the size of what is seen.
-    pub fn points(&self) -> impl Iterator<Item = Vector<f64>> {
-        self.instances.iter().flat_map(|instance| {
+    /// The layers whose strokes have a size of their own, and don't only help.
+    pub const SHAPES: [Layer; 2] = [Layer::Edge, Layer::Conditional];
+
+    /// All corners of surfaces and ends of strokes in some layers, to find the size of what is seen. What only stands
+    /// behind it doesn't count.
+    pub fn points(&self, layers: &[Layer]) -> impl Iterator<Item = Vector<f64>> {
+        let instances = self.instances.iter().filter(|instance| !matches!(instance.occasion, Occasion::Backdrop(_)));
+        instances.flat_map(move |instance| {
             let faces = instance.model.faces.iter().flat_map(|face| face.corners);
-            let edges = [Layer::Edge, Layer::Conditional].map(|layer| instance.model.layer(layer)).into_iter();
-            let ends = edges.flatten().flat_map(|stroke| stroke.ends);
+            let strokes = layers.iter().flat_map(|layer| instance.model.layer(*layer));
+            let ends = strokes.flat_map(|stroke| stroke.ends);
             faces.chain(ends).map(|point| (instance.placement * point).real())
         })
     }

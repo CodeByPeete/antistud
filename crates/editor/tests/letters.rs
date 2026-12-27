@@ -119,6 +119,9 @@ fn small_axes_have_letters_and_a_place() {
     assert_eq!(texts(&seen(&bench, bench_corner(), None)).len(), 3);
     bench.run("show-axes-in-middle");
     assert_eq!(origin(&seen(&bench, Viewpoint::Front, None)), [200.0, 150.0]);
+    bench.run("show-axis-letters");
+    let plain = seen(&bench, bench_corner(), None);
+    assert!(texts(&plain).is_empty() && lines(&plain).len() == 3);
 }
 
 fn bench_corner() -> Viewpoint {

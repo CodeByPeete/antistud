@@ -10,7 +10,7 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
 | The page compiles | `cargo clippy -p web --target wasm32-unknown-unknown` |
 | Build the page into `dist/` | `crates/web/build`, or `crates/web/build quick` (35 s, with logs) |
 | Use the page | `.agentfiles/verify/browser start [webgpu\|webgl]`, then `walk NAME` or `cli …`, at the end `stop` |
-| Look at a part without a page | `cargo run --release -p cli -- picture FILE OUT.png --faces real --lines black --theme dark --toggle show-axes`; `help` tells the rest |
+| Look at a part without a page | `cargo run --release -p cli -- picture FILE OUT.png --faces real --lines black --theme dark --toggle show-points`; `help` tells the rest. What a page writes over a view (axes, rulers, lengths) is not in it |
 | Compare with the original | add a row to `oracle/jobs.tsv`, run `oracle/record`, then a test with `oracle::Job` |
 | Which behaviours have no proof | `.agentfiles/behaviours/check [area or owner …]` |
 

@@ -229,3 +229,43 @@ fn files_are_put_into_a_part_in_the_same_way() {
         assert_eq!(write_data(name, &bytes, DataLimit::default()).unwrap(), job.result(), "{}", job.name);
     }
 }
+
+#[test]
+fn what_nobody_would_write_does_no_harm() {
+    // As deep as a line can say it, which once needed a stack as deep.
+    assert_eq!(meaning(&"0 !: ".repeat(10_000)), Meaning::Comment);
+    // A piece of a picture that says it is longer than any memory.
+    assert_eq!(read_data("iVBORw0KGgr/////SUhEUg==", DataLimit::default()), None);
+    assert_eq!(write_data("a\n1 16", b"a", DataLimit::default()), None);
+
+    // Few bytes for far too many grey pixels.
+    let mut file = Vec::new();
+    let [width, height] = [1 << 14, 1 << 13];
+    let mut encoder = png::Encoder::new(&mut file, width, height);
+    encoder.set_depth(png::BitDepth::One);
+    encoder.write_header().unwrap().write_image_data(&vec![0; (width * height / 8) as usize]).unwrap();
+    assert_eq!(Picture::read(&file), None);
+}
+
+/// proves: WRK-067
+#[test]
+fn a_picture_as_large_as_the_limit_can_be_read_again() {
+    for limit in [45, 46, 47].map(DataLimit::from) {
+        let mut bytes = read_data(RED, limit).unwrap();
+        bytes.resize(limit.kilobytes() as usize * 1000, 0);
+        let part = Document::parse(&write_data("a.png", &bytes, limit).unwrap());
+        assert!(read_data(&Outline::new(&part).pictures["a.png"], limit).is_some(), "{limit:?}");
+        bytes.push(0);
+        assert_eq!(write_data("a.png", &bytes, limit), None);
+    }
+}
+
+#[test]
+fn a_picture_that_cant_be_loaded_is_missing() {
+    let mut library = Library::default();
+    let file = FileKey::new(Layer::Official, "parts/textures/a.png");
+    library.list(file.clone());
+    assert!(matches!(library.pictures.find("a.png"), FoundPicture::NotLoaded(_)));
+    library.remove(&file);
+    assert!(matches!(library.pictures.find("a.png"), FoundPicture::Missing));
+}

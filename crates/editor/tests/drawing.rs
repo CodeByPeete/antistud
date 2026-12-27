@@ -65,7 +65,7 @@ impl Easel {
         assert_eq!(self.stage.refresh(editor, viewing), BTreeSet::new());
         self.stage.look_around(viewing, std::iter::once(self.camera));
         let area = Area { x: 0.0, y: 0.0, width: 100.0 * SCALE, height: 80.0 * SCALE };
-        let view = self.stage.view(Frame { camera: self.camera, area }, &viewing.eye().display, viewing, &THEME);
+        let view = self.stage.view(Frame { camera: self.camera, area }, viewing.active, viewing, &THEME);
         let mut renderer = RENDERER.lock().unwrap_or_else(|failed| failed.into_inner());
         let shot = viewport::Shot { scene: self.stage.scene(), view: &view };
         Shot(pollster::block_on(renderer.picture([area.width, area.height].map(|size| size as u32), &[shot])).unwrap())
@@ -582,4 +582,91 @@ fn the_same_conditional_lines_are_seen() {
     }
     assert_eq!(easels.len(), 5);
     assert_eq!(job.unexpected(different), [""; 0]);
+}
+
+#[test]
+fn after_every_change_a_part_looks_as_if_it_was_painted_anew() {
+    // A long bent wall, so that it is cut into several chunks.
+    let wall = (0..700).flat_map(|at: i32| {
+        let ([y, below], [z, behind]) = ([at, at + 1], [at * at % 7, (at + 1) * (at + 1) % 7]);
+        let next = (at + 2) * (at + 2) % 7;
+        [
+            format!("4 16 0 {y} {z} 0 {below} {behind} 9 {below} {behind} 9 {y} {z}"),
+            format!("5 24 0 {below} {behind} 9 {below} {behind} 0 {y} {z} 0 {} {next}", at + 2),
+        ]
+    });
+    let mut easel = Easel::new(&wall.collect::<Vec<_>>().join("\n"));
+    let check = |easel: &mut Easel, what: &str| {
+        let Bench { editor, viewing } = &easel.bench;
+        easel.stage.refresh(editor, viewing);
+        let mut anew = Stage::default();
+        anew.refresh(editor, viewing);
+        assert!(easel.stage.scene() == anew.scene(), "{what}");
+    };
+    easel.run(&["faces-bulges"]);
+    check(&mut easel, "nothing changed");
+    // The same edge twice, far apart, and then once again.
+    easel.select(&[7]).run(&["copy", "paste"]);
+    check(&mut easel, "pasted");
+    easel.run(&["undo"]);
+    check(&mut easel, "pasted and taken back");
+    easel.select(&[7, 801]).run(&["delete"]);
+    check(&mut easel, "without two edges");
+    easel.run(&["undo", "faces-own"]);
+    check(&mut easel, "with them again");
+}
+
+#[test]
+fn parts_that_ask_for_too_much_are_drawn_without_it() {
+    // Thousands of folds around one point are no round surface.
+    let fan = |at: i32| {
+        let [a, b, c] = [at - 1, at, at + 1].map(|at| format!("{at} 10 {}", at % 5));
+        format!("3 16 0 0 0 {a} {b}\n5 24 0 0 0 {b} {a} {c}")
+    };
+    Easel::new(&(0..2000).map(fan).collect::<Vec<_>>().join("\n")).draw();
+
+    // Each file uses the next one often: there would be millions.
+    let mut bench = Bench::new(&format!("1 16 0 0 0 1 0 0 0 1 0 0 0 1 0.dat\n{}", square("4", 0, 0, 0)));
+    let uses = |at: usize| format!("1 16 0 0 0 1 0 0 0 1 0 0 0 1 {}.dat\n", at + 1).repeat(10);
+    for at in 0..7 {
+        bench = bench.with_file(&format!("{at}.dat"), &uses(at));
+    }
+    let mut easel = Easel::of(bench.with_file("7.dat", &square("4", 0, 0, 0)));
+    easel.after(&["faces-own"]).is(0.0, 0.0, RED);
+    assert!(easel.stage.scene().instances.len() < 10);
+}
+
+#[test]
+fn only_the_part_itself_decides_how_large_it_is_shown() {
+    let size = |text: &str| {
+        let mut easel = Easel::new(text);
+        let picture = ldraw::read_data(RED_PICTURE, Default::default()).unwrap();
+        easel.bench.editor.update_library(|library| library.fill(FileKey::new(Layer::Beside, "a.png"), &picture));
+        easel.draw();
+        easel.stage.fitting(Camera::FRONT, 100.0, 80.0)
+    };
+    let alone = square("4", 0, 0, 0);
+    assert_eq!(size(&format!("{alone}\n0 !LPE PNG 0 0 0 0 0 0 500 500 a.png")).scale, size(&alone).scale);
+    assert_eq!(size("0 !LPE VERTEX 500 400 0").centre, Vector([500.0, 400.0, 0.0]), "a point alone is seen too");
+}
+
+#[test]
+fn a_view_of_another_part_shows_nothing_of_the_one_that_is_worked_on() {
+    let mut bench = Bench::new(&square("4", 0, 0, 0));
+    let first = bench.editor.part().unwrap().id();
+    bench.run("two-views");
+    bench.editor.open("b.dat", None, Document::parse(&square("4", 0, 0, 0)));
+    let second = bench.editor.part().unwrap().id();
+    let Bench { editor, viewing } = &mut bench;
+    viewing.eyes[0].part = Some(first);
+    viewing.eyes[1].part = Some(second);
+    viewing.active = 1;
+    let mut adding = Adding::new(Addition::Line);
+    (adding.points, adding.next) = (vec![at(0, 0, 0)], Some(at(9, 9, 0)));
+    viewing.adding = Some(adding);
+    let mut stages = editor::Stages::default();
+    stages.refresh(editor, viewing);
+    let frame = Frame { camera: Camera::FRONT, area: Area { x: 0.0, y: 0.0, width: 100.0, height: 80.0 } };
+    let own = |eye| stages.show(viewing, &THEME, eye, frame).unwrap().view.own.len();
+    assert_eq!([own(0), own(1)], [0, 1]);
 }

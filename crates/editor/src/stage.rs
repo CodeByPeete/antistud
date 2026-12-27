@@ -6,9 +6,10 @@ use std::sync::Arc;
 use decimal::Decimal;
 use ldraw::{FileKey, LineId, Shape};
 use mesh::{Bounds, Placement, Vector};
-use viewport::{Camera, Look, Scene};
+use viewport::{Camera, Layer, Look, Scene};
 
-use crate::{Editor, FaceStyle, Needs, Painter, Part, Subject, Viewing};
+use crate::painter::{Needs, Painter, Setup, Subject};
+use crate::{Editor, FaceStyle, Part, Viewing};
 
 /// The pictures of a part, and what is where in them.
 #[derive(Default)]
@@ -44,17 +45,13 @@ impl Stage {
     pub fn refresh_part(&mut self, editor: &Editor, part: &Part, viewing: &Viewing) -> BTreeSet<FileKey> {
         let answer = part.answer();
         let nothing = BTreeSet::new();
-        let shows = |what: &dyn Fn(&crate::Display) -> bool| viewing.eyes.iter().any(|eye| what(&eye.display));
-        let painting = self.painter.paint(&Subject {
-            document: answer.map_or(part.document(), |answer| &answer.document),
-            file: part.file(),
-            library: editor.library(),
-            palette: editor.palette(),
+        // Views that show no part yet will show the one that is worked on.
+        let eyes = || viewing.eyes.iter().filter(|eye| eye.part.is_none_or(|shown| shown == part.id()));
+        let shows = |what: &dyn Fn(&crate::Display) -> bool| eyes().any(|eye| what(&eye.display));
+        let setup = Setup {
+            library: Arc::clone(editor.library()),
+            palette: Arc::clone(editor.palette()),
             main: viewing.main,
-            selection: part.selection(),
-            hidden: part.hidden(),
-            preview: part.preview().unwrap_or(&nothing),
-            bodies: &self.bodies,
             limit: viewing.data_limit,
             dims: viewing.sees_through,
             needs: Needs {
@@ -62,9 +59,18 @@ impl Stage {
                 logos: shows(&|display| display.logos),
                 bulges: shows(&|display| display.faces == FaceStyle::Bulges),
             },
+        };
+        let painting = self.painter.paint(&Subject {
+            document: answer.map_or(part.document(), |answer| &answer.document),
+            file: part.file(),
+            selection: part.selection(),
+            hidden: part.hidden(),
+            preview: part.preview().unwrap_or(&nothing),
+            bodies: &self.bodies,
+            setup: &setup,
         });
         (self.scene, self.range) = (painting.scene, painting.range);
-        self.pivot = editor.pivot();
+        self.pivot = editor.pivot_of(part);
         let [red, green, blue, _] = editor.palette().surface(viewing.main).unwrap_or_default();
         self.is_yellow = red > 200 && green > 150 && blue < 130;
         painting.not_loaded
@@ -106,8 +112,11 @@ impl Stage {
 
     /// The camera that shows the whole part in a picture of this size, looking in the same direction as another one.
     pub fn fitting(&self, camera: Camera, width: f64, height: f64) -> Camera {
-        let seen = self.scene.points().map(|point| camera.orientation * point);
-        let Some(seen) = Bounds::around(seen) else { return camera };
+        // A part without surfaces and edges is as large as its points.
+        let seen = [&Scene::SHAPES[..], &[Layer::Point]]
+            .into_iter()
+            .find_map(|layers| Bounds::around(self.scene.points(layers).map(|point| camera.orientation * point)));
+        let Some(seen) = seen else { return camera };
         let [across, along, _] = seen.size().map(|size| size.max(1.0)).0;
         Camera {
             centre: camera.orientation.transposed() * seen.middle(),

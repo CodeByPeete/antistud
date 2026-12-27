@@ -6,7 +6,7 @@ use crate::library::normalized;
 use crate::{Document, FileKey, Layer, Meaning, Outline};
 
 /// The most pixels that are read, so that a small file can't fill the memory.
-const MOST_PIXELS: usize = 1 << 26;
+const MOST_PIXELS: u64 = 1 << 26;
 
 /// The content of a picture file.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,8 +25,11 @@ impl Picture {
         let mut decoder = png::Decoder::new(Cursor::new(bytes));
         decoder.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
         let mut reader = decoder.read_info().ok()?;
-        let size = reader.output_buffer_size().filter(|size| *size <= MOST_PIXELS * 4)?;
-        let mut pixels = vec![0; size];
+        let (width, height) = reader.info().size();
+        if u64::from(width) * u64::from(height) > MOST_PIXELS {
+            return None;
+        }
+        let mut pixels = vec![0; reader.output_buffer_size()?];
         let info = reader.next_frame(&mut pixels).ok()?;
         pixels.truncate(info.buffer_size());
         if info.color_type == png::ColorType::GrayscaleAlpha {
@@ -70,6 +73,10 @@ impl Pictures {
 
     pub(crate) fn fill(&mut self, file: FileKey, content: &[u8]) {
         self.files.insert(file, Picture::read(content).map_or(Known::Broken, |picture| Known::Loaded(picture.into())));
+    }
+
+    pub(crate) fn remove(&mut self, file: &FileKey) {
+        self.files.remove(file);
     }
 
     pub(crate) fn clear(&mut self, layer: Layer) {

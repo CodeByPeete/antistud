@@ -195,6 +195,8 @@ impl Canvas {
         // The last wish for a place counts.
         inner.samples.retain(|before| samples.iter().all(|sample| sample.canvas != before.canvas));
         inner.samples.extend(samples);
+        // They may show what no view does.
+        inner.is_stale = true;
         drop(inner);
         self.redraw();
     }
@@ -248,7 +250,7 @@ impl Canvas {
         let samples = std::mem::take(&mut inner.samples);
         let (Some((renderer, screen)), Some(element)) = (&mut inner.graphics, &inner.element) else { return };
         if let Some(stage) = viewing.eye().part.and_then(|part| inner.stages.get(part)) {
-            for page in sheets(&samples, stage, viewing.eye().camera, size) {
+            for page in sheets(&samples, stage, viewing.eye().camera, size, ratio as f32) {
                 let shots: Vec<_> = page.iter().map(|(_, view)| Shot { scene: stage.scene(), view }).collect();
                 renderer.show(screen, size, &shots);
                 // The browser never shows this, as the real picture follows at once.
@@ -289,7 +291,9 @@ impl Canvas {
 
     /// Makes the scenes again. Parts are only fitted into their views once all of their files are there.
     fn refresh(&self, inner: &mut Inner) {
-        let missing = inner.stages.refresh(&self.app.editor.peek(), &self.app.viewing.peek());
+        let mut viewing = self.app.viewing.peek().clone();
+        viewing.eyes.extend(inner.samples.iter().map(|sample| sample.viewing.eye().clone()));
+        let missing = inner.stages.refresh(&self.app.editor.peek(), &viewing);
         inner.is_complete = missing.is_empty();
         let mut made = self.made;
         spawn_local(async move { made += 1 });
@@ -348,6 +352,7 @@ fn sheets<'a>(
     stage: &Stage,
     camera: Camera,
     [width, height]: [u32; 2],
+    density: f32,
 ) -> Vec<Vec<(&'a HtmlCanvasElement, View)>> {
     let Some(first) = samples.first() else { return Vec::new() };
     let [wide, high] = [first.canvas.width(), first.canvas.height()].map(|size| size.max(1));
@@ -356,7 +361,9 @@ fn sheets<'a>(
         let [x, y, width, height] = [at % columns * wide, at / columns * high, wide, high].map(f64::from);
         let camera = stage.fitting(camera, width, height);
         let frame = Frame { camera, area: Area { x, y, width, height } };
-        (canvas, stage.view(frame, &viewing.eye().display, viewing, &theme(viewing)))
+        let mut view = stage.view(frame, viewing.active, viewing, &theme(viewing));
+        view.look.density = density;
+        (canvas, view)
     };
     let pages = samples.chunks((columns * rows) as usize);
     pages.map(|page| (0..).zip(page).map(view).collect()).collect()
