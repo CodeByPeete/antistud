@@ -135,7 +135,7 @@ pub fn TextPlace() -> Element {
         section { class: "text",
             div { class: "tabs-line",
                 Tabs { label: "What is written", names: vec!["Text".into()], chosen: 0, onchoose: |_| {} }
-                IconButton { icon: "panel-bottom", label: "Text", onclick: move |()| app.run("text") }
+                IconButton { icon: "panel-bottom", label: "Text", onclick: move |()| app.run("text-panel") }
             }
             div { class: "lines", onmounted: mount }
         }

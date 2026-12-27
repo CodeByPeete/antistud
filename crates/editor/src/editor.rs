@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
@@ -8,7 +7,7 @@ use tools::{Refusal, Select, Selection, Setup, Tool, WrongSetting};
 
 use crate::history::{Moment, Step};
 use crate::part::{Answer, Part, PartId, Trial};
-use crate::{Clip, Job, JobResult, Viewing};
+use crate::{Clip, Job, JobResult, Viewing, Work};
 
 /// All open parts and what they need: the whole app without a screen. Pages, the command line and agents only call it.
 #[derive(Debug, Default)]
@@ -197,7 +196,8 @@ impl Editor {
             Select::Added => Selection { lines: applied.inserted.into_iter().collect(), ..Selection::default() },
             Select::These(selection) => selection,
         };
-        part.change(Moment { document: applied.document, selection }, step);
+        let hidden = part.hidden().clone();
+        part.change(Moment { document: applied.document, selection, hidden }, step);
         Ok(())
     }
 
@@ -217,13 +217,18 @@ impl Editor {
         }
     }
 
-    /// The work that is needed to know what the tool would do now. Nothing if no tool is tried or it is known.
+    /// Which work is needed to know what the tool would do now. Nothing if no tool is tried or it is known.
+    pub fn wanted(&self) -> Option<Work> {
+        let part = self.part().filter(|part| part.trial().is_some() && part.outcome().is_none())?;
+        Some(Work { part: part.id(), version: part.version })
+    }
+
+    /// The work that is [wanted](Editor::wanted).
     pub fn job(&self) -> Option<Job> {
-        let part = self.part()?;
-        let trial = part.trial().filter(|_| part.outcome().is_none())?;
+        let (work, part) = (self.wanted()?, self.part()?);
+        let trial = part.trial()?;
         Some(Job {
-            part: part.id(),
-            version: part.version,
+            work,
             tool: trial.tool,
             setup: trial.setup.clone(),
             document: part.document().clone(),
@@ -237,10 +242,10 @@ impl Editor {
 
     /// Takes the result of a [`Job`]. One that comes too late is left out.
     pub fn answer(&mut self, result: JobResult) -> Result<(), Problem> {
-        let Some(part) = self.parts.iter_mut().find(|part| part.id() == result.part) else { return Ok(()) };
+        let Some(part) = self.parts.iter_mut().find(|part| part.id() == result.work.part) else { return Ok(()) };
         let version = part.version;
         let before = part.document().clone();
-        let Some(trial) = part.trial.as_mut().filter(|_| version == result.version) else {
+        let Some(trial) = part.trial.as_mut().filter(|_| version == result.work.version) else {
             tracing::debug!("a result came too late");
             return Ok(());
         };
@@ -267,15 +272,18 @@ impl Editor {
             Select::These(selection) => selection.clone(),
         };
         part.trial = None;
-        if let Some(hide) = &answer.output.hide {
-            let added = hide.added.iter().filter_map(|at| answer.added.get(*at));
-            part.hidden = hide.lines.iter().chain(added).copied().collect();
-        }
-        if answer.output.edit.is_empty() {
+        let hidden = answer.output.hide.as_ref().map_or_else(
+            || part.hidden().clone(),
+            |hide| {
+                let added = hide.added.iter().filter_map(|at| answer.added.get(*at));
+                Selection { lines: hide.lines.iter().chain(added).copied().collect(), ..Selection::default() }
+            },
+        );
+        if answer.output.edit.is_empty() && hidden == *part.hidden() {
             // It has found something without changing it.
             self.select(selection)?;
         } else {
-            part.change(Moment { document: answer.document.clone(), selection }, Step::New);
+            part.change(Moment { document: answer.document.clone(), selection, hidden }, Step::New);
         }
         Ok(answer)
     }
@@ -293,10 +301,5 @@ impl Editor {
     /// Where new lines go.
     pub(crate) fn place(&self) -> Place {
         Place::End
-    }
-
-    /// Lines that aren't shown.
-    pub fn hidden(&self) -> Option<&BTreeSet<LineId>> {
-        self.part().map(|part| &part.hidden)
     }
 }

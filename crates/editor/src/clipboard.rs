@@ -1,10 +1,11 @@
 //! Copying lines, also out of used files, and putting them into a part.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
-use ldraw::{Change, Document, Drawn, LineId, Meaning, Outline, Placed, Point, Shape, ShapeKind, flatten};
+use ldraw::{Change, Document, Drawn, Line, LineId, Meaning, Outline, Placed, Point, Shape, ShapeKind, flatten};
 use mesh::{Matrix, VertexKey};
-use tools::{Kinds, Select, measure};
+use tools::{Kinds, Select, Selection, drawn, measure};
 
 use crate::{Editor, Problem, Step, Viewing};
 
@@ -29,6 +30,11 @@ impl Clip {
     /// Whether there is nothing in it.
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    /// Whether something in it can be seen in a part.
+    pub fn draws(&self) -> bool {
+        self.0.lines().any(|line| Drawn::of(line.meaning()).is_some())
     }
 
     /// The single point it holds, if that is all: it can be used as coordinates.
@@ -129,6 +135,34 @@ impl Editor {
         self.clip = self.selected_lines()?;
         let axes = if viewing.handling.is_global { Matrix::IDENTITY } else { self.pivot().matrix };
         Ok((!self.clip.is_empty()).then(|| self.clip.text(&axes)))
+    }
+
+    /// Deletes what is selected, and shapes of which all points are selected, or even one if neighbours follow.
+    pub fn delete(&mut self) -> Result<(), Problem> {
+        let part = self.part().ok_or(Problem::NoPart)?;
+        let (document, selection) = (part.document(), part.selection());
+        if selection.is_empty() {
+            return Err(Problem::NothingSelected);
+        }
+        let is_held = |point: &Point| selection.points.contains_key(&VertexKey::new(*point));
+        let mut changes = Vec::new();
+        let mut before: Option<&Arc<Line>> = None;
+        for line in document.lines() {
+            let is_deleted = selection.lines.contains(&line.id())
+                || drawn(line.meaning()).is_some_and(|(shape, _)| match shape.points() {
+                    points if self.moves_neighbours => points.iter().any(is_held),
+                    points => points.iter().all(is_held),
+                });
+            if is_deleted {
+                // What turns the next file inside out goes with that file.
+                let turns = before.filter(|before| {
+                    *before.meaning() == Meaning::InvertNext && matches!(line.meaning(), Meaning::Reference(_))
+                });
+                changes.extend(turns.into_iter().chain([line]).map(|line| Change::Remove(line.id())));
+            }
+            before = Some(line);
+        }
+        self.edit(&changes.into_iter().collect(), Select::These(Selection::default()), Step::New)
     }
 
     /// What was copied last.

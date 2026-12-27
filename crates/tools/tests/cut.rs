@@ -6,10 +6,10 @@ mod common;
 use std::collections::{BTreeMap, BTreeSet};
 
 use decimal::Decimal;
-use ldraw::{Colour, Document, Meaning, ShapeKind, flatten};
+use ldraw::{Colour, Document, Library, Meaning, Palette, Place, ShapeKind, flatten};
 use mesh::crossing::{crossing, inner_point, pierces, triangles};
 use mesh::{Matrix, Placement, Vector, VertexKey};
-use tools::{Select, SettingValue};
+use tools::{Input, Select, Selection, SettingValue, Tool};
 
 type Line = [Vector; 2];
 
@@ -215,6 +215,52 @@ fn cut_colours() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
+/// A closed box from -10 to 10.
+const BOX: &str = "4 16 -10 -10 -10 10 -10 -10 10 10 -10 -10 10 -10\n4 16 -10 -10 10 10 -10 10 10 10 10 -10 10 10
+4 16 -10 -10 -10 10 -10 -10 10 -10 10 -10 -10 10\n4 16 -10 10 -10 10 10 -10 10 10 10 -10 10 10
+4 16 -10 -10 -10 -10 10 -10 -10 10 10 -10 -10 10\n4 16 10 -10 -10 10 10 -10 10 10 10 10 -10 10";
+
+/// proves: GEA-132
+#[test]
+fn colours_say_what_is_inside() {
+    let pieces = |walls: &str, kind| {
+        let part = format!("{walls}\n4 16 -21 1 -23 21 1 -23 21 1 23 -21 1 23\n2 24 -21 1 0 21 1 0");
+        let document = Document::parse(&part);
+        let lines = document.lines().rev().take(2).map(|line| line.id()).collect();
+        let input = Input {
+            document: &document,
+            file: None,
+            library: &Library::default(),
+            palette: &Palette::default(),
+            selection: &Selection { lines, ..Selection::default() },
+            place: Place::End,
+            progress: &|_| {},
+        };
+        let output =
+            Tool::named("cut-crossing").unwrap().run(&input, &setup(vec![("colours", "true".into())])).unwrap();
+        let text = document.apply(&output.edit).unwrap().document.text();
+        let level = shapes(&text).into_iter().filter(move |shape| {
+            shape.kind().is_face() == kind && shape.points().iter().all(|point| point[1] == Decimal::ONE)
+        });
+        let place = |shape: &ldraw::Shape| {
+            let is_inside = |point: &ldraw::Point| [0, 2].iter().all(|axis| point[*axis].abs() <= Decimal::from(10));
+            (shape.points().iter().all(is_inside), shape.colour.to_string())
+        };
+        level.map(|shape| place(&shape)).collect::<BTreeSet<_>>()
+    };
+    let colours =
+        |inside: &str, outside: &str| BTreeSet::from([(true, inside.to_owned()), (false, outside.to_owned())]);
+    assert_eq!(pieces(BOX, true), colours("11", "14"));
+    assert_eq!(pieces(BOX, false), colours("1", "28"));
+    // Without the wall that a look out of the box meets, nothing is inside of it for sure.
+    let unsure = |kind, colour: &str| {
+        let walls = |gap| BOX.lines().enumerate().filter(move |(at, _)| *at != gap).map(|(_, wall)| wall);
+        let open = |gap| walls(gap).collect::<Vec<_>>().join("\n");
+        (0..6).filter(|gap| pieces(&open(*gap), kind).contains(&(true, colour.to_owned()))).count()
+    };
+    assert_eq!((unsure(true, "7"), unsure(false, "0")), (2, 2));
+}
+
 /// How large all surfaces are together.
 fn area(text: &str) -> f64 {
     let triangle = |[a, b, c]: [ldraw::Point; 3]| (b - a).cross(c - a).real().length() / 2.0;
@@ -348,6 +394,21 @@ fn pattern() {
         };
         assert!(ours.iter().chain(&theirs).all(|face| front(face) == front(&ours[0])), "{}", job.name);
     }
+}
+
+/// proves: GEA-136
+#[test]
+fn patterns_need_a_flat_closed_outline() {
+    let tried = |points: &[&str]| {
+        let lines: Vec<String> = points.windows(2).map(|ends| format!("2 24 {} {}", ends[0], ends[1])).collect();
+        common::change("pattern", &lines.join("\n"), &[])
+    };
+    let refused = |points: &[&str]| tried(points).unwrap_err().to_string();
+    assert_eq!(refused(&["0 0 0", "10 0 0", "10 10 0", "0 10 0"]), "The outline has an open end");
+    assert_eq!(refused(&["0 0 0", "10 0 0", "10 10 5", "0 10 0", "0 0 0"]), "The outline isn't flat");
+    assert_eq!(refused(&["0 0 0", "10 0 0", "20 0 0", "0 0 0"]), "The outline has no area");
+    let (text, output) = tried(&["0 0 0", "10 0 0", "10 10 0", "0 10 0", "0 0 0"]).unwrap();
+    assert!((area(&text) - 100.0).abs() < 1e-9 && output.select == Select::Added, "{text}");
 }
 
 /// The plane of a job of the original, in our words.

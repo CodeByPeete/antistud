@@ -16,7 +16,7 @@ use crate::controls::Splitter;
 use crate::popover::{Menu, Popover};
 pub use canvas::Canvas;
 use dock::{Dock, ViewTools};
-pub use menus::{AddMenu, DisplayMenu, LayoutMenu, SnapMenu, ViewMenu};
+pub use menus::{AddMenu, DisplayMenu, GroupMenu, LayoutMenu, SnapMenu, UnitsMenu, ViewMenu};
 use over::Over;
 use pointer::{Handlers, use_pointer};
 use status::Status;
@@ -26,7 +26,7 @@ use status::Status;
 pub fn Views() -> Element {
     let app = use_app();
     let canvas = use_context::<Canvas>();
-    let Handlers { down, moved, up, cancel, leave, wheel } = use_pointer(app, &canvas);
+    let Handlers { down, moved, up, cancel, leave, twice, wheel } = use_pointer(app, &canvas);
     let mount = {
         let canvas = canvas.clone();
         move |event: Event<MountedData>| canvas.mount(&event)
@@ -49,6 +49,7 @@ pub fn Views() -> Element {
                 onpointerup: move |event| up.call(event),
                 onpointercancel: move |_| cancel.call(()),
                 onpointerleave: move |_| leave.call(()),
+                ondoubleclick: move |event| twice.call(event),
                 onwheel: move |event| wheel.call(event),
                 oncontextmenu: move |event| event.prevent_default(),
             }

@@ -106,7 +106,7 @@ impl Editor {
             Start::Line(code) => self.line(Some(Colour::Code(code))).map(|ends| Some(ends).write()),
             Start::LastPoint => self.chosen_point().map(|point| point.write()),
             Start::Neighbours => Some(self.moves_neighbours.write()),
-            Start::Hidden => self.hidden().map(|lines| Lines(lines.clone()).write()),
+            Start::Hidden => self.part().map(|part| Lines(part.hidden().lines.clone()).write()),
         }
     }
 

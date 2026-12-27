@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use mesh::{Placement, Vector};
 
-use crate::Frame;
+use crate::{Frame, Trees};
 
 /// Names what something belongs to, for whoever fills the Scene.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -122,6 +122,8 @@ pub struct Model {
     pub faces: Vec<Face>,
     /// Its lines and dots.
     pub strokes: [Vec<Stroke>; Layer::COUNT],
+    /// Makes it quick to find things in it.
+    pub trees: Trees,
 }
 
 impl Model {
@@ -160,13 +162,15 @@ pub struct Instance {
     pub mark: Mark,
     /// What it belongs to. Without one, the tags inside count.
     pub tag: Option<Tag>,
+    /// Added to the tags inside, which then say what something is in [`Instance::tag`].
+    pub first: u64,
 }
 
 impl Instance {
     /// A model where it is, with everything as it says itself.
     pub fn plain(model: Arc<Model>, main: [u8; 4], edge: [u8; 4]) -> Self {
         let placement = Placement::IDENTITY;
-        Self { model, placement, main, edge, inverted: false, clipped: true, mark: Mark::None, tag: None }
+        Self { model, placement, main, edge, inverted: false, clipped: true, mark: Mark::None, tag: None, first: 0 }
     }
 }
 

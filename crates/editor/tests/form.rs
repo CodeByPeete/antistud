@@ -122,3 +122,22 @@ fn a_tool_says_what_it_would_do() {
     select(&mut editor, &[0, 1]);
     assert_eq!(told(&mut editor, "colour"), said("2 coloured lines.", "Change 2 lines", true));
 }
+
+#[test]
+fn what_a_tool_hides_is_undone_with_it() {
+    let mut editor = editor("2 24 0 0 1 1 0 1\n2 24 0 0 -1 1 0 -1");
+    let hidden = |editor: &Editor| {
+        let part = editor.part().unwrap();
+        let hidden = part.hidden().lines.iter().filter_map(|line| part.document().line(*line));
+        hidden.map(|line| line.text().to_owned()).collect::<Vec<_>>()
+    };
+    let show = |what: &str| [("show".to_owned(), what.to_owned())].into();
+    editor.apply_now(Tool::named("halve").unwrap(), show("front")).unwrap();
+    assert_eq!(hidden(&editor), ["2 24 0 0 -1 1 0 -1"]);
+    editor.apply_now(Tool::named("halve").unwrap(), show("behind")).unwrap();
+    assert_eq!(hidden(&editor), ["2 24 0 0 1 1 0 1"]);
+    editor.run(&mut Viewing::default(), "undo").unwrap();
+    assert_eq!(hidden(&editor), ["2 24 0 0 -1 1 0 -1"]);
+    editor.run(&mut Viewing::default(), "undo").unwrap();
+    assert_eq!(hidden(&editor), [""; 0]);
+}

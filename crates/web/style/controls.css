@@ -113,6 +113,27 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A row with a button of its own, which shows when the row is used. */
+.row-with {
+  display: flex;
+  align-items: center;
+}
+
+.row-with .icon-button {
+  opacity: 0;
+}
+
+.row-with:hover .icon-button,
+.row-with .icon-button:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .row-with .icon-button {
+    opacity: 1;
+  }
+}
+
 .row.on,
 .row.open {
   background: var(--fill2);
@@ -320,12 +341,18 @@
 /* Only for work that takes long enough to notice. */
 .busy {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: inherit;
-  border-radius: inherit;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--fill2);
   animation: appear 0.1s 0.3s backwards;
+}
+
+.busy i {
+  display: block;
+  height: 100%;
+  min-width: 6px;
+  background: var(--hold);
+  transition: width 0.2s;
 }
 
 @keyframes appear {

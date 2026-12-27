@@ -17,7 +17,10 @@ pub fn Over() -> Element {
         let sketches = frames.map(|(eye, frame)| {
             let handles = viewing.handles(&editor, eye, frame);
             let sketches = handles.map(|handles| handles.sketches(handling.touched, handling.axes));
-            (frame.area, sketches.unwrap_or_default())
+            let hint = canvas.hint.read();
+            let hint = hint.as_ref().filter(|(at, _)| *at == eye).map(|(_, hint)| hint.sketches(&frame));
+            let sketches = hint.into_iter().chain(sketches).flatten();
+            (frame.area, sketches.collect::<Vec<_>>())
         });
         sketches.collect::<Vec<_>>()
     });

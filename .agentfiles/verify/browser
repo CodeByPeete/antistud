@@ -54,8 +54,14 @@ JSON
     echo "The page is open at http://127.0.0.1:$(cat "$state/port")/. Pictures go to $state."
     ;;
   walk)
-    # Walks find their page and the folder for pictures here.
-    { printf 'async page => { const url = "http://127.0.0.1:%s/", pictures = "%s"; return (' "$(cat "$state/port")" "$state"; cat "$root/.agentfiles/verify/walks/$2.js"; echo ')(page, url, pictures); }'; } > "$state/walk.js"
+    # Walks find their page, the folder for pictures and verify/table.js here.
+    {
+      printf 'async page => { const url = "http://127.0.0.1:%s/", pictures = "%s"; const table = (' "$(cat "$state/port")" "$state"
+      cat "$root/.agentfiles/verify/table.js"
+      printf ')(page, url, pictures, "%s"); return (' "$2"
+      cat "$root/.agentfiles/verify/walks/$2.js"
+      echo ')(page, url, pictures, table); }'
+    } > "$state/walk.js"
     cli --raw run-code --filename=walk.js
     ;;
   cli) shift && cli "$@" ;;

@@ -201,3 +201,22 @@ texmap-x.symsplitter	only theirs: 0 !: 4 16 0 0 0 10 0 0 10 10 0 0 10 0	lines fo
 texmap-x.symsplitter	only theirs: 0 !: 1 16 15 0 0 5 0 0 0 10 0 0 0 5 48\4-4cyli.dat	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
 texmap-x.symsplitter	only theirs: 0 !: 1 16 25 5 0 5 0 0 0 5 0 0 0 5 48\8-8sphe.dat	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
 symsplitter-cut.symsplitter	only ours:   4 16 -6 -8 6 -20 -8 23.875 -20 -8 -23.875 -6 -8 -6	it only touches the plane, so it stays whole; the original loses half of it
+3001.line2.hand	only theirs: 2 24 1 2 3 1 2 3	an edge between two equal points is nothing
+3001.line2-colour.hand	only theirs: 2 2 1 2 3 1 2 3	an edge between two equal points is nothing
+cw.triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.quad.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+4070.like-point.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+4070.like-edge.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+4070.like-face.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+4070.chosen-like-face.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+surface_intersection.like-point.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+2654a.like-point.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+2654a.like-edge.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+2654a.like-face.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+cw.like-point.hand	fronts	the handles point to the back of the surface, in clockwise files as well
+cw.like-edge.hand	fronts	the handles point to the back of the surface, in clockwise files as well
+cw.like-face.hand	fronts	the handles point to the back of the surface, in clockwise files as well
+cw.press1-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.press2-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.press5-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.press7-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
