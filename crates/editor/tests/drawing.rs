@@ -570,7 +570,7 @@ fn the_same_conditional_lines_are_seen() {
         for (at, word) in words.enumerate() {
             let number: i64 = word.parse().unwrap();
             if view == 0 {
-                easels.push(Easel::new(&part.line_at(number.unsigned_abs() as usize - 1).unwrap().text()));
+                easels.push(Easel::new(part.line_at(number.unsigned_abs() as usize - 1).unwrap().text()));
             }
             easels[at].camera = Camera { orientation, ..easels[at].camera };
             let is_seen = easels[at].draw().0.pixels.iter().any(|part| *part > 0);

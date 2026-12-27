@@ -50,7 +50,7 @@ fn distances_and_angles_have_the_same_numbers() {
             let mut theirs = line.split('\t');
             let number: usize = theirs.next().unwrap().parse().unwrap();
             let text = part.line_at(number - 1).unwrap().text();
-            let sketches = seen(&Bench::new(&text), Viewpoint::Front, None);
+            let sketches = seen(&Bench::new(text), Viewpoint::Front, None);
             let ours: Vec<_> = texts(&sketches).into_iter().filter(|words| *words != "*").collect();
             let theirs: Vec<_> = theirs.collect();
             assert_eq!(ours.len(), theirs.len(), "{text}");

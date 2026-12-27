@@ -167,7 +167,7 @@ fn corners_get_the_same_places_in_a_picture() {
         let words: Vec<&str> = line.split('\t').collect();
         let written = part.line_at(words[0].parse::<usize>().unwrap() - 1).unwrap();
         if words[1] == "picture" {
-            let projection = projection(&written.text());
+            let projection = projection(written.text());
             assert_eq!([&projection.picture, projection.gloss.as_deref().unwrap_or("null")], words[2..]);
             now = Some(projection);
             continue;
