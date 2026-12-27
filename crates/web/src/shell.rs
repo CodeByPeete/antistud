@@ -248,7 +248,7 @@ fn press(mut app: App, event: &Press) {
     if is_typing() && !control {
         return;
     }
-    if let Some(command) = app.settings.peek().command(&keys) {
+    if let Some(command) = app.settings.peek().command(&keys, &app.editor.peek()) {
         event.prevent_default();
         app.run(command.id);
     }
