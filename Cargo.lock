@@ -341,10 +341,12 @@ version = "0.1.0"
 dependencies = [
  "editor",
  "ldraw",
+ "miniz_oxide 0.8.9",
  "png",
  "pollster",
  "serde_json",
  "tools",
+ "tracing",
  "viewport",
 ]
 
@@ -1072,6 +1074,8 @@ name = "editor"
 version = "0.1.0"
 dependencies = [
  "decimal",
+ "futures-channel",
+ "imbl",
  "ldraw",
  "mesh",
  "miniz_oxide 0.8.9",

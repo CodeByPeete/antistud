@@ -10,7 +10,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Author, Home, Places};
+use tools::WrongSetting;
+
+use crate::{Author, Home, Places, Request};
 
 pub use appearance::Appearance;
 pub use keys::KeyInUse;
@@ -128,6 +130,18 @@ impl Settings {
         }
         self.recent.truncate(MOST_RECENT);
         self.repair_keys();
+    }
+
+    /// Does what a command asked for, if it only has to do with settings. Says whether it was that.
+    pub fn answer(&mut self, request: &Request) -> Result<bool, WrongSetting> {
+        match request {
+            Request::Set(name, value) => Preference::named(name)?.write(self, value)?,
+            Request::Toggle(name) => Preference::named(name)?.toggle(self),
+            Request::ResizePalette(size) => self.palette.resize(usize::from(*size)),
+            Request::ResetSettings => *self = Self::default(),
+            _ => return Ok(false),
+        }
+        Ok(true)
     }
 
     /// Notes that something was opened or saved.

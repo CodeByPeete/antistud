@@ -11,6 +11,8 @@ workspace = true
 
 [dependencies]
 decimal.workspace = true
+futures-channel.workspace = true
+imbl.workspace = true
 ldraw.workspace = true
 mesh.workspace = true
 miniz_oxide.workspace = true

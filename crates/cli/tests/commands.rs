@@ -1,0 +1,246 @@
+//! The program as somebody uses it: started with words, answering in JSON, working on files.
+
+use std::error::Error;
+use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use serde_json::Value;
+
+type Outcome = Result<(), Box<dyn Error>>;
+
+/// A folder that is gone after the test.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> std::io::Result<Self> {
+        let path = std::env::temp_dir().join(format!("part-editor-{name}-{}", std::process::id()));
+        fs::create_dir_all(&path)?;
+        Ok(Self(path))
+    }
+
+    /// With a small library, a project and settings.
+    fn with_files(name: &str) -> std::io::Result<Self> {
+        let folder = Self::new(name)?;
+        for (path, text) in [
+            (
+                "library/LDConfig.ldr",
+                "0 LDraw.org Configuration File\n0 !COLOUR Red CODE 4 VALUE #C91A09 EDGE #333333\n",
+            ),
+            ("library/p/box.dat", "0 Box\n0 !LDRAW_ORG Primitive UPDATE 2025-02\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n"),
+            (
+                "library/parts/brick.dat",
+                "0 Brick  2 x  4\n0 !LDRAW_ORG Part UPDATE 2026-01\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat\n",
+            ),
+            (
+                "project/parts/own.dat",
+                "0 Own\n0 Name: own.dat\n0 !LDRAW_ORG Unofficial_Part\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 s\\piece.dat\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n",
+            ),
+            ("project/parts/s/piece.dat", "0 ~Piece\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat\n"),
+            ("unofficial/parts/other.dat", "0 Other\n"),
+            ("settings.json", r#"{"author":{"name":"Ann Example","user":"annex"}}"#),
+        ] {
+            folder.write(path, text)?;
+        }
+        Ok(folder)
+    }
+
+    fn write(&self, path: &str, content: impl AsRef<[u8]>) -> std::io::Result<()> {
+        let path = self.0.join(path);
+        path.parent().map_or(Ok(()), fs::create_dir_all)?;
+        fs::write(path, content)
+    }
+
+    fn text(&self, path: &str) -> std::io::Result<String> {
+        fs::read_to_string(self.0.join(path))
+    }
+
+    fn has(&self, path: &str) -> bool {
+        self.0.join(path).exists()
+    }
+
+    /// The program with the places of this folder.
+    fn command(&self) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_cli"));
+        command.current_dir(&self.0).env_remove("LDRAWDIR");
+        command.args("--library library --project project --unofficial unofficial --settings settings.json".split(' '));
+        command
+    }
+
+    fn answer(&self, words: &str) -> Result<Result<Value, String>, Box<dyn Error>> {
+        let answer = self.command().args(words.split(' ').map(|word| word.replace('_', " "))).output()?;
+        let value: Value = serde_json::from_slice(&answer.stdout)?;
+        let error = value["error"].as_str().map(str::to_owned);
+        assert_eq!(answer.status.success(), error.is_none(), "{value}");
+        Ok(error.map_or(Ok(value), Err))
+    }
+
+    /// What it says to words separated by spaces, with `_` for a space in one.
+    fn ask(&self, words: &str) -> Result<Value, Box<dyn Error>> {
+        Ok(self.answer(words)??)
+    }
+
+    fn refusal(&self, words: &str) -> Result<String, Box<dyn Error>> {
+        Ok(self.answer(words)?.err().ok_or("it did it")?)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn a_part_is_made_changed_renamed_and_copied() -> Outcome {
+    let folder = Folder::with_files("make")?;
+    let made = folder.ask("run new kind=part name=lamp title=Lamp_with_Cord")?;
+    assert_eq!(made["files"], serde_json::json!(["parts/lamp.dat"]));
+    let text = folder.text("project/parts/lamp.dat")?;
+    assert!(text.starts_with("0 Lamp with Cord\r\n0 Name: lamp.dat\r\n0 Author: Ann Example [annex]\r\n"), "{text}");
+    assert!(folder.refusal("run new kind=part name=brick title=x")?.contains("brick.dat"));
+
+    folder.ask("run rename parts/lamp.dat kind=subpart name=cord.dat")?;
+    assert!(!folder.has("project/parts/lamp.dat"));
+    assert!(folder.text("project/parts/s/cord.dat")?.contains("0 Name: s\\cord.dat"));
+
+    folder.ask("run subfile parts/own.dat --lines 5 name=owns01 cut=true")?;
+    assert!(folder.text("project/parts/own.dat")?.contains("s\\owns01.dat"));
+    assert!(folder.text("project/parts/s/owns01.dat")?.contains("4 16 0 0 0 1 0 0 1 1 0 0 1 0"));
+
+    let copied = folder.ask("run copy-to-unofficial parts/own.dat with=needed")?;
+    assert_eq!(copied["files"].as_array().map(Vec::len), Some(3), "{copied}");
+    folder.write("unofficial/parts/own.dat", "0 Somebody else's\n")?;
+    let refused = folder.refusal("run copy-to-unofficial parts/own.dat with=nothing")?;
+    assert!(refused.contains("parts/own.dat"), "{refused}");
+    assert_eq!(folder.text("unofficial/parts/own.dat")?, "0 Somebody else's\n");
+    folder.ask("run copy-to-unofficial parts/own.dat with=nothing --replace")?;
+    assert_eq!(folder.text("unofficial/parts/own.dat")?, folder.text("project/parts/own.dat")?);
+    Ok(())
+}
+
+#[test]
+fn an_archive_has_everything_that_is_not_released() -> Outcome {
+    let folder = Folder::with_files("archive")?;
+    let picture =
+        "0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 face.png\n0 !TEXMAP END\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 gone.dat\n";
+    folder.write("project/parts/own.dat", format!("{}{picture}", folder.text("project/parts/own.dat")?))?;
+    folder.write("project/parts/textures/face.png", b"picture")?;
+    let answer = folder.ask("run export parts/own.dat --out own.zip")?;
+    assert_eq!(answer["missing"], serde_json::json!({ "gone.dat": "own.dat" }));
+    let archive = fs::read(folder.0.join("own.zip"))?;
+    let entries = editor::entries(&archive)?;
+    let paths: Vec<&str> = entries.iter().map(|entry| &*entry.path).collect();
+    assert_eq!(paths, ["parts/own.dat", "parts/s/piece.dat", "parts/textures/face.png"]);
+    Ok(())
+}
+
+#[test]
+fn an_stl_file_becomes_a_part() -> Outcome {
+    let folder = Folder::with_files("stl")?;
+    fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../editor/tests/files/text.stl"), folder.0.join("shape.stl"))?;
+    folder.ask("run import shape.stl")?;
+    assert!(folder.text("shape.dat")?.contains("\r\n3 16 "));
+    Ok(())
+}
+
+#[test]
+fn settings_are_shown_changed_and_taken_over() -> Outcome {
+    let folder = Folder::with_files("settings")?;
+    let value = |settings: &Value, name: &str| {
+        settings.as_array()?.iter().find(|known| known["name"] == name)?["usual"].as_str().map(str::to_owned)
+    };
+    assert_eq!(value(&folder.ask("settings")?, "user").as_deref(), Some("annex"));
+    folder.ask("settings theme=dark autosave=5")?;
+    let changed = folder.ask("settings")?;
+    assert_eq!([value(&changed, "theme"), value(&changed, "autosave")], [Some("dark".into()), Some("5".into())]);
+    assert!(folder.refusal("settings autosave=11")?.contains("autosave"));
+    folder.ask("run theme")?;
+    assert_ne!(value(&folder.ask("settings")?, "theme").as_deref(), Some("dark"));
+    let original = Path::new(env!("CARGO_MANIFEST_DIR")).join("../editor/tests/files/original/settings.gz");
+    fs::copy(original, folder.0.join("settings.gz"))?;
+    let taken = folder.ask("settings --from settings.gz")?;
+    assert_eq!(value(&taken["settings"], "theme").as_deref(), Some("dracula"));
+    Ok(())
+}
+
+#[test]
+fn a_pack_says_the_same_as_its_library() -> Outcome {
+    let folder = Folder::with_files("pack")?;
+    let packs = folder.ask("pack packs")?;
+    assert_eq!(packs["packs"][0]["release"], "2026-01");
+    let again = folder.ask("pack again")?;
+    assert_eq!(packs, again, "the same library gives the same pack");
+    let found = folder.ask("find brick 2 x 4 --library packs")?;
+    assert_eq!(found[0]["file"], "parts/brick.dat");
+    // Folders have no list of titles, but are found as well.
+    assert_eq!(folder.ask("find brick 2 x 4")?[0], found[0]);
+    let read = |library: &str| {
+        let words = ["run", "export", "library/parts/brick.dat", "--out", "brick.zip", "--library", library];
+        let answer = Command::new(env!("CARGO_BIN_EXE_cli")).current_dir(&folder.0).args(words).output()?;
+        Ok::<_, Box<dyn Error>>((answer.status.success(), fs::read(folder.0.join("brick.zip"))?))
+    };
+    assert_eq!(read("packs")?, read("library")?);
+    Ok(())
+}
+
+/// The system ends the program in the middle of writing, as the file may not become larger than 4 KB.
+///
+/// proves: INT-314
+#[cfg(unix)]
+#[test]
+fn a_program_that_dies_while_it_writes_leaves_the_old_file() -> Outcome {
+    let folder = Folder::with_files("die")?;
+    let line = "4 16 0 0 0 1 0 0 1 1 0 0 1 0\r\n";
+    let old = format!("0 Large\r\n0 Name: large.dat\r\n{}", line.repeat(2000));
+    folder.write("project/parts/large.dat", &old)?;
+    let limited = "ulimit -c 0; ulimit -f 4; exec \"$0\" \"$@\"";
+    let program = env!("CARGO_BIN_EXE_cli");
+    let words = "--library library --project project run rename parts/large.dat kind=part name=heavy.dat".split(' ');
+    let ended = Command::new("bash").args(["-c", limited, program]).args(words).current_dir(&folder.0).output()?;
+    assert!(!ended.status.success(), "it must not get through");
+    assert_eq!(folder.text("project/parts/large.dat")?, old);
+    assert!(!folder.has("project/parts/heavy.dat"));
+    folder.ask("run rename parts/large.dat kind=part name=heavy.dat")?;
+    assert!(folder.text("project/parts/heavy.dat")?.ends_with(&line.repeat(2000)));
+    assert!(!folder.has("project/parts/large.dat"));
+    Ok(())
+}
+
+#[test]
+fn the_server_gives_out_its_folder_and_nothing_else() -> Outcome {
+    let folder = Folder::with_files("serve")?;
+    folder.write("page/index.html", "<title>Hello</title>")?;
+    folder.write("page/a b.dat", "0 a")?;
+    let mut server = folder.command().args(["serve", "page"]).stdout(Stdio::piped()).spawn()?;
+    let result = (|| {
+        let mut first = String::new();
+        BufReader::new(server.stdout.take().ok_or("no answer")?).read_line(&mut first)?;
+        let first: Value = serde_json::from_str(&first)?;
+        let address = first["address"].as_str().ok_or("no address")?;
+        let host = address.trim_start_matches("http://").trim_end_matches('/').to_owned();
+        let get = |method: &str, target: &str| -> Result<String, Box<dyn Error>> {
+            let mut stream = TcpStream::connect(&host)?;
+            write!(stream, "{method} {target} HTTP/1.1\r\nHost: {host}\r\n\r\n")?;
+            stream.shutdown(std::net::Shutdown::Write)?;
+            let mut answer = String::new();
+            stream.read_to_string(&mut answer)?;
+            Ok(answer)
+        };
+        assert!(get("GET", "/")?.ends_with("\r\n\r\n<title>Hello</title>"));
+        assert!(get("GET", "/a%20b.dat?x")?.ends_with("\r\n\r\n0 a"));
+        assert!(get("HEAD", "/")?.ends_with("\r\n\r\n"));
+        for target in
+            ["/../settings.json", "/%2e%2e/settings.json", "//etc/passwd", "/..%5csettings.json", "/missing", "/%"]
+        {
+            assert!(get("GET", target)?.starts_with("HTTP/1.1 404"), "{target}");
+        }
+        assert!(get("POST", "/")?.starts_with("HTTP/1.1 405"));
+        Ok(())
+    })();
+    server.kill()?;
+    server.wait()?;
+    result
+}

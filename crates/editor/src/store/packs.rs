@@ -1,6 +1,8 @@
 use std::cell::RefCell;
-use std::collections::VecDeque;
-use std::rc::Rc;
+use std::collections::{HashMap, VecDeque};
+use std::rc::{Rc, Weak};
+
+use futures_channel::oneshot;
 
 use super::{Pack, Store, StoreError, inflate};
 
@@ -11,8 +13,13 @@ pub struct Packs<S> {
     folder: String,
     from: Rc<S>,
     /// The blocks that were read last. Files that are used together are mostly in the same ones.
-    recent: RefCell<VecDeque<(u32, Rc<Vec<u8>>)>>,
+    recent: RefCell<VecDeque<(u32, Block)>>,
+    /// Who else waits for a block that is on its way. It is gone as soon as nobody fetches the block any more.
+    fetched: RefCell<HashMap<u32, Weak<Waiting>>>,
 }
+
+type Block = Rc<Vec<u8>>;
+type Waiting = RefCell<Vec<oneshot::Sender<Block>>>;
 
 /// How many blocks stay open.
 const MOST_RECENT: usize = 48;
@@ -23,7 +30,7 @@ impl<S: Store> Packs<S> {
     /// Opens the pack in a folder.
     pub async fn open(from: Rc<S>, folder: &str) -> Result<Self, StoreError> {
         let pack = Rc::new(Pack::read(&from.read(&format!("{folder}/index")).await?)?);
-        Ok(Self { pack, folder: folder.to_owned(), from, recent: RefCell::default() })
+        Ok(Self { pack, folder: folder.to_owned(), from, recent: RefCell::default(), fetched: RefCell::default() })
     }
 
     /// What is in it.
@@ -31,11 +38,24 @@ impl<S: Store> Packs<S> {
         &self.pack
     }
 
-    async fn block(&self, number: u32) -> Result<Rc<Vec<u8>>, StoreError> {
-        let known = self.recent.borrow().iter().find(|(known, _)| *known == number).map(|(_, block)| Rc::clone(block));
-        if let Some(block) = known {
-            return Ok(block);
+    /// A block, which is fetched only once however many files are wanted from it at the same time.
+    async fn block(&self, number: u32) -> Result<Block, StoreError> {
+        loop {
+            let known = self.recent.borrow().iter().find(|(known, _)| *known == number).map(|(_, block)| block.clone());
+            if let Some(block) = known {
+                return Ok(block);
+            }
+            let Some(waiting) = self.fetched.borrow().get(&number).and_then(Weak::upgrade) else { break };
+            let (tell, told) = oneshot::channel();
+            waiting.borrow_mut().push(tell);
+            drop(waiting);
+            if let Ok(block) = told.await {
+                return Ok(block);
+            }
+            // Whoever fetched it has failed or given up.
         }
+        let waiting = Rc::new(Waiting::default());
+        self.fetched.borrow_mut().insert(number, Rc::downgrade(&waiting));
         let path = format!("{}/{number}", self.folder);
         let block = inflate(&self.from.read(&path).await?, LIMIT).ok_or(StoreError::Damaged(path))?;
         let block = Rc::new(block);
@@ -44,6 +64,8 @@ impl<S: Store> Packs<S> {
             recent.pop_front();
         }
         recent.push_back((number, Rc::clone(&block)));
+        // Those that gave up don't hear it.
+        waiting.take().into_iter().for_each(|other| drop(other.send(Rc::clone(&block))));
         Ok(block)
     }
 }

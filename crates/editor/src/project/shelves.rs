@@ -1,12 +1,14 @@
-use std::collections::BTreeMap;
 use std::rc::Rc;
+
+use imbl::OrdMap;
 
 use ldraw::{FileKey, Layer};
 
 use super::Home;
 
 /// Which [`Store`](crate::Store) has the files of which [`Layer`], and how their names are spelled there. A layer may
-/// have several, for example an own folder in front of a pack.
+/// have several, for example an own folder in front of a pack. A copy costs nothing, so that whoever waits for files
+/// takes one along.
 #[derive(Debug)]
 pub struct Shelves<S> {
     shelves: Vec<Shelf<S>>,
@@ -18,7 +20,7 @@ struct Shelf<S> {
     store: Rc<S>,
     is_writable: bool,
     /// The path as others name it, and as it is spelled.
-    files: BTreeMap<FileKey, String>,
+    files: OrdMap<FileKey, String>,
 }
 
 /// What is different after looking again.
@@ -28,6 +30,18 @@ pub struct News {
     pub new: Vec<FileKey>,
     /// Files that are gone.
     pub gone: Vec<FileKey>,
+}
+
+impl<S> Clone for Shelves<S> {
+    fn clone(&self) -> Self {
+        Self { shelves: self.shelves.clone() }
+    }
+}
+
+impl<S> Clone for Shelf<S> {
+    fn clone(&self) -> Self {
+        Self { store: Rc::clone(&self.store), files: self.files.clone(), ..*self }
+    }
 }
 
 impl<S> Default for Shelves<S> {
@@ -40,13 +54,13 @@ impl<S> Shelves<S> {
     /// Adds a store behind those that a layer has already, or says again which files one has. When two names differ
     /// only in capitals, the first one counts.
     pub fn put(&mut self, layer: Layer, store: &Rc<S>, is_writable: bool, paths: Vec<String>) -> News {
-        let mut files = BTreeMap::new();
+        let mut files = OrdMap::new();
         for path in paths {
             files.entry(FileKey::new(layer, &path)).or_insert(path);
         }
         let known = self.shelves.iter_mut().find(|shelf| shelf.layer == layer && Rc::ptr_eq(&shelf.store, store));
         let before = known.map(|shelf| std::mem::replace(&mut shelf.files, files.clone()));
-        let only_in = |some: &BTreeMap<FileKey, String>, others: &BTreeMap<FileKey, String>| {
+        let only_in = |some: &OrdMap<FileKey, String>, others: &OrdMap<FileKey, String>| {
             some.keys().filter(|file| !others.contains_key(*file)).cloned().collect()
         };
         match before {

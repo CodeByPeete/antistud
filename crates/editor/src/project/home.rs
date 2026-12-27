@@ -33,6 +33,11 @@ impl Home {
         Kind::of_path(&self.path).unwrap_or(Kind::Part)
     }
 
+    /// Its path in a library: that of its folder, or of a part if its folder says nothing.
+    pub fn usual_path(&self) -> String {
+        if Kind::of_path(&self.path).is_some() { self.path.clone() } else { Kind::Part.path(self.name()) }
+    }
+
     /// Whether it is in one of the folders where others find it.
     pub fn is_in_place(&self) -> bool {
         self.layer == Layer::Beside || Kind::of_path(&self.path).is_some()

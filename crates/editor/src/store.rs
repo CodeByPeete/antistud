@@ -1,3 +1,4 @@
+mod all;
 mod memory;
 mod pack;
 mod packs;
@@ -5,6 +6,7 @@ mod zip;
 
 use std::fmt;
 
+pub use all::all;
 pub use memory::Memory;
 pub use pack::{Built, Pack, PackedFile, Shelf, build, inflate};
 pub use packs::Packs;

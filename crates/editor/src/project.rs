@@ -2,6 +2,7 @@
 
 mod export;
 mod files;
+mod gather;
 mod header;
 mod home;
 mod rescue;
@@ -14,6 +15,7 @@ mod subfile;
 
 pub use export::{Needed, needed_files, users};
 pub(crate) use files::is_draft;
+pub use gather::{Archive, Copied};
 use header::renamed;
 pub use header::{Author, LICENCES, new_part};
 pub use home::{Home, WrongName, check_name};

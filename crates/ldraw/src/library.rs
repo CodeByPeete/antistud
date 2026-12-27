@@ -164,6 +164,19 @@ impl Library {
         self.files.insert(file, document.into());
     }
 
+    /// Adds the contents of files that were only listed until now, and forgets those that have none. Whatever else
+    /// happened to a file meanwhile stays.
+    pub fn complete(&mut self, loaded: impl IntoIterator<Item = (FileKey, Option<Document>)>) {
+        for (file, document) in loaded {
+            if self.files.get(&file).is_some_and(|known| known.content.is_none()) {
+                match document {
+                    Some(document) => self.insert(file, document),
+                    None => self.remove(&file),
+                }
+            }
+        }
+    }
+
     /// Forgets a file.
     pub fn remove(&mut self, file: &FileKey) {
         self.files.remove(file);
@@ -203,6 +216,35 @@ impl Library {
     /// All files that exist, by layer and path.
     pub fn files(&self) -> impl Iterator<Item = &FileKey> {
         self.files.keys()
+    }
+
+    /// The files with their titles in whose name or title all words occur, in any spelling. The best fits come first:
+    /// files whose name or title is or begins with what was typed, and at the end what only others use.
+    pub fn search(&self, wanted: &str) -> Vec<(&FileKey, &str)> {
+        let wanted = wanted.to_lowercase();
+        let words: Vec<&str> = wanted.split_whitespace().collect();
+        let fits = |file: &FileKey, title: &str| {
+            let mut lower = None;
+            words.iter().all(|word| {
+                file.path.contains(word) || lower.get_or_insert_with(|| title.to_lowercase()).contains(word)
+            })
+        };
+        let mut found: Vec<(&FileKey, &str)> = self
+            .files
+            .iter()
+            .map(|(file, known)| (file, &*known.title))
+            .filter(|(file, title)| fits(file, title))
+            .collect();
+        let phrase = words.join(" ");
+        found.sort_by_cached_key(|(file, title)| {
+            let name = file.path.rsplit('/').next().unwrap_or_default();
+            let words: Vec<&str> = title.split_whitespace().collect();
+            let title = words.join(" ").to_lowercase();
+            let begins = [name.strip_suffix(".dat").unwrap_or(name), &title].map(|text| text.strip_prefix(&*phrase));
+            let rest = begins.iter().flatten().map(|rest| if rest.is_empty() { 0 } else { 1 }).min();
+            (title.starts_with(['~', '=', '_']), rest.unwrap_or(2))
+        });
+        found
     }
 
     /// The files whose content is loaded.

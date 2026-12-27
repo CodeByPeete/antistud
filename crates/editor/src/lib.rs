@@ -23,13 +23,14 @@ pub use job::{Job, JobResult};
 pub use painter::{Painter, Painting, Subject};
 pub use part::{Answer, Part, PartId, Trial};
 pub use project::{
-    Author, Extracted, Home, Imported, LICENCES, Needed, News, Rescued, Safety, Saved, Saving, Shelves, Splice,
-    Unsaved, WrongName, check_name, extract, file_content, needed_files, new_part, read_stl, sessions, shortcut_target,
-    spliced, splices, spread, users,
+    Archive, Author, Copied, Extracted, Home, Imported, LICENCES, Needed, News, Rescued, Safety, Saved, Saving,
+    Shelves, Splice, Unsaved, WrongName, check_name, extract, file_content, needed_files, new_part, read_stl, sessions,
+    shortcut_target, spliced, splices, spread, users,
 };
 pub use settings::{Appearance, KeyInUse, OwnColours, PREFERENCES, Preference, Recent, Section, Settings};
 pub use stage::{Aim, Display, FaceStyle, Stage, Target, Theme};
 pub use store::{
-    Built, Entry, Memory, Pack, PackedFile, Packs, Shelf, Store, StoreError, build, entries, inflate, is_inside, zip,
+    Built, Entry, Memory, Pack, PackedFile, Packs, Shelf, Store, StoreError, all, build, entries, inflate, is_inside,
+    zip,
 };
 pub use viewing::{Places, Viewing};

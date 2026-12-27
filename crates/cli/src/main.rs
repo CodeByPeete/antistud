@@ -1,43 +1,56 @@
 //! The part editor on the command line: the same commands as on the page, for files, scripts and agents.
-#![allow(clippy::print_stdout, reason = "this is how it answers")]
 
+mod desk;
 mod disk;
+mod pack;
+mod serve;
 
+use std::collections::BTreeSet;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use disk::Disk;
-use editor::{Editor, FaceStyle, Stage, Store, Theme, Viewing, commands};
-use ldraw::{Document, FileKey, Layer, Palette};
+use desk::{Desk, read_settings, write};
+use editor::{FaceStyle, PREFERENCES, Preference, Request as Asked, Stage, Theme, Viewing, commands};
+use ldraw::{Kind, Layer};
 use serde_json::{Value, json};
+use tools::{Field, Selection, Setup};
 use viewport::{Area, Camera, Frame, Renderer};
 
 const HELP: &str = "\
 Usage:
   cli commands                             all commands and their settings, as JSON
-  cli run COMMAND PART [NAME=VALUE]...     does something with a part and writes it back
+  cli run COMMAND [PART] [NAME=VALUE]...   does something with a part and writes what it changed
+  cli find WORDS...                        files whose name or title has all words
   cli picture PART PICTURE.png             draws a part
+  cli settings [NAME=VALUE]...             shows the stored settings, or changes them
+  cli pack FOLDER                          makes packs of the libraries, as the page needs them
+  cli serve [FOLDER]                       gives the page out to this computer (dist)
 Options:
-  --library FOLDER   the LDraw library (else the folder in the variable LDRAWDIR)
-  --out FILE         write the changed part here instead
-  --size PIXELS      width and height of the picture (1024)
-  --view YAW,PITCH   from where the part is seen, in degrees (30,25)
-  --wireframe        only edges and borders of surfaces";
+  --library PLACE      the LDraw library (else the folder in the variable LDRAWDIR)
+  --unofficial PLACE   parts that wait for their release
+                       A library is a folder, a folder with packs, or for `pack` also a ZIP archive.
+  --project FOLDER     the project, in which new files are made
+  --settings FILE      stored settings, for example the name for headers (part-editor/settings.json where this
+                       computer keeps settings); `settings --from FILE` reads others, also the original program's
+  --lines 9,13-20      selects lines before the command
+  --out FILE           write the shown part, archive or settings here instead
+  --replace            files with other content may be replaced
+  --size PIXELS        width and height of the picture (1024)
+  --view YAW,PITCH     from where the part is seen, in degrees (30,25)
+  --wireframe          only edges and borders of surfaces
+  --port NUMBER        where `serve` listens (any free one)";
 
 type Failure = Box<dyn std::error::Error>;
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
-    match pollster::block_on(answer(&words)) {
-        Ok(answer) => {
-            println!("{answer}");
-            ExitCode::SUCCESS
-        }
-        Err(error) => {
-            println!("{}", json!({ "error": error.to_string() }));
-            ExitCode::FAILURE
-        }
-    }
+    let answer = pollster::block_on(answer(&words));
+    let is_done = answer.is_ok();
+    let answer = answer.unwrap_or_else(|error| json!({ "error": error.to_string() }));
+    // Whoever asked may have heard enough.
+    let _ = writeln!(std::io::stdout(), "{answer}");
+    if is_done { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
 /// What was asked for: words and options.
@@ -48,12 +61,14 @@ struct Request<'a> {
 
 impl<'a> Request<'a> {
     fn read(given: &'a [String]) -> Result<Self, Failure> {
+        const WITH_VALUE: [&str; 10] =
+            ["library", "unofficial", "project", "settings", "from", "lines", "out", "size", "view", "port"];
         let mut request = Self { words: Vec::new(), options: Vec::new() };
         let mut given = given.iter().map(String::as_str);
         while let Some(word) = given.next() {
             match word.strip_prefix("--") {
-                Some("wireframe") => request.options.push(("wireframe", "")),
-                Some(name @ ("library" | "out" | "size" | "view")) => {
+                Some(name @ ("wireframe" | "replace")) => request.options.push((name, "")),
+                Some(name) if WITH_VALUE.contains(&name) => {
                     request.options.push((name, given.next().ok_or(format!("--{name} needs a value"))?));
                 }
                 Some(name) => return Err(format!("There is no option --{name}\n{HELP}").into()),
@@ -66,110 +81,207 @@ impl<'a> Request<'a> {
     fn option(&self, name: &str) -> Option<&'a str> {
         self.options.iter().find(|(known, _)| *known == name).map(|(_, value)| *value)
     }
+
+    fn out(&self) -> Option<&'a Path> {
+        self.option("out").map(Path::new)
+    }
+
+    /// Where settings are stored.
+    fn settings(&self) -> Result<PathBuf, Failure> {
+        let home = || Some(std::env::home_dir()?.join(".config"));
+        let folder = || std::env::var_os("XDG_CONFIG_HOME").or_else(|| std::env::var_os("APPDATA")).map(PathBuf::from);
+        let usual = || Some(folder().or_else(home)?.join("part-editor/settings.json"));
+        Ok(self.option("settings").map(PathBuf::from).or_else(usual).ok_or("Name a file: --settings FILE")?)
+    }
 }
 
 async fn answer(words: &[String]) -> Result<Value, Failure> {
     let request = Request::read(words)?;
     match &request.words[..] {
         ["commands"] => Ok(list()),
-        ["run", command, part, settings @ ..] => run(&request, command, Path::new(part), settings).await,
+        ["run", command, words @ ..] => run(&request, command, words).await,
+        ["find", words @ ..] => find(&request, &words.join(" ")).await,
         ["picture", part, picture] => draw(&request, Path::new(part), Path::new(picture)).await,
+        ["settings", changes @ ..] => settings(&request, changes).await,
+        ["pack", folder] => {
+            let layers = [(Layer::Official, "library"), (Layer::Unofficial, "unofficial")];
+            let sources: Vec<_> =
+                layers.iter().filter_map(|(layer, name)| Some((*layer, request.option(name)?))).collect();
+            if sources.is_empty() {
+                return Err("Say where the library is: --library PLACE".into());
+            }
+            pack::make(Path::new(folder), &sources).await
+        }
+        ["serve", folder @ ..] => {
+            let port = request.option("port").unwrap_or("0").parse()?;
+            serve::serve(Path::new(folder.first().unwrap_or(&"dist")), port)?;
+            Ok(Value::Null)
+        }
         _ => Err(HELP.into()),
     }
 }
 
 fn list() -> Value {
-    let settings = |id: &str| match tools::Tool::named(id) {
-        Some(tool) => {
-            let usual = tool.usual_setup();
-            let field = |field: &tools::Field| {
-                json!({ "name": field.id, "title": field.label, "help": field.help, "usual": usual[field.id],
-                    "values": match field.kind {
-                        tools::Kind::Number { least, most, .. } => json!([least.to_string(), most.to_string()]),
-                        tools::Kind::Switch => json!(["false", "true"]),
-                        tools::Kind::Choice(choices) => choices.iter().map(|choice| choice.id).collect(),
-                        tools::Kind::Text => json!(null),
-                    } })
-            };
-            tool.fields.iter().map(field).collect()
-        }
-        None => Vec::new(),
-    };
+    let editor = editor::Editor::new();
     commands()
         .map(|command| {
+            let usual = command.usual_setup(&editor);
+            let fields: Vec<Value> = command.fields().iter().map(|field| describe(field, &usual[field.id])).collect();
             json!({ "command": command.id, "title": command.title, "formerly": command.formerly,
-                "keys": command.keys, "settings": settings(command.id) })
+                "keys": command.keys, "settings": fields })
         })
         .collect()
 }
 
-/// An editor with the part and all files it needs.
-async fn open(request: &Request<'_>, path: &Path) -> Result<Editor, Failure> {
-    let folder = request.option("library").map(PathBuf::from).or_else(|| std::env::var_os("LDRAWDIR").map(Into::into));
-    let library = Disk::new(folder.ok_or("Say where the library is: --library FOLDER")?);
-    let beside = Disk::new(path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new(".")));
-    let name = path.file_name().ok_or("Name a part file")?.to_string_lossy();
-    let document = Document::read(&beside.read(&name).await?);
-
-    let mut editor = Editor::new();
-    editor.set_palette(Palette::read(&String::from_utf8_lossy(&library.read("LDConfig.ldr").await?)));
-    let is_part = |path: &&String| path.to_ascii_lowercase().ends_with(".dat");
-    let places = [(Layer::Official, &library, library.list().await?), (Layer::Beside, &beside, beside.top().await?)];
-    editor.update_library(|known| {
-        for (layer, _, files) in &places {
-            files.iter().filter(is_part).for_each(|file| known.list(FileKey::new(*layer, file)));
-        }
-    });
-    loop {
-        let wanted = editor.library().wanted_by(&document);
-        if wanted.is_empty() {
-            break;
-        }
-        for file in wanted {
-            let content = places.iter().filter(|(layer, ..)| *layer == file.layer).find_map(|(_, store, files)| {
-                let path = files.iter().find(|path| FileKey::new(file.layer, path) == file)?;
-                Some((store, path))
-            });
-            let Some((store, path)) = content else { return Err(format!("{} is gone", file.path).into()) };
-            let content = Document::read(&store.read(path).await?);
-            editor.update_library(|known| known.insert(file, content));
-        }
-    }
-    editor.open(name, None, document);
-    Ok(editor)
+fn describe(field: &Field, usual: &str) -> Value {
+    let values = match field.kind {
+        tools::Kind::Number { least, most, .. } => json!([least.to_string(), most.to_string()]),
+        tools::Kind::Switch => json!(["false", "true"]),
+        tools::Kind::Choice(choices) => choices.iter().map(|choice| choice.id).collect(),
+        tools::Kind::Text => Value::Null,
+    };
+    json!({ "name": field.id, "title": field.label, "help": field.help, "usual": usual, "values": values })
 }
 
-async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str]) -> Result<Value, Failure> {
-    let mut editor = open(request, path).await?;
-    let done = editor.run(&mut Viewing::default(), command)?;
-    for setting in settings {
-        let (name, value) = setting.split_once('=').ok_or(format!("{setting} is not NAME=VALUE"))?;
-        editor.set(name, value)?;
+/// Splits `NAME=VALUE`.
+fn read_setup(words: &[&str]) -> Result<Setup, Failure> {
+    let pair = |word: &&str| {
+        let (name, value) = word.split_once('=').ok_or(format!("{word} is not NAME=VALUE"))?;
+        Ok((name.to_owned(), value.to_owned()))
+    };
+    words.iter().map(pair).collect()
+}
+
+/// The positions of lines, for example `9,13-20`. The first line of a file is 1.
+fn read_lines(text: &str) -> Result<Vec<usize>, Failure> {
+    let mut lines = Vec::new();
+    for part in text.split(',') {
+        let (from, to) = part.split_once('-').unwrap_or((part, part));
+        let (from, to): (usize, usize) = (from.trim().parse()?, to.trim().parse()?);
+        lines.extend((from..=to).filter_map(|line| line.checked_sub(1)));
     }
+    Ok(lines)
+}
+
+async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Value, Failure> {
+    let (part, words) = match words {
+        [part, rest @ ..] if !part.contains('=') || Path::new(part).is_file() => (Some(*part), rest),
+        words => (None, words),
+    };
+    let mut desk = Desk::new(request).await?;
+    if let Some(part) = part {
+        desk.open(Path::new(part)).await?;
+    }
+    if let (Some(lines), Some(part)) = (request.option("lines"), desk.editor.part()) {
+        let document = part.document();
+        let lines = read_lines(lines)?.into_iter().filter_map(|at| document.line_at(at)).map(|line| line.id());
+        let lines: BTreeSet<_> = lines.collect();
+        desk.editor.select(Selection { lines, ..Selection::default() })?;
+    }
+    let done = desk.editor.run_with(&mut Viewing::default(), command, &read_setup(words)?)?;
     let mut counts = Vec::new();
-    if let Some(job) = editor.job() {
-        editor.answer(job.run(&|_| {}))?;
-        counts = editor.apply_tool()?.output.counts.iter().map(ToString::to_string).collect();
+    if let Some(job) = desk.editor.job() {
+        desk.editor.answer(job.run(&|_| {}))?;
+        counts = desk.editor.apply_tool()?.output.counts.iter().map(ToString::to_string).collect();
     }
-    let part = editor.part().ok_or("The part is gone")?;
-    let out = request.option("out").map_or(path, Path::new);
-    if part.is_changed() || out != path {
-        let folder = out.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
-        let name = out.file_name().ok_or("Name a file for --out")?.to_string_lossy();
-        Disk::new(folder).write(&name, &part.document().write()).await?;
+    let mut out = request.out();
+    let mut written = Vec::new();
+    match &done.request {
+        None | Some(Asked::Save(_)) => {}
+        // Saving under a new name was asked for with everything it needs, and opening has happened.
+        Some(Asked::Open) if part.is_some() => {}
+        Some(Asked::Export(_)) => {
+            let part = desk.editor.part().ok_or("Name a part")?;
+            let archive = desk.shelves.archive(desk.editor.library(), part.home(), part.document()).await;
+            let to = out.take().ok_or("Name the archive: --out FILE.zip")?;
+            write(to, &archive.content).await?;
+            return Ok(json!({ "files": [to], "missing": archive.missing }));
+        }
+        Some(Asked::CopyToUnofficial(_, with)) => {
+            let part = desk.editor.part().ok_or("Name a part")?;
+            let copies = desk.shelves.copies(desk.editor.library(), part.home(), part.document(), *with).await;
+            let replaced: Vec<&str> = copies.iter().filter(|copy| copy.replaces).map(|copy| &*copy.home.path).collect();
+            if !replaced.is_empty() && request.option("replace").is_none() {
+                return Err(format!("These exist with other content, see --replace: {}", replaced.join(", ")).into());
+            }
+            for copy in copies {
+                desk.shelves.write(&copy.home, &editor::file_content(&copy.document)).await?;
+                written.push(copy.home.path);
+            }
+        }
+        Some(Asked::NewProject(name)) => {
+            for folder in Kind::ALL.map(Kind::folder).into_iter().chain(["parts/textures"]) {
+                std::fs::create_dir_all(Path::new(name).join(folder))?;
+            }
+            return Ok(json!({ "project": name }));
+        }
+        Some(Asked::RenameProject(name)) => {
+            let project = desk.project.ok_or("Name the folder of the project: --project FOLDER")?;
+            let to = project.with_file_name(name);
+            if to.exists() {
+                return Err(format!("There is another {}", to.display()).into());
+            }
+            std::fs::rename(&project, &to)?;
+            return Ok(json!({ "project": to }));
+        }
+        Some(asked) => {
+            if !desk.settings.answer(asked)? {
+                return Err(format!("Only the page can do {command}").into());
+            }
+            return keep(request, &desk.settings).await;
+        }
     }
-    Ok(json!({ "changed": part.is_changed(), "message": done.message, "result": counts }))
+    let changed = desk.editor.parts().iter().any(|part| part.is_changed());
+    if changed || out.is_some() {
+        written.extend(desk.save(out).await?);
+    }
+    Ok(json!({ "changed": changed, "message": done.message, "result": counts, "files": written }))
+}
+
+async fn find(request: &Request<'_>, words: &str) -> Result<Value, Failure> {
+    let mut desk = Desk::new(request).await?;
+    let library = desk.editor.library();
+    let unknown = library.files().filter(|file| library.title(file).is_some_and(str::is_empty)).cloned();
+    let titles = desk.shelves.titles(unknown.collect::<Vec<_>>()).await;
+    desk.editor.update_library(|library| titles.into_iter().for_each(|(file, title)| library.list_titled(file, title)));
+    let found = desk.editor.library().search(words);
+    let file = |(file, title): &(&ldraw::FileKey, &str)| json!({ "file": file.path, "title": title, "in": file.layer });
+    Ok(found.iter().map(file).collect())
+}
+
+/// Shows or changes what is stored.
+async fn settings(request: &Request<'_>, changes: &[&str]) -> Result<Value, Failure> {
+    let from = request.option("from").map(PathBuf::from).unwrap_or(request.settings()?);
+    let mut settings = read_settings(&from)?;
+    for (name, value) in read_setup(changes)? {
+        Preference::named(&name)?.write(&mut settings, &value)?;
+    }
+    if !changes.is_empty() || request.option("from").is_some() || request.out().is_some() {
+        return keep(request, &settings).await;
+    }
+    Ok(show(&settings))
+}
+
+fn show(settings: &editor::Settings) -> Value {
+    PREFERENCES.iter().map(|preference| describe(&preference.field, &preference.read(settings))).collect()
+}
+
+async fn keep(request: &Request<'_>, settings: &editor::Settings) -> Result<Value, Failure> {
+    let to = request.out().map(PathBuf::from).unwrap_or(request.settings()?);
+    write(&to, settings.write().as_bytes()).await?;
+    Ok(json!({ "files": [to], "settings": show(settings) }))
 }
 
 async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Value, Failure> {
-    let editor = open(request, path).await?;
+    let mut desk = Desk::new(request).await?;
+    desk.open(path).await?;
     let size: f64 = request.option("size").unwrap_or("1024").parse()?;
     let (yaw, pitch) = request.option("view").unwrap_or("30,25").split_once(',').ok_or("--view needs YAW,PITCH")?;
     let mut stage = Stage::default();
     if request.option("wireframe").is_some() {
         stage.display.faces = FaceStyle::Wireframe;
     }
-    stage.refresh(&editor);
+    stage.refresh(&desk.editor);
     let camera = stage.fitting(Camera::turned(yaw.parse()?, pitch.parse()?), size, size);
     let area = Area { width: size, height: size, ..Area::default() };
     let theme = Theme { ink: [0.1, 0.1, 0.12], held: [0.98, 0.78, 0.04], on_held: [0.1, 0.1, 0.12] };
