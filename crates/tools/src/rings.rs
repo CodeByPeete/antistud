@@ -8,7 +8,7 @@ use mesh::{Matrix, Placement, Vector};
 use crate::primitive::{Part, added, made};
 use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section};
-use stack::stack;
+use stack::{Stack, stack};
 
 choice! {
     /// What fills the space between two radii.
@@ -42,7 +42,7 @@ choice! {
 
 const RADIUS: Kind = Kind::Number { least: Decimal::ZERO, most: Decimal::new(10000, 0), unit: Unit::Length };
 const HEIGHT: Kind = Kind::Number { least: Decimal::new(1, 4), most: Decimal::new(10000, 0), unit: Unit::Length };
-/// The sizes that names of primitives have room for.
+/// The sizes that names of primitives have room for. Discs and full cones have none, which counts as 0.
 const SIZES: std::ops::RangeInclusive<u32> = 1..=99;
 
 settings! {
@@ -98,45 +98,36 @@ impl RingsAndCones {
         }
     }
 
-    fn reference(&self, primitive: &Primitive, scale: Decimal, heights: [Decimal; 2]) -> String {
-        let placement = self.placement(primitive.form(), scale, heights);
-        Reference { colour: Colour::MAIN, placement, name: primitive.name() }.to_string()
-    }
-
     /// The lines that fill the space with primitives, and how much too large they are. Nothing if none fit.
     fn primitives(&self, input: &Input<'_>, from: Decimal, to: Decimal) -> Result<Option<(Vec<String>, f64)>, Refusal> {
-        let exists = |primitive: &Primitive| !matches!(input.library.find(&primitive.name()), Found::Missing);
         let sized = |size: u32| self.primitive(Decimal::new(size.into(), 0), Decimal::ONE);
+        let (from, to) = (from.to_f64(), to.to_f64());
+        let mut sizes = Vec::new();
+        for size in if from > 0.0 { SIZES } else { 0..=0 } {
+            let can_be_made = self.allowed == Allowed::Any && size > 0;
+            if can_be_made || !matches!(input.library.find(&sized(size)?.name()), Found::Missing) {
+                sizes.push(size);
+            }
+        }
+        let found = match sizes[..] {
+            [0] => Some(Stack { pieces: vec![(0, to)], deviation: 0.0 }),
+            _ => stack(&sizes, from, to),
+        };
+        let Some(Stack { pieces, deviation }) = found else { return Ok(None) };
+        let mut start = Decimal::ZERO;
         let mut lines = Vec::new();
-        let mut deviation = 0.0;
-        if from.is_zero() {
-            let primitive = sized(0)?;
-            if exists(&primitive) {
-                lines.push(self.reference(&primitive, to, [Decimal::ZERO, self.height]));
-            }
-        } else {
-            let mut sizes = Vec::new();
-            for size in SIZES {
-                if self.allowed == Allowed::Any || exists(&sized(size)?) {
-                    sizes.push(size);
-                }
-            }
-            let from = from.to_f64();
-            let Some(stack) = stack(&sizes, from, to.to_f64()) else { return Ok(None) };
-            deviation = stack.deviation;
-            let whole = to.to_f64() + deviation - from;
-            let mut start = Decimal::ZERO;
-            for (size, scale) in stack.pieces {
-                let reached = (scale * f64::from(size + 1) - from) / whole;
-                let end = (Decimal::from_f64(reached) * self.height).round_places(PLACES);
-                let scale = Decimal::from_f64(scale).round_places(PLACES);
-                lines.push(self.reference(&sized(size)?, scale, [start, end]));
-                start = end;
-            }
+        for (size, scale) in pieces {
+            let primitive = sized(size)?;
+            let reached = (scale * f64::from(size + 1) - from) / (to + deviation - from);
+            let end = (Decimal::from_f64(reached) * self.height).round_places(PLACES);
+            let scale = Decimal::from_f64(scale).round_places(PLACES);
+            let placement = self.placement(primitive.form(), scale, [start, end]);
+            lines.push(Reference { colour: Colour::MAIN, placement, name: primitive.name() }.to_string());
+            start = end;
         }
         // A line has no room for the scale or the height of a primitive that is far too thin.
         let written = Document::parse(&lines.join("\n"));
-        let fits = !lines.is_empty() && written.lines().all(|line| matches!(line.meaning(), Meaning::Reference(_)));
+        let fits = written.lines().all(|line| matches!(line.meaning(), Meaning::Reference(_)));
         Ok(fits.then_some((lines, deviation)))
     }
 
