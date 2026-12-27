@@ -321,6 +321,10 @@ fn chunk(maker: &mut Maker<'_>, subject: &Subject<'_>, folds: &Folds, entries: V
         let piece = match maker.named(&reference.name, &mut subject.file.cloned().into_iter().collect()) {
             Ok((piece, _)) => piece,
             Err(file) => {
+                if file.is_none() {
+                    // A file that can't be found still has a place where it can be taken.
+                    instances.push(empty_box(reference.placement.to(), &whole(id, manner.mark)));
+                }
                 missing.extend(file);
                 continue;
             }

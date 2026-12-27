@@ -671,3 +671,53 @@ views.embed	samples/views.txt	embed
 views.measures	samples/views.txt	measures
 stud-grid.measures	stud-grid.txt	measures
 views.conditionals	samples/views.txt	conditionals
+full-point.select-pick	fulltest.txt	select-pick	turn=30,25	from=-21.8103,1.5504	select=none	result=selection
+full-point-again.select-pick	fulltest.txt	select-pick	turn=30,25	from=-21.8103,1.5504	ctrl=true	select=28	points=-10 10 26.3	result=selection
+full-point-more.select-pick	fulltest.txt	select-pick	turn=30,25	from=-21.8103,1.5504	ctrl=true	select=28	result=selection
+full-point-only.select-pick	fulltest.txt	select-pick	turn=30,25	from=-21.8103,1.5504	select=28	result=selection
+full-point-covered.select-pick	fulltest.txt	select-pick	turn=30,25	from=-14.4897,-9.9957	select=none	result=selection
+full-point-through.select-pick	fulltest.txt	select-pick	turn=30,25	from=-31.8103,-5.7695	through=true	select=none	result=selection
+full-points.select-pick	fulltest.txt	select-pick	turn=30,25	from=-60,-60	to=20,60	select=none	result=selection
+full-points-through.select-pick	fulltest.txt	select-pick	turn=30,25	from=-60,-60	to=20,60	through=true	select=none	result=selection
+full-points-hidden.select-pick	fulltest.txt	select-pick	turn=30,25	from=-60,-60	to=60,60	hide=40-45	select=none	result=selection
+full-points-more.select-pick	fulltest.txt	select-pick	turn=30,25	from=-60,-60	to=20,60	ctrl=true	points=-10 10 26.3;45.15 10 10	select=none	result=selection
+full-points-toggled.select-pick	fulltest.txt	select-pick	turn=30,25	from=-60,-60	to=20,60	ctrl=true	alt=true	points=-10 10 26.3;45.15 10 10	select=none	result=selection
+full-points-completed.select-pick	fulltest.txt	select-pick	turn=30,25	from=-60,-60	to=60,60	adjacent=true	select=none	result=selection
+axle-points.select-pick	library/parts/32062.dat	select-pick	turn=30,25	from=-12,-8	to=9,8	select=none	result=selection
+axle-points-controls.select-pick	library/parts/32062.dat	select-pick	turn=30,25	from=-12,-8	to=9,8	controls=true	select=none	result=selection
+axle-points-flat.select-pick	library/parts/32062.dat	select-pick	turn=0,0	from=-12,-8	to=9,8	select=none	result=selection
+head-points.select-pick	library/parts/3626bp01.dat	select-pick	turn=30,25	from=-5,-3	to=20,30	select=none	result=selection
+head-points-completed.select-pick	library/parts/3626bp01.dat	select-pick	turn=10,5	from=-20,-10	to=20,30	adjacent=true	select=none	result=selection
+full-edge.select-pick	fulltest.txt	select-pick	turn=30,25	aim=edges	from=-13.15,-0.5627	select=none	result=selection
+full-edge-again.select-pick	fulltest.txt	select-pick	turn=30,25	aim=edges	from=-13.15,-0.5627	ctrl=true	select=30,28	result=selection
+full-edge-corner.select-pick	fulltest.txt	select-pick	turn=30,25	aim=edges	from=-21.8103,1.5504	select=none	result=selection
+full-edge-none.select-pick	fulltest.txt	select-pick	turn=30,25	aim=edges	from=-13.15,-0.5627	lines=false	condlines=false	select=28	result=selection
+full-edge-other.select-pick	fulltest.txt	select-pick	turn=30,25	aim=edges	from=-13.15,-0.5627	lines=false	select=28	result=selection
+full-edges.select-pick	fulltest.txt	select-pick	turn=30,25	aim=edges	from=-60,-60	to=20,60	select=none	result=selection
+full-edges-through.select-pick	fulltest.txt	select-pick	turn=30,25	aim=edges	from=-60,-60	to=20,60	through=true	select=none	result=selection
+full-edges-more.select-pick	fulltest.txt	select-pick	turn=30,25	aim=edges	from=-60,-60	to=20,60	ctrl=true	select=30,40	result=selection
+full-edges-toggled.select-pick	fulltest.txt	select-pick	turn=30,25	aim=edges	from=-60,-60	to=20,60	ctrl=true	alt=true	select=30,40	condlines=false	result=selection
+full-edges-corner.select-pick	fulltest.txt	select-pick	turn=30,25	aim=edges	from=-22.6763,2.668	to=-20.9442,0.886	select=none	result=selection
+axle-edges.select-pick	library/parts/32062.dat	select-pick	turn=30,25	aim=edges	from=-12,-8	to=9,8	select=none	result=selection
+axle-edges-lines.select-pick	library/parts/32062.dat	select-pick	turn=30,25	aim=edges	from=-12,-8	to=9,8	condlines=false	select=none	result=selection
+axle-edges-condlines.select-pick	library/parts/32062.dat	select-pick	turn=30,25	aim=edges	from=-12,-8	to=9,8	lines=false	select=none	result=selection
+axle-edges-hidden.select-pick	library/parts/32062.dat	select-pick	turn=30,25	aim=edges	from=-12,-8	to=9,8	hide=20,96	select=none	result=selection
+full-face.select-pick	fulltest.txt	select-pick	turn=30,25	aim=faces	from=-15.7481,-10.8044	select=none	result=selection
+full-face-again.select-pick	fulltest.txt	select-pick	turn=30,25	aim=faces	from=-15.7481,-10.8044	ctrl=true	select=44,30	result=selection
+full-face-hidden.select-pick	fulltest.txt	select-pick	turn=30,25	aim=faces	from=-15.7481,-10.8044	hide=44	select=none	result=selection
+full-face-kind.select-pick	fulltest.txt	select-pick	turn=30,25	aim=faces	from=-15.7481,-10.8044	quads=false	select=30	result=selection
+full-face-none.select-pick	fulltest.txt	select-pick	turn=30,25	aim=faces	from=-15.7481,-10.8044	quads=false	triangles=false	select=30	result=selection
+full-face-corner.select-pick	fulltest.txt	select-pick	turn=30,25	aim=faces	from=-21.8103,1.5504	select=none	result=selection
+full-faces.select-pick	fulltest.txt	select-pick	turn=30,25	aim=faces	from=-60,-60	to=20,60	select=none	result=selection
+full-faces-more.select-pick	fulltest.txt	select-pick	turn=30,25	aim=faces	from=-60,-60	to=20,60	ctrl=true	select=30,44	result=selection
+full-faces-toggled.select-pick	fulltest.txt	select-pick	turn=30,25	aim=faces	from=-60,-60	to=20,60	ctrl=true	alt=true	select=30,44	result=selection
+axle-face.select-pick	library/parts/32062.dat	select-pick	turn=30,25	aim=faces	from=-7.054,5.3255	select=none	result=selection
+axle-faces.select-pick	library/parts/32062.dat	select-pick	turn=30,25	aim=faces	from=-12,-8	to=9,8	select=none	result=selection
+head-faces-triangles.select-pick	library/parts/3626bp01.dat	select-pick	turn=30,25	aim=faces	from=-15,-3	to=20,30	quads=false	select=none	result=selection
+head-faces-inside.select-pick	library/parts/3626bp01.dat	select-pick	turn=30,25	aim=faces	from=-15,-3	to=20,30	select=28#0,28#1,30	ctrl=true	result=selection
+axle-subpart.select-pick	library/parts/32062.dat	select-pick	turn=30,25	aim=subparts	from=-17.4937,0.6432	select=none	result=selection
+axle-subparts.select-pick	library/parts/32062.dat	select-pick	turn=30,25	aim=subparts	from=-30,-15	to=2,15	select=none	result=selection
+empty-subparts-more.select-pick	empty_subfiles.txt	select-pick	turn=30,25	aim=subparts	from=-3,-6	to=3,6	ctrl=true	select=9,17	result=selection
+axle-subparts-kinds.select-pick	library/parts/32062.dat	select-pick	turn=30,25	aim=subparts	from=-30,-15	to=2,15	lines=false	vertices=false	select=none	result=selection
+empty-subpart.select-pick	empty_subfiles.txt	select-pick	turn=30,25	aim=subparts	from=0,1.8126	select=none	result=selection
+empty-subparts.select-pick	empty_subfiles.txt	select-pick	turn=30,25	aim=subparts	from=-3,-6	to=3,6	through=true	select=none	result=selection

@@ -38,3 +38,4 @@ views.texture-problems	only theirs: 0 !TEXMAP NEXT CYLINDRICAL 15 10 0 15 0 0 15
 views.measures	2.0001 instead of 2.0000 in line 111	2.00005 is rounded up as everywhere else; Java rounds halves to the even digit
 views.conditionals	line 121	a control point on the line itself is on neither side, so the other one decides nothing; the original divides by zero there
 views.conditionals	line 120	seen from exactly behind, a control point lies on the line; the original shows it from the front, but hides it here by a rounding error
+empty-subparts-more.select-pick	only theirs: line 17	a file that was picked once more is let go, though it has only one point
