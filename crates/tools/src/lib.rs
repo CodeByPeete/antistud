@@ -6,6 +6,7 @@
 mod edges;
 mod grip;
 mod primitive;
+mod rings;
 mod round;
 mod selection;
 mod settings;
@@ -17,6 +18,7 @@ mod welding;
 pub use edges::{AddEdges, AngleRange, Open};
 pub use grip::Grip;
 pub use primitive::{Coverage, Detail, Look, MakePrimitive, Part, TorusSide, coverage};
+pub use rings::{Allowed, Otherwise, RingsAndCones, Slope};
 pub use round::Round;
 pub use selection::{Scope, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, Settings, Setup, Start, Unit, WrongSetting};
@@ -28,6 +30,7 @@ pub const TOOLS: &[Tool] = &[
     Tool::of::<AddEdges>(),
     Tool::of::<Round>(),
     Tool::of::<MakePrimitive>(),
+    Tool::of::<RingsAndCones>(),
     Tool::of::<Move>(),
     Tool::of::<Rotate>(),
     Tool::of::<Scale>(),

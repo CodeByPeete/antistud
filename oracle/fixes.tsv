@@ -76,3 +76,48 @@ torus.unit.primitive	only ours:   3 16 0 0 0 .0703 .3827 .0291 .0761 .3827 0	two
 torus.unit.primitive	only theirs: 4 16 0.0761 -0.3827 0 0.0703 -0.3827 0.0291 0 0 0 0 0 0	two corners of the quad are the same, so it is a triangle
 torus.unit.primitive	only theirs: 4 16 0 0 0 0 0 0 0.0703 0.3827 0.0291 0.0761 0.3827 0	two corners of the quad are the same, so it is a triangle
 torus.unit.primitive	only theirs: 5 24 0 0 0 0 0 0 0.0703 -0.3827 0.0291 0.0703 0.3827 0.0291	a line without length
+cone.surfaces.ringsandcones	fronts	the surfaces of a cone faced inwards, but those of the primitives it stands for face outwards
+cone.surfaces.part.ringsandcones	fronts	the surfaces of a cone faced inwards, but those of the primitives it stands for face outwards
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 6.5 0 0 6.4441 0 .84825	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 6.4441 0 .84825 6.27835 0 1.6822	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 6.27835 0 1.6822 6.00535 0 2.48755	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 6.00535 0 2.48755 5.629 0 3.25	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 5.629 0 3.25 5.1571 0 3.9572	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 5.1571 0 3.9572 4.59615 0 4.59615	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 4.59615 0 4.59615 3.9572 0 5.1571	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 3.9572 0 5.1571 3.25 0 5.629	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 3.25 0 5.629 2.48755 0 6.00535	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 2.48755 0 6.00535 1.6822 0 6.27835	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 1.6822 0 6.27835 .84825 0 6.4441	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only theirs: 1 16 0 0 0 6.5 0 0 0 1 0 0 0 6.5 48\11-48disc.dat	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.nothing.ringsandcones	only theirs: 1 16 0 0 0 6.5 0 0 0 1 0 0 0 6.5 48\11-48disc.dat	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   3 16 8 3 0 7.9312 3 1.044 0 0 0	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   3 16 7.9312 3 1.044 7.7272 3 2.0704 0 0 0	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   3 16 7.7272 3 2.0704 7.3912 3 3.0616 0 0 0	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   3 16 7.3912 3 3.0616 6.928 3 4 0 0 0	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   3 16 6.928 3 4 6.3472 3 4.8704 0 0 0	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   5 24 0 0 0 8 3 0 8 3 -1.0536 7.9312 3 1.044	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   5 24 0 0 0 7.9312 3 1.044 8 3 0 7.7272 3 2.0704	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   5 24 0 0 0 7.7272 3 2.0704 7.9312 3 1.044 7.3912 3 3.0616	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   5 24 0 0 0 7.3912 3 3.0616 7.7272 3 2.0704 6.928 3 4	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   5 24 0 0 0 6.928 3 4 7.3912 3 3.0616 6.3472 3 4.8704	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   5 24 0 0 0 6.3472 3 4.8704 6.928 3 4 5.7056 3 5.7056	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only theirs: 1 16 0 3 0 8 0 0 0 -3 0 0 0 8 48\5-48con0.dat	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.surfaces.ringsandcones	only ours:   5 24 -5 0 0 -5.01 4 0 -4.6195 0 1.9135 -4.6195 0 -1.9135	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 -4.6195 0 1.9135 -4.628739 4 1.917327 -3.5355 0 3.5355 -5 0 0	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 -4.6195 0 -1.9135 -4.628739 4 -1.917327 -5 0 0 -3.5355 0 -3.5355	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 -3.5355 0 3.5355 -3.542571 4 3.542571 -1.9135 0 4.6195 -4.6195 0 1.9135	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 -3.5355 0 -3.5355 -3.542571 4 -3.542571 -4.6195 0 -1.9135 -1.9135 0 -4.6195	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 -1.9135 0 4.6195 -1.917327 4 4.628739 0 0 5 -3.5355 0 3.5355	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 -1.9135 0 -4.6195 -1.917327 4 -4.628739 -3.5355 0 -3.5355 0 0 -5	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 0 0 5 0 4 5.01 1.9135 0 4.6195 -1.9135 0 4.6195	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 0 0 -5 0 4 -5.01 -1.9135 0 -4.6195 1.9135 0 -4.6195	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 1.9135 0 4.6195 1.917327 4 4.628739 3.5355 0 3.5355 0 0 5	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 1.9135 0 -4.6195 1.917327 4 -4.628739 0 0 -5 3.5355 0 -3.5355	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 3.5355 0 3.5355 3.542571 4 3.542571 4.6195 0 1.9135 1.9135 0 4.6195	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 3.5355 0 -3.5355 3.542571 4 -3.542571 1.9135 0 -4.6195 4.6195 0 -1.9135	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 4.6195 0 1.9135 4.628739 4 1.917327 5 0 0 3.5355 0 3.5355	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 4.6195 0 -1.9135 4.628739 4 -1.917327 3.5355 0 -3.5355 5 0 0	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 5 0 0 5.01 4 0 4.6195 0 -1.9135 4.6195 0 1.9135	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.part.ringsandcones	only ours:   5 24 -3.5355 0 3.5355 -3.542571 4 3.542571 -1.9135 0 4.6195 -5 0 2.071	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.part.ringsandcones	only ours:   5 24 5 0 0 5.01 4 0 5 0 -2.071 4.6195 0 1.9135	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for

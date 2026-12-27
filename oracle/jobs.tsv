@@ -294,3 +294,39 @@ q24.substitute	cw.dat	substitute	quality=24
 q48.substitute	cw.dat	substitute	quality=48
 q56.substitute	cw.dat	substitute	quality=56
 q96.substitute	cw.dat	substitute	quality=96
+ring.ringsandcones	cw.dat	ringsandcones	radius1=3	radius2=7
+ring.usual.ringsandcones	cw.dat	ringsandcones
+ring.swapped.ringsandcones	cw.dat	ringsandcones	radius1=7	radius2=3
+ring.fraction.ringsandcones	cw.dat	ringsandcones	radius1=4.25	radius2=9.6
+ring.many.ringsandcones	cw.dat	ringsandcones	radius1=1	radius2=37.5
+ring.near.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.2
+ring.large.ringsandcones	cw.dat	ringsandcones	radius1=200	radius2=361
+ring.small.ringsandcones	cw.dat	ringsandcones	radius1=.3	radius2=.75
+ring.half.ringsandcones	cw.dat	ringsandcones	radius1=6	radius2=14.5	angle=23
+ring.eighth.ringsandcones	cw.dat	ringsandcones	radius1=6	radius2=14.5	angle=5
+ring.few.ringsandcones	cw.dat	ringsandcones	radius1=6	radius2=14.5	angle=26
+ring.48.ringsandcones	cw.dat	ringsandcones	radius1=6	radius2=14.5	usingHiRes=true
+ring.48.part.ringsandcones	cw.dat	ringsandcones	radius1=10	radius2=24	angle=1	usingHiRes=true
+ring.any.ringsandcones	cw.dat	ringsandcones	radius1=6.3	radius2=17.9	usingExistingPrimitives=false
+ring.any.48.ringsandcones	cw.dat	ringsandcones	radius1=6.3	radius2=17.9	angle=10	usingHiRes=true	usingExistingPrimitives=false
+cone.ringsandcones	cw.dat	ringsandcones	radius1=3	radius2=7	height=5	usingCones=true
+cone.usual.ringsandcones	cw.dat	ringsandcones	usingCones=true
+cone.fraction.ringsandcones	cw.dat	ringsandcones	radius1=4.25	radius2=9.6	height=2.75	usingCones=true
+cone.half.ringsandcones	cw.dat	ringsandcones	radius1=6	radius2=14.5	height=20	angle=23	usingCones=true
+cone.48.ringsandcones	cw.dat	ringsandcones	radius1=6	radius2=14.5	height=8	usingCones=true	usingHiRes=true
+cone.any.ringsandcones	cw.dat	ringsandcones	radius1=6.3	radius2=17.9	height=.5	usingCones=true	usingExistingPrimitives=false
+cone.any.48.ringsandcones	cw.dat	ringsandcones	radius1=20	radius2=33	height=12	angle=4	usingCones=true	usingExistingPrimitives=false	usingHiRes=true
+ring.disc.ringsandcones	cw.dat	ringsandcones	radius1=0	radius2=6.5
+ring.disc.48.ringsandcones	cw.dat	ringsandcones	radius1=6.5	radius2=0	angle=11	usingHiRes=true
+ring.disc.missing.ringsandcones	cw.dat	ringsandcones	radius1=0	radius2=6.5	angle=10	usingHiRes=true
+ring.disc.nothing.ringsandcones	cw.dat	ringsandcones	radius1=0	radius2=6.5	angle=10	usingHiRes=true	creatingNothingOnNoSolution=true
+cone.full.ringsandcones	cw.dat	ringsandcones	radius1=0	radius2=8	height=3	usingCones=true
+cone.full.missing.ringsandcones	cw.dat	ringsandcones	radius1=0	radius2=8	height=3	angle=4	usingCones=true	usingHiRes=true
+ring.surfaces.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01
+ring.surfaces.part.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01	angle=11
+ring.surfaces.48.ringsandcones	cw.dat	ringsandcones	radius1=2.1234	radius2=2.13	angle=6	usingHiRes=true
+ring.nothing.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01	creatingNothingOnNoSolution=true
+ring.same.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5
+cone.surfaces.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01	height=4	usingCones=true
+cone.surfaces.part.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01	height=4	angle=17	usingCones=true
+cone.nothing.ringsandcones	cw.dat	ringsandcones	radius1=5	radius2=5.01	usingCones=true	creatingNothingOnNoSolution=true

@@ -137,8 +137,27 @@ impl Primitive {
         Self::new(form, divisions * times, segments * times, false)
     }
 
+    /// What it looks like.
+    pub const fn form(&self) -> &Form {
+        &self.form
+    }
+
     /// Its lines, triangles and quads, then its conditional lines.
     pub fn shapes(&self) -> Vec<Shape> {
+        // Coordinates that several files share must be the same in all of them, so everything is rounded alike.
+        self.build(|value| match self.form {
+            Form::Sphere => value.round_places(7),
+            _ => value.round_places(8).round_places(4),
+        })
+    }
+
+    /// The same without rounding, for sizes that fit to scaled primitives: the points of the circle have 4 places, as
+    /// everywhere, and are only multiplied.
+    pub fn exact_shapes(&self) -> Vec<Shape> {
+        self.build(|value| value)
+    }
+
+    fn build(&self, finish: impl Fn(Decimal) -> Decimal) -> Vec<Shape> {
         let one = Decimal::ONE;
         let height = |step: i64| Decimal::from(4 * step as i32).over(self.count(self.divisions)).unwrap_or_default();
         let shapes = match self.form {
@@ -181,14 +200,9 @@ impl Primitive {
             Form::Torus(torus) => self.torus(&torus),
             Form::Sphere => self.sphere(),
         };
-        // Coordinates that several files share must be the same in all of them, so everything is rounded alike.
-        let places = |value: Decimal| match self.form {
-            Form::Sphere => value.round_places(7),
-            _ => value.round_places(8).round_places(4),
-        };
         let flips = self.clockwise != (self.form == Form::ConvexSlopedCylinder);
         let finished = |shape: Shape| {
-            let shape = whole(shape.map(|point| point.map(places)))?;
+            let shape = whole(shape.map(|point| point.map(&finish)))?;
             Some(if flips { shape.flipped() } else { shape })
         };
         shapes.into_iter().filter_map(finished).collect()

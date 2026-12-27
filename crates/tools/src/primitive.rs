@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use decimal::Decimal;
 use ldraw::primitive::{Band, Form, Primitive, Side, Torus};
-use ldraw::{Change, Document, Drawn, Edit, ShapeKind};
+use ldraw::{Change, Document, Drawn, Edit, Place, Shape, ShapeKind};
 
 use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
@@ -75,6 +75,19 @@ choice! {
     }
 }
 
+impl Part {
+    /// How many edges it has, of a circle with so many. The last number is for any other part.
+    pub(crate) const fn edges(self, divisions: u32, own: u32) -> u32 {
+        match self {
+            Self::Quarter => divisions / 4,
+            Self::Half => divisions / 2,
+            Self::ThreeQuarters => divisions * 3 / 4,
+            Self::Whole => divisions,
+            Self::Own => own,
+        }
+    }
+}
+
 choice! {
     /// Which part of a torus is made.
     pub enum TorusSide {
@@ -133,14 +146,7 @@ impl MakePrimitive {
             Detail::High => 48,
             Detail::Own => self.divisions,
         };
-        let segments = match self.part {
-            _ if self.look == Look::Sphere => 1,
-            Part::Quarter => divisions / 4,
-            Part::Half => divisions / 2,
-            Part::ThreeQuarters => divisions * 3 / 4,
-            Part::Whole => divisions,
-            Part::Own => self.segments,
-        };
+        let segments = if self.look == Look::Sphere { 1 } else { self.part.edges(divisions, self.segments) };
         let band = Band { size: self.size, width: self.width };
         let form = match self.look {
             Look::Circle => Form::Circle,
@@ -181,17 +187,22 @@ impl Operation for MakePrimitive {
     const FORMERLY: &'static [&'static str] = &["PrimGen2"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let shapes = self.primitive()?.shapes();
-        let number = |wanted: &[ShapeKind]| shapes.iter().filter(|shape| wanted.contains(&shape.kind())).count();
-        let counts = vec![
-            Count::new(number(&[ShapeKind::Triangle, ShapeKind::Quad]), "surface", "surfaces"),
-            Count::new(number(&[ShapeKind::Line]), "edge", "edges"),
-            Count::new(number(&[ShapeKind::Conditional]), "conditional line", "conditional lines"),
-        ];
-        let lines = shapes.iter().map(ToString::to_string).collect();
-        let edit = Edit { changes: vec![Change::Insert(input.place, lines)] };
-        Ok(Output { edit, select: Select::Added, counts })
+        Ok(made(input.place, &self.primitive()?.shapes()))
     }
+}
+
+/// What a tool answers that adds these shapes.
+pub(crate) fn made(place: Place, shapes: &[Shape]) -> Output {
+    let number = |wanted: &[ShapeKind]| shapes.iter().filter(|shape| wanted.contains(&shape.kind())).count();
+    let mut counts = vec![
+        Count::new(number(&[ShapeKind::Triangle, ShapeKind::Quad]), "surface", "surfaces"),
+        Count::new(number(&[ShapeKind::Line]), "edge", "edges"),
+        Count::new(number(&[ShapeKind::Conditional]), "conditional line", "conditional lines"),
+    ];
+    counts.retain(|count| count.number > 0);
+    let lines = shapes.iter().map(ToString::to_string).collect();
+    let edit = Edit { changes: vec![Change::Insert(place, lines)] };
+    Output { edit, select: Select::Added, counts }
 }
 
 /// How much of a sample a text has.

@@ -6,11 +6,11 @@ mod common;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-use common::Given;
+use common::{Given, run};
 use decimal::Decimal;
 use ldraw::primitive::{Band, Form, Primitive, Quality, Side, Torus};
-use ldraw::{Document, FileKey, Layer, Library, Meaning, flatten};
-use tools::{Coverage, MakePrimitive, Settings, Setup, coverage};
+use ldraw::{Document, Edit, FileKey, Layer, Library, Meaning, Palette, Place, flatten};
+use tools::{Coverage, Input, MakePrimitive, Refusal, Selection, Settings, Setup, Tool, coverage};
 
 /// The settings of the dialog of the original in our words.
 fn primitive_settings(given: &Given) -> Setup {
@@ -192,6 +192,10 @@ fn number(text: &str) -> Decimal {
     text.parse().unwrap()
 }
 
+fn band(size: &str, width: &str) -> Band {
+    Band { size: number(size), width: number(width) }
+}
+
 /// proves: GEB-128
 #[test]
 fn only_some_primitives_fit_the_rules_of_the_library() {
@@ -203,7 +207,6 @@ fn only_some_primitives_fit_the_rules_of_the_library() {
     };
     assert!(is_official(Form::Disc, 16, 5) && is_official(Form::Disc, 48, 5));
     assert!(!is_official(Form::Disc, 8, 2) && !is_official(Form::Disc, 32, 8));
-    let band = |size, width| Band { size: number(size), width: number(width) };
     assert!(is_official(Form::Ring(band("3", "1")), 16, 4) && is_official(Form::Cone(band("0", "1")), 16, 4));
     assert!(!is_official(Form::Ring(band("3.5", "1")), 16, 4) && !is_official(Form::Cone(band("3", "2")), 16, 4));
     let torus = Torus { side: Side::Outside, across: 16, major: number("2"), minor: number("1") };
@@ -262,4 +265,245 @@ fn a_negative_disc_has_no_gaps() {
     for divisions in [3, 4, 5, 6, 7, 8, 16, 30, 48, 50] {
         assert!((area(divisions, divisions) - 4.0).abs() < 0.002, "{divisions}: {}", area(divisions, divisions));
     }
+}
+
+/// The settings of the dialog of the original in our words. It counts parts of the circle in 48ths, from 0.
+fn rings_settings(given: &Given) -> Setup {
+    let is = |name: &str, usual: bool| given.get(name).map_or(usual, |value| value == "true");
+    let text = |name: &str, usual: &str| given.get(name).cloned().unwrap_or_else(|| usual.to_owned());
+    let choose = |first, a: &str, b: &str| if first { a.to_owned() } else { b.to_owned() };
+    let parts = text("angle", "47").parse::<u32>().unwrap() + 1;
+    let fine = is("usingHiRes", false);
+    let settings = [
+        ("slope", choose(is("usingCones", false), "cone", "ring")),
+        ("radius1", text("radius1", "1")),
+        ("radius2", text("radius2", "10")),
+        ("height", text("height", "1")),
+        ("fine", fine.to_string()),
+        ("part", "own".to_owned()),
+        ("segments", if fine { parts } else { parts / 3 }.to_string()),
+        ("allowed", choose(is("usingExistingPrimitives", true), "existing", "any")),
+        ("otherwise", choose(is("creatingNothingOnNoSolution", false), "nothing", "surfaces")),
+    ];
+    settings.into_iter().map(|(name, value)| (name.to_owned(), value)).collect()
+}
+
+/// Rings or cones inside each other.
+struct Stack {
+    /// The size and the scale of each one, and the heights where it is widest and narrowest.
+    pieces: Vec<(f64, f64, [f64; 2])>,
+    prefix: String,
+}
+
+impl Stack {
+    /// The stack that lines make, if they are references to primitives with a size.
+    fn read<'a>(lines: impl Iterator<Item = &'a str>) -> Option<Self> {
+        let mut prefix = String::new();
+        let piece = |line: &str| {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            let number = |at: usize| words[at].parse::<f64>().unwrap();
+            let name = words.last()?.strip_suffix(".dat")?;
+            let kind = name.trim_end_matches(|character: char| character.is_ascii_digit());
+            prefix = kind.to_owned();
+            let size = name[kind.len()..].parse().ok().filter(|size| *size > 0.0)?;
+            assert_eq!((words[0], number(5), number(13)), ("1", number(13), number(5)), "{line}");
+            Some((size, number(5), [number(3), number(3) + number(9)]))
+        };
+        let pieces: Option<Vec<_>> = lines.map(piece).collect();
+        pieces.filter(|pieces| !pieces.is_empty()).map(|pieces| Self { pieces, prefix })
+    }
+
+    /// Where it ends if it begins with this radius, without the rounding of its scales.
+    fn end(&self, start: f64) -> f64 {
+        self.pieces.iter().fold(start, |radius, (size, _, _)| radius * (1.0 + 1.0 / size))
+    }
+
+    /// Fails if there is a gap between two pieces, or if the slope changes.
+    fn check(&self, name: &str, from: f64, to: f64, height: f64) {
+        let (mut radius, end) = (from, self.end(from));
+        assert!((-1e-7..=0.001_000_1).contains(&(end - to)), "{name}: ends at {end}");
+        for (size, scale, [wide, narrow]) in &self.pieces {
+            assert!((size * scale - radius).abs() < 1e-6 && *scale >= 0.1, "{name}: gap at {radius}");
+            let above = |radius: f64| (radius - from) / (end - from) * height;
+            assert!((narrow - above(radius)).abs() < 1e-6, "{name}: {narrow} {}", above(radius));
+            radius = (size + 1.0) * scale;
+            assert!((wide - above(radius)).abs() < 1e-6, "{name}: {wide} {}", above(radius));
+        }
+    }
+}
+
+/// The original looks for a stack by chance until somebody stops it, ours has to be at least as good: not more
+/// primitives, and with as many of them no larger deviation. Everything else is the same.
+///
+/// proves: GEA-150 GEA-151 GEA-152 GEA-153 GEA-155 GEA-156
+#[test]
+#[ignore = "needs oracle/setup"]
+fn rings_and_cones() {
+    let mut library = oracle::library();
+    let mut failed = Vec::new();
+    for job in oracle::jobs("ringsandcones") {
+        let setup = rings_settings(&job.settings);
+        let (document, output) = run("rings-and-cones", &job, &mut library, &setup);
+        // What the original refuses or silently ignores is a refusal with a reason.
+        let edit = match output {
+            Err(Refusal::Impossible(_)) => Edit::default(),
+            output => output.unwrap().edit,
+        };
+        let ours = document.apply(&edit).unwrap().document.text();
+        let result = job.result();
+        let count = document.text().trim_end().lines().count();
+        let theirs = Stack::read(result.lines().skip(count).filter(|line| !line.is_empty()));
+        let Some(theirs) = theirs else {
+            let differences = job.differences(&ours, 0.0);
+            if !differences.is_empty() {
+                failed.push(format!("{}: {}\n  {}", job.name, differences.len(), differences.join("\n  ")));
+            }
+            continue;
+        };
+        let ours = Stack::read(ours.lines().skip(count).filter(|line| !line.is_empty())).unwrap();
+        let radius = |name: &str| setup[name].parse::<f64>().unwrap();
+        let (from, to) = (radius("radius1").min(radius("radius2")), radius("radius1").max(radius("radius2")));
+        let (is_cone, height) = (setup["slope"] == "cone", radius("height"));
+        if is_cone {
+            ours.check(&job.name, from, to, height);
+        } else {
+            // Rings are flat, which the original writes as a height of 1 downwards.
+            assert!(ours.pieces.iter().chain(&theirs.pieces).all(|(_, _, heights)| *heights == [0.0, -1.0]));
+            let flat = ours.pieces.iter().map(|(size, scale, _)| (*size, *scale, [0.0; 2])).collect();
+            Stack { pieces: flat, prefix: String::new() }.check(&job.name, from, to, 0.0);
+        }
+        assert_eq!(ours.prefix, theirs.prefix, "{}", job.name);
+        // The original counts radii in steps of a hundred millionth.
+        let rank = |stack: &Stack| (stack.pieces.len(), ((stack.end(from) - to) / 1e-8).round() as i64);
+        println!("{}: ours {:?}, original {:?}", job.name, rank(&ours), rank(&theirs));
+        if rank(&ours) > rank(&theirs) {
+            failed.push(format!("{}: {:?} {:?}", job.name, rank(&ours), rank(&theirs)));
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// What a tool adds to an empty part. The library has the primitives with these names.
+fn added(tool: &str, setup: &[(&str, &str)], names: &[&str]) -> Result<(Document, Library), Refusal> {
+    let mut library = Library::default();
+    names.iter().for_each(|name| library.list(FileKey::new(Layer::Official, &format!("p/{name}"))));
+    let input = Input {
+        document: &Document::parse(""),
+        file: None,
+        library: &library,
+        palette: &Palette::default(),
+        selection: &Selection::default(),
+        place: Place::End,
+        progress: &|_| {},
+    };
+    let setup = setup.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
+    let output = Tool::named(tool).unwrap().run(&input, &setup)?;
+    Ok((input.document.apply(&output.edit).unwrap().document, library))
+}
+
+/// The surfaces that are made when there is no primitive are exactly what the primitive would show.
+#[test]
+fn surfaces_instead_of_primitives_are_the_same() {
+    let cases = [
+        ("ring", "3", "4", "4-4ring3.dat", Form::Ring(band("3", "1"))),
+        ("ring", "0", "4", "4-4disc.dat", Form::Disc),
+        ("cone", "3", "4", "4-4con3.dat", Form::Cone(band("3", "1"))),
+        ("cone", "4", "0", "4-4con0.dat", Form::Cone(band("0", "1"))),
+    ];
+    for (slope, radius1, radius2, name, form) in cases {
+        let setup = [("slope", slope), ("radius1", radius1), ("radius2", radius2), ("height", "5")];
+        let (surfaces, _) = added("rings-and-cones", &setup, &[]).unwrap();
+        let (reference, mut library) = added("rings-and-cones", &setup, &[name]).unwrap();
+        assert!(reference.text().contains(name), "{}", reference.text());
+        let primitive = Primitive::new(form, 16, 16, false).unwrap();
+        library.insert(FileKey::new(Layer::Official, &format!("p/{name}")), Document::parse(&primitive.file(None)));
+        let shapes = |document: &Document| {
+            let certified = Document::parse(&format!("0 BFC CERTIFY CCW\n{}", document.text()));
+            let shapes = flatten(&certified, None, &library).shapes.into_iter().map(|placed| {
+                let shape = if placed.clockwise == Some(true) { placed.shape.flipped() } else { placed.shape };
+                canonical(&shape.to_string()).unwrap()
+            });
+            shapes.collect::<BTreeSet<_>>()
+        };
+        assert_eq!(shapes(&surfaces), shapes(&reference), "{name}");
+    }
+}
+
+/// proves: GEA-150 GEA-156
+#[test]
+fn rings_that_do_not_fit_are_refused() {
+    let refused = |setup: &[(&str, &str)], names: &[&str]| {
+        matches!(added("rings-and-cones", setup, names), Err(Refusal::Impossible(_)))
+    };
+    assert!(refused(&[("radius1", "5"), ("radius2", "5")], &["4-4ring1.dat"]));
+    let nothing = [("radius1", "0"), ("radius2", "5"), ("allowed", "any"), ("otherwise", "nothing")];
+    assert!(refused(&nothing, &[]) && !refused(&nothing, &["4-4disc.dat"]));
+    let part = [("part", "own"), ("segments", "17")];
+    assert!(matches!(added("rings-and-cones", &part, &[]), Err(Refusal::Setting(wrong)) if wrong.id == "segments"));
+}
+
+/// Goes through all stacks in any order with so many more pieces, and tells the smallest deviation.
+fn smallest_deviation(sizes: &[u32], radius: f64, to: f64, more: usize) -> Option<f64> {
+    if more == 0 {
+        return Some(radius - to).filter(|deviation| (-1e-9..=0.001).contains(deviation));
+    }
+    let scales = sizes.iter().map(|size| radius / f64::from(*size)).filter(|scale| *scale >= 0.1 - 1e-9);
+    scales.filter_map(|scale| smallest_deviation(sizes, radius + scale, to, more - 1)).min_by(f64::total_cmp)
+}
+
+#[test]
+fn no_other_stack_is_better() {
+    let sizes = [1, 2, 3, 5, 6, 8, 12, 14, 17, 23, 31];
+    let names = sizes.map(|size| format!("4-4ring{size}.dat"));
+    let names = names.each_ref().map(String::as_str);
+    let mut found = 0;
+    for (from, to) in [(0.4, 1.7), (1.0, 5.1), (2.0, 3.9), (3.0, 7.0), (4.25, 9.6), (6.0, 14.5), (7.7, 9.1), (0.2, 0.9)]
+    {
+        let best = (1..=5).find_map(|count| Some((count, smallest_deviation(&sizes, from, to, count)?)));
+        let radii = [from, to].map(|radius| radius.to_string());
+        let setup = [("radius1", &*radii[0]), ("radius2", &*radii[1]), ("otherwise", "nothing")];
+        let ours = added("rings-and-cones", &setup, &names).ok();
+        let ours = ours.and_then(|(document, _)| Stack::read(document.text().lines()));
+        let ours = ours.map(|stack| (stack.pieces.len(), stack.end(from) - to)).filter(|(count, _)| *count <= 5);
+        assert_eq!(ours.map(|(count, _)| count), best.map(|(count, _)| count), "{from} {to}");
+        if let (Some((_, ours)), Some((_, best))) = (ours, best) {
+            assert!(ours < best + 1.1e-8, "{from} {to}: {ours} {best}");
+            found += 1;
+        }
+    }
+    assert!(found > 4, "{found}");
+}
+
+/// Every pair of radii gets its answer quickly, also where all numbers of primitives have to be ruled out.
+#[test]
+#[ignore = "needs a release build"]
+fn rings_are_found_quickly() {
+    let sizes = |names: &[u32]| names.iter().map(|size| format!("4-4ring{size}.dat")).collect::<Vec<_>>();
+    let libraries = [
+        (1..=99).collect::<Vec<u32>>(),
+        vec![2, 3, 4, 5, 9, 10, 11, 19, 29, 32, 39, 79],
+        vec![8, 9, 17, 19, 20, 21, 22, 28, 29, 34, 40, 90],
+        vec![3, 6, 7, 8, 11, 12, 15, 25, 29, 39, 50],
+        vec![2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 15, 17, 18, 20, 24, 28, 29, 33, 34, 35, 69],
+        vec![8, 13, 52],
+        (10..=99).collect(),
+        (30..=99).collect(),
+    ];
+    let radii = ["0.1", "0.35", "1", "3.3", "9.87654321", "10", "57.3", "100", "333.333", "1000", "4321.5", "9990"];
+    let mut slowest = (std::time::Duration::ZERO, String::new());
+    for library in &libraries {
+        let names = sizes(library);
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        for (at, radius1) in radii.iter().enumerate() {
+            for radius2 in radii[at + 1..].iter().chain(&["10000", "7777.7777"]) {
+                let start = std::time::Instant::now();
+                let setup = [("radius1", *radius1), ("radius2", *radius2), ("otherwise", "nothing")];
+                let count = added("rings-and-cones", &setup, &names).map_or(0, |(document, _)| document.len());
+                slowest = slowest.max((start.elapsed(), format!("{radius1} {radius2} {library:?}: {count}")));
+                println!("{:?} {radius1} {radius2} {} {count}", start.elapsed(), library.len());
+            }
+        }
+    }
+    println!("slowest: {slowest:?}");
+    assert!(slowest.0 < std::time::Duration::from_millis(500), "{slowest:?}");
 }
