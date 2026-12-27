@@ -60,7 +60,7 @@ fn measures_tell_other_programs_what_they_show() {
     bench.select(&[0, 1]);
     let turned = mesh::Matrix::from_columns([at(0, 1, 0), at(-1, 0, 0), at(0, 0, 1)]);
     bench.editor.set_pivot(Some(Placement { matrix: turned, offset: at(0, 0, 0) })).unwrap();
-    let mut notes = |bench: &mut Bench| {
+    let notes = |bench: &mut Bench| {
         let Some(Request::Copy(text)) = bench.run("copy").request else { panic!("a text") };
         text.lines().filter(|line| line.starts_with("0 //~")).map(str::to_owned).collect::<Vec<_>>()
     };
