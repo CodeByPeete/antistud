@@ -3,7 +3,7 @@ use editor::{Editor, Trial};
 use tools::{Section, TOOLS, Tool};
 
 use crate::app::use_app;
-use crate::controls::{Icon, IconButton, Row};
+use crate::controls::{IconButton, Row};
 
 mod fields;
 
@@ -85,10 +85,21 @@ fn Trying(tool: &'static str) -> Element {
                 button { class: "apply", r#type: "submit", disabled: !(is_known && told.is_ready),
                     span { key: "{told.button}", "{told.button}" }
                     if !is_known {
-                        i { class: "busy", Icon { name: "more" } }
+                        Progress {}
                     }
                 }
             }
+        }
+    }
+}
+
+/// How far the work is.
+#[component]
+fn Progress() -> Element {
+    let done = 100.0 * *use_app().progress.read();
+    rsx! {
+        i { class: "busy", role: "progressbar", aria_label: "Working", aria_valuenow: "{done:.0}",
+            i { style: "width: {done}%" }
         }
     }
 }

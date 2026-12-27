@@ -41,7 +41,7 @@ pub use form::{Offer, Told};
 pub use hand::{Button, Deed, EditDeed, Hand, Press, Sight, ViewDeed};
 pub use handles::{Handle, HandleLook, Handles, Handling, Motion};
 pub use history::Step;
-pub use job::{Job, JobResult};
+pub use job::{Job, JobResult, Work};
 pub use layout::{Direction, Divider, Layout, Split, ViewCount};
 pub use painter::{Painter, Painting, Subject};
 pub use part::{Answer, Part, PartId, Trial};
