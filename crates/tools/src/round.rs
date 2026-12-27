@@ -40,6 +40,6 @@ impl Operation for Round {
             offset: point(placement.offset),
         });
         let counts = vec![Count::new(edit.changes.len(), "line", "lines")];
-        Ok(Output { edit, select: Select::Same, counts })
+        Ok(Output { edit, select: Select::Same, counts, ..Output::default() })
     }
 }

@@ -152,12 +152,17 @@ impl Placing {
             let texts: Vec<_> = steps.flat_map(|(by, files)| copied(input, grip.flattened(&by, files))).collect();
             let counts = vec![Count::new(texts.len(), "new line", "new lines")];
             let edit = Edit { changes: vec![Change::Insert(input.place, texts)] };
-            return Ok(Output { edit, select: Select::Added, counts });
+            return Ok(Output { edit, select: Select::Added, counts, ..Output::default() });
         }
         let (by, files) = steps.last().unwrap_or_default();
         let edit = if by == Frame::IDENTITY { Edit::default() } else { grip.flattened(&by, files) };
         let counts = vec![Count::new(edit.changes.len(), "changed line", "changed lines")];
-        Ok(Output { edit, select: Select::These(Grip::moved_selection(input.selection, &by)), counts })
+        Ok(Output {
+            edit,
+            select: Select::These(Grip::moved_selection(input.selection, &by)),
+            counts,
+            ..Output::default()
+        })
     }
 }
 

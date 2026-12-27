@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::fmt;
 
 use ldraw::{Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Shape, flatten};
@@ -92,6 +93,15 @@ pub enum Select {
     These(Selection),
 }
 
+/// What isn't shown afterwards. Everything else is.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hidden {
+    /// Lines the part had before.
+    pub lines: BTreeSet<LineId>,
+    /// New lines, by their positions among all lines the tool added.
+    pub added: BTreeSet<usize>,
+}
+
 /// What a tool answers.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Output {
@@ -99,6 +109,8 @@ pub struct Output {
     pub edit: Edit,
     /// What is selected afterwards.
     pub select: Select,
+    /// What isn't shown afterwards, if the tool changes that.
+    pub hide: Option<Hidden>,
     /// What was made or found, the most important first.
     pub counts: Vec<Count>,
 }

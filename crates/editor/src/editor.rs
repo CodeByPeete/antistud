@@ -279,7 +279,13 @@ impl Editor {
             Select::These(selection) => selection.clone(),
         };
         part.trial = None;
-        if !answer.output.edit.is_empty() {
+        if let Some(hide) = &answer.output.hide {
+            let added = hide.added.iter().filter_map(|at| answer.added.get(*at));
+            part.hidden = hide.lines.iter().chain(added).copied().collect();
+        }
+        if answer.output.edit.is_empty() {
+            self.select(selection)?;
+        } else {
             part.change(Moment { document: answer.document.clone(), selection }, Step::New);
         }
         Ok(answer)
