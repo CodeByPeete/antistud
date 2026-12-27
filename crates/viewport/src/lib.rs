@@ -14,7 +14,7 @@ mod surface;
 mod values;
 
 pub use camera::{Area, Camera, Frame};
-pub use pick::{Hit, HitKind};
+pub use pick::{Covering, Hit, HitKind, Trees};
 pub use renderer::{Lost, Picture, Renderer, Screen, SetupError, Shot};
 pub use scene::{
     Face, FaceMode, Ink, Instance, Layer, Look, Mark, Model, Occasion, Scene, Shadow, Sheet, Side, Stroke,

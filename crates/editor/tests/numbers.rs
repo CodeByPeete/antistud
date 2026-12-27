@@ -21,7 +21,7 @@ fn a_point_moves_alone_or_with_everything_that_uses_it() {
     bench.select_points(&[at(10, 10, 0)]);
     bench.editor.set_point(quad, 2, at(11, 10, 0), Step::New).unwrap();
     bench.editor.set_point(quad, 2, at(12, 10, 0), Step::Same).unwrap();
-    assert_eq!(bench.text(), NEIGHBOURS.replace("10 10 0", "12 10 0").replacen("12 10 0 0 10 0", "12 10 0 0 10 0", 1));
+    assert_eq!(bench.text(), NEIGHBOURS.replace("10 10 0", "12 10 0"));
     assert_eq!(bench.editor.part().unwrap().selection().points.values().collect::<Vec<_>>(), [&at(12, 10, 0)]);
     bench.run("undo");
     assert_eq!(bench.text(), NEIGHBOURS, "dragging a number is one step");

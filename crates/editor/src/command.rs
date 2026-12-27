@@ -81,6 +81,10 @@ pub enum Request {
     Open,
     /// Write a part to its file.
     Save(PartId),
+    /// Give this text to other programs.
+    Copy(String),
+    /// Let the user see a length in every unit.
+    ConvertUnits,
     /// Keep the arrangement of the page under a name.
     SaveLayout,
 }
@@ -128,7 +132,9 @@ impl Command {
 
     /// Whether what it switches is on, if it switches something.
     pub fn is_on(&self, editor: &Editor, viewing: &Viewing) -> Option<bool> {
-        view::is_on(self.id, viewing).or_else(|| handles::is_on(self.id, editor, viewing))
+        view::is_on(self.id, viewing)
+            .or_else(|| handles::is_on(self.id, editor, viewing))
+            .or_else(|| add::is_on(self.id, viewing))
     }
 
     /// Whether it wants to know something before it does anything.

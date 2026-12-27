@@ -1,14 +1,16 @@
 use std::collections::BTreeMap;
 
 use decimal::{Decimal, Tidy};
-use mesh::Placement;
+use ldraw::LineId;
+use mesh::{Placement, Vector};
 use tools::{Selection, keyed};
 use viewport::{Area, Camera, Frame};
 
+use crate::adding::{Pressed, Touch};
 use crate::stages::Shown;
 use crate::{
-    Editor, Handle, Handles, Held, Motion, Part, PartId, Problem, Stages, Steering, SteeringKind, Target, Viewing,
-    zoomed,
+    Act, Adding, Addition, Aim, Editor, Handle, Handles, Held, Motion, Part, PartId, Problem, Stages, Steering,
+    SteeringKind, Target, Viewing, zoomed,
 };
 
 /// What the pointer does in the views: a state machine from presses, movements and releases to [`Deed`]s. It never
@@ -65,6 +67,8 @@ pub enum Deed {
     Edit(Box<EditDeed>),
     /// Asked for the menu of a view, at this place.
     Menu(usize, [f64; 2]),
+    /// Tried something that is not possible, for this reason.
+    Fail(Problem),
 }
 
 /// Something that the hand did with the views.
@@ -76,6 +80,8 @@ pub enum ViewDeed {
     Look(usize, Camera),
     /// Touched a handle.
     Touch(Handle),
+    /// Went on with the shape that is added, or ended adding.
+    Add(Option<Adding>),
     /// Let go of something, after this movement if there was one. It may have moved without a pressed button.
     Finish(Option<Motion>),
 }
@@ -93,6 +99,12 @@ pub enum EditDeed {
     Drag(Placement<Decimal>),
     /// Let go of it.
     Release,
+    /// Added these lines.
+    Add(Vec<String>),
+    /// Put the handles on a point of a surface.
+    Place(LineId, Option<u32>, Vector),
+    /// Put the handles where the only used file is that is selected.
+    PlaceOnSubpart,
 }
 
 /// What the pressed pointers are doing.
@@ -120,6 +132,7 @@ impl ViewDeed {
             Self::Enter(eye) => drop(viewing.enter(eye)),
             Self::Look(eye, camera) => viewing.look(eye, camera),
             Self::Touch(handle) => viewing.handling.touched = Some(handle),
+            Self::Add(adding) => viewing.adding = adding,
             Self::Finish(motion) => {
                 viewing.handling.instant = None;
                 motion.iter().for_each(|motion| viewing.snap.follow(motion));
@@ -140,6 +153,9 @@ impl EditDeed {
             }
             Self::Drag(by) => editor.drag(&by)?,
             Self::Release => editor.release(),
+            Self::Add(lines) => editor.add(lines)?,
+            Self::Place(line, inside, at) => editor.set_pivot_on(line, inside, at)?,
+            Self::PlaceOnSubpart => editor.set_pivot_on_subpart()?,
         }
         Ok(())
     }
@@ -152,6 +168,17 @@ impl Sight<'_> {
 
     fn at(&self, at: [f64; 2]) -> Option<Shown<'_>> {
         self.stages.at(self.viewing, self.room, at)
+    }
+
+    /// Goes on with the shape that is added, with what is at a place.
+    fn add<T>(&self, at: [f64; 2], held: Held, next: impl FnOnce(&Adding, &Touch<'_>) -> T) -> Option<T> {
+        let (adding, shown) = (self.viewing.adding.as_ref()?, self.at(at)?);
+        let Frame { area, .. } = shown.view.frame;
+        let [x, y] = inside(area, at);
+        let target = shown.stage.target(self.editor, &shown.view, x, y, Aim::Points);
+        let points: Vec<_> = target.into_iter().filter_map(|target| target.point()).collect();
+        let (editor, viewing, frame) = (self.editor, self.viewing, &shown.view.frame);
+        Some(next(adding, &Touch { editor, viewing, frame, points: &points, at: Some([x, y]), held }))
     }
 
     /// The view at a place, and the handle there.
@@ -289,8 +316,13 @@ impl Hand {
         Some(Doing::Hold { eye, handles: Box::new(handles), handle, start, at: start, motion: None })
     }
 
-    /// The handle under a pointer that isn't pressed. With Control held, those that were touched before stay.
+    /// What a pointer does that isn't pressed: it shows what is added, or touches a handle. With Control held, the
+    /// handles that were touched before stay.
     fn touch(sight: &Sight<'_>, at: [f64; 2], held: Held) -> Vec<Deed> {
+        if let Some(before) = &sight.viewing.adding {
+            let now = sight.add(at, held, |adding, touch| adding.hover(touch)).filter(|now| now != before);
+            return now.map(|now| Deed::View(ViewDeed::Add(Some(now)))).into_iter().collect();
+        }
         let before = sight.viewing.handling.touched;
         let handle = sight.handle_at(at).map(|(_, handle)| match before {
             Some(before) if held.control => handle.joined(before),
@@ -318,13 +350,41 @@ impl Hand {
             return self.let_go();
         }
         match self.doing.take() {
-            Some(Doing::Press { eye, start, button: Button::Right }) => vec![Deed::Menu(eye, start)],
+            Some(Doing::Press { eye, start, button: Button::Right }) => {
+                let adding = sight.viewing.adding.as_ref().filter(|_| sight.viewing.mouse.cancels_adding);
+                let dropped = adding.map(|adding| Deed::View(ViewDeed::Add(Some(Adding::new(adding.what.clone())))));
+                dropped.into_iter().chain([Deed::Menu(eye, start)]).collect()
+            }
+            Some(Doing::Press { start, button: Button::Left | Button::Finger, .. })
+                if sight.viewing.adding.is_some() =>
+            {
+                sight.add(start, held, |adding, touch| added(adding.press(touch))).unwrap_or_default()
+            }
             Some(Doing::Press { start, .. }) if sight.handle_at(start).is_some() => Vec::new(),
             Some(Doing::Press { start, button: Button::Left | Button::Finger, .. }) => {
                 sight.at(start).and_then(|shown| pressed(sight, &shown, start, held)).into_iter().collect()
             }
             _ => Vec::new(),
         }
+    }
+
+    /// A pointer was pressed twice at the same place: the view turns around what is there from now on, and the handles
+    /// go there too, or to the only used file that is selected.
+    pub fn press_twice(&self, sight: &Sight<'_>, at: [f64; 2]) -> Vec<Deed> {
+        let Some(shown) = sight.at(at).filter(|_| sight.viewing.adding.is_none()) else { return Vec::new() };
+        let Shown { eye, view, .. } = shown;
+        let [x, y] = inside(view.frame.area, at);
+        let there = view.frame.unproject(x, y);
+        let surface = sight.editor.first_surface(there, view.frame.away());
+        let centre = surface.map_or(there, |(_, _, at)| at);
+        let camera = Camera { centre, ..sight.viewing.eyes[eye].camera };
+        let place = match sight.editor.selected_references().len() {
+            1 => Some(EditDeed::PlaceOnSubpart),
+            _ if sight.viewing.act == Act::Select => None,
+            _ => surface.map(|(line, inside, at)| EditDeed::Place(line, inside, at)),
+        };
+        let place = place.map(|place| Deed::Edit(Box::new(place)));
+        std::iter::once(Deed::View(ViewDeed::Look(eye, camera))).chain(place).collect()
     }
 
     /// Lets go of everything, as when the system takes the pointer away.
@@ -375,6 +435,14 @@ fn pinched(camera: Camera, area: Area, start: [[f64; 2]; 2], now: [[f64; 2]; 2])
     let ([from_x, from_y], [x, y]) = (middle(start), middle(now));
     let wanted = zoomed(camera, 10.0 * (distance(now) / distance(start)).log10()).scale / camera.scale;
     camera.zoomed(wanted, &Frame { camera, area }, from_x, from_y).panned(x - from_x, y - from_y)
+}
+
+/// What comes of pressing while something is added. Files are added only once.
+fn added(Pressed { adding, lines, refusal }: Pressed) -> Vec<Deed> {
+    let is_over = matches!(adding.what, Addition::Subpart(_)) && !lines.is_empty();
+    let add = (!lines.is_empty()).then(|| Deed::Edit(Box::new(EditDeed::Add(lines))));
+    let next = Deed::View(ViewDeed::Add((!is_over).then_some(adding)));
+    add.into_iter().chain([next]).chain(refusal.map(|refusal| Deed::Fail(refusal.into()))).collect()
 }
 
 /// Selects what was pressed, or changes whether it is selected if Control is held.
@@ -449,7 +517,7 @@ mod tests {
                 match deed {
                     Deed::View(deed) => deed.apply(viewing),
                     Deed::Edit(deed) => deed.apply(editor).unwrap(),
-                    Deed::Menu(..) => {}
+                    Deed::Menu(..) | Deed::Fail(_) => {}
                 }
             }
             stages.refresh(editor, viewing);
@@ -571,6 +639,52 @@ mod tests {
         table.moved(1, [90.0, 60.0]);
         assert_eq!(table.corner(), "-7 -10 0");
         assert!(!table.editor.part().unwrap().selection().is_empty());
+    }
+
+    /// proves: GEA-050a GEA-059
+    #[test]
+    fn adding_goes_from_press_to_press() {
+        let mut table = Table::new();
+        let click = |table: &mut Table, button, at| {
+            table.moved(1, at);
+            table.press(1, button, at);
+            table.release(1);
+        };
+        let begun = |table: &Table| table.viewing.adding.as_ref().map(|adding| adding.points.len());
+        table.select(Act::Select);
+        table.editor.run(&mut table.viewing, "add-line").unwrap();
+        assert!(table.editor.part().unwrap().selection().is_empty());
+        click(&mut table, Button::Left, [100.0, 100.0]);
+        table.moved(1, [251.0, 251.0]);
+        assert_eq!(
+            table.viewing.adding.as_ref().unwrap().next.unwrap(),
+            Vector([5, 5, 0].map(Decimal::from)),
+            "it follows the pointer"
+        );
+        click(&mut table, Button::Left, [250.0, 250.0]);
+        let line = table.editor.part().unwrap().document().lines().last().unwrap().text().to_owned();
+        assert_eq!(line, "2 24 -10 -10 0 5 5 0");
+        assert_eq!(begun(&table), Some(1), "the next line starts at the end of this one");
+        click(&mut table, Button::Right, [150.0, 150.0]);
+        assert_eq!(begun(&table), Some(1));
+        table.viewing.mouse.cancels_adding = true;
+        click(&mut table, Button::Right, [150.0, 150.0]);
+        assert_eq!(begun(&table), Some(0));
+        table.editor.run(&mut table.viewing, "cancel").unwrap();
+        assert_eq!(begun(&table), None);
+    }
+
+    /// proves: GEA-190 RND-055
+    #[test]
+    fn pressing_twice_turns_the_view_around_what_is_there() {
+        let mut table = Table::new();
+        table.act(|hand, sight| hand.press_twice(sight, [220.0, 240.0]));
+        assert_eq!(table.viewing.eyes[0].camera.centre, Vector([2.0, 4.0, 0.0]));
+        assert_eq!(table.origin(1), [200.0, 200.0], "the other view stays");
+        assert_eq!(table.editor.pivot().offset, ldraw::Point::ZERO);
+        table.viewing.act = Act::Move;
+        table.act(|hand, sight| hand.press_twice(sight, [230.0, 200.0]));
+        assert_eq!(table.editor.pivot().offset, Vector([5, 4, 0].map(Decimal::from)));
     }
 
     /// proves: RND-087

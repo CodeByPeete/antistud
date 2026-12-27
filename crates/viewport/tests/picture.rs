@@ -5,9 +5,9 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use mesh::{Matrix, Placement, Vector};
 use viewport::{
-    Area, Camera, Decal, Face, FaceMode, Finish, Frame, Grain, Image, Ink, Instance, Layer, Look, Mark, Model,
-    Occasion, Picture, Projection, Renderer, Scene, Shadow, Sheet, Side, Stroke, StrokeColour, StrokeRule, StrokeStyle,
-    Tag, View,
+    Area, Camera, Covering, Decal, Face, FaceMode, Finish, Frame, Grain, HitKind, Image, Ink, Instance, Layer, Look, Mark,
+    Model, Occasion, Picture, Projection, Renderer, Scene, Shadow, Sheet, Side, Stroke, StrokeColour, StrokeRule,
+    StrokeStyle, Tag, View,
 };
 
 const RED: [u8; 4] = [255, 0, 0, 255];
@@ -109,11 +109,20 @@ fn pointing_finds_what_the_picture_shows() {
         Instance { placement: placement.to(), ..Instance::plain(Arc::new(model), RED, BLUE) }
     });
     let scene = Scene { instances: instances.collect() };
+    // The same squares in one model, where a tree finds them.
+    let faces = scene.instances.iter().flat_map(|instance| {
+        let placed = |face: &Face| Face { corners: face.corners.map(|corner| instance.placement * corner), ..*face };
+        instance.model.faces.iter().map(placed)
+    });
+    let one = Instance::plain(Arc::new(Model { faces: faces.collect(), ..Model::default() }), RED, BLUE);
+    let together = Scene { instances: vec![one] };
     let view = view(Camera { scale: 1.3, ..Camera::turned(30.0, 25.0) }, look());
     let picture = drawn(&scene, &view);
     let (mut same, mut covered) = (0, 0);
     for (x, y) in (0..100).flat_map(|x| (0..80).map(move |y| (x, y))) {
-        let hit = scene.face_at(&view, f64::from(x) + 0.5, f64::from(y) + 0.5, &|_| true);
+        let at = |scene: &Scene| scene.face_at(&view, f64::from(x) + 0.5, f64::from(y) + 0.5, Covering::Every);
+        let hit = at(&scene);
+        assert_eq!(hit.map(|hit| hit.tag), at(&together).map(|hit| hit.tag));
         let shown = hit.map_or(NOTHING, |hit| tags[hit.tag.0 as usize]);
         covered += u32::from(shown != NOTHING);
         same += u32::from(shown == pixel(&picture, x, y));
@@ -130,7 +139,7 @@ fn backs_are_shown_as_the_mode_says() {
         let mut scene = scene.clone();
         scene.instances[0].inverted = inverted;
         let view = view(Camera::turned(turn, 0.0), Look { faces, ..look() });
-        let picked = scene.face_at(&view, 50.0, 40.0, &|_| true).is_some();
+        let picked = scene.face_at(&view, 50.0, 40.0, Covering::Every).is_some();
         let colour = pixel(&drawn(&scene, &view), 50, 40);
         assert_eq!(picked, colour != NOTHING, "pointing and drawing agree");
         colour
@@ -190,8 +199,10 @@ fn surfaces_hide_lines_behind_them_but_not_on_them() {
     assert_eq!(pixel(&picture, 50, 40), BLUE);
     assert_eq!(pixel(&picture, 50, 50), RED);
     assert_eq!(pixel(&picture, 25, 50), BLUE);
-    let hits = |y: f64, through: bool| scene.strokes_at(&shown, 50.0, y, 3.0, &[Layer::Edge], through).len();
-    assert_eq!([hits(40.0, false), hits(50.0, false), hits(50.0, true)], [1, 0, 1]);
+    let hits =
+        |y: f64, covering| scene.strokes_at(&shown, [50.0, y], 3.0, &[HitKind::Stroke(Layer::Edge)], covering).len();
+    let found = [hits(40.0, Covering::Every), hits(50.0, Covering::Every), hits(50.0, Covering::Nothing)];
+    assert_eq!(found, [1, 0, 1]);
     shown.look.faces = FaceMode::Hidden;
     assert_eq!(pixel(&drawn(&scene, &shown), 50, 50), BLUE);
 }
@@ -638,7 +649,7 @@ fn some_things_are_seen_in_some_looks_only() {
         scene.instances[0].occasion = occasion;
         let view = view(Camera::turned(yaw, 0.0), Look { faces, ..look() });
         let is_drawn = pixel(&drawn(&scene, &view), 50, 40) == RED;
-        assert_eq!(scene.face_at(&view, 50.0, 40.0, &|_| true).is_some(), is_drawn, "pointing agrees");
+        assert_eq!(scene.face_at(&view, 50.0, 40.0, Covering::Every).is_some(), is_drawn, "pointing agrees");
         is_drawn
     };
     let (own, real) = (FaceMode::Own, FaceMode::Real);
@@ -657,4 +668,35 @@ fn some_things_are_seen_in_some_looks_only() {
     let [flat, smooth] = [round(false), round(true)];
     assert!(flat[0] == flat[1] && flat[1] == flat[2], "{flat:?}");
     assert!(smooth[1] > smooth[0] + 8 && smooth[1] > smooth[2] + 8, "{smooth:?}");
+}
+
+/// Points before, on and behind a square, and a line that leaves it.
+fn table() -> Scene {
+    let points = [[-10.0, 0.0, -5.0], [0.0, 0.0, 0.0], [10.0, 0.0, 5.0], [10.0, 5.0, 5.0], [30.0, 0.0, 5.0]];
+    let dots = points.map(|at| (Layer::Point, line(at, at)));
+    let lines = [(Layer::Edge, line(points[0], points[1])), (Layer::Edge, line(points[1], points[2]))];
+    scene(vec![square([0.0; 3], 20.0, [9, 9, 9, 100], 1)], dots.into_iter().chain(lines).collect())
+}
+
+#[test]
+fn a_rectangle_finds_what_is_all_inside_and_not_behind_something() {
+    let (scene, view) = (table(), view(Camera::FRONT, look()));
+    let found = |corners: [[f64; 2]; 2], kind: HitKind, covering: Covering| {
+        scene.within(&view, corners, &[kind], covering).into_iter().map(|hit| hit.at[0]).collect::<Vec<_>>()
+    };
+    let (all, point, edge) = ([[100.0, 80.0], [0.0, 0.0]], HitKind::Stroke(Layer::Point), HitKind::Stroke(Layer::Edge));
+    let sorted = |mut found: Vec<f64>| {
+        found.sort_by(f64::total_cmp);
+        found
+    };
+    assert_eq!(sorted(found(all, point, Covering::Every)), [-10.0, 0.0, 30.0]);
+    assert_eq!(sorted(found(all, point, Covering::Opaque)), [-10.0, 0.0, 10.0, 10.0, 30.0]);
+    assert_eq!(sorted(found(all, point, Covering::Nothing)).len(), 5);
+    assert_eq!(found([[45.0, 35.0], [55.0, 45.0]], point, Covering::Every), [0.0]);
+    assert_eq!(found(all, edge, Covering::Every), [-10.0], "one end of the other one is covered");
+    assert_eq!(found([[45.0, 35.0], [100.0, 45.0]], edge, Covering::Nothing), [0.0], "one end is outside");
+    assert_eq!(found(all, HitKind::Face, Covering::Every), [-20.0]);
+    assert_eq!(found([[31.0, 0.0], [100.0, 80.0]], HitKind::Face, Covering::Every), [0.0; 0]);
+    assert_eq!(scene.at_point(&view, Vector([10.0, 0.0, 5.0]), &[point, edge]).len(), 2);
+    assert!(scene.face_at(&view, 50.0, 40.0, Covering::Opaque).is_none(), "one can see through it");
 }

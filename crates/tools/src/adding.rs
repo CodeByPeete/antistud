@@ -57,10 +57,10 @@ impl Rules {
 
     /// The points in their order without those that are too near to one before them, first on the screen and then in
     /// the part.
-    pub fn distinct(&self, points: impl IntoIterator<Item = Point>, shown: impl Fn(Vector) -> [f64; 2]) -> Vec<Point> {
+    pub fn distinct(&self, points: impl IntoIterator<Item = Point>, shown: impl Fn(Point) -> [f64; 2]) -> Vec<Point> {
         let sorted = crate::keyed(points).into_values();
         let on_screen = |a: &Point, b: &Point| {
-            let ([ax, ay], [bx, by]) = (shown(a.real()), shown(b.real()));
+            let ([ax, ay], [bx, by]) = (shown(*a), shown(*b));
             self.apart_on_screen > 1.0 && (ax - bx).hypot(ay - by) < self.apart_on_screen
         };
         let in_part = |a: &Point, b: &Point| (*a - *b).length() < self.apart;

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use mesh::{Placement, Vector};
 
-use crate::{Decal, Finish, Frame};
+use crate::{Decal, Finish, Frame, Trees};
 
 /// Names what something belongs to, for whoever fills the Scene.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -149,6 +149,8 @@ pub struct Model {
     pub faces: Vec<Face>,
     /// Its lines and dots.
     pub strokes: [Vec<Stroke>; Layer::COUNT],
+    /// Makes it quick to find things in it.
+    pub trees: Trees,
 }
 
 impl Model {

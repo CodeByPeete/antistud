@@ -101,7 +101,7 @@ fn on_face<S: Scalar>(to: Vector<S>, corners: impl Iterator<Item = Vector<S>>) -
 }
 
 /// The surface that is met first by somebody who looks along a line from far away, and where that is.
-pub fn first_surface<'a>(shapes: &'a [Placed], through: Vector, along: Vector) -> Option<(&'a Placed, Vector)> {
+pub fn first_surface(shapes: &[Placed], through: Vector, along: Vector) -> Option<(&Placed, Vector)> {
     let met = |[a, b, c]: [Vector; 3]| {
         let (u, v, way) = (b - a, c - a, through - a);
         let (across, turned) = (along.cross(v), way.cross(u));

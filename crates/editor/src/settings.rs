@@ -16,6 +16,8 @@ pub struct Settings {
     pub viewing: Viewing,
     /// Arrangements of the page that have a name.
     pub layouts: Vec<SavedLayout>,
+    /// Whether the user was told what the look of the LDraw standard needs.
+    pub knows_standard: bool,
 }
 
 /// An arrangement of the page that was kept.

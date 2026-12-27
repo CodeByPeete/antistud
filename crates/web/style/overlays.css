@@ -38,6 +38,10 @@
   display: none;
 }
 
+.popover.units {
+  width: 200px;
+}
+
 .popover.show {
   width: 388px;
   padding: 10px 12px;
