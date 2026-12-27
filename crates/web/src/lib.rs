@@ -1,1 +1,32 @@
-//! The part editor as a page.
+//! The part editor as a page: its places, what is drawn in them, and the ways to files and background work.
+#![cfg(target_arch = "wasm32")]
+
+mod app;
+mod controls;
+mod folder;
+mod library;
+mod overlays;
+mod panels;
+mod shell;
+mod text;
+mod views;
+mod work;
+
+use wasm_bindgen::prelude::wasm_bindgen;
+
+/// Shows the app in the element `main`.
+#[wasm_bindgen]
+pub fn start_page() {
+    console_error_panic_hook::set_once();
+    if cfg!(debug_assertions) {
+        let settings = tracing_wasm::WASMLayerConfigBuilder::new().set_max_level(tracing::Level::DEBUG).build();
+        tracing_wasm::set_as_global_default_with_config(settings);
+    }
+    dioxus::web::launch::launch_cfg(shell::Shell, dioxus::web::Config::new());
+}
+
+/// Does packed work, in a worker beside the page. Both texts are JSON.
+#[wasm_bindgen]
+pub fn do_job(job: &str) -> Option<String> {
+    work::do_packed(job)
+}

@@ -1,0 +1,97 @@
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use dioxus::prelude::{ReadableExt, WritableExt};
+use editor::{PartId, StoreError};
+use js_sys::{Array, Function, Promise, Reflect};
+use ldraw::Document;
+use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen_futures::JsFuture;
+use web_sys::{File, FileSystemFileHandle, FileSystemWritableFileStream};
+
+use crate::app::App;
+
+thread_local! {
+    /// The files of open parts that the user allowed to write.
+    static FILES: RefCell<HashMap<PartId, FileSystemFileHandle>> = RefCell::new(HashMap::new());
+}
+
+/// Lets the user choose parts and opens them.
+pub async fn open(app: App) {
+    match choose().await {
+        Ok(files) => {
+            for file in files {
+                match content(&file).await {
+                    Ok(bytes) => {
+                        let part = app.open(file.name(), None, Document::read(&bytes));
+                        FILES.with_borrow_mut(|files| files.insert(part, file));
+                    }
+                    Err(error) => app.say(error.to_string()),
+                }
+            }
+        }
+        Err(StoreError::Forbidden(_)) => {} // The user closed the window.
+        Err(error) => app.say(error.to_string()),
+    }
+}
+
+/// Writes a part into its file.
+pub async fn save(mut app: App, part: PartId) {
+    let file = FILES.with_borrow(|files| files.get(&part).cloned());
+    let document = app.editor.peek().parts().iter().find(|open| open.id() == part).map(|open| open.document().clone());
+    let (Some(file), Some(document)) = (file, document) else {
+        app.say("This part has no file yet");
+        return;
+    };
+    match write(&file, &document.write()).await {
+        Ok(()) => {
+            app.editor.write().note_saved(part, document);
+            app.say("Saved");
+        }
+        Err(error) => app.say(error.to_string()),
+    }
+}
+
+async fn choose() -> Result<Vec<FileSystemFileHandle>, StoreError> {
+    let window = web_sys::window().ok_or_else(|| StoreError::Failed("no page".into()))?;
+    let picker: Function = Reflect::get(&window, &"showOpenFilePicker".into())
+        .and_then(JsCast::dyn_into)
+        .map_err(|_| StoreError::Failed("This browser can't open files here yet".into()))?;
+    let options = js_sys::Object::new();
+    let many = Reflect::set(&options, &"multiple".into(), &JsValue::TRUE);
+    many.map_err(|error| failure(&error))?;
+    let promise: Promise =
+        picker.call1(&window, &options).and_then(JsCast::dyn_into).map_err(|error| failure(&error))?;
+    let files: Array = JsFuture::from(promise).await.map_err(|error| failure(&error))?.unchecked_into();
+    Ok(files.iter().map(JsCast::unchecked_into).collect())
+}
+
+async fn content(file: &FileSystemFileHandle) -> Result<Vec<u8>, StoreError> {
+    let read = async {
+        let file: File = JsFuture::from(file.get_file()).await?.dyn_into()?;
+        let content = JsFuture::from(file.array_buffer()).await?;
+        Ok(js_sys::Uint8Array::new(&content).to_vec())
+    };
+    read.await.map_err(|error: JsValue| failure(&error))
+}
+
+/// The browser writes beside the file and puts it in place on `close`, so that a failure leaves the old content.
+async fn write(file: &FileSystemFileHandle, content: &[u8]) -> Result<(), StoreError> {
+    let write = async {
+        let stream: FileSystemWritableFileStream = JsFuture::from(file.create_writable()).await?.dyn_into()?;
+        JsFuture::from(stream.write_with_u8_array(content)?).await?;
+        JsFuture::from(stream.close()).await?;
+        Ok(())
+    };
+    write.await.map_err(|error: JsValue| failure(&error))
+}
+
+fn failure(error: &JsValue) -> StoreError {
+    let text = |name: &str| Reflect::get(error, &name.into()).ok().and_then(|value| value.as_string());
+    let message = text("message").unwrap_or_else(|| "The browser gave no reason".into());
+    match text("name").as_deref() {
+        Some("AbortError" | "NotAllowedError") => StoreError::Forbidden(message),
+        Some("NotFoundError") => StoreError::Missing(message),
+        _ => StoreError::Failed(message),
+    }
+}

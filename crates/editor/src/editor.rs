@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use decimal::Decimal;
-use ldraw::{Document, Edit, FileKey, Library, LineId, Palette, Place};
+use ldraw::{Change, Document, Edit, FileKey, Library, LineId, Palette, Place};
 use mesh::Placement;
 use tools::{Grip, Refusal, Select, Selection, Tool, WrongSetting};
 
@@ -153,6 +153,11 @@ impl Editor {
         let part = self.part_mut()?;
         let edit = part.document().splice(positions, texts);
         self.edit(&edit, Select::Same, step)
+    }
+
+    /// Lets a line say something else.
+    pub fn rewrite(&mut self, line: LineId, text: &str) -> Result<(), Problem> {
+        self.edit(&std::iter::once(Change::Replace(line, text.to_owned())).collect(), Select::Same, Step::New)
     }
 
     /// Changes the part.

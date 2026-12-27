@@ -1,8 +1,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::ops::Range;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Weak};
+use std::sync::{Arc, Mutex, Weak};
 
 use bytemuck::{Pod, Zeroable};
 use futures_channel::oneshot;
@@ -12,7 +11,7 @@ use wgpu::{
     TextureUsages,
 };
 
-use crate::gpu::{FaceVertex, InstanceVertex, StrokeVertex, Uploaded, corner_indices, filled};
+use crate::gpu::{Chip, FaceVertex, InstanceVertex, StrokeVertex, Uploaded, corner_indices};
 use crate::scene::{Instance, Layer, Look, Model, StrokeRule, StrokeStyle};
 use crate::{Frame, Scene, View};
 
@@ -76,12 +75,13 @@ impl Picture {
     }
 }
 
+/// Answers once the graphics chip has gone away, so that a new [`Renderer`] is needed.
+pub type Lost = oneshot::Receiver<()>;
+
 /// Draws scenes. It keeps every [`Model`] on the graphics chip as long as somebody holds it.
 pub struct Renderer {
-    device: wgpu::Device,
-    queue: wgpu::Queue,
+    chip: Chip,
     format: TextureFormat,
-    is_lost: Arc<AtomicBool>,
     solid_faces: wgpu::RenderPipeline,
     clear_faces: wgpu::RenderPipeline,
     strokes: wgpu::RenderPipeline,
@@ -112,11 +112,15 @@ struct Batch {
 impl Renderer {
     /// Gets a graphics chip ready to make pictures that are not shown on the screen.
     pub async fn new() -> Result<Self, SetupError> {
-        Self::on(&adapter(&instance().await, None).await?, TextureFormat::Rgba8Unorm).await
+        Self::on(&adapter(&instance().await, None).await?, TextureFormat::Rgba8Unorm)
+            .await
+            .map(|(renderer, _)| renderer)
     }
 
     /// Gets a graphics chip ready to draw into a place of the screen, for example a canvas of a page.
-    pub async fn for_screen(target: impl Into<wgpu::SurfaceTarget<'static>>) -> Result<(Self, Screen), SetupError> {
+    pub async fn for_screen(
+        target: impl Into<wgpu::SurfaceTarget<'static>>,
+    ) -> Result<(Self, Screen, Lost), SetupError> {
         let instance = instance().await;
         let no_surface = |error: &dyn fmt::Display| SetupError::NoSurface(error.to_string());
         let surface = instance.create_surface(target).map_err(|error| no_surface(&error))?;
@@ -129,11 +133,11 @@ impl Renderer {
         if abilities.alpha_modes.contains(&wgpu::CompositeAlphaMode::PreMultiplied) {
             settings.alpha_mode = wgpu::CompositeAlphaMode::PreMultiplied;
         }
-        let renderer = Self::on(&adapter, settings.format).await?;
-        Ok((renderer, Screen { surface, settings, is_ready: false }))
+        let (renderer, lost) = Self::on(&adapter, settings.format).await?;
+        Ok((renderer, Screen { surface, settings, is_ready: false }, lost))
     }
 
-    async fn on(adapter: &wgpu::Adapter, format: TextureFormat) -> Result<Self, SetupError> {
+    async fn on(adapter: &wgpu::Adapter, format: TextureFormat) -> Result<(Self, Lost), SetupError> {
         let info = adapter.get_info();
         tracing::debug!(name = info.name, backend = %info.backend, ?format, "using graphics chip");
         let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
@@ -141,12 +145,13 @@ impl Renderer {
             .request_device(&wgpu::DeviceDescriptor { required_limits: limits, ..Default::default() })
             .await
             .map_err(|error| SetupError::NoDevice(error.to_string()))?;
-        let is_lost = Arc::new(AtomicBool::new(false));
-        device.set_device_lost_callback({
-            let is_lost = Arc::clone(&is_lost);
-            move |reason, _| {
-                tracing::debug!(?reason, "lost the graphics chip");
-                is_lost.store(true, Ordering::Relaxed);
+        let (lose, lost) = oneshot::channel();
+        let lose = Mutex::new(Some(lose));
+        device.set_device_lost_callback(move |reason, message| {
+            tracing::debug!(?reason, message, "lost the graphics chip");
+            if let Some(lose) = lose.lock().ok().and_then(|mut lose| lose.take()) {
+                // Nobody may be waiting for it.
+                let _ = lose.send(());
             }
         });
 
@@ -170,12 +175,11 @@ impl Renderer {
             is_solid: false,
         });
         let corner_room = 1024;
-        let corners = corner_buffer(&device, corner_room);
-        Ok(Self {
-            device,
-            queue,
+        let chip = Chip { device, queue };
+        let corners = corner_buffer(&chip, corner_room);
+        let renderer = Self {
+            chip,
             format,
-            is_lost,
             solid_faces,
             clear_faces,
             strokes,
@@ -185,22 +189,18 @@ impl Renderer {
             corner_room,
             models: HashMap::new(),
             canvas: None,
-        })
-    }
-
-    /// Whether the graphics chip went away, so that a new Renderer is needed.
-    pub fn is_lost(&self) -> bool {
-        self.is_lost.load(Ordering::Relaxed)
+        };
+        Ok((renderer, lost))
     }
 
     /// Draws views of a scene into a place of the screen with this size in pixels. Whatever no view covers stays
     /// transparent. Returns whether it is shown; if not, the place was not ready and the next try will do.
     pub fn show(&mut self, screen: &mut Screen, [width, height]: [u32; 2], scene: &Scene, views: &[View]) -> bool {
-        let most = self.device.limits().max_texture_dimension_2d;
+        let most = self.chip.device.limits().max_texture_dimension_2d;
         let (width, height) = (width.clamp(1, most), height.clamp(1, most));
         if !screen.is_ready || [screen.settings.width, screen.settings.height] != [width, height] {
             (screen.settings.width, screen.settings.height) = (width, height);
-            screen.surface.configure(&self.device, &screen.settings);
+            screen.surface.configure(&self.chip.device, &screen.settings);
             screen.is_ready = true;
         }
         let texture = match screen.surface.get_current_texture() {
@@ -216,41 +216,41 @@ impl Renderer {
             }
         };
         self.draw(&texture.texture, scene, views);
-        self.queue.present(texture);
+        self.chip.queue.present(texture);
         true
     }
 
     /// Makes a picture without showing it. Nothing comes back if the graphics chip went away meanwhile.
     pub async fn picture(&mut self, scene: &Scene, view: &View) -> Option<Picture> {
-        let most = self.device.limits().max_texture_dimension_2d;
+        let most = self.chip.device.limits().max_texture_dimension_2d;
         let area = view.frame.area;
         let [width, height] = [area.x + area.width, area.y + area.height].map(|size| (size as u32).clamp(1, most));
         let usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC;
-        let texture = texture(&self.device, [width, height], 1, self.format, usage);
+        let texture = texture(&self.chip.device, [width, height], 1, self.format, usage);
         self.draw(&texture, scene, std::slice::from_ref(view));
 
         let row = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+        let buffer = self.chip.device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
             size: u64::from(row) * u64::from(height),
             usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let mut commands = self.device.create_command_encoder(&Default::default());
+        let mut commands = self.chip.device.create_command_encoder(&Default::default());
         let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None };
         commands.copy_texture_to_buffer(
             texture.as_image_copy(),
             wgpu::TexelCopyBufferInfo { buffer: &buffer, layout },
             texture.size(),
         );
-        self.queue.submit([commands.finish()]);
+        self.chip.queue.submit([commands.finish()]);
         let (done, ready) = oneshot::channel();
         buffer.map_async(wgpu::MapMode::Read, .., move |result| {
             // Whoever waited may have left.
             let _ = done.send(result);
         });
         // Browsers do this by themselves.
-        self.device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
+        self.chip.device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
         ready.await.ok()?.ok()?;
         let bytes = buffer.get_mapped_range(..).ok()?;
         let mut pixels: Vec<u8> =
@@ -264,20 +264,20 @@ impl Renderer {
     fn draw(&mut self, target: &wgpu::Texture, scene: &Scene, views: &[View]) {
         self.upload(scene);
         let (batches, rows) = self.batches(scene);
-        let instances = filled(&self.device, bytemuck::cast_slice(&rows), BufferUsages::VERTEX);
+        let instances = self.chip.filled(bytemuck::cast_slice(&rows), BufferUsages::VERTEX);
         let bounds = self.bounds(scene);
         let frames: Vec<_> = views.iter().map(|view| FrameValues::new(view, &bounds)).collect();
         let styles: Vec<_> = views.iter().flat_map(|view| &view.look.strokes).map(StyleValues::from).collect();
-        let frame_values = self.frames.write(&self.device, &frames);
-        let style_values = self.styles.write(&self.device, &styles);
+        let frame_values = self.frames.write(&self.chip, &frames);
+        let style_values = self.styles.write(&self.chip, &styles);
 
         let size = [target.width(), target.height()];
         if self.canvas.as_ref().is_none_or(|canvas| canvas.size != size) {
-            self.canvas = Some(Canvas::new(&self.device, self.format, size));
+            self.canvas = Some(Canvas::new(&self.chip.device, self.format, size));
         }
         let Some(canvas) = &self.canvas else { return };
         let view = target.create_view(&Default::default());
-        let mut commands = self.device.create_command_encoder(&Default::default());
+        let mut commands = self.chip.device.create_command_encoder(&Default::default());
         let mut pass = commands.begin_render_pass(&wgpu::RenderPassDescriptor {
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &canvas.colour,
@@ -323,7 +323,7 @@ impl Renderer {
             }
         }
         drop(pass);
-        self.queue.submit([commands.finish()]);
+        self.chip.queue.submit([commands.finish()]);
     }
 
     fn draw_faces(
@@ -357,12 +357,12 @@ impl Renderer {
             let (_, uploaded) = self
                 .models
                 .entry(address(&instance.model))
-                .or_insert_with(|| (Arc::downgrade(&instance.model), Uploaded::new(&self.device, &instance.model)));
+                .or_insert_with(|| (Arc::downgrade(&instance.model), Uploaded::new(&self.chip, &instance.model)));
             largest = largest.max(uploaded.largest());
         }
         if largest > self.corner_room {
             self.corner_room = largest.next_power_of_two();
-            self.corners = corner_buffer(&self.device, self.corner_room);
+            self.corners = corner_buffer(&self.chip, self.corner_room);
         }
     }
 
@@ -439,8 +439,8 @@ fn texture(
     })
 }
 
-fn corner_buffer(device: &wgpu::Device, count: u32) -> wgpu::Buffer {
-    filled(device, bytemuck::cast_slice(&corner_indices(count)), BufferUsages::INDEX)
+fn corner_buffer(chip: &Chip, count: u32) -> wgpu::Buffer {
+    chip.filled(bytemuck::cast_slice(&corner_indices(count)), BufferUsages::INDEX)
 }
 
 /// The part of a view that lies inside a picture of this size, in whole pixels.
@@ -540,16 +540,16 @@ impl<V: Pod> Uniforms<V> {
     }
 
     /// Sends the values, [`SPACING`] bytes apart.
-    fn write(&self, device: &wgpu::Device, values: &[V]) -> BindGroup {
+    fn write(&self, chip: &Chip, values: &[V]) -> BindGroup {
         let mut bytes = vec![0; values.len().max(1) * SPACING];
         for (room, value) in bytes.as_chunks_mut::<SPACING>().0.iter_mut().zip(values) {
             room[..size_of::<V>()].copy_from_slice(bytemuck::bytes_of(value));
         }
-        let buffer = filled(device, &bytes, BufferUsages::UNIFORM);
+        let buffer = chip.filled(&bytes, BufferUsages::UNIFORM);
         let resource =
             wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &buffer, offset: 0, size: Self::SIZE });
         let entries = &[wgpu::BindGroupEntry { binding: 0, resource }];
-        device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &self.layout, entries })
+        chip.device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &self.layout, entries })
     }
 }
 

@@ -127,12 +127,12 @@ pub struct Rectangles {
 }
 
 impl Rectangles {
-    fn new<V: Pod>(device: &wgpu::Device, corners: &[[V; 4]]) -> Option<Self> {
+    fn new<V: Pod>(chip: &Chip, corners: &[[V; 4]]) -> Option<Self> {
         if corners.is_empty() {
             return None;
         }
         let bytes = bytemuck::cast_slice(corners.as_flattened());
-        Some(Self { buffer: filled(device, bytes, BufferUsages::VERTEX), count: corners.len() as u32 })
+        Some(Self { buffer: chip.filled(bytes, BufferUsages::VERTEX), count: corners.len() as u32 })
     }
 }
 
@@ -149,14 +149,14 @@ pub struct Uploaded {
 }
 
 impl Uploaded {
-    pub fn new(device: &wgpu::Device, model: &Model) -> Self {
+    pub fn new(chip: &Chip, model: &Model) -> Self {
         let faces: Vec<_> = model.faces.iter().map(FaceVertex::of).collect();
         let strokes = model.strokes.each_ref().map(|strokes| {
             let corners: Vec<_> = strokes.iter().map(StrokeVertex::of).collect();
-            Rectangles::new(device, &corners)
+            Rectangles::new(chip, &corners)
         });
         Self {
-            faces: Rectangles::new(device, &faces),
+            faces: Rectangles::new(chip, &faces),
             strokes,
             bounds: bounds(model),
             has_clear: model.faces.iter().any(|face| matches!(face.ink, Ink::Fixed([.., alpha]) if alpha < 255)),
@@ -188,9 +188,22 @@ pub fn corner_indices(count: u32) -> Vec<u32> {
     (0..count).flat_map(|at| [0, 1, 2, 0, 2, 3].map(|corner| at * 4 + corner)).collect()
 }
 
-/// A new buffer with this content.
-pub fn filled(device: &wgpu::Device, bytes: &[u8], usage: BufferUsages) -> wgpu::Buffer {
-    use wgpu::util::DeviceExt;
-    let usage = usage | BufferUsages::COPY_DST;
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: None, contents: bytes, usage })
+/// The graphics chip and the way to give it work.
+pub struct Chip {
+    pub device: wgpu::Device,
+    pub queue: wgpu::Queue,
+}
+
+impl Chip {
+    /// A new buffer with this content. It goes through the queue, as mapping memory fails if the chip is lost.
+    pub fn filled(&self, bytes: &[u8], usage: BufferUsages) -> wgpu::Buffer {
+        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: bytes.len() as u64,
+            usage: usage | BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        self.queue.write_buffer(&buffer, 0, bytes);
+        buffer
+    }
 }

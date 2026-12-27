@@ -1,0 +1,160 @@
+/* What only some panels have. */
+.thumbnails {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+}
+
+.thumbnails button {
+  border-radius: 8px;
+  padding: 4px 2px 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--soft);
+  text-align: center;
+  transition: 0.12s;
+  align-self: start;
+}
+
+.thumbnails button:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.thumbnails canvas {
+  width: 100%;
+  aspect-ratio: 1.15;
+  display: block;
+  object-fit: cover;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+  padding: 0 10px;
+}
+
+.swatches button {
+  aspect-ratio: 1;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px light-dark(#0000001f, #ffffff24);
+  transition: transform 0.16s var(--out);
+}
+
+.swatches button:hover {
+  transform: scale(1.18);
+}
+
+.swatches button:active {
+  transform: scale(1);
+}
+
+.swatches .on {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.coordinates {
+  display: grid;
+  grid-template-columns: 10px repeat(3, 1fr);
+  gap: 4px;
+  align-items: center;
+}
+
+.coordinates > .axis {
+  padding-left: 8px;
+  font-size: 12px;
+}
+
+.coordinates small {
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.actions button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 0 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--soft);
+  text-align: center;
+  transition: 0.12s;
+}
+
+.actions button:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.shares {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin: 6px 10px 8px;
+}
+
+.shares i {
+  border-radius: 3px;
+  background: var(--ink);
+  min-width: 4px;
+}
+
+.shares i:nth-child(2) {
+  opacity: 0.6;
+}
+
+.shares i:nth-child(3) {
+  opacity: 0.36;
+}
+
+.shares i:nth-child(4) {
+  opacity: 0.22;
+}
+
+.shares i:nth-child(5) {
+  opacity: 0.14;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+
+.dot.o1 {
+  opacity: 0.6;
+}
+
+.dot.o2 {
+  opacity: 0.36;
+}
+
+.dot.o3 {
+  opacity: 0.22;
+}
+
+.dot.o4 {
+  opacity: 0.14;
+}
+
+.hinge {
+  color: var(--soft);
+  background: var(--fill);
+  border-radius: 9px;
+  padding: 8px 10px 4px;
+}
+
+.hinge svg {
+  max-width: 240px;
+  display: block;
+}

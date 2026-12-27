@@ -1,0 +1,150 @@
+/* The text of the part and the panels in its place. */
+.text {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+}
+
+.text .tabs-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 8px;
+}
+
+.text .tabs {
+  padding: 0 8px;
+}
+
+.text .push {
+  margin-left: auto;
+}
+
+.text .cm-editor {
+  flex: 1;
+  min-height: 0;
+  font:
+    12px/20px "JetBrains Mono Variable",
+    monospace;
+  letter-spacing: 0;
+  outline: 0;
+}
+
+.text .cm-scroller {
+  font: inherit;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fill2) transparent;
+}
+
+.text .cm-content {
+  padding: 0 0 8px;
+  caret-color: var(--ink);
+}
+
+.text .cm-line {
+  padding: 0 12px 0 0;
+}
+
+.text .cm-gutters {
+  background: var(--panel);
+  color: var(--soft);
+  border: 0;
+  padding-left: 8px;
+}
+
+.text .cm-lineNumbers .cm-gutterElement {
+  min-width: 36px;
+  padding: 0 14px 0 0;
+}
+
+.text .line-held {
+  background: var(--heldrow);
+}
+
+.text .line-new {
+  background: var(--newrow);
+}
+
+.text .number-new {
+  color: light-dark(#7a5f00, #fac80a);
+}
+
+.text .number-problem {
+  color: var(--bad);
+  text-decoration: underline wavy;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.token-comment {
+  color: var(--soft);
+}
+
+.token-type {
+  font-weight: 600;
+}
+
+.token-word {
+  color: var(--word);
+}
+
+.token-file {
+  color: var(--ref);
+}
+
+.chip {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  box-shadow: inset 0 0 0 1px light-dark(#0002, #fff3);
+}
+
+.text-panel {
+  flex: 1;
+  overflow: auto;
+  padding: 0 8px 8px;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px 12px;
+  padding: 4px 8px;
+}
+
+.form .field {
+  padding: 0;
+}
+
+.problem {
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.problem .icon,
+.problem:hover .icon {
+  color: var(--bad);
+}
+
+.problem small {
+  width: 16px;
+  text-align: right;
+}
+
+.problem button {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--fill2);
+  font-size: 12px;
+}
+
+.problem button:hover {
+  background: var(--ink);
+  color: var(--panel);
+}

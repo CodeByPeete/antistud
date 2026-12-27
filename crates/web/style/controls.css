@@ -1,0 +1,385 @@
+/* Buttons, fields, switches and rows. */
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.icon-button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--soft);
+  flex: none;
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+
+.icon-button:hover {
+  color: var(--ink);
+  background: var(--fill);
+}
+
+.icon-button:active {
+  background: var(--fill2);
+}
+
+.icon-button:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.tabs {
+  display: flex;
+  height: 36px;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  padding: 0 2px;
+}
+
+.tabs button {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  color: var(--soft);
+  position: relative;
+  white-space: nowrap;
+  transition: color 0.12s;
+  z-index: 0;
+}
+
+.tabs button:hover {
+  color: var(--ink);
+}
+
+.tabs button.on {
+  color: var(--ink);
+}
+
+.tabs button.on::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: var(--fill2);
+  z-index: -1;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 7px;
+  position: relative;
+  color: var(--ink);
+  transition: background 0.1s;
+}
+
+.row .icon {
+  color: var(--soft);
+}
+
+.row:hover {
+  background: var(--fill);
+}
+
+.row:hover .icon {
+  color: var(--ink);
+}
+
+.row > span {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row small {
+  color: var(--soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.row.on,
+.row.open {
+  background: var(--fill2);
+}
+
+.field {
+  padding: 4px 10px;
+  display: grid;
+  gap: 5px;
+}
+
+.field > label {
+  color: var(--soft);
+  display: flex;
+  justify-content: space-between;
+}
+
+.field b {
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.xyz {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.input {
+  height: 28px;
+  background: var(--fill);
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  padding: 0 0 0 8px;
+  gap: 6px;
+  min-width: 0;
+  color: var(--soft);
+  transition:
+    background 0.12s,
+    box-shadow 0.12s;
+}
+
+.input:hover {
+  background: var(--fill2);
+}
+
+.input:focus-within {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.input input,
+.input select {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  border: 0;
+  background: none;
+  outline: 0;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  height: 28px;
+  user-select: text;
+}
+
+.input.wide {
+  padding: 0 8px;
+}
+
+.input option {
+  background: light-dark(#fff, #1b1c1f);
+  color: var(--ink);
+}
+
+.axis {
+  font-style: normal;
+  font-weight: 500;
+}
+
+.axis.x {
+  color: var(--ax);
+}
+
+.axis.y {
+  color: var(--ay);
+}
+
+.axis.z {
+  color: var(--az);
+}
+
+.input .axis {
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.apply {
+  height: 32px;
+  border-radius: 8px;
+  background: var(--hold);
+  color: var(--on);
+  font-weight: 550;
+  width: 100%;
+  text-align: center;
+  overflow: hidden;
+  transition:
+    transform 0.12s var(--out),
+    filter 0.12s;
+}
+
+.apply:hover {
+  filter: brightness(1.06);
+}
+
+.apply:active {
+  transform: scale(0.985);
+}
+
+.apply:disabled {
+  background: var(--fill);
+  color: var(--soft);
+  pointer-events: none;
+}
+
+.apply span {
+  display: inline-block;
+  animation: rise 0.2s var(--out);
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+    filter: blur(2px);
+  }
+}
+
+input[type="range"] {
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  background: none;
+  cursor: pointer;
+  --p: 30%;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ink) var(--p), var(--fill2) 0);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px #0002,
+    0 1px 4px #0006;
+  transition: transform 0.16s var(--out);
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ink) var(--p), var(--fill2) 0);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px #0002,
+    0 1px 4px #0006;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 10px;
+  width: 100%;
+  border-radius: 7px;
+}
+
+.switch span {
+  flex: 1;
+}
+
+.switch i {
+  width: 26px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--fill2);
+  position: relative;
+  transition: background 0.16s;
+}
+
+.switch i::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 2px #0005;
+  transition:
+    transform 0.2s var(--out),
+    width 0.12s;
+}
+
+.switch:active i::after {
+  width: 15px;
+}
+
+.switch[aria-checked="true"] i {
+  background: light-dark(#1b1c1e, #ededef);
+}
+
+.switch[aria-checked="true"] i::after {
+  transform: translateX(10px);
+  background: light-dark(#fff, #1b1c1e);
+}
+
+.switch[aria-checked="true"]:active i::after {
+  transform: translateX(7px);
+}
+
+.tabs sup {
+  font-size: 12px;
+  line-height: 1;
+  vertical-align: baseline;
+  margin-left: 6px;
+  color: var(--bad);
+}
+
+.note {
+  padding: 0 10px;
+  color: var(--soft);
+}
+
+.result {
+  min-height: 20px;
+}
+
+.soft {
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.number {
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+  min-width: 20px;
+  text-align: right;
+}

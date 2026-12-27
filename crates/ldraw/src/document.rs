@@ -430,6 +430,27 @@ impl Document {
         }
     }
 
+    /// The positions of lines in `before` that say something else now, each with the positions of the lines that are
+    /// there instead. Both are in order and none touches another.
+    pub fn changed_ranges(&self, before: &Self) -> Vec<(Range<usize>, Range<usize>)> {
+        let same = |pair: &(&Arc<Line>, &Arc<Line>)| Arc::ptr_eq(pair.0, pair.1);
+        if self.len() != before.len() {
+            let start = self.lines.iter().zip(&before.lines).take_while(same).count();
+            let longest = self.len().min(before.len()) - start;
+            let end = self.lines.iter().rev().zip(before.lines.iter().rev()).take(longest).take_while(same).count();
+            return vec![(start..before.len() - end, start..self.len() - end)];
+        }
+        let mut ranges: Vec<Range<usize>> = Vec::new();
+        let pairs = self.lines.iter().zip(&before.lines).enumerate();
+        for (at, _) in pairs.filter(|(_, pair)| !same(pair)) {
+            match ranges.last_mut() {
+                Some(last) if last.end == at => last.end += 1,
+                _ => ranges.push(at..at + 1),
+            }
+        }
+        ranges.into_iter().map(|range| (range.clone(), range)).collect()
+    }
+
     /// What is different in `self` compared with an earlier or later Document of the same part.
     pub fn difference(&self, other: &Self) -> Difference {
         let same = |pair: &(&Arc<Line>, &Arc<Line>)| Arc::ptr_eq(pair.0, pair.1);

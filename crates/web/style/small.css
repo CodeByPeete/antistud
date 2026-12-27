@@ -1,0 +1,103 @@
+/* Narrow screens, and people who want less motion. */
+@media (max-width: 1000px) {
+  .app {
+    --l: 200px;
+    --r: 228px;
+  }
+  .status .hint,
+  .dock .optional,
+  .view-tools .optional {
+    display: none;
+  }
+  .dock button {
+    padding: 0 7px;
+  }
+  .status {
+    bottom: 60px;
+  }
+}
+
+@media (max-width: 640px) {
+  .app {
+    grid-template: 44px minmax(0, 1fr) 262px 44px / minmax(0, 1fr) !important;
+    grid-template-areas: "top" "mid" "right" "nav" !important;
+    padding: 0 6px;
+  }
+  .app .left {
+    display: none;
+  }
+  .app.shows-left .right {
+    display: none;
+  }
+  .app.shows-left .left {
+    display: flex;
+    grid-area: right;
+  }
+  .side {
+    padding: 0 !important;
+  }
+  .search-button span,
+  .search-button kbd,
+  .open-part:not(.on),
+  .divider,
+  .top .optional {
+    display: none;
+  }
+  .work,
+  .app.no-text .work {
+    grid-template-rows: minmax(0, 1fr) 0 !important;
+  }
+  .app.shows-text .work {
+    grid-template-rows: 0 minmax(0, 1fr) !important;
+  }
+  .modes {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .places {
+    grid-area: nav;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    align-items: center;
+    gap: 4px;
+  }
+  .places button {
+    height: 34px;
+    border-radius: 9px;
+    color: var(--soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .places button.on {
+    color: var(--ink);
+    background: var(--fill2);
+  }
+  .dock button {
+    min-width: 31px;
+    padding: 0 6px;
+  }
+  .dock .separator {
+    margin: 0 1px;
+  }
+  .dock {
+    bottom: 8px;
+  }
+  .status {
+    bottom: 54px;
+    left: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-width: 1000px) {
+  .dock .optional {
+    display: none;
+  }
+}

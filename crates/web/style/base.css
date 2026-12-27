@@ -1,0 +1,80 @@
+/* Colours, letters and what every element starts from. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f3f3f2, #08090a);
+  --panel: light-dark(#fdfdfc, #101113);
+  --menu: light-dark(#fffffffa, #1b1c1ffa);
+  --ink: light-dark(#1b1c1e, #ededef);
+  --soft: light-dark(#62646a, #8d9097);
+  --line: light-dark(#0000001a, #ffffff14);
+  --fill: light-dark(#0000000b, #ffffff0d);
+  --fill2: light-dark(#00000014, #ffffff1a);
+  --hold: #fac80a;
+  --on: #1b1c1e;
+  --heldrow: light-dark(#fac80a59, #fac80a2b);
+  --newrow: light-dark(#fac80a2e, #fac80a14);
+  --bad: light-dark(#c2271b, #ff8478);
+  --ref: light-dark(#24704a, #83c9a0);
+  --word: light-dark(#3a5f94, #92b4de);
+  --ax: light-dark(#c2271b, #ff8478);
+  --ay: light-dark(#24704a, #79c99a);
+  --az: light-dark(#2b62b0, #86b1f0);
+  --shadow:
+    0 0 0 1px light-dark(#00000014, #ffffff1a), 0 2px 6px light-dark(#0000000d, #0004),
+    0 14px 36px light-dark(#0000001f, #000000a6);
+  --l: 224px;
+  --r: 248px;
+  --t: 216px;
+  --out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+
+kbd {
+  font: inherit;
+  font-size: 12px;
+  color: var(--soft);
+}
+
+h3 {
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--soft);
+  padding: 0 10px;
+  margin: 14px 0 4px;
+}
+
+h3.title {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 550;
+  letter-spacing: -0.014em;
+  color: var(--ink);
+  margin: 8px 0 10px;
+}
