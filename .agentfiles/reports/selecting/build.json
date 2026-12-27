@@ -208,7 +208,7 @@
   ],
   "limitations": [
     "The walks on the page are not part of this work.",
-    "All points or surfaces in a rectangle over the whole of 4510086c.dat take 4.0 to 4.4 ms on the loaded machine; the target was 4 ms. The first look at a new model takes 5.2 ms. All other questions stay below 0.1 ms.",
+    "All points or surfaces in a rectangle over the whole of 4510086c.dat take 4.0 to 4.4 ms on the loaded machine; the target was 4 ms. The first look at a new model takes 5.2 ms. With all of the part within reach of the pointer it takes 3.4 ms, usually less than 0.1 ms.",
     "Commands on the whole of that part take 10 to 56 ms and a rectangle over all points 32 ms, once per use.",
     "large_parts_answer_within_a_frame fails at 'move everything': 9.0 to 9.6 ms on the loaded machine, limit 8 ms. Before selecting it took 7.8 to 8.1 ms at a similar load. It is slower because select-all takes all points now, as the original does, and every step of a drag moves them too.",
     "With everything selected in a part of 28,499 lines only about 75 steps of undo are kept, because every step keeps its own selection.",
