@@ -227,10 +227,11 @@ fn folds_of(entries: &[Entry]) -> impl Iterator<Item = Fold> {
 }
 
 fn mark(subject: &Subject<'_>, line: LineId) -> Mark {
-    if subject.selection.lines.contains(&line) {
-        Mark::Held
-    } else if subject.preview.contains(&line) {
+    // What a tool would change is selected most of the time. What becomes of it matters more.
+    if subject.preview.contains(&line) {
         Mark::Preview
+    } else if subject.selection.lines.contains(&line) {
+        Mark::Held
     } else {
         Mark::None
     }

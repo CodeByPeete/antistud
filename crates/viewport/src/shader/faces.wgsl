@@ -261,7 +261,7 @@ fn face_colour(in: FacePoint) -> vec4f {
         if is_lit { light = 0.82 + 0.2 * max(dot(normal, normalize(vec3f(-0.42, 0.62, -0.66))), 0.0); }
         // Before it exists, what has a colour of its own shows a little of it, such as letters on their background.
         let has_own = (in.flags & PREVIEW) != 0u && (in.flags & MAIN_INK) == 0u;
-        let marked = mix(frame.held.rgb, colour, select(0.0, 0.4, has_own));
+        let marked = mix(frame.held.rgb, colour, select(0.0, 0.5, has_own));
         return vec4f(marked * light, max(opacity, 0.8));
     }
     if is_marked { colour *= mix(vec3f(1.0), frame.held.rgb, 0.3); }
