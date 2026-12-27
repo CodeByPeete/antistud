@@ -9,12 +9,20 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
 | Everything without a page | `cargo test --release -p <crate>`; `cargo clippy --workspace --exclude web --all-targets` |
 | The page compiles | `cargo clippy -p web --target wasm32-unknown-unknown` |
 | Build the page into `dist/` | `crates/web/build`, or `crates/web/build quick` (35 s, with logs) |
-| Use the page | `.agentfiles/verify/browser start [webgpu\|webgl]`, then `walk NAME` or `cli …`, at the end `stop` |
+| Use the page | `.agentfiles/verify/browser start [webgpu\|webgl\|firefox]`, then `walk NAME` or `cli …`, at the end `stop` |
+| Use the command line | `cargo run --release -p cli -- help`; every answer is JSON |
+| Make a library pack | `cargo run --release -p cli -- pack dist/packs --library .reference/library` (`browser start` does it once) |
+| The relay for reviews | `node --test crates/web/relay` |
 | Compare with the original | add a row to `oracle/jobs.tsv`, run `oracle/record`, then a test with `oracle::Job` |
 | Which behaviours have no proof | `.agentfiles/behaviours/check [area or owner …]` |
 
 - A walk is a function `async (page, url, pictures)` in `walks/`. Look at the pictures it makes.
-- Files are opened in a walk through the browser's own storage, see `walks/first-steps.js`; a file window can't be used.
+- A walk begins with `start.js`: an empty browser, helpers for commands, waiting and checks. It must check something.
+- A file window can't be used in a walk. Files come from the browser's own storage, or `showOpenFilePicker` and an input's
+  `click` are replaced, see `walks/files.js` and `walks/folders.js`. Lists that load are waited for, never read at once.
+- `dist/cases` are the example files of the editor's tests.
+- A second visit gets the kept page: `start.js` removes it, a page opened by hand needs "Empty cache" after a build. The
+  change to a new version can't be walked, as the browser that is driven keeps the old service worker.
 - `walks/speed.js` measures the largest part (28,499 lines). An action must stay below 16 ms.
 - Only one graphics device may open at a time in a test program: NVIDIA's driver hangs otherwise. Share one `Renderer`.
 - Chrome without a window draws on the processor and loses the graphics chip after each picture; `browser` avoids that.

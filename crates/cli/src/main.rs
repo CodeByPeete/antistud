@@ -7,6 +7,7 @@ mod serve;
 
 use std::collections::BTreeSet;
 use std::io::Write;
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -19,6 +20,7 @@ use viewport::{Area, Camera, Frame, Renderer};
 
 const HELP: &str = "\
 Usage:
+  cli help                                 this
   cli commands                             all commands and their settings, as JSON
   cli run COMMAND [PART] [NAME=VALUE]...   does something with a part and writes what it changed
   cli find WORDS...                        files whose name or title has all words
@@ -98,6 +100,7 @@ impl<'a> Request<'a> {
 async fn answer(words: &[String]) -> Result<Value, Failure> {
     let request = Request::read(words)?;
     match &request.words[..] {
+        ["help"] => Ok(json!({ "help": HELP.lines().collect::<Vec<_>>() })),
         ["commands"] => Ok(list()),
         ["run", command, words @ ..] => run(&request, command, words).await,
         ["find", words @ ..] => find(&request, &words.join(" ")).await,
@@ -152,15 +155,13 @@ fn read_setup(words: &[&str]) -> Result<Setup, Failure> {
     words.iter().map(pair).collect()
 }
 
-/// The positions of lines, for example `9,13-20`. The first line of a file is 1.
-fn read_lines(text: &str) -> Result<Vec<usize>, Failure> {
-    let mut lines = Vec::new();
-    for part in text.split(',') {
+/// The numbers of lines, for example `9,13-20`. The first line of a file is 1.
+fn read_lines(text: &str) -> Result<Vec<RangeInclusive<usize>>, Failure> {
+    let range = |part: &str| {
         let (from, to) = part.split_once('-').unwrap_or((part, part));
-        let (from, to): (usize, usize) = (from.trim().parse()?, to.trim().parse()?);
-        lines.extend((from..=to).filter_map(|line| line.checked_sub(1)));
-    }
-    Ok(lines)
+        Ok(from.trim().parse()?..=to.trim().parse()?)
+    };
+    text.split(',').map(range).collect()
 }
 
 async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Value, Failure> {
@@ -174,8 +175,10 @@ async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Val
     }
     if let (Some(lines), Some(part)) = (request.option("lines"), desk.editor.part()) {
         let document = part.document();
-        let lines = read_lines(lines)?.into_iter().filter_map(|at| document.line_at(at)).map(|line| line.id());
-        let lines: BTreeSet<_> = lines.collect();
+        let wanted = read_lines(lines)?;
+        let numbered =
+            (1..).zip(document.lines()).filter(|(number, _)| wanted.iter().any(|range| range.contains(number)));
+        let lines: BTreeSet<_> = numbered.map(|(_, line)| line.id()).collect();
         desk.editor.select(Selection { lines, ..Selection::default() })?;
     }
     let done = desk.editor.run_with(&mut Viewing::default(), command, &read_setup(words)?)?;

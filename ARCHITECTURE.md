@@ -67,6 +67,18 @@ Arrows only point down.
   added, and removed in an order in which whatever is left fits together, so an end at any moment loses nothing.
 - **The library is a pack**: an index with titles and references, and compressed blocks, which never change under their
   name. A part loads the index and the few blocks it needs. The command line makes packs.
+- **One window owns the parts**, their past and their files. A second one is a `Mirror`: it gets every change as an Edit,
+  sends its own as errands, and closes when the first one ends, which a lock of the browser tells. So two windows never
+  write the same file.
+- **English is the key of every text.** A language is one table (`languages/<code>.json`) laid over the finished page, so
+  no code knows about languages. What people wrote themselves carries `translate="no"`.
+- **The page works without a net**: `sw.js` keeps the page as one version and never mixes two. It is registered after the
+  start, so that it can't stop one; a new version counts from the next visit.
+- **The page talks to its own address only**, and the browser enforces it. Parts under review come through `relay/`, a
+  small program for whoever hosts the page, as LDraw.org doesn't let pages of others read its files.
+- **What stops the program until somebody answers** (`print`, new windows) starts in JavaScript, outside of the program's
+  own work: Firefox would begin other work of the program in the middle of it, which Rust forbids.
+- **The name of the program** is written in `index.html` only.
 - **Settings of a tool are text**, which may be a formula, until the tool reads them. The page, the command line and
   stored settings share that form.
 
@@ -77,11 +89,11 @@ Arrows only point down.
 | `dioxus` | the page in Rust with real elements, so that keyboards and screen readers work |
 | CodeMirror 6 (JavaScript) | no Rust text editor is near it for other alphabets, phones and screen readers; it only shows the Document |
 | `wgpu`, `bytemuck` | one drawing code for WebGPU and WebGL2 |
-| `imbl` | persistent list behind Document and History |
+| `imbl` | persistent lists and tables behind Document, History and the library |
 | `ethnum` | 256-bit steps of exact numbers |
 | `serde`, `serde_json` | jobs, settings, command line answers |
 | `miniz_oxide` | packs, archives and the original's settings, which are all Deflate |
 | `png` | pictures |
 | `tracing`, `tracing-wasm`, `console_error_panic_hook` | logs, never with contents of files |
-| `futures-channel`, `pollster` | waiting for the graphics chip and for files |
+| `futures-channel`, `pollster` | waiting for the graphics chip, files and answers of people |
 | `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | the browser |

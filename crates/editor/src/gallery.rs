@@ -4,7 +4,7 @@ use std::sync::Arc;
 use ldraw::{Colour, Definition, FileKey, Found, Palette};
 use mesh::{Matrix, Placement, Vector};
 use tools::Selection;
-use viewport::{Frame, Ink, Instance, Layer, Model, Scene, Stroke, Tag};
+use viewport::{Frame, Instance, Scene};
 
 use crate::{Editor, Painter, Subject};
 
@@ -39,8 +39,6 @@ struct Picture {
 
 /// How much of its place a picture fills however it is turned.
 const FILLED: f64 = 0.92;
-/// How long the axes are.
-const AXIS: f64 = 20.0;
 
 impl Gallery {
     /// Everything that can be seen.
@@ -80,19 +78,6 @@ impl Gallery {
             }
         }
         missing
-    }
-
-    /// Shows the three axes around a point of the frame.
-    pub fn show_axes(&mut self, frame: &Frame, [x, y]: [f64; 2]) {
-        let origin = frame.unproject(x, y);
-        let mut model = Model::default();
-        for (axis, colour) in [[194, 39, 27, 255], [36, 112, 74, 255], [43, 98, 176, 255]].into_iter().enumerate() {
-            let mut end = Vector::ZERO;
-            end[axis] = AXIS / frame.camera.scale;
-            let ends = [origin, origin + end].map(Vector::to);
-            model.draw(Layer::Edge, Stroke { ends, controls: None, ink: Ink::Fixed(colour), tag: Tag::default() });
-        }
-        self.scene.instances.push(Instance::plain(Arc::new(model), [0; 4], [0; 4]));
     }
 }
 

@@ -32,8 +32,6 @@ const COMMON: [(&str, &str); 10] = [
 ];
 /// A search shows so many forms.
 const MOST: usize = 300;
-/// How far the axes are from the corner, in points of the screen.
-const CORNER: f64 = 50.0;
 
 /// Something with a picture.
 #[derive(Clone, PartialEq)]
@@ -248,7 +246,6 @@ impl Wall {
         };
         let main: Colour = self.app.viewing.peek().display.main;
         let missing = self.gallery.refresh(&cells, &frame(1.0), &self.app.editor.peek(), main);
-        self.gallery.show_axes(&frame(1.0), [width - CORNER, height - CORNER]);
         library::load(self.app, missing);
         let ratio = web_sys::window().map_or(1.0, |window| window.device_pixel_ratio());
         let Some((renderer, screen)) = &mut self.graphics else { return };
@@ -388,6 +385,7 @@ fn Pictures(
             }
         }
         div { class: "below",
+            Axes {}
             p { class: "note", role: "status", "{note}" }
             if can_put {
                 button {
@@ -395,6 +393,20 @@ fn Pictures(
                     onclick: move |_| if let Some(name) = marked.peek().clone() { put(app, &name) },
                     "Add"
                 }
+            }
+        }
+    }
+}
+
+/// Which way the axes point in the pictures.
+#[component]
+fn Axes() -> Element {
+    let [across, up] = use_app().settings.read().thumbnail_turn;
+    let frame = Frame { camera: Camera::turned(across, up), area: Area::default() };
+    rsx! {
+        svg { class: "axes", view_box: "-1 -1 2 2", "aria-hidden": "true",
+            for (name , [x , y , _]) in ["x", "y", "z"].into_iter().zip(Vector::AXES.map(|axis| frame.project(axis).0)) {
+                line { class: "axis {name}", x2: "{x:.3}", y2: "{y:.3}" }
             }
         }
     }
