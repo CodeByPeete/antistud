@@ -93,7 +93,7 @@ fn moved(app: App, lines: Range<usize>) {
 /// What is written in the part.
 #[component]
 pub fn TextPlace() -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let shown = use_hook(|| Rc::new(RefCell::new(None::<Shown>)));
     use_effect({
         let shown = Rc::clone(&shown);
@@ -117,8 +117,8 @@ pub fn TextPlace() -> Element {
             let editor = app.editor.peek();
             let colour = Colour::parse(&word)?;
             let [red, green, blue] = match colour {
-                Colour::EDGE => editor.palette().edge(app.display.peek().main),
-                Colour::MAIN => editor.palette().surface(app.display.peek().main)?.first_chunk().copied()?,
+                Colour::EDGE => editor.palette().edge(app.viewing.peek().display.main),
+                Colour::MAIN => editor.palette().surface(app.viewing.peek().display.main)?.first_chunk().copied()?,
                 _ => editor.palette().surface(colour)?.first_chunk().copied()?,
             };
             Some(format!("rgb({red} {green} {blue})"))
@@ -135,7 +135,7 @@ pub fn TextPlace() -> Element {
         section { class: "text",
             div { class: "tabs-line",
                 Tabs { label: "What is written", names: vec!["Text".into()], chosen: 0, onchoose: |_| {} }
-                IconButton { icon: "panel-bottom", label: "Text", onclick: move |()| app.places.with_mut(|places| places.text = !places.text) }
+                IconButton { icon: "panel-bottom", label: "Text", onclick: move |()| app.run("text") }
             }
             div { class: "lines", onmounted: mount }
         }

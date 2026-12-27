@@ -8,7 +8,7 @@ use crate::app::use_app;
 pub fn Colours() -> Element {
     let mut app = use_app();
     let editor = app.editor.read();
-    let main = app.display.read().main;
+    let main = app.viewing.read().display.main;
     let (solid, clear): (Vec<_>, Vec<_>) = editor
         .palette()
         .iter()
@@ -25,7 +25,7 @@ pub fn Colours() -> Element {
                         style: "background: rgb({paint.surface[0]} {paint.surface[1]} {paint.surface[2]})",
                         title: "{paint.name.replace('_', \" \")}, {code}",
                         aria_label: "{paint.name.replace('_', \" \")}",
-                        onclick: move |_| app.display.with_mut(|display| display.main = Colour::Code(code)),
+                        onclick: move |_| app.viewing.with_mut(|viewing| viewing.display.main = Colour::Code(code)),
                     }
                 }
             }

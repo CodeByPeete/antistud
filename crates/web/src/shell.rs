@@ -4,13 +4,13 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 use web_sys::KeyboardEvent as Press;
 
-use crate::app::{App, Overlay};
+use crate::app::{App, Overlay, use_viewing};
 use crate::controls::{Icon, IconButton, Tabs};
 use crate::overlays::{Notice, Search};
 use crate::panels::{Colours, Parts, SelectionPanel, Tools};
 use crate::text::TextPlace;
 use crate::views::Views;
-use crate::{library, work};
+use crate::{library, settings, work};
 
 /// The whole page.
 #[component]
@@ -21,7 +21,8 @@ pub fn Shell() -> Element {
         listen(app);
     });
     work::use_worker(app);
-    let places = *app.places.read();
+    settings::use_kept(app);
+    let places = use_viewing(|viewing| viewing.places)();
     let class = [("app", true), ("no-left", !places.left), ("no-right", !places.right), ("no-text", !places.text)];
     let class = class.iter().filter(|(_, on)| *on).map(|(name, _)| *name).collect::<Vec<_>>().join(" ");
     rsx! {
@@ -73,7 +74,7 @@ fn press(mut app: App, event: &Press) {
     if is_typing && !control {
         return;
     }
-    if let Some(command) = editor::commands().find(|command| command.keys.contains(&&*keys)) {
+    if let Some(command) = app.settings.peek().command(&keys) {
         event.prevent_default();
         app.run(command.id);
     }
@@ -87,7 +88,7 @@ fn Top() -> Element {
     let shown = editor.part().map(|part| part.id());
     rsx! {
         header { class: "top",
-            IconButton { icon: "panel-left", label: "Left side", onclick: move |()| app.places.with_mut(|places| places.left = !places.left) }
+            IconButton { icon: "panel-left", label: "Left side", onclick: move |()| app.run("left-side") }
             div { class: "open-parts", role: "tablist",
                 for part in editor.parts() {
                     button {
@@ -111,7 +112,7 @@ fn Top() -> Element {
             for (id, title, keys) in [("undo", "Undo", "Ctrl+Z"), ("redo", "Redo", "Ctrl+Y")] {
                 IconButton { icon: id, label: title, keys, disabled: !is_ready(id), onclick: move |()| app.run(id) }
             }
-            IconButton { icon: "panel-right", label: "Right side", onclick: move |()| app.places.with_mut(|places| places.right = !places.right) }
+            IconButton { icon: "panel-right", label: "Right side", onclick: move |()| app.run("right-side") }
         }
     }
 }
@@ -133,9 +134,9 @@ fn LeftSide() -> Element {
 #[component]
 fn RightSide() -> Element {
     let mut app = crate::app::use_app();
-    let tools = app.places.read().tools;
+    let tools = use_viewing(|viewing| viewing.places.tools)();
     let choose = move |at| {
-        app.places.with_mut(|places| places.tools = at == 1);
+        app.viewing.with_mut(|viewing| viewing.places.tools = at == 1);
         if at == 0 {
             app.editor.with_mut(Editor::drop_tool);
         }

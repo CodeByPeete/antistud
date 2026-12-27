@@ -1,0 +1,70 @@
+# Architecture
+
+A part editor for LDraw files as a web page, with the same abilities on the command line. It is a rewrite of
+LDPartEditor by Nils Schmidt (MIT). "The original" means that program, version 1.9.07-dev, commit `58369f1f`.
+
+## Primitives
+
+- **Document**: an ordered list of lines, each with a lasting id, its exact text and its meaning. It never changes; an
+  edit gives a new one that shares every untouched line. The original kept four copies of a part and reconciled them
+  with timers, which caused most of its slowness and lost edits. Here text, drawing and tools all read the one Document.
+- **Edit**: replace, insert or remove lines by id. Typing, dragging, tools and reloading all produce Edits, so undo,
+  merging and "what changed" exist once.
+- **Library file and instance**: a file is read once; every use of it is a placement, a colour and a winding.
+- **Operation**: a tool, a pure function from Document, selection and typed settings to an Edit and a report. Its
+  settings are declared once and give the form, the command line options and the checks.
+- **Command**: everything a user can do, in one list. Buttons, search, keys, command line and agents are made from it.
+- **Viewing**: how somebody looks at parts. It says nothing about the parts.
+
+## Crates
+
+Arrows only point down.
+
+| Crate | Owns | Knows nothing of |
+|---|---|---|
+| `decimal` | exact numbers with the original's rules, formulas | everything else |
+| `mesh` | points, planes, placements, `VertexKey`, geometry | LDraw |
+| `ldraw` | the file language, colours, the library, drawing context, `flatten` | screens |
+| `tools` | Operations, `Selection`, moving what is selected | screens |
+| `viewport` | drawing models and finding what is under a point | LDraw, this app |
+| `editor` | open parts, history, commands, settings, `Stage` (parts to models), jobs, `Store` | pages, files |
+| `web` | the page, browser files, workers | |
+| `cli` | files on disk, JSON answers, pictures | |
+
+`oracle` compares with the original and is only used by tests.
+
+## Seams
+
+- `Store`: where files are (disk, a folder in the browser, the browser's own storage, a pack).
+- `Job`: work that may happen elsewhere. The page gives it to a worker, others do it at once. A worker is a second copy
+  of the program without shared memory, so stable Rust is enough and cancelling always works: the worker ends.
+- `SurfaceTarget`: where drawing goes. Pictures and tests draw off-screen with the same code.
+
+## Decisions
+
+- **Vertex identity** is `VertexKey`, which repeats the original's rounding exactly, as files were made with it. A
+  comparison becomes a lookup, which is what makes the tools fast.
+- **What a saved file means stays; what the original's program does wrong is fixed.** Lines of the LDraw standard follow
+  the standard, `!LPE` lines the original. Every difference on purpose is in `oracle/fixes.tsv`.
+- **Drawing caches by chunk**: `Painter` cuts a part where the ids of its lines say so, so that a change draws one chunk
+  again, wherever it happens.
+- **Colours are mixed as they are written**, without gamma, like in every other LDraw program.
+- **Content reaches the graphics chip through the queue**, as mapping memory fails if the chip went away. The page then
+  gets it ready again.
+- **Settings of a tool are text**, which may be a formula, until the tool reads them. The page, the command line and
+  stored settings share that form.
+
+## Dependencies
+
+| Crate | Why |
+|---|---|
+| `dioxus` | the page in Rust with real elements, so that keyboards and screen readers work |
+| CodeMirror 6 (JavaScript) | no Rust text editor is near it for other alphabets, phones and screen readers; it only shows the Document |
+| `wgpu`, `bytemuck` | one drawing code for WebGPU and WebGL2 |
+| `imbl` | persistent list behind Document and History |
+| `ethnum` | 256-bit steps of exact numbers |
+| `serde`, `serde_json` | jobs, settings, command line answers |
+| `png` | pictures |
+| `tracing`, `tracing-wasm`, `console_error_panic_hook` | logs, never with contents of files |
+| `futures-channel`, `pollster` | waiting for the graphics chip and for files |
+| `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | the browser |

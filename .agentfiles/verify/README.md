@@ -1,0 +1,20 @@
+# Checking the app
+
+Once per checkout: `oracle/setup` (fetches the original, a JDK and the official library into `.reference`; a link named
+`.reference` to one that exists does it too) and `npm ci` in `crates/web`. `wasm-bindgen` must have the version in
+`Cargo.lock`.
+
+| What | How |
+|---|---|
+| Everything without a page | `cargo test --release -p <crate>`; `cargo clippy --workspace --exclude web --all-targets` |
+| The page compiles | `cargo clippy -p web --target wasm32-unknown-unknown` |
+| Build the page into `dist/` | `crates/web/build`, or `crates/web/build quick` (35 s, with logs) |
+| Use the page | `.agentfiles/verify/browser start [webgpu\|webgl]`, then `walk NAME` or `cli …`, at the end `stop` |
+| Compare with the original | add a row to `oracle/jobs.tsv`, run `oracle/record`, then a test with `oracle::Job` |
+| Which behaviours have no proof | `.agentfiles/behaviours/check [area or owner …]` |
+
+- A walk is a function `async (page, url, pictures)` in `walks/`. Look at the pictures it makes.
+- Files are opened in a walk through the browser's own storage, see `walks/first-steps.js`; a file window can't be used.
+- `walks/speed.js` measures the largest part (28,499 lines). An action must stay below 16 ms.
+- Only one graphics device may open at a time in a test program: NVIDIA's driver hangs otherwise. Share one `Renderer`.
+- Chrome without a window draws on the processor and loses the graphics chip after each picture; `browser` avoids that.

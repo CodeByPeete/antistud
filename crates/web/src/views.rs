@@ -13,7 +13,7 @@ use wasm_bindgen::prelude::Closure;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{Element as Node, HtmlCanvasElement};
 
-use crate::app::{App, use_app};
+use crate::app::{App, use_app, use_viewing};
 use crate::controls::Icon;
 use crate::library;
 
@@ -85,7 +85,7 @@ impl Canvas {
     /// The view at the pointer, measured in pixels of the page.
     fn page_view(&self) -> Option<View> {
         let (width, height, _) = self.size()?;
-        Some(self.view(*self.app.cameras.peek().first()?, 1.0, width, height))
+        Some(self.view(*self.app.viewing.peek().cameras.first()?, 1.0, width, height))
     }
 
     fn theme(&self) -> Theme {
@@ -104,17 +104,17 @@ impl Canvas {
         let mut app = self.app;
         if std::mem::take(&mut self.is_stale) {
             let editor = app.editor.peek();
-            self.stage.display = app.display.peek().clone();
+            self.stage.display = app.viewing.peek().display.clone();
             let missing = self.stage.refresh(&editor);
             let part = editor.part().map(|part| part.id());
             if part != self.fitted && missing.is_empty() {
                 self.fitted = part;
-                let fitted = self.stage.fitting(app.cameras.peek()[0], width, height);
-                spawn_local(async move { app.cameras.write()[0] = fitted });
+                let fitted = self.stage.fitting(app.viewing.peek().cameras[0], width, height);
+                spawn_local(async move { app.viewing.write().cameras[0] = fitted });
             }
             library::load(app, missing);
         }
-        let view = self.view(app.cameras.peek()[0], ratio, width, height);
+        let view = self.view(app.viewing.peek().cameras[0], ratio, width, height);
         let Some((renderer, screen)) = &mut self.graphics else { return };
         let size = [width * ratio, height * ratio].map(|size| size.round() as u32);
         renderer.show(screen, size, self.stage.scene(), &[view]);
@@ -151,10 +151,11 @@ pub fn Views() -> Element {
             fitted: None,
         }))
     });
+    let display = use_viewing(|viewing| viewing.display.clone());
     use_effect({
         let canvas = Rc::clone(&canvas);
         move || {
-            drop((app.editor.read(), app.display.read()));
+            drop((app.editor.read(), display.read()));
             canvas.borrow_mut().is_stale = true;
             redraw(&canvas);
         }
@@ -162,7 +163,7 @@ pub fn Views() -> Element {
     use_effect({
         let canvas = Rc::clone(&canvas);
         move || {
-            drop(app.cameras.read());
+            drop(app.viewing.read());
             redraw(&canvas);
         }
     });
@@ -221,7 +222,7 @@ fn use_pointer(mut app: App, canvas: &Shared) -> PointerHandlers {
         let canvas = Rc::clone(canvas);
         move |(x, y): (f64, f64)| {
             let canvas = canvas.borrow();
-            canvas.stage.target(&app.editor.peek(), &canvas.page_view()?, x, y, *app.aim.peek())
+            canvas.stage.target(&app.editor.peek(), &canvas.page_view()?, x, y, app.viewing.peek().aim)
         }
     };
     let down = use_callback({
@@ -261,12 +262,12 @@ fn use_pointer(mut app: App, canvas: &Shared) -> PointerHandlers {
             let (right, down) = (x - last().0, y - last().1);
             last.set((x, y));
             match doing {
-                Gesture::Turn => app.cameras.with_mut(|all| all[0] = all[0].orbited(-right * 0.5, -down * 0.5)),
-                Gesture::Pan => app.cameras.with_mut(|all| all[0] = all[0].panned(right, down)),
+                Gesture::Turn => look(app, |camera| camera.orbited(-right * 0.5, -down * 0.5)),
+                Gesture::Pan => look(app, |camera| camera.panned(right, down)),
                 Gesture::Drag => {
                     let Some(view) = canvas.borrow().page_view() else { return };
                     let way = view.frame.unproject(x, y) - view.frame.unproject(start().0, start().1);
-                    let snap = *app.snap.peek();
+                    let snap = app.viewing.peek().snap;
                     let by = way.map(|value| Decimal::from_f64((value / snap).round() * snap).round_places(6));
                     app.change(|editor| editor.drag(&Placement::at(by)));
                 }
@@ -286,10 +287,15 @@ fn use_pointer(mut app: App, canvas: &Shared) -> PointerHandlers {
             let Some(view) = canvas.borrow().page_view() else { return };
             let factor = (-event.delta().strip_units().y * 0.0012).exp();
             let point = event.element_coordinates();
-            app.cameras.with_mut(|all| all[0] = all[0].zoomed(factor, &view.frame, point.x, point.y));
+            look(app, |camera| camera.zoomed(factor, &view.frame, point.x, point.y));
         }
     });
     PointerHandlers { down, moved, up, wheel }
+}
+
+/// Moves the camera.
+fn look(mut app: App, change: impl FnOnce(Camera) -> Camera) {
+    app.viewing.with_mut(|viewing| viewing.cameras[0] = change(viewing.cameras[0]));
 }
 
 fn is_selected(app: App, target: &Target) -> bool {
@@ -329,6 +335,7 @@ fn select(app: App, target: Option<Target>, more: bool) {
 #[component]
 fn Dock() -> Element {
     let mut app = use_app();
+    let chosen = use_viewing(|viewing| viewing.aim);
     let aims = [
         (Aim::Points, "point", "Select points"),
         (Aim::Edges, "line", "Select lines"),
@@ -339,13 +346,15 @@ fn Dock() -> Element {
         div { class: "dock", role: "toolbar",
             for (aim, icon, name) in aims {
                 button {
-                    class: if (app.aim)() == aim { "on" },
+                    class: if chosen() == aim { "on" },
                     title: name,
                     aria_label: name,
-                    aria_pressed: (app.aim)() == aim,
+                    aria_pressed: chosen() == aim,
                     onclick: move |_| {
-                        app.aim.set(aim);
-                        app.display.with_mut(|display| display.points = aim == Aim::Points);
+                        app.viewing.with_mut(|viewing| {
+                            viewing.aim = aim;
+                            viewing.display.points = aim == Aim::Points;
+                        });
                     },
                     Icon { name: icon }
                 }

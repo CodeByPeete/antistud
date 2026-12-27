@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use decimal::Decimal;
-use editor::{Editor, Stage, Step};
+use editor::{Editor, Stage, Step, Viewing};
 use ldraw::Document;
 use mesh::{Placement, Vector};
 use tools::{Selection, keyed};
@@ -68,7 +68,7 @@ fn large_parts_answer_within_a_frame() {
     });
     editor.release();
     best("undo and paint", frame, || {
-        editor.run("undo").unwrap();
+        editor.run(&mut Viewing::default(), "undo").unwrap();
         stage.refresh(&editor);
     });
 }

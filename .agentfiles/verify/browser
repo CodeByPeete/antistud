@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# The page in a real browser with the real graphics chip, on an invisible screen of its own.
+#   browser start [webgpu|webgl]   serves dist/ on this machine only and opens it
+#   browser walk NAME              does verify/walks/NAME.js and prints what it returns
+#   browser cli …                  any other command of playwright-cli, for example `browser cli snapshot`
+#   browser stop                   ends everything it started
+# Every checkout has its own server, screen and browser. Needs sway, Google Chrome, playwright-cli and python3.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+name=part-editor-$(sha1sum <<< "$root" | cut -c1-8)
+state=${TMPDIR:-/tmp}/$name
+mkdir -p "$state/run"
+chmod 700 "$state/run"
+cli() { (cd "$state" && playwright-cli -s="$name" "$@"); }
+stop() {
+  cli close > /dev/null 2>&1 || true
+  for pid in "$state"/*.pid; do
+    [ -e "$pid" ] && kill "$(cat "$pid")" 2> /dev/null || true
+    rm -f "$pid"
+  done
+}
+case ${1:-} in
+  start)
+    stop
+    [ -e "$root/.reference/library/files.txt" ] || (cd "$root/.reference/library" && find -L parts p -iname '*.dat' | sort > files.txt)
+    [ -e "$root/dist/library" ] || ln -s "$root/.reference/library" "$root/dist/library"
+    rm -f "$state/port"
+    cat > "$state/serve.py" <<'PY'
+import functools, http.server, sys
+handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+with open(sys.argv[2], "w") as out:
+    out.write(str(server.server_port))
+server.serve_forever()
+PY
+    setsid nohup python3 -I "$state/serve.py" "$root/dist" "$state/port" > "$state/server.log" 2>&1 &
+    echo $! > "$state/server.pid"
+    printf 'output HEADLESS-1 resolution 1440x1000\ndefault_border none\n' > "$state/sway.conf"
+    env -u WAYLAND_DISPLAY -u DISPLAY XDG_RUNTIME_DIR="$state/run" WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
+      SWAYSOCK="$state/run/sway.sock" setsid nohup sway --unsupported-gpu -c "$state/sway.conf" > "$state/sway.log" 2>&1 &
+    echo $! > "$state/sway.pid"
+    timeout 10 bash -c "until [ -s '$state/port' ] && [ -S '$state/run/wayland-1' ]; do sleep 0.1; done"
+    # Chrome shows only the graphics mode it draws its own window with, so each mode needs other settings.
+    [ "${2:-webgpu}" = webgpu ] && flags='"--enable-unsafe-webgpu","--enable-features=Vulkan"' || flags='"--disable-features=WebGPU"'
+    cat > "$state/config.json" <<JSON
+{"browser":{"browserName":"chromium","launchOptions":{"channel":"chrome","headless":false,
+  "args":["--ozone-platform=wayland","--ignore-gpu-blocklist",$flags],
+  "env":{"XDG_RUNTIME_DIR":"$state/run","WAYLAND_DISPLAY":"wayland-1","HOME":"$HOME","PATH":"$PATH"}},
+  "contextOptions":{"viewport":{"width":1440,"height":900}}}}
+JSON
+    cli open --config=config.json about:blank > /dev/null
+    [ "${2:-webgpu}" = webgpu ] || cli run-code "async page => page.addInitScript(() => delete Navigator.prototype.gpu)" > /dev/null
+    cli goto "http://127.0.0.1:$(cat "$state/port")/" > /dev/null
+    echo "The page is open at http://127.0.0.1:$(cat "$state/port")/. Pictures go to $state."
+    ;;
+  walk)
+    # Walks find their page and the folder for pictures here.
+    { printf 'async page => { const url = "http://127.0.0.1:%s/", pictures = "%s"; return (' "$(cat "$state/port")" "$state"; cat "$root/.agentfiles/verify/walks/$2.js"; echo ')(page, url, pictures); }'; } > "$state/walk.js"
+    cli --raw run-code --filename=walk.js
+    ;;
+  cli) shift && cli "$@" ;;
+  stop) stop ;;
+  *) sed -n '2,7s/^# \{0,1\}//p' "$0" && exit 2 ;;
+esac

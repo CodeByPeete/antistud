@@ -1,43 +1,23 @@
 use dioxus::prelude::*;
-use editor::{Aim, Display, Editor, PartId, Problem, Request};
+use editor::{Editor, PartId, Problem, Request, Settings, Viewing};
 use ldraw::Document;
-use viewport::Camera;
 use wasm_bindgen_futures::spawn_local;
 
-use crate::{folder, library};
+use crate::{folder, library, settings};
 
 /// What all parts of the page share.
 #[derive(Clone, Copy)]
 pub struct App {
     /// The open parts and all that can be done with them.
     pub editor: Signal<Editor>,
-    /// What is shown of a part.
-    pub display: Signal<Display>,
-    /// From where the part is seen, for each view.
-    pub cameras: Signal<Vec<Camera>>,
-    /// What the pointer selects.
-    pub aim: Signal<Aim>,
-    /// How far a drag jumps, in units of a part.
-    pub snap: Signal<f64>,
-    /// How the places of the page are arranged.
-    pub places: Signal<Places>,
+    /// How the user looks at them.
+    pub viewing: Signal<Viewing>,
+    /// What the user has chosen for good.
+    pub settings: Signal<Settings>,
     /// The last message.
     pub message: Signal<Option<Message>>,
     /// What lies over the page.
     pub overlay: Signal<Option<Overlay>>,
-}
-
-/// How the places of the page are arranged.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Places {
-    /// Whether the left side is there.
-    pub left: bool,
-    /// Whether the right side is there.
-    pub right: bool,
-    /// Whether the text is open.
-    pub text: bool,
-    /// Whether the right side shows the tools.
-    pub tools: bool,
 }
 
 /// Something to tell the user for a moment.
@@ -59,15 +39,15 @@ pub enum Overlay {
 impl App {
     /// Creates the state. Only for the outermost component.
     pub fn provide() -> Self {
-        use_context_provider(|| Self {
-            editor: Signal::new(Editor::new()),
-            display: Signal::new(Display::default()),
-            cameras: Signal::new(vec![Camera::turned(30.0, 25.0)]),
-            aim: Signal::new(Aim::Faces),
-            snap: Signal::new(1.0),
-            places: Signal::new(Places { left: true, right: true, text: true, tools: false }),
-            message: Signal::new(None),
-            overlay: Signal::new(None),
+        use_context_provider(|| {
+            let settings = settings::load();
+            Self {
+                editor: Signal::new(Editor::new()),
+                viewing: Signal::new(Viewing { places: settings.places, ..Viewing::default() }),
+                settings: Signal::new(settings),
+                message: Signal::new(None),
+                overlay: Signal::new(None),
+            }
         })
     }
 
@@ -89,13 +69,15 @@ impl App {
 
     /// Does what a command says, and what it asks the page for.
     pub fn run(mut self, id: &str) {
-        let Some(done) = self.change(|editor| editor.run(id)) else { return };
+        let mut viewing = self.viewing.peek().clone();
+        let Some(done) = self.change(|editor| editor.run(&mut viewing, id)) else { return };
         if let Some(message) = done.message {
             self.say(message);
         }
         if self.editor.peek().part().is_some_and(|part| part.trial().is_some()) {
-            self.places.with_mut(|places| (places.right, places.tools) = (true, true));
+            (viewing.places.right, viewing.places.tools) = (true, true);
         }
+        self.viewing.set(viewing);
         match done.request {
             Some(Request::Open) => spawn_local(folder::open(self)),
             Some(Request::Save(part)) => spawn_local(folder::save(self, part)),
@@ -120,6 +102,13 @@ impl App {
     pub fn open(mut self, name: String, file: Option<ldraw::FileKey>, document: Document) -> PartId {
         self.editor.write().open(name, file, document)
     }
+}
+
+/// A part of how the user looks at parts. The component is made again only if this part changes, and not whenever a
+/// camera moves.
+pub fn use_viewing<T: Clone + PartialEq + 'static>(part: impl Fn(&Viewing) -> T + 'static) -> Memo<T> {
+    let app = use_app();
+    use_memo(move || part(&app.viewing.read()))
 }
 
 /// The shared state.

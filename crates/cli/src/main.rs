@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use disk::Disk;
-use editor::{Editor, FaceStyle, Stage, Store, Theme, commands};
+use editor::{Editor, FaceStyle, Stage, Store, Theme, Viewing, commands};
 use ldraw::{Document, FileKey, Layer, Palette};
 use serde_json::{Value, json};
 use viewport::{Area, Camera, Frame, Renderer};
@@ -140,7 +140,7 @@ async fn open(request: &Request<'_>, path: &Path) -> Result<Editor, Failure> {
 
 async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str]) -> Result<Value, Failure> {
     let mut editor = open(request, path).await?;
-    let done = editor.run(command)?;
+    let done = editor.run(&mut Viewing::default(), command)?;
     for setting in settings {
         let (name, value) = setting.split_once('=').ok_or(format!("{setting} is not NAME=VALUE"))?;
         editor.set(name, value)?;
