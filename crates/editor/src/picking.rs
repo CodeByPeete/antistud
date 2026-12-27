@@ -10,17 +10,6 @@ use viewport::{Covering, Hit, HitKind, Layer, Scene, View};
 use crate::history::{Moment, Step};
 use crate::{Aim, Editor, Part, Problem, Stage, Viewing};
 
-/// What is under the pointer.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Target {
-    /// A point of the part or one of its files.
-    Point(Point),
-    /// A line of the part.
-    Line(LineId),
-    /// A shape that comes with a reference, see [`Placed::inside`](ldraw::Placed::inside).
-    Inside(LineId, u32),
-}
-
 /// A place in a view, in pixels from its corner.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Zone {
@@ -49,8 +38,6 @@ pub enum Combine {
     Add,
     /// It is added or let go, depending on whether it was selected.
     Toggle,
-    /// It is let go.
-    Remove,
 }
 
 /// How near the pointer has to be to a point or an edge, in pixels.
@@ -81,19 +68,11 @@ impl Stage {
         }
     }
 
-    /// What is under a point of a view.
-    pub fn target(&self, editor: &Editor, view: &View, x: f64, y: f64, aim: Aim) -> Option<Target> {
+    /// The point of the part, or of one of its files, that is under the pointer.
+    pub fn point_at(&self, editor: &Editor, view: &View, x: f64, y: f64) -> Option<Point> {
         let (covering, kinds) = (Covering::Every, Kinds::ALL);
         let search = Search { scene: self.scene(), part: editor.part()?, editor, view, covering, kinds };
-        let zone = Zone::At(x, y);
-        let found = match aim {
-            Aim::Points => search.points(zone, false),
-            Aim::Edges | Aim::Faces => search.shapes(zone, aim == Aim::Faces),
-            Aim::Subparts => search.subparts(zone),
-        };
-        let line = found.lines.first().map(|line| Target::Line(*line));
-        let inside = found.inside.first().map(|(line, place)| Target::Inside(*line, *place));
-        found.points.values().next().map(|point| Target::Point(*point)).or(line).or(inside)
+        search.points(Zone::At(x, y), false).points.into_values().next()
     }
 }
 
@@ -242,21 +221,13 @@ impl Editor {
         if combine != Combine::Add {
             self.divide(&mut before, &picked);
         }
-        let mut gone = match combine {
-            Combine::Replace => Selection::default(),
-            Combine::Add | Combine::Toggle => before.common(&picked),
-            Combine::Remove => picked.clone(),
-        };
+        let mut gone = if combine == Combine::Replace { Selection::default() } else { before.common(&picked) };
         if combine == Combine::Add {
-            gone = Selection {
-                lines: gone.lines.into_iter().filter(|line| is_file(part, line)).collect(),
-                ..Selection::default()
-            };
+            gone.lines.retain(|line| is_file(part, line));
+            gone = Selection { lines: gone.lines, ..Selection::default() };
         }
         let has_points = !picked.points.is_empty();
-        if combine != Combine::Remove {
-            before.add(picked);
-        }
+        before.add(picked);
         before.remove(&gone);
         if self.moves_neighbours && has_points {
             let selecting = Selecting::new(part.document(), part.file(), self.library(), &before, part.hidden());

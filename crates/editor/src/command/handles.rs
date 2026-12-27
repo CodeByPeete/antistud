@@ -1,6 +1,6 @@
 use mesh::{Matrix, Placement, Vector};
 use tools::Axes;
-use tools::pivot::{self, Spot};
+use tools::pivot::Spot;
 
 use super::{Action, Command, Done, Group};
 use crate::{Act, Editor, Handle, Motion, Problem, SnapSize, Viewing};
@@ -231,11 +231,7 @@ pub(super) const COMMANDS: &[Command] = &[
         "Handles to the selected subpart",
         ["Move the Manipulator to the Origin of a selected Subfile"],
         [],
-        |editor, _| {
-            let references = editor.selected_references();
-            let pivot = references.first().and_then(|(_, placement)| pivot::on_reference(placement));
-            editor.set_pivot(Some(pivot.ok_or(Problem::NothingSelected)?))
-        }
+        |editor, _| editor.set_pivot_on_subpart()
     ),
     handles!(
         has_subpart,

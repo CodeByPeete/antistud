@@ -45,7 +45,7 @@ pub use job::{Job, JobResult};
 pub use layout::{Direction, Divider, Layout, Split, ViewCount};
 pub use painter::{Painter, Painting, Subject};
 pub use part::{Answer, Part, PartId, Trial};
-pub use picking::{Combine, Target, Zone};
+pub use picking::{Combine, Zone};
 pub use pictures::Measured;
 pub use settings::{SavedLayout, Settings};
 pub use sketch::{Form, Role, Sketch};

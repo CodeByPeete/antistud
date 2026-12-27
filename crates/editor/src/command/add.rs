@@ -1,6 +1,6 @@
-use tools::Selection;
+use tools::{Kind, Selection, Settings, settings};
 
-use super::{Action, Command, Done, Group};
+use super::{Action, Command, Done, Form, Group};
 use crate::{Adding, Addition, Editor, Problem, Viewing};
 
 /// A command that starts to add something by pressing points.
@@ -29,8 +29,8 @@ macro_rules! rule {
             keys: &[],
             ready: |_| true,
             action: Action::Do(|_, $viewing| {
-                let on = &mut $place;
-                *on = !*on;
+                let is_on: &mut bool = $place;
+                *is_on = !*is_on;
                 Ok(Done::default())
             }),
         }
@@ -45,22 +45,46 @@ pub(super) const COMMANDS: &[Command] = &[
     add!("add-conditional", "Add conditional lines", ["Create a new conditional line…"], "9", Conditional),
     add!("add-distance", "Measure distances", ["Create a new distance meter…"], "D", Distance),
     add!("add-angle", "Measure angles", ["Create a new angle protractor…"], "P", Angle),
+    Command {
+        id: "add-subpart",
+        title: "Add a subpart",
+        formerly: &["Create a Subpart"],
+        group: Group::Add,
+        keys: &[],
+        ready: |editor| editor.part().is_some(),
+        action: Action::Ask(Form {
+            fields: Subpart::FIELDS,
+            usual: |_, _| Subpart::default().write(),
+            run: |editor, viewing, setup| {
+                let Subpart { file } = Subpart::read(setup)?;
+                if file.is_empty() { Ok(Done::default()) } else { start(editor, viewing, Addition::Subpart(file)) }
+            },
+        }),
+    },
     rule!("turn-new-surfaces", "New surfaces show their back", ["Toggle BFC Winding (for new surfaces)"], |viewing| {
-        viewing.rules.turns_away
+        &mut viewing.rules.turns_away
     }),
     rule!(
         "allow-invalid",
         "New surfaces may be bent or flat as a line",
         ["Allow the creation of invalid triangles and quads (3D Editor)"],
-        |viewing| viewing.rules.allows_invalid
+        |viewing| &mut viewing.rules.allows_invalid
     ),
     rule!(
         "cancel-with-right-button",
         "The right button drops the points of a new shape",
         ["The opposite mouse click cancels the action to add a line/triangle/quad"],
-        |viewing| viewing.mouse.cancels_adding
+        |viewing| &mut viewing.mouse.cancels_adding
     ),
 ];
+
+settings! {
+    /// Which file to add.
+    pub struct Subpart {
+        /// Its name in a line of type 1.
+        file: String = String::new(), "File", Kind::Text, "";
+    }
+}
 
 /// Whether what a command switches or chooses is so, or nothing for other commands.
 pub(super) fn is_on(id: &str, viewing: &Viewing) -> Option<bool> {

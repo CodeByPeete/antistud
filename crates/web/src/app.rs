@@ -107,6 +107,10 @@ impl App {
         match done.request {
             Some(Request::Open) => spawn_local(folder::open(self)),
             Some(Request::Save(part)) => spawn_local(folder::save(self, part)),
+            Some(Request::Copy(text)) => spawn_local(give(self, text)),
+            Some(Request::ConvertUnits) => {
+                self.overlay.set(Popover::over(Menu::Units, ".status").map(Overlay::Popover));
+            }
             Some(Request::SaveLayout) => {
                 let viewing = self.viewing.peek().clone();
                 self.settings.with_mut(|settings| settings.save_layout(&viewing));
@@ -131,6 +135,14 @@ impl App {
     /// Opens a part.
     pub fn open(mut self, name: String, file: Option<ldraw::FileKey>, document: Document) -> PartId {
         self.editor.write().open(name, file, document)
+    }
+}
+
+/// Gives a text to other programs.
+async fn give(app: App, text: String) {
+    let Some(window) = web_sys::window() else { return };
+    if wasm_bindgen_futures::JsFuture::from(window.navigator().clipboard().write_text(&text)).await.is_err() {
+        app.say("Copied here, but the browser keeps it from other programs.");
     }
 }
 

@@ -72,7 +72,9 @@ fn large_parts_answer_within_a_frame() {
         assert!(!hover(&Scene { instances: stage.scene().instances.iter().map(copy).collect() }).is_empty());
     });
     best("point under the pointer", quick, || drop(hover(stage.scene())));
-    best("surface under the pointer", quick, || drop(stage.scene().face_at(&view, x, y, Covering::Every)));
+    best("surface under the pointer", quick, || {
+        std::hint::black_box(stage.scene().face_at(&view, x, y, Covering::Every));
+    });
     for kind in [points[0], HitKind::Face] {
         best("all in a rectangle", frame, || {
             assert!(stage.scene().within(&view, [[0.0; 2], [width, height]], &[kind], Covering::Every).len() > 20_000);

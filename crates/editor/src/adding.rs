@@ -105,12 +105,14 @@ impl Touch<'_> {
         part.map(|part| flatten(part.document(), part.file(), self.editor.library()).shapes).unwrap_or_default()
     }
 
-    /// The side among some that is nearest to a place of the view.
+    /// The side among some that is nearest to a place of the view. Where two sides meet, the one that faces the place
+    /// counts and not the one that points at it.
     fn nearest(&self, sides: impl Iterator<Item = [Point; 2]>, to: [f64; 2]) -> Option<[Point; 2]> {
         let flat = |[x, y]: [f64; 2]| Vector([x, y, 0.0]);
         let far = |side: &[Point; 2]| {
             let side = side.map(|point| flat(self.shown(point)));
-            (mesh::nearest_on_segment(flat(to), side) - flat(to)).length()
+            let middle = side[0].toward(side[1], 0.5);
+            (mesh::nearest_on_segment(flat(to), side) - flat(to)).length() + 1e-6 * (middle - flat(to)).length()
         };
         sides.map(|side| (far(&side), side)).min_by(|(a, _), (b, _)| a.total_cmp(b)).map(|(_, side)| side)
     }

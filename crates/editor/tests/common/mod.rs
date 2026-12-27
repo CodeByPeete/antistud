@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, dead_code, reason = "a test may stop, and not every test needs everything")]
 
 use decimal::Decimal;
-use editor::{Done, Editor, Viewing};
+use editor::{Done, Editor, Settings, Viewing};
 use ldraw::{Document, FileKey, Layer, LineId, Point};
 use mesh::Vector;
 use tools::{Selection, keyed};
@@ -31,6 +31,18 @@ impl Bench {
 
     pub fn run(&mut self, id: &str) -> Done {
         self.editor.run(&mut self.viewing, id).unwrap()
+    }
+
+    /// Presses keys as they are in the settings, and says which command that was.
+    pub fn press(&mut self, keys: &str) -> String {
+        let command = Settings::default().command(keys, &self.editor).unwrap();
+        self.run(command.id);
+        command.id.to_owned()
+    }
+
+    pub fn is_on(&self, id: &str) -> Option<bool> {
+        let command = editor::commands().find(|command| command.id == id).unwrap();
+        command.is_on(&self.editor, &self.viewing)
     }
 
     pub fn line(&self, at: usize) -> LineId {
