@@ -240,13 +240,8 @@ impl Handles {
     /// All handles that can be seen, those that win where several are at the same place first, and what is touched to
     /// hold them.
     fn all(&self) -> Vec<(Handle, Vec<[f64; 2]>)> {
-        let (moves, turns, scales) = match self.act {
-            Act::Select => (false, false, false),
-            Act::Move => (true, false, false),
-            Act::Rotate => (false, true, false),
-            Act::Scale => (false, false, true),
-            Act::All => (true, true, true),
-        };
+        let does = |act| self.act == act || self.act == Act::All;
+        let (moves, turns, scales) = (does(Act::Move), does(Act::Rotate), does(Act::Scale));
         let mut all = Vec::new();
         if moves != scales {
             let handle = if moves { Handle::Move } else { Handle::Scale };

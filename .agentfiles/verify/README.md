@@ -6,7 +6,7 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
 
 | What | How |
 |---|---|
-| Everything without a page | `cargo test --release -p <crate>`; `cargo clippy --workspace --exclude web --all-targets` |
+| Everything without a page | `cargo test --release -p <crate>`, with `-- --include-ignored` also the comparisons with the original and the speeds; `cargo clippy --workspace --exclude web --all-targets` |
 | The page compiles | `cargo clippy -p web --target wasm32-unknown-unknown` |
 | Build the page into `dist/` | `crates/web/build`, or `crates/web/build quick` (35 s, with logs) |
 | Use the page | `.agentfiles/verify/browser start [webgpu\|webgl]`, then `walk NAME` or `cli …`, at the end `stop` |
