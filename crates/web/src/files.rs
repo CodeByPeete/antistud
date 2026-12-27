@@ -394,8 +394,9 @@ impl App {
         may_close
     }
 
-    /// Gives the user a part with everything it needs. A part that needs nothing else stays a single file.
-    pub async fn export(self, part: PartId) {
+    /// Gives the user a part with everything it needs, in an archive with this name. Without one, a part that needs
+    /// nothing else stays a single file.
+    pub async fn export(self, part: PartId, name: Option<String>) {
         let shelves = self.shelves.peek().clone();
         let (home, document, library) = {
             let editor = self.editor.peek();
@@ -403,9 +404,10 @@ impl App {
             (part.home().clone(), part.document().clone(), editor.library().clone())
         };
         let archive = shelves.archive(&library, &home, &document).await;
-        let (name, content) = match archive.files {
-            1 => (home.name().to_owned(), file_content(&document)),
-            _ => (format!("{}.zip", home.name().trim_end_matches(".dat")), archive.content),
+        let (name, content) = match name {
+            Some(name) => (name, archive.content),
+            None if archive.files == 1 => (home.name().to_owned(), file_content(&document)),
+            None => (format!("{}.zip", home.name().trim_end_matches(".dat")), archive.content),
         };
         device::download(&name, Uint8Array::from(&content[..]));
         let missing: Vec<&str> = archive.missing.keys().map(String::as_str).collect();

@@ -73,7 +73,8 @@ pub fn Row(
 #[component]
 pub fn Switch(label: String, on: bool, onchange: EventHandler<bool>) -> Element {
     rsx! {
-        button { class: "switch", role: "switch", aria_checked: on, onclick: move |_| onchange.call(!on),
+        // Without its type, Enter anywhere in a form would press it.
+        button { r#type: "button", class: "switch", role: "switch", aria_checked: on, onclick: move |_| onchange.call(!on),
             span { "{label}" }
             i {}
         }
@@ -125,15 +126,22 @@ pub fn Input(
     value: String,
     onchange: EventHandler<String>,
 ) -> Element {
+    // What is typed stays when the page around it changes.
+    let mut typed = use_signal(|| None::<String>);
     rsx! {
         label { class: if axis.is_empty() { "input wide" } else { "input" },
             if !axis.is_empty() {
                 span { class: "axis {axis.to_lowercase()}", "{axis}" }
             }
             input {
-                value,
+                value: typed().unwrap_or(value),
                 aria_label: if label.is_empty() { axis.clone() } else { label.clone() },
-                onchange: move |event| onchange.call(event.value()),
+                oninput: move |event| typed.set(Some(event.value())),
+                onchange: move |event| {
+                    typed.set(None);
+                    onchange.call(event.value());
+                },
+                onblur: move |_| typed.set(None),
             }
         }
     }

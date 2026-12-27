@@ -161,7 +161,11 @@ pub(super) const COMMANDS: &[Command] = &[
         &["Ctrl+Shift+S"],
         has_part,
         form(&[KIND, NAME], present_home, |editor, _, setup| {
-            let (id, home) = (shown(editor)?, read_home(setup)?);
+            let (part, name) = (shown(editor)?, setup["name"].trim());
+            if name.to_ascii_lowercase().ends_with(".zip") {
+                return Ok(Done::asked(Request::Export { part, name: Some(name.to_owned()) }));
+            }
+            let (id, home) = (part, read_home(setup)?);
             let part = editor.part().ok_or(Problem::NoPart)?;
             let is_same = home.key().path == part.home().key().path;
             let id = if part.is_new() || is_same {
@@ -200,7 +204,7 @@ pub(super) const COMMANDS: &[Command] = &[
         &["Save As ZIP"],
         &[],
         has_part,
-        ask_with_part!(Request::Export),
+        ask_with_part!(|part| Request::Export { part, name: None }),
     ),
     command(
         "rename",

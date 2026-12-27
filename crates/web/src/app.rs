@@ -250,7 +250,7 @@ impl App {
             Request::Open => self.open().await,
             Request::Save(parts) => return self.save(parts).await,
             Request::Close(part) => return self.close(part).await,
-            Request::Export(part) => self.export(part).await,
+            Request::Export { part, name } => self.export(part, name).await,
             Request::CopyToUnofficial(part, with) => self.copy_to_unofficial(part, with).await,
             Request::NewProject(name) => self.new_project(name).await,
             Request::RenameProject(name) => self.rename_project(name).await,

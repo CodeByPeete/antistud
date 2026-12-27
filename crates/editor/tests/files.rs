@@ -144,7 +144,7 @@ fn the_subfile_command_opens_the_new_file_and_uses_it() -> Outcome {
     editor.run_with(&mut Viewing::default(), "subfile", &setup([("name", "piece")]))?;
     let made = editor.part().ok_or("no part")?;
     assert_eq!(made.home(), &home(Layer::Project, "parts/s/piece.dat"));
-    assert!(made.is_new());
+    assert!(made.is_new() && !made.is_untouched(), "it is all there is of the lines that were taken");
     editor.show(part);
     let main = editor.part().ok_or("no part")?;
     assert!(main.document().text().contains("s\\piece.dat"));

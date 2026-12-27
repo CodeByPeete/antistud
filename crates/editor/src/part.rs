@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
-use ldraw::{Document, FileKey, LineId};
+use ldraw::{Document, Drawn, FileKey, Line, LineId};
 use serde::{Deserialize, Serialize};
 use tools::{Grip, Output, Selection, Setup, Tool};
 
@@ -118,9 +119,10 @@ impl Part {
         self.saved.is_none()
     }
 
-    /// Whether it is new and nobody has written anything yet, so that nothing is lost with it.
+    /// Whether it is new and has nothing but its first header, so that nothing is lost with it.
     pub fn is_untouched(&self) -> bool {
-        self.is_new() && *self.document() == self.begun
+        let draws = |line: &Arc<Line>| Drawn::of(line.meaning()).is_some();
+        self.is_new() && *self.document() == self.begun && !self.begun.lines().any(draws)
     }
 
     /// Whether it is new and has a name that the program made up.

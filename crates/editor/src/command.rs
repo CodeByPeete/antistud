@@ -82,7 +82,12 @@ pub enum Request {
     /// Close a part, after asking about what isn't saved.
     Close(PartId),
     /// Give away a part with all files it needs, as an archive.
-    Export(PartId),
+    Export {
+        /// The part.
+        part: PartId,
+        /// How the archive is called, if somebody chose that.
+        name: Option<String>,
+    },
     /// Copy a part to the unofficial library.
     CopyToUnofficial(PartId, Copying),
     /// Begin a project with this name.

@@ -188,6 +188,18 @@ fn whole_path(app: App, home: &Home) -> String {
     }
 }
 
+fn position(app: App, id: PartId) -> Option<usize> {
+    app.editor.peek().parts().iter().position(|part| part.id() == id)
+}
+
+/// Whether the pointer is in the right half of the tab it is over.
+fn is_past_middle(event: &PointerEvent) -> Option<bool> {
+    let event = event.downcast::<web_sys::PointerEvent>()?;
+    let tab = event.target()?.dyn_into::<web_sys::Element>().ok()?.closest(".open-part").ok()??;
+    let place = tab.get_bounding_client_rect();
+    Some(f64::from(event.client_x()) > place.left() + place.width() / 2.0)
+}
+
 /// The open parts. Dragging changes their order.
 #[component]
 fn OpenParts() -> Element {
@@ -216,10 +228,13 @@ fn OpenParts() -> Element {
                                     dragged.set(Some(id));
                                 }
                             },
-                            onpointerenter: move |event| {
+                            onpointermove: move |event| {
                                 let is_held = event.held_buttons().contains(MouseButton::Primary);
-                                if let Some(dragged) = dragged().filter(|dragged| is_held && *dragged != id) {
-                                    app.editor.write().move_part(dragged, at);
+                                let Some(moved) = dragged().filter(|dragged| is_held && *dragged != id) else { return };
+                                let is_left = position(app, moved).is_some_and(|from| from < at);
+                                // Before its middle, the two would change places again and again.
+                                if is_past_middle(&event) == Some(is_left) {
+                                    app.editor.write().move_part(moved, at);
                                 }
                             },
                             onpointerup: move |_| dragged.set(None),

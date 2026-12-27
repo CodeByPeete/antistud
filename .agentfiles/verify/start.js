@@ -3,11 +3,17 @@
 // opens the page with nothing stored, as at the first visit, and answers the first questions. `start({ keeps: true })`
 // leaves everything where it is. A walk ends with `return done()`, which fails if a check did or the page had an error.
 (page, url, pictures) => async ({ keeps = false, name = 'Ann Example', user = 'annex', address = '' } = {}) => {
-  const failed = []; let passed = 0; page.setDefaultTimeout(10000);
+  const failed = (page.failed = []); let passed = 0; page.setDefaultTimeout(10000);
   const hear = (text) => failed.push(text);
   page.removeAllListeners('pageerror'); page.on('pageerror', (error) => hear('page: ' + error.message));
   const check = (what, is) => { if (is) passed++; else failed.push(what); return is; };
   const same = (what, is, wanted) => check(`${what}: ${JSON.stringify(is)} instead of ${JSON.stringify(wanted)}`, JSON.stringify(is) === JSON.stringify(wanted));
+  // Waits until something is as it should be, and notes it if it never is.
+  const until = async (what, read, wanted) => {
+    const goal = JSON.stringify(wanted); let is;
+    for (let i = 0; i < 100; i++) { is = JSON.stringify(await read()); if (is === goal) break; await page.waitForTimeout(30); }
+    return check(`${what}: ${is} instead of ${goal}`, is === goal);
+  };
   const ready = () => page.getByRole('button', { name: /^Official parts [1-9]/ }).waitFor();
   if (!keeps) {
     await page.goto(url + 'icon.svg');
@@ -26,7 +32,7 @@
     await page.getByRole('button', { name: 'Start', exact: true }).click();
   }
   return {
-    check, same, ready,
+    check, same, until, ready,
     shot: (picture) => page.screenshot({ path: `${pictures}/${picture}.png` }),
     // Runs a command by its name, as a user finds it.
     find: async (words) => { await page.keyboard.press('Control+k'); await page.getByRole('textbox', { name: 'Search' }).fill(words); await page.keyboard.press('Enter'); },
@@ -38,7 +44,7 @@
       const walk = async (folder, before) => {
         for await (const [name, handle] of folder.entries()) {
           if (handle.kind === 'directory') await walk(handle, before + name + '/');
-          else found[before + name] = await (await handle.getFile()).text();
+          else await handle.getFile().then((file) => file.text()).then((text) => (found[before + name] = text), () => {}); // It may just go away.
         }
       };
       await walk(await navigator.storage.getDirectory(), '');

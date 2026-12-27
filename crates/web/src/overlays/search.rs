@@ -50,7 +50,14 @@ pub fn Search() -> Element {
         }
         Same(Arc::new(found))
     });
+    let is_ready = move |found: &Found| match found {
+        Found::Command(command) => command.is_ready(&app.editor.peek()),
+        Found::Preference(_) | Found::File(..) => true,
+    };
     let mut run = move |found: &Found| {
+        if !is_ready(found) {
+            return;
+        }
         app.overlay.set(None);
         match found {
             Found::Command(command) => app.run(command.id),
@@ -116,6 +123,7 @@ pub fn Search() -> Element {
                                 button {
                                     key: "{key}",
                                     class: if at == chosen() { "row on" } else { "row" },
+                                    disabled: !is_ready(&found),
                                     onclick: move |_| run(&found),
                                     Icon { name: icon }
                                     span { "{name}" }

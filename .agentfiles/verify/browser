@@ -56,7 +56,7 @@ JSON
     ;;
   walk)
     # Walks find their page and the folder for pictures here.
-    { printf 'async page => { const url = "http://127.0.0.1:%s/", pictures = "%s"; return (' "$(cat "$state/port")" "$state"; cat "$root/.agentfiles/verify/walks/$2.js"; echo ')(page, url, pictures, ('; cat "$root/.agentfiles/verify/start.js"; echo ')(page, url, pictures)); }'; } > "$state/walk.js"
+    { printf 'async page => { const url = "http://127.0.0.1:%s/", pictures = "%s"; return (' "$(cat "$state/port")" "$state"; cat "$root/.agentfiles/verify/walks/$2.js"; echo ')(page, url, pictures, ('; cat "$root/.agentfiles/verify/start.js"; echo ")(page, url, pictures)).catch((error) => { throw new Error([error.stack, ...(page.failed ?? [])].join(String.fromCharCode(10))); }); }"; } > "$state/walk.js"
     cli --raw run-code --filename=walk.js
     ;;
   cli) shift && cli "$@" ;;

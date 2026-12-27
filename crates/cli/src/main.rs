@@ -190,7 +190,7 @@ async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Val
         None | Some(Asked::Save(_)) => {}
         // Saving under a new name was asked for with everything it needs, and opening has happened.
         Some(Asked::Open) if part.is_some() => {}
-        Some(Asked::Export(_)) => {
+        Some(Asked::Export { .. }) => {
             let part = desk.editor.part().ok_or("Name a part")?;
             let archive = desk.shelves.archive(desk.editor.library(), part.home(), part.document()).await;
             let to = out.take().ok_or("Name the archive: --out FILE.zip")?;
