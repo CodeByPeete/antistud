@@ -161,8 +161,8 @@ impl Editor {
     pub fn set_pivot_on(&mut self, line: LineId, inside: Option<u32>, at: Vector) -> Result<(), Problem> {
         let part = self.part().ok_or(Problem::NoPart)?;
         let shapes = self.flattened(part, &[line].into());
-        let shape = shapes.iter().find(|placed| placed.inside == inside).map(|placed| &placed.shape);
-        let pivot = shape.and_then(|shape| pivot::on_surface(shape, at.to()));
+        let surface = shapes.iter().find(|placed| placed.inside == inside);
+        let pivot = surface.and_then(|surface| pivot::on_surface(surface, at.to()));
         self.set_pivot(Some(pivot.ok_or(Problem::NothingNear)?))
     }
 
