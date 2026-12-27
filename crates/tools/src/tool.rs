@@ -3,7 +3,9 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use decimal::Tidy;
-use ldraw::{Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Shape, flatten};
+use ldraw::{
+    Change, Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Shape, flatten,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{Field, Settings, Setup, WrongSetting};
@@ -122,6 +124,20 @@ pub struct Output {
     pub counts: Vec<Count>,
     /// A text to take along, such as a line that isn't complete yet.
     pub text: Option<String>,
+}
+
+impl Output {
+    /// New lines at a place instead of some others. Nothing is selected afterwards.
+    pub fn replacing<T: ToString>(
+        others: impl IntoIterator<Item = LineId>,
+        place: Place,
+        new: impl IntoIterator<Item = T>,
+    ) -> Self {
+        let new: Vec<String> = new.into_iter().map(|line| line.to_string()).collect();
+        let new = (!new.is_empty()).then_some(Change::Insert(place, new));
+        let edit = others.into_iter().map(Change::Remove).chain(new).collect();
+        Self { edit, select: Select::These(Selection::default()), ..Self::default() }
+    }
 }
 
 /// Why a tool can't do anything.

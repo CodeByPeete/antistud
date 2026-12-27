@@ -6,14 +6,14 @@
 mod box_tree;
 pub mod crossing;
 mod division;
+pub mod drawing;
 mod key;
 mod matrix;
 mod nearest;
-pub mod overlap;
 mod vector;
 
-pub use box_tree::{Bounds, BoxTree};
-pub use division::{Divided, Division, Join};
+pub use box_tree::BoxTree;
+pub use division::{Divided, Join, divide};
 pub use key::VertexKey;
 pub use matrix::{Matrix, Placement};
 pub use nearest::{nearest_on_segment, nearest_on_triangle};

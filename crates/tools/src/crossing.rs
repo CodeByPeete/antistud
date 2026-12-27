@@ -1,15 +1,15 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
+use std::sync::Arc;
 
-use ldraw::{
-    Change, Colour, Document, Drawn, Edit, FileKey, Found, Library, LineId, Placed, Point, Shape, ShapeKind, flatten,
-};
+use ldraw::{Audience, Colour, DEEPEST, Document, Drawn, Found, Library, Outline, Placed, Point, Shape, ShapeKind};
 use mesh::crossing::{crossing, meeting_points, piercing, triangles};
-use mesh::{Bounds, BoxTree, Vector, VertexKey};
+use mesh::{BoxTree, Vector, VertexKey};
 
+use crate::groups::groups;
 use crate::settings::{choice, settings};
 use crate::sound::{rounded_point, sound};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
-use crate::{Scope, Selection, keyed};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Section};
+use crate::{Scope, keyed};
 
 /// Points closer than this are the same end of a line, and shorter lines are left out.
 const SHORT: f64 = 0.01;
@@ -36,95 +36,78 @@ impl Operation for CrossingEdges {
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let shapes = input.flattened().shapes;
-        let files = files_of(input.document, input.file, input.library);
-        let faces = shapes.iter().zip(files);
-        let faces = faces.filter(|(placed, _)| placed.shape.kind().is_face() && input.is_in(self.scope, placed));
-        let faces: Vec<Face<'_>> = faces.map(|(placed, file)| Face { points: placed.shape.points(), file }).collect();
+        let mut files = Vec::new();
+        let mut path = input.file.iter().map(|file| file.path.clone()).collect();
+        files_of(input.document, &Outline::new(input.document), input.library, None, &mut path, &mut files);
+        let faces = shapes.iter().filter(|placed| placed.shape.kind().is_face()).zip(files);
+        let faces = faces.filter(|(placed, _)| input.is_in(self.scope, placed));
+        let (faces, files): (Vec<&[Point]>, Vec<_>) = faces.map(|(placed, file)| (placed.shape.points(), file)).unzip();
         if faces.is_empty() && self.scope == Scope::Selection {
             return Err(Refusal::NeedsSelection("surfaces".into()));
         }
-        let lines = united(&lines_between(&faces, input.progress));
-        let lines = lines.into_iter().map(|ends| Shape::line(Colour::EDGE, ends.map(|end| rounded_point(end, PLACES))));
-        Ok(added(input, lines.filter_map(sound), ["edge", "edges"]))
+        // What a used file does within itself is right as it is.
+        let pairs = neighbours(&faces, input.progress).filter(|(a, b)| files[*a].is_none() || files[*a] != files[*b]);
+        let lines: Vec<[Point; 2]> = pairs.flat_map(|(a, b)| meeting_lines(faces[a], faces[b])).collect();
+        let lines = united(&lines).into_iter().filter_map(|ends| finished(Shape::line(Colour::EDGE, ends)));
+        let lines: Vec<Shape> = lines.collect();
+        let counts = vec![Count::new(lines.len(), "edge", "edges")];
+        Ok(Output { counts, ..Output::replacing([], input.place, &lines) })
     }
 }
 
-/// An answer that adds these shapes and selects nothing.
-fn added(input: &Input<'_>, shapes: impl Iterator<Item = Shape>, [one, several]: [&'static str; 2]) -> Output {
-    let texts: Vec<String> = shapes.map(|shape| shape.to_string()).collect();
-    let counts = vec![Count::new(texts.len(), one, several)];
-    let changes = if texts.is_empty() { vec![] } else { vec![Change::Insert(input.place, texts)] };
-    Output { edit: Edit { changes }, select: Select::These(Selection::default()), counts, ..Output::default() }
+/// A new shape as it may stand in a part, if anything is left of it.
+pub(crate) fn finished(shape: Shape) -> Option<Shape> {
+    sound(shape.map(|point| rounded_point(point, PLACES)))
 }
 
-/// The box around exact points.
-pub(crate) fn bounds(points: &[Point]) -> Bounds {
-    Bounds::of(points.iter().map(|point| point.real()))
-}
+/// Which use of a file a surface comes with: how many surfaces there were before it, and how deep it is. Nothing for
+/// surfaces of the part itself.
+type Use = Option<(usize, usize)>;
 
-/// For every shape of a flattened part a number for the use of a file that it stands in; 0 for the part itself.
-fn files_of(document: &Document, file: Option<&FileKey>, library: &Library) -> Vec<usize> {
-    let references = document.lines().filter_map(|line| match Drawn::of(line.meaning()) {
-        Some(Drawn::Reference(reference)) => Some((line.id(), &reference.name)),
-        _ => None,
-    });
-    let mut below: BTreeMap<LineId, Vec<usize>> = BTreeMap::new();
-    let mut last = 0;
-    for (line, name) in references {
-        if let Found::Here(file, definition) = library.find(name) {
-            let files = files_of(definition.document(), Some(&file), library);
-            let first = last + 1;
-            last = files.iter().map(|file| first + file).max().unwrap_or(last);
-            below.insert(line, files.into_iter().map(|file| first + file).collect());
+/// Tells for every surface, in the order of [`flatten`](ldraw::flatten), which use of a file it comes with.
+fn files_of(
+    document: &Document,
+    outline: &Outline,
+    library: &Library,
+    own: Use,
+    path: &mut Vec<Arc<str>>,
+    files: &mut Vec<Use>,
+) {
+    for item in outline.items.iter().filter(|item| item.audience != Audience::WithTextures) {
+        match document.line_at(item.position).and_then(|line| Drawn::of(line.meaning())) {
+            Some(Drawn::Shape(shape)) if shape.kind().is_face() => files.push(own),
+            Some(Drawn::Reference(reference)) if path.len() < DEEPEST => {
+                if let Found::Here(file, definition) = library.find(&reference.name)
+                    && !path.contains(&file.path)
+                {
+                    let own = Some((files.len(), path.len()));
+                    path.push(file.path);
+                    files_of(definition.document(), definition.outline(), library, own, path, files);
+                    path.pop();
+                }
+            }
+            _ => {}
         }
     }
-    let shapes = flatten(document, file, library).shapes.into_iter();
-    let number = |placed: Placed| Some(*below.get(&placed.line)?.get(placed.inside? as usize)?);
-    shapes.map(|placed| number(placed).unwrap_or(0)).collect()
 }
 
-/// A surface and the number of the file it stands in.
-struct Face<'a> {
-    points: &'a [Point],
-    file: usize,
-}
-
-/// All lines where two of the surfaces go through each other. Surfaces that share an edge don't count, and neither do
-/// two surfaces of the same used file, which is right as it is.
-fn lines_between(faces: &[Face<'_>], progress: &dyn Fn(f32)) -> Vec<[Point; 2]> {
-    let points: Vec<&[Point]> = faces.iter().map(|face| face.points).collect();
-    let mut lines = Vec::new();
-    for_neighbours(&points, progress, |at, other| {
-        let (face, other) = (&faces[at], &faces[other]);
-        if face.file == 0 || face.file != other.file {
-            lines.extend(meeting_lines(face.points, other.points));
-        }
-    });
-    lines
-}
-
-/// Does something with every two surfaces whose boxes touch and that don't share an edge.
-pub(crate) fn for_neighbours(faces: &[&[Point]], progress: &dyn Fn(f32), mut each: impl FnMut(usize, usize)) {
-    let boxes: Vec<Bounds> = faces.iter().map(|face| bounds(face).grown(TOUCHING)).collect();
+/// Every two surfaces that may meet and don't share an edge.
+pub(crate) fn neighbours(faces: &[&[Point]], progress: &dyn Fn(f32)) -> impl Iterator<Item = (usize, usize)> {
     let keys = |face: &&[Point]| face.iter().map(|point| VertexKey::new(*point)).collect::<BTreeSet<_>>();
     let keys: Vec<_> = faces.iter().map(keys).collect();
-    let tree = BoxTree::new(&boxes);
-    for at in 0..faces.len() {
+    let tree = BoxTree::new(faces, 2.0 * TOUCHING);
+    let pairs = faces.iter().enumerate().flat_map(move |(at, face)| {
         progress(at as f32 / faces.len() as f32);
-        for other in tree.touching(&boxes[at]).into_iter().filter(|other| *other > at) {
-            if keys[at].intersection(&keys[other]).count() != 2 {
-                each(at, other);
-            }
-        }
-    }
+        tree.near(face).into_iter().filter(move |other| *other > at).map(move |other| (at, other))
+    });
+    pairs.filter(move |(a, b)| keys[*a].intersection(&keys[*b]).count() != 2)
 }
 
 /// The line where two surfaces go through each other; several if one of them is bent.
 fn meeting_lines(face: &[Point], other: &[Point]) -> Vec<[Point; 2]> {
     let points = meeting_points(face, other);
     let Some(ends) = farthest(&points, SHORT) else { return vec![] };
-    let line = Line::new(ends);
-    if points.iter().all(|point| line.distance(point.real()) < SHORT) {
+    if points.iter().all(|point| along(ends.map(Vector::real), point.real())[1] < SHORT) {
         return vec![ends];
     }
     let halves = triangles(face).flat_map(|half| triangles(other).map(move |other| (half, other)));
@@ -134,77 +117,41 @@ fn meeting_lines(face: &[Point], other: &[Point]) -> Vec<[Point; 2]> {
 /// The two points that are farthest apart. Nothing if that is not more than `least`.
 pub(crate) fn farthest(points: &[Point], least: f64) -> Option<[Point; 2]> {
     let pairs = points.iter().enumerate().flat_map(|(at, a)| points[at + 1..].iter().map(move |b| [*a, *b]));
-    let pairs = pairs.map(|pair| (length(pair), pair)).filter(|(length, _)| *length > least);
+    let pairs = pairs.map(|[a, b]| ((b - a).real().length(), [a, b])).filter(|(length, _)| *length > least);
     pairs.max_by(|(a, _), (b, _)| a.total_cmp(b)).map(|(_, pair)| pair)
 }
 
-fn length([a, b]: [Point; 2]) -> f64 {
-    (b - a).real().length()
+/// How far a point is along a line from its start, and how far beside it if the line went on forever.
+fn along([start, end]: [Vector; 2], point: Vector) -> [f64; 2] {
+    let (way, to_point) = ((end - start).unit().unwrap_or(Vector::ZERO), point - start);
+    [to_point.dot(way), to_point.cross(way).length()]
 }
 
-/// A line between two points, to measure along it.
-struct Line {
-    start: Vector,
-    direction: Vector,
-    length: f64,
-}
-
-impl Line {
-    fn new(ends: [Point; 2]) -> Self {
-        let [start, end] = ends.map(Vector::real);
-        Self { start, direction: (end - start).unit().unwrap_or(Vector::ZERO), length: (end - start).length() }
-    }
-
-    /// How far a point is along the line, from its start.
-    fn along(&self, point: Vector) -> f64 {
-        (point - self.start).dot(self.direction)
-    }
-
-    /// How far away a point is from the line, if that went on forever.
-    fn distance(&self, point: Vector) -> f64 {
-        (point - self.start).cross(self.direction).length()
-    }
-
-    /// Whether both lie on one line and touch.
-    fn continues(&self, other: &Self) -> bool {
-        let ends = [other.start, other.start + other.direction * other.length];
-        let [from, to] = ends.map(|end| self.along(end));
-        self.direction.cross(other.direction).length() < PARALLEL
-            && ends.iter().all(|end| self.distance(*end) < TOUCHING)
-            && from.min(to) < self.length + TOUCHING
-            && from.max(to) > -TOUCHING
-    }
+/// Whether two lines lie on one straight line and touch.
+fn continues([start, end]: [Vector; 2], other: [Vector; 2]) -> bool {
+    let [way, direction] = [[start, end], other].map(|[a, b]| (b - a).unit().unwrap_or(Vector::ZERO));
+    let [[from, aside], [to, off]] = other.map(|point| along([start, end], point));
+    way.cross(direction).length() < PARALLEL
+        && aside.max(off) < TOUCHING
+        && from.min(to) < (end - start).length() + TOUCHING
+        && from.max(to) > -TOUCHING
 }
 
 /// Makes one line of all that lie on each other or continue each other.
 fn united(lines: &[[Point; 2]]) -> Vec<[Point; 2]> {
-    let boxes: Vec<Bounds> = lines.iter().map(|ends| bounds(ends).grown(TOUCHING)).collect();
-    let tree = BoxTree::new(&boxes);
-    let measured: Vec<Line> = lines.iter().map(|ends| Line::new(*ends)).collect();
-    let mut is_done = vec![false; lines.len()];
-    let mut result = Vec::new();
-    for first in 0..lines.len() {
-        if std::mem::replace(&mut is_done[first], true) {
-            continue;
-        }
-        let mut together = vec![first];
-        let mut at = 0;
-        while let Some(line) = together.get(at).copied() {
-            for other in tree.touching(&boxes[line]) {
-                if !is_done[other] && measured[line].continues(&measured[other]) {
-                    is_done[other] = true;
-                    together.push(other);
-                }
-            }
-            at += 1;
-        }
-        let along = |point: &Point| measured[first].along(point.real());
-        let ends = || together.iter().flat_map(|line| lines[*line]);
-        let start = ends().min_by(|a, b| along(a).total_cmp(&along(b)));
-        let end = ends().max_by(|a, b| along(a).total_cmp(&along(b)));
-        result.extend(start.zip(end).map(|(start, end)| [start, end]));
-    }
-    result
+    let tree = BoxTree::new(lines, 2.0 * TOUCHING);
+    let seen: Vec<[Vector; 2]> = lines.iter().map(|ends| ends.map(Vector::real)).collect();
+    let touching = |line: usize| {
+        let near = tree.near(&seen[line]).into_iter();
+        near.filter(|other| continues(seen[line], seen[*other])).collect::<Vec<_>>()
+    };
+    let united = groups(lines.len(), touching).into_iter().filter_map(|group| {
+        let place = |point: &Point| along(seen[group[0]], point.real())[0];
+        let ends = || group.iter().flat_map(|line| lines[*line]);
+        let start = ends().min_by(|a, b| place(a).total_cmp(&place(b)))?;
+        Some([start, ends().max_by(|a, b| place(a).total_cmp(&place(b)))?])
+    });
+    united.collect()
 }
 
 choice! {
@@ -248,39 +195,32 @@ impl Operation for CrossingPoints {
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let shapes = input.flattened().shapes;
-        let lines: Vec<[Point; 2]> = selected_or_all(input, &shapes, |kind| kind == ShapeKind::Line)
-            .filter_map(|points| <[Point; 2]>::try_from(points).ok())
-            .collect();
+        let lines = selected_or_all(input, &shapes, |kind| kind == ShapeKind::Line);
+        let lines: Vec<[Point; 2]> = lines.filter_map(|ends| ends.try_into().ok()).collect();
         let keys: Vec<_> = lines.iter().map(|ends| ends.map(VertexKey::new)).collect();
+        let faces = selected_or_all(input, &shapes, ShapeKind::is_face).flat_map(triangles);
+        let faces: Vec<[Point; 3]> = if self.with == Meeting::Surfaces { faces.collect() } else { vec![] };
+        let tree = BoxTree::new(&faces, TOUCHING);
         let mut found = Vec::new();
-        match self.with {
-            Meeting::Lines => {
-                for (at, line) in lines.iter().enumerate() {
-                    (input.progress)(at as f32 / lines.len() as f32);
-                    let others = lines.iter().zip(&keys).skip(at + 1);
-                    for (other, _) in others.filter(|(_, other)| all_differ(keys[at].iter().chain(*other))) {
-                        found.extend(match self.on {
-                            Reference::First => crossing(*other, *line),
-                            Reference::Last => crossing(*line, *other),
-                        });
-                    }
-                }
+        for (at, line) in lines.iter().enumerate() {
+            (input.progress)(at as f32 / lines.len() as f32);
+            if self.with == Meeting::Surfaces {
+                let near = tree.near(line).into_iter().map(|face| faces[face]);
+                let near = near.filter(|face| all_differ(&[&keys[at][..], &face.map(VertexKey::new)].concat()));
+                found.extend(near.filter_map(|face| piercing(*line, face)));
+                continue;
             }
-            Meeting::Surfaces => {
-                let faces = selected_or_all(input, &shapes, ShapeKind::is_face).flat_map(triangles);
-                let faces: Vec<[Point; 3]> = faces.collect();
-                let boxes: Vec<Bounds> = faces.iter().map(|face| bounds(face).grown(TOUCHING)).collect();
-                let tree = BoxTree::new(&boxes);
-                for (line, ends) in lines.into_iter().zip(keys) {
-                    let near = tree.touching(&bounds(&line)).into_iter().map(|at| faces[at]);
-                    let near = near.filter(|face| all_differ(ends.iter().chain(&face.map(VertexKey::new))));
-                    found.extend(near.filter_map(|face| piercing(line, face)));
-                }
-            }
+            let others = (at + 1..lines.len()).filter(|other| all_differ(&[keys[at], keys[*other]].concat()));
+            found.extend(others.filter_map(|other| match self.on {
+                Reference::First => crossing(lines[other], *line),
+                Reference::Last => crossing(*line, lines[other]),
+            }));
         }
         let points = keyed(found.into_iter().map(|point| point.map(|value| value.round_places(PLACES))));
         let points = points.values().filter_map(|point| Shape::new(ShapeKind::Vertex, Colour::MAIN, &[*point]));
-        Ok(added(input, points, ["point", "points"]))
+        let points: Vec<Shape> = points.collect();
+        let counts = vec![Count::new(points.len(), "point", "points")];
+        Ok(Output { counts, ..Output::replacing([], input.place, &points) })
     }
 }
 
@@ -288,15 +228,15 @@ impl Operation for CrossingPoints {
 fn selected_or_all<'a>(
     input: &Input<'_>,
     shapes: &'a [Placed],
-    wanted: impl Fn(ShapeKind) -> bool + Copy,
+    is_wanted: impl Fn(ShapeKind) -> bool,
 ) -> impl Iterator<Item = &'a [Point]> {
-    let shapes = || shapes.iter().filter(move |placed| wanted(placed.shape.kind()));
-    let selected: Vec<&Placed> = shapes().filter(|placed| input.is_in(Scope::Selection, placed)).collect();
-    let chosen = if selected.is_empty() { shapes().collect() } else { selected };
+    let all = shapes.iter().filter(|placed| is_wanted(placed.shape.kind()));
+    let (selected, others): (Vec<_>, Vec<_>) = all.partition(|placed| input.is_in(Scope::Selection, placed));
+    let chosen = if selected.is_empty() { others } else { selected };
     chosen.into_iter().map(|placed| placed.shape.points())
 }
 
-/// Whether no two of all these points are the same.
-fn all_differ<'a>(points: impl Iterator<Item = &'a VertexKey> + Clone) -> bool {
-    points.clone().enumerate().all(|(at, point)| points.clone().skip(at + 1).all(|other| other != point))
+/// Whether no two of these points are the same.
+fn all_differ(points: &[VertexKey]) -> bool {
+    points.iter().enumerate().all(|(at, point)| !points[at + 1..].contains(point))
 }

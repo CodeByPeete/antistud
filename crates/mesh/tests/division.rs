@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, reason = "a test may stop")]
 
 use decimal::Decimal;
-use mesh::{Division, Join, Vector};
+use mesh::{Join, Vector, divide};
 
 fn point([x, y]: [&str; 2]) -> Vector<Decimal> {
     Vector::new(x.parse().unwrap(), "-.5".parse().unwrap(), y.parse().unwrap())
@@ -17,9 +17,7 @@ fn close_points_leave_no_gap() {
     let whole = area([corners[0], corners[1], corners[2]]) + area([corners[2], corners[3], corners[0]]);
     for join in [Join::InOrder, Join::Nearest] {
         let front = (corners[1] - corners[0]).cross(corners[2] - corners[0]).real();
-        let mut division = Division::new(front, &corners).unwrap();
-        near.iter().for_each(|end| division.line([corners[1], *end]));
-        let divided = division.divide(join);
+        let divided = divide(front, &corners, near.map(|end| [corners[1], end]), join).unwrap();
         let sum: f64 = divided.triangles.iter().map(|corners| area(corners.map(|at| divided.points[at]))).sum();
         assert!((whole - sum).abs() < 0.1, "{whole} {sum} {:?} {:?}", divided.triangles, divided.lines);
     }

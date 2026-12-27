@@ -6,7 +6,7 @@ mod common;
 use std::collections::{BTreeMap, BTreeSet};
 
 use decimal::Decimal;
-use ldraw::{Colour, Document, Library, Meaning, Palette, Place, ShapeKind, flatten};
+use ldraw::{Colour, Document, FileKey, Layer, Library, Meaning, Palette, Place, ShapeKind, flatten};
 use mesh::crossing::{crossing, inner_point, pierces, triangles};
 use mesh::{Matrix, Placement, Vector, VertexKey};
 use tools::{Input, Select, Selection, SettingValue, Tool};
@@ -78,6 +78,39 @@ fn crossing_edges() {
         failed.extend(differences.iter().map(|difference| format!("{}\t{difference}", job.name)));
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// What a tool makes of a part with these files. The first lines are selected, as many as `selected` says.
+fn changed(tool: &str, part: &str, files: &[(&str, &str)], selected: usize, words: &[(&str, &str)]) -> String {
+    let document = Document::parse(part);
+    let mut library = Library::default();
+    for (name, text) in files {
+        library.insert(FileKey::new(Layer::Project, name), Document::parse(text));
+    }
+    let lines = document.lines().take(selected).map(|line| line.id()).collect();
+    let input = Input {
+        document: &document,
+        file: None,
+        library: &library,
+        palette: &Palette::default(),
+        selection: &Selection { lines, ..Selection::default() },
+        place: Place::End,
+        progress: &|_| {},
+    };
+    let words = words.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
+    let output = Tool::named(tool).unwrap().run(&input, &words).unwrap();
+    document.apply(&output.edit).unwrap().document.text()
+}
+
+/// Two files that use each other end where they meet again, and what crosses within one of them is left out.
+#[test]
+fn files_that_use_each_other_cross_once() {
+    let place = "0 0 0 1 0 0 0 1 0 0 0 1";
+    let a = format!("3 16 -5 -5 0 5 -5 0 0 5 0\n3 16 0 -4 -4 0 -4 4 0 4 0\n1 16 {place} b.dat");
+    let b = format!("3 16 -5 1 -5 5 1 -5 0 1 5\n1 16 {place} a.dat");
+    let part = format!("1 16 {place} a.dat");
+    let after = changed("crossing-edges", &part, &[("parts/a.dat", &a), ("parts/b.dat", &b)], 1, &[]);
+    assert_eq!(lines(&after).len(), 2, "{after}");
 }
 
 /// The numbers of lines in our words.

@@ -1,19 +1,18 @@
 use std::collections::{BTreeMap, HashMap};
 
-use ldraw::{Change, Colour, Edit, Point, Shape, ShapeKind};
+use ldraw::{Colour, Point, Shape, ShapeKind};
 use mesh::crossing::{length_over, sides};
-use mesh::{Divided, Division, Join, Vector};
+use mesh::{Divided, Join, Vector, divide};
 
+use crate::crossing::finished;
+use crate::groups::groups;
 use crate::settings::settings;
-use crate::sound::{rounded_point, sound};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
 
 /// How far a point of the outline may be from the plane of the others.
 const FLAT: f64 = 1e-3;
 /// How much of a coloured line has to be in an area to colour it.
 const TOUCHES: f64 = 1e-2;
-/// Places of new coordinates.
-const PLACES: i32 = 6;
 
 settings! {
     /// Fills a flat outline with triangles: the selected edges are the outline, and also divide it. Selected lines of
@@ -42,34 +41,29 @@ impl Operation for Pattern {
         if outline.is_empty() {
             return Err(Refusal::NeedsSelection("the edges of an outline".into()));
         }
-        let front = front(&outline)?;
-        let mut division = Division::new(front, &[]).ok_or(NO_AREA)?;
-        outline.into_iter().for_each(|ends| division.line(ends));
-        let divided = division.divide(Join::Nearest);
+        let divided = divide(plane(&outline)?, &[], outline, Join::Nearest).ok_or(NO_AREA)?;
         let mut uses = vec![0; divided.points.len()];
         divided.lines.iter().flatten().for_each(|point| uses[*point] += 1);
         if uses.contains(&1) {
             return Err(Refusal::Impossible("The outline has an open end".into()));
         }
-        let areas = areas(&divided);
-        let triangles = areas.iter().flat_map(|area| {
-            let colour = colour(area, &colours);
-            area.iter().map(move |corners| Shape::triangle(colour, corners.map(|corner| rounded_point(corner, PLACES))))
+        let triangles = areas(&divided).into_iter().flat_map(|area| {
+            let colour = colour(&area, &colours);
+            area.into_iter().filter_map(move |corners| finished(Shape::triangle(colour, corners)))
         });
-        let texts: Vec<String> = triangles.filter_map(sound).map(|shape| shape.to_string()).collect();
-        if texts.is_empty() {
+        let triangles: Vec<Shape> = triangles.collect();
+        if triangles.is_empty() {
             return Err(NO_AREA);
         }
-        let counts = vec![Count::new(texts.len(), "triangle", "triangles")];
-        let edit = Edit { changes: vec![Change::Insert(input.place, texts)] };
-        Ok(Output { edit, select: Select::Added, counts, ..Output::default() })
+        let counts = vec![Count::new(triangles.len(), "triangle", "triangles")];
+        Ok(Output { select: Select::Added, counts, ..Output::replacing([], input.place, &triangles) })
     }
 }
 
 const NO_AREA: Refusal = Refusal::Impossible(std::borrow::Cow::Borrowed("The outline has no area"));
 
 /// The direction of the front of a flat outline.
-fn front(outline: &[[Point; 2]]) -> Result<Vector, Refusal> {
+fn plane(outline: &[[Point; 2]]) -> Result<Vector, Refusal> {
     let mut points: Vec<Vector> = outline.iter().flatten().map(|point| point.real()).collect();
     points.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     let first = points[0];
@@ -88,39 +82,21 @@ fn front(outline: &[[Point; 2]]) -> Result<Vector, Refusal> {
 /// The triangles inside of the outline, one list for each area that lines enclose.
 fn areas(divided: &Divided) -> Vec<Vec<[Point; 3]>> {
     let mut beside: HashMap<[usize; 2], Vec<usize>> = HashMap::new();
-    for (at, corners) in divided.triangles.iter().enumerate() {
-        for [a, b] in sides(corners) {
-            beside.entry([a.min(b), a.max(b)]).or_default().push(at);
-        }
+    // The sides of a triangle that aren't given lines.
+    let open = |triangle: usize| {
+        let pairs = sides(&divided.triangles[triangle]).map(|[a, b]| [a.min(b), a.max(b)]);
+        pairs.filter(|side| !divided.lines.contains(side)).collect::<Vec<_>>()
+    };
+    for triangle in 0..divided.triangles.len() {
+        open(triangle).into_iter().for_each(|side| beside.entry(side).or_default().push(triangle));
     }
-    beside.retain(|side, _| !divided.lines.contains(side));
-    let mut is_done = vec![false; divided.triangles.len()];
-    let mut areas = Vec::new();
-    for first in 0..divided.triangles.len() {
-        if std::mem::replace(&mut is_done[first], true) {
-            continue;
-        }
-        let mut area = vec![first];
-        let mut is_closed = true;
-        let mut at = 0;
-        while let Some(triangle) = area.get(at) {
-            for [a, b] in sides(&divided.triangles[*triangle]) {
-                let Some(both) = beside.get(&[a.min(b), a.max(b)]) else { continue };
-                // Without a neighbour there this is the end of everything, but no line is there.
-                is_closed &= both.len() > 1;
-                for other in both {
-                    if !std::mem::replace(&mut is_done[*other], true) {
-                        area.push(*other);
-                    }
-                }
-            }
-            at += 1;
-        }
-        if is_closed {
-            areas.push(area.into_iter().map(|at| divided.triangles[at].map(|corner| divided.points[corner])).collect());
-        }
-    }
-    areas
+    let mut areas = groups(divided.triangles.len(), |triangle| {
+        open(triangle).iter().flat_map(|side| &beside[side]).copied().collect::<Vec<_>>()
+    });
+    // Without a neighbour at an open side this is the end of everything, and outside of the outline.
+    areas.retain(|area| area.iter().flat_map(|triangle| open(*triangle)).all(|side| beside[&side].len() > 1));
+    let corners = |triangle: usize| divided.triangles[triangle].map(|corner| divided.points[corner]);
+    areas.into_iter().map(|area| area.into_iter().map(corners).collect()).collect()
 }
 
 /// The colour of the lines that run through an area; the one with the longest lines if there are several.

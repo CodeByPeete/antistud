@@ -1,8 +1,8 @@
-use ldraw::{Edit, Placed, Point};
+use ldraw::{Placed, Point};
 use mesh::Vector;
 use mesh::crossing::meets;
 
-use crate::crossing::for_neighbours;
+use crate::crossing::neighbours;
 use crate::settings::{choice, settings};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
 use crate::{Scope, Selection};
@@ -42,23 +42,18 @@ impl Operation for FindOverlaps {
             return Err(Refusal::NeedsSelection("surfaces".into()));
         }
         let points: Vec<&[Point]> = faces.iter().map(|face| face.shape.points()).collect();
-        let corners = |at: usize| points[at].iter().map(|point| point.real()).collect::<Vec<Vector>>();
-        let mut is_found = vec![false; faces.len()];
-        for_neighbours(&points, input.progress, |face, other| {
-            let is_asked = self.compare != Compared::Against || is_selected(faces[face]) || is_selected(faces[other]);
-            if is_asked && meets(&corners(face), &corners(other)) {
-                is_found[face] = true;
-                is_found[other] = true;
-            }
-        });
+        let is_asked = |face: usize| self.compare != Compared::Against || is_selected(faces[face]);
+        let seen: Vec<Vec<Vector>> =
+            points.iter().map(|face| face.iter().map(|point| point.real()).collect()).collect();
+        let pairs = neighbours(&points, input.progress).filter(|(face, other)| is_asked(*face) || is_asked(*other));
         let mut selection = Selection::default();
-        for (face, _) in faces.iter().zip(&is_found).filter(|(_, is_found)| **is_found) {
-            match face.inside {
-                Some(at) => _ = selection.inside.insert((face.line, at)),
-                None => _ = selection.lines.insert(face.line),
+        for face in pairs.filter(|(face, other)| meets(&seen[*face], &seen[*other])).flat_map(|(a, b)| [a, b]) {
+            match faces[face].inside {
+                Some(at) => _ = selection.inside.insert((faces[face].line, at)),
+                None => _ = selection.lines.insert(faces[face].line),
             }
         }
-        let count = Count::new(selection.len(), "overlapping face", "overlapping faces");
-        Ok(Output { edit: Edit::default(), select: Select::These(selection), counts: vec![count], ..Output::default() })
+        let counts = vec![Count::new(selection.len(), "overlapping face", "overlapping faces")];
+        Ok(Output { select: Select::These(selection), counts, ..Output::default() })
     }
 }

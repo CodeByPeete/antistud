@@ -3,7 +3,8 @@ use std::collections::BTreeSet;
 use decimal::Decimal;
 
 use crate::Vector;
-use crate::crossing::crossing;
+use crate::crossing::{crossing, sides};
+use crate::drawing::turn;
 
 /// Points closer than this are one point, and a given line this close to a point goes through it.
 const APART: f64 = 1e-3;
@@ -19,21 +20,8 @@ pub enum Join {
     Nearest,
 }
 
-/// Divides a flat area into triangles along lines, without gaps: collects the lines first, in any order. They may
-/// cross and touch each other.
-#[derive(Clone, Debug)]
-pub struct Division {
-    /// The directions in which the area reaches.
-    across: [Vector; 2],
-    points: Vec<Vector<Decimal>>,
-    /// The points as seen from the front.
-    seen: Vec<[f64; 2]>,
-    corners: usize,
-    lines: Vec<[usize; 2]>,
-}
-
 /// A divided area.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Divided {
     /// All corners of triangles.
     pub points: Vec<Vector<Decimal>>,
@@ -43,144 +31,137 @@ pub struct Divided {
     pub lines: BTreeSet<[usize; 2]>,
 }
 
-/// Twice the area of a triangle; negative if its corners go clockwise.
-fn turn([a, b, c]: [[f64; 2]; 3]) -> f64 {
-    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+/// Divides a flat area into triangles, without gaps: everything between the outermost points. The lines stay edges of
+/// triangles; they may cross and touch each other. All must be in one plane, whose front points in this direction.
+/// Nothing if the direction has no length.
+pub fn divide(
+    front: Vector,
+    corners: &[Vector<Decimal>],
+    lines: impl IntoIterator<Item = [Vector<Decimal>; 2]>,
+    join: Join,
+) -> Option<Divided> {
+    let front = front.unit()?;
+    let aside = Vector::AXES.into_iter().min_by(|a, b| a.dot(front).abs().total_cmp(&b.dot(front).abs()))?;
+    let right = aside.cross(front).unit()?;
+    let mut plan = Plan { across: [right, front.cross(right)], points: Vec::new(), seen: Vec::new() };
+    corners.iter().for_each(|corner| _ = plan.number(*corner));
+    let corners = plan.points.len();
+    let lines = plan.split(lines);
+    let mut edges: Vec<[usize; 2]> = lines.iter().copied().collect();
+    for pair in plan.pairs(corners, join) {
+        if !edges.iter().any(|edge| *edge == pair || plan.cross(pair, *edge)) {
+            edges.push(pair);
+        }
+    }
+    Some(Divided { triangles: plan.triangles(&edges), points: plan.points, lines })
 }
 
 fn pair(a: usize, b: usize) -> [usize; 2] {
     [a.min(b), a.max(b)]
 }
 
-impl Division {
-    /// An area whose front points in this direction, with these corners. All else must be in the same plane. Nothing
-    /// if the direction has no length.
-    pub fn new(front: Vector, corners: &[Vector<Decimal>]) -> Option<Self> {
-        let front = front.unit()?;
-        let aside = Vector::AXES.into_iter().min_by(|a, b| a.dot(front).abs().total_cmp(&b.dot(front).abs()))?;
-        let right = aside.cross(front).unit()?;
-        let across = [right, front.cross(right)];
-        let mut new = Self { across, points: Vec::new(), seen: Vec::new(), corners: 0, lines: Vec::new() };
-        for corner in corners {
-            new.number(*corner);
-        }
-        new.corners = new.points.len();
-        Some(new)
-    }
+/// The points of an area, by their numbers.
+struct Plan {
+    /// The directions in which the area reaches.
+    across: [Vector; 2],
+    points: Vec<Vector<Decimal>>,
+    /// The points as a drawing of the front.
+    seen: Vec<Vector>,
+}
 
-    /// Adds a line that must stay an edge of triangles.
-    pub fn line(&mut self, ends: [Vector<Decimal>; 2]) {
-        let [a, b] = ends.map(|end| self.number(end));
-        if a != b && !self.lines.contains(&pair(a, b)) {
-            self.lines.push(pair(a, b));
-        }
-    }
-
+impl Plan {
     /// The number of a point; it is added if there is none at its place.
     fn number(&mut self, point: Vector<Decimal>) -> usize {
         let [x, y] = self.across.map(|axis| axis.dot(point.real()));
-        let is_here = |other: &[f64; 2]| (other[0] - x).hypot(other[1] - y) < APART;
-        self.seen.iter().position(is_here).unwrap_or_else(|| {
+        let here = Vector([x, y, 0.0]);
+        self.seen.iter().position(|other| (*other - here).length() < APART).unwrap_or_else(|| {
             self.points.push(point);
-            self.seen.push([x, y]);
+            self.seen.push(here);
             self.points.len() - 1
         })
     }
 
-    /// How far a point is on the way from `a` to `b`, if the line between them is `near` it.
-    fn along(&self, [a, b]: [usize; 2], point: usize, near: f64) -> Option<f64> {
-        if point == a || point == b {
-            return None;
-        }
-        let [from, to, here] = [a, b, point].map(|at| self.seen[at]);
-        let way = [to[0] - from[0], to[1] - from[1]];
-        let length = way[0].hypot(way[1]);
-        let part = ((here[0] - from[0]) * way[0] + (here[1] - from[1]) * way[1]) / (length * length);
-        ((0.0..=1.0).contains(&part) && turn([from, to, here]).abs() < near * length).then_some(part)
+    fn turn(&self, corners: [usize; 3]) -> f64 {
+        turn(corners.map(|at| self.seen[at]))
+    }
+
+    fn length(&self, [a, b]: [usize; 2]) -> f64 {
+        (self.seen[b] - self.seen[a]).length()
+    }
+
+    /// The points that the line between two others is this `near` to, and how far each is on the way.
+    fn on(&self, [a, b]: [usize; 2], near: f64) -> impl Iterator<Item = (f64, usize)> {
+        let (from, way, length) = (self.seen[a], self.seen[b] - self.seen[a], self.length([a, b]));
+        let others = (0..self.seen.len()).filter(move |point| *point != a && *point != b);
+        let parts = others.map(move |point| ((self.seen[point] - from).dot(way) / (length * length), point));
+        parts.filter(move |(part, point)| (0.0..=1.0).contains(part) && self.turn([a, b, *point]).abs() < near * length)
     }
 
     /// Whether two lines cross between their ends.
     fn cross(&self, [a, b]: [usize; 2], [c, d]: [usize; 2]) -> bool {
-        let side = |ends: [usize; 2], point| turn([ends[0], ends[1], point].map(|at| self.seen[at])) > 0.0;
-        a != c && a != d && b != c && b != d && side([a, b], c) != side([a, b], d) && side([c, d], a) != side([c, d], b)
+        let are_apart = |line: [usize; 2], [a, b]: [usize; 2]| {
+            let [first, second] = [a, b].map(|end| self.turn([line[0], line[1], end]) > 0.0);
+            first != second
+        };
+        a != c && a != d && b != c && b != d && are_apart([a, b], [c, d]) && are_apart([c, d], [a, b])
     }
 
-    /// Divides the lines where they cross each other or go through points.
-    fn split_lines(&mut self) -> BTreeSet<[usize; 2]> {
-        let lines = std::mem::take(&mut self.lines);
+    /// Divides lines where they cross each other or go through points.
+    fn split(&mut self, given: impl IntoIterator<Item = [Vector<Decimal>; 2]>) -> BTreeSet<[usize; 2]> {
+        let mut lines: Vec<[usize; 2]> = Vec::new();
+        for [a, b] in given {
+            let line = pair(self.number(a), self.number(b));
+            if line[0] != line[1] && !lines.contains(&line) {
+                lines.push(line);
+            }
+        }
         for (at, line) in lines.iter().enumerate() {
-            for other in &lines[at + 1..] {
-                if self.cross(*line, *other) {
-                    let [line, other] = [line, other].map(|ends| ends.map(|end| self.points[end]));
-                    crossing(line, other).map(|point| self.number(point));
-                }
+            for other in lines[at + 1..].iter().filter(|other| self.cross(*line, **other)).collect::<Vec<_>>() {
+                let [line, other] = [line, other].map(|ends| ends.map(|end| self.points[end]));
+                crossing(line, other).map(|point| self.number(point));
             }
         }
         let mut pieces = BTreeSet::new();
         for [a, b] in lines {
-            let on_it = (0..self.points.len()).filter_map(|point| Some((self.along([a, b], point, APART)?, point)));
-            let mut stops: Vec<(f64, usize)> = [(0.0, a), (1.0, b)].into_iter().chain(on_it).collect();
+            let mut stops: Vec<(f64, usize)> = [(0.0, a), (1.0, b)].into_iter().chain(self.on([a, b], APART)).collect();
             stops.sort_by(|a, b| a.0.total_cmp(&b.0));
             pieces.extend(stops.windows(2).map(|ends| pair(ends[0].1, ends[1].1)));
         }
         pieces
     }
 
-    /// Whether the line between two points is near another one.
-    fn passes(&self, pair: [usize; 2], near: f64) -> bool {
-        (0..self.points.len()).any(|point| self.along(pair, point, near).is_some())
-    }
-
-    /// All pairs of points, the ones to join first in front.
-    fn pairs(&self, join: Join) -> Vec<[usize; 2]> {
+    /// All pairs of points that no other point is between, the ones to join first in front.
+    fn pairs(&self, corners: usize, join: Join) -> impl Iterator<Item = [usize; 2]> {
         let mut order: Vec<usize> = (0..self.points.len()).collect();
         // Points in a row count as in a row although they were calculated.
         let place = |point: &usize| self.points[*point].real().map(|value| (value / APART * 100.0).round() as i64).0;
-        order[self.corners..].sort_by_cached_key(place);
+        order[corners..].sort_by_cached_key(place);
         let pairs = order.iter().enumerate().flat_map(|(at, a)| order[at + 1..].iter().map(|b| pair(*a, *b)));
-        let mut pairs: Vec<[usize; 2]> = pairs.collect();
-        if join == Join::Nearest {
-            let length = |[a, b]: [usize; 2]| {
-                let [from, to] = [self.seen[a], self.seen[b]];
-                (to[0] - from[0]).hypot(to[1] - from[1])
-            };
-            pairs.sort_by(|a, b| length(*a).total_cmp(&length(*b)));
-        }
-        pairs
-    }
-
-    /// Fills everything between the outermost points with triangles.
-    pub fn divide(mut self, join: Join) -> Divided {
-        let lines = self.split_lines();
-        let mut edges: Vec<[usize; 2]> = lines.iter().copied().collect();
         // Lines that hardly miss a point make narrow triangles, so they only get the place that is left. Without them
         // there would be gaps.
-        let (near, apart): (Vec<_>, Vec<_>) = self.pairs(join).into_iter().partition(|pair| self.passes(*pair, APART));
-        for pair in apart.into_iter().chain(near.into_iter().filter(|pair| !self.passes(*pair, ON_IT))) {
-            if !edges.iter().any(|edge| *edge == pair || self.cross(pair, *edge)) {
-                edges.push(pair);
-            }
-        }
+        let is_late = |pair| self.on(pair, APART).next().is_some();
+        let pairs =
+            pairs.map(|pair| (is_late(pair), if join == Join::Nearest { self.length(pair) } else { 0.0 }, pair));
+        let mut pairs: Vec<_> =
+            pairs.filter(|(late, _, pair)| !late || self.on(*pair, ON_IT).next().is_none()).collect();
+        pairs.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        pairs.into_iter().map(|(.., pair)| pair)
+    }
+
+    /// The triangles that edges enclose without any point in them.
+    fn triangles(&self, edges: &[[usize; 2]]) -> Vec<[usize; 3]> {
         // For every point the ones with a lower number that it is joined with.
         let mut below = vec![BTreeSet::new(); self.points.len()];
         edges.iter().for_each(|[a, b]| _ = below[*b].insert(*a));
-        let mut triangles = Vec::new();
-        for c in 0..below.len() {
-            for b in &below[c] {
-                for a in below[*b].intersection(&below[c]) {
-                    let corners =
-                        if turn([*a, *b, c].map(|at| self.seen[at])) > 0.0 { [*a, *b, c] } else { [*a, c, *b] };
-                    if !(0..self.points.len()).any(|point| self.is_in(corners, point)) {
-                        triangles.push(corners);
-                    }
-                }
-            }
-        }
-        Divided { points: self.points, triangles, lines }
-    }
-
-    fn is_in(&self, [a, b, c]: [usize; 3], point: usize) -> bool {
-        ![a, b, c].contains(&point)
-            && [[a, b], [b, c], [c, a]].iter().all(|[a, b]| turn([*a, *b, point].map(|at| self.seen[at])) > 0.0)
+        let corners = below.iter().enumerate().flat_map(|(c, joined)| {
+            let below = &below;
+            joined.iter().flat_map(move |b| below[*b].intersection(joined).map(move |a| [*a, *b, c]))
+        });
+        let forward = |[a, b, c]: [usize; 3]| if self.turn([a, b, c]) > 0.0 { [a, b, c] } else { [a, c, b] };
+        let is_empty = |corners: &[usize; 3]| {
+            let holds = |point: usize| sides(corners).all(|[a, b]| self.turn([a, b, point]) > 0.0);
+            !(0..self.points.len()).any(holds)
+        };
+        corners.map(forward).filter(is_empty).collect()
     }
 }

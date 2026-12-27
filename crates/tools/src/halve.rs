@@ -1,17 +1,14 @@
 use std::collections::BTreeSet;
 
 use decimal::Decimal;
-use ldraw::{
-    Change, Colour, Drawn, Edit, Fault, Line, Meaning, Place, Point, Reference, Shape, ShapeKind, TextureLine,
-};
+use ldraw::{Colour, Drawn, Fault, Line, Meaning, Place, Point, Reference, Shape, TextureLine};
 use mesh::crossing::sides;
 use mesh::{Vector, VertexKey};
 
-use crate::Selection;
 use crate::cut_crossing::Knives;
 use crate::grip::ends;
 use crate::settings::{Kind, Unit, choice, settings};
-use crate::tool::{Count, Hidden, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Hidden, Input, Operation, Output, Refusal, Section};
 
 /// Farther out than anything in a part.
 const FAR: Decimal = Decimal::new(100_000_000, 0);
@@ -37,27 +34,20 @@ choice! {
 impl Front {
     /// The axis, and whether the front is toward its larger numbers.
     const fn axis(self) -> (usize, bool) {
-        match self {
-            Self::Z => (2, true),
-            Self::Y => (1, true),
-            Self::X => (0, true),
-            Self::MinusZ => (2, false),
-            Self::MinusY => (1, false),
-            Self::MinusX => (0, false),
-        }
+        (2 - self as usize % 3, (self as usize) < 3)
     }
 }
 
 choice! {
-    /// What is shown afterwards.
-    pub enum Shown {
-        /// Everything.
+    /// Where something is, and so what is shown afterwards.
+    pub enum Half {
+        /// Everywhere.
         All = "all", "Everything";
-        /// What lies across the plane or in it.
+        /// Across the plane or in it.
         Between = "between", "What is between";
-        /// What is in front of it.
-        InFront = "front", "What is in front";
-        /// What is behind it.
+        /// In front of it.
+        Front = "front", "What is in front";
+        /// Behind it.
         Behind = "behind", "What is behind";
     }
 }
@@ -83,24 +73,12 @@ settings! {
         check: bool = false, "Check what is between", Kind::Switch,
             "What isn't symmetric gets colour 5, lines 10. The rest gets 14 and 4.";
         /// What is shown afterwards.
-        show: Shown = Shown::All, "Show", Shown::KIND, "";
+        show: Half = Half::All, "Show", Half::KIND, "";
     }
 }
 
-/// Where something is.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Side {
-    Front,
-    Between,
-    Behind,
-}
-
-/// The three parts: the comment of each, what has to be shown to see only it, and what to call its number of lines.
-const SIDES: [(Side, &str, Shown, &str); 3] = [
-    (Side::Front, "0 !LPE TODO SymSplitter: Section in front of the plane.", Shown::InFront, "in front"),
-    (Side::Between, "0 !LPE TODO SymSplitter: Section between the plane.", Shown::Between, "between"),
-    (Side::Behind, "0 !LPE TODO SymSplitter: Section behind the plane.", Shown::Behind, "behind"),
-];
+/// The three parts, and what they are called.
+const PARTS: [(Half, &str); 3] = [(Half::Front, "in front"), (Half::Between, "between"), (Half::Behind, "behind")];
 
 /// Studs belong to both halves.
 fn is_stud(reference: &Reference) -> bool {
@@ -114,10 +92,6 @@ fn is_for_next(line: &Line) -> bool {
         Meaning::Texture(command) => matches!(**command, TextureLine::Next(_)),
         _ => false,
     }
-}
-
-fn is_edge(shape: &Shape) -> bool {
-    matches!(shape.kind(), ShapeKind::Line | ShapeKind::Conditional)
 }
 
 /// Whether a line belongs to the head of a file, before anything it draws.
@@ -144,11 +118,11 @@ impl Halve {
     }
 
     /// Where something with these points is. What only touches the plane is on its own side.
-    fn side(&self, points: &[Point]) -> Side {
+    fn side(&self, points: &[Point]) -> Half {
         match self.reaches(points) {
-            (true, false) => Side::Front,
-            (false, true) => Side::Behind,
-            _ => Side::Between,
+            (true, false) => Half::Front,
+            (false, true) => Half::Behind,
+            _ => Half::Between,
         }
     }
 
@@ -168,11 +142,11 @@ impl Halve {
     }
 
     /// The new colour of something, if it gets one.
-    fn colour(&self, side: Side, is_face: bool, is_symmetric: bool) -> Option<Colour> {
+    fn colour(&self, side: Half, is_face: bool, is_symmetric: bool) -> Option<Colour> {
         let [of_face, of_line] = match side {
-            Side::Front if self.colours => [9, 1],
-            Side::Between if self.check && !is_symmetric => [5, 10],
-            Side::Between if self.check || self.colours => [14, 4],
+            Half::Front if self.colours => [9, 1],
+            Half::Between if self.check && !is_symmetric => [5, 10],
+            Half::Between if self.check || self.colours => [14, 4],
             _ => return None,
         };
         Some(Colour::Code(if is_face { of_face } else { of_line }))
@@ -188,41 +162,42 @@ impl Halve {
         Knives::new(vec![corners.to_vec()])
     }
 
-    /// What a shape becomes, each piece with its side. Shapes that are only a point are left out.
-    fn sort_shape(&self, shape: &Shape, knife: &Knives) -> Vec<(Side, Shape)> {
+    /// What a shape becomes. Shapes that are only a point are left out.
+    fn pieces(&self, shape: &Shape, knife: &Knives) -> Vec<Shape> {
         let is_across = self.reaches(ends(shape)) == (true, true);
         let pieces = if self.cut && is_across { knife.cut(shape) } else { None };
-        let pieces = pieces.unwrap_or_else(|| vec![shape.clone()]).into_iter();
-        let pieces = pieces.map(|piece| piece.map(|point| self.snapped(point)));
-        let sorted = pieces.filter_map(|mut piece| {
-            let keys: BTreeSet<_> = ends(&piece).iter().map(|end| VertexKey::new(*end)).collect();
-            let side = self.side(ends(&piece));
-            let colour = self.colour(side, piece.kind().is_face(), self.is_symmetric(ends(&piece)));
-            piece.colour = colour.unwrap_or(piece.colour);
-            (keys.len() == ends(&piece).len()).then_some((side, piece))
+        let mut pieces = pieces.unwrap_or_else(|| vec![shape.clone()]);
+        pieces.iter_mut().flat_map(Shape::points_mut).for_each(|point| *point = self.snapped(*point));
+        pieces.retain(|piece| {
+            let keys: BTreeSet<_> = ends(piece).iter().map(|end| VertexKey::new(*end)).collect();
+            keys.len() == ends(piece).len()
         });
-        sorted.collect()
+        pieces
     }
 
-    /// The lines that a line becomes, each with its side. Without a side they belong to all three parts.
-    fn sort(&self, line: &Line, knife: &Knives) -> Vec<(Option<Side>, String)> {
-        let is_textured = matches!(line.meaning(), Meaning::Textured(_));
-        let written = |text: String| if is_textured { format!("0 !: {text}") } else { text };
-        let kept = || line.text().to_owned();
+    /// The lines that a line becomes, each with its side.
+    fn sort(&self, line: &Line, knife: &Knives) -> Vec<(Half, String)> {
+        let start = if matches!(line.meaning(), Meaning::Textured(_)) { "0 !: " } else { "" };
         match Drawn::of(line.meaning()) {
-            Some(Drawn::Shape(shape)) if shape.kind().is_face() || is_edge(shape) => {
-                let pieces = self.sort_shape(shape, knife).into_iter();
-                let text = |piece: Shape| if piece == *shape { kept() } else { written(piece.to_string()) };
-                pieces.map(|(side, piece)| (Some(side), text(piece))).collect()
+            Some(Drawn::Shape(shape)) if shape.kind().is_face() || ends(shape).len() == 2 => {
+                let pieces = self.pieces(shape, knife).into_iter().map(|mut piece| {
+                    let side = self.side(ends(&piece));
+                    let colour = self.colour(side, piece.kind().is_face(), self.is_symmetric(ends(&piece)));
+                    piece.colour = colour.unwrap_or(piece.colour);
+                    (side, if piece == *shape { line.text().to_owned() } else { format!("{start}{piece}") })
+                });
+                pieces.collect()
             }
             Some(Drawn::Reference(reference)) => {
-                let side = if is_stud(reference) { Side::Between } else { self.side(&[reference.placement.offset]) };
-                let colour = self.colour(side, side == Side::Between, true);
-                let text = colour.map(|colour| written(Reference { colour, ..reference.clone() }.to_string()));
-                vec![(Some(side), text.unwrap_or_else(kept))]
+                let side = if is_stud(reference) { Half::Between } else { self.side(&[reference.placement.offset]) };
+                let coloured = self.colour(side, side == Half::Between, true).map(|colour| {
+                    let reference = Reference { colour, ..reference.clone() };
+                    format!("{start}{reference}")
+                });
+                vec![(side, coloured.unwrap_or_else(|| line.text().to_owned()))]
             }
             _ if matches!(line.meaning(), Meaning::Faulty(Fault::SameEnds)) => vec![],
-            _ => vec![(None, kept())],
+            _ => vec![(Half::All, line.text().to_owned())],
         }
     }
 }
@@ -240,8 +215,8 @@ impl Operation for Halve {
             return Err(Refusal::Impossible("The part draws nothing".into()));
         }
         let knife = self.knife();
-        let mut sorted = Vec::new();
-        // Lines that only count for the next one stay with it.
+        // Everything with its side, together with the lines before it that only count for the next one.
+        let mut sorted: Vec<(Half, Vec<String>)> = Vec::new();
         let mut before = Vec::new();
         for (at, line) in body.iter().enumerate() {
             (input.progress)(at as f32 / body.len() as f32);
@@ -250,41 +225,28 @@ impl Operation for Halve {
                 continue;
             }
             for (side, text) in self.sort(line, &knife) {
-                if side.is_some() {
-                    sorted.extend(before.iter().map(|text| (side, 0, text.clone())));
-                }
-                sorted.push((side, 1, text));
+                let before = if side == Half::All { &[] } else { &before[..] };
+                sorted.push((side, [before, &[text]].concat()));
             }
             if !matches!(line.meaning(), Meaning::Blank) {
                 before.clear();
             }
         }
-        let (mut texts, mut hidden, mut counts) = (Vec::new(), BTreeSet::new(), Vec::new());
-        for (side, comment, shown, words) in SIDES {
-            texts.push(comment.to_owned());
-            let own = sorted.iter().filter(|(of, ..)| of.is_none_or(|of| of == side));
-            let first = texts.len();
-            let mut count = 0;
-            for (at, (of, things, text)) in own.enumerate() {
-                count += if of.is_some() { *things } else { 0 };
-                if of.is_some() && self.show != Shown::All && self.show != shown {
-                    hidden.insert(first + at);
+        let (mut texts, mut added, mut counts) = (Vec::new(), BTreeSet::new(), Vec::new());
+        for (part, words) in PARTS {
+            let comment = if part == Half::Front { "in front of" } else { words };
+            texts.push(format!("0 !LPE TODO SymSplitter: Section {comment} the plane."));
+            for (side, own) in sorted.iter().filter(|(side, _)| [Half::All, part].contains(side)) {
+                if *side == part && ![Half::All, part].contains(&self.show) {
+                    added.extend(texts.len()..texts.len() + own.len());
                 }
-                texts.push(text.clone());
+                texts.extend_from_slice(own);
             }
-            counts.push(Count::new(count, words, words));
+            counts.push(Count::new(sorted.iter().filter(|(side, _)| *side == part).count(), words, words));
         }
         let place = head.checked_sub(1).and_then(|last| input.document.line_at(last));
         let place = place.map_or(Place::Start, |line| Place::After(line.id()));
-        let mut changes = vec![Change::Insert(place, texts)];
-        changes.extend(body.iter().map(|line| Change::Remove(line.id())));
-        let hide = Some(Hidden { added: hidden, ..Hidden::default() });
-        Ok(Output {
-            edit: Edit { changes },
-            select: Select::These(Selection::default()),
-            hide,
-            counts,
-            ..Output::default()
-        })
+        let hide = Some(Hidden { added, ..Hidden::default() });
+        Ok(Output { hide, counts, ..Output::replacing(body.iter().map(|line| line.id()), place, texts) })
     }
 }

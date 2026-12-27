@@ -1,18 +1,14 @@
 use std::collections::BTreeSet;
 
 use decimal::Decimal;
-use ldraw::{Change, Edit, LineId, Point, Shape};
-use mesh::crossing::triangles;
-use mesh::overlap::{Flat, overlap, turn};
-use mesh::{Bounds, BoxTree, Placement, Vector};
+use ldraw::{Colour, LineId, Point, Shape};
+use mesh::crossing::{front, triangles};
+use mesh::drawing::{overlap, turn};
+use mesh::{BoxTree, Placement, Vector};
 
-use crate::Selection;
+use crate::crossing::finished;
 use crate::settings::{Kind, Lines, Start, settings};
-use crate::sound::{rounded_point, sound};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
-
-/// Places of new coordinates.
-const PLACES: i32 = 6;
+use crate::tool::{Count, Input, Operation, Output, Refusal, Section};
 
 settings! {
     /// Cuts the selected surfaces out of all others behind or in front of them, like a stencil. The pieces lie on the
@@ -36,47 +32,40 @@ pub(crate) fn join_triangles(shapes: Vec<Shape>) -> Vec<Shape> {
     shapes
 }
 
-/// A triangle, and how it is seen.
+/// A triangle, and how it is seen: its x and y there.
 struct Seen {
     line: LineId,
     corners: [Point; 3],
-    flat: [Flat; 3],
+    flat: [Point; 3],
 }
 
 impl Seen {
     /// The point of the triangle that is seen at a place.
-    fn point_at(&self, place: Flat) -> Option<Point> {
+    fn point_at(&self, place: Point) -> Option<Point> {
         let [a, b, c] = self.corners;
         let [start, right, left] = self.flat;
-        let size = turn(self.flat);
-        let to_b = turn([start, place, left]).checked_div(size)?;
-        let to_c = turn([start, right, place]).checked_div(size)?;
-        Some(a + (b - a) * to_b + (c - a) * to_c)
-    }
-
-    fn bounds(&self) -> Bounds {
-        Bounds::of(self.flat.iter().map(|[x, y]| Vector([x.to_f64(), y.to_f64(), 0.0])))
+        let part = |corners: [Point; 3]| turn(corners).checked_div(turn(self.flat));
+        Some(a + (b - a) * part([start, place, left])? + (c - a) * part([start, right, place])?)
     }
 }
 
 impl Slice {
     fn seen<'a>(&self, line: LineId, shape: &'a Shape) -> impl Iterator<Item = Seen> + 'a {
         let [right, down, _] = self.view.matrix.columns();
-        let flat = move |point: Point| [right.dot(point), down.dot(point)];
+        let flat = move |point: Point| Vector([right.dot(point), down.dot(point), Decimal::ZERO]);
         triangles(shape.points()).map(move |corners| Seen { line, corners, flat: corners.map(flat) })
     }
 
-    /// The pieces of a triangle that a stencil covers.
-    fn pieces(&self, stencil: &Shape, part: &Seen, target: &Seen) -> Vec<Shape> {
-        let corners = overlap(part.flat, target.flat).into_iter().filter_map(|corner| target.point_at(corner));
+    /// The pieces of a triangle that a triangle of the stencil covers.
+    fn pieces(&self, colour: Colour, stencil: &Seen, target: &Seen) -> impl Iterator<Item = Shape> {
+        let corners = overlap(stencil.flat, target.flat).into_iter().filter_map(|corner| target.point_at(corner));
         let corners: Vec<Point> = corners.collect();
         let [.., away] = self.view.matrix.columns();
-        let fan = (2..corners.len()).map(|at| [corners[0], corners[at - 1], corners[at]]);
-        let pieces = fan.map(|[a, b, c]| {
-            let faces_away = (b - a).cross(c - a).dot(away).is_negative();
-            Shape::triangle(stencil.colour, if faces_away { [a, c, b] } else { [a, b, c] })
-        });
-        pieces.filter_map(|piece| sound(piece.map(|point| rounded_point(point, PLACES)))).collect()
+        (2..corners.len()).filter_map(move |at| {
+            let [a, b, c] = [0, at - 1, at].map(|at| corners[at]);
+            let faces_away = front([a, b, c]).dot(away).is_negative();
+            finished(Shape::triangle(colour, if faces_away { [a, c, b] } else { [a, b, c] }))
+        })
     }
 }
 
@@ -93,20 +82,20 @@ impl Operation for Slice {
         }
         let is_target = |line| !input.selection.lines.contains(&line) && !self.hidden.0.contains(&line);
         let others = input.own_shapes().filter(|(line, shape)| shape.kind().is_face() && is_target(*line));
-        let targets: Vec<Seen> = others.flat_map(|(line, shape)| self.seen(line, shape)).collect();
+        let targets = others.flat_map(|(line, shape)| self.seen(line, shape));
         // What is seen from the side has no area to cut.
-        let targets: Vec<Seen> = targets.into_iter().filter(|target| !turn(target.flat).is_zero()).collect();
-        let tree = BoxTree::new(&targets.iter().map(Seen::bounds).collect::<Vec<_>>());
+        let targets: Vec<Seen> = targets.filter(|target| !turn(target.flat).is_zero()).collect();
+        let tree = BoxTree::new(targets.iter().map(|target| target.flat), 0.0);
         let mut pieces = Vec::new();
         let mut cut = BTreeSet::new();
-        for (at, (line, stencil)) in stencils.iter().enumerate() {
+        for (at, (line, shape)) in stencils.iter().enumerate() {
             (input.progress)(at as f32 / stencils.len() as f32);
-            for part in self.seen(*line, stencil) {
-                for target in tree.touching(&part.bounds()) {
-                    let new = self.pieces(stencil, &part, &targets[target]);
-                    if !new.is_empty() {
-                        cut.insert(targets[target].line);
-                        pieces.extend(new);
+            for stencil in self.seen(*line, shape) {
+                for target in tree.near(&stencil.flat).into_iter().map(|at| &targets[at]) {
+                    let before = pieces.len();
+                    pieces.extend(self.pieces(shape.colour, &stencil, target));
+                    if pieces.len() > before {
+                        cut.insert(target.line);
                     }
                 }
             }
@@ -114,10 +103,6 @@ impl Operation for Slice {
         let pieces = if self.join { join_triangles(pieces) } else { pieces };
         let counts =
             vec![Count::new(pieces.len(), "piece", "pieces"), Count::new(cut.len(), "cut surface", "cut surfaces")];
-        let mut changes: Vec<Change> = cut.into_iter().map(Change::Remove).collect();
-        if !pieces.is_empty() {
-            changes.push(Change::Insert(input.place, pieces.iter().map(ToString::to_string).collect()));
-        }
-        Ok(Output { edit: Edit { changes }, select: Select::These(Selection::default()), counts, ..Output::default() })
+        Ok(Output { counts, ..Output::replacing(cut, input.place, &pieces) })
     }
 }
