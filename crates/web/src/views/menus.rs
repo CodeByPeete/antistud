@@ -18,7 +18,7 @@ fn Commands(ids: Vec<&'static str>) -> Element {
     let viewing = app.viewing.read();
     rsx! {
         for command in ids.into_iter().filter_map(command) {
-            match command.is_on(&viewing) {
+            match command.is_on(&app.editor.read(), &viewing) {
                 Some(on) => rsx! {
                     Switch { key: "{command.id}", label: command.title, on, onchange: move |_| app.run(command.id) }
                 },
@@ -141,7 +141,7 @@ pub fn DisplayMenu() -> Element {
                 Switch {
                     key: "{command.id}",
                     label: command.title,
-                    on: command.is_on(&app.viewing.read()).unwrap_or_default(),
+                    on: command.is_on(&app.editor.read(), &app.viewing.read()).unwrap_or_default(),
                     onchange: move |_| app.run(command.id),
                 }
             }

@@ -116,8 +116,8 @@ impl Command {
     }
 
     /// Whether what it switches is on, if it switches something.
-    pub fn is_on(&self, viewing: &Viewing) -> Option<bool> {
-        view::is_on(self.id, viewing)
+    pub fn is_on(&self, editor: &Editor, viewing: &Viewing) -> Option<bool> {
+        view::is_on(self.id, viewing).or_else(|| handles::is_on(self.id, editor, viewing))
     }
 }
 

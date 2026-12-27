@@ -1,7 +1,7 @@
 mod motion;
 
 use decimal::Decimal;
-use mesh::{Matrix, Placement, Vector};
+use mesh::{Placement, Vector};
 use serde::{Deserialize, Serialize};
 use tools::Axes;
 use viewport::Frame;
@@ -39,6 +39,11 @@ impl Handling {
     /// The axes on which the arrow keys work.
     pub fn working_axes(&self) -> Axes {
         if self.axes == Axes::NONE { self.touched.map_or(Axes::NONE, Handle::axes) } else { self.axes }
+    }
+
+    /// A pivot with the axes that count.
+    pub fn pivot(&self, pivot: Placement<Decimal>) -> Placement<Decimal> {
+        if self.is_global { Placement::at(pivot.offset) } else { pivot }
     }
 }
 
@@ -158,8 +163,7 @@ pub struct Handles {
 impl Handles {
     /// The handles for `act` on a pivot, as seen in a view.
     pub fn new(pivot: Placement<Decimal>, act: Act, frame: Frame, handling: &Handling) -> Self {
-        let matrix = if handling.is_global { Matrix::IDENTITY } else { pivot.matrix };
-        let pivot = Placement { matrix, ..pivot };
+        let pivot = handling.pivot(pivot);
         let [x, y, _] = frame.project(pivot.offset.real()).0;
         let is_small = frame.area.width.min(frame.area.height) < SMALL;
         Self {
