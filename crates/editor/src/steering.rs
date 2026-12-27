@@ -1,4 +1,4 @@
-use mesh::Matrix;
+use mesh::{Matrix, Vector};
 use serde::{Deserialize, Serialize};
 use viewport::{Area, Camera};
 
@@ -78,9 +78,45 @@ pub fn zoomed(camera: Camera, steps: f64) -> Camera {
     Camera { scale: (camera.scale * 10_f64.powf(steps / STEPS)).clamp(least, most), ..camera }
 }
 
+/// How deep the places at the borders of a view are that move the picture, and how far they reach to both sides of the
+/// middle of a border, in pixels.
+const BORDER: [f64; 2] = [25.0, 75.0];
+
+/// Where the picture goes while the pointer rests at this place of a view: towards the border that it is at, as a
+/// direction to the right and down.
+pub fn border(area: Area, [x, y]: [f64; 2]) -> Option<[f64; 2]> {
+    let [depth, reach] = BORDER;
+    let is_middle = |at: f64, size: f64| (at - size / 2.0).abs() <= reach;
+    let side = |at: f64, size: f64| match at {
+        at if (0.0..=depth).contains(&at) => Some(-1.0),
+        at if (size - depth..=size).contains(&at) => Some(1.0),
+        _ => None,
+    };
+    let across = side(x, area.width).filter(|_| is_middle(y, area.height)).map(|right| [right, 0.0]);
+    across.or_else(|| side(y, area.height).filter(|_| is_middle(x, area.width)).map(|down| [0.0, down]))
+}
+
+/// The camera on the shortest way from one direction to another, after this part of the way, from 0 to 1. Everything
+/// else is already as at the end.
+pub fn between(from: &Camera, to: &Camera, part: f64) -> Camera {
+    if part >= 1.0 {
+        return *to;
+    }
+    let turn = Matrix::from_columns(to.orientation.0) * from.orientation;
+    let [x, y, z] = turn.0;
+    let angle = ((x[0] + y[1] + z[2] - 1.0) / 2.0).clamp(-1.0, 1.0).acos().to_degrees();
+    let axis = if angle < 179.0 {
+        Vector([z[1] - y[2], x[2] - z[0], y[0] - x[1]])
+    } else {
+        // Half a turn: the axis is what doesn't change its direction.
+        let stays = [0, 1, 2].map(|at| turn.columns()[at] + Vector::AXES[at]);
+        stays.into_iter().fold(Vector::ZERO, |most, next| if next.length() > most.length() { next } else { most })
+    };
+    Camera { orientation: from.orientation, ..*to }.rotated(Matrix::rotation(axis, angle * part))
+}
+
 #[cfg(test)]
 mod tests {
-    use mesh::Vector;
     use viewport::Frame;
 
     use super::*;
@@ -149,5 +185,30 @@ mod tests {
         assert_eq!(zoomed(usual, 41.0).scale, 100_000.0);
         assert_eq!(zoomed(usual, -21.0).scale, 0.1);
         assert_eq!(zoomed(usual, 1.0).centre, usual.centre);
+    }
+
+    /// proves: RND-057
+    #[test]
+    fn the_middle_of_each_border_moves_the_picture() {
+        let found = [[5.0, 100.0], [395.0, 30.0], [200.0, 10.0], [130.0, 199.0], [5.0, 10.0], [200.0, 100.0]];
+        let expected = [Some([-1.0, 0.0]), Some([1.0, 0.0]), Some([0.0, -1.0]), Some([0.0, 1.0]), None, None];
+        assert_eq!(found.map(|at| border(AREA, at)), expected);
+    }
+
+    #[test]
+    fn the_way_between_two_directions_is_short_and_ends_there() {
+        use crate::Viewpoint::{Back, Bottom, Front, Left, Top};
+        for (from, to, degrees) in [(Front, Left, 90.0), (Front, Back, 180.0), (Top, Bottom, 180.0), (Left, Top, 120.0)]
+        {
+            let [from, to] = [from, to].map(|viewpoint| viewpoint.camera(3.0));
+            let steps: Vec<_> = (0..=8).map(|step| between(&from, &to, f64::from(step) / 8.0)).collect();
+            assert_eq!(steps[8], to);
+            for pair in steps.windows(2) {
+                let turned = pair[0].orientation.0.into_iter().zip(pair[1].orientation.0);
+                let most = turned.map(|(before, after)| before.dot(after).clamp(-1.0, 1.0).acos().to_degrees());
+                let most = most.fold(0.0, f64::max);
+                assert!(most <= degrees / 8.0 + 0.01, "{most} at once from {from:?}");
+            }
+        }
     }
 }
