@@ -7,3 +7,72 @@ surface.xz.swap	fronts	swapping two axes mirrors, which the original forgets for
 cw.local.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 cw.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 fulltest.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+cyls.quarter.primitive	only ours:   3 16 .9239 0 .3827 1 0 0 .9239 .0761 .3827	two corners of the quad are the same, so it is a triangle
+cyls.quarter.primitive	only theirs: 4 16 0.9239 0 0.3827 1 0 0 1 0 0 0.9239 0.0761 0.3827	two corners of the quad are the same, so it is a triangle
+cyls.quarter.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.4142 0.9239 0 0.3827	a line without length
+cyls.whole.primitive	only ours:   3 16 .9239 0 .3827 1 0 0 .9239 .0761 .3827	two corners of the quad are the same, so it is a triangle
+cyls.whole.primitive	only ours:   3 16 1 0 0 .9239 0 -.3827 .9239 .0761 -.3827	two corners of the quad are the same, so it is a triangle
+cyls.whole.primitive	only theirs: 4 16 0.9239 0 0.3827 1 0 0 1 0 0 0.9239 0.0761 0.3827	two corners of the quad are the same, so it is a triangle
+cyls.whole.primitive	only theirs: 4 16 1 0 0 0.9239 0 -0.3827 0.9239 0.0761 -0.3827 1 0 0	two corners of the quad are the same, so it is a triangle
+cyls.whole.primitive	only theirs: 5 24 1 0 0 1 0 0 0.9239 0 -0.3827 0.9239 0 0.3827	a line without length
+cyls.48.primitive	only ours:   3 16 .9914 0 .1305 1 0 0 .9914 .0086 .1305	two corners of the quad are the same, so it is a triangle
+cyls.48.primitive	only theirs: 4 16 0.9914 0 0.1305 1 0 0 1 0 0 0.9914 0.0086 0.1305	two corners of the quad are the same, so it is a triangle
+cyls.48.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.1317 0.9914 0 0.1305	a line without length
+cyls.8.primitive	only ours:   3 16 .7071 0 .7071 1 0 0 .7071 .2929 .7071	two corners of the quad are the same, so it is a triangle
+cyls.8.primitive	only theirs: 4 16 0.7071 0 0.7071 1 0 0 1 0 0 0.7071 0.2929 0.7071	two corners of the quad are the same, so it is a triangle
+cyls.8.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -1 0.7071 0 0.7071	a line without length
+cyls.cw.primitive	only ours:   3 16 1 0 0 .9239 0 .3827 .9239 .0761 .3827	two corners of the quad are the same, so it is a triangle
+cyls.cw.primitive	only theirs: 4 16 0.9239 0.0761 0.3827 1 0 0 1 0 0 0.9239 0 0.3827	two corners of the quad are the same, so it is a triangle
+cyls.cw.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.4142 0.9239 0 0.3827	a line without length
+cyls2.quarter.primitive	only ours:   3 16 -.3827 0 .9239 0 0 1 -.3827 .3827 .9239	two corners of the quad are the same, so it is a triangle
+cyls2.quarter.primitive	only theirs: 4 16 0 0 1 -0.3827 0.3827 0.9239 -0.3827 0 0.9239 0 0 1	two corners of the quad are the same, so it is a triangle
+cyls2.quarter.primitive	only theirs: 5 24 0 0 1 0 0 1 -0.3827 0 0.9239 0.4142 0 1	a line without length
+cyls2.whole.primitive	only ours:   3 16 -.3827 0 .9239 0 0 1 -.3827 .3827 .9239	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only ours:   3 16 0 0 -1 -.3827 0 -.9239 -.3827 .3827 -.9239	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only ours:   3 16 0 0 1 .3827 0 .9239 .3827 -.3827 .9239	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only ours:   3 16 .3827 0 -.9239 0 0 -1 .3827 -.3827 -.9239	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only theirs: 4 16 0 0 1 -0.3827 0.3827 0.9239 -0.3827 0 0.9239 0 0 1	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only theirs: 4 16 -0.3827 0.3827 -0.9239 0 0 -1 0 0 -1 -0.3827 0 -0.9239	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only theirs: 4 16 0.3827 -0.3827 0.9239 0 0 1 0 0 1 0.3827 0 0.9239	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only theirs: 4 16 0 0 -1 0.3827 -0.3827 -0.9239 0.3827 0 -0.9239 0 0 -1	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only theirs: 5 24 0 0 1 0 0 1 -0.3827 0 0.9239 0.3827 0 0.9239	a line without length
+cyls2.whole.primitive	only theirs: 5 24 0 0 -1 0 0 -1 0.3827 0 -0.9239 -0.3827 0 -0.9239	a line without length
+cyls2.8.primitive	only ours:   3 16 -.7071 0 .7071 0 0 1 -.7071 .7071 .7071	two corners of the quad are the same, so it is a triangle
+cyls2.8.primitive	only theirs: 4 16 0 0 1 -0.7071 0.7071 0.7071 -0.7071 0 0.7071 0 0 1	two corners of the quad are the same, so it is a triangle
+cyls2.8.primitive	only theirs: 5 24 0 0 1 0 0 1 -0.7071 0 0.7071 1 0 1	a line without length
+cyls2.cw.primitive	only ours:   3 16 0 0 1 -.3827 0 .9239 -.3827 .3827 .9239	two corners of the quad are the same, so it is a triangle
+cyls2.cw.primitive	only theirs: 4 16 0 0 1 -0.3827 0 0.9239 -0.3827 0.3827 0.9239 0 0 1	two corners of the quad are the same, so it is a triangle
+cyls2.cw.primitive	only theirs: 5 24 0 0 1 0 0 1 -0.3827 0 0.9239 0.4142 0 1	a line without length
+cylh.quarter.primitive	only ours:   3 16 .9239 0 .3827 1 0 0 .9239 .25 .3827	two corners of the quad are the same, so it is a triangle
+cylh.quarter.primitive	only theirs: 4 16 0.9239 0 0.3827 1 0 0 1 0 0 0.9239 0.25 0.3827	two corners of the quad are the same, so it is a triangle
+cylh.quarter.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.4142 0.9239 0 0.3827	a line without length
+cylh.whole.primitive	only ours:   3 16 .9239 0 .3827 1 0 0 .9239 .25 .3827	two corners of the quad are the same, so it is a triangle
+cylh.whole.primitive	only theirs: 4 16 0.9239 0 0.3827 1 0 0 1 0 0 0.9239 0.25 0.3827	two corners of the quad are the same, so it is a triangle
+cylh.whole.primitive	only theirs: 5 24 1 0 0 1 0 0 0.9239 0 -0.3827 0.9239 0 0.3827	a line without length
+cylh.48.primitive	only ours:   3 16 .9914 0 .1305 1 0 0 .9914 .0833 .1305	two corners of the quad are the same, so it is a triangle
+cylh.48.primitive	only theirs: 4 16 0.9914 0 0.1305 1 0 0 1 0 0 0.9914 0.0833 0.1305	two corners of the quad are the same, so it is a triangle
+cylh.48.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.1317 0.9914 0 0.1305	a line without length
+cylh.8.primitive	only ours:   3 16 .7071 0 .7071 1 0 0 .7071 .5 .7071	two corners of the quad are the same, so it is a triangle
+cylh.8.primitive	only theirs: 4 16 0.7071 0 0.7071 1 0 0 1 0 0 0.7071 0.5 0.7071	two corners of the quad are the same, so it is a triangle
+cylh.8.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -1 0.7071 0 0.7071	a line without length
+cylh.cw.primitive	only ours:   3 16 1 0 0 .9239 0 .3827 .9239 .25 .3827	two corners of the quad are the same, so it is a triangle
+cylh.cw.primitive	only theirs: 4 16 0.9239 0.25 0.3827 1 0 0 1 0 0 0.9239 0 0.3827	two corners of the quad are the same, so it is a triangle
+cylh.cw.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.4142 0.9239 0 0.3827	a line without length
+tndis.quarter.primitive	only ours:   0 Name: 1-4tndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.quarter.primitive	only theirs: 0 Name: 1-4ndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.48.primitive	only ours:   0 Name: 48\5-24tndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.48.primitive	only theirs: 0 Name: 48\5-24ndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.8.primitive	only ours:   0 Name: 8\1-4tndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.8.primitive	only theirs: 0 Name: 8\1-4ndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.cw.primitive	only ours:   0 Name: 1-4tndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.cw.primitive	only theirs: 0 Name: 1-4ndis.dat	a truncated disc had the name of the disc that isn't truncated
+chrd.whole.primitive	only theirs: 3 16 1 0 0 0.9239 0 -0.3827 1 0 0	a triangle without surface
+sphe.48.primitive	only ours:   5 24 .8553072 .4249828 .2963767 .8553072 .2963767 .4249828 .9144792 .2861188 .2861188 .7835779 .4393209 .4393209	ends that differ only in the last place of 32-bit floats are written the other way around
+sphe.48.primitive	only theirs: 5 24 0.85530716 0.4249829 0.29637673 0.8553073 0.29637676 0.42498294 0.9144791 0.2861188 0.2861188 0.7835779 0.4393209 0.4393209	ends that differ only in the last place of 32-bit floats are written the other way around
+torus.99.primitive	only ours:   0 Name: t3-8o5000.dat	a part of the circle without a name of its own had the name t99, whatever its size
+torus.99.primitive	only theirs: 0 Name: t99o5000.dat	a part of the circle without a name of its own had the name t99, whatever its size
+torus.unit.primitive	only ours:   3 16 .0761 -.3827 0 .0703 -.3827 .0291 0 0 0	two corners of the quad are the same, so it is a triangle
+torus.unit.primitive	only ours:   3 16 0 0 0 .0703 .3827 .0291 .0761 .3827 0	two corners of the quad are the same, so it is a triangle
+torus.unit.primitive	only theirs: 4 16 0.0761 -0.3827 0 0.0703 -0.3827 0.0291 0 0 0 0 0 0	two corners of the quad are the same, so it is a triangle
+torus.unit.primitive	only theirs: 4 16 0 0 0 0 0 0 0.0703 0.3827 0.0291 0.0761 0.3827 0	two corners of the quad are the same, so it is a triangle
+torus.unit.primitive	only theirs: 5 24 0 0 0 0 0 0 0.0703 -0.3827 0.0291 0.0703 0.3827 0.0291	a line without length

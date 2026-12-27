@@ -5,6 +5,7 @@
 
 mod edges;
 mod grip;
+mod primitive;
 mod round;
 mod selection;
 mod settings;
@@ -15,6 +16,7 @@ mod welding;
 
 pub use edges::{AddEdges, AngleRange, Open};
 pub use grip::Grip;
+pub use primitive::{Coverage, Detail, Look, MakePrimitive, Part, TorusSide, coverage};
 pub use round::Round;
 pub use selection::{Scope, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, Settings, Setup, Start, Unit, WrongSetting};
@@ -25,6 +27,7 @@ pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxe
 pub const TOOLS: &[Tool] = &[
     Tool::of::<AddEdges>(),
     Tool::of::<Round>(),
+    Tool::of::<MakePrimitive>(),
     Tool::of::<Move>(),
     Tool::of::<Rotate>(),
     Tool::of::<Scale>(),
