@@ -48,6 +48,16 @@ Arrows only point down.
   the standard, `!LPE` lines the original. Every difference on purpose is in `oracle/fixes.tsv`.
 - **Drawing caches by chunk**: `Painter` cuts a part where the ids of its lines say so, so that a change draws one chunk
   again, wherever it happens.
+- **One scene serves all views.** A model holds what any view may need; the `Look` of a view chooses from it (`Occasion`,
+  `Layer`, modes of faces and strokes). So a change is painted once, however many views show it differently. A use of a
+  file gets a model of its own only where single shapes of it are held or hidden, or where it bulges differently.
+- **Views draw from front to back**, layer by layer, and mix each layer under what is there. That makes transparency right
+  whatever the order of lines, without sorting or lists on the chip, which WebGL2 doesn't have.
+- **A stroke is hidden by what covers its axis**, not by what covers its pixels. Otherwise a surface cuts the half of
+  each line that lies on it, and curved ones look dashed.
+- **Points and lines that crowd get thinner**, by how many there are for the space they have, so that a small picture of
+  a big part stays readable.
+- **Numbers, axes and rulers are `Sketch`es** in the page's own letters, not drawn by the chip.
 - **Colours are mixed as they are written**, without gamma, like in every other LDraw program.
 - **Content reaches the graphics chip through the queue**, as mapping memory fails if the chip went away. The page then
   gets it ready again.
