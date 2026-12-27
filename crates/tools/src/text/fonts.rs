@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
 
@@ -38,26 +38,21 @@ impl Fonts {
     /// the first one.
     pub fn add(&mut self, name: &str, file: impl Into<Arc<[u8]>>) -> Result<(), Unreadable> {
         let file = file.into();
-        read(name, file.to_vec()).ok_or(Unreadable)?;
+        read(name, &file).ok_or(Unreadable)?;
         self.0.insert(name.to_owned(), file);
         Ok(())
     }
 
     /// The names of all fonts in the order of the alphabet.
     pub fn names(&self) -> impl Iterator<Item = &str> {
-        let (before, after): (Vec<_>, Vec<_>) = self
-            .0
-            .keys()
-            .map(String::as_str)
-            .filter(|name| *name != Self::BUILT_IN)
-            .partition(|name| *name < Self::BUILT_IN);
-        before.into_iter().chain([Self::BUILT_IN]).chain(after)
+        let names: BTreeSet<_> = self.0.keys().map(String::as_str).chain([Self::BUILT_IN]).collect();
+        names.into_iter()
     }
 
     /// The font with this name.
     pub(super) fn get(&self, name: &str) -> Option<Font> {
         match self.0.get(name) {
-            Some(file) => read(name, file.to_vec()),
+            Some(file) => read(name, file),
             None if name == Self::BUILT_IN => {
                 Font::new(&include_bytes!("../../fonts/JetBrainsMono-Regular.ttf")[..], 0)
             }
@@ -66,7 +61,8 @@ impl Fonts {
     }
 }
 
-fn read(name: &str, file: Vec<u8>) -> Option<Font> {
+fn read(name: &str, file: &Arc<[u8]>) -> Option<Font> {
+    let file: Arc<dyn AsRef<[u8]> + Send + Sync> = Arc::new(file.clone());
     let first = Font::new(file.clone(), 0).filter(|font| font.num_glyphs() > 0)?;
     let mut others = (0..).map_while(|index| Font::new(file.clone(), index));
     let is_wanted = |font: &Font| full_name(font).is_some_and(|full| full == name);

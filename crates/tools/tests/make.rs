@@ -202,7 +202,7 @@ fn band(size: &str, width: &str) -> Band {
 fn only_some_primitives_fit_the_rules_of_the_library() {
     let is_official = |form: Form, divisions, segments| {
         let [normal, clockwise] =
-            [false, true].map(|clockwise| Primitive::new(form.clone(), divisions, segments, clockwise).unwrap());
+            [false, true].map(|clockwise| Primitive::new(form, divisions, segments, clockwise).unwrap());
         assert!(!clockwise.is_official());
         normal.is_official()
     };
@@ -211,7 +211,7 @@ fn only_some_primitives_fit_the_rules_of_the_library() {
     assert!(is_official(Form::Ring(band("3", "1")), 16, 4) && is_official(Form::Cone(band("0", "1")), 16, 4));
     assert!(!is_official(Form::Ring(band("3.5", "1")), 16, 4) && !is_official(Form::Cone(band("3", "2")), 16, 4));
     let torus = Torus { side: Side::Outside, across: 16, major: number("2"), minor: number("1") };
-    assert!(is_official(Form::Torus(torus.clone()), 16, 4) && !is_official(Form::Torus(torus), 16, 6));
+    assert!(is_official(Form::Torus(torus), 16, 4) && !is_official(Form::Torus(torus), 16, 6));
     assert!(is_official(Form::TruncatedNegativeDisc, 16, 4) && !is_official(Form::TruncatedNegativeDisc, 16, 5));
 }
 

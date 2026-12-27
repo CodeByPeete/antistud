@@ -187,7 +187,9 @@ impl Operation for MakePrimitive {
     const FORMERLY: &'static [&'static str] = &["PrimGen2"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        Ok(made(input.place, &self.primitive()?.shapes()))
+        let primitive = self.primitive()?;
+        // Whoever wants a file of its own can take it along.
+        Ok(Output { text: Some(primitive.file(None)), ..made(input.place, &primitive.shapes()) })
     }
 }
 
@@ -202,7 +204,7 @@ pub(crate) fn made(place: Place, shapes: &[Shape]) -> Output {
     counts.retain(|count| count.number > 0);
     let lines = shapes.iter().map(ToString::to_string).collect();
     let edit = Edit { changes: vec![Change::Insert(place, lines)] };
-    Output { edit, select: Select::Added, counts }
+    Output { edit, select: Select::Added, counts, text: None }
 }
 
 /// How much of a sample a text has.

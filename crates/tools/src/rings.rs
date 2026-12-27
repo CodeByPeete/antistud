@@ -172,6 +172,6 @@ impl Operation for RingsAndCones {
         });
         let counts = vec![Count { number: lines.len(), words }];
         let edit = Edit { changes: vec![Change::Insert(input.place, lines)] };
-        Ok(Output { edit, select: Select::Added, counts })
+        Ok(Output { edit, select: Select::Added, counts, text: None })
     }
 }

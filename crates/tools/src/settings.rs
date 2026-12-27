@@ -55,12 +55,14 @@ pub enum Kind {
     Switch,
     /// One of these.
     Choice(&'static [Choice]),
-    /// A point or a direction: three numbers.
-    Point,
+    /// Three numbers.
+    Point(Meant),
     /// Some of the axes, for example `XZ`.
     Axes,
     /// Where an origin is and where its three axes point to: four points.
     Frame,
+    /// A line between two points, or nothing.
+    Segment,
     /// A colour of the palette or a free one.
     Colour,
     /// Any text.
@@ -69,14 +71,39 @@ pub enum Kind {
     Font,
 }
 
+/// What three numbers mean.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Meant {
+    /// A place in the part.
+    Place,
+    /// A place whose coordinates count along the axes of the [`Kind::Frame`] with this name. Only those count that the
+    /// [`Kind::Axes`] with the other name has.
+    PlaceIn {
+        /// The name of the frame.
+        frame: &'static str,
+        /// The name of the axes.
+        axes: &'static str,
+    },
+    /// How far something goes along each axis.
+    Distance,
+    /// Which way something goes. Its length makes no difference.
+    Direction,
+    /// How many times as large something becomes along each axis.
+    Factor,
+}
+
 /// What a setting begins with when somebody opens the tool, if that depends on what they do. Tools don't know it: the
 /// program around them fills it in, so that it can be seen and changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Start {
     /// The place and the axes of the handle.
     Handle,
-    /// The middle of the selection.
-    Middle,
+    /// The axes of the view: its right, down and away.
+    View,
+    /// The grid of the view.
+    Grid,
+    /// The selected line with this colour.
+    Line(u32),
     /// The point that was selected last.
     LastPoint,
     /// Whether neighbours move too.
@@ -107,7 +134,7 @@ impl Field {
     }
 }
 
-/// The settings of a tool. Made by [`settings!`](crate::settings::settings).
+/// The settings of a tool or a command. Made by [`settings!`](crate::settings!).
 pub trait Settings: Default {
     /// What can be set, in the order in which people see it.
     const FIELDS: &'static [Field];
@@ -217,6 +244,16 @@ impl SettingValue for Placement<Decimal> {
     }
 }
 
+impl SettingValue for Option<[Point; 2]> {
+    fn write(&self) -> String {
+        self.map(|ends| ends.map(|end| end.write()).join(" ")).unwrap_or_default()
+    }
+
+    fn read(text: &str, _: &Kind) -> Option<Self> {
+        if text.trim().is_empty() { Some(None) } else { points(text).map(Some) }
+    }
+}
+
 /// So many points, with white space between all numbers.
 fn points<const N: usize>(text: &str) -> Option<[Point; N]> {
     let numbers = text.split_whitespace().map(|word| decimal::evaluate(word, &|_| None).ok());
@@ -226,12 +263,34 @@ fn points<const N: usize>(text: &str) -> Option<[Point; N]> {
 }
 
 /// Some of the axes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Axes(pub [bool; 3]);
 
 impl Axes {
+    /// None of them.
+    pub const NONE: Self = Self([false; 3]);
     /// All three.
     pub const ALL: Self = Self([true; 3]);
+
+    /// A single one, 0 for x, 1 for y and 2 for z.
+    pub fn only(axis: usize) -> Self {
+        Self([0, 1, 2].map(|other| other == axis))
+    }
+
+    /// All but one.
+    pub fn without(axis: usize) -> Self {
+        Self([0, 1, 2].map(|other| other != axis))
+    }
+
+    /// Those that are in one of both.
+    pub fn with(self, other: Self) -> Self {
+        Self([0, 1, 2].map(|axis| self.0[axis] || other.0[axis]))
+    }
+
+    /// Their numbers.
+    pub fn each(self) -> impl Iterator<Item = usize> {
+        (0..3).filter(move |axis| self.0[*axis])
+    }
 
     /// The first point's coordinate on these axes, the second one's on all others.
     pub fn choose(self, chosen: Point, other: Point) -> Point {
@@ -253,7 +312,26 @@ impl SettingValue for Axes {
 /// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`. Behind the help there may be
 /// `when "field" = ["value"]` for a setting that doesn't always count, and `start Start::…` for one that begins with
 /// something else than its usual value.
+#[macro_export]
 macro_rules! settings {
+    ($(#[$about:meta])* pub struct $name:ident {}) => {
+        $(#[$about])*
+        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+        pub struct $name;
+
+        impl $crate::Settings for $name {
+            const FIELDS: &'static [$crate::Field] = &[];
+
+            fn write(&self) -> $crate::Setup {
+                $crate::Setup::new()
+            }
+
+            fn read(setup: &$crate::Setup) -> Result<Self, $crate::WrongSetting> {
+                let wrong = setup.keys().next().map(|id| $crate::WrongSetting { id: id.clone() });
+                wrong.map_or(Ok(Self), Err)
+            }
+        }
+    };
     ($(#[$about:meta])* pub struct $name:ident {
         $($(#[$doc:meta])* $field:ident: $type:ty = $value:expr, $label:literal, $kind:expr, $help:expr
             $(, when $when:literal = $values:expr)? $(, start $start:expr)?;)*
@@ -268,11 +346,11 @@ macro_rules! settings {
             }
         }
 
-        impl $crate::settings::Settings for $name {
-            const FIELDS: &'static [$crate::settings::Field] =
+        impl $crate::Settings for $name {
+            const FIELDS: &'static [$crate::Field] =
                 &[$({
                     #[allow(unused_mut, reason = "most fields need no more")]
-                    let mut field = $crate::settings::Field {
+                    let mut field = $crate::Field {
                         id: stringify!($field), label: $label, help: $help, kind: $kind, when: None, start: None,
                     };
                     $(field.when = Some(($when, &$values));)?
@@ -280,20 +358,20 @@ macro_rules! settings {
                     field
                 },)*];
 
-            fn write(&self) -> $crate::settings::Setup {
-                use $crate::settings::SettingValue;
+            fn write(&self) -> $crate::Setup {
+                use $crate::SettingValue;
                 [$((stringify!($field).to_owned(), self.$field.write()),)*].into()
             }
 
-            fn read(setup: &$crate::settings::Setup) -> Result<Self, $crate::settings::WrongSetting> {
+            fn read(setup: &$crate::Setup) -> Result<Self, $crate::WrongSetting> {
                 let mut settings = Self::default();
                 for (id, text) in setup {
                     match id.as_str() {
                         $(stringify!($field) => {
-                            settings.$field = $crate::settings::SettingValue::read(text, &$kind)
-                                .ok_or_else(|| $crate::settings::WrongSetting { id: id.clone() })?;
+                            settings.$field = $crate::SettingValue::read(text, &$kind)
+                                .ok_or_else(|| $crate::WrongSetting { id: id.clone() })?;
                         })*
-                        _ => return Err($crate::settings::WrongSetting { id: id.clone() }),
+                        _ => return Err($crate::WrongSetting { id: id.clone() }),
                     }
                 }
                 Ok(settings)
@@ -312,17 +390,17 @@ macro_rules! choice {
 
         impl $name {
             /// The kind of a setting with this type.
-            pub const KIND: $crate::settings::Kind = $crate::settings::Kind::Choice(
-                &[$($crate::settings::Choice { id: $id, label: $label },)*]
+            pub const KIND: $crate::Kind = $crate::Kind::Choice(
+                &[$($crate::Choice { id: $id, label: $label },)*]
             );
         }
 
-        impl $crate::settings::SettingValue for $name {
+        impl $crate::SettingValue for $name {
             fn write(&self) -> String {
                 match self { $(Self::$value => $id,)* }.to_owned()
             }
 
-            fn read(text: &str, _: &$crate::settings::Kind) -> Option<Self> {
+            fn read(text: &str, _: &$crate::Kind) -> Option<Self> {
                 match text { $($id => Some(Self::$value),)* _ => None }
             }
         }

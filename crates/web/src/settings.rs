@@ -22,16 +22,14 @@ pub fn load() -> Settings {
 }
 
 /// Keeps the settings whenever they change.
-pub fn use_kept(mut app: App) {
-    use_effect(move || {
-        let places = app.viewing.read().places;
-        if app.settings.peek().places != places {
-            app.settings.write().places = places;
-        }
+pub fn use_kept(app: App) {
+    // Most changes only move a camera, which isn't stored. Then the text stays the same.
+    let text = use_memo(move || {
+        let settings = Settings { viewing: app.viewing.read().clone(), ..app.settings.read().clone() };
+        serde_json::to_string(&settings).unwrap_or_default()
     });
     use_effect(move || {
-        let Ok(text) = serde_json::to_string(&*app.settings.read()) else { return };
-        if storage().is_none_or(|storage| storage.set_item(NAME, &text).is_err()) {
+        if storage().is_none_or(|storage| storage.set_item(NAME, &text.read()).is_err()) {
             tracing::warn!("the browser doesn't keep settings");
         }
     });
