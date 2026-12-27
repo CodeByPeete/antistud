@@ -50,10 +50,10 @@ impl<'a> Surroundings<'a> {
     }
 
     /// The nearest surface.
-    pub fn face(&self, to: Point) -> Option<&'a Shape> {
+    pub fn face(&self, to: Point) -> Option<&'a Placed> {
         let faces = [&[ShapeKind::Triangle][..], &[ShapeKind::Quad]].into_iter().flat_map(|kinds| self.of(kinds));
         let real = to.real();
-        nearest(faces.map(|placed| (&placed.shape, on_face(real, placed.shape.points().iter().map(|p| p.real())))), to)
+        nearest(faces.map(|placed| (placed, on_face(real, placed.shape.points().iter().map(|p| p.real())))), to)
     }
 
     /// The common direction of all surfaces that have every one of these points.
@@ -64,7 +64,7 @@ impl<'a> Surroundings<'a> {
             let has = keys(placed.shape.points());
             placed.shape.kind().is_face() && wanted.iter().all(|key| has.contains(key))
         });
-        beside.filter_map(|placed| normal(&placed.shape)).fold(Point::ZERO, |sum, normal| sum + normal).unit()
+        beside.filter_map(normal).fold(Point::ZERO, |sum, normal| sum + normal).unit()
     }
 }
 
@@ -119,13 +119,14 @@ pub fn first_surface(shapes: &[Placed], through: Vector, along: Vector) -> Optio
     Some((placed, through + along * depth))
 }
 
-/// The direction of a surface: against it, its corners go clockwise.
-fn normal(shape: &Shape) -> Option<Point> {
-    match *shape.points() {
+/// The direction from the front of a surface to its back. Without a known front, corners go counter-clockwise.
+fn normal(placed: &Placed) -> Option<Point> {
+    let normal = match *placed.shape.points() {
         [a, b, c] => (c - a).cross(b - a).unit(),
         [a, b, c, d] => (d - b).cross(c - a).unit(),
         _ => None,
-    }
+    };
+    normal.map(|normal| if placed.clockwise == Some(true) { -normal } else { normal })
 }
 
 /// The point in the middle of all different points.
@@ -177,7 +178,7 @@ impl Spot {
                 let edge = around.edge(at)?;
                 (nearest_on_segment(at, edge), facing(edge[1] - edge[0]))
             }
-            Self::Face => (on_face(at, around.face(at)?.points().iter().copied()), None),
+            Self::Face => (on_face(at, around.face(at)?.shape.points().iter().copied()), None),
             Self::PointNormal => (at, toward(around.normal(&[around.point(at)?]))),
             Self::PointDirection => (at, toward(around.point(at)?.unit())),
             Self::EdgeNormal => (at, toward(around.normal(&around.edge(at)?))),
@@ -188,9 +189,9 @@ impl Spot {
 }
 
 /// A pivot on a surface: z like the surface, x along its shortest side.
-pub fn on_surface(shape: &Shape, at: Point) -> Option<Placement<Decimal>> {
-    let z = normal(shape)?;
-    let shortest = sides(shape).min_by(|a, b| {
+pub fn on_surface(surface: &Placed, at: Point) -> Option<Placement<Decimal>> {
+    let z = normal(surface)?;
+    let shortest = sides(&surface.shape).min_by(|a, b| {
         let length = |[from, to]: &[Point; 2]| (*to - *from).real().length();
         length(a).total_cmp(&length(b))
     });
