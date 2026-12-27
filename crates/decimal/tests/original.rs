@@ -91,3 +91,15 @@ fn far_apart_numbers_add_up() {
     assert!(large - small <= large);
     assert_eq!(small * small * small * small, Decimal::ZERO);
 }
+
+#[test]
+fn zeros_of_any_scale_change_nothing() {
+    let numbers = ["0", "1", "-.24253562503633297351890646211612", "1e300", "-1e-300"];
+    for value in numbers.map(|text| text.parse::<Decimal>().unwrap()) {
+        for scale in [-1000, -62, -39, -31, 0, 31, 39, 62, 1000] {
+            let zero = Decimal::new(0, scale);
+            assert_eq!([zero + value, value + zero, value - zero, -(zero - value)], [value; 4], "{value} and 0e{scale}");
+            assert_eq!(zero.cmp(&value), 0.cmp(&(value.to_f64().partial_cmp(&0.0).unwrap() as i32)), "{value} and 0e{scale}");
+        }
+    }
+}
