@@ -132,7 +132,7 @@ impl Field {
     }
 }
 
-/// The settings of a tool. Made by [`settings!`](crate::settings::settings).
+/// The settings of a tool or a command. Made by [`settings!`](crate::settings!).
 pub trait Settings: Default {
     /// What can be set, in the order in which people see it.
     const FIELDS: &'static [Field];
@@ -261,12 +261,34 @@ fn points<const N: usize>(text: &str) -> Option<[Point; N]> {
 }
 
 /// Some of the axes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Axes(pub [bool; 3]);
 
 impl Axes {
+    /// None of them.
+    pub const NONE: Self = Self([false; 3]);
     /// All three.
     pub const ALL: Self = Self([true; 3]);
+
+    /// A single one, 0 for x, 1 for y and 2 for z.
+    pub fn only(axis: usize) -> Self {
+        Self([0, 1, 2].map(|other| other == axis))
+    }
+
+    /// All but one.
+    pub fn without(axis: usize) -> Self {
+        Self([0, 1, 2].map(|other| other != axis))
+    }
+
+    /// Those that are in one of both.
+    pub fn with(self, other: Self) -> Self {
+        Self([0, 1, 2].map(|axis| self.0[axis] || other.0[axis]))
+    }
+
+    /// Their numbers.
+    pub fn each(self) -> impl Iterator<Item = usize> {
+        (0..3).filter(move |axis| self.0[*axis])
+    }
 
     /// The first point's coordinate on these axes, the second one's on all others.
     pub fn choose(self, chosen: Point, other: Point) -> Point {
@@ -288,6 +310,7 @@ impl SettingValue for Axes {
 /// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`. Behind the help there may be
 /// `when "field" = ["value"]` for a setting that doesn't always count, and `start Start::…` for one that begins with
 /// something else than its usual value.
+#[macro_export]
 macro_rules! settings {
     ($(#[$about:meta])* pub struct $name:ident {}) => {
         $(#[$about])*
@@ -295,14 +318,14 @@ macro_rules! settings {
         pub struct $name;
 
         impl $crate::Settings for $name {
-            const FIELDS: &'static [$crate::settings::Field] = &[];
+            const FIELDS: &'static [$crate::Field] = &[];
 
-            fn write(&self) -> $crate::settings::Setup {
-                $crate::settings::Setup::new()
+            fn write(&self) -> $crate::Setup {
+                $crate::Setup::new()
             }
 
-            fn read(setup: &$crate::settings::Setup) -> Result<Self, $crate::settings::WrongSetting> {
-                let wrong = setup.keys().next().map(|id| $crate::settings::WrongSetting { id: id.clone() });
+            fn read(setup: &$crate::Setup) -> Result<Self, $crate::WrongSetting> {
+                let wrong = setup.keys().next().map(|id| $crate::WrongSetting { id: id.clone() });
                 wrong.map_or(Ok(Self), Err)
             }
         }
@@ -322,10 +345,10 @@ macro_rules! settings {
         }
 
         impl $crate::Settings for $name {
-            const FIELDS: &'static [$crate::settings::Field] =
+            const FIELDS: &'static [$crate::Field] =
                 &[$({
                     #[allow(unused_mut, reason = "most fields need no more")]
-                    let mut field = $crate::settings::Field {
+                    let mut field = $crate::Field {
                         id: stringify!($field), label: $label, help: $help, kind: $kind, when: None, start: None,
                     };
                     $(field.when = Some(($when, &$values));)?
@@ -333,20 +356,20 @@ macro_rules! settings {
                     field
                 },)*];
 
-            fn write(&self) -> $crate::settings::Setup {
-                use $crate::settings::SettingValue;
+            fn write(&self) -> $crate::Setup {
+                use $crate::SettingValue;
                 [$((stringify!($field).to_owned(), self.$field.write()),)*].into()
             }
 
-            fn read(setup: &$crate::settings::Setup) -> Result<Self, $crate::settings::WrongSetting> {
+            fn read(setup: &$crate::Setup) -> Result<Self, $crate::WrongSetting> {
                 let mut settings = Self::default();
                 for (id, text) in setup {
                     match id.as_str() {
                         $(stringify!($field) => {
-                            settings.$field = $crate::settings::SettingValue::read(text, &$kind)
-                                .ok_or_else(|| $crate::settings::WrongSetting { id: id.clone() })?;
+                            settings.$field = $crate::SettingValue::read(text, &$kind)
+                                .ok_or_else(|| $crate::WrongSetting { id: id.clone() })?;
                         })*
-                        _ => return Err($crate::settings::WrongSetting { id: id.clone() }),
+                        _ => return Err($crate::WrongSetting { id: id.clone() }),
                     }
                 }
                 Ok(settings)
@@ -365,17 +388,17 @@ macro_rules! choice {
 
         impl $name {
             /// The kind of a setting with this type.
-            pub const KIND: $crate::settings::Kind = $crate::settings::Kind::Choice(
-                &[$($crate::settings::Choice { id: $id, label: $label },)*]
+            pub const KIND: $crate::Kind = $crate::Kind::Choice(
+                &[$($crate::Choice { id: $id, label: $label },)*]
             );
         }
 
-        impl $crate::settings::SettingValue for $name {
+        impl $crate::SettingValue for $name {
             fn write(&self) -> String {
                 match self { $(Self::$value => $id,)* }.to_owned()
             }
 
-            fn read(text: &str, _: &$crate::settings::Kind) -> Option<Self> {
+            fn read(text: &str, _: &$crate::Kind) -> Option<Self> {
                 match text { $($id => Some(Self::$value),)* _ => None }
             }
         }

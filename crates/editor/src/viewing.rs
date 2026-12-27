@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use ldraw::Colour;
+use ldraw::{Colour, LineId};
 use serde::{Deserialize, Serialize};
 use tools::{Growth, Kinds, Setup};
 use viewport::{Area, Camera, Frame};
@@ -43,6 +43,9 @@ pub struct Viewing {
     /// The shape that is being added.
     #[serde(skip)]
     pub adding: Option<Adding>,
+    /// The picture whose size the user is about to show, by something on it that has a known length.
+    #[serde(skip)]
+    pub measuring: Option<LineId>,
     /// Which places of the page are open.
     pub places: Places,
     /// What the other views do as well when one moves.
@@ -279,6 +282,7 @@ impl Default for Viewing {
             handling: Handling::default(),
             tools: BTreeMap::new(),
             adding: None,
+            measuring: None,
             places: Places::default(),
             shared: Shared::default(),
             mouse: Mouse::default(),
@@ -523,6 +527,7 @@ impl Viewing {
             (self.eyes, self.layout) = (vec![Eye::default()], Layout::One(0));
         }
         self.active = self.active.min(self.eyes.len() - 1);
+        self.snap = self.snap.repaired();
         self
     }
 }

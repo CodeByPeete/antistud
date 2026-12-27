@@ -55,6 +55,23 @@
   outline-offset: 2px;
 }
 
+.heading {
+  display: flex;
+  align-items: center;
+}
+
+.heading h3 {
+  flex: 1;
+}
+
+.source {
+  padding: 6px 10px 0;
+  color: var(--soft);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .coordinates {
   display: grid;
   grid-template-columns: 10px repeat(3, 1fr);

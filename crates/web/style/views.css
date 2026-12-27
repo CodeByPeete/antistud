@@ -184,34 +184,85 @@
   pointer-events: none;
 }
 
-.handles {
+.sketches {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  overflow: hidden;
   pointer-events: none;
 }
 
-.handles .handle {
-  pointer-events: auto;
-  cursor: grab;
+.sketches .line {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.handles .handle:hover {
-  filter: brightness(1.2);
+.sketches .area {
+  fill: currentColor;
 }
 
-.handles text {
+.sketches polygon {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.sketches .x {
+  color: var(--ax);
+}
+
+.sketches .y {
+  color: var(--ay);
+}
+
+.sketches .z {
+  color: var(--az);
+}
+
+.sketches .ink {
+  color: var(--ink);
+}
+
+.sketches .quiet {
+  color: color-mix(in srgb, var(--soft) 55%, transparent);
+}
+
+.sketches .held {
+  color: var(--hold);
+}
+
+.sketches .on-colour {
+  color: #fff;
+}
+
+.sketches text {
   font:
     600 11px "Inter Variable",
     sans-serif;
-  fill: #fff;
+  text-anchor: middle;
+  dominant-baseline: central;
 }
 
-.handles .measure {
-  font-weight: 500;
+.band {
+  position: absolute;
+  border: 1.5px solid var(--hold);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--hold) 14%, transparent);
+  pointer-events: none;
+}
+
+.motion {
+  position: absolute;
+  transform: translate(16px, 16px);
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--menu);
+  box-shadow: var(--shadow);
   font-size: 12px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .dock .optional {

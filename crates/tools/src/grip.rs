@@ -160,8 +160,7 @@ impl Grip {
             let shape = if mirrors && is_whole { shape.flipped() } else { shape };
             match if is_whole && !flattens { Some(shape) } else { sound(shape) } {
                 None => Change::Remove(held.line),
-                Some(shape) if held.is_textured => Change::Replace(held.line, format!("0 !: {shape}")),
-                Some(shape) => Change::Reshape(held.line, Arc::new(shape)),
+                Some(shape) => reshaped(held.line, shape, held.is_textured),
             }
         });
         let references = self.references.iter().map(|(line, reference)| {
@@ -196,8 +195,13 @@ fn put(by: &Placement<Decimal>, points: &[Point]) -> Vec<Point> {
     points.iter().map(put).collect()
 }
 
-/// The shape of a line, and whether it is one only for programs that show pictures.
-fn drawn(meaning: &Meaning) -> Option<(&Shape, bool)> {
+/// The change that gives a line another shape. `is_textured` tells whether it is a `0 !:` line, see [`drawn`].
+pub fn reshaped(line: LineId, shape: Shape, is_textured: bool) -> Change {
+    if is_textured { Change::Replace(line, format!("0 !: {shape}")) } else { Change::Reshape(line, Arc::new(shape)) }
+}
+
+/// The shape of a line, and whether it is a `0 !:` line: one only for programs that show pictures on surfaces.
+pub fn drawn(meaning: &Meaning) -> Option<(&Shape, bool)> {
     match meaning {
         Meaning::Shape(shape) => Some((shape, false)),
         Meaning::Textured(inner) => drawn(inner).map(|(shape, _)| (shape, true)),

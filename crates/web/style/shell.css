@@ -145,7 +145,8 @@
   grid-template-rows: minmax(0, 1fr) 37px;
 }
 
-.panel > h3:first-child {
+.panel > h3:first-child,
+.panel > .heading:first-child h3 {
   margin-top: 2px;
 }
 

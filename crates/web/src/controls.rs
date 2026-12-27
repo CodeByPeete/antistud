@@ -1,6 +1,10 @@
+use decimal::{Decimal, evaluate};
 use dioxus::html::geometry::ElementPoint;
 use dioxus::prelude::*;
+use editor::Step;
 use wasm_bindgen::JsCast;
+
+use crate::app::{App, use_app};
 
 /// A picture from `icons.svg`, in the colour of the text.
 #[component]
@@ -114,25 +118,128 @@ pub fn Slider(
     }
 }
 
-/// A value that is typed. `onchange` is told when it is finished.
+/// A value that somebody gave.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Given {
+    /// What was typed, or where the drag is.
+    pub text: String,
+    /// Whether it goes on with the same drag, so that all of it is one step for undo.
+    pub step: Step,
+}
+
+/// How many pixels a drag goes for one step.
+const PIXELS_PER_STEP: f64 = 4.0;
+
+/// A value that is typed. `onchange` is told when it is finished. A number can also be changed with the arrow keys, or
+/// by dragging the letter of its axis.
 #[component]
 pub fn Input(
     #[props(default)] label: String,
     #[props(default)] axis: String,
     value: String,
-    onchange: EventHandler<String>,
+    /// How far one step goes, for numbers.
+    #[props(default)]
+    step: Option<Decimal>,
+    onchange: EventHandler<Given>,
 ) -> Element {
+    /// Where the pointer was and what the value was when the drag began, and how many steps it went.
+    #[derive(Clone, Copy)]
+    struct Drag {
+        pointer: f64,
+        value: Decimal,
+        steps: Option<i32>,
+    }
+    let mut drag = use_signal(|| None::<Drag>);
+    let number = value.parse::<Decimal>().ok().zip(step);
+    let give = move |value: Decimal, step| onchange.call(Given { text: value.stripped().to_string(), step });
+    let press = move |event: PointerEvent| {
+        if let Some((value, _)) = number {
+            event.prevent_default();
+            capture(&event);
+            drag.set(Some(Drag { pointer: event.client_coordinates().x, value, steps: None }));
+        }
+    };
+    let moved = move |event: PointerEvent| {
+        let Some((Drag { pointer, value, steps }, step)) = drag().zip(step) else { return };
+        let now = ((event.client_coordinates().x - pointer) / PIXELS_PER_STEP) as i32;
+        if steps.unwrap_or_default() != now {
+            drag.set(Some(Drag { pointer, value, steps: Some(now) }));
+            give(value + step * Decimal::from(now), if steps.is_none() { Step::New } else { Step::Same });
+        }
+    };
+    let key = move |event: KeyboardEvent| {
+        let direction = match event.key() {
+            Key::ArrowUp => Decimal::ONE,
+            Key::ArrowDown => -Decimal::ONE,
+            _ => return,
+        };
+        if let Some((value, step)) = number {
+            event.prevent_default();
+            give(value + step * direction, Step::New);
+        }
+    };
     rsx! {
         label { class: if axis.is_empty() { "input wide" } else { "input" },
             if !axis.is_empty() {
-                span { class: "axis {axis.to_lowercase()}", "{axis}" }
+                span {
+                    class: "axis {axis.to_lowercase()}",
+                    onpointerdown: press,
+                    onpointermove: moved,
+                    onpointerup: move |_| drag.set(None),
+                    onpointercancel: move |_| drag.set(None),
+                    "{axis}"
+                }
             }
             input {
                 value,
+                inputmode: if step.is_some() { "decimal" },
                 aria_label: if label.is_empty() { axis.clone() } else { label.clone() },
-                onchange: move |event| onchange.call(event.value()),
+                onkeydown: key,
+                onchange: move |event| onchange.call(Given { text: event.value(), step: Step::New }),
             }
         }
+    }
+}
+
+/// One number with its name above.
+#[component]
+pub fn Number(
+    label: String,
+    #[props(default)] note: String,
+    value: Decimal,
+    step: Decimal,
+    onchange: EventHandler<(Decimal, Step)>,
+) -> Element {
+    let app = use_app();
+    rsx! {
+        div { class: "field",
+            label { "{label}" small { "{note}" } }
+            Input {
+                label,
+                value: value.to_string(),
+                step,
+                onchange: move |given: Given| {
+                    if let Some(value) = number(app, &given.text) {
+                        onchange.call((value, given.step));
+                    }
+                },
+            }
+        }
+    }
+}
+
+/// What a typed formula gives.
+pub fn number(app: App, text: &str) -> Option<Decimal> {
+    evaluate(text, &|_| None).map_err(|error| app.say(error.to_string())).ok()
+}
+
+/// Lets an element hear a pointer that is pressed on it even outside of it.
+pub fn capture(event: &PointerEvent) {
+    if let Some(pressed) = event.data().downcast::<web_sys::PointerEvent>()
+        && let Some(element) = pressed.target().and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+    {
+        // Without it, only moves outside of the element are missed.
+        let _ = element.set_pointer_capture(pressed.pointer_id());
     }
 }
 
@@ -191,12 +298,7 @@ pub fn Splitter(
         [along, ((off - 8.0) * 0.7).clamp(-most, most)]
     };
     let press = move |event: PointerEvent| {
-        if let Some(pressed) = event.data().downcast::<web_sys::PointerEvent>()
-            && let Some(element) = pressed.target().and_then(|target| target.dyn_into::<web_sys::Element>().ok())
-        {
-            // Without it, only moves outside of the line are missed.
-            let _ = element.set_pointer_capture(pressed.pointer_id());
-        }
+        capture(&event);
         let point = event.client_coordinates();
         start.set(Some(Start { pointer: across(point.x, point.y), value }));
     };

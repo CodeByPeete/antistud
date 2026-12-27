@@ -1,5 +1,9 @@
 # Where our result differs from the original on purpose: name of the job, the difference, the reason.
 symsplitter.edger2	only theirs: 2 24 122.5 -48 35.1164 120 -48 36.3664	the surfaces are flat there; three corners of one lie on a line, whose missing angle counted as sharp
+head-near-touching.select-grown	only theirs: point -3.9691902 8.845125 -12.21004466	of three points in a row the middle one is close to both others, but only counts as one with the first
+head-near-touching.select-grown	only theirs: point -2.3672986 9.521625 -12.52911638	of three points in a row the middle one is close to both others, but only counts as one with the first
+head-near-touching.select-grown	only theirs: point -2.3672986 10.478375 -12.52911638	of three points in a row the middle one is close to both others, but only counts as one with the first
+head-near-touching.select-grown	only theirs: point 3.0308098 8.845125 -12.39695534	of three points in a row the middle one is close to both others, but only counts as one with the first
 cw.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 fulltest.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 3001.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces

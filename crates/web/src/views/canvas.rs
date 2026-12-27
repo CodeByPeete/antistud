@@ -20,9 +20,22 @@ pub struct Canvas {
     pub room: Signal<Area>,
     /// Where the pointer is in that room, if it is there.
     pub pointer: Signal<Option<[f64; 2]>>,
-    /// Whether the hand holds or draws something.
-    pub is_busy: Signal<bool>,
+    /// What the hand does that can be seen.
+    pub deed: Signal<Doing>,
+    /// Goes up whenever the pictures of the parts were made again.
+    made: Signal<u32>,
     inner: Rc<RefCell<Inner>>,
+}
+
+/// What the hand does that can be seen.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Doing {
+    /// Whether it holds or draws something.
+    pub is_busy: bool,
+    /// The rectangle around what will be selected.
+    pub band: Option<Area>,
+    /// How far something was moved, and where the pointer is.
+    pub motion: Option<(String, [f64; 2])>,
 }
 
 /// What is needed to draw.
@@ -96,7 +109,8 @@ impl Canvas {
             app,
             room: Signal::new(Area::default()),
             pointer: Signal::new(None),
-            is_busy: Signal::new(false),
+            deed: Signal::new(Doing::default()),
+            made: Signal::new(0),
             inner: Rc::new(RefCell::new(Inner { is_stale: true, ..Inner::default() })),
         });
         let look = crate::app::use_viewing(|viewing| {
@@ -182,6 +196,12 @@ impl Canvas {
         then(&self.inner.borrow().stages)
     }
 
+    /// How wide, high and deep the part is that is worked on.
+    pub fn size(&self) -> Option<[f64; 3]> {
+        self.made.read();
+        self.with_stages(|stages| stages.get(self.app.editor.peek().part()?.id())?.size())
+    }
+
     fn draw(&self, now: f64) {
         let mut inner = self.inner.borrow_mut();
         let inner = &mut *inner;
@@ -245,7 +265,7 @@ impl Canvas {
     fn drift(&self, room: Area, passed: f64) -> bool {
         let mut app = self.app;
         let viewing = app.viewing.peek();
-        if !viewing.mouse.scrolls_at_borders || *self.is_busy.peek() {
+        if !viewing.mouse.scrolls_at_borders || self.deed.peek().is_busy {
             return false;
         }
         let eye = viewing.active;
@@ -264,6 +284,8 @@ impl Canvas {
     fn refresh(&self, inner: &mut Inner) {
         let missing = inner.stages.refresh(&self.app.editor.peek(), &self.app.viewing.peek());
         inner.is_complete = missing.is_empty();
+        let mut made = self.made;
+        spawn_local(async move { made += 1 });
         library::load(self.app, missing);
     }
 
