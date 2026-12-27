@@ -87,7 +87,7 @@ fn list() -> Value {
                     "values": match field.kind {
                         tools::Kind::Number { least, most, .. } => json!([least.to_string(), most.to_string()]),
                         tools::Kind::Whole { least, most } => json!([least, most]),
-                        tools::Kind::Point => json!("X Y Z"),
+                        tools::Kind::Point(_) => json!("X Y Z"),
                         tools::Kind::Axes => json!("some of XYZ"),
                         tools::Kind::Frame => json!("where the origin is, then where x, y and z point to: 12 numbers"),
                         tools::Kind::Segment => json!("the two ends of a line: 6 numbers, or nothing"),
@@ -147,10 +147,11 @@ async fn open(request: &Request<'_>, path: &Path) -> Result<Editor, Failure> {
 
 async fn run(request: &Request<'_>, command: &str, path: &Path, settings: &[&str]) -> Result<Value, Failure> {
     let mut editor = open(request, path).await?;
-    let done = editor.run(&mut Viewing::default(), command)?;
+    let mut viewing = Viewing::default();
+    let done = editor.run(&mut viewing, command)?;
     for setting in settings {
         let (name, value) = setting.split_once('=').ok_or(format!("{setting} is not NAME=VALUE"))?;
-        editor.set(name, value)?;
+        editor.set(&mut viewing, name, value)?;
     }
     let mut counts = Vec::new();
     if let Some(job) = editor.job() {

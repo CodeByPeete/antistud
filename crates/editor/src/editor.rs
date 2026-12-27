@@ -4,11 +4,11 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use ldraw::{Change, Document, Edit, FileKey, Library, LineId, Palette, Place};
-use tools::{Refusal, Select, Selection, Tool, WrongSetting};
+use tools::{Refusal, Select, Selection, Setup, Tool, WrongSetting};
 
 use crate::history::{Moment, Step};
 use crate::part::{Answer, Part, PartId, Trial};
-use crate::{Clip, Job, JobResult};
+use crate::{Clip, Job, JobResult, Viewing};
 
 /// All open parts and what they need: the whole app without a screen. Pages, the command line and agents only call it.
 #[derive(Debug, Default)]
@@ -151,6 +151,8 @@ impl Editor {
     /// Selects something else.
     pub fn select(&mut self, selection: Selection) -> Result<(), Problem> {
         let part = self.part_mut()?;
+        let old = &part.selection().points;
+        part.last_point = selection.points.keys().rfind(|point| !old.contains_key(point)).copied().or(part.last_point);
         part.history.select(selection);
         // A tool may look at the selection.
         part.version += 1;
@@ -186,22 +188,11 @@ impl Editor {
         Ok(())
     }
 
-    /// Shows what a tool would do.
-    pub fn try_tool(&mut self, tool: &'static Tool) -> Result<(), Problem> {
+    /// Shows what a tool would do with the settings it had last.
+    pub fn try_tool(&mut self, viewing: &Viewing, tool: &'static Tool) -> Result<(), Problem> {
+        let setup = self.begin(viewing, tool);
         let part = self.part_mut()?;
-        part.trial = Some(Trial { tool, setup: tool.usual_setup(), answer: None });
-        part.version += 1;
-        Ok(())
-    }
-
-    /// Changes a setting of the tool that is tried.
-    pub fn set(&mut self, field: &str, value: impl Into<String>) -> Result<(), Problem> {
-        let part = self.part_mut()?;
-        let Some(trial) = &mut part.trial else { return Ok(()) };
-        let mut setup = trial.setup.clone();
-        setup.insert(field.to_owned(), value.into());
-        trial.tool.check(&setup)?;
-        trial.setup = setup;
+        part.trial = Some(Trial { tool, setup, outcome: None });
         part.version += 1;
         Ok(())
     }
@@ -216,7 +207,7 @@ impl Editor {
     /// The work that is needed to know what the tool would do now. Nothing if no tool is tried or it is known.
     pub fn job(&self) -> Option<Job> {
         let part = self.part()?;
-        let trial = part.trial().filter(|_| part.answer().is_none())?;
+        let trial = part.trial().filter(|_| part.outcome().is_none())?;
         Some(Job {
             part: part.id(),
             version: part.version,
@@ -240,17 +231,23 @@ impl Editor {
             tracing::debug!("a result came too late");
             return Ok(());
         };
-        let output = result.output?;
-        let Ok(applied) = before.apply(&output.edit) else { return Ok(()) };
-        let changed: BTreeSet<LineId> = applied.document.difference(&before).changed.into_iter().collect();
-        trial.answer = Some(Answer { version, output, document: applied.document, changed, added: applied.inserted });
+        let answer = match result.output {
+            Ok(output) => {
+                let Ok(applied) = before.apply(&output.edit) else { return Ok(()) };
+                let changed = applied.document.difference(&before).changed.into_iter().collect();
+                Ok(Answer { output, document: applied.document, changed, added: applied.inserted })
+            }
+            Err(refusal) => Err(refusal),
+        };
+        trial.outcome = Some((version, answer));
         Ok(())
     }
 
     /// Makes what the tool shows real.
     pub fn apply_tool(&mut self) -> Result<Answer, Problem> {
         let part = self.part_mut()?;
-        let Some(answer) = part.answer().cloned() else { return Err(Problem::NothingSelected) };
+        let Some(outcome) = part.outcome().cloned() else { return Err(Problem::NothingSelected) };
+        let answer = outcome?;
         let selection = match &answer.output.select {
             Select::Same => part.selection().clone(),
             Select::Added => Selection { lines: answer.added.iter().copied().collect(), ..Selection::default() },
@@ -261,6 +258,16 @@ impl Editor {
             part.change(Moment { document: answer.document.clone(), selection }, Step::New);
         }
         Ok(answer)
+    }
+
+    /// Lets a tool do its work at once, for one that is quick. One that is tried stays open.
+    pub fn apply_now(&mut self, tool: &'static Tool, setup: Setup) -> Result<Answer, Problem> {
+        tool.check(&setup)?;
+        let tried = self.part_mut()?.trial.replace(Trial { tool, setup, outcome: None });
+        let result = self.job().map(|job| job.run(&|_| {})).map_or(Ok(()), |result| self.answer(result));
+        let answer = result.and_then(|()| self.apply_tool());
+        self.part_mut()?.trial = tried;
+        answer
     }
 
     /// Where new lines go.

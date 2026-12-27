@@ -126,7 +126,7 @@ impl Editor {
         let command = commands().find(|command| command.id == id);
         match command.ok_or_else(|| Problem::UnknownCommand(id.to_owned()))?.action {
             Action::Do(action) => action(self, viewing),
-            Action::Try(tool) => self.try_tool(tool).map(|()| Done::default()),
+            Action::Try(tool) => self.try_tool(viewing, tool).map(|()| Done::default()),
         }
     }
 }

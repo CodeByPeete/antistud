@@ -6,7 +6,7 @@ use mesh::{Matrix, Placement, Scalar, Vector};
 
 use crate::Selection;
 use crate::files::{Flatness, inverting_line};
-use crate::settings::{Axes, Kind, Start, Unit, choice, settings};
+use crate::settings::{Axes, Kind, Meant, Start, Unit, choice, settings};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
 
 type Frame = Placement<Decimal>;
@@ -46,7 +46,7 @@ settings! {
     /// Moves what is selected by an exact distance.
     pub struct Move {
         /// How far along each axis.
-        by: Point = Point::ZERO, "Distance", Kind::Point, "";
+        by: Point = Point::ZERO, "Distance", Kind::Point(Meant::Distance), "";
         /// Whose axes count.
         frame: Frame = Frame::IDENTITY, "Along", Kind::Frame, FRAME_HELP;
         /// How often.
@@ -82,7 +82,7 @@ settings! {
     /// Makes what is selected larger or smaller, or mirrors it.
     pub struct Scale {
         /// How much along each axis.
-        by: Point = Vector([Decimal::ONE; 3]), "Factor", Kind::Point, "A negative factor mirrors.";
+        by: Point = Vector([Decimal::ONE; 3]), "Factor", Kind::Point(Meant::Factor), "A negative factor mirrors.";
         /// What stays in place, and whose axes count.
         frame: Frame = Frame::IDENTITY, "Centre", Kind::Frame, FRAME_HELP;
         /// Whether the original stays.
@@ -97,7 +97,7 @@ settings! {
     /// Gives everything that is selected the same coordinates.
     pub struct SetCoordinates {
         /// The coordinates.
-        to: Point = Point::ZERO, "To", Kind::Point, "", start Start::LastPoint;
+        to: Point = Point::ZERO, "To", Kind::Point(Meant::PlaceIn { frame: "frame", axes: "axes" }), "", start Start::LastPoint;
         /// A line that has the coordinates instead.
         onto: Option<[Point; 2]> = None, "Onto a line", Kind::Segment,
             "Takes the coordinates from the line instead, where the ones that stay are the same.";

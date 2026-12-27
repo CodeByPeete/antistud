@@ -3,7 +3,7 @@ use dioxus::prelude::*;
 use editor::{Editor, Group, Trial};
 use tools::{Field, Kind, Unit};
 
-use crate::app::{App, use_app};
+use crate::app::use_app;
 use crate::controls::{Input, Row, Select, Slider, Switch};
 
 /// All tools, or the one that shows what it would do.
@@ -75,9 +75,12 @@ fn Trying(trial: Shown) -> Element {
 
 #[component]
 fn Setting(field: Field, value: String) -> Element {
-    let app: App = use_app();
-    let set = move |value: String| {
-        app.change(|editor| editor.set(field.id, value));
+    let mut app = use_app();
+    let mut set = move |value: String| {
+        let mut viewing = app.viewing.peek().clone();
+        if app.change(|editor| editor.set(&mut viewing, field.id, value)).is_some() {
+            app.viewing.set(viewing);
+        }
     };
     match field.kind {
         Kind::Switch => rsx! {

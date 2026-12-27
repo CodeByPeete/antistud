@@ -19,6 +19,7 @@ mod slant;
 mod sound;
 mod tool;
 mod transform;
+mod typing;
 mod welding;
 
 pub use align::{Align, Side, SnapToGrid, SpaceEvenly, Spacing};
@@ -29,10 +30,11 @@ pub use flip::Flip;
 pub use grip::Grip;
 pub use round::Round;
 pub use selection::{Growth, Kinds, Scope, Selection, keyed};
-pub use settings::{Axes, Choice, Field, Kind, Settings, Setup, Start, Unit, WrongSetting};
+pub use settings::{Axes, Choice, Field, Kind, Meant, SettingValue, Settings, Setup, Start, Unit, WrongSetting};
 pub use slant::Slant;
 pub use tool::{Count, Input, Operation, Output, Refusal, Section, Select, Tool};
 pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes, turn};
+pub use typing::{Typed, stepped, typed};
 
 /// All tools, section by section.
 pub const TOOLS: &[Tool] = &[

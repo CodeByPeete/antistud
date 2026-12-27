@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use ldraw::Colour;
 use serde::{Deserialize, Serialize};
-use tools::{Growth, Kinds};
+use tools::{Growth, Kinds, Setup};
 use viewport::{Area, Camera, Frame};
 
 use crate::steering::zoomed;
@@ -38,6 +38,8 @@ pub struct Viewing {
     pub snap: Snap,
     /// How the handles are used.
     pub handling: Handling,
+    /// What each tool was set to last, without what depends on the part.
+    pub tools: BTreeMap<String, Setup>,
     /// The shape that is being added.
     #[serde(skip)]
     pub adding: Option<Adding>,
@@ -275,6 +277,7 @@ impl Default for Viewing {
             act: Act::Select,
             snap: Snap::default(),
             handling: Handling::default(),
+            tools: BTreeMap::new(),
             adding: None,
             places: Places::default(),
             shared: Shared::default(),

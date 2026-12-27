@@ -55,8 +55,8 @@ pub enum Kind {
     Switch,
     /// One of these.
     Choice(&'static [Choice]),
-    /// A point or a direction: three numbers.
-    Point,
+    /// Three numbers.
+    Point(Meant),
     /// Some of the axes, for example `XZ`.
     Axes,
     /// Where an origin is and where its three axes point to: four points.
@@ -67,6 +67,27 @@ pub enum Kind {
     Colour,
     /// Any text.
     Text,
+}
+
+/// What three numbers mean.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Meant {
+    /// A place in the part.
+    Place,
+    /// A place whose coordinates count along the axes of the [`Kind::Frame`] with this name. Only those count that the
+    /// [`Kind::Axes`] with the other name has.
+    PlaceIn {
+        /// The name of the frame.
+        frame: &'static str,
+        /// The name of the axes.
+        axes: &'static str,
+    },
+    /// How far something goes along each axis.
+    Distance,
+    /// Which way something goes. Its length makes no difference.
+    Direction,
+    /// How many times as large something becomes along each axis.
+    Factor,
 }
 
 /// What a setting begins with when somebody opens the tool, if that depends on what they do. Tools don't know it: the
@@ -273,7 +294,7 @@ macro_rules! settings {
         #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
         pub struct $name;
 
-        impl $crate::settings::Settings for $name {
+        impl $crate::Settings for $name {
             const FIELDS: &'static [$crate::settings::Field] = &[];
 
             fn write(&self) -> $crate::settings::Setup {
@@ -300,7 +321,7 @@ macro_rules! settings {
             }
         }
 
-        impl $crate::settings::Settings for $name {
+        impl $crate::Settings for $name {
             const FIELDS: &'static [$crate::settings::Field] =
                 &[$({
                     #[allow(unused_mut, reason = "most fields need no more")]
