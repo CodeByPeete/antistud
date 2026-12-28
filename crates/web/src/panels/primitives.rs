@@ -308,6 +308,7 @@ fn Pictures(
     };
     let named = pointed.read().clone().or_else(|| marked.read().clone());
     let named = named.and_then(|name| tiles.iter().find(|tile| tile.name == name));
+    let is_file = named.is_some_and(|tile| tile.unfolded.is_none());
     let note =
         named.map_or_else(|| "Drag one into the view".to_owned(), |tile| format!("{} - {}", tile.name, tile.title));
     let can_put = marked.read().is_some() && app.editor.read().part().is_some();
@@ -382,7 +383,7 @@ fn Pictures(
         }
         div { class: "below",
             Axes {}
-            p { class: "note", role: "status", "{note}" }
+            p { class: "note", role: "status", translate: is_file.then_some("no"), "{note}" }
             if can_put {
                 button {
                     class: "push",
