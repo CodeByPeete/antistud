@@ -79,6 +79,6 @@ async (page, url, pictures, start) => {
   // A tool remembers its settings, also after a new start.
   const rect = right.getByRole('switch', { name: 'Make rect primitives' });
   await choose('Join into rectangles'); table.same('no rect primitives at first', await rect.isChecked(), false); await rect.click(); await table.soon(1500);
-  page.once('dialog', (dialog) => dialog.accept()); await start({ keeps: true }); await table.openFile('tools.dat', [square]); await table.run('Join into rectangles'); table.same('rect primitives from now on', await rect.isChecked(), true);
+  page.once('dialog', (dialog) => dialog.accept()); await start({ keeps: true }); await table.press('Throw them away'); await table.openFile('tools.dat', [square]); await table.run('Join into rectangles'); table.same('rect primitives from now on', await rect.isChecked(), true);
   return table.done();
 }
