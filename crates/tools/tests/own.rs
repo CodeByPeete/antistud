@@ -91,6 +91,17 @@ fn gaps_are_equal_even_if_one_thing_reaches_beyond_the_last() {
     assert_eq!(text, "2 24 0 0 0 1 0 0\n2 24 -47 0 0 51 0 0\n2 24 3 0 0 4 0 0");
 }
 
+/// proves: INT-208
+#[test]
+fn the_outer_two_stay_however_the_distance_is_divided() {
+    for count in 3..60 {
+        let places = (1..count).map(|x| x.to_string()).chain(["100".to_owned()]);
+        let part = places.map(|x| format!("2 24 {x} 0 0 {x} 1 0")).collect::<Vec<_>>().join("\n");
+        let (text, _) = change("space-evenly", &part, &[("spacing", "left")]).unwrap();
+        assert_eq!((text.lines().next(), text.lines().last()), (part.lines().next(), part.lines().last()), "{count}");
+    }
+}
+
 /// proves: GEB-049
 #[test]
 fn there_can_only_be_so_many_copies() {

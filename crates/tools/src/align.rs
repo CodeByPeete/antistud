@@ -69,34 +69,12 @@ settings! {
     }
 }
 
-/// One thing that moves as a whole: where it begins and ends in the direction that counts, and how far it moves there.
+/// One thing that moves as a whole: where it begins, where its middle is and where it ends in the direction that counts,
+/// and how far it moves there.
 #[derive(Clone, Copy)]
 struct Thing {
-    from: Decimal,
-    to: Decimal,
+    places: [Decimal; 3],
     by: Decimal,
-}
-
-impl Thing {
-    fn middle(&self) -> Decimal {
-        (self.from + self.to) * Decimal::new(5, 1)
-    }
-
-    /// The place that counts: its beginning, its middle or its end.
-    fn at(&self, place: Edge) -> Decimal {
-        match place {
-            Edge::From => self.from,
-            Edge::Middle => self.middle(),
-            Edge::To => self.to,
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-enum Edge {
-    From,
-    Middle,
-    To,
 }
 
 /// The selected lines, divided into things.
@@ -133,7 +111,7 @@ impl Things {
         for (number, group) in groups(lines.len(), beside).into_iter().enumerate() {
             let places = || group.iter().flat_map(ends).map(|point| direction.dot(*point));
             let (from, to) = (places().min().unwrap_or_default(), places().max().unwrap_or_default());
-            things.all.push(Thing { from, to, by: Decimal::ZERO });
+            things.all.push(Thing { places: [from, (from + to) * Decimal::new(5, 1), to], by: Decimal::ZERO });
             things.lines.extend(group.iter().map(|at| (lines[*at].0, number)));
             let points = group.iter().flat_map(ends).filter(|_| together);
             things.points.extend(points.map(|point| (VertexKey::new(*point), number)));
@@ -167,13 +145,6 @@ impl Things {
         let count = self.all.iter().filter(|thing| !thing.by.is_zero()).count();
         Output::new(changes.collect(), Select::Same).count(count, "moved thing", "moved things")
     }
-
-    /// The numbers of the things, sorted by one of their places.
-    fn sorted(&self, by: Edge) -> Vec<usize> {
-        let mut order: Vec<usize> = (0..self.all.len()).collect();
-        order.sort_by_key(|at| self.all[*at].at(by));
-        order
-    }
 }
 
 fn whole(number: usize) -> Decimal {
@@ -182,74 +153,43 @@ fn whole(number: usize) -> Decimal {
 
 impl Operation for Align {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let [right, down, _] = self.view.columns();
-        let (direction, edge) = match self.side {
-            Side::Left => (right, Edge::From),
-            Side::Centre => (right, Edge::Middle),
-            Side::Right => (right, Edge::To),
-            Side::Top => (down, Edge::From),
-            Side::Middle => (down, Edge::Middle),
-            Side::Bottom => (down, Edge::To),
-        };
+        // The sides are in the order of the directions of a view and of the places of a thing.
+        let (axis, place) = (self.side as usize / 3, self.side as usize % 3);
+        let direction = self.view.columns()[axis];
         let mut things = Things::new(input, direction, self.neighbours);
-        let places = things.all.iter().map(|thing| thing.at(edge));
-        let goal = match edge {
-            Edge::From => places.min(),
-            Edge::To => places.max(),
-            Edge::Middle => {
-                let sum = places.fold(Decimal::ZERO, |sum, place| sum + place);
-                sum.checked_div(whole(things.all.len()))
-            }
+        let places = things.all.iter().map(|thing| thing.places[place]);
+        let goal = match place {
+            0 => places.min(),
+            2 => places.max(),
+            _ => places.fold(Decimal::ZERO, |sum, place| sum + place).checked_div(whole(things.all.len())),
         };
         let goal = goal.filter(|_| things.all.len() > 1);
         let goal = goal.ok_or(Refusal::NeedsSelection("two or more things".into()))?;
-        for thing in &mut things.all {
-            thing.by = goal - thing.at(edge);
-        }
+        things.all.iter_mut().for_each(|thing| thing.by = goal - thing.places[place]);
         Ok(things.moved(input, direction))
     }
 }
 
 impl Operation for SpaceEvenly {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let [right, down, _] = self.view.columns();
-        let (direction, edge) = match self.spacing {
-            Spacing::Left => (right, Some(Edge::From)),
-            Spacing::Centre => (right, Some(Edge::Middle)),
-            Spacing::Right => (right, Some(Edge::To)),
-            Spacing::Across => (right, None),
-            Spacing::Top => (down, Some(Edge::From)),
-            Spacing::Middle => (down, Some(Edge::Middle)),
-            Spacing::Bottom => (down, Some(Edge::To)),
-            Spacing::Down => (down, None),
-        };
+        // As above, but behind the places of a thing there are the gaps.
+        let (axis, place) = (self.spacing as usize / 4, self.spacing as usize % 4);
+        let direction = self.view.columns()[axis];
         let mut things = Things::new(input, direction, self.neighbours);
-        let order = things.sorted(edge.unwrap_or(Edge::From));
-        let ([first, .., last], true) = (&order[..], order.len() > 2) else {
+        // The room that a thing takes: none if only one of its places counts.
+        let room = |thing: &Thing| thing.places.get(place).map_or([thing.places[0], thing.places[2]], |at| [*at; 2]);
+        let mut order: Vec<usize> = (0..things.all.len()).collect();
+        order.sort_by_key(|at| room(&things.all[*at])[0]);
+        let ([first, inner @ .., last], true) = (&order[..], order.len() > 2) else {
             return Err(Refusal::NeedsSelection("three or more things".into()));
         };
-        let steps = whole(order.len() - 1);
-        match edge {
-            Some(edge) => {
-                let start = things.all[*first].at(edge);
-                let step = (things.all[*last].at(edge) - start).checked_div(steps).unwrap_or_default();
-                for (number, at) in order.iter().enumerate() {
-                    let thing = &mut things.all[*at];
-                    thing.by = start + step * whole(number) - thing.at(edge);
-                }
-            }
-            None => {
-                let start = things.all[*first].from;
-                let end = things.all[*last].to;
-                let filled = things.all.iter().fold(Decimal::ZERO, |sum, thing| sum + (thing.to - thing.from));
-                let gap = (end - start - filled).checked_div(steps).unwrap_or_default();
-                let mut next = things.all[*first].to + gap;
-                for at in &order[1..order.len() - 1] {
-                    let thing = &mut things.all[*at];
-                    thing.by = next - thing.from;
-                    next = thing.to + thing.by + gap;
-                }
-            }
+        let ([start, mut end], [_, last]) = (room(&things.all[*first]), room(&things.all[*last]));
+        let filled = things.all.iter().map(room).fold(Decimal::ZERO, |sum, [from, to]| sum + (to - from));
+        let gap = (last - start - filled).checked_div(whole(order.len() - 1)).unwrap_or_default();
+        for at in inner {
+            let [from, to] = room(&things.all[*at]);
+            let by = end + gap - from;
+            (things.all[*at].by, end) = (by, to + by);
         }
         Ok(things.moved(input, direction))
     }
