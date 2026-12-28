@@ -5,7 +5,7 @@ mod common;
 
 use common::Bench;
 use decimal::Decimal;
-use editor::{Act, Adding, Addition, Step, Touch, Viewing};
+use editor::{Act, Adding, Addition, Problem, Step, Touch, Viewing};
 use ldraw::{Colour, Document, Drawn, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
 use oracle::Job;
@@ -250,7 +250,9 @@ fn rectangles_use_the_same_points() {
 fn the_same_lines_are_deleted() {
     compare_parts("delete", 1e-6, |bench, job| {
         bench.viewing.handling.takes_neighbours = is_set(job, "adjacent");
-        bench.editor.delete(&bench.viewing).unwrap();
+        // The original says nothing when there is nothing to delete.
+        let deleted = bench.editor.delete(&bench.viewing);
+        assert!(matches!(deleted, Ok(()) | Err(Problem::OnlyPoints)), "{deleted:?}");
     });
 }
 
