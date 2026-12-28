@@ -1,0 +1,711 @@
+{
+ "version": "1.0.0",
+ "date": "2026-12-28T02:40:40+01:00",
+ "model": "claude-opus-5-6",
+ "sessionId": "64d751cb-7597-45d0-9483-23a90a121405",
+ "references": [
+  "branch wt/build-files-library-and-settings, base e98a2d9, merged with main 7063799",
+  "ARCHITECTURE.md",
+  ".agentfiles/building.md",
+  ".agentfiles/plan.md",
+  ".agentfiles/verify/README.md",
+  ".agentfiles/design/",
+  ".agentfiles/behaviours/check files"
+ ],
+ "objective": "Files, projects, the parts library, settings, offline use and the command line of the part editor (owner files); then merge the text side from main and solve what it found.",
+ "changes": [
+  {
+   "path": ".agentfiles/verify/README.md",
+   "action": "modified"
+  },
+  {
+   "path": ".agentfiles/verify/browser",
+   "action": "modified"
+  },
+  {
+   "path": ".agentfiles/verify/start.js",
+   "action": "added"
+  },
+  {
+   "path": ".agentfiles/verify/walks/files.js",
+   "action": "added"
+  },
+  {
+   "path": ".agentfiles/verify/walks/first-steps.js",
+   "action": "modified"
+  },
+  {
+   "path": ".agentfiles/verify/walks/folders.js",
+   "action": "added"
+  },
+  {
+   "path": ".agentfiles/verify/walks/languages.js",
+   "action": "added"
+  },
+  {
+   "path": ".agentfiles/verify/walks/library.js",
+   "action": "added"
+  },
+  {
+   "path": ".agentfiles/verify/walks/looks.js",
+   "action": "modified"
+  },
+  {
+   "path": ".agentfiles/verify/walks/offline.js",
+   "action": "added"
+  },
+  {
+   "path": ".agentfiles/verify/walks/problems.js",
+   "action": "modified"
+  },
+  {
+   "path": ".agentfiles/verify/walks/review.js",
+   "action": "added"
+  },
+  {
+   "path": ".agentfiles/verify/walks/safety.js",
+   "action": "added"
+  },
+  {
+   "path": ".agentfiles/verify/walks/settings.js",
+   "action": "added"
+  },
+  {
+   "path": ".agentfiles/verify/walks/text.js",
+   "action": "modified"
+  },
+  {
+   "path": ".agentfiles/verify/walks/windows.js",
+   "action": "added"
+  },
+  {
+   "path": "ARCHITECTURE.md",
+   "action": "modified"
+  },
+  {
+   "path": "Cargo.lock",
+   "action": "modified"
+  },
+  {
+   "path": "Cargo.toml",
+   "action": "modified"
+  },
+  {
+   "path": "crates/cli/Cargo.toml",
+   "action": "modified"
+  },
+  {
+   "path": "crates/cli/src/desk.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/cli/src/disk.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/cli/src/main.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/cli/src/pack.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/cli/src/serve.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/cli/tests/commands.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/cli/tests/files.rs",
+   "action": "deleted"
+  },
+  {
+   "path": "crates/editor/Cargo.toml",
+   "action": "modified"
+  },
+  {
+   "path": "crates/editor/src/colour.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/command.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/editor/src/command/edit.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/editor/src/command/file.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/editor/src/command/text.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/editor/src/editor.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/editor/src/gallery.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/history.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/editor/src/lib.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/editor/src/part.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/editor/src/project.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/project/export.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/project/files.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/project/gather.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/project/header.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/project/home.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/project/mirror.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/project/rescue.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/project/saving.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/project/shelves.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/project/shortcut.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/project/splice.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/project/stl.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/project/subfile.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/settings.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/editor/src/settings/appearance.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/settings/keys.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/settings/original.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/settings/palette.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/settings/preference.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/settings/thumbnails.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/store.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/editor/src/store/all.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/store/memory.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/store/pack.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/store/packs.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/src/store/zip.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/blocks.dat",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/empty.txt",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/endings.txt",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/names.txt",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/numbers.stl",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/empty.dat",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/empty.lines",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/endings.dat",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/endings.lines",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/found.tsv",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/numbers.stl.dat",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/piece.dat",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/rest.dat",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/settings.gz",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/spread/p/inner.dat",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/spread/parts/48/fine.dat",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/spread/parts/s/outer.dat",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/text.stl.dat",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/umlauts.dat",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/original/umlauts.lines",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/patterns.txt",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/text.stl",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/umlauts.txt",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/files/whole.dat",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/look.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/mirror.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/safety.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/editor/tests/text.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/ldraw/src/check.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/ldraw/src/colour.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/ldraw/src/document.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/ldraw/src/lib.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/ldraw/src/library.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/ldraw/src/library/categories.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/ldraw/src/library/categories.txt",
+   "action": "added"
+  },
+  {
+   "path": "crates/ldraw/src/library/kind.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/ldraw/src/library/pattern.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/ldraw/src/outline.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/ldraw/tests/document.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/ldraw/tests/files.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/tools/src/lib.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/tools/src/settings.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/Cargo.toml",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/assets/app.webmanifest",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/assets/icon-192.png",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/assets/icon-512.png",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/assets/icon-whole.png",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/build",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/index.html",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/js/device.js",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/js/page.js",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/js/sw.js",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/js/text.js",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/js/words.js",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/relay/relay.js",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/relay/relay.test.js",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/app.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/controls.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/device.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/files.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/folder.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/lib.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/library.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/overlays.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/overlays/about.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/overlays/colours.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/overlays/dialog.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/overlays/form.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/overlays/keys.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/overlays/menu.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/overlays/recent.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/overlays/search.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/overlays/settings.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/panels.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/panels/colours.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/panels/parts.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/panels/primitives.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/panels/tool.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/projects.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/review.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/safety.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/settings.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/shell.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/text.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/text/lines.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/views.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/src/welcome.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/window.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/words.rs",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/src/work.rs",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/style/base.css",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/style/controls.css",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/style/dialogs.css",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/style/icons.svg",
+   "action": "renamed"
+  },
+  {
+   "path": "crates/web/style/library.css",
+   "action": "added"
+  },
+  {
+   "path": "crates/web/style/overlays.css",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/style/shell.css",
+   "action": "modified"
+  },
+  {
+   "path": "crates/web/style/text.css",
+   "action": "modified"
+  },
+  {
+   "path": "oracle/files",
+   "action": "added"
+  },
+  {
+   "path": "oracle/java/Files.java",
+   "action": "added"
+  },
+  {
+   "path": "oracle/run",
+   "action": "modified"
+  },
+  {
+   "path": ".agentfiles/reports/files/build.json",
+   "action": "added"
+  }
+ ],
+ "assumptions": [
+  "The project belongs to the window, the stored settings only say which one to begin with.",
+  "Files of the official library are never changed; saving one under its own name makes a version in the project.",
+  "Ctrl+K is the search everywhere, so adding keywords to the text moved to Ctrl+Alt+K.",
+  "Dropping files opens all that the program can read and names the others; the original opened only the first .dat file.",
+  "Leaving the page asks only while the safety copy of a change is not written yet.",
+  "A new version of the page starts when all pages of the old one are closed."
+ ],
+ "limitations": [
+  "Open behaviours of files: RND-105 (choice of Vulkan, nothing to choose), INT-287 (snapshots, replaced by undo), WRK-002 (debug mode for developers), WRK-097 (number of views in a review: setting exists, needs several views from view).",
+  "File windows of the system cannot be driven, so walks replace them with files of the browser storage. The change to a new version of the page was not seen in a walk, as the driven browser keeps the old service worker.",
+  "A host must compress the page (2.4 MB with gzip, 6.7 MB without, both without fonts); cli serve does not, it serves this computer only.",
+  "Over the line budgets: cli 892 of 600, editor 6632 of 6000, CSS, JavaScript and WGSL 3039 of 2000. cli and editor include the text side.",
+  "A press on the largest part takes 340 ms (crates/viewport/src/pick.rs, owner view), against 16 ms allowed.",
+  "crates/web/src/work.rs leaks a finished worker and never notices a dead one; the view branch rewrites it.",
+  "Minor: Library::find builds up to 24 names for each reference; thumbnails are never thrown away; turning them writes the settings with every move; a full storage for settings is only logged.",
+  "fix without a name in the settings writes the author \"Your Name [your-name]\" and then reports no problem (crates/ldraw/src/header.rs, owner text).",
+  "The relay is tested on this machine only and was never put online."
+ ],
+ "status": "done",
+ "summary": "122 of the 126 behaviours of files are proven, and TXT-076 and TXT-078 of text. fmt, both clippy runs, the release tests of seven crates and 4 relay tests pass. 13 walks with 365 checks pass in Chrome with WebGPU and WebGL and in Firefox (364, no installation check there). Largest part, task time: open 239 ms, turn 2 ms, type 12 ms, undo 25 ms, press 342 ms."
+}
