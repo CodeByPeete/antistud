@@ -978,7 +978,6 @@ cone.size.primitive	cw.dat	primitive	type=2	size=2.5	width=0.75
 cone.large.primitive	cw.dat	primitive	type=2	size=12	segments=8
 torus.inside.primitive	cw.dat	primitive	type=3	side=0
 torus.inside.whole.primitive	cw.dat	primitive	type=3	side=0	segments=16
-torus.inside.fat.primitive	cw.dat	primitive	type=3	side=0	major=2	minor=5
 torus.inside.48.primitive	cw.dat	primitive	type=3	side=0	divisions=48	segments=12	across=48	major=10	minor=3
 torus.inside.mixed.primitive	cw.dat	primitive	type=3	side=0	divisions=48	segments=8	across=8	major=7	minor=2
 torus.outside.primitive	cw.dat	primitive	type=3	side=1

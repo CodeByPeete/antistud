@@ -27,6 +27,7 @@ async (page, url, pictures) => {
   await pick('Part of the circle', 'Other'); await type('Edges of this part', '3'); is('some edges', await path(), ['p/3-16edge.dat', 'Official size']);
   await pick('Shape', 'Ring'); await type('Inner radius', '7'); await type('Width', '2'); is('ring', await said(), '3 surfaces.'); out.push('ring ' + await path());
   await pick('Shape', 'Torus'); await pick('Part of the circle', 'All of it'); await pick('Part of the tube', 'Whole tube'); await type('Radius', '5'); await type('Radius of the tube', '2');
+  await pick('Part of the tube', 'Inside'); await type('Radius', '2'); is('no inside in a narrow torus', await said(), 'The inside of a torus needs a radius larger than that of its tube.'); await type('Radius', '5'); await pick('Part of the tube', 'Whole tube');
   out.push('torus ' + await path() + ' ' + await said()); await shot('torus');
   await right.getByRole('switch', { name: 'Other number of edges for the tube' }).click(); await type('Edges around the tube', '8'); out.push('coarser tube ' + await path() + ' ' + await said());
   // from above, as the original could show it

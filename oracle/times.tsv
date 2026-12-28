@@ -1260,7 +1260,6 @@ tndis.quarter.primitive	ok	0
 torus.99.primitive	ok	1	
 torus.cw.primitive	ok	1	
 torus.inside.48.primitive	ok	4	
-torus.inside.fat.primitive	ok	1	
 torus.inside.mixed.primitive	ok	1	
 torus.inside.primitive	ok	3	
 torus.inside.whole.primitive	ok	2	

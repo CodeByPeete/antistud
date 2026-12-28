@@ -195,6 +195,9 @@ impl Operation for MakePrimitive {
     const FORMERLY: &'static [&'static str] = &["PrimGen2"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
+        if self.look == Look::Torus && self.side == TorusSide::Inside && self.major <= self.minor {
+            return Err(Refusal::Impossible("The inside of a torus needs a radius larger than that of its tube".into()));
+        }
         let primitive = self.primitive()?;
         let file = NewFile {
             path: format!("p/{}", primitive.name().replace('\\', "/")),
