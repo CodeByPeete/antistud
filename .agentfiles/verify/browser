@@ -4,11 +4,11 @@
 #   browser walk NAME              does verify/walks/NAME.js and prints what it returns
 #   browser cli …                  any other command of playwright-cli, for example `browser cli snapshot`
 #   browser stop                   ends everything it started
-# Every checkout has its own server, screen and browser. Needs sway, Google Chrome, playwright-cli and python3,
-# and for Firefox `playwright-cli install-browser firefox` once.
+# Every checkout has its own server, screen and browser. Several at once need a name each: `BROWSER=name browser start`.
+# Needs sway, Google Chrome, playwright-cli and python3, and for Firefox `playwright-cli install-browser firefox` once.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-name=part-editor-$(sha1sum <<< "$root" | cut -c1-8)
+name=part-editor-$(sha1sum <<< "$root" | cut -c1-8)${BROWSER:+-$BROWSER}
 state=${TMPDIR:-/tmp}/$name
 mkdir -p "$state/run"
 chmod 700 "$state/run"
@@ -77,5 +77,5 @@ JSON
     ;;
   cli) shift && cli "$@" ;;
   stop) stop ;;
-  *) sed -n '2,8s/^# \{0,1\}//p' "$0" && exit 2 ;;
+  *) sed -n '2,9s/^# \{0,1\}//p' "$0" && exit 2 ;;
 esac
