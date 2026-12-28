@@ -1,19 +1,5 @@
 # Tracker
 
-## Saving can lose work or claim to have saved what is gone
-
-After a restart, with quick saves on a slow drive, without storage or with a forgotten permission, a file ends up old or overwritten without a question.
-
-- **Tags:** bug
-- **Class:** a deed counts as done before it is
-- **Priority:** critical
-- **Status:** open
-- **Area:** `crates/web/src/{files,safety,projects}.rs`, `crates/editor/src/project/{rescue,saving}.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: files-1 to files-5, interface-1, interface-8, interface-12, interface-19, files-14
-- **Cause:** the safety copy doesn't keep what the file last said nor count as unsaved, saves of one file have no order, every reading error counts as a missing file, storage that doesn't last counts as saved
-- **Fix:** a part keeps where its file is and what it last said everywhere, also in the copy; one queue for each file; errors stay told apart; only lasting places count as saved
-
 ## What a tool tries out looks like the part
 
 Text and views show the result of a tool that isn't applied, but saving stores the old part, says “Saved” and closes without a question; what is typed meanwhile is shown with other numbers.
@@ -243,6 +229,20 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Area:** `.gitignore`, history
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
+
+## Saving can lose work or claim to have saved what is gone
+
+After a restart, with quick saves on a slow drive, without storage or with a forgotten permission, a file ends up old or overwritten without a question.
+
+- **Tags:** bug
+- **Class:** a deed counts as done before it is
+- **Priority:** critical
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/web/src/{files,safety,projects}.rs`, `crates/editor/src/project/{rescue,saving}.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: files-1 to files-5, interface-1, interface-8, interface-12, interface-19, files-14
+- **Cause:** the safety copy doesn't keep what the file last said nor count as unsaved, saves of one file have no order, every reading error counts as a missing file, storage that doesn't last counts as saved
+- **Fix:** a part keeps where its file is and what it last said everywhere, also in the copy; one queue for each file; errors stay told apart; only lasting places count as saved
 
 ## Buttons and the help named commands that don't exist
 

@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 decimal.workspace = true
+futures-util.workspace = true
 ldraw.workspace = true
 mesh.workspace = true
 painter.workspace = true

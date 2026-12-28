@@ -1,4 +1,4 @@
-use ldraw::Document;
+use ldraw::{Document, Layer};
 
 use super::Home;
 use crate::PartId;
@@ -71,6 +71,11 @@ impl Saving {
     /// Where the part was before in the same layer, if it got another name since.
     pub fn old(&self) -> Option<&Home> {
         self.known.as_ref().map(|(home, _)| home).filter(|home| **home != self.home)
+    }
+
+    /// Whether the user still has to say in which folder the file goes.
+    pub fn needs_place(&self) -> bool {
+        self.home.layer == Layer::Beside && !self.is_own(&self.home)
     }
 
     /// Whether a file is the one of the part. Any other one only has the name that the part got.

@@ -54,7 +54,10 @@ extern "C" {
     #[wasm_bindgen(catch, js_name = pickFolder)]
     pub async fn pick_folder() -> Result<Option<FileSystemDirectoryHandle>, Failed>;
     #[wasm_bindgen(catch, js_name = pickNew)]
-    pub async fn pick_new(name: &str) -> Result<Option<FileSystemFileHandle>, Failed>;
+    pub async fn pick_new(
+        name: &str,
+        beside: Option<&FileSystemFileHandle>,
+    ) -> Result<Option<FileSystemFileHandle>, Failed>;
     pub fn download(name: &str, content: &[u8]);
     pub async fn remember(name: &str, handle: &FileSystemHandle);
     pub async fn forget(name: &str);
@@ -68,6 +71,8 @@ extern "C" {
     pub async fn fetched(path: &str, stays: bool) -> Result<Vec<u8>, Failed>;
     #[wasm_bindgen(catch)]
     pub async fn keep(path: &str) -> Result<(), Failed>;
+    #[wasm_bindgen(catch)]
+    pub async fn unkeep(path: &str) -> Result<(), Failed>;
     #[wasm_bindgen(catch, js_name = keepOnly)]
     pub async fn keep_only(beginnings: Vec<String>) -> Result<(), Failed>;
     pub fn persist();
@@ -95,6 +100,9 @@ impl From<JsValue> for Failed {
                 StoreError::Forbidden(file)
             }
             (Some("NotFoundError" | "TypeMismatchError"), Some(file)) => StoreError::Missing(file),
+            (Some("NetworkError"), _) => {
+                StoreError::Failed("It isn't on this device yet, and there is no connection".into())
+            }
             (Some("QuotaExceededError"), _) => StoreError::Failed("There is no space left on this device".into()),
             _ => StoreError::Failed(message),
         })
@@ -111,6 +119,12 @@ impl From<Failed> for StoreError {
     fn from(error: Failed) -> Self {
         error.0
     }
+}
+
+/// The folders among what `dropped` gives.
+pub fn folders_in(files: &JsValue) -> Vec<FileSystemDirectoryHandle> {
+    let items = files.dyn_ref::<Array>().into_iter().flat_map(Array::iter);
+    items.filter_map(|item| item.dyn_into().ok()).collect()
 }
 
 /// A file that somebody chose.

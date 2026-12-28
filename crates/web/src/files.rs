@@ -5,13 +5,14 @@ use std::sync::Arc;
 
 use dioxus::prelude::{ReadableExt, WritableExt};
 use editor::{
-    Copying, Errand, Home, News, Part, PartId, Recent, Saved, command, file_content, read_stl, shortcut_target, uses,
+    Copying, Errand, Home, News, Part, PartId, Recent, Saved, Saving, Shelves, command, file_content, read_stl,
+    shortcut_target, uses,
 };
 use ldraw::{Document, FileKey, Found, Kind, Layer, Library};
 use store::{LARGEST, StoreError, entries};
 use tools::counted;
 use wasm_bindgen::JsValue;
-use web_sys::{FileSystemDirectoryHandle, FileSystemFileHandle};
+use web_sys::{FileSystemFileHandle, FileSystemHandle, FileSystemHandleKind};
 
 use crate::app::App;
 use crate::device::{self, Chosen};
@@ -46,6 +47,10 @@ impl App {
         }
         for file in Chosen::read(files) {
             self.open_chosen(file).await;
+        }
+        // Only one can be the project.
+        if let Some(folder) = device::folders_in(files).pop() {
+            self.take_folder(folder).await;
         }
     }
 
@@ -191,13 +196,14 @@ impl App {
             return;
         }
         let shelves = self.places().await;
-        if let Some(content) = self.report(shelves.read(&file).await) {
+        let name = file.path.rsplit('/').next().unwrap_or_default();
+        if let Some(content) = self.report_as(name, shelves.read(&file).await) {
             self.show_file(shelves.home(&file), Document::read(&content));
         }
     }
 
     /// Opens a file again that was open before, wherever it was. One of a project is opened there.
-    pub async fn open_again(self, project: String, home: Home) {
+    pub async fn open_again(mut self, project: String, home: Home) {
         if window::asks(self, || Errand::OpenAgain(project.clone(), home.clone())) {
             return;
         }
@@ -207,17 +213,24 @@ impl App {
                 return;
             }
         }
-        if home.layer != Layer::Beside {
-            return self.open_file(home.key()).await;
-        }
-        let Some(file) = Picked::file(&home.path).await else {
-            return self.fail(format!("The browser has forgotten where {} is. Open it again", home.name()));
+        let shelves = self.places().await;
+        let content = match Picked::file(&home.path).await {
+            Some(file) if home.layer == Layer::Beside => {
+                // The press that led here lets the browser ask.
+                if !device::is_allowed(&file, true).await {
+                    return;
+                }
+                device::read(&file).await.map_err(Into::into)
+            }
+            _ => shelves.read(&home.key()).await,
         };
-        // The press that led here lets the browser ask.
-        if device::is_allowed(&file, true).await
-            && let Some(content) = self.report(device::read(&file).await)
-        {
-            self.open_chosen(Chosen { name: home.name().to_owned(), content, handle: Some(file) }).await;
+        match content {
+            Ok(content) => self.show_file(home, Document::read(&content)),
+            Err(StoreError::Missing(_)) => {
+                self.say(format!("{} isn't there any more", home.label()));
+                self.settings.write().forget_recent(&Recent::File(project, home));
+            }
+            Err(error) => self.fail(format!("{}: {error}", home.label())),
         }
     }
 
@@ -231,9 +244,10 @@ impl App {
         }
     }
 
-    /// Writes parts to their files, with a question wherever something could get lost. Says whether all of them are
-    /// saved.
+    /// Writes parts to their files, with a question wherever something could get lost. One that can't be saved keeps
+    /// none of the others from it. Says whether all of them are saved.
     pub async fn save(mut self, parts: Vec<PartId>) -> bool {
+        let (mut texts, mut left) = (Vec::new(), Vec::new());
         for part in &parts {
             let is_draft = self.editor.peek().get(*part).is_some_and(Part::is_draft);
             let is_saved = if is_draft {
@@ -244,25 +258,38 @@ impl App {
                     None => false,
                 }
             } else {
-                let saved = self.save_one(*part).await;
-                self.report_as(&format!("{} isn't saved", self.name(*part)), saved) == Some(true)
+                match self.save_one(*part).await {
+                    Ok(text) => {
+                        let is_saved = text.is_some();
+                        texts.extend(text);
+                        is_saved
+                    }
+                    Err(error) => {
+                        self.fail(format!("{} isn't saved: {error}", self.name(*part)));
+                        false
+                    }
+                }
             };
             if !is_saved {
-                return false;
+                left.push(self.name(*part));
             }
         }
         match parts.len() {
-            0 => {}
-            1 => self.say("Saved"),
+            // Whoever saves a single one knows why it isn't, or was told.
+            0 | 1 => texts.into_iter().for_each(|text| self.say(text)),
+            _ if !left.is_empty() => self.say(format!("Not saved: {}", left.join(", "))),
             count => self.say(format!("Saved {count} parts")),
         }
-        true
+        left.is_empty()
     }
 
-    async fn save_one(mut self, part: PartId) -> Result<bool, StoreError> {
+    /// Writes a part to its file, and gives what to tell about it. Nothing if the user doesn't want to.
+    async fn save_one(mut self, part: PartId) -> Result<Option<String>, StoreError> {
         let mut replaced = Vec::new();
+        // Where the user has just put it, by a window that has asked about what is there.
+        let mut chosen = None;
         loop {
-            let Some(saving) = self.editor.peek().saving(part) else { return Ok(true) };
+            let Some(saving) = self.editor.peek().saving(part) else { return Ok(Some("Saved".into())) };
             let saving = saving.anyway(replaced.iter().cloned());
             let shelves = self.places().await;
             if shelves.writable(saving.home.layer).is_none() {
@@ -271,20 +298,36 @@ impl App {
                 }
                 let text = "Files of the library stay as they are. The project gets a version of its own.";
                 if self.ask("Take it into the project?", text, &["Take it", "Cancel"]).await != Some(0) {
-                    return Ok(false);
+                    return Ok(None);
                 }
                 self.editor.write().rename(part, Home { layer: Layer::Project, path: saving.home.path })?;
                 continue;
             }
+            if saving.needs_place() && chosen.as_ref() != Some(&saving.home) {
+                let Some(path) = Picked::choose(saving.home.name(), saving.old()).await? else { return Ok(None) };
+                let home = Home { layer: Layer::Beside, path };
+                shelves.note(&home);
+                if let Ok(there) = shelves.read(&home.key()).await {
+                    replaced.push(Document::read(&there));
+                }
+                self.editor.write().rename(part, home.clone())?;
+                chosen = Some(home);
+                continue;
+            }
             let (home, there) = match shelves.save(&saving).await {
                 Ok(Saved::Written) => {
+                    let is_first = self.editor.peek().get(part).is_some_and(Part::is_new) || saving.old().is_some();
                     self.editor.write().note_written(&saving);
+                    if let Some(old) = saving.old() {
+                        let project = self.editor.peek().project.clone();
+                        self.settings.write().forget_recent(&Recent::File(project, old.clone()));
+                    }
                     self.note_recent(&saving.home);
-                    return Ok(true);
+                    return Ok(Some(self.told_place(&saving, &shelves, is_first)));
                 }
                 Ok(Saved::Changed(home, there)) => (home, there),
-                // The allowance for a folder ends with the page. Another press can renew it.
-                Err(StoreError::Forbidden(_)) if self.allow(shelves.writable(saving.home.layer)).await => continue,
+                // The allowance ends with the page. Another press can renew it.
+                Err(StoreError::Forbidden(_)) if self.allow(&saving.home, &shelves).await => continue,
                 Err(error) => return Err(error),
             };
             // It may have been saved by itself meanwhile.
@@ -306,35 +349,71 @@ impl App {
                         editor.note_saved(part, home, there);
                         editor.revert(part)
                     });
-                    self.say_done("This is the other version");
-                    return Ok(taken.is_some());
+                    return Ok(taken.map(|()| "This is the other version".into()));
                 }
-                _ => return Ok(false),
+                _ => return Ok(None),
             }
         }
     }
 
-    /// Asks the browser to let this program use a folder again. Says no if it isn't about that.
-    async fn allow(self, place: Option<&Place>) -> bool {
-        let Some(Place::Folder(Folder(folder))) = place else { return false };
-        !device::is_allowed(folder, false).await && self.allow_folder(folder).await
+    /// What to say about a part that was written: also where it is, if that is new, and what else there is of it.
+    fn told_place(self, saving: &Saving, shelves: &Shelves<Place>, is_first: bool) -> String {
+        let name = saving.home.name();
+        if matches!(shelves.writable(saving.home.layer), Some(Place::Memory(_))) {
+            device::download(name, &file_content(&saving.document));
+            return format!("{name} is with your downloads. This browser keeps no files here");
+        }
+        match saving.old() {
+            _ if !is_first => "Saved".into(),
+            Some(old) if old.layer == Layer::Beside => format!("Saved as {name}. {} is still there", old.name()),
+            _ => format!("Saved as {name} in {}", self.place_name(&saving.home)),
+        }
     }
 
-    /// Whether a folder may be used, after asking if it was allowed before. The press on the answer is what the browser
-    /// wants to see.
-    pub async fn allow_folder(self, folder: &FileSystemDirectoryHandle) -> bool {
-        let title = format!("Use the folder “{}” again?", folder.name());
+    /// How people call the place of a file.
+    pub fn place_name(self, home: &Home) -> String {
+        match home.layer {
+            Layer::Beside => "a folder of this device".into(),
+            Layer::Project => self.editor.peek().project.clone(),
+            Layer::Unofficial => "the unofficial library".into(),
+            Layer::Official => "the official library".into(),
+        }
+    }
+
+    /// Whether saving a part needs nobody: it has a file, and that stays when the page is closed.
+    pub fn saves_alone(self, part: &Part) -> bool {
+        let shelves = self.shelves.peek();
+        let is_lasting = !matches!(shelves.writable(part.home().layer), Some(Place::Memory(_)));
+        is_lasting && !part.is_draft() && (part.home().layer != Layer::Beside || part.saved() == Some(part.home()))
+    }
+
+    /// Asks the browser to let this program use the place of a file again. Says no if it isn't about that.
+    async fn allow(self, home: &Home, shelves: &Shelves<Place>) -> bool {
+        let handle: Option<FileSystemHandle> = match shelves.writable(home.layer) {
+            Some(Place::Folder(Folder(folder))) => Some(folder.clone().into()),
+            Some(Place::Picked(_)) => Picked::file(&home.path).await.map(Into::into),
+            _ => None,
+        };
+        let Some(handle) = handle else { return false };
+        !device::is_allowed(&handle, false).await && self.allow_again(&handle).await
+    }
+
+    /// Whether a folder or a file may be used, after asking if it was allowed before. The press on the answer is what
+    /// the browser wants to see.
+    pub async fn allow_again(self, handle: &FileSystemHandle) -> bool {
+        let what = if handle.kind() == FileSystemHandleKind::Directory { "folder" } else { "file" };
+        let title = format!("Use the {what} “{}” again?", handle.name());
         let text = "The browser forgets it when the page is closed.";
-        device::is_allowed(folder, false).await
-            || self.ask(&title, text, &["Allow", "Cancel"]).await == Some(0) && device::is_allowed(folder, true).await
+        device::is_allowed(handle, false).await
+            || self.ask(&title, text, &["Allow", "Cancel"]).await == Some(0) && device::is_allowed(handle, true).await
     }
 
     /// Asks what to do with parts that aren't saved, one after the other. The files of a review go without a question.
     /// Says whether to go on.
     pub async fn settle(self, parts: &[PartId]) -> bool {
         for part in parts {
-            let is_changed = self.editor.peek().changed().any(|changed| changed.id() == *part);
-            if !is_changed || self.is_reviewed(*part) {
+            let is_unsaved = self.editor.peek().get(*part).is_some_and(Part::is_unsaved);
+            if !is_unsaved || self.is_reviewed(*part) {
                 continue;
             }
             let title = format!("Save changes to {}?", self.name(*part));

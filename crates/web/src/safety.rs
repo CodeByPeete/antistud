@@ -5,14 +5,14 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use editor::{Home, Part, PartId, Problem, Safety, Unsaved};
-use ldraw::{Document, Kind, Layer};
+use editor::{Home, Part, PartId, Safety, Unsaved};
+use ldraw::{Document, Layer};
 use store::StoreError;
 
 use crate::app::{App, soon};
 use crate::device;
 use crate::folder::Folder;
-use crate::page::hear;
+use crate::page::{self, hear};
 
 /// Where the browser's own storage has the copies, in a folder for each window.
 const PLACE: &str = "safety";
@@ -27,8 +27,10 @@ pub struct Keeper {
     is_behind: bool,
     /// Copies of earlier windows whose parts are open again, so they go as soon as there are new ones.
     taken: Vec<String>,
-    /// Since when something isn't saved.
+    /// Since when something isn't saved that could be, or since saving by itself was tried the last time.
     since: Option<f64>,
+    /// When it is looked again whether something has to be saved.
+    alarm: Option<f64>,
 }
 
 /// The keeper of this window.
@@ -44,8 +46,8 @@ pub fn new_session() -> String {
     format!("{:.0}-{:.0}", js_sys::Date::now(), js_sys::Math::random() * 1e9)
 }
 
-/// Keeps copies of every change, and saves by itself if the user wants that. No clock runs for it: it looks whenever
-/// something changes and when the user turns to something else. Then it also looks what other programs did.
+/// Keeps copies of every change, and saves by itself if the user wants that. When the user turns to something else, it
+/// also looks what other programs did.
 pub fn use_safety(app: App) {
     let keeper = use_hook(|| {
         let keeper = app.keeper.peek().clone();
@@ -62,21 +64,37 @@ pub fn use_safety(app: App) {
         if app.is_second {
             return;
         }
-        let has_unsaved = app.editor.read().changed().next().is_some();
-        let (now, minutes) = (js_sys::Date::now(), f64::from(app.settings.peek().autosave));
-        let is_due = {
-            let mut keeper = keeper.borrow_mut();
-            keeper.is_behind = true;
-            let is_due = minutes > 0.0 && keeper.since.is_some_and(|since| now - since > minutes * MINUTE);
-            // Whoever doesn't want to answer now is asked again only after the same time.
-            keeper.since = has_unsaved.then_some(keeper.since.filter(|_| !is_due).unwrap_or(now));
-            is_due
-        };
+        // Whatever changes in them may be a reason.
+        let _ = (app.editor.read(), app.settings.read());
+        keeper.borrow_mut().is_behind = true;
         keep(app, &keeper);
-        if is_due {
-            autosave(app);
-        }
+        save_in_time(app, &keeper);
     });
+}
+
+/// Saves once something isn't saved for as long as the settings say, and comes back when that may be so.
+fn save_in_time(app: App, keeper: &Shared) {
+    let (now, minutes) = (js_sys::Date::now(), f64::from(app.settings.peek().autosave));
+    let mut kept = keeper.borrow_mut();
+    kept.since = alone(app).first().map(|_| kept.since.unwrap_or(now));
+    let Some(since) = kept.since.filter(|_| minutes > 0.0) else { return };
+    let mut due = since + minutes * MINUTE;
+    if due <= now {
+        // Whoever doesn't want to answer now is asked again only after the same time.
+        (kept.since, due) = (Some(now), now + minutes * MINUTE);
+        autosave(app);
+    }
+    if kept.alarm.is_none_or(|alarm| alarm > due) {
+        kept.alarm = Some(due);
+        let keeper = Rc::clone(keeper);
+        page::later(due - now, move || {
+            // Otherwise there is an earlier one.
+            if keeper.borrow().alarm == Some(due) {
+                keeper.borrow_mut().alarm = None;
+                save_in_time(app, &keeper);
+            }
+        });
+    }
 }
 
 async fn begin(app: App, keeper: Shared) {
@@ -114,19 +132,20 @@ fn keep(app: App, keeper: &Shared) {
     });
 }
 
-/// Saves every part that has a file already, as "Save everything" does. Drafts have no name that somebody chose.
+/// Saves every part that needs no answer for that, as "Save everything" does.
 fn autosave(app: App) {
     if app.review.peek().is_some() || app.overlay.peek().is_some() {
         return;
     }
-    let parts: Vec<PartId> = {
-        let editor = app.editor.peek();
-        let named = editor.changed().filter(|part| !part.is_draft());
-        named.map(Part::id).collect()
-    };
+    let parts = alone(app);
     if !parts.is_empty() {
         soon(app.save(parts));
     }
+}
+
+/// The parts that have something to save and need no answer for that.
+fn alone(app: App) -> Vec<PartId> {
+    app.editor.peek().changed().filter(|part| app.saves_alone(part)).map(Part::id).collect()
 }
 
 /// Hears when the user turns to something else or leaves.
@@ -159,10 +178,10 @@ async fn offer_from(app: App, folder: &Folder) -> Result<(), StoreError> {
     let mut projects: BTreeMap<(bool, String), Vec<(String, Unsaved)>> = BTreeMap::new();
     for (copy, part) in Safety::rescue(folder, |session| held.contains(&lock(session))).await? {
         let is_elsewhere =
-            part.as_ref().is_some_and(|part| part.home.layer == Layer::Project && part.project != current);
+            part.as_ref().is_some_and(|part| part.home().layer == Layer::Project && part.project != current);
         match part {
             // It may have been saved right before the end.
-            Some(part) if is_elsewhere || read(app, &part.home).await.as_ref() != Some(&part.document) => {
+            Some(part) if is_elsewhere || read(app, part.home()).await.as_ref() != Some(&part.document) => {
                 let project = if is_elsewhere { part.project.clone() } else { current.clone() };
                 projects.entry((is_elsewhere, project)).or_default().push((copy, part));
             }
@@ -170,16 +189,21 @@ async fn offer_from(app: App, folder: &Folder) -> Result<(), StoreError> {
         }
     }
     for ((is_elsewhere, project), parts) in projects {
-        let names: Vec<&str> = parts.iter().map(|(_, part)| part.home.name()).collect();
+        let mut names: Vec<String> = parts.iter().map(|(_, part)| part.home().label()).collect();
+        let count = names.len();
+        names.sort_unstable();
+        names.dedup();
+        let versions =
+            if names.len() < count { " Some are different versions of one part; each opens alone." } else { "" };
         let place = if is_elsewhere { format!(" in the project {project}") } else { String::new() };
-        let text = format!("Changes to {}{place} are still here.", names.join(", "));
+        let text = format!("Changes to {}{place} are still here.{versions}", names.join(", "));
         match app.ask("Not saved the last time", text, &["Bring them back", "Throw them away"]).await {
             Some(0) => {
                 if is_elsewhere {
                     app.switch_project(project.clone()).await;
                 }
                 for (copy, part) in parts {
-                    if app.editor.peek().project == project && app.report(bring_back(app, part).await).is_some() {
+                    if app.editor.peek().project == project && bring_back(app, part) {
                         app.keeper.peek().borrow_mut().taken.push(copy);
                     }
                 }
@@ -205,22 +229,12 @@ async fn read(app: App, home: &Home) -> Option<Document> {
     Some(Document::read(&shelves.read(&home.key()).await.ok()?))
 }
 
-async fn bring_back(mut app: App, part: Unsaved) -> Result<(), Problem> {
-    let Unsaved { home, document, .. } = part;
-    let there = read(app, &home).await;
-    let mut editor = app.editor.write();
-    match there {
-        // Two windows had it.
-        _ if editor.find_open(&home.key()).is_some() => Err(Problem::NameTaken(home.name().to_owned())),
-        Some(there) => {
-            let part = editor.open_at(home, there);
-            editor.replace_document(part, &document)
-        }
-        None => {
-            // Without its file it is a new part. One that was alone somewhere goes into the project.
-            let home =
-                if home.layer == Layer::Beside { Home::new(Layer::Project, Kind::Part, home.name()) } else { home };
-            editor.create(home, document).map(drop)
-        }
+/// Goes on with a part. Says whether that is possible.
+fn bring_back(app: App, part: Unsaved) -> bool {
+    let name = part.home().label();
+    let Some(id) = app.change(|editor| editor.bring_back(part)) else { return false };
+    if let Some(now) = app.editor.peek().get(id).map(|part| part.home().label()).filter(|now| *now != name) {
+        app.say(format!("The other version of {name} is {now}"));
     }
+    true
 }

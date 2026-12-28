@@ -291,7 +291,12 @@ fn a_new_part_has_a_header_and_no_file() -> Outcome {
     assert_eq!(create("part", "", ""), Err(Problem::Name(WrongName::Empty)));
     assert!(matches!(create("part", "../evil", ""), Err(Problem::Name(WrongName::NotAllowed(_)))));
     assert!(matches!(create("nonsense", "a", ""), Err(Problem::Tool(_))));
-    assert!(editor.parts().iter().all(|part| part.is_new() && part.is_untouched() && part.is_changed()));
+    assert_eq!(create("part", ".dat", ""), Err(Problem::Name(WrongName::Empty)));
+    assert_eq!(create("part", "..", ""), Err(Problem::Name(WrongName::Empty)));
+    // Somebody typed their names, so they are worth saving.
+    assert!(editor.parts().iter().all(|part| part.is_new() && part.is_unsaved()));
+    let all = editor.parts().iter().map(Part::id).collect();
+    assert_eq!(editor.run(&mut Viewing::default(), "save-all")?.request, Some(Request::Save(all)));
     Ok(())
 }
 
@@ -305,7 +310,7 @@ fn a_part_whose_file_is_gone_is_worth_saving() -> Outcome {
     assert!(part.is_new() && part.is_changed() && !part.is_untouched());
     // One that never had a file has nothing to lose.
     let mut viewing = Viewing::default();
-    editor.run_with(&mut viewing, "new", &setup([("name", "empty")]))?;
+    editor.run(&mut viewing, "draft")?;
     let new = editor.part().ok_or("no part")?.id();
     assert_eq!(editor.filed().len(), 1, "only the other one may come back");
     editor.note_gone(new);
@@ -367,6 +372,33 @@ fn saving_under_another_name_makes_a_second_part() -> Outcome {
     editor.run_with(&mut viewing, "save-as", &setup([("name", "hose2")]))?;
     let copy = editor.part().ok_or("no part")?.document();
     assert_eq!(texts(copy)[2], "0 !LDRAW_ORG Unofficial_Part Flexible_Section");
+    Ok(())
+}
+
+/// proves: INT-315
+#[test]
+fn a_file_of_the_device_stays_there_under_another_name() -> Outcome {
+    let mut editor = Editor::new();
+    let mut viewing = Viewing::default();
+    let old = editor.open_at(home(Layer::Beside, "2/brick.dat"), Document::parse("0 a"));
+    assert_eq!(editor.part().ok_or("no part")?.home().label(), "brick.dat (2)");
+    let mut run = |editor: &mut Editor, command, name| {
+        let done = editor.run_with(&mut viewing, command, &setup([("name", name)]))?;
+        let part = editor.part().ok_or(Problem::NoPart)?;
+        let saving = editor.saving(part.id()).ok_or(Problem::NoPart)?;
+        Ok::<_, Problem>((part.id(), part.home().path.clone(), saving.needs_place(), done.message))
+    };
+    // Its own name means its own file.
+    assert_eq!(run(&mut editor, "save-as", "Brick")?, (old, "2/brick.dat".into(), false, None));
+    let (copy, path, asks, _) = run(&mut editor, "save-as", "copy")?;
+    assert_eq!((copy == old, path.as_str(), asks), (false, "copy.dat", true));
+    assert_eq!(editor.part().ok_or("no part")?.home().layer, Layer::Beside);
+    editor.show(old);
+    // Another file of the device may be called like one that is open.
+    assert_eq!(run(&mut editor, "rename", "copy"), Err(Problem::NameTaken("copy.dat".into())));
+    let (renamed, path, asks, message) = run(&mut editor, "rename", "stone")?;
+    assert_eq!((renamed, path.as_str(), asks), (old, "stone.dat", true));
+    assert_eq!(message.as_deref(), Some("Choose where it goes when you save. The old file stays"));
     Ok(())
 }
 
@@ -807,7 +839,7 @@ fn a_name_goes_back_and_forward_with_the_text() -> Outcome {
     assert_eq!(names(&editor), named("b.dat"));
     // Two names that differ only in capitals are the same file for some systems.
     let refused = editor.run_with(&mut viewing, "rename", &setup([("name", "B.dat")]));
-    assert_eq!(refused, Err(Problem::NameTaken("B.dat".into())));
+    assert_eq!(refused, Err(Problem::OnlyCapitals));
 
     // Somebody else has the old name now, so the part keeps the new one.
     editor.create(home(Layer::Project, "parts/a.dat"), Document::parse("0 other"))?;

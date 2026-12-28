@@ -127,22 +127,28 @@ const bytes = async (from) => new Uint8Array(await from.arrayBuffer());
 const contentOf = (file) => about(file.name, bytes(file));
 const chosen = async (handles) => handles && Promise.all(handles.map(async (handle) => [handle.name, await read(handle), handle]));
 
-/** The same for files that were dropped. It has to be asked for while the event is there. */
+/**
+ * The same for what was dropped, and folders as they are where the browser lets a page use them. It has to be asked for
+ * while the event is there.
+ */
 export async function dropped(event) {
   const items = [...event.dataTransfer.items].filter((item) => item.kind === "file");
   const all = items.map(async (item) => {
     const file = item.getAsFile();
+    const isFolder = item.webkitGetAsEntry?.()?.isDirectory;
     const handle = await item.getAsFileSystemHandle?.();
-    if (handle?.kind === "directory") return null;
+    if (handle?.kind === "directory") return handle;
+    if (isFolder) throw new Error("This browser can't use folders. Drop the files in it");
     return [file.name, await contentOf(file), handle ?? undefined];
   });
-  return (await Promise.all(all)).filter(Boolean);
+  return Promise.all(all);
 }
 
 export const pickFolder = () => unlessAborted(window.showDirectoryPicker({ mode: "readwrite" }));
 
-/** Lets somebody choose where a new file goes. */
-export const pickNew = (name) => unlessAborted(window.showSaveFilePicker({ suggestedName: name }));
+/** Lets somebody choose where a new file goes, first in the folder of another one if there is one. */
+export const pickNew = (name, beside) =>
+  unlessAborted(window.showSaveFilePicker({ suggestedName: name, ...(beside && { startIn: beside }) }));
 
 const unlessAborted = (choice) =>
   choice.catch((error) => {
@@ -198,7 +204,9 @@ export async function allRemembered(beginning) {
 const LIBRARY = "library";
 
 async function load(path, cache) {
-  const answer = await fetch(path, { cache });
+  const answer = await fetch(path, { cache }).catch((error) => {
+    throw Object.assign(new DOMException(error.message, "NetworkError"), { file: path });
+  });
   if (!answer.ok) throw Object.assign(new DOMException(`${path}: ${answer.status}`, "NotFoundError"), { file: path });
   return answer;
 }
@@ -218,6 +226,11 @@ export async function fetched(path, stays) {
 export async function keep(path) {
   const kept = await caches.open(LIBRARY);
   if (!(await kept.match(path))) await kept.put(path, await load(path, "default"));
+}
+
+/** Throws away what is kept of a file. */
+export async function unkeep(path) {
+  await (await caches.open(LIBRARY)).delete(path);
 }
 
 /** Throws away what is kept and doesn't begin with one of these. */

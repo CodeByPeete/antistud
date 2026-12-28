@@ -65,12 +65,13 @@ async (page, url, pictures, start) => {
   await fill({ 'Name of the project': 'Stations' });
   await page.getByRole('dialog').getByText('Save changes to engine.dat?').waitFor(); await answer('Cancel'); await project('Trains');
   await find('New project'); await fill({ 'Name of the project': 'Stations' }); await answer('Save');
-  // The other one is new and has only its header, so nobody asks.
+  // The other one has only its header, but somebody gave it a name.
+  await page.getByRole('dialog').getByText('Save changes to signal.dat?').waitFor(); await answer('Don\'t save');
   await page.getByRole('dialog').getByText('Close your parts?').waitFor(); await answer('Keep them open'); await project('Stations');
   check('saved before', (await stored())['device/Trains/parts/engine.dat'].includes('// more')); same('still open', await tabs(), ['engine.dat', 'signal.dat']);
-  await find('Save everything'); await until('in the new project', async () => Object.keys(await stored()).filter((path) => path.startsWith('projects/Stations/')), ['projects/Stations/parts/engine.dat']);
+  await find('Save everything'); await until('in the new project', async () => Object.keys(await stored()).filter((path) => path.startsWith('projects/Stations/')).sort(), ['projects/Stations/parts/engine.dat', 'projects/Stations/parts/signal.dat']);
   await find('Rename the project'); await fill({ 'Name of the project': 'Stops' }); await project('Stops');
-  await until('all files have moved', async () => Object.keys(await stored()).filter((path) => path.startsWith('projects/St')), ['projects/Stops/parts/engine.dat']);
+  await until('all files have moved', async () => Object.keys(await stored()).filter((path) => path.startsWith('projects/St')).sort(), ['projects/Stops/parts/engine.dat', 'projects/Stops/parts/signal.dat']);
   await page.keyboard.press('Alt+o'); const engine = page.getByRole('dialog').getByRole('button', { name: /^engine\.dat/ });
   await until('what was open in it is there by its new name', async () => (await engine.allInnerTexts()).map((text) => text.split('\n').pop()), ['Stops', 'Trains']);
   await page.keyboard.press('Escape');
@@ -82,13 +83,13 @@ async (page, url, pictures, start) => {
 
   // Two files with the same name are told apart, also the next time.
   await put({ 'device/a/bolt.dat': '0 Bolt of A\n', 'device/b/bolt.dat': '0 Bolt of B\n' });
-  for (const folder of ['a', 'b']) {
+  for (const [folder, name] of [['a', 'bolt.dat'], ['b', 'bolt.dat (2)']]) {
     await page.reload(); await project('Stops'); await ready();
     await page.evaluate((folder) => { window.showOpenFilePicker = async () => { let at = await navigator.storage.getDirectory(); for (const name of ['device', folder]) at = await at.getDirectoryHandle(name); return [await at.getFileHandle('bolt.dat')]; }; }, folder);
-    await page.keyboard.press('Control+o'); await until('open from ' + folder, tabs, ['bolt.dat']);
+    await page.keyboard.press('Control+o'); await until('open from ' + folder, tabs, [name]);
   }
   await page.keyboard.press('Alt+o'); await page.getByRole('dialog').getByRole('button', { name: /^bolt\.dat/ }).nth(1).click();
-  await until('both are open', tabs, ['bolt.dat', 'bolt.dat']); await until('the first one again', text, '0 Bolt of A\n');
+  await until('both are open', tabs, ['bolt.dat (2)', 'bolt.dat']); await until('the first one again', text, '0 Bolt of A\n');
 
   // Any name can be the one of a project.
   await find('New project'); await fill({ 'Name of the project': 'Library' }); await until('beside the library itself', () => page.getByRole('heading', { name: 'Library', exact: true }).count(), 2);

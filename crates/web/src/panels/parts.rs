@@ -189,7 +189,7 @@ fn FileLine(file: FileKey) -> Element {
         open.map_or_else(|| file.path.rsplit('/').next().unwrap_or_default().to_owned(), |open| open.name().to_owned());
     let is_lost = file.layer == Layer::Project && Kind::of_path(&file.path).is_none();
     let state = open
-        .filter(|open| open.is_changed())
+        .filter(|open| open.is_unsaved())
         .map(|open| if open.is_new() { "New, not saved yet" } else { "Not saved yet" });
     let hint = if is_lost {
         format!("{} isn't in a folder where other parts find it", file.path)

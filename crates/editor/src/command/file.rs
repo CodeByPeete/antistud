@@ -173,6 +173,14 @@ fn home(kind: What, name: &str) -> Result<Home, Problem> {
     Ok(Home::new(Layer::Project, Kind::ALL[kind as usize], &name))
 }
 
+/// The place of a file that isn't in any project, like that of a part. The user chooses its folder when it is written.
+fn beside(part: &Part, home: &Home) -> Home {
+    if home.name().eq_ignore_ascii_case(part.name()) {
+        return part.home().clone();
+    }
+    Home { layer: Layer::Beside, path: home.name().to_owned() }
+}
+
 /// The name and the kind that a part has now.
 fn present_place(editor: &Editor, _: &Viewing) -> Place {
     let place = |part: &Part| Place { kind: What::ALL[part.home().kind() as usize], name: part.name().to_owned() };
@@ -222,7 +230,10 @@ fn save_as(editor: &mut Editor, _: &mut Viewing, Place { kind, name }: Place) ->
     if name.to_ascii_lowercase().ends_with(".zip") {
         return Ok(Request::Export { part: id, name: Some(name.to_owned()) });
     }
-    let home = home(kind, name)?;
+    let mut home = home(kind, name)?;
+    if part.home().layer == Layer::Beside {
+        home = beside(part, &home);
+    }
     let is_same = home.key().path == part.home().key().path;
     let id = if is_same && !part.is_read_only() {
         id
@@ -236,13 +247,16 @@ fn save_as(editor: &mut Editor, _: &mut Viewing, Place { kind, name }: Place) ->
 
 fn rename(editor: &mut Editor, _: &mut Viewing, Place { kind, name }: Place) -> Result<&'static str, Problem> {
     let (part, mut home) = (editor.shown()?, home(kind, &name)?);
+    let mut follows = "The file follows when you save";
     match part.home().layer {
-        // A file that isn't in any project stays in its folder.
-        Layer::Beside => home = Home { layer: Layer::Beside, path: home.name().to_owned() },
+        // A page can only write where the user said so, and never take a file away from there.
+        Layer::Beside => {
+            (home, follows) = (beside(part, &home), "Choose where it goes when you save. The old file stays")
+        }
         Layer::Unofficial => home.layer = Layer::Unofficial,
         Layer::Project | Layer::Official => {}
     }
-    editor.rename(part.id(), home).map(|()| "The file follows when you save")
+    editor.rename(part.id(), home).map(|()| follows)
 }
 
 fn step(editor: &mut Editor, by: usize) -> Result<(), Problem> {

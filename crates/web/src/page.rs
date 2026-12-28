@@ -94,6 +94,16 @@ pub fn next_frame(act: impl FnOnce(f64) + 'static) {
     }
 }
 
+/// Does something after so many milliseconds.
+pub fn later(milliseconds: f64, act: impl FnOnce() + 'static) {
+    if let Some(window) = web_sys::window() {
+        let act = Closure::once_into_js(act);
+        // Longer times than this are none for a browser.
+        let time = milliseconds.clamp(0.0, f64::from(i32::MAX)) as i32;
+        let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(act.unchecked_ref(), time);
+    }
+}
+
 /// How wide and high the page is.
 pub fn size() -> Option<[f64; 2]> {
     let window = web_sys::window()?;

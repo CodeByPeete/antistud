@@ -4,8 +4,9 @@ use std::collections::{BTreeMap, HashMap};
 use ldraw::Document;
 use serde::Serialize;
 
-use super::{Home, Splice, spliced, splices};
-use crate::{Editor, Part, PartId};
+use super::{Home, Splice, renamed, spliced, splices};
+use crate::part::{File, Filing};
+use crate::{Editor, Part, PartId, Problem, Step};
 use store::{Store, StoreError};
 
 /// Keeps a copy of everything that isn't saved, so that nothing is lost if the program ends at any moment.
@@ -32,8 +33,8 @@ struct Kept {
 pub struct Unsaved {
     /// The project it was open in.
     pub project: String,
-    /// Where its file is, or would be.
-    pub home: Home,
+    /// Which file it has and what that said. Whoever goes on with the part has to know if others wrote it meanwhile.
+    filing: Filing,
     /// The part with all changes.
     pub document: Document,
 }
@@ -80,7 +81,9 @@ impl Safety {
     async fn keep_all<S: Store>(&self, id: PartId, part: &Unsaved, store: &S) -> Result<Kept, StoreError> {
         let old = beginning_with(store, &format!("{}/{}-", self.session, id.0)).await?;
         let round = old.iter().filter_map(|path| Some(numbers(path)?[1] + 1)).max().unwrap_or_default();
-        let content = [&json(&(&part.project, &part.home))?, &b"\n"[..], &part.document.write()].concat();
+        let begun = part.filing.begun.write();
+        let about = json(&(&part.project, &part.filing.home, &part.filing.file, begun.len()))?;
+        let content = [&about, &b"\n"[..], &begun, &part.document.write()].concat();
         store.write(&self.path(id, round, 0), &content).await?;
         remove_all(store, old).await?;
         Ok(Kept { part: part.clone(), round, changes: 0 })
@@ -122,9 +125,14 @@ impl Safety {
 }
 
 impl Unsaved {
+    /// Where its file is, or would be.
+    pub const fn home(&self) -> &Home {
+        &self.filing.home
+    }
+
     /// Whether only what they say may differ.
     fn is_beside(&self, other: &Self) -> bool {
-        self.home == other.home && self.project == other.project
+        self.project == other.project && self.filing.is_same(&other.filing)
     }
 }
 
@@ -161,15 +169,18 @@ async fn rescue_round<S: Store>(store: &S, changes: &BTreeMap<u32, String>) -> R
     };
     let Some(content) = read(0).await? else { return Ok(None) };
     let Some(end) = content.iter().position(|byte| *byte == b'\n') else { return Ok(None) };
-    let Ok((project, home)) = serde_json::from_slice(&content[..end]) else { return Ok(None) };
-    let mut document = Document::read(&content[end + 1..]);
+    let about = serde_json::from_slice::<(String, Home, File, usize)>(&content[..end]);
+    let Ok((project, home, file, length)) = about else { return Ok(None) };
+    let Some((begun, document)) = content[end + 1..].split_at_checked(length) else { return Ok(None) };
+    let filing = Filing { home, file, begun: Document::read(begun) };
+    let mut document = Document::read(document);
     for change in 1.. {
         let Some(content) = read(change).await? else { break };
         let Ok(splices) = serde_json::from_slice::<Vec<Splice>>(&content) else { break };
         let Ok(applied) = document.apply(&spliced(&document, &splices)) else { break };
         document = applied.document;
     }
-    Ok(Some(Unsaved { project, home, document }))
+    Ok(Some(Unsaved { project, filing, document }))
 }
 
 impl Editor {
@@ -177,9 +188,27 @@ impl Editor {
     pub fn unsaved(&self) -> Vec<(PartId, Unsaved)> {
         let unsaved = |part: &Part| Unsaved {
             project: self.project.clone(),
-            home: part.home().clone(),
+            filing: part.filing().clone(),
             document: part.settled().clone(),
         };
         self.changed().map(|part| (part.id(), unsaved(part))).collect()
+    }
+
+    /// Opens a part that was left behind as it was, with all changes as one step. If another version of it is open
+    /// already, this one becomes a part of its own under a name that nobody uses.
+    pub fn bring_back(&mut self, part: Unsaved) -> Result<PartId, Problem> {
+        let Unsaved { filing, document, .. } = part;
+        if self.find_open(&filing.home.key()).is_none() {
+            let id = self.add(filing.home.clone(), false, filing.begun.clone());
+            self.get_mut(id)?.file_as(filing);
+            self.replace_document(id, &document)?;
+            return Ok(id);
+        }
+        let home = self.free_beside(&filing.home).ok_or(Problem::Nothing("free name"))?;
+        let edit = renamed(&document, home.kind(), home.name());
+        let id = self.create(home, Document::default())?;
+        let document = document.apply(&edit).map_or(document, |applied| applied.document);
+        self.edit_part(id, &super::difference(&Document::default(), &document), Step::New)?;
+        Ok(id)
     }
 }

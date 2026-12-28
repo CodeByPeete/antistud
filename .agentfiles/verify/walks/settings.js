@@ -51,7 +51,7 @@ async (page, url, pictures, start) => {
     await field.click(); check(name, await field.getAttribute('aria-checked') !== was);
   }
   await page.keyboard.press('Escape');
-  await page.reload(); await ready();
+  await page.reload(); await ready(); await dialog.getByText('Changes to one.dat are still here').waitFor(); await dialog.getByRole('button', { name: 'Throw them away' }).click();
   same('it stays', [await background(), await root('--icon')], [dracula, '24px']);
 
   // Keys: another one for a command, one that is taken, and the usual one again.

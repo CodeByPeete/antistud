@@ -24,6 +24,7 @@ crc32fast = "1"
 dioxus = { version = "0.7", default-features = false, features = ["hooks", "html", "macro", "mounted", "signals", "web"] }
 ethnum = "1.5"
 futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 imbl = "7"
 js-sys = "0.3"
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }

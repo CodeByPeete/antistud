@@ -32,7 +32,7 @@ impl App {
         for layer in [Layer::Unofficial, Layer::Official] {
             let folder = remembered_folder(library_name(layer)).await;
             let is_there = match folder {
-                Some(folder) => self.allow_folder(&folder).await && self.use_library(layer, folder).await,
+                Some(folder) => self.allow_again(&folder).await && self.use_library(layer, folder).await,
                 None => false,
             };
             if !is_there {
@@ -105,7 +105,7 @@ impl App {
     pub async fn use_project(mut self, name: &str) {
         let folder = remembered_folder(&format!("{PROJECT}{name}")).await;
         let place = match &folder {
-            Some(folder) if self.allow_folder(folder).await => Place::Folder(Folder(folder.clone())),
+            Some(folder) if self.allow_again(folder).await => Place::Folder(Folder(folder.clone())),
             Some(_) => return,
             // What the first window doesn't keep isn't kept here either.
             None => match device::own(&format!("{PROJECTS}/{name}"), !self.is_second).await {
@@ -275,12 +275,7 @@ impl App {
         }
         let Some(Some(folder)) = self.report(device::pick_folder().await) else { return };
         if layer == Layer::Project {
-            let mut name = folder.name();
-            if self.projects().await.contains(&name) && remembered_folder(&format!("{PROJECT}{name}")).await.is_none() {
-                name = format!("{name} (folder)");
-            }
-            device::remember(&format!("{PROJECT}{name}"), &folder).await;
-            return self.switch_project(name).await;
+            return self.work_in(folder).await;
         }
         if device::folder_in(&folder, "parts", false).await.is_err() {
             return self.fail(format!("There is no folder “parts” in “{}”", folder.name()));
@@ -296,6 +291,28 @@ impl App {
             device::remember(library_name(Layer::Unofficial), &inner).await;
             self.use_library(Layer::Unofficial, inner).await;
         }
+    }
+
+    /// Works in a folder that somebody dropped, if that is what they want.
+    pub async fn take_folder(self, folder: FileSystemDirectoryHandle) {
+        let title = format!("Work in the folder “{}”?", folder.name());
+        let text = "Its parts are your project then, and what you save goes into it.";
+        if self.ask(&title, text, &["Work in it", "Cancel"]).await == Some(0) {
+            if device::is_allowed(&folder, true).await {
+                self.work_in(folder).await;
+            } else {
+                self.fail(format!("The browser doesn't allow the folder “{}”", folder.name()));
+            }
+        }
+    }
+
+    async fn work_in(self, folder: FileSystemDirectoryHandle) {
+        let mut name = folder.name();
+        if self.projects().await.contains(&name) && remembered_folder(&format!("{PROJECT}{name}")).await.is_none() {
+            name = format!("{name} (folder)");
+        }
+        device::remember(&format!("{PROJECT}{name}"), &folder).await;
+        self.switch_project(name).await;
     }
 
     /// Uses the libraries that come with the page again.

@@ -250,4 +250,9 @@ impl Settings {
         self.recent.insert(0, recent);
         self.recent.truncate(MOST_RECENT);
     }
+
+    /// Forgets something that isn't there any more.
+    pub fn forget_recent(&mut self, recent: &Recent) {
+        self.recent.retain(|known| known != recent);
+    }
 }

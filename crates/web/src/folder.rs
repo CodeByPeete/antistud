@@ -1,3 +1,4 @@
+use editor::Home;
 use store::{Memory, Packs, Store, StoreError, is_inside};
 use web_sys::{FileSystemDirectoryHandle, FileSystemFileHandle};
 
@@ -47,7 +48,7 @@ fn whole(path: &str, content: Result<Vec<u8>, Failed>) -> Result<Vec<u8>, StoreE
 }
 
 /// Single files that the user chose, wherever they are. The browser remembers them by their paths here, also for the
-/// next time. A new one asks where it goes.
+/// next time.
 #[derive(Debug)]
 pub struct Picked;
 
@@ -73,6 +74,20 @@ impl Picked {
     pub async fn file(path: &str) -> Option<FileSystemFileHandle> {
         device::remembered_file(&format!("{FILE}{path}")).await
     }
+
+    /// Lets the user choose where a new file goes, first in the folder of another one. Gives its path here, or nothing
+    /// if they changed their mind.
+    pub async fn choose(name: &str, beside: Option<&Home>) -> Result<Option<String>, StoreError> {
+        let beside = match beside {
+            Some(home) => Self::file(&home.path).await,
+            None => None,
+        };
+        let Some(file) = device::pick_new(name, beside.as_ref()).await? else { return Ok(None) };
+        // Some systems spell it as it was before.
+        let chosen = file.name();
+        let name = if chosen.eq_ignore_ascii_case(name) { name } else { &chosen };
+        Ok(Some(Self::add(name, &file).await))
+    }
 }
 
 impl Store for Picked {
@@ -86,15 +101,7 @@ impl Store for Picked {
     }
 
     async fn write(&self, path: &str, content: &[u8]) -> Result<(), StoreError> {
-        let file = match Self::file(path).await {
-            Some(file) => file,
-            None => {
-                let name = path.rsplit('/').next().unwrap_or(path);
-                let file = device::pick_new(name).await?.ok_or_else(|| StoreError::Forbidden(path.to_owned()))?;
-                device::remember(&format!("{FILE}{path}"), &file).await;
-                file
-            }
-        };
+        let file = Self::file(path).await.ok_or_else(|| StoreError::Missing(path.to_owned()))?;
         Ok(device::write(&file, content.into()).await?)
     }
 
@@ -119,6 +126,11 @@ impl Store for Site {
 
     async fn read(&self, path: &str) -> Result<Vec<u8>, StoreError> {
         whole(path, device::fetched(&format!("{PACKS}/{path}"), path.contains('/')).await)
+    }
+
+    /// Throws away what is kept of it on the device. The next time it is fetched again.
+    async fn remove(&self, path: &str) -> Result<(), StoreError> {
+        Ok(device::unkeep(&format!("{PACKS}/{path}")).await?)
     }
 }
 

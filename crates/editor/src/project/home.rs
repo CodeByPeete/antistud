@@ -28,6 +28,14 @@ impl Home {
         self.path.rsplit('/').next().unwrap_or(&self.path)
     }
 
+    /// The name that people see. Among files with the same one that the user chose alone, it has a number.
+    pub fn label(&self) -> String {
+        match self.path.split_once('/') {
+            Some((number, name)) if self.layer == Layer::Beside => format!("{name} ({number})"),
+            _ => self.name().to_owned(),
+        }
+    }
+
     /// What its folder says it is. A file in no known folder counts as a part.
     pub fn kind(&self) -> Kind {
         Kind::of_path(&self.path).unwrap_or(Kind::Part)
@@ -67,7 +75,8 @@ impl std::error::Error for WrongName {}
 /// Checks that a file or folder with this name can be made on every system.
 pub fn check_name(name: &str) -> Result<(), WrongName> {
     const DEVICES: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
-    if name.trim().is_empty() {
+    let shown = name.get(..name.len().saturating_sub(4)).filter(|_| name.to_ascii_lowercase().ends_with(".dat"));
+    if shown.unwrap_or(name).trim_matches(|c: char| c == '.' || c.is_whitespace()).is_empty() {
         return Err(WrongName::Empty);
     }
     let stem = name.split('.').next().unwrap_or(name).trim_end().to_ascii_uppercase();

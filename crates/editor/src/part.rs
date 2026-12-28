@@ -231,10 +231,19 @@ impl Part {
         self.saved().is_none()
     }
 
-    /// Whether it is new and has nothing but its first header, so that nothing is lost with it.
+    /// Whether something of it is lost if it goes away now: its file is missing, has another name or says something
+    /// else, and it isn't a draft that nobody has done anything with.
+    pub fn is_unsaved(&self) -> bool {
+        self.is_changed() && !self.is_untouched()
+    }
+
+    /// Whether everything in it, also its name, was made by the program.
     pub fn is_untouched(&self) -> bool {
         let draws = |line: &Arc<Line>| Drawn::of(line.meaning()).is_some();
-        self.followed().is_none() && *self.document() == self.filing.begun && !self.document().lines().any(draws)
+        self.is_draft()
+            && self.followed().is_none()
+            && *self.document() == self.filing.begun
+            && !self.document().lines().any(draws)
     }
 
     /// Whether it is new and has a name that the program made up.

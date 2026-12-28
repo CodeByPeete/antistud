@@ -36,7 +36,7 @@ impl<S: Store> Packs<S> {
 
     /// Opens the pack in a folder.
     pub async fn open(from: Rc<S>, folder: &str) -> Result<Self, StoreError> {
-        let pack = Rc::new(Pack::read(&from.read(&format!("{folder}/index")).await?)?);
+        let pack = Rc::new(whole(&*from, &format!("{folder}/index"), Pack::read).await?);
         Ok(Self { pack, folder: folder.to_owned(), from, recent: RefCell::default(), fetched: RefCell::default() })
     }
 
@@ -64,8 +64,12 @@ impl<S: Store> Packs<S> {
         let waiting = Rc::new(Waiting::default());
         self.fetched.borrow_mut().insert(number, Rc::downgrade(&waiting));
         let path = format!("{}/{number}", self.folder);
-        let block = inflate(&self.from.read(&path).await?, LARGEST).ok_or(StoreError::Damaged(path))?;
-        let block = Rc::new(block);
+        let unpacked = |content: &[u8]| {
+            let block = inflate(content, LARGEST).ok_or_else(|| StoreError::Damaged(path.clone()))?;
+            let mut inside = self.pack.files().iter().filter(|file| file.block == number);
+            inside.try_for_each(|file| file.cut(&block).map(drop)).map(|()| block)
+        };
+        let block = Rc::new(whole(&*self.from, &path, unpacked).await?);
         let mut recent = self.recent.borrow_mut();
         if recent.len() == MOST_RECENT {
             recent.pop_front();
@@ -74,6 +78,21 @@ impl<S: Store> Packs<S> {
         // Those that gave up don't hear it.
         waiting.take().into_iter().for_each(|other| drop(other.send(Rc::clone(&block))));
         Ok(block)
+    }
+}
+
+/// Reads a file that has to make sense. What was kept of it may be damaged, so it is thrown away and read once more.
+async fn whole<S: Store, T>(
+    from: &S,
+    path: &str,
+    read: impl Fn(&[u8]) -> Result<T, StoreError>,
+) -> Result<T, StoreError> {
+    match read(&from.read(path).await?) {
+        Err(damaged @ StoreError::Damaged(_)) => match from.remove(path).await {
+            Ok(()) => read(&from.read(path).await?),
+            Err(_) => Err(damaged),
+        },
+        content => content,
     }
 }
 

@@ -64,7 +64,7 @@ impl Editor {
     fn check_free(&self, home: &Home, own: Option<&Home>) -> Result<(), Problem> {
         check_name(home.name())?;
         let (path, own) = (home.key().path, own.map(Home::key));
-        let layers = [Layer::Project, Layer::Unofficial, Layer::Official];
+        let layers = [Layer::Beside, Layer::Project, Layer::Unofficial, Layer::Official];
         let is_taken = layers.iter().any(|layer| {
             let file = FileKey { layer: *layer, path: Arc::clone(&path) };
             self.find_open(&file).is_some() || own.as_ref() != Some(&file) && self.library().title(&file).is_some()
@@ -75,6 +75,13 @@ impl Editor {
     /// The first draft name that nobody uses.
     pub(crate) fn free_draft(&self) -> Option<Home> {
         let homes = (1..=1000).map(|number| Home::new(Layer::Project, Kind::Part, &format!("{DRAFT}{number}.dat")));
+        homes.into_iter().find(|home| self.check_free(home, None).is_ok())
+    }
+
+    /// The first name like this one, with a number at its end, that nobody uses. It is in the project.
+    pub(crate) fn free_beside(&self, home: &Home) -> Option<Home> {
+        let stem = home.name().strip_suffix(".dat").unwrap_or(home.name());
+        let homes = (2..=1000).map(|number| Home::new(Layer::Project, home.kind(), &format!("{stem}-{number}.dat")));
         homes.into_iter().find(|home| self.check_free(home, None).is_ok())
     }
 
@@ -102,7 +109,7 @@ impl Editor {
         }
         // Some systems take names that differ only in capitals for the same file.
         if home.key() == part.home().key() {
-            return Err(Problem::NameTaken(home.name().to_owned()));
+            return Err(Problem::OnlyCapitals);
         }
         let edit = renamed(part.document(), home.kind(), home.name());
         self.place_at(id, home, &edit)
@@ -277,7 +284,7 @@ impl Editor {
         Some(Saving {
             part: id,
             home: part.home().clone(),
-            document: part.document().clone(),
+            document: part.settled().clone(),
             // In another layer it is a version of its own.
             known: known.filter(|(saved, _)| saved.layer == part.home().layer),
             replaced: Vec::new(),

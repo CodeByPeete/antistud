@@ -5,11 +5,11 @@ use std::collections::BTreeMap;
 use std::error::Error;
 
 use decimal::Decimal;
-use editor::{Editor, Home, PartId, Problem, Safety, Saved, Step, Unsaved, Viewing, file_content};
+use editor::{Editor, Home, PartId, Problem, Safety, Saved, Shelves, Step, Unsaved, Viewing, file_content};
 use ldraw::{Document, Layer, Point};
 use mesh::Placement;
 use pollster::block_on;
-use store::{Memory, Store, StoreError};
+use store::{Memory, Store, StoreError, all};
 
 type Outcome = Result<(), Box<dyn Error>>;
 
@@ -207,7 +207,7 @@ fn whatever_was_written_is_there_after_a_crash() -> Outcome {
             let now: States = editor
                 .parts()
                 .iter()
-                .filter(|part| part.is_changed() && !part.is_untouched())
+                .filter(|part| part.is_unsaved())
                 .map(|part| (part.id(), format!("{} {:?}", part.home().path, part.document().text())))
                 .collect();
             if block_on(safety.keep(&editor.unsaved(), store)).is_err() {
@@ -219,7 +219,7 @@ fn whatever_was_written_is_there_after_a_crash() -> Outcome {
         Ok(kept)
     };
     let rescued = |store: &Memory| -> Vec<String> {
-        found(store).iter().map(|part| format!("{} {:?}", part.home.path, part.document.text())).collect()
+        found(store).iter().map(|part| format!("{} {:?}", part.home().path, part.document.text())).collect()
     };
     for finishes in [false, true] {
         for steps in 1.. {
@@ -306,7 +306,7 @@ fn every_part_that_was_left_behind_is_its_own_matter() -> Outcome {
         block_on(Safety::new(session).keep(&editor.unsaved(), &store))?;
     }
     let left = block_on(Safety::rescue(&store, |_| false))?;
-    let about = left.iter().filter_map(|(_, part)| Some((&*part.as_ref()?.project, part.as_ref()?.home.name())));
+    let about = left.iter().filter_map(|(_, part)| Some((&*part.as_ref()?.project, part.as_ref()?.home().name())));
     let names = [("Hinges", "new.dat"), ("Hinges", "other.dat"), ("Wheels", "new.dat"), ("Wheels", "other.dat")];
     assert_eq!(about.collect::<Vec<_>>(), names);
     // One of them is thrown away, and the others stay.
@@ -363,5 +363,96 @@ fn a_renamed_part_leaves_a_file_that_somebody_else_wrote() -> Outcome {
     // Mine: it goes to the new place.
     assert!(matches!(block_on(saving.anyway([theirs]).run(&store))?, Saved::Written));
     assert_eq!(block_on(store.list())?, ["parts/b.dat"]);
+    Ok(())
+}
+
+/// What one program left behind and the next one found.
+fn left_behind(editor: &Editor) -> Result<Unsaved, Box<dyn Error>> {
+    let store = Memory::default();
+    block_on(Safety::new("one").keep(&editor.unsaved(), &store))?;
+    found(&store).pop().ok_or_else(|| "nothing was left".into())
+}
+
+/// proves: INT-314a INT-330
+#[test]
+fn a_part_that_is_brought_back_still_knows_what_its_file_said() -> Outcome {
+    let (mut before, part) = edited("parts/a.dat", "0 old", "0 mine")?;
+    before.rename(part, home("parts/b.dat"))?;
+    let mut editor = Editor::new();
+    let part = editor.bring_back(left_behind(&before)?)?;
+    let now = editor.get(part).ok_or("no part")?;
+    assert_eq!((now.document().text().as_str(), now.name(), now.is_unsaved()), ("0 mine", "b.dat", true));
+    // Somebody else wrote the file meanwhile.
+    let store: Memory = [("parts/a.dat", "0 theirs")].into_iter().collect();
+    let saving = editor.saving(part).ok_or("nothing to save")?;
+    assert!(matches!(block_on(saving.run(&store))?, Saved::Changed(..)));
+    // Nobody did.
+    let store: Memory = [("parts/a.dat", "0 old")].into_iter().collect();
+    assert!(matches!(block_on(saving.run(&store))?, Saved::Written));
+    assert_eq!(block_on(store.list())?, ["parts/b.dat"]);
+    // One step back is what the file said.
+    editor.run(&mut Viewing::default(), "undo")?;
+    assert_eq!(editor.part().map(|part| part.document().text()), Some("0 old".into()));
+    Ok(())
+}
+
+#[test]
+fn two_versions_of_one_part_both_come_back() -> Outcome {
+    let versions = ["0 one", "0 two", "0 three"].map(|text| left_behind(&edited("parts/a.dat", "0 old", text)?.0));
+    let mut editor = Editor::new();
+    for version in versions {
+        editor.bring_back(version?)?;
+    }
+    let now = editor.parts().iter().map(|part| (part.name(), part.document().text(), part.is_new()));
+    let expected = [("a.dat", "0 one", false), ("a-2.dat", "0 two", true), ("a-3.dat", "0 three", true)];
+    assert_eq!(now.collect::<Vec<_>>(), expected.map(|(name, text, is_new)| (name, text.to_owned(), is_new)));
+    Ok(())
+}
+
+/// A folder somewhere in a network, where every write takes a shorter time than the one before.
+struct Slow {
+    store: Memory,
+    next: Cell<usize>,
+}
+
+impl Store for Slow {
+    async fn list(&self) -> Result<Vec<String>, StoreError> {
+        self.store.list().await
+    }
+    async fn read(&self, path: &str) -> Result<Vec<u8>, StoreError> {
+        self.store.read(path).await
+    }
+    async fn write(&self, path: &str, content: &[u8]) -> Result<(), StoreError> {
+        let mut left = self.next.replace(self.next.get().saturating_sub(5));
+        std::future::poll_fn(|context| {
+            context.waker().wake_by_ref();
+            left = left.saturating_sub(1);
+            if left == 0 { std::task::Poll::Ready(()) } else { std::task::Poll::Pending }
+        })
+        .await;
+        self.store.write(path, content).await
+    }
+}
+
+/// proves: INT-314
+#[test]
+fn a_slow_save_never_replaces_a_later_one() -> Outcome {
+    let slow = Slow { store: [("parts/a.dat", "0 old")].into_iter().collect(), next: Cell::new(20) };
+    let shelves = block_on(Shelves::with(Layer::Project, slow, true))?;
+    let (mut editor, part) = edited("parts/a.dat", "0 old", "0 one")?;
+    let one = editor.saving(part).ok_or("nothing to save")?;
+    editor.write(&[(0..1, vec!["0 two"])], Step::New)?;
+    let two = editor.saving(part).ok_or("nothing to save")?;
+    let saved = block_on(all([shelves.save(&one), shelves.save(&two)]));
+    // The later one sees what the earlier one wrote.
+    assert!(
+        matches!(&saved[..], [Ok(Saved::Written), Ok(Saved::Changed(_, there))] if there.text().starts_with("0 one"))
+    );
+    editor.note_written(&one);
+    let two = editor.saving(part).ok_or("nothing to save")?;
+    assert!(matches!(block_on(shelves.save(&two))?, Saved::Written));
+    let file = home("parts/a.dat");
+    block_on(all([shelves.write(&file, b"0 three"), shelves.write(&file, b"0 four")]));
+    assert_eq!(block_on(shelves.read(&file.key()))?, b"0 four");
     Ok(())
 }

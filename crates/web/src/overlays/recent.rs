@@ -26,7 +26,7 @@ pub fn RecentFiles(#[props(default = usize::MAX)] most: usize) -> Element {
                     }
                 },
                 Icon { name: "file" }
-                span { translate: "no", "{home.name()}" }
+                span { translate: "no", "{home.label()}" }
                 match home.layer {
                     Layer::Beside => rsx! { small { "On this device" } },
                     Layer::Project => rsx! { small { translate: "no", "{project}" } },

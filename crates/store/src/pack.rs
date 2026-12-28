@@ -111,7 +111,7 @@ impl Pack {
         let mut lines = text.lines();
         let release = lines.next().ok_or_else(damaged)?.to_owned();
         let files: Vec<PackedFile> = lines.map(PackedFile::read).collect::<Option<_>>().ok_or_else(damaged)?;
-        if files.iter().flat_map(|file| &file.uses).any(|at| *at as usize >= files.len()) {
+        if files.is_empty() || files.iter().flat_map(|file| &file.uses).any(|at| *at as usize >= files.len()) {
             return Err(damaged());
         }
         let positions = files.iter().enumerate().map(|(at, file)| (lowered(&file.path), at as u32)).collect();

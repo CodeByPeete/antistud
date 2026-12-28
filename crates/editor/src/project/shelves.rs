@@ -1,8 +1,9 @@
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use futures_util::lock::{Mutex, OwnedMutexGuard};
 use ldraw::{Document, FileKey, Layer, Library};
 
 use super::{Filed, Home, Saved, Saving};
@@ -22,6 +23,9 @@ struct Shelf<S> {
     store: Rc<S>,
     is_writable: bool,
     files: RefCell<Files>,
+    /// Whose turn it is to write a file. What is written last must be what somebody saved last, however long the store
+    /// takes for each.
+    turns: RefCell<BTreeMap<FileKey, Arc<Mutex<()>>>>,
 }
 
 /// Paths as others name them, and as they are spelled.
@@ -36,6 +40,23 @@ pub struct News {
     pub gone: Vec<FileKey>,
     /// Files that say something else.
     pub rewritten: Vec<(FileKey, Document)>,
+}
+
+impl<S> Shelf<S> {
+    /// Waits until nobody else writes these files.
+    async fn turn(&self, files: BTreeSet<FileKey>) -> Vec<OwnedMutexGuard<()>> {
+        let turns: Vec<Arc<Mutex<()>>> = {
+            let mut turns = self.turns.borrow_mut();
+            turns.retain(|_, turn| Arc::strong_count(turn) > 1);
+            files.into_iter().map(|file| Arc::clone(turns.entry(file).or_default())).collect()
+        };
+        let mut guards = Vec::with_capacity(turns.len());
+        // Always in the same order, so that nobody waits for each other.
+        for turn in turns {
+            guards.push(turn.lock_owned().await);
+        }
+        guards
+    }
 }
 
 impl<S> Clone for Shelves<S> {
@@ -93,7 +114,7 @@ impl<S: Store> Shelves<S> {
     /// One store for a layer. When two names in it differ only in capitals, the first one counts.
     pub async fn with(layer: Layer, store: S, is_writable: bool) -> Result<Self, StoreError> {
         let files = RefCell::new(list(layer, &store).await?);
-        Ok(Self(vec![Rc::new(Shelf { layer, store: Rc::new(store), is_writable, files })]))
+        Ok(Self(vec![Rc::new(Shelf { layer, store: Rc::new(store), is_writable, files, turns: RefCell::default() })]))
     }
 
     /// Adds stores behind those that are there already.
@@ -161,6 +182,7 @@ impl<S: Store> Shelves<S> {
     /// Creates or replaces a file of a layer. One that is there keeps its spelling.
     pub async fn write(&self, home: &Home, content: &[u8]) -> Result<(), StoreError> {
         let shelf = self.to_write(home.layer).ok_or_else(|| StoreError::Forbidden(home.path.clone()))?;
+        let _turn = shelf.turn(BTreeSet::from([home.key()])).await;
         let known = shelf.files.borrow().get(&home.key()).cloned();
         shelf.store.write(known.as_ref().unwrap_or(&home.path), content).await?;
         shelf.files.borrow_mut().entry(home.key()).or_insert_with(|| home.path.clone());
@@ -170,6 +192,7 @@ impl<S: Store> Shelves<S> {
     /// Writes a part into its file, see [`Saving::run`].
     pub async fn save(&self, saving: &Saving) -> Result<Saved, StoreError> {
         let shelf = self.to_write(saving.home.layer).ok_or_else(|| StoreError::Forbidden(saving.home.path.clone()))?;
+        let _turn = shelf.turn(std::iter::once(&saving.home).chain(saving.old()).map(Home::key).collect()).await;
         let saved = saving.run(&*shelf.store).await?;
         if matches!(saved, Saved::Written) {
             if let Some(old) = saving.old() {

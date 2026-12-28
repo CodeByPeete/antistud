@@ -78,6 +78,8 @@ pub enum Problem {
     Name(WrongName),
     /// There is a file with this name already.
     NameTaken(String),
+    /// Only the capitals of the name would be others.
+    OnlyCapitals,
     /// A file is empty, or larger than a picture in a part may be.
     PictureSize(DataLimit),
     /// What a part has as a picture is none, or it is larger than this.
@@ -104,6 +106,9 @@ impl fmt::Display for Problem {
             Self::Tool(refusal) => refusal.fmt(out),
             Self::Name(wrong) => wrong.fmt(out),
             Self::NameTaken(name) => write!(out, "There is a file with the name {name} already"),
+            Self::OnlyCapitals => {
+                out.write_str("Many computers take names that differ only in capitals for the same. Choose another one")
+            }
             Self::PictureSize(limit) => {
                 write!(
                     out,
@@ -229,9 +234,9 @@ impl Editor {
         self.part().ok_or(Problem::NoPart)
     }
 
-    /// All parts with something that isn't in a file, except for new ones that say nothing yet.
+    /// All parts with something that isn't in a file.
     pub fn changed(&self) -> impl Iterator<Item = &Part> {
-        self.parts.iter().filter(|part| part.is_changed() && !part.is_untouched())
+        self.parts.iter().filter(|part| part.is_unsaved())
     }
 
     pub(crate) fn part_mut(&mut self) -> Result<&mut Part, Problem> {

@@ -326,9 +326,9 @@ fn OpenParts() -> Element {
                                 translate: "no",
                                 aria_selected: Some(id) == shown,
                                 onclick: move |_| app.editor.write().show(id),
-                                "{part.name()}"
+                                "{part.home().label()}"
                             }
-                            if part.is_changed() {
+                            if part.is_unsaved() {
                                 i { class: "stud", title: "Not saved yet" }
                             }
                             IconButton { icon: "close", label: "Close {part.name()}", onclick: move |()| soon(app.close(id)) }
