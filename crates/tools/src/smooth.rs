@@ -53,7 +53,7 @@ impl Operation for Smooth {
         let place = |corner: usize| self.axes.choose(tidied(points[corner]), points[corner]);
         let moves: BTreeMap<_, _> = rings.iter().map(|(corner, _)| (*corner, place(*corner))).collect();
         draft.move_corners(&moves);
-        let counts = vec![Count::new(moves.len(), "point", "points")];
+        let counts = vec![Count::new(moves.len(), "point moved", "points moved")];
         let select = Select::These(Selection { points: keyed(moves.into_values()), ..Selection::default() });
         Ok(Output { edit: draft.finish(), select, counts, ..Output::default() })
     }

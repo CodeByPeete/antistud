@@ -1661,6 +1661,7 @@ subdivision.linetocondline	ok	17
 subdivision.meshreduce	ok	3526	Collapsed 29 edges.
 subdivision.mirrored.ytruder	ok	69	
 subdivision.normal.tjunction	ok	4227	Found 0 T-Junctions on edges.
+subdivision.onto.set	ok	71	
 subdivision.plane.ytruder	ok	34	
 subdivision.problems	ok	70	
 subdivision.rectifier	ok	70	
@@ -1715,6 +1716,8 @@ surface_intersection.flatten	ok	3
 surface_intersection.like-edge.hand	ok	2	
 surface_intersection.like-face.hand	ok	1	
 surface_intersection.like-point.hand	ok	0	
+surface_intersection.onto-and-apart.set	ok	6	
+surface_intersection.onto.set	ok	76	
 surface_intersection.point.hand	ok	0	
 surface_intersection.problems	ok	2	
 surface_intersection.toward-point.hand	ok	0	

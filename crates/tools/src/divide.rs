@@ -140,7 +140,10 @@ impl Operation for SplitLines {
         let first = draft.next();
         let shapes = cut_edges(&mut draft, &edges, &Cut::into_equal(self.parts));
         join_triangles(&mut draft, first);
-        let counts = vec![Count::new(edges.len(), "edge split", "edges split"), Count::new(shapes, "shape", "shapes")];
+        let counts = vec![
+            Count::new(edges.len(), "edge split", "edges split"),
+            Count::new(shapes, "shape divided", "shapes divided"),
+        ];
         Ok(Output { edit: draft.finish(), select: Select::These(<_>::default()), counts, ..Output::default() })
     }
 }

@@ -42,7 +42,7 @@ fn aside() -> Placement<Decimal> {
     Placement { matrix, offset: point(1, 2, 3) }
 }
 
-/// proves: DLG-080 DLG-081 DLG-092 DLG-093 DLG-099 DLG-100
+/// proves: DLG-023 DLG-080 DLG-081 DLG-092 DLG-093 DLG-099 DLG-100
 #[test]
 fn values_come_from_the_handles_the_selection_and_the_clipboard() {
     let (mut editor, viewing) = (editor("0 !LPE VERTEX 7 8 9\n2 24 0 0 0 1 0 0"), Viewing::default());
@@ -56,6 +56,9 @@ fn values_come_from_the_handles_the_selection_and_the_clipboard() {
     assert_eq!(offer("rotate", "frame", "Part"), "0 0 0 1 0 0 0 1 0 0 0 1");
     assert_eq!(offer("move", "by", "To the handles"), "1 2 3");
     assert_eq!(offer("move", "by", "Back from the handles"), "-1 -2 -3");
+    assert_eq!(offer("join-points", "direction", "X of the handles"), "0 1 0");
+    assert_eq!(offer("join-points", "direction", "Y of the handles"), "-1 0 0");
+    assert_eq!(offer("join-points", "direction", "Z of the handles"), "0 0 1");
     assert_eq!(offer("set-coordinates", "to", "Handles"), "1 2 3");
     assert_eq!(offer("set-coordinates", "to", "Selected point"), "4 5 6");
     assert_eq!(offer("set-coordinates", "to", "Copied point"), "7 8 9");

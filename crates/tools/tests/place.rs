@@ -59,7 +59,7 @@ fn scales() {
     compare("scale", "scale", 1e-9, |given| [common_settings(given), vec![("by", point(given, XYZ, "1"))]].concat());
 }
 
-/// proves: GEB-047 DLG-097 DLG-102
+/// proves: GEB-047 DLG-097 DLG-102 WRK-115
 #[test]
 #[ignore = "needs oracle/setup"]
 fn sets_coordinates() {

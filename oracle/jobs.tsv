@@ -1888,3 +1888,6 @@ full-bodies-lines.select-all	fulltest.txt	select-all	lines=false	select=none	res
 full-bodies.select-colours	fulltest.txt	select-colours	select=1-40	result=bodies
 full-bodies.select-inverse	fulltest.txt	select-inverse	select=none	result=bodies
 complex-bodies.select-all	complex_csg.txt	select-all	select=none	result=bodies
+surface_intersection.onto.set	surface_intersection.txt	set	x=.03	y=-17.51	z=0	axes=XYZ	select=none	points=2.62 -17.84 0	adjacent=true
+surface_intersection.onto-and-apart.set	surface_intersection.txt	set	x=.03	y=-17.51	z=0	axes=XYZ	select=none	points=-5.12 -24.98 0	adjacent=true
+subdivision.onto.set	subdivision.txt	set	x=-9.015	y=20.725	z=-11.34	axes=XYZ	select=none	points=-10.11 17.82 -8.04	adjacent=true

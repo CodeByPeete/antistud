@@ -1,5 +1,6 @@
 // Uses every tool once on the page: writes a part, selects lines of it, fills the form, reads the sentence, applies it
 // and reads the part. One row per tool. The other walks have the tools that make something from nothing.
+// proves: GEB-009 GEA-114a
 async (page, url, pictures, table) => {
   const square = '4 16 -20 0 -20 -20 0 20 20 0 20 20 0 -20';
   const wall = '4 16 -20 0 -20 20 0 -20 20 20 -20 -20 20 -20';
@@ -29,11 +30,23 @@ async (page, url, pictures, table) => {
     ['Cut where faces cross', [square, across], [1, 1], {},
       `${across} | 3 16 -20 0 -20 -20 0 20 0 0 20 | 3 16 20 0 20 20 0 -20 0 0 -20 | 3 16 -20 0 -20 0 0 20 0 0 -20 | 3 16 20 0 20 0 0 -20 0 0 20`],
     ['Cut with a stencil', ['4 4 -5 -5 -20 5 -5 -20 5 5 -20 -5 5 -20', '4 16 -20 -20 0 20 -20 0 20 20 0 -20 20 0'], [1, 1], {},
-      '4 4 -5 -5 -20 5 -5 -20 5 5 -20 -5 5 -20 | 3 4 -5 -5 0 5 -5 0 5 5 0 | 3 4 5 5 0 -5 5 0 -5 -5 0', 'Front'],
+      '4 4 -5 -5 -20 5 -5 -20 5 5 -20 -5 5 -20 | 4 4 5 -5 0 5 5 0 -5 5 0 -5 -5 0', 'Front'],
     ['Pattern from lines', outline, [1, 4], {}, [...outline, '3 16 0 0 0 20 0 0 20 0 20', '3 16 0 0 0 20 0 20 0 0 20'].join(' | ')],
     ['Halve and mirror', [square, '2 24 0 0 5 1 0 5'], [1, 1], {},
       `0 !LPE TODO SymSplitter: Section in front of the plane. | 2 24 0 0 5 1 0 5 | 0 !LPE TODO SymSplitter: Section between the plane. | ${square} | 0 !LPE TODO SymSplitter: Section behind the plane.`],
     ['Find overlapping faces', [square, '4 16 -10 0 -10 -10 0 10 10 0 10 10 0 -10'], [1, 1], {}, `${square} | 4 16 -10 0 -10 -10 0 10 10 0 10 10 0 -10`],
+    ['Join close points', ['2 24 0 0 0 10 0 0', '2 24 10.001 0 0 20 0 0'], [1, 1], {}, '2 24 0 0 0 10.0005 0 0 | 2 24 10.0005 0 0 20 0 0', 'Look from above'],
+    ['Join points', ['3 16 0 0 0 20 0 0 0 0 20', '2 24 20 4 0 40 7 0', '2 24 20 0 0 20 4 0'], [3, 3], {}, '3 16 0 0 0 20 2 0 0 0 20 | 2 24 20 2 0 40 7 0'],
+    ['Close T-junctions', ['3 16 0 0 0 20 0 0 10 0 20', '3 16 0 0 0 10 0 0 5 0 -9', '3 16 10 0 0 20 0 0 15 0 -9'], [1, 1], {}, '4 16 5 0 -9 0 0 0 10 0 20 10 0 0 | 4 16 15 0 -9 10 0 0 10 0 20 20 0 0'],
+    ['Use fewer triangles', ['3 16 0 0 0 10 0 0 0 0 10', '3 16 10 0 0 20 0 0 0 0 10', '3 16 0 0 0 0 0 -10 10 0 0', '3 16 10 0 0 0 0 -10 20 0 0'], [1, 1], {}, '3 16 0 0 0 20 0 0 0 0 10 | 3 16 0 0 0 0 0 -10 20 0 0'],
+    ['Remove broken shapes', ['2 24 1 1 1 1 1 1', '3 16 0 0 0 1 0 0 2 0 0', square], [1, 1], {}, square],
+    ['Lines to conditional lines', ['3 16 0 0 0 20 0 0 0 0 20', '3 16 0 0 0 0 10 -20 20 0 0', '2 24 0 0 0 20 0 0'], [3, 3], {}, '3 16 0 0 0 20 0 0 0 0 20 | 3 16 0 0 0 0 10 -20 20 0 0 | 5 24 0 0 0 20 0 0 0 0 20 0 10 -20'],
+    ['Turn diagonal', ['3 16 -20 0 -20 -20 0 20 20 0 20', '3 16 20 0 20 20 0 -20 -20 0 -20'], [1, 2], {}, '3 16 -20 0 20 20 0 20 20 0 -20 | 3 16 20 0 -20 -20 0 -20 -20 0 20'],
+    ['Split lines', ['2 24 0 0 0 10 0 0'], [1, 1], { Parts: '4' }, '2 24 0 0 0 2.5 0 0 | 2 24 2.5 0 0 5 0 0 | 2 24 5 0 0 7.5 0 0 | 2 24 7.5 0 0 10 0 0'],
+    ['Join into rectangles', ['3 16 -20 0 -20 -20 0 20 20 0 20', '3 16 20 0 20 20 0 -20 -20 0 -20'], [1, 1], {}, '4 16 -20 0 20 20 0 20 20 0 -20 -20 0 -20'],
+    ['Split into triangles', [square], [1, 1], {}, '3 16 -20 0 -20 -20 0 20 20 0 20 | 3 16 20 0 20 20 0 -20 -20 0 -20'],
+    ['Subdivide', [square], [1, 1], {}, '4 16 -10 0 -10 -20 0 0 0 0 0 0 0 -20 | 4 16 -10 0 10 0 0 20 0 0 0 -20 0 0 | 4 16 10 0 10 20 0 0 0 0 0 0 0 20 | 4 16 10 0 -10 0 0 -20 0 0 0 20 0 0'],
+    ['Smooth', ['3 16 0 -8 0 20 0 0 0 0 20', '3 16 0 -8 0 0 0 20 -20 0 0', '3 16 0 -8 0 -20 0 0 0 0 -20', '3 16 0 -8 0 0 0 -20 20 0 0'], [1, 4], { Strength: '.5' }, '3 16 0 -4 0 20 0 0 0 0 20 | 3 16 0 -4 0 0 0 20 -20 0 0 | 3 16 0 -4 0 -20 0 0 0 0 -20 | 3 16 0 -4 0 0 0 -20 20 0 0', 'Front'],
     ['Sort lines', ['3 16 0 0 0 1 0 0 0 1 0', '2 24 0 0 0 1 0 0'], [1, 2], {}, '2 24 0 0 0 1 0 0 | 3 16 0 0 0 1 0 0 0 1 0'],
   ];
   const { out } = table; page.setDefaultTimeout(5000); await table.fresh(); await table.open('tools.dat', ['0 Tools']);
@@ -55,5 +68,17 @@ async (page, url, pictures, table) => {
     const found = (await page.locator('.cm-line').allInnerTexts()).slice(1).map((text) => text.trim()).join(' | ');
     table.check(`${tool}: ${sentence} [${button}]`, found === wanted, { found, wanted });
   }
+
+  // What a tool would do follows every value, and leaves the part alone.
+  const shown = async () => (await line(1).innerText()).trim(); const choose = async (tool) => { await right.getByRole('button', { name: tool, exact: true }).click(); await table.soon(300); };
+  await line(0).click(); await page.keyboard.press('Control+a'); await page.keyboard.insertText(['0 Tools', ...rows.find(([tool]) => tool === 'Smooth')[1]].join('\n')); await table.soon(200); await page.keyboard.press('Control+a'); await table.soon();
+  await choose('Smooth'); const seenAs = [];
+  for (const strength of ['1', '.25', '-1']) { await right.getByRole('textbox', { name: 'Strength', exact: true }).fill(strength); await table.soon(300); seenAs.push(await shown()); await table.shot(`smooth-${strength}`); }
+  table.same('smoothed as strongly as the form says', seenAs, ['3 16 0 0 0 20 0 0 0 0 20', '3 16 0 -6 0 20 0 0 0 0 20', '3 16 0 -16 0 20 0 0 0 0 20']);
+  await table.press('All tools', right); table.same('nothing has changed', await shown(), '3 16 0 -8 0 20 0 0 0 0 20');
+  // A tool remembers its settings, also after a new start.
+  const rect = right.getByRole('switch', { name: 'Make rect primitives' });
+  await choose('Join into rectangles'); table.same('no rect primitives at first', await rect.isChecked(), false); await rect.click(); await table.soon(1500);
+  page.once('dialog', (dialog) => dialog.accept()); await page.goto(url); await table.soon(1500); await table.open('tools.dat', [square]); await table.run('Join into rectangles'); table.same('rect primitives from now on', await rect.isChecked(), true);
   return out;
 }
