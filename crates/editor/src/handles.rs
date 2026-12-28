@@ -5,7 +5,7 @@ use tools::measure::exact;
 use tools::{Axes, Motion, Snap, whole};
 use viewport::Frame;
 
-use crate::{Act, Editor, Form, Role, Sketch, Viewing};
+use crate::{Act, Editor, Role, Sketch, Viewing};
 
 /// How things are moved by hand.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -188,12 +188,11 @@ impl Handles {
     /// The handles for `act` on a pivot, as seen in a view.
     pub fn new(pivot: Placement<Decimal>, act: Act, frame: Frame, handling: &Handling) -> Self {
         let pivot = handling.pivot(pivot);
-        let [x, y, _] = frame.project(pivot.offset.real()).0;
         let is_small = frame.area.width.min(frame.area.height) < SMALL;
         Self {
             pivot,
             axes: pivot.matrix.columns().map(|axis| axis.real().unit().unwrap_or_default()),
-            middle: [x, y],
+            middle: frame.place(pivot.offset.real()),
             arrow: ARROW[usize::from(is_small)],
             act,
             frame,
@@ -318,41 +317,34 @@ impl Handles {
                 Handle::Turn(Axes::ALL) | Handle::Pan => (Role::Quiet, false),
                 _ => (Role::Axis(self.colour(handle)), false),
             };
-            let line = |points, factor| {
-                let width = thick(if is_held { HELD_WIDTH } else { WIDTH }, factor);
-                Sketch { form: Form::Line { points, width }, role }
-            };
+            let line =
+                |points, factor| Sketch::line(points, thick(if is_held { HELD_WIDTH } else { WIDTH }, factor), role);
             match (handle, &points[..]) {
                 (Handle::Turn(Axes::ALL) | Handle::Pan, _) => sketches.push(line(points, look.outer)),
                 (Handle::Turn(_), _) => sketches.push(line(points, look.ring)),
-                (Handle::Move(_) | Handle::Scale(_), [_, _, _, ..]) => {
-                    sketches.push(Sketch { form: Form::Area(points), role });
-                }
+                (Handle::Move(_) | Handle::Scale(_), [_, _, _, ..]) => sketches.push(Sketch::area(points, role)),
                 (Handle::Move(axes) | Handle::Scale(axes), [.., head]) => {
                     let head = *head;
                     if points.len() > 1 {
                         sketches.push(line(points, look.line));
                     }
-                    let form = if matches!(handle, Handle::Move(_)) {
-                        Form::Dot { at: head, radius: thick(HEAD, look.head) }
+                    let end = if matches!(handle, Handle::Move(_)) {
+                        Sketch::dot(head, thick(HEAD, look.head), role)
                     } else {
                         let half = thick(BOX, look.box_size);
                         let corners = [[-half, -half], [half, -half], [half, half], [-half, half]];
-                        Form::Area(corners.map(|[x, y]| [head[0] + x, head[1] + y]).to_vec())
+                        Sketch::area(corners.map(|[x, y]| [head[0] + x, head[1] + y]), role)
                     };
-                    let words = axes.each().map(|axis| ["X", "Y", "Z"][axis]).collect();
-                    sketches.extend([
-                        Sketch { form, role },
-                        Sketch { form: Form::Words { at: head, words }, role: Role::OnColour },
-                    ]);
+                    let words: String = axes.each().map(|axis| ["X", "Y", "Z"][axis]).collect();
+                    sketches.extend([end, Sketch::words(head, words, Role::OnColour)]);
                 }
                 _ => {}
             }
         }
         if self.act != Act::Select {
             let radius = thick(MIDDLE, look.middle);
-            let dot = |radius, role| Sketch { form: Form::Dot { at: self.middle, radius }, role };
-            sketches.extend([dot(radius + OUTLINE, Role::Ink), dot(radius, Role::OnColour)]);
+            let outline = Sketch::dot(self.middle, radius + OUTLINE, Role::Ink);
+            sketches.extend([outline, Sketch::dot(self.middle, radius, Role::OnColour)]);
         }
         sketches
     }

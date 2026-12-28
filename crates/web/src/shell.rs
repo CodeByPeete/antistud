@@ -1,5 +1,6 @@
 use dioxus::prelude::*;
-use editor::{Clip, Editor, NarrowPlace, Part, PartId, Places, TextSide};
+use editor::{Editor, NarrowPlace, Part, PartId, Places, TextSide};
+use tools::Clip;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::convert::FromWasmAbi;
 use wasm_bindgen::prelude::Closure;

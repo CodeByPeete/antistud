@@ -72,7 +72,7 @@ impl Stage {
             hidden: part.hidden(),
             preview: part.preview().unwrap_or(&nothing),
             bodies: &self.bodies,
-            carry: part.drag.as_ref().filter(|_| part.answer().is_none()).and_then(Drag::carry),
+            carry: part.drag.as_ref().filter(|_| part.answer().is_none()).and_then(Drag::carries),
             setup: &setup,
         });
         (self.part, self.scene, self.range) = (Some(part.id()), painting.scene, painting.range);

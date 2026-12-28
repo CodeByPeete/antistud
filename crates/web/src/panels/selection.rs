@@ -314,7 +314,7 @@ fn OnePoint() -> Element {
     let mut taken = use_signal(|| None::<Point>);
     let point = use_memo(move || app.editor.read().middle());
     let move_to = use_callback(move |to: Point| {
-        if app.editor.peek().has_point(to) {
+        if app.editor.peek().point_at(to).is_some() {
             taken.set(Some(to));
         } else {
             taken.set(None);

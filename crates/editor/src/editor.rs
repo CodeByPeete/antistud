@@ -4,11 +4,11 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use ldraw::{Author, Change, Document, Edit, FileKey, Library, Limits, LineId, Palette};
-use tools::{Refusal, Select, Selection, Tool, WrongSetting};
+use tools::{Clip, Refusal, Select, Selection, Tool, WrongSetting};
 
 use crate::history::Step;
 use crate::part::{Answer, Part, PartId, Trial};
-use crate::{Clip, Job, JobResult};
+use crate::{Job, JobResult};
 
 /// All open parts and what they need: the whole app without a screen. Pages, the command line and agents only call it.
 #[derive(Debug)]

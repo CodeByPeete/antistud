@@ -5,7 +5,6 @@
 //! [`Request`].
 
 mod adding;
-mod carrying;
 mod clipboard;
 mod command;
 mod completion;
@@ -37,7 +36,6 @@ mod theme;
 mod viewing;
 
 pub use adding::{Adding, Addition, Pressed, Touch};
-pub use clipboard::Clip;
 pub use command::{Command, Done, Group, Request, commands, counted};
 pub use completion::{Completion, KINDS, Suggestion};
 pub use contents::{Contents, kind_name};

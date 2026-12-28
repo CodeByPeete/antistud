@@ -11,10 +11,10 @@ use ldraw::{
     Palette, Placed, Point, Shape, flatten,
 };
 use mesh::{Bounds, Facet, Fold, Folds, Matrix, Placement, Vector, VertexKey, bulges};
-use tools::Selection;
+use tools::{Carried, Selection};
 use viewport::{Decal, Face, Ink, Instance, Layer, Mark, Model, Occasion, Projection, Scene, Side, Tag};
 
-use crate::carrying::{Carried, Carry};
+use crate::part::Drag;
 
 use brush::{Manner, Tones, UNKNOWN, border, dot, line, marked, turned};
 use folds::folds_in;
@@ -36,8 +36,8 @@ pub struct Subject<'a> {
     pub preview: &'a BTreeSet<LineId>,
     /// Surfaces that belong to a line without being written there, as those of solid bodies.
     pub bodies: &'a BTreeMap<LineId, Arc<[Shape]>>,
-    /// What only changes its place at the moment.
-    pub carry: Option<Carry<'a>>,
+    /// The movement, if something only changes its place at the moment.
+    pub carry: Option<&'a Drag>,
     /// What everything depends on.
     pub setup: &'a Setup,
 }
@@ -173,7 +173,7 @@ impl Painter {
         let entry = |item: &&Item, line: &Arc<Line>| entry(subject, item, line, &prints);
         let still = still.iter().filter_map(|item| Some(entry(item, subject.document.line_at(item.position)?)));
         let still = still.chain(bodies(subject));
-        if let Some(Carry { what, start, .. }) = subject.carry {
+        if let Some(Drag { carried: what, start, .. }) = subject.carry {
             // Nothing but its place changes while it is carried, except for the mark of what comes along.
             let key = (Arc::clone(what), subject.preview.is_empty());
             if !self
@@ -181,7 +181,7 @@ impl Painter {
                 .as_ref()
                 .is_some_and(|(before, is_unmarked)| Arc::ptr_eq(before, what) && *is_unmarked == key.1)
             {
-                let entries = carried.iter().filter_map(|item| Some(entry(item, start.line(item.line)?)));
+                let entries = carried.iter().filter_map(|item| Some(entry(item, start.document.line(item.line)?)));
                 self.carried.paint(&mut maker, subject, entries, Vec::new(), &self.still);
                 self.carries = Some(key);
             }
@@ -193,7 +193,7 @@ impl Painter {
             (self.carried, self.carries) = (Group::default(), None);
         }
         self.still.show(&mut painting, None);
-        self.carried.show(&mut painting, subject.carry.map(|carry| carry.by));
+        self.carried.show(&mut painting, subject.carry.map(|carry| carry.by.to()));
         if setup.needs.bulges {
             self.bulged = show_bulges(subject, &mut painting.scene, &std::mem::take(&mut self.bulged));
         }
@@ -209,14 +209,14 @@ impl Painter {
             }
         }
         // While all of them are carried, they are the same ones in another place.
-        let held = subject.carry.map_or(&subject.selection.points, |carry| &carry.selection.points);
+        let held = subject.carry.map_or(&subject.selection.points, |carry| &carry.start.selection.points);
         let points = held_points(held).map(|model| match self.points.take() {
             Some(before) if *before == model => before,
             _ => Arc::new(model),
         });
         self.points.clone_from(&points);
         painting.scene.instances.extend(points.map(|points| Instance {
-            placement: subject.carry.map_or(Placement::IDENTITY, |carry| carry.by).to(),
+            placement: subject.carry.map_or(Placement::IDENTITY, |carry| carry.by.to()),
             ..Instance::plain(points, UNKNOWN, UNKNOWN)
         }));
         self.images.clean();

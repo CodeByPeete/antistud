@@ -138,7 +138,7 @@ impl Search<'_> {
 
     /// Where something is on the screen.
     fn place(&self, hit: &Hit) -> Vector {
-        let [x, y, _] = self.view.frame.project(hit.at).0;
+        let [x, y] = self.view.frame.place(hit.at);
         Vector([x, y, 0.0])
     }
 
@@ -170,7 +170,7 @@ impl Search<'_> {
             }),
             Zone::Within([a, b]) => {
                 let is_inside = |point: &Point| {
-                    let place = self.view.frame.project(point.real());
+                    let place = self.view.frame.place(point.real());
                     [0, 1].iter().all(|&axis| (a[axis].min(b[axis])..=a[axis].max(b[axis])).contains(&place[axis]))
                 };
                 let mut hits = self.hits(zone, REACH, kinds);

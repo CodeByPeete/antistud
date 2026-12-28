@@ -1,4 +1,4 @@
-use ldraw::{Change, Outline, Point, Reference, Shape, ShapeKind, flatten};
+use ldraw::{Change, Outline, Point, Reference, Shape, ShapeKind};
 use mesh::{Placement, Vector, VertexKey};
 use tools::adding::{Rules, distinct, uncrossed};
 use tools::{Refusal, Select, Selection, keyed};
@@ -65,8 +65,7 @@ impl Addition {
 
 impl Touch<'_> {
     fn shown(&self, point: Point) -> [f64; 2] {
-        let [x, y, _] = self.frame.project(point.real()).0;
-        [x, y]
+        self.frame.place(point.real())
     }
 
     /// The place of the pointer on the steps of movements.
@@ -201,7 +200,7 @@ impl Adding {
         };
         // Those that are hidden are there as well.
         let part = touch.editor.part();
-        let there = part.map(|part| flatten(part.document(), part.file(), touch.editor.library()).shapes);
+        let there = part.map(|part| touch.editor.shapes(part));
         match rules.shapes(kind, &adding.points, -touch.frame.away(), is_clockwise, &there.unwrap_or_default()) {
             Ok(shapes) => {
                 let lines = shapes.iter().map(ToString::to_string).collect();

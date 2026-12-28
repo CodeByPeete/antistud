@@ -1,9 +1,8 @@
 use std::cmp::Reverse;
 
 use decimal::Decimal;
-use ldraw::{Colour, Drawn, LineId, Point, flatten};
-use mesh::VertexKey;
-use tools::{Growth, Kind, Kinds, Reach, Selecting, Selection, Settings, Unit, settings};
+use ldraw::{Colour, Drawn, LineId, Point};
+use tools::{Growth, Kind, Kinds, Reach, Selecting, Selection, Settings, Unit, keyed, settings};
 
 use super::Action::{Ask, Choose, Edit, Look, With};
 use super::{Command, Done, Form, Group, always, has_part, has_selection};
@@ -119,15 +118,11 @@ settings! {
 
 /// Adds the point that is there to what is selected.
 fn select_point(editor: &mut Editor, at: &Coordinates) -> Result<Done, Problem> {
-    let part = editor.part().ok_or(Problem::NoPart)?;
-    let key = VertexKey::new(Point::new(at.x, at.y, at.z));
-    let shapes = flatten(part.document(), part.file(), editor.library()).shapes;
-    let mut points = shapes.iter().flat_map(|placed| placed.shape.points());
-    let Some(point) = points.find(|point| VertexKey::new(**point) == key) else {
+    let mut selection = editor.part().ok_or(Problem::NoPart)?.selection().clone();
+    let Some(point) = editor.point_at(Point::new(at.x, at.y, at.z)) else {
         return Ok(Done::said("There is no point"));
     };
-    let mut selection = part.selection().clone();
-    selection.points.insert(key, *point);
+    selection.points.extend(keyed([point]));
     editor.select_as_step(selection)?;
     Ok(Done::default())
 }

@@ -8,6 +8,28 @@ pub struct Sketch {
     pub role: Role,
 }
 
+impl Sketch {
+    /// A line through some points.
+    pub(crate) const fn line(points: Vec<[f64; 2]>, width: f64, role: Role) -> Self {
+        Self { form: Form::Line { points, width }, role }
+    }
+
+    /// A surface with some corners.
+    pub(crate) fn area(corners: impl Into<Vec<[f64; 2]>>, role: Role) -> Self {
+        Self { form: Form::Area(corners.into()), role }
+    }
+
+    /// A filled circle.
+    pub(crate) const fn dot(at: [f64; 2], radius: f64, role: Role) -> Self {
+        Self { form: Form::Dot { at, radius }, role }
+    }
+
+    /// Words around a point.
+    pub(crate) fn words(at: [f64; 2], words: impl Into<String>, role: Role) -> Self {
+        Self { form: Form::Words { at, words: words.into() }, role }
+    }
+}
+
 /// What a [`Sketch`] looks like.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Form {

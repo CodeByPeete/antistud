@@ -3,12 +3,11 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use decimal::Decimal;
-use ldraw::{Checks, Document, FileKey, Layer, LineId, Point};
+use ldraw::{Checks, Document, FileKey, Item, Layer, LineId, Point};
 use mesh::Placement;
 use serde::{Deserialize, Serialize};
-use tools::{Grip, Output, Select, Selection, Setup, Tool, pivot};
+use tools::{Carried, Grip, Output, Select, Selection, Setup, Tool, pivot};
 
-use crate::carrying::{Carried, Carry};
 use crate::history::{History, Moment, Step};
 use crate::text::uses;
 use crate::{Contents, Handle};
@@ -79,7 +78,7 @@ pub struct Answer {
 
 /// Something that is being moved.
 #[derive(Clone, Debug)]
-pub(crate) struct Drag {
+pub struct Drag {
     pub grip: Grip,
     pub start: Moment,
     /// Where the handles were.
@@ -106,17 +105,17 @@ impl Drag {
         pivot::carried(&self.pivot, &self.by)
     }
 
-    /// How that is drawn which only changes its place. Nothing before it moves, as then all is there already, and nothing
-    /// if it is mirrored or flat, as that changes the form.
-    pub fn carry(&self) -> Option<Carry<'_>> {
-        let by: Placement = self.by.to();
-        let is_form_kept = self.has_moved && by.matrix.determinant() > 0.0;
-        is_form_kept.then_some(Carry {
-            what: &self.carried,
-            start: &self.start.document,
-            selection: &self.start.selection,
-            by,
-        })
+    /// The same if what only changes its place can be drawn as it was before, but there. Not before it moves, as then
+    /// all is there already, and not if it is mirrored or flat, as that changes the form.
+    pub fn carries(&self) -> Option<&Self> {
+        let is_form_kept = self.has_moved && self.by.to::<f64>().matrix.determinant() > 0.0;
+        is_form_kept.then_some(self)
+    }
+
+    /// Whether this line only changes its place. A picture that stays where it is moves over a file, so that both can't
+    /// be drawn as one.
+    pub fn takes(&self, item: &Item) -> bool {
+        self.carried.lines.contains(&item.line) && (item.texture.is_none() || !self.carried.files.contains(&item.line))
     }
 }
 

@@ -25,7 +25,7 @@ Arrows only point down.
 | `decimal` | exact numbers with the original's rules, formulas | everything else |
 | `mesh` | points, planes, placements, `VertexKey`, geometry, how faces fold and bulge beside each other | LDraw |
 | `ldraw` | the file language, colours, the library, drawing context, `flatten`, inlining, checks and repairs | screens |
-| `tools` | Operations, `Selection`, moving what is selected and in which steps | screens |
+| `tools` | Operations, `Selection`, copying what is selected, moving it and in which steps | screens |
 | `viewport` | drawing models, finding what is under a point, how views share the screen and are steered | LDraw, this app |
 | `editor` | open parts, history, commands, settings, `Stage` (parts to models), jobs, `Store` | pages, files |
 | `web` | the page, browser files, workers | |

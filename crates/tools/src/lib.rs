@@ -4,6 +4,8 @@
 //! window, no clock and no chance, so the same input always gives the same result. [`TOOLS`] lists all of them.
 
 pub mod adding;
+mod carried;
+mod clip;
 mod edges;
 mod grip;
 pub mod measure;
@@ -19,6 +21,8 @@ mod tool;
 mod transform;
 mod welding;
 
+pub use carried::Carried;
+pub use clip::Clip;
 pub use edges::{AddEdges, AngleRange, Open};
 pub use grip::Grip;
 pub use motion::Motion;

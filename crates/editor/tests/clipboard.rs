@@ -4,9 +4,9 @@
 mod common;
 
 use common::{Bench, at};
-use editor::{Clip, Handling, Problem, Request, Settings};
+use editor::{Handling, Problem, Request, Settings};
 use mesh::Placement;
-use tools::Selection;
+use tools::{Clip, Selection};
 
 const TEXT: &str =
     "0 title\n0 BFC INVERTNEXT\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat\n2 24 0 0 0 10 0 0\n3 16 0 0 0 10 0 0 0 10 0";

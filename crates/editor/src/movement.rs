@@ -6,9 +6,8 @@ use std::sync::Arc;
 use decimal::{Decimal, Tidy};
 use ldraw::{LineId, Meaning, Placed, Point, flatten, flatten_lines};
 use mesh::{Placement, Vector};
-use tools::{Grip, Kinds, Select, Selection, pivot};
+use tools::{Carried, Grip, Kinds, Select, Selection, pivot};
 
-use crate::carrying::Carried;
 use crate::history::Step;
 use crate::part::{Drag, Part};
 use crate::{Editor, Handle, Problem, Viewing};
@@ -191,9 +190,14 @@ impl Editor {
             .map(|(placed, at)| (placed.line, placed.inside, at))
     }
 
-    /// Everything that a part draws and that isn't hidden.
+    /// Everything that a part draws.
+    pub(crate) fn shapes(&self, part: &Part) -> Vec<Placed> {
+        flatten(part.document(), part.file(), self.library()).shapes
+    }
+
+    /// The same without what is hidden.
     pub(crate) fn shown_shapes(&self, part: &Part) -> Vec<Placed> {
-        let mut shapes = flatten(part.document(), part.file(), self.library()).shapes;
+        let mut shapes = self.shapes(part);
         shapes.retain(|placed| !part.hidden().holds(placed));
         shapes
     }
