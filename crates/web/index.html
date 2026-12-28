@@ -12,6 +12,35 @@
     <title>Part editor</title>
     <link rel="icon" href="icon.svg" />
     <link rel="manifest" href="app.webmanifest" />
+    <style>
+      #start {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 12px;
+        max-width: 420px;
+        margin: auto;
+        font: 14px/20px "Inter Variable", system-ui, sans-serif;
+        text-align: center;
+        color: var(--soft, gray);
+      }
+
+      #start img {
+        width: 48px;
+      }
+
+      #start small {
+        animation: late 15s step-end backwards;
+      }
+
+      @keyframes late {
+        from {
+          opacity: 0;
+        }
+      }
+    </style>
     <link rel="stylesheet" href="PAGE/page.css" />
     <script type="module" src="PAGE/page.js"></script>
   </head>
@@ -19,6 +48,7 @@
     <div id="start" role="status">
       <img src="icon.svg" alt="" />
       <p>Starting…</p>
+      <small>If this takes long, load the page again.</small>
       <noscript>This program needs JavaScript.</noscript>
     </div>
     <div id="main"></div>

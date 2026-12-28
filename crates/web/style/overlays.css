@@ -162,22 +162,3 @@
   background: var(--ink);
   color: var(--panel);
 }
-
-/* Until the program runs, or why it can't. */
-#start {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 12px;
-  max-width: 420px;
-  margin: auto;
-  font: 14px/20px "Inter Variable", system-ui, sans-serif;
-  text-align: center;
-  color: var(--soft);
-}
-
-#start img {
-  width: 48px;
-}

@@ -62,5 +62,7 @@ async (page, url, pictures, start) => {
   await broken((tab) => tab.addInitScript(() => delete window.WebAssembly), /This browser can't run the program/);
   await page.evaluate(async () => { for (const each of await navigator.serviceWorker.getRegistrations()) await each.unregister(); });
   await broken((tab) => tab.route('**/web_bg.wasm', (route) => route.abort()), /The program can't start. Check the connection/);
+  // Not even its first file: the page itself says what to do.
+  await broken((tab) => tab.route('**/page.js', (route) => route.abort()), /load the page again/);
   return done();
 }
