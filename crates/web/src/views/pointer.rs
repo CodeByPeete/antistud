@@ -4,7 +4,7 @@ use editor::{Button, Deed, EditDeed, Hand, Hint, Part, Press, Sight};
 use viewport::{Area, Held};
 
 use super::canvas::{Canvas, Doing};
-use crate::app::{App, Overlay};
+use crate::app::App;
 use crate::page;
 use crate::popover::{Menu, Popover};
 
@@ -15,7 +15,7 @@ const NOTCH: f64 = 100.0;
 #[component]
 pub fn Scene() -> Element {
     let canvas = use_context::<Canvas>();
-    let Canvas { mut room, mut pointer, mut pointer_id, app: App { mut overlay, .. }, .. } = canvas;
+    let Canvas { mut room, mut pointer, mut pointer_id, app, .. } = canvas;
     // Nothing is under a pointer that has nowhere to be, and nobody could let go of what it holds.
     use_drop(move || {
         pointer.set(None);
@@ -35,7 +35,7 @@ pub fn Scene() -> Element {
             },
             onpointerdown: move |event| {
                 page::capture(&event);
-                overlay.set(None);
+                app.dismiss();
                 canvas.act(|hand, sight| hand.press(sight, press_of(&event)));
             },
             onpointermove: move |event| {
@@ -167,12 +167,12 @@ impl Canvas {
     }
 
     /// Opens the menu of the view that was used last, where the pointer is in it or else in its corner.
-    fn open_menu(mut self) {
+    fn open_menu(self) {
         let active = self.app.viewing.peek().active;
         let areas = self.app.viewing.peek().layout.areas(*self.room.peek());
         let Some((_, area)) = areas.into_iter().find(|(eye, _)| *eye == active) else { return };
         let [x, y] = self.pointer.peek().filter(|at| area.contains(at[0], at[1])).unwrap_or([area.x, area.y]);
-        self.app.overlay.set(Popover::over_views(Menu::View(active), x, y).map(Overlay::Popover));
+        self.app.show_menu(Popover::over_views(Menu::View(active), x, y));
     }
 
     /// Lets keys act like the buttons of the mouse, for hands that can't press and move at once.
@@ -209,7 +209,7 @@ fn perform(mut app: App, deed: Deed) {
             }
         }
         Deed::Fail(problem) => app.say(problem.to_string()),
-        Deed::Menu(eye, [x, y]) => app.overlay.set(Popover::over_views(Menu::View(eye), x, y).map(Overlay::Popover)),
+        Deed::Menu(eye, [x, y]) => app.show_menu(Popover::over_views(Menu::View(eye), x, y)),
     }
 }
 

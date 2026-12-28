@@ -12,7 +12,7 @@ use dioxus::prelude::*;
 use editor::Viewing;
 use viewport::{Area, Direction, Layout, Viewpoint};
 
-use crate::app::{Overlay, use_app, use_viewing};
+use crate::app::{use_app, use_viewing};
 use crate::controls::Splitter;
 use crate::panels::Preview;
 use crate::popover::{Menu, Popover};
@@ -92,7 +92,7 @@ fn Frames() -> Element {
                 style: "left: {area.x + border}px; top: {area.y + border}px; max-width: calc({area.width - border}px - 0.875rem)",
                 aria_haspopup: "dialog",
                 onclick: move |event| {
-                    app.overlay.set(Popover::beside(Menu::View(eye), &event).map(Overlay::Popover));
+                    app.show_menu(Popover::beside(Menu::View(eye), &event));
                 },
                 "{title}"
             }

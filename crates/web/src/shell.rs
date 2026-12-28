@@ -4,8 +4,9 @@ use dioxus::web::WebEventExt;
 use editor::{Home, NarrowPlace, Part, PartId, Places, TextSide, command};
 use ldraw::{Document, Layer};
 
-use crate::app::{App, Overlay, Shelf, soon, use_app, use_viewing};
+use crate::app::{App, Shelf, soon, use_app, use_viewing};
 use crate::controls::{Icon, IconButton, Splitter, Tabs};
+use crate::overlays::Overlay;
 use crate::overlays::{Notice, Over};
 use crate::panels::{Colours, Parts, Primitives, SelectionPanel, Tools};
 use crate::text::TextPlace;
@@ -110,10 +111,10 @@ fn close_left_side(mut app: App) {
 }
 
 /// Closes the open menu when something else is pressed. Its own button closes it itself.
-fn close_popover(mut app: App, event: &PointerEvent) {
-    let has_menu = app.overlay.peek().as_ref().is_some_and(|overlay| overlay.menu().is_some());
+fn close_popover(app: App, event: &PointerEvent) {
+    let has_menu = app.overlays.peek().menu().is_some();
     if has_menu && page::around(page::target(event), ".popover, [aria-haspopup]").is_none() {
-        app.overlay.set(None);
+        app.dismiss();
     }
 }
 
@@ -245,12 +246,12 @@ fn use_live_subfiles(mut app: App) {
 
 #[component]
 fn Top() -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let editor = app.editor.read();
     let is_review = app.review.read().is_some();
     rsx! {
         header { class: "top",
-            IconButton { icon: "menu", label: "Menu", onclick: move |()| app.overlay.set(Some(Overlay::Menu)) }
+            IconButton { icon: "menu", label: "Menu", onclick: move |()| app.show(Overlay::Menu) }
             span { class: "optional",
                 IconButton { icon: "panel-left", label: "Left side", onclick: move |()| app.run(command!("left-side")) }
             }
@@ -258,7 +259,7 @@ fn Top() -> Element {
             if is_review {
                 button { class: "push", onclick: move |_| app.run(command!("end-review")), "End the review" }
             }
-            button { class: "search-button", onclick: move |_| app.overlay.set(Some(Overlay::Search)),
+            button { class: "search-button", onclick: move |_| app.show(Overlay::Search),
                 Icon { name: "search" }
                 span { "Search" }
                 kbd { "Ctrl K" }

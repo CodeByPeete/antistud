@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use crate::app::{Overlay, use_app};
+use crate::app::use_app;
 use crate::controls::Icon;
 use crate::page;
 use crate::panels::{ColourMenu, OffersMenu};
@@ -129,9 +129,9 @@ pub fn MenuButton(
     /// A picture of what is chosen.
     children: Element,
 ) -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let (name, _) = menu.shape();
-    let is_open = app.overlay.read().as_ref().is_some_and(|overlay| overlay.menu() == Some(menu));
+    let is_open = app.overlays.read().menu() == Some(menu);
     rsx! {
         button {
             class: if on || is_open { "on" },
@@ -141,8 +141,7 @@ pub fn MenuButton(
             aria_haspopup: "dialog",
             aria_expanded: is_open,
             onclick: move |event| {
-                let popover = Popover::beside(menu, &event).filter(|_| !is_open);
-                app.overlay.set(popover.map(Overlay::Popover));
+                app.show_menu(Popover::beside(menu, &event).filter(|_| !is_open));
             },
             if !icon.is_empty() {
                 Icon { name: icon }

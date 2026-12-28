@@ -2,10 +2,11 @@ use dioxus::prelude::*;
 use editor::{Command, Mouse, Screen, commands};
 
 use super::Dialog;
-use crate::app::{Overlay, use_app};
+use crate::app::use_app;
 use crate::controls::{Icon, Row};
 use crate::device;
 use crate::library::known_shelves;
+use crate::overlays::Overlay;
 
 /// Where people who make parts find help.
 const ELSEWHERE: [(&str, &str); 4] = [
@@ -29,7 +30,7 @@ fn Link(text: String, to: String) -> Element {
 /// What this program is, who made it and what it is made of.
 #[component]
 pub fn About() -> Element {
-    let mut app = use_app();
+    let app = use_app();
     rsx! {
         Dialog { title: web_sys::window().and_then(|window| window.document()).map(|page| page.title()).unwrap_or_default(),
             div { class: "words",
@@ -52,14 +53,14 @@ pub fn About() -> Element {
                     key: "{name}",
                     icon: "text",
                     text: title,
-                    onclick: move |()| app.overlay.set(Some(Overlay::Text(title, name))),
+                    onclick: move |()| app.show(Overlay::Text(title, name)),
                 }
             }
             Link { text: "Licences of the libraries in this program", to: "licences.txt" }
             for (text , to) in ELSEWHERE {
                 Link { key: "{to}", text, to }
             }
-            Row { icon: "problem", text: "What went wrong", onclick: move |()| app.overlay.set(Some(Overlay::Screen(Screen::Messages))) }
+            Row { icon: "problem", text: "What went wrong", onclick: move |()| app.show(Overlay::Screen(Screen::Messages)) }
         }
     }
 }
@@ -143,7 +144,7 @@ fn cheats(mouse: Mouse) -> [Cheats; 4] {
 /// The most important keys on one page.
 #[component]
 pub fn Help() -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let settings = app.settings.read();
     let keys_of = |command: &Command| Some((settings.first_keys(command)?, command.title));
     rsx! {
@@ -159,7 +160,7 @@ pub fn Help() -> Element {
                 }
             }
             footer {
-                button { class: "push", onclick: move |_| app.overlay.set(Some(Overlay::Screen(Screen::Keys))), "All keys" }
+                button { class: "push", onclick: move |_| app.show(Overlay::Screen(Screen::Keys)), "All keys" }
                 button {
                     class: "push",
                     onclick: move |_| device::print(),

@@ -1,8 +1,8 @@
 use dioxus::prelude::*;
 use web_sys::HtmlDialogElement;
 
-use super::LastMessage;
-use crate::app::{Question, use_app};
+use super::{Height, LastMessage, Question};
+use crate::app::use_app;
 use crate::controls::IconButton;
 use crate::page;
 
@@ -16,7 +16,8 @@ pub fn Modal(
     #[props(default)] is_fleeting: bool,
     children: Element,
 ) -> Element {
-    let mut app = use_app();
+    let app = use_app();
+    let Height(at) = use_context();
     let show = move |event: Event<MountedData>| {
         if let Some(dialog) = page::mounted::<HtmlDialogElement>(&event).filter(|dialog| !dialog.open()) {
             // It only fails for one that isn't on the page.
@@ -32,7 +33,7 @@ pub fn Modal(
     };
     let press = move |event: MouseEvent| {
         if is_fleeting && page::target::<HtmlDialogElement, _>(&event).is_some() {
-            app.overlay.set(None);
+            app.dismiss();
         }
     };
     rsx! {
@@ -44,10 +45,12 @@ pub fn Modal(
             onclick: press,
             oncancel: move |event| {
                 event.prevent_default();
-                app.overlay.set(None);
+                app.dismiss();
             },
             {children}
-            LastMessage {}
+            if app.overlays.read().all().len() == at + 1 {
+                LastMessage {}
+            }
         }
     }
 }
@@ -55,13 +58,13 @@ pub fn Modal(
 /// A box with a heading.
 #[component]
 pub fn Dialog(title: String, #[props(default)] is_wide: bool, children: Element) -> Element {
-    let mut app = use_app();
+    let app = use_app();
     rsx! {
         Modal { class: if is_wide { "box wide" } else { "box" }, label: title.clone(),
             h3 { class: "title", "{title}" }
             {children}
             // The browser puts the focus on the first control, which shall not be this one.
-            IconButton { icon: "close", label: "Close", onclick: move |()| app.overlay.set(None) }
+            IconButton { icon: "close", label: "Close", onclick: move |()| app.dismiss() }
         }
     }
 }
@@ -69,7 +72,7 @@ pub fn Dialog(title: String, #[props(default)] is_wide: bool, children: Element)
 /// What the user has to decide.
 #[component]
 pub fn Ask(question: Question) -> Element {
-    let mut app = use_app();
+    let app = use_app();
     rsx! {
         Dialog { title: question.title.clone(),
             p { class: "note", "{question.text}" }
@@ -80,7 +83,7 @@ pub fn Ask(question: Question) -> Element {
                         onclick: {
                             let question = question.clone();
                             move |_| {
-                                app.overlay.set(None);
+                                app.dismiss();
                                 question.reply.give(at);
                             }
                         },

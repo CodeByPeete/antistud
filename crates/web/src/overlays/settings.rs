@@ -2,8 +2,9 @@ use dioxus::prelude::*;
 use editor::{Command, PREFERENCES, Preference, Screen, Section, commands};
 
 use super::Dialog;
-use crate::app::{App, Overlay, use_app};
+use crate::app::{App, use_app};
 use crate::controls::Row;
+use crate::overlays::Overlay;
 use crate::panels::Setting;
 
 /// What else has to do with settings, by heading.
@@ -89,14 +90,14 @@ pub fn AllSettings() -> Element {
 /// One setting alone, as the search finds it.
 #[component]
 pub fn OneSetting(id: &'static str) -> Element {
-    let mut app = use_app();
+    let app = use_app();
     rsx! {
         Dialog { title: "Setting",
             Choose { id }
             footer {
                 button {
                     class: "push",
-                    onclick: move |_| app.overlay.set(Some(Overlay::Screen(Screen::Settings))),
+                    onclick: move |_| app.show(Overlay::Screen(Screen::Settings)),
                     "All settings"
                 }
             }

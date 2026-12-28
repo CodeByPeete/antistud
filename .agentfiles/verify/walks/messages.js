@@ -4,7 +4,7 @@ async (page, url, pictures, start) => {
   const field = (name) => page.locator('dialog').getByRole('textbox', { name }); const toast = () => page.locator('.toast').innerText();
   const tab = (name) => page.getByRole('tab', { name, exact: true }).click(); const right = page.locator('.right');
   const says = (what, wanted) => until(what, async () => (await toast()).includes(wanted), true);
-  const put = async (text) => { await page.evaluate(() => document.activeElement?.blur()); await page.evaluate((text) => { const data = new DataTransfer(); data.setData('text/plain', text); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }, text); await soon(); };
+  const put = async (text) => { await page.evaluate(() => document.activeElement?.blur()); await page.evaluate((text) => { const data = new DataTransfer(); data.setData('text/plain', text); document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, dataType: 'text/plain', data: text, bubbles: true, cancelable: true })); }, text); await soon(); };
 
   // A new file shows its beginning, one that was open shows the place where it was left.
   const many = Array.from({ length: 200 }, (_, at) => `0 // line ${at}`);

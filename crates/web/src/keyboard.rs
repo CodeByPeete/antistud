@@ -8,7 +8,8 @@ use ldraw::Colour;
 use tools::{Clip, Unusable};
 use web_sys::{ClipboardEvent, Event, HtmlElement, KeyboardEvent as Press, MouseEvent};
 
-use crate::app::{App, Overlay};
+use crate::app::App;
+use crate::overlays::Overlay;
 use crate::page::{self, focused, hear, is_text, is_typing};
 
 /// Hears every key as long as the page is there, wherever the focus is.
@@ -99,20 +100,20 @@ fn type_colour(mut app: App, keys: &str, typed: &RefCell<TypedColour>) -> bool {
 
 /// Runs the command that belongs to the pressed keys, if there is one.
 fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
-    let (is_open, has_menu) = {
-        let overlay = app.overlay.peek();
-        (overlay.is_some(), overlay.as_ref().is_some_and(|overlay| overlay.menu().is_some()))
+    let (is_covered, has_menu) = {
+        let overlays = app.overlays.peek();
+        (overlays.is_covering(), overlays.menu().is_some())
     };
-    if is_open && !has_menu || event.default_prevented() {
+    if is_covered || event.default_prevented() {
         return;
     }
     if has_menu && event.key() == "Escape" {
-        return app.overlay.set(None);
+        return app.dismiss();
     }
     let keys = keys_of(event, |keys| keys == SEARCH || app.settings.peek().knows(keys));
     if keys == SEARCH {
         event.prevent_default();
-        return app.overlay.set(Some(Overlay::Search));
+        return app.show(Overlay::Search);
     }
     let field = focused().filter(|_| is_typing());
     if keys == "Escape" && field.is_some() && app.editor.peek().part().is_some_and(|part| part.trial().is_some()) {
@@ -158,7 +159,7 @@ const BY_BROWSER: [(&str, &str); 3] = [("Ctrl+C", "copy"), ("Ctrl+X", "cut"), ("
 
 /// Gives what is selected in the part to other programs, unless somebody copies a text of the page.
 fn copy(app: App, event: &ClipboardEvent, keys: &str) {
-    let is_covered = app.overlay.peek().as_ref().is_some_and(|overlay| overlay.menu().is_none());
+    let is_covered = app.overlays.peek().is_covering();
     if is_typing() || is_covered || event.default_prevented() {
         return;
     }

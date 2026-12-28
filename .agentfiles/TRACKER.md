@@ -11,17 +11,6 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
 
-## A question closes the dialog that is open
-
-A file that the system opens while a dialog is up can bring a question, which takes the dialog's place. What was typed into a small form there is gone; nothing of a part is.
-
-- **Tags:** bug
-- **Priority:** low
-- **Status:** open
-- **Area:** `crates/web`: `App::ask`, `App::overlay`
-- **Opened:** 2026-12-28 at 5bcbd47
-- **Fix:** let layers lie over each other instead of holding a single one
-
 ## The interface isn't ready for every user
 
 Focus gets lost after dialogs, forced colours and screen readers lack what they need, very small windows hide the picture, and Firefox shows see-through dialogs.
@@ -699,3 +688,14 @@ A press on a point that belongs to no line or surface found nothing, even with a
 - **Area:** `crates/editor/src/picking.rs`
 - **Opened:** 2026-12-28 at 5bcbd47
 - **Fix:** where nothing meets in a point, whatever is nearest counts as everywhere else
+
+## A question closes the dialog that is open
+
+A file that the system opens while a dialog is up can bring a question, which takes the dialog's place. What was typed into a small form there is gone; nothing of a part is.
+
+- **Tags:** bug
+- **Priority:** low
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/web`: `overlays/open.rs`
+- **Opened:** 2026-12-28 at 5bcbd47
+- **Fix:** what is open over the page is a stack (`Overlays`), and a question goes on top of it

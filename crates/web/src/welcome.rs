@@ -1,8 +1,9 @@
 use dioxus::prelude::*;
 use editor::{Screen, command};
 
-use crate::app::{Overlay, use_app};
+use crate::app::use_app;
 use crate::controls::Row;
+use crate::overlays::Overlay;
 use crate::overlays::{Choose, RecentFiles};
 
 /// So many of the last files are offered.
@@ -45,7 +46,7 @@ pub fn Welcome() -> Element {
             }
             RecentFiles { most: FEW }
             if !settings.recent.is_empty() {
-                Row { icon: "recent", text: "All projects and files", onclick: move |()| app.overlay.set(Some(Overlay::Screen(Screen::Recent))) }
+                Row { icon: "recent", text: "All projects and files", onclick: move |()| app.show(Overlay::Screen(Screen::Recent)) }
             }
         }
     }

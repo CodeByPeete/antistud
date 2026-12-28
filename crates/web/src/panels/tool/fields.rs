@@ -341,7 +341,7 @@ fn tried(app: App, field: &str) -> Option<Field> {
 /// What can be put into a field, and where its place can go.
 #[component]
 pub fn OffersMenu(field: &'static str) -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let Some(field) = tried(app, field) else { return rsx! {} };
     rsx! {
         for offer in app.editor.read().offers(&app.viewing.read(), &field) {
@@ -349,7 +349,7 @@ pub fn OffersMenu(field: &'static str) -> Element {
                 key: "{offer.from}",
                 text: offer.from,
                 onclick: move |()| {
-                    app.overlay.set(None);
+                    app.dismiss();
                     set(app, field.id, offer.value.clone());
                 },
             }
@@ -359,7 +359,7 @@ pub fn OffersMenu(field: &'static str) -> Element {
             Row {
                 text: "Put the handles here",
                 onclick: move |()| {
-                    app.overlay.set(None);
+                    app.dismiss();
                     app.change(|editor| {
                         let mut pivot = editor.pivot();
                         pivot.offset = editor.place_in(&field).unwrap_or(pivot.offset);
@@ -393,12 +393,12 @@ fn OneColour(field: Field, value: String) -> Element {
 /// The colours a field can have.
 #[component]
 pub fn ColourMenu(field: &'static str) -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let editor = app.editor.read();
     let trial = editor.part().and_then(|part| part.trial());
     let value = trial.and_then(|trial| trial.setup.get(field)).cloned().unwrap_or_default();
     let choose = move |colour: Colour| {
-        app.overlay.set(None);
+        app.dismiss();
         set(app, field, colour.write());
     };
     rsx! {

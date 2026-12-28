@@ -3,8 +3,9 @@ use editor::{Command, PREFERENCES, Problem, commands, fit};
 use ldraw::{FileKey, Layer};
 
 use super::Modal;
-use crate::app::{App, Overlay, soon, use_app};
+use crate::app::{App, soon, use_app};
 use crate::controls::{NothingFound, Row};
+use crate::overlays::Overlay;
 use crate::page;
 use crate::words::said;
 
@@ -71,7 +72,7 @@ fn find(app: App, words: &str) -> Vec<Found> {
 /// Finds every command and setting by its new and its old name, and every file by its number and title.
 #[component]
 pub fn Search() -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let mut words = use_signal(String::new);
     let mut chosen = use_signal(|| 0_usize);
     let found = use_memo(move || find(app, &words.read()));
@@ -79,14 +80,14 @@ pub fn Search() -> Element {
         chosen.read();
         page::show(".commands .row.on");
     });
-    let mut run = move |found: &Found| {
+    let run = move |found: &Found| {
         if let Some(lacks) = &found.lacks {
             return app.say(lacks.to_string());
         }
-        app.overlay.set(None);
+        app.dismiss();
         match &found.goal {
             Goal::Command(command) => app.run(*command),
-            Goal::Setting(id) => app.overlay.set(Some(Overlay::Setting(id))),
+            Goal::Setting(id) => app.show(Overlay::Setting(id)),
             Goal::File(file) => soon(app.open_file(file.clone())),
         }
     };

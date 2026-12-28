@@ -1,4 +1,3 @@
-use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::rc::Rc;
@@ -7,8 +6,8 @@ use std::sync::Arc;
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
 use editor::{
-    Appearance, Command, Done, Editor, Home, NarrowPlace, PartId, Problem, Request, Screen, Settings, Shelves, Viewing,
-    When, command,
+    Appearance, Command, Done, Editor, Home, NarrowPlace, PartId, Problem, Request, Settings, Shelves, Viewing, When,
+    command,
 };
 use futures_channel::oneshot;
 use ldraw::{Colour, FileKey, Layer, Picture};
@@ -17,6 +16,7 @@ use wasm_bindgen_futures::{JsFuture, spawn_local};
 
 use crate::device;
 use crate::folder::Place;
+use crate::overlays::{Overlay, Overlays, Question, Reply};
 use crate::popover::{Menu, Popover};
 use crate::review::Review;
 use crate::views::theme_in_use;
@@ -46,7 +46,7 @@ pub struct App {
     /// What went wrong since the page was opened, and the last time.
     pub failures: Signal<Vec<String>>,
     /// What lies over the page.
-    pub overlay: Signal<Option<Overlay>>,
+    pub overlays: Signal<Overlays>,
     /// How much of the work for a tool is done, from 0 to 1.
     pub progress: Signal<f64>,
     /// What the left side shows.
@@ -104,79 +104,6 @@ pub type Offer = (Command, &'static str);
 /// The way to change a file that can only be looked at.
 pub const SAVE_A_COPY: Offer = (command!("save-as"), "Save a copy");
 
-/// What can lie over the page.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Overlay {
-    /// The search for commands.
-    Search,
-    /// A menu beside its button.
-    Popover(Popover),
-    /// What can be done with files.
-    Menu,
-    /// One of the screens that commands show.
-    Screen(Screen),
-    /// One setting, by its name.
-    Setting(&'static str),
-    /// A text of the library: its heading and its file.
-    Text(&'static str, &'static str),
-    /// Something that has to be answered first.
-    Question(Question),
-    /// The settings of a command that has to know something first.
-    Form(Command, Reply<Done>),
-}
-
-impl Overlay {
-    /// The menu beside a button that is open, if this is one.
-    pub const fn menu(&self) -> Option<Menu> {
-        match self {
-            Self::Popover(popover) => Some(popover.menu),
-            _ => None,
-        }
-    }
-}
-
-/// Something that only the user can decide.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Question {
-    /// What it is about.
-    pub title: String,
-    /// What happens with each answer.
-    pub text: String,
-    /// The answers. The first one is what most people want.
-    pub answers: Vec<&'static str>,
-    /// Which of them it is.
-    pub reply: Reply<usize>,
-}
-
-/// Where an answer goes. It can be given once; without one, whoever asked knows that nobody wants to answer.
-#[derive(Clone)]
-pub struct Reply<T>(Rc<Cell<Option<oneshot::Sender<T>>>>);
-
-impl<T> fmt::Debug for Reply<T> {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        out.write_str("Reply")
-    }
-}
-
-impl<T> Reply<T> {
-    fn new() -> (Self, oneshot::Receiver<T>) {
-        let (tell, told) = oneshot::channel();
-        (Self(Rc::new(Cell::new(Some(tell)))), told)
-    }
-
-    pub fn give(&self, answer: T) {
-        if let Some(tell) = self.0.take() {
-            drop(tell.send(answer));
-        }
-    }
-}
-
-impl<T> PartialEq for Reply<T> {
-    fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
-    }
-}
-
 impl App {
     /// Creates the state. Only for the outermost component.
     pub fn provide() -> Self {
@@ -191,7 +118,7 @@ impl App {
                 settings: Signal::new(settings),
                 message: Signal::new(None),
                 failures: Signal::new(settings::load_failures()),
-                overlay: Signal::new(None),
+                overlays: Signal::new(Overlays::default()),
                 progress: Signal::new(0.0),
                 shelf: Signal::new(Shelf::default()),
                 shelves: Signal::new(Shelves::default()),
@@ -285,18 +212,35 @@ impl App {
         }
     }
 
+    /// Shows something over the page, in the place of what was used there.
+    pub fn show(mut self, overlay: Overlay) {
+        self.overlays.write().put(Some(overlay));
+    }
+
+    /// The same for a menu, if its button is still there.
+    pub fn show_menu(mut self, popover: Option<Popover>) {
+        self.overlays.write().put(popover.map(Overlay::Popover));
+    }
+
+    /// Takes away what was used over the page.
+    pub fn dismiss(mut self) {
+        if self.overlays.peek().top().is_some() {
+            self.overlays.write().put(None);
+        }
+    }
+
     /// Lets the user decide. Nothing if they don't want to.
     pub async fn ask(mut self, title: &str, text: impl Into<String>, answers: &[&'static str]) -> Option<usize> {
         let (reply, told) = Reply::new();
         let question = Question { title: title.to_owned(), text: text.into(), answers: answers.to_vec(), reply };
-        self.overlay.set(Some(Overlay::Question(question)));
+        self.overlays.write().ask(Overlay::Question(question));
         told.await.ok()
     }
 
     /// Asks for what a command has to know and does it. Nothing if the user doesn't want to.
     pub async fn fill(mut self, command: Command) -> Option<Done> {
         let (reply, told) = Reply::new();
-        self.overlay.set(Some(Overlay::Form(command, reply)));
+        self.overlays.write().ask(Overlay::Form(command, reply));
         told.await.ok()
     }
 
@@ -308,8 +252,8 @@ impl App {
     }
 
     /// The same for what is chosen in something that lies over the page, which goes.
-    pub fn choose_command(mut self, command: Command) {
-        self.overlay.set(None);
+    pub fn choose_command(self, command: Command) {
+        self.dismiss();
         self.run(command);
     }
 
@@ -362,7 +306,7 @@ impl App {
                 Some(done) => return Box::pin(self.finish(done)).await,
                 None => return false,
             },
-            Request::Show(screen) => self.overlay.set(Some(Overlay::Screen(screen))),
+            Request::Show(screen) => self.show(Overlay::Screen(screen)),
             Request::Open => self.open().await,
             Request::Save(parts) => return self.save(parts).await,
             Request::Close(part) => return self.close(part).await,
@@ -373,9 +317,9 @@ impl App {
                 pictures.iter().for_each(|(name, content)| device::download(name, content))
             }
             Request::ChooseTones => {
-                self.overlay.set(Popover::over(Menu::Tones, ".view-tools").map(Overlay::Popover));
+                self.show_menu(Popover::over(Menu::Tones, ".view-tools"));
             }
-            Request::ConvertUnits => self.overlay.set(Popover::over(Menu::Units, ".status").map(Overlay::Popover)),
+            Request::ConvertUnits => self.show_menu(Popover::over(Menu::Units, ".status")),
             Request::SaveLayout => {
                 let viewing = self.viewing.peek().clone();
                 self.settings.write().save_layout(&viewing);

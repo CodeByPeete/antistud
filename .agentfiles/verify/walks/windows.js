@@ -31,9 +31,14 @@ async (page, url, pictures, start) => {
   await second.keyboard.press('Control+s'); await until('saved', async () => (await stored())['projects/My parts/parts/two.dat']?.split('\r\n')[0], '0 Second');
   await until('both know', async () => [...await parts(page), ...await parts(second)], ['one.dat*', 'two.dat', 'one.dat*', 'two.dat']);
   await second.locator('.cm-content').click(); await second.keyboard.press('Control+Home'); await second.keyboard.type('0 // changed\n');
-  await until('changed', () => parts(page), ['one.dat*', 'two.dat*']); await second.keyboard.press('Alt+w');
+  await until('changed', () => parts(page), ['one.dat*', 'two.dat*']);
+  // The question comes over what somebody writes in the first window, and leaves it there.
+  await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('three');
+  await second.keyboard.press('Alt+w');
   await second.getByRole('status').getByText('Go on in the first window: Save changes to two.dat?').waitFor(); await second.screenshot({ path: pictures + '/windows.png' });
   await page.getByRole('dialog').getByRole('button', { name: "Don't save" }).click(); await until('closed in both', () => parts(second), ['one.dat*']);
+  same('still being written', await page.getByLabel('File name').inputValue(), 'three'); await until('with the focus', () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.labels?.[0]?.innerText ?? ''), 'File name');
+  await page.keyboard.press('Escape'); await until('and nothing else', () => page.getByRole('dialog').count(), 0);
 
   // They look the same, but each has its own places.
   await second.keyboard.press('Control+,'); await second.getByRole('dialog').getByLabel('Colours', { exact: true }).selectOption('dracula'); await second.keyboard.press('Escape');

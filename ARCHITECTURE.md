@@ -145,6 +145,8 @@ Arrows only point down.
   is wrong and what would do.
 - **The focus stays where somebody works** (`focus`): one observer gives it back when what had it goes away, so that no
   dialog, menu or tool has to think of it.
+- **What is open over the page is a stack** (`Overlays`). Whatever people open takes the place of the last; what the
+  program asks comes on top, so that a question never costs anybody what they were doing.
 - **A message lasts by its own time**, whatever opens over it, and what it offers is gone once the part has changed. Only
   news is told to screen readers; the place, the zoom and lengths are there to be read.
 - **Sizes follow the letters** of the browser (`rem`), and small windows have layouts of their own (`small.css`), so large

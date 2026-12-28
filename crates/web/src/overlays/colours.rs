@@ -8,7 +8,7 @@ use crate::controls::{NothingFound, Row, SearchField};
 /// All colours by name. One press takes a colour.
 #[component]
 pub fn ColourTable() -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let words = use_signal(String::new);
     let editor = app.editor.read();
     let wanted = words.read().to_lowercase();
@@ -30,7 +30,7 @@ pub fn ColourTable() -> Element {
                         text: paint.name.clone(),
                         note: "{code}",
                         onclick: move |()| {
-                            app.overlay.set(None);
+                            app.dismiss();
                             app.take_colour(Colour::Code(code));
                         },
                         i { class: "sample", style: crate::panels::background(paint.surface, paint.opacity) }

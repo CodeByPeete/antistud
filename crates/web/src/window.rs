@@ -9,7 +9,8 @@ use tools::Setup;
 use wasm_bindgen::prelude::*;
 use web_sys::{BroadcastChannel, MessageEvent};
 
-use crate::app::{App, Overlay, soon};
+use crate::app::{App, soon};
+use crate::overlays::Overlay;
 use crate::{device, page, safety};
 
 /// What the address of a second window says before the name of the first one.
@@ -91,7 +92,7 @@ pub fn use_link(app: App) {
     });
     use_effect(move || {
         let message = app.message.read().as_ref().map(|message| message.text.clone());
-        let question = match &*app.overlay.read() {
+        let question = match app.overlays.read().top() {
             Some(Overlay::Question(question)) => Some(question.title.clone()),
             Some(Overlay::Form(command, _)) => Some(command.title.to_owned()),
             _ => None,

@@ -6,6 +6,7 @@ mod dialog;
 mod form;
 mod keys;
 mod menu;
+mod open;
 mod recent;
 mod search;
 mod settings;
@@ -13,11 +14,12 @@ mod settings;
 use dioxus::prelude::*;
 use editor::Screen;
 
-use crate::app::{Overlay, use_app};
+use crate::app::use_app;
 use crate::popover::OpenPopover;
 
 use dialog::{Dialog, Modal};
 
+pub use open::{Overlay, Overlays, Question, Reply};
 pub use recent::RecentFiles;
 pub use settings::Choose;
 
@@ -25,8 +27,7 @@ pub use settings::Choose;
 #[component]
 pub fn Notice() -> Element {
     let app = use_app();
-    let is_hidden = app.overlay.read().as_ref().is_some_and(|overlay| overlay.menu().is_none());
-    if is_hidden {
+    if app.overlays.read().is_covering() {
         rsx! {}
     } else {
         rsx! { LastMessage {} }
@@ -64,17 +65,29 @@ fn LastMessage() -> Element {
 #[component]
 pub fn Over() -> Element {
     let app = use_app();
-    let overlay = app.overlay.read().clone();
+    rsx! {
+        for (at , overlay) in app.overlays.read().all().iter().cloned().enumerate() {
+            One { key: "{at}", at, overlay }
+        }
+    }
+}
+
+/// Which of the things over the page something belongs to, from the lowest.
+#[derive(Clone, Copy, PartialEq)]
+struct Height(usize);
+
+#[component]
+fn One(at: usize, overlay: Overlay) -> Element {
+    use_context_provider(|| Height(at));
     match overlay {
-        None => rsx! {},
-        Some(Overlay::Search) => rsx! { search::Search {} },
-        Some(Overlay::Popover(popover)) => rsx! { OpenPopover { popover } },
-        Some(Overlay::Menu) => rsx! { menu::Menu {} },
-        Some(Overlay::Question(question)) => rsx! { dialog::Ask { question } },
-        Some(Overlay::Form(command, reply)) => rsx! { form::Form { key: "{command.id}", command, reply } },
-        Some(Overlay::Setting(id)) => rsx! { settings::OneSetting { id } },
-        Some(Overlay::Text(title, name)) => rsx! { about::LibraryText { title, name } },
-        Some(Overlay::Screen(screen)) => match screen {
+        Overlay::Search => rsx! { search::Search {} },
+        Overlay::Popover(popover) => rsx! { OpenPopover { popover } },
+        Overlay::Menu => rsx! { menu::Menu {} },
+        Overlay::Question(question) => rsx! { dialog::Ask { question } },
+        Overlay::Form(command, reply) => rsx! { form::Form { key: "{command.id}", command, reply } },
+        Overlay::Setting(id) => rsx! { settings::OneSetting { id } },
+        Overlay::Text(title, name) => rsx! { about::LibraryText { title, name } },
+        Overlay::Screen(screen) => match screen {
             Screen::Settings => rsx! { settings::AllSettings {} },
             Screen::Keys => rsx! { keys::Keys {} },
             Screen::Help => rsx! { about::Help {} },

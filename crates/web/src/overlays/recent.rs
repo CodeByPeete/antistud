@@ -9,7 +9,7 @@ use crate::controls::{Icon, Row};
 /// The files that were open before.
 #[component]
 pub fn RecentFiles(#[props(default = usize::MAX)] most: usize) -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let settings = app.settings.read();
     let files = settings.recent_files().take(most).map(|(project, home)| (project.clone(), home.clone()));
     rsx! {
@@ -21,7 +21,7 @@ pub fn RecentFiles(#[props(default = usize::MAX)] most: usize) -> Element {
                 onclick: {
                     let (project, home) = (project.clone(), home.clone());
                     move |_| {
-                        app.overlay.set(None);
+                        app.dismiss();
                         soon(app.open_again(project.clone(), home.clone()));
                     }
                 },
@@ -41,7 +41,7 @@ pub fn RecentFiles(#[props(default = usize::MAX)] most: usize) -> Element {
 /// All projects, and what was open before.
 #[component]
 pub fn Projects() -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let projects = use_resource(move || app.projects());
     let has_files = app.settings.read().recent_files().next().is_some();
     rsx! {
@@ -56,7 +56,7 @@ pub fn Projects() -> Element {
                         is_name: true,
                         note: if name == app.editor.read().project { "open" } else { "" },
                         onclick: move |()| {
-                            app.overlay.set(None);
+                            app.dismiss();
                             soon(app.switch_project(name.clone()));
                         },
                     }

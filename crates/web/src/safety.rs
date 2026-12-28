@@ -134,7 +134,7 @@ fn keep(app: App, keeper: &Shared) {
 
 /// Saves every part that needs no answer for that, as "Save everything" does.
 fn autosave(app: App) {
-    if app.review.peek().is_some() || app.overlay.peek().is_some() {
+    if app.review.peek().is_some() || app.overlays.peek().top().is_some() {
         return;
     }
     let parts = alone(app);

@@ -9,9 +9,10 @@ use viewport::{Layout, ViewCount, Viewpoint};
 use web_sys::HtmlCanvasElement;
 
 use super::canvas::{Canvas, Sample};
-use crate::app::{Overlay, use_app, use_viewing};
+use crate::app::{use_app, use_viewing};
 use crate::controls::{ActionButton, IconButton, Row, Switch};
 use crate::inputs::Number;
+use crate::overlays::Overlay;
 use crate::page;
 use crate::popover::Menu;
 
@@ -58,7 +59,7 @@ pub fn ViewMenu(eye: usize) -> Element {
                 text: name,
                 on: now() == Some(name),
                 onclick: move |()| {
-                    app.overlay.set(None);
+                    app.dismiss();
                     app.viewing.write().look_from(viewpoint);
                 },
             }
@@ -111,7 +112,7 @@ pub fn LayoutMenu() -> Element {
                     translate: "no",
                     onclick: move |_| {
                         let layout = app.settings.peek().layouts.get(at).cloned();
-                        app.overlay.set(None);
+                        app.dismiss();
                         if let Some(layout) = layout {
                             app.viewing.write().arrange_like(&layout.viewing);
                         }
@@ -194,11 +195,13 @@ pub fn DisplayMenu() -> Element {
         Row {
             icon: "colour",
             text: "Colours of the views and the text",
-            onclick: move |()| app.overlay.with_mut(|overlay| {
-                if let Some(Overlay::Popover(popover)) = overlay {
-                    *popover = popover.then(Menu::Tones);
-                }
-            }),
+            onclick: move |()| {
+                let popover = match app.overlays.peek().top() {
+                    Some(Overlay::Popover(popover)) => Some(popover.then(Menu::Tones)),
+                    _ => None,
+                };
+                app.show_menu(popover);
+            },
         }
     }
 }
