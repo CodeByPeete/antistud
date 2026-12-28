@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use editor::{Command, PREFERENCES, commands};
+use editor::{PREFERENCES, commands, fit};
 use ldraw::{FileKey, Layer};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{ScrollIntoViewOptions, ScrollLogicalPosition};
@@ -29,47 +29,43 @@ enum Goal {
     File(FileKey),
 }
 
-/// What has all the words in one of its names. Without any words, only commands.
+/// What has all the words in its names, the best first, and files at the end. Without any words, only commands.
 fn find(app: App, words: &str) -> Vec<Found> {
     let (editor, settings) = (app.editor.peek(), app.settings.peek());
-    let words = words.to_lowercase();
-    let is_wanted = |title: &str, others: &str| {
-        let names = format!("{} {title} {others}", said(title)).to_lowercase();
-        words.split_whitespace().all(|word| names.contains(word))
-    };
-    let is_wanted_command = |command: &Command| is_wanted(command.title, &command.formerly.join(" "));
-    let mut commands: Vec<Command> = commands().filter(is_wanted_command).collect();
-    // What is called just so comes first, then what begins with the words, and last what only has them.
-    commands.sort_by_key(|command| {
-        let title = said(command.title).to_lowercase();
-        (title != words, !title.starts_with(&words))
-    });
-    let commands = commands.into_iter().map(|command| Found {
-        goal: Goal::Command(command.id),
-        icon: command.id,
-        name: command.title.to_owned(),
-        note: settings.keys(&command).first().copied().unwrap_or_default().to_owned(),
-        is_ready: command.is_ready(&editor),
+    let fitting = |title: &str, formerly: &[&str]| fit(words, &[&[&*said(title), title][..], formerly].concat());
+    let commands = commands().filter_map(|command| {
+        let found = Found {
+            goal: Goal::Command(command.id),
+            icon: command.id,
+            name: command.title.to_owned(),
+            note: settings.keys(&command).first().copied().unwrap_or_default().to_owned(),
+            is_ready: command.is_ready(&editor),
+        };
+        Some((fitting(command.title, command.formerly)?, found))
     });
     if words.trim().is_empty() {
-        return commands.collect();
+        return commands.map(|(_, found)| found).collect();
     }
-    let preferences = PREFERENCES.iter().filter(|known| is_wanted(known.field.label, known.formerly));
-    let preferences = preferences.map(|known| Found {
-        goal: Goal::Setting(known.field.id),
-        icon: "settings",
-        name: known.field.label.to_owned(),
-        note: "Setting".into(),
-        is_ready: true,
+    let preferences = PREFERENCES.iter().filter_map(|known| {
+        let found = Found {
+            goal: Goal::Setting(known.field.id),
+            icon: "settings",
+            name: known.field.label.to_owned(),
+            note: "Setting".into(),
+            is_ready: true,
+        };
+        Some((fitting(known.field.label, &[known.formerly])?, found))
     });
-    let files = editor.library().search(&words).into_iter().take(MOST_FILES).map(|(file, title)| Found {
+    let mut named: Vec<_> = commands.chain(preferences).collect();
+    named.sort_by_key(|(fit, _)| *fit);
+    let files = editor.library().search(words).into_iter().take(MOST_FILES).map(|(file, title)| Found {
         goal: Goal::File(file.clone()),
         icon: "subpart",
         name: format!("{title}{}", if file.layer == Layer::Unofficial { ", unofficial" } else { "" }),
         note: file.path.rsplit('/').next().unwrap_or_default().to_owned(),
         is_ready: true,
     });
-    commands.chain(preferences).chain(files).collect()
+    named.into_iter().map(|(_, found)| found).chain(files).collect()
 }
 
 /// Finds every command and setting by its new and its old name, and every file by its number and title.

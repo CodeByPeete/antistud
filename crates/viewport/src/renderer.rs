@@ -60,7 +60,8 @@ impl Picture {
     }
 }
 
-/// Answers once the graphics chip has gone away, so that a new [`Renderer`] is needed.
+/// Answers once the graphics chip has gone away, so that a new [`Renderer`] is needed. With WebGL only the canvas tells
+/// that, by its events.
 pub type Lost = oneshot::Receiver<()>;
 
 /// A view and the scene that it shows.

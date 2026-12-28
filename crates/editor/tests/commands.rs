@@ -1,7 +1,7 @@
 //! Commands, as the page and the command line give them.
 #![allow(clippy::unwrap_used, reason = "a test may stop")]
 
-use editor::{Editor, Problem, Viewing, commands};
+use editor::{Command, Editor, Fit, Problem, Viewing, commands, fit};
 use ldraw::Document;
 use tools::Setup;
 
@@ -38,4 +38,25 @@ fn every_command_has_a_name_of_its_own_and_a_usual_value_for_each_field() {
         assert!(command.fields().iter().all(|field| usual.contains_key(field.id)), "{}", command.id);
         assert_eq!(usual.len(), command.fields().len(), "{}", command.id);
     }
+}
+
+/// Who knows the original finds everything by the names it has there.
+#[test]
+fn commands_are_found_by_their_new_and_their_old_names() {
+    let names = |command: &Command| [&[command.title][..], command.formerly].concat();
+    let first = |typed: &str| {
+        let found = commands().filter_map(|command| Some((fit(typed, &names(&command))?, command)));
+        found.min_by_key(|(fit, _)| *fit).map(|(_, command)| command).unwrap()
+    };
+    assert_eq!((first("Top").id, first("bottom").id, first("Front").id), ("view-top", "view-bottom", "view-front"));
+    for command in commands() {
+        assert_eq!(first(command.title).title, command.title);
+        for old in command.formerly {
+            assert!(names(&first(old)).iter().any(|name| name.eq_ignore_ascii_case(old)), "{old}");
+        }
+    }
+    let ranked = ["Sort", "Sort lines", "Now sort", "Resort", "Other"].map(|name| fit("sort", &[name]));
+    let wanted = [Some((Fit::Same, 0)), Some((Fit::Beginning, 0)), Some((Fit::Words, 0)), Some((Fit::Inside, 0)), None];
+    assert_eq!(ranked, wanted);
+    assert_eq!(fit("above look", &["Look from above"]), Some((Fit::Words, 0)), "in any order");
 }
