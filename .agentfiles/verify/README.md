@@ -28,6 +28,8 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
   a row. `tool-form` tries every kind of field, `make` what is made from nothing, `solids` solid bodies.
 - `walks/drawing.js` shows all that a view can draw. Do it with `webgpu` and with `webgl`: tests only draw with Vulkan.
 - Samples of our own for the original are in `oracle/samples/`; `oracle/java/Views.java` reports what views calculate.
+- `walks/workers.js` counts the workers beside the page and makes them fail; `walks/tool-speed.js` measures the slowest
+  tools with a full build.
 - `walks/speed.js` measures the largest part (28,499 lines) with a full build. An action must stay below 16 ms.
 - The picture can't take the focus. To press a key outside of the text, call `blur()` on `document.activeElement` first.
 - Moving the cursor while a tool is tried out starts the tool again; wait for its answer before the next step.

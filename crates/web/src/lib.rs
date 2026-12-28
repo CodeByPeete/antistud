@@ -15,6 +15,7 @@ mod text;
 mod views;
 mod work;
 
+use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 /// Shows the app in the element `main`.
@@ -30,6 +31,7 @@ pub fn start_page() {
 
 /// Does packed work, in a worker beside the page. Both texts are JSON. `progress` is told how far it is, from 0 to 1.
 #[wasm_bindgen]
-pub fn do_job(job: &str, progress: &js_sys::Function) -> Option<String> {
-    work::do_packed(job, progress)
+pub fn do_job(job: &str, progress: &js_sys::Function) -> Result<String, JsError> {
+    console_error_panic_hook::set_once();
+    Ok(work::do_packed(job, progress)?)
 }

@@ -13,6 +13,13 @@ pub struct Work {
     pub(crate) version: u64,
 }
 
+impl Work {
+    /// The result of work that broke off; `why` is a sentence without its full stop.
+    pub fn failed(self, why: &'static str) -> JobResult {
+        JobResult { work: self, output: Err(Refusal::Impossible(why.into())) }
+    }
+}
+
 /// Work for a tool, with everything it needs. It can be done right here or sent to another program: both it and its
 /// result can be written and read with `serde`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
