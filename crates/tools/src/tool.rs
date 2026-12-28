@@ -9,7 +9,7 @@ use ldraw::{
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{Field, Settings, Setup, WrongSetting};
-use crate::{Grip, Scope, Selection};
+use crate::{Fonts, Grip, Scope, Selection};
 
 /// What a tool works on.
 #[derive(Clone, Copy)]
@@ -26,6 +26,8 @@ pub struct Input<'a> {
     pub selection: &'a Selection,
     /// Where new lines go.
     pub place: Place,
+    /// The fonts for texts, besides the one that is always there.
+    pub fonts: &'a Fonts,
     /// Told how much is done, from 0 to 1.
     pub progress: &'a dyn Fn(f32),
 }
@@ -124,9 +126,26 @@ pub struct Output {
     pub counts: Vec<Count>,
     /// A text to take along, such as a line that isn't complete yet.
     pub text: Option<String>,
+    /// The same as a file of its own.
+    pub file: Option<NewFile>,
 }
 
 impl Output {
+    /// Of a tool that only changes lines, with the words for one and for several of them. What says the same as before
+    /// isn't a change.
+    pub(crate) fn changing(input: &Input<'_>, mut edit: Edit, one: &'static str, several: &'static str) -> Self {
+        let line = |id: &LineId| input.document.line(*id);
+        edit.changes.retain(|change| match change {
+            Change::Replace(id, text) => line(id).is_none_or(|line| line.text() != text),
+            Change::Reshape(id, new) => {
+                line(id).is_none_or(|line| !matches!(line.meaning(), Meaning::Shape(old) if old == new))
+            }
+            Change::Remove(_) | Change::Insert(..) => true,
+        });
+        let counts = vec![Count::new(edit.changes.len(), one, several)];
+        Self { edit, counts, ..Self::default() }
+    }
+
     /// New lines at a place instead of some others. Nothing is selected afterwards.
     pub fn replacing<T: ToString>(
         others: impl IntoIterator<Item = LineId>,
@@ -138,6 +157,17 @@ impl Output {
         let edit = others.into_iter().map(Change::Remove).chain(new).collect();
         Self { edit, select: Select::These(Selection::default()), ..Self::default() }
     }
+}
+
+/// A file that a tool has made beside its changes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewFile {
+    /// Where it belongs in the library, with `/` between folders.
+    pub path: String,
+    /// Its text.
+    pub text: String,
+    /// Whether the official library takes files like this one.
+    pub is_official: bool,
 }
 
 /// Why a tool can't do anything.

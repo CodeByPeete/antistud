@@ -7,6 +7,7 @@ use crate::app::{App, use_app, use_viewing};
 use crate::controls::{IconButton, Row, Select, Switch, Tabs};
 use crate::inputs::{Given, Grab, Input, Slider};
 use crate::panels::colours::{Swatches, described};
+use crate::panels::tool::fonts::FontField;
 use crate::popover::{Menu, MenuButton};
 
 const AXES: [&str; 3] = ["X", "Y", "Z"];
@@ -121,6 +122,7 @@ fn Setting(field: Field, value: String, onchange: EventHandler<String>) -> Eleme
                 Input { label, value, live: true, onchange: give }
             }
         },
+        Kind::Font => rsx! { FontField { label, help, value, onchange: set } },
         Kind::Axes => rsx! { SomeAxes { label, help, value, onchange: set } },
         Kind::Colour => rsx! { OneColour { field, value } },
         Kind::Point(meant) => rsx! {

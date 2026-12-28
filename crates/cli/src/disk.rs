@@ -14,10 +14,17 @@ impl Disk {
         Self { folder: folder.into() }
     }
 
-    /// The files right in the folder, without those in folders below it.
+    /// The files right in the folder and its pictures, without those in other folders below it.
     pub async fn top(&self) -> Result<Vec<String>, StoreError> {
         let mut files = Vec::new();
         self.walk(Path::new(""), false, &mut files)?;
+        for folder in ["textures", "TEXTURES"] {
+            // Most folders have none.
+            match self.walk(Path::new(folder), false, &mut files) {
+                Ok(()) | Err(StoreError::Missing(_)) => {}
+                Err(error) => return Err(error),
+            }
+        }
         Ok(files)
     }
 

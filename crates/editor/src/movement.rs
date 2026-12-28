@@ -35,7 +35,9 @@ impl Editor {
         let pivot = self.pivot();
         let part = self.part_mut()?;
         let own_pivot = part.pivot;
-        part.drag = Some(Drag { grip, start: part.history.now().clone(), pivot, own_pivot, has_moved: false });
+        let start = part.history.now().clone();
+        let followers = grip.shapes().filter(|line| !start.selection.lines.contains(line)).collect();
+        part.drag = Some(Drag { grip, start, pivot, own_pivot, followers, has_moved: false });
         Ok(())
     }
 

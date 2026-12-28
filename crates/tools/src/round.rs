@@ -4,7 +4,7 @@ use mesh::Placement;
 
 use crate::settings::{Axes, Kind, Start, settings};
 use crate::sound::{rounded, rounded_point};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Section};
 
 const PLACES: Kind = Kind::Whole { least: 0, most: 32 };
 
@@ -39,7 +39,6 @@ impl Operation for Round {
             matrix: reference.placement.matrix.map(|value| rounded(value, self.matrices as i32)),
             offset: point(reference.placement.offset),
         });
-        let counts = vec![Count::new(edit.changes.len(), "line", "lines")];
-        Ok(Output { edit, select: Select::Same, counts, ..Output::default() })
+        Ok(Output::changing(input, edit, "rounded line", "rounded lines"))
     }
 }

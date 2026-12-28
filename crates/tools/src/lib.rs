@@ -18,12 +18,15 @@ pub mod measure;
 mod overlaps;
 mod pattern;
 pub mod pivot;
+mod primitive;
+mod rings;
 mod round;
 mod selection;
 mod settings;
 mod slant;
 mod slice;
 mod sound;
+mod text;
 mod tool;
 mod transform;
 mod typing;
@@ -40,12 +43,15 @@ pub use grip::{Grip, drawn, reshaped};
 pub use halve::{Front, Half, Halve};
 pub use overlaps::{Compared, FindOverlaps};
 pub use pattern::Pattern;
+pub use primitive::{Coverage, Detail, Look, MakePrimitive, Part, TorusSide, coverage};
+pub use rings::{Allowed, Otherwise, RingsAndCones, Slope};
 pub use round::Round;
 pub use selection::{Growth, Kinds, Reach, Scope, Selecting, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, Lines, Meant, SettingValue, Settings, Setup, Start, Unit, WrongSetting};
 pub use slant::Slant;
 pub use slice::Slice;
-pub use tool::{Count, Hidden, Input, Operation, Output, Refusal, Section, Select, Tool};
+pub use text::{Background, Fonts, MakeText, Unreadable};
+pub use tool::{Count, Hidden, Input, NewFile, Operation, Output, Refusal, Section, Select, Tool};
 pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes, turn};
 pub use typing::{Typed, direction, spherical, stepped, typed};
 
@@ -64,6 +70,9 @@ pub const TOOLS: &[Tool] = &[
     Tool::of::<Halve>(),
     Tool::of::<Extrude>(),
     Tool::of::<Pattern>(),
+    Tool::of::<MakePrimitive>(),
+    Tool::of::<RingsAndCones>(),
+    Tool::of::<MakeText>(),
     Tool::of::<Move>(),
     Tool::of::<Rotate>(),
     Tool::of::<Scale>(),

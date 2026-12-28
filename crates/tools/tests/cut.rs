@@ -9,7 +9,7 @@ use decimal::Decimal;
 use ldraw::{Colour, Document, FileKey, Layer, Library, Meaning, Palette, Place, ShapeKind, flatten};
 use mesh::crossing::{crossing, inner_point, pierces, triangles};
 use mesh::{Matrix, Placement, Vector, VertexKey};
-use tools::{Input, Select, Selection, SettingValue, Tool};
+use tools::{Fonts, Input, Select, Selection, SettingValue, Tool};
 
 type Line = [Vector; 2];
 
@@ -95,6 +95,7 @@ fn changed(tool: &str, part: &str, files: &[(&str, &str)], selected: usize, word
         palette: &Palette::default(),
         selection: &Selection { lines, ..Selection::default() },
         place: Place::End,
+        fonts: &Fonts::default(),
         progress: &|_| {},
     };
     let words = words.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
@@ -295,21 +296,8 @@ const BOX: &str = "4 16 -10 -10 -10 10 -10 -10 10 10 -10 -10 10 -10\n4 16 -10 -1
 #[test]
 fn colours_say_what_is_inside() {
     let pieces = |walls: &str, kind| {
-        let part = format!("{walls}\n4 16 -21 1 -23 21 1 -23 21 1 23 -21 1 23\n2 24 -21 1 0 21 1 0");
-        let document = Document::parse(&part);
-        let lines = document.lines().rev().take(2).map(|line| line.id()).collect();
-        let input = Input {
-            document: &document,
-            file: None,
-            library: &Library::default(),
-            palette: &Palette::default(),
-            selection: &Selection { lines, ..Selection::default() },
-            place: Place::End,
-            progress: &|_| {},
-        };
-        let output =
-            Tool::named("cut-crossing").unwrap().run(&input, &setup(vec![("colours", "true".into())])).unwrap();
-        let text = document.apply(&output.edit).unwrap().document.text();
+        let part = format!("4 16 -21 1 -23 21 1 -23 21 1 23 -21 1 23\n2 24 -21 1 0 21 1 0\n{walls}");
+        let text = changed("cut-crossing", &part, &[], 2, &[("colours", "true")]);
         let level = shapes(&text).into_iter().filter(move |shape| {
             shape.kind().is_face() == kind && shape.points().iter().all(|point| point[1] == Decimal::ONE)
         });

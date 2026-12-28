@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Document;
 use crate::outline::{Drawn, Outline};
+use crate::texture::Pictures;
 
 /// Where files come from. When several places have a file of the same name, the first of these wins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -58,9 +59,14 @@ impl FileKey {
     pub fn new(layer: Layer, path: &str) -> Self {
         Self { layer, path: normalized(path).into() }
     }
+
+    /// Whether it is a picture and not a part.
+    pub fn is_picture(&self) -> bool {
+        self.path.ends_with(".png")
+    }
 }
 
-fn normalized(path: &str) -> String {
+pub(crate) fn normalized(path: &str) -> String {
     path.trim().to_lowercase().replace('\\', "/")
 }
 
@@ -80,6 +86,8 @@ pub enum Found {
 #[serde(from = "Sent", into = "Sent")]
 pub struct Library {
     files: BTreeMap<FileKey, Option<Arc<Definition>>>,
+    /// The pictures that textures refer to. Jobs don't get them.
+    pub pictures: Pictures,
 }
 
 /// A [`Library`] on its way to another program.
@@ -95,7 +103,10 @@ impl From<Library> for Sent {
 impl From<Sent> for Library {
     fn from(sent: Sent) -> Self {
         let definition = |document: Option<Document>| document.map(|document| Arc::new(document.into()));
-        Self { files: sent.into_iter().map(|(file, document)| (file, definition(document))).collect() }
+        Self {
+            files: sent.into_iter().map(|(file, document)| (file, definition(document))).collect(),
+            ..Self::default()
+        }
     }
 }
 
@@ -103,9 +114,22 @@ impl Library {
     /// The folders of a layer in which references are looked up.
     const FOLDERS: [&str; 3] = ["", "parts/", "p/"];
 
-    /// Notes that a file exists.
+    /// Notes that a file or a picture exists.
     pub fn list(&mut self, file: FileKey) {
-        self.files.entry(file).or_default();
+        if file.is_picture() {
+            self.pictures.list(file);
+        } else {
+            self.files.entry(file).or_default();
+        }
+    }
+
+    /// Adds or replaces a file or a picture as it was read.
+    pub fn fill(&mut self, file: FileKey, content: &[u8]) {
+        if file.is_picture() {
+            self.pictures.fill(file, content);
+        } else {
+            self.insert(file, Document::read(content));
+        }
     }
 
     /// Adds or replaces the content of a file.
@@ -121,6 +145,7 @@ impl Library {
     /// Forgets all files of a layer.
     pub fn clear(&mut self, layer: Layer) {
         self.files.retain(|file, _| file.layer != layer);
+        self.pictures.clear(layer);
     }
 
     /// The same with only those files that a part and its files refer to.
@@ -145,8 +170,13 @@ impl Library {
 
     /// The files whose content has to be loaded before a part is complete, as far as that is known already.
     pub fn wanted_by(&self, document: &Document) -> BTreeSet<FileKey> {
-        let used = self.used_by(document).files.into_iter();
-        used.filter_map(|(file, content)| content.is_none().then_some(file)).collect()
+        let used = self.used_by(document);
+        let inside = used.files.values().flatten();
+        let inside = inside.flat_map(|file| self.pictures.wanted_by(file.document(), file.outline()));
+        let mut pictures: BTreeSet<_> = inside.collect();
+        pictures.extend(self.pictures.wanted_by(document, &Outline::new(document)));
+        let files = used.files.into_iter().filter_map(|(file, content)| content.is_none().then_some(file));
+        files.chain(pictures).collect()
     }
 
     /// All files that exist, by layer and path.

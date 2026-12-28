@@ -14,6 +14,7 @@ decimal.workspace = true
 ldraw.workspace = true
 mesh.workspace = true
 serde.workspace = true
+skrifa.workspace = true
 
 [dev-dependencies]
 oracle.workspace = true

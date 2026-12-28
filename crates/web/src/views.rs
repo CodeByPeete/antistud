@@ -16,7 +16,7 @@ use crate::controls::Splitter;
 use crate::popover::{Menu, Popover};
 pub use canvas::Canvas;
 use dock::{Dock, ViewTools};
-pub use menus::{AddMenu, DisplayMenu, GroupMenu, LayoutMenu, SnapMenu, UnitsMenu, ViewMenu};
+pub use menus::{AddMenu, DisplayMenu, HandlesMenu, LayoutMenu, SelectMenu, SnapMenu, UnitsMenu, ViewMenu};
 use over::Over;
 use pointer::{Handlers, use_pointer};
 use status::Status;

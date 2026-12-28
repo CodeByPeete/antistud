@@ -1,9 +1,9 @@
 //! The fields of a tool: what they begin with, what can be put into them from around, and which ones follow others.
 
 use decimal::Decimal;
-use ldraw::{Change, Colour, Meaning, Point, ShapeKind};
+use ldraw::{Change, Colour, Drawn, Meaning, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
-use tools::{Axes, Field, Kind, Lines, Meant, Select, Selection, SettingValue, Setup, Start, Tool};
+use tools::{Axes, Field, Kind, Lines, Meant, NewFile, Select, Selection, SettingValue, Setup, Start, Tool};
 
 use crate::{Answer, Editor, Part, Problem, Viewing, count};
 
@@ -27,9 +27,16 @@ pub struct Told {
     pub is_ready: bool,
     /// A text to take along.
     pub text: Option<String>,
+    /// The same as a file of its own.
+    pub file: Option<NewFile>,
 }
 
 impl Part {
+    /// Whether there is nothing to see in it, apart from what a tool shows.
+    pub fn draws_nothing(&self) -> bool {
+        self.document().lines().all(|line| Drawn::of(line.meaning()).is_none())
+    }
+
     /// What the tool that is tried says, as soon as its result is known.
     pub fn told(&self) -> Option<Told> {
         let nothing = |sentence| Told { sentence, button: "Nothing to do".into(), ..Told::default() };
@@ -37,10 +44,11 @@ impl Part {
             Ok(answer) => {
                 let counts = answer.output.counts.iter().filter(|count| count.number > 0).map(ToString::to_string);
                 let sentence = listed(&counts.collect::<Vec<_>>());
-                match answer.action(self.selection()) {
-                    Some(button) => Told { sentence, button, is_ready: true, text: answer.output.text.clone() },
-                    None => Told { text: answer.output.text.clone(), ..nothing(sentence) },
-                }
+                let told = match answer.action(self.selection()) {
+                    Some(button) => Told { sentence, button, is_ready: true, ..Told::default() },
+                    None => nothing(sentence),
+                };
+                Told { text: answer.output.text.clone(), file: answer.output.file.clone(), ..told }
             }
             Err(refusal) => nothing(format!("{refusal}.")),
         })

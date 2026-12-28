@@ -12,6 +12,7 @@ mod key;
 mod lines;
 mod matrix;
 mod nearest;
+pub mod plane;
 mod vector;
 
 pub use box_tree::BoxTree;
