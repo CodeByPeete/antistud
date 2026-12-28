@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fmt;
 use std::sync::Arc;
 
 use decimal::Decimal;
@@ -104,6 +105,17 @@ impl<'a> Drawn<'a> {
             Self::Shape(_) => None,
             Self::Reference(reference) => Some(&reference.placement),
             Self::Solid { placement, .. } => Some(placement),
+        }
+    }
+}
+
+impl fmt::Display for Drawn<'_> {
+    /// The line that says this.
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Shape(shape) => shape.fmt(out),
+            Self::Reference(reference) => reference.fmt(out),
+            Self::Solid { solid, .. } => solid.fmt(out),
         }
     }
 }

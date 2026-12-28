@@ -28,4 +28,4 @@ pub use shelves::{News, Shelves};
 pub use shortcut::shortcut_target;
 pub use splice::{Splice, difference, spliced, splices};
 pub use stl::{Imported, read_stl};
-pub use subfile::{Extracted, extract, spread};
+pub use subfile::{Extracted, extract};

@@ -1,19 +1,5 @@
 # Tracker
 
-## The way back from an inlined subfile isn't the way there
-
-Writing a block back turns the header of the subfile into remarks, and surfaces of clockwise or inverted subfiles inside out.
-
-- **Tags:** bug
-- **Class:** one thing worked out in two places
-- **Priority:** critical
-- **Status:** open
-- **Area:** `crates/editor/src/project/subfile.rs`, `crates/ldraw/src/inline.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: make-1, make-2, make-5
-- **Cause:** inlining writes remarks and turns surfaces, `spread` knows of neither
-- **Fix:** linked blocks keep all lines as they are; an unchanged block writes no file; a test goes there and back over the whole library
-
 ## Replacing changes text that was not meant
 
 “In selection” keeps old line numbers, also in another part, and Enter replaces although nothing is searched.
@@ -188,6 +174,20 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Area:** `.gitignore`, history
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
+
+## The way back from an inlined subfile isn't the way there
+
+Writing a block back turns the header of the subfile into remarks, and surfaces of clockwise or inverted subfiles inside out.
+
+- **Tags:** bug
+- **Class:** one thing worked out in two places
+- **Priority:** critical
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/editor/src/project/subfile.rs`, `crates/ldraw/src/inline.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: make-1, make-2, make-5
+- **Cause:** inlining writes remarks and turns surfaces, `spread` knows of neither
+- **Fix:** linked blocks keep all lines as they are; an unchanged block writes no file; a test goes there and back over the whole library
 
 ## Lines that belong to a shape are lost or left behind
 

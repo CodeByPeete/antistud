@@ -8,12 +8,21 @@ use mesh::{Matrix, Placement, Vector};
 
 use crate::Point;
 use crate::meaning::write_point;
+use crate::words::with_words;
 
 pub use data::{DataLimit, read_data, write_data};
 pub use picture::{FoundPicture, Picture, Pictures};
 
 /// Pictures with a side shorter than this have no direction.
 const SHORTEST: f64 = 0.001;
+
+/// Ends a picture for several surfaces.
+pub(crate) const BLOCK_END: &str = "0 !TEXMAP END";
+
+/// The line that begins a picture for several surfaces, from one for a single surface.
+pub(crate) fn beginning_block(next: &str) -> String {
+    with_words(next, |at, _| (at == 2).then(|| "START".to_owned()))
+}
 
 /// `0 !TEXMAP …`
 #[derive(Clone, Debug, PartialEq)]
@@ -131,7 +140,7 @@ impl fmt::Display for TextureLine {
             Self::Start(projection) => ("START", projection),
             Self::Next(projection) => ("NEXT", projection),
             Self::Fallback => return f.write_str("0 !TEXMAP FALLBACK"),
-            Self::End => return f.write_str("0 !TEXMAP END"),
+            Self::End => return f.write_str(BLOCK_END),
         };
         let method = match projection.method {
             Method::Planar => "PLANAR",

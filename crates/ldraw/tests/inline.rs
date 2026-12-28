@@ -5,7 +5,8 @@
 use std::collections::BTreeSet;
 
 use ldraw::{
-    Document, FileKey, Inlining, Layer, Library, LineId, Meaning, Placed, ShapeKind, flatten, inline, restore,
+    Change, Document, FileKey, Inlining, Layer, Library, LineId, Meaning, Placed, ShapeKind, flatten, inline, restore,
+    spread,
 };
 
 const ALL: [Inlining; 4] = [Inlining::WithRemarks, Inlining::Plain, Inlining::Deep, Inlining::Linked];
@@ -128,6 +129,90 @@ fn content_replaces_a_reference_and_comes_back() {
     let one = [linked_picture.line_at(6).unwrap().id()].into();
     let back = linked_picture.apply(&restore(&linked_picture, &one)).unwrap().document;
     assert_eq!(text(&back), part);
+}
+
+/// Whatever the way there does to a line, the way back takes back.
+///
+/// proves: INT-140
+#[test]
+fn a_linked_file_comes_back_to_the_letter() {
+    let sub = "0 Sub\n0 Name: s\\c.dat\n0 BFC CERTIFY CW\n\n0 // note\n0 !LPE CONST w = 10\n3 16 0 0 0 w 0 0 0 0 10.0\n\
+        0 BFC NOCLIP\n0 BFC INVERTNEXT\n1 16 0 0 0 .5 0 0 0 1 0 0 0 1 d.dat\n0 BFC CLIP\n  4  4 0 0 0 1 0 0 1 0 1 0 0 1\n\
+        0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 0 1 a.png\n3 16 0 5 0 1 5 0 0 5 1\n0 !TEXMAP END\n\
+        0 !LPE CSG_CUBOID a 16 0 0 0 1 0 0 0 1 0 0 0 1\n0 !LPE CSG_COMPILE a\n0";
+    let library = library(&[("parts/s/c.dat", sub), ("d.dat", "0 BFC CERTIFY CCW\n3 16 0 0 0 3 0 0 0 0 3")]);
+    let places = ["0 0 0 1 0 0 0 1 0 0 0 1", "7 8 9 -3 0 0 0 1 0 0 0 .7", "1 2 3 0 0 1 0 -1 0 1 0 0"];
+    let mut now = Vec::new();
+    for place in places {
+        for around in [
+            "0 BFC CERTIFY CCW",
+            "0 BFC CERTIFY CW",
+            "0 BFC CERTIFY CCW\n0 BFC INVERTNEXT",
+            "0 BFC CERTIFY CCW\n0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 0 1 b.png",
+        ] {
+            let linked = inlined(&format!("{around}\n1 4 {place} s\\c.dat"), &library, Inlining::Linked);
+            let (files, wrong) = spread(&linked, &library);
+            let files: Vec<_> = files.iter().map(|file| text(&file.document)).collect();
+            assert_eq!((files, wrong), (Vec::<String>::new(), Vec::new()), "{}", text(&linked));
+            now.push(linked);
+        }
+    }
+    // What was changed or is new comes back, and everything else stays to the letter.
+    let face = "3 16 0 0 0 w 0 0 0 0 10.0";
+    for linked in now {
+        let line = |start: &str| linked.lines().find(|line| line.text().starts_with(start)).unwrap().id();
+        let of = |edit: ldraw::Edit| {
+            let changed = linked.apply(&edit).unwrap().document;
+            let (files, _) = spread(&changed, &library);
+            assert_eq!((files.len(), files.first().map(|file| &*file.path)), (1, Some("parts/s/c.dat")));
+            // The part looks the same with the file in place of the block.
+            let mut then = library.clone();
+            then.insert(FileKey::new(Layer::Project, "parts/s/c.dat"), files[0].document.clone());
+            let back =
+                changed.apply(&restore(&changed, &[changed.line_at(changed.len() - 1).unwrap().id()].into())).unwrap();
+            assert_same_look("changed", &changed, &back.document, &then);
+            text(&files[0].document)
+        };
+        let old = linked.line(line("3 4")).unwrap().meaning().shape().unwrap().clone();
+        let mut new = (*old).clone();
+        new.points_mut()[0] = old.points()[1];
+        new.points_mut()[1] = old.points()[0];
+        let turned = of(Change::Replace(line("3 4"), new.to_string()).into());
+        let changed: Vec<_> = turned.lines().zip(sub.lines()).filter(|(now, before)| now != before).collect();
+        assert!(matches!(changed[..], [(_, before)] if before == face), "{turned}");
+        assert_eq!(of(Change::Remove(line("3 4")).into()), sub.replace(&format!("{face}\n"), ""));
+        let named = of(Change::Replace(line("0 // 0 Sub"), "0 // 0 Better".into()).into());
+        assert_eq!(named, sub.replacen("0 Sub", "0 Better", 1));
+        let added = of(Change::Insert(ldraw::Place::After(line("0 // note")), vec!["2 24 1 2 3 4 5 6".into()]).into());
+        assert_eq!(added.lines().count(), sub.lines().count() + 1);
+    }
+}
+
+/// proves: INT-140
+#[test]
+#[ignore = "needs oracle/setup"]
+fn official_files_come_back_to_the_letter() {
+    let mut library = oracle::library();
+    let mut count = 0;
+    for name in ["3001", "3024", "3626bp01", "973p1b", "32062", "2654a", "4510086c", "3069bpb1", "6249", "3820"] {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.reference/library/parts/");
+        let Ok(bytes) = std::fs::read(format!("{path}{name}.dat")) else { continue };
+        let mut now = Document::read(&bytes);
+        oracle::load(&mut library, &now);
+        for _ in 0..3 {
+            let referring = references(&now);
+            count += referring.len();
+            now = now.apply(&inline(&now, None, &library, &referring, Inlining::Linked)).unwrap().document;
+            let (files, wrong) = spread(&now, &library);
+            assert!(wrong.is_empty(), "{name}: {wrong:?}");
+            if let Some(file) = files.first() {
+                let old = library.document(&FileKey::new(Layer::Official, &file.path)).unwrap();
+                let differs = old.lines().zip(file.document.lines()).find(|(a, b)| a.text() != b.text());
+                panic!("{name}: {}: {:?}", file.path, differs.map(|(a, b)| (a.text().to_owned(), b.text().to_owned())));
+            }
+        }
+    }
+    assert!(count > 400, "{count}");
 }
 
 /// proves: FMT-093a

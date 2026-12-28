@@ -7,9 +7,11 @@ use std::task::{Context, Poll, Waker};
 
 use editor::{
     Command, Editor, Group, Home, News, OwnColours, Part, Preference, Problem, Recent, Request, Settings, Shelves,
-    Step, Viewing, WrongName, commands, extract, file_content, needed_files, read_stl, shortcut_target, spread, users,
+    Step, Viewing, WrongName, commands, extract, file_content, needed_files, read_stl, shortcut_target, users,
 };
-use ldraw::{Author, Colour, Document, FileKey, Kind, LICENCES, Layer, LineId, Pattern};
+use ldraw::{
+    Author, Colour, Document, FileKey, Kind, LICENCES, Layer, Library, LineId, Pattern, Spread, flatten, spread,
+};
 use store::{Memory, Store, StoreError};
 use tools::{Selection, Setup};
 
@@ -114,7 +116,7 @@ fn a_selection_becomes_a_file_with_the_same_lines() -> Outcome {
         (Kind::FinePrimitive, "0 ", "48\\", "Unofficial_48_Primitive"),
     ];
     for (kind, title, prefix, header) in kinds {
-        let extracted = extract(&whole, &at(&whole, &[8, 12]), &ann(), kind, "piece.dat").ok_or("nothing")?;
+        let extracted = extract(&whole, &at(&whole, &[8, 12]), &ann(), kind, "piece.dat")?;
         let made = texts(&extracted.document);
         let expected = [
             title,
@@ -167,7 +169,8 @@ fn the_subfile_command_opens_the_new_file_and_uses_it() -> Outcome {
 /// proves: INT-140
 #[test]
 fn blocks_of_subfiles_become_the_same_files() -> Outcome {
-    let (files, wrong) = spread(&Document::read(&case("blocks.dat")?));
+    let library = Library::default();
+    let (files, wrong) = spread(&Document::read(&case("blocks.dat")?), &library);
     assert_eq!(wrong, Vec::<usize>::new());
     // The original puts a form with 48 segments into `parts/48`, where nothing finds it.
     let expected = [
@@ -176,14 +179,15 @@ fn blocks_of_subfiles_become_the_same_files() -> Outcome {
         ("p/48/fine.dat", "parts/48/fine.dat"),
     ];
     assert_eq!(files.len(), expected.len());
-    for ((path, document), (own, original)) in files.iter().zip(expected) {
+    for (Spread { path, document }, (own, original)) in files.iter().zip(expected) {
         assert_eq!(path, own);
         let original = Document::read(&case(&format!("original/spread/{original}"))?);
         assert_eq!(texts(document), texts(&original), "{path}");
     }
     let faulty =
         Document::parse("0 !LPE INLINE 1 4 x 0 0 1 0 0 0 1 0 0 0 1 a.dat\n2 24 0 0 0 1 0 0\n0 !LPE INLINE_END");
-    assert_eq!(spread(&faulty), (Vec::new(), vec![1]));
+    let (files, wrong) = spread(&faulty, &library);
+    assert_eq!((files.len(), wrong), (0, vec![1]));
     Ok(())
 }
 
@@ -922,7 +926,7 @@ fn what_turns_a_line_inside_out_goes_with_it() -> Outcome {
     let (a, b, c) = (use_of("a.dat"), use_of("b.dat"), use_of("c.dat"));
     let turn = "0 BFC INVERTNEXT";
     let part = Document::parse(&[&*a, turn, &b, turn, &c].join("\n"));
-    let extracted = extract(&part, &at(&part, &[0, 4]), &ann(), Kind::Subpart, "x.dat").ok_or("nothing")?;
+    let extracted = extract(&part, &at(&part, &[0, 4]), &ann(), Kind::Subpart, "x.dat")?;
     let made = extracted.document.text();
     assert_eq!(made.lines().skip(8).collect::<Vec<_>>(), [&*a, turn, &c]);
     let left = part.apply(&extracted.edit)?.document;
@@ -930,22 +934,61 @@ fn what_turns_a_line_inside_out_goes_with_it() -> Outcome {
     Ok(())
 }
 
+/// proves: GEB-059
+#[test]
+fn what_is_said_about_lines_is_said_about_them_in_their_own_file() -> Outcome {
+    let face = |x: u32| format!("3 16 {x} 0 0 {} 0 0 {x} 0 10", x + 10);
+    let (a, b, c, d) = (face(0), face(20), face(40), face(60));
+    let taken = |text: &[&str], lines: &[usize]| {
+        let part = Document::parse(&text.join("\n"));
+        let extracted = extract(&part, &at(&part, lines), &ann(), Kind::Subpart, "x.dat")?;
+        let left = part.apply(&extracted.edit).map(|applied| applied.document).unwrap_or_default();
+        let mut library = Library::default();
+        library.insert(FileKey::new(Layer::Project, "parts/s/x.dat"), extracted.document.clone());
+        let seen = |document: &Document| {
+            let shapes = flatten(document, None, &library).shapes.into_iter().map(|it| {
+                let front = if it.clockwise == Some(true) { it.shape.flipped() } else { it.shape };
+                let points: BTreeSet<_> = front.points().iter().map(|point| format!("{point:?}")).collect();
+                let [one, two, three] = [0, 1, 2].map(|at| front.points()[at]);
+                (points, format!("{:?}", mesh::Vector::normal([one, two, three])), it.clipped)
+            });
+            shapes.collect::<BTreeSet<_>>()
+        };
+        assert_eq!(seen(&part), seen(&left), "{}\n{}", left.text(), extracted.document.text());
+        Ok::<_, Problem>(texts(&extracted.document).split_off(6).join("\n"))
+    };
+    let turned = ["0 BFC CERTIFY CCW", &a, "0 BFC CW", &b, "0 BFC NOCLIP", &c, "0 BFC CCW", &d];
+    assert_eq!(taken(&turned, &[3])?, format!("0 BFC CERTIFY CW\n\n{b}\n"));
+    let both = taken(&turned, &[1, 5])?;
+    assert_eq!(both, format!("0 BFC CERTIFY CCW\n\n{a}\n0 BFC CW\n0 BFC NOCLIP\n{c}\n"));
+    taken(&turned, &[1, 3, 5, 7])?;
+    let named = taken(&["0 BFC CERTIFY CCW", "0 !LPE CONST w = 10", "3 16 0 0 0 w 0 0 0 0 w"], &[2])?;
+    assert!(named.ends_with("3 16 0 0 0 10 0 0 0 0 10\n"), "{named}");
+    let start = "0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 0 1 a.png";
+    let pictured = [&*a, start, &b, &c, "0 !TEXMAP END", &d];
+    assert!(taken(&pictured, &[0, 2, 3, 5])?.contains(&[start, &b, &c, "0 !TEXMAP END"].join("\n")));
+    assert!(!taken(&pictured, &[2])?.contains("TEXMAP"), "the block is around the reference now");
+    assert_eq!(taken(&pictured, &[2, 5]), Err(Problem::PartlyPictured));
+    Ok(())
+}
+
 /// proves: INT-140
 #[test]
 fn a_block_that_cannot_be_read_ends_with_its_own_end() {
+    let library = Library::default();
     let line = "2 24 0 0 0 1 0 0";
     let open = |name: &str| format!("0 !LPE INLINE 1 16 0 0 0 1 0 0 0 1 0 0 0 1 {name}");
     let end = "0 !LPE INLINE_END";
     let wrong = "0 !LPE INLINE 1 16 x 0 0 1 0 0 0 1 0 0 0 1 c.dat";
     let part = [&*open("a.dat"), wrong, line, end, line, end, &open("b.dat"), line, end].join("\n");
-    let (files, lines) = spread(&Document::parse(&part));
+    let (files, lines) = spread(&Document::parse(&part), &library);
     // The file around it would lose a piece.
     assert_eq!(lines, [2]);
-    assert_eq!(files.iter().map(|(path, _)| &**path).collect::<Vec<_>>(), ["parts/b.dat"]);
+    assert_eq!(files.iter().map(|file| &*file.path).collect::<Vec<_>>(), ["parts/b.dat"]);
     // Lines for programs with textures are put back into place like any other.
     let moved = open("a.dat").replacen("16 0 0 0", "4 10 0 0", 1);
-    let (files, _) = spread(&Document::parse(&format!("{moved}\n0 !: 3 4 10 0 0 11 0 0 10 1 0\n{end}")));
-    assert_eq!(texts(&files[0].1), ["0 !: 3 16 0 0 0 1 0 0 0 1 0"]);
+    let (files, _) = spread(&Document::parse(&format!("{moved}\n0 !: 3 4 10 0 0 11 0 0 10 1 0\n{end}")), &library);
+    assert_eq!(texts(&files[0].document), ["0 !: 3 16 0 0 0 1 0 0 0 1 0"]);
 }
 
 #[test]

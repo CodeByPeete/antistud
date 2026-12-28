@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 
@@ -60,6 +61,13 @@ impl Line {
     pub fn with_drawn(&self, drawn: impl std::fmt::Display) -> String {
         let is_textured = matches!(self.meaning(), Meaning::Textured(_));
         if is_textured { format!("0 !: {drawn}") } else { drawn.to_string() }
+    }
+
+    /// What it says anywhere else, where names for numbers mean nothing.
+    pub fn resolved(&self) -> Cow<'_, str> {
+        let is_other = self.names_constants() && self.saying(self.text()).meaning() != self.meaning();
+        let drawn = Drawn::of(self.meaning()).filter(|_| is_other);
+        drawn.map_or(Cow::Borrowed(self.text()), |drawn| self.with_drawn(drawn).into())
     }
 
     /// Which point of its shape is written at a byte of the line.

@@ -275,8 +275,7 @@ fn shift(editor: &mut Editor, to: fn(usize) -> usize) -> Result<(), Problem> {
 fn subfile(editor: &mut Editor, _: &mut Viewing, Subfile { kind, name, cut }: Subfile) -> Result<(), Problem> {
     let (part, home) = (editor.shown()?, home(kind, &name)?);
     let id = part.id();
-    let extracted = extract(part.document(), &part.selection().lines, &editor.author, home.kind(), home.name());
-    let extracted = extracted.ok_or(Problem::NothingSelected)?;
+    let extracted = extract(part.document(), &part.selection().lines, &editor.author, home.kind(), home.name())?;
     editor.create(home, extracted.document)?;
     if cut { editor.edit_part(id, &extracted.edit, Step::New) } else { Ok(()) }
 }

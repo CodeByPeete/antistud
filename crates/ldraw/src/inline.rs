@@ -10,7 +10,7 @@ use crate::meaning::{Meaning, Reference, ShapeKind, tidy};
 use crate::outline::{Audience, Drawn, Item, Outline};
 use crate::parse;
 use crate::solid::{Form, Solid};
-use crate::texture::TextureLine;
+use crate::texture::{BLOCK_END, TextureLine, beginning_block};
 use crate::words::with_words;
 use crate::{Change, Colour, Definition, Document, Edit, FileKey, Library, LineId};
 
@@ -23,15 +23,21 @@ pub enum Inlining {
     Plain,
     /// Only what is drawn, and the files in the file too, down to the last.
     Deep,
-    /// Between commands that keep the reference, so that [`restore`] can bring it back.
+    /// Between commands that keep the reference, so that [`restore`](crate::restore) can bring it back and
+    /// [`spread`](crate::spread) can bring changes into the file.
     Linked,
 }
 
-const LINK: &str = "0 !LPE INLINE ";
-const LINK_END: &str = "0 !LPE INLINE_END";
-const INVERSION: &str = "0 BFC INVERTNEXT";
-/// Stands in front of what was only for a line that a linked file replaces.
-const ASIDE: &str = "0 // ";
+/// Begins the block of a linked file, in front of the reference.
+pub(crate) const LINK: &str = "0 !LPE INLINE ";
+/// Ends it.
+pub(crate) const LINK_END: &str = "0 !LPE INLINE_END";
+pub(crate) const INVERSION: &str = "0 BFC INVERTNEXT";
+/// Stands in front of what counts for something else than it does here: lines of the file about the file, and what was
+/// only for the reference.
+pub(crate) const ASIDE: &str = "0 // ";
+/// Ends the name of a body that only has another colour than the one with the rest of the name.
+pub(crate) const COLOURED: &str = "-coloured";
 
 /// The Edit that puts the content of files where some lines refer to them. It looks the same afterwards. References to
 /// files that are missing or not loaded stay.
@@ -42,26 +48,15 @@ pub fn inline(
     lines: &BTreeSet<LineId>,
     how: Inlining,
 ) -> Edit {
-    let mut writer = Writer {
-        library,
-        how,
-        free: free_number(document),
-        path: file.iter().map(|file| file.path.clone()).collect(),
-        texts: Vec::new(),
-        is_clipped: true,
-    };
+    let mut writer = Writer::new(library, how, free_number(document));
+    writer.path.extend(file.map(|file| file.path.clone()));
     let mut edit = Edit::default();
     let outline = Outline::new(document);
     for item in outline.items.iter().filter(|item| lines.contains(&item.line)) {
         let Some(line) = document.line_at(item.position) else { continue };
         let Meaning::Reference(reference) = line.meaning() else { continue };
         let Some(definition) = writer.enter(reference) else { continue };
-        let outside = Outside {
-            context: Context::OUTERMOST.below(reference, item.inverted.is_some(), item.clipped),
-            is_inverted: item.inverted.is_some(),
-            clockwise: item.clockwise,
-            has_texture: item.texture.is_some(),
-        };
+        let outside = Outside::of(item, reference);
         let link = line.text().split_ascii_whitespace().collect::<Vec<_>>().join(" ");
         let around = match how {
             Inlining::WithRemarks => {
@@ -82,56 +77,19 @@ pub fn inline(
                     continue;
                 }
                 has_block = true;
-                writer.texts.push(with_words(before.text(), |at, _| (at == 2).then(|| "START".to_owned())));
+                writer.push(beginning_block(before.text()));
             }
             edit.changes.push(match how {
                 Inlining::Linked => Change::Replace(before.id(), format!("{ASIDE}{}", before.text().trim())),
                 _ => Change::Remove(before.id()),
             });
         }
-        writer.is_clipped = outside.context.clipped;
-        writer.write(&definition, &outside);
-        writer.texts.extend(has_block.then(|| "0 !TEXMAP END".to_owned()));
+        writer.content(&definition, &outside);
+        writer.texts.extend(has_block.then(|| BLOCK_END.to_owned()));
         writer.texts.extend(end);
         let texts = std::mem::take(&mut writer.texts);
         let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
         edit.changes.extend(document.splice(item.position..item.position + 1, &texts).changes);
-    }
-    edit
-}
-
-/// The Edit that brings back the references of linked files that some lines belong to.
-pub fn restore(document: &Document, lines: &BTreeSet<LineId>) -> Edit {
-    let (mut open, mut wanted) = (Vec::new(), Vec::new());
-    for (position, line) in document.lines().enumerate() {
-        if let Some(link) = line.text().trim().strip_prefix(LINK) {
-            // Names of constants may stand for its numbers.
-            let is_whole = link.starts_with("1 ") && link.split_ascii_whitespace().count() > 14;
-            open.push((position, is_whole.then(|| link.to_owned()), lines.contains(&line.id())));
-            continue;
-        }
-        if let Some((_, _, is_wanted)) = open.last_mut() {
-            *is_wanted |= lines.contains(&line.id());
-        }
-        if line.text().trim() == LINK_END
-            && let Some((start, Some(link), true)) = open.pop()
-        {
-            // What is inside of it goes away with it.
-            wanted.retain(|(other, _, _)| *other < start);
-            wanted.push((start, position, link));
-        }
-    }
-    let mut edit = Edit::default();
-    for (start, end, link) in wanted {
-        let mut first = start;
-        while let Some((before, line)) = document.text_before(first)
-            && let Some(aside) = line.text().trim().strip_prefix(ASIDE)
-            && Document::parse(aside).lines().all(|line| line.meaning().is_for_next())
-        {
-            edit.changes.push(Change::Replace(line.id(), aside.to_owned()));
-            first = before;
-        }
-        edit.changes.extend(document.splice(start..end + 1, &[&link]).changes);
     }
     edit
 }
@@ -146,36 +104,69 @@ fn free_number(document: &Document) -> usize {
 }
 
 /// What the part says about the place where a file goes.
-struct Outside {
-    context: Context,
+pub(crate) struct Outside {
+    pub context: Context,
     /// Whether a line turns the file inside out. A mirroring matrix doesn't count.
-    is_inverted: bool,
+    pub is_inverted: bool,
     /// Which way corners go around the front there.
     clockwise: Option<bool>,
     has_texture: bool,
 }
 
-struct Writer<'a> {
+impl Outside {
+    /// Where a reference in a part puts its file.
+    pub fn of(item: &Item, reference: &Reference) -> Self {
+        Self {
+            context: Context::OUTERMOST.below(reference, item.inverted.is_some(), item.clipped),
+            is_inverted: item.inverted.is_some(),
+            clockwise: item.clockwise,
+            has_texture: item.texture.is_some(),
+        }
+    }
+}
+
+pub(crate) struct Writer<'a> {
     library: &'a Library,
     how: Inlining,
     /// Marks the solids of the next file.
     free: usize,
     path: Vec<Arc<str>>,
     /// What is written so far.
-    texts: Vec<String>,
+    pub texts: Vec<String>,
+    /// The position of the line in the outermost file that each of the texts says. Those without one only keep it
+    /// looking the same.
+    pub origins: Vec<Option<usize>>,
+    origin: Option<usize>,
     /// Whether the back of what comes next may be left out.
     is_clipped: bool,
 }
 
-impl Writer<'_> {
+impl<'a> Writer<'a> {
+    /// Marks the solids of the next file with a number that must be free.
+    pub fn new(library: &'a Library, how: Inlining, free: usize) -> Self {
+        let (path, texts, origins) = <_>::default();
+        Self { library, how, free, path, texts, origins, origin: None, is_clipped: true }
+    }
+
+    fn push(&mut self, text: String) {
+        self.texts.push(text);
+        self.origins.push(self.origin);
+    }
+
     /// Finds a file to inline, for [`Self::write`].
-    fn enter(&mut self, reference: &Reference) -> Option<Arc<Definition>> {
+    pub fn enter(&mut self, reference: &Reference) -> Option<Arc<Definition>> {
         let Found::Here(file, definition) = self.library.find(&reference.name) else { return None };
         if self.path.contains(&file.path) || self.path.len() >= DEEPEST {
             return None;
         }
         self.path.push(file.path);
         Some(definition)
+    }
+
+    /// Writes the lines of a file that was entered for a line of the part.
+    pub fn content(&mut self, definition: &Definition, outside: &Outside) {
+        self.is_clipped = outside.context.clipped;
+        self.write(definition, outside);
     }
 
     /// Writes the lines of a file that was entered as they are seen from outside, and leaves it.
@@ -185,25 +176,27 @@ impl Writer<'_> {
         let number = self.free;
         self.free += 1;
         for (position, line) in definition.document().lines().enumerate() {
+            self.origin = Some(position);
             let item = items.next_if(|item| item.position == position);
             match line.meaning() {
                 Meaning::Solid(solid) => self.solid(solid, number, outside),
                 meaning if let Some(item) = item => self.draw(meaning, item, outside),
                 Meaning::Texture(_) | Meaning::Step if outside.has_texture => {}
-                Meaning::Texture(command) => self.texts.push(moved_texture(command, line.text(), outside)),
+                Meaning::Texture(command) => self.push(moved_texture(command, line.text(), &outside.context.placement)),
                 Meaning::Step | Meaning::PictureData(_) | Meaning::Textured(_) => {
-                    self.texts.push(line.text().to_owned());
+                    self.push(line.text().to_owned());
                 }
-                Meaning::Blank if with_remarks => self.texts.push(String::new()),
+                Meaning::Blank if with_remarks => self.push(String::new()),
                 Meaning::Comment | Meaning::Facing(_) | Meaning::Faulty(_) if with_remarks => {
                     let words = line.text().trim();
                     let is_remark = words.split_ascii_whitespace().nth(1) == Some("//");
-                    self.texts.push(if is_remark { words.to_owned() } else { format!("0 // {words}") });
+                    self.push(if is_remark { words.to_owned() } else { format!("{ASIDE}{words}") });
                 }
                 // Values stand for constants already, and pictures to draw over don't belong to the content.
                 _ => {}
             }
         }
+        self.origin = None;
         self.clip(outside.context.clipped, outside);
         self.path.pop();
     }
@@ -212,7 +205,9 @@ impl Writer<'_> {
     fn clip(&mut self, is_clipped: bool, outside: &Outside) {
         if outside.clockwise.is_some() && self.is_clipped != is_clipped {
             self.is_clipped = is_clipped;
-            self.texts.push(if is_clipped { "0 BFC CLIP" } else { "0 BFC NOCLIP" }.to_owned());
+            let origin = self.origin.take();
+            self.push(if is_clipped { "0 BFC CLIP" } else { "0 BFC NOCLIP" }.to_owned());
+            self.origin = origin;
         }
     }
 
@@ -235,7 +230,7 @@ impl Writer<'_> {
                         moved = moved.flipped();
                     }
                 }
-                self.texts.push(format!("{prefix}{moved}"));
+                self.push(format!("{prefix}{moved}"));
             }
             Some(Drawn::Reference(reference)) => {
                 self.clip(item.clipped && context.clipped, outside);
@@ -252,12 +247,14 @@ impl Writer<'_> {
                     };
                     return self.write(&definition, &inside);
                 }
-                self.texts.extend(is_inverted.then(|| INVERSION.to_owned()));
+                if is_inverted {
+                    self.push(INVERSION.to_owned());
+                }
                 let mut placement = context.placement * reference.placement;
                 placement.offset = placement.offset.map(tidy);
                 let colour = context.colour_of(reference.colour);
                 let reference = Reference { colour, placement, name: reference.name.clone() };
-                self.texts.push(format!("{prefix}{reference}"));
+                self.push(format!("{prefix}{reference}"));
             }
             _ => {}
         }
@@ -278,23 +275,23 @@ impl Writer<'_> {
                 *placement = place.inverse().map_or(*placement, |back| place * *placement * back);
             }
             Solid::Compile(name) if outside.context.colour != Colour::MAIN => {
-                let coloured = format!("{name}-coloured");
+                let coloured = format!("{name}{COLOURED}");
                 let copy = Solid::Copy {
                     source: std::mem::replace(name, coloured.clone()),
                     name: coloured,
                     colour: outside.context.colour,
                     placement: Placement::IDENTITY,
                 };
-                self.texts.push(copy.to_string());
+                self.push(copy.to_string());
             }
             _ => {}
         }
-        self.texts.push(solid.to_string());
+        self.push(solid.to_string());
     }
 }
 
 /// The names of bodies in a line.
-fn names(solid: &mut Solid) -> Vec<&mut String> {
+pub(crate) fn names(solid: &mut Solid) -> Vec<&mut String> {
     match solid {
         Solid::Body { name, .. } | Solid::Compile(name) => vec![name],
         Solid::Copy { source, name, .. } => vec![source, name],
@@ -304,14 +301,14 @@ fn names(solid: &mut Solid) -> Vec<&mut String> {
 }
 
 /// A texture command with its three points moved.
-fn moved_texture(command: &TextureLine, line: &str, outside: &Outside) -> String {
+pub(crate) fn moved_texture(command: &TextureLine, line: &str, by: &Placement<Decimal>) -> String {
     const POINTS: std::ops::Range<usize> = 4..13;
     let words: Vec<&str> = line.split_ascii_whitespace().collect();
     let points = words.get(POINTS).and_then(|words| parse::points(words, |word| word.parse().ok()));
     let (TextureLine::Start(_) | TextureLine::Next(_), Some(points)) = (command, points) else {
         return line.to_owned();
     };
-    let moved = points.into_iter().flat_map(|point| (outside.context.placement * point).map(tidy).0);
+    let moved = points.into_iter().flat_map(|point| (*by * point).map(tidy).0);
     let moved: Vec<Decimal> = moved.collect();
     with_words(line, |at, _| Some(moved.get(at.checked_sub(POINTS.start)?)?.to_string()))
 }

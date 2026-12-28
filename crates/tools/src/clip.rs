@@ -45,12 +45,7 @@ impl Clip {
             }
             lines.extend(document.statements_for(item.line).map(|line| line.text().to_owned()));
             let turns = item.clockwise == Some(true);
-            // Names of numbers mean nothing in other parts.
-            lines.push(match (own, line.meaning()) {
-                (Some(_), _) if turns || line.names_constants() => restated(line, turns),
-                (_, Meaning::Reference(reference)) if line.names_constants() => reference.to_string(),
-                _ => line.text().to_owned(),
-            });
+            lines.push(if turns && own.is_some() { flipped(line) } else { line.resolved().into_owned() });
             own.into_iter().for_each(|shape| cover(shape));
             within.iter().for_each(|placed| cover(&placed.shape));
         }
@@ -113,7 +108,7 @@ impl Clip {
         let others = self.0.with_statements(others);
         let shown = |line: &Arc<Line>| match line.meaning().shape() {
             _ if others.contains(&line.id()) => None,
-            Some(shape) if clockwise && shape.kind().is_face() => Some(restated(line, true)),
+            Some(shape) if clockwise && shape.kind().is_face() => Some(flipped(line)),
             _ => Some(line.text().to_owned()),
         };
         self.0.lines().filter_map(shown).collect()
@@ -128,10 +123,10 @@ impl Clip {
     }
 }
 
-/// What a line with a shape says without names for numbers, and seen from the other side if it `turns`.
-fn restated(line: &Line, turns: bool) -> String {
+/// What a line with a shape says about it as it is seen from the other side.
+fn flipped(line: &Line) -> String {
     let mut line = line.clone();
-    if let Some(shape) = line.shape_mut().filter(|_| turns) {
+    if let Some(shape) = line.shape_mut() {
         shape.flip();
     }
     line.text().to_owned()

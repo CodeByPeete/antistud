@@ -56,6 +56,8 @@ pub enum Problem {
     NoPoint,
     /// A command that has to do with what is selected, while nothing is.
     NothingSelected,
+    /// Lines that should go together into a file, while only some of them are on a picture that others are on too.
+    PartlyPictured,
     /// What is selected can't be moved, for example a corner of a used file.
     NothingMoves,
     /// All that is selected are shapes inside of used files, which only those files can change.
@@ -95,6 +97,9 @@ impl fmt::Display for Problem {
             Self::ReadOnly => out.write_str("Files of the library can't be changed. Save a copy first"),
             Self::NoPoint => out.write_str("Put the text cursor into the numbers of a point first"),
             Self::NothingSelected => out.write_str("Select something first"),
+            Self::PartlyPictured => {
+                out.write_str("Only some of these lines are on a picture. Select all lines with it, or none")
+            }
             Self::NothingMoves => out.write_str("Nothing of this can be moved alone. “Move neighbours too” helps"),
             Self::InSubpart => out.write_str("This belongs to a subpart. Open the subpart to change it"),
             Self::OnlyPoints => out.write_str("Points go with their shapes. Select the shapes"),

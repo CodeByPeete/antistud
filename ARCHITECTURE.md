@@ -83,7 +83,7 @@ Arrows only point down.
   before anymore, as making new ones took a quarter of each step.
 - **Tools hold a part in one of two ways.** A `Grip` moves points and whole files and is made to be asked again at every
   step of a drag. A `Draft` changes shapes that share points, adds and removes them, and is used once. Both write a line
-  again only where it changes, and `sound` alone says what a shape that can be written is.
+  again only where it changes, and `Shape::mended` alone says what is left of a shape that can't be written.
 - **A `Part` keeps what is known about it**, like what it consists of, and follows its changes line by line. While very
   much is dragged, the text and the checks wait until it is let go, so that the picture keeps up.
 - **Pointing reads the same scene that is drawn**: every `Model` makes one tree of its own when it is first asked, which
@@ -142,7 +142,10 @@ Arrows only point down.
   fills it in, and people see and change it.
 - **A tool that is tried changes nothing.** Every change of the part, the selection or a setting makes new `Work`; the
   result belongs to that work only, so one that comes late is never shown. While new work is done, the last answer stays.
-- **What is written before a line only for it goes with it** (`Document::with_statements`), whoever removes, moves or copies it.
+- **What is written before a line only for it goes with it** (`Document::with_statements`, `whole`), whoever removes, moves,
+  copies or replaces it (`Change::Swap`).
+- **An inlined file comes back by comparison** (`linked`): what inlining would write now is held against what stands there,
+  so only lines that were really changed change the file.
 - **Solids are cut by planes with 64-bit floats** and written in the original's rounding. Every piece keeps the plane it
   was cut from, so cutting again doesn't let it drift. While something is dragged, curves are coarser (`SolidDetail`).
 - **Primitives, rings and texts are calculated, not stored.** `ldraw::primitive` is the one place that knows how a round

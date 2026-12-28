@@ -11,8 +11,7 @@ use crate::meaning::{Meaning, Shape};
 use crate::outline::Drawn;
 use crate::parse::{Constants, names_constants, parse};
 use crate::positions::Positions;
-use crate::texture::TextureLine;
-use crate::words::with_words;
+use crate::texture::{BLOCK_END, TextureLine, beginning_block};
 
 /// Names one line for as long as it exists, wherever it moves and however its text changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -122,9 +121,6 @@ enum Encoding {
     /// One byte per character, in files older than UTF-8.
     Latin1,
 }
-
-/// Ends a picture for several surfaces.
-const BLOCK_END: &str = "0 !TEXMAP END";
 
 /// Where new lines go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -498,8 +494,7 @@ impl Document {
                             let before = known(statement.id)?;
                             if is_picture && texts.len() > 1 && !self.is_in_picture_block(before) {
                                 is_block = true;
-                                let start = with_words(statement.text(), |at, _| (at == 2).then(|| "START".to_owned()));
-                                say(&mut fates, before, Arc::new(statement.saying(&start)));
+                                say(&mut fates, before, Arc::new(statement.saying(&beginning_block(statement.text()))));
                             } else if !is_picture || texts.is_empty() {
                                 fates.insert(before, None);
                             }
@@ -721,7 +716,7 @@ impl Line {
         self.names_constants
     }
 
-    fn saying(&self, text: &str) -> Self {
+    pub(crate) fn saying(&self, text: &str) -> Self {
         Self::new(self.id, text, self.ending, &mut Constants::default())
     }
 }

@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use ldraw::{Document, Edit, FileKey, Kind, Layer};
+use ldraw::{Document, Edit, FileKey, Kind, Layer, Spread};
 use tools::Select;
 
-use super::{Home, News, Saving, check_name, difference, file_content, renamed, spread};
+use super::{Home, News, Saving, check_name, difference, file_content, renamed};
 use crate::history::History;
 use crate::{Editor, Part, PartId, Problem, Step};
 
@@ -199,9 +199,9 @@ impl Editor {
         let part = self.shown()?;
         let (id, layer) = (part.id(), part.home().layer);
         let layer = if layer == Layer::Official { Layer::Project } else { layer };
-        let (files, wrong) = spread(part.document());
+        let (files, wrong) = ldraw::spread(part.document(), self.library());
         let mut changed = 0;
-        for (path, document) in files {
+        for Spread { path, document } in files {
             let path = if layer == Layer::Beside { path.rsplit('/').next().unwrap_or(&path).to_owned() } else { path };
             let home = Home { layer, path };
             let file = home.key();

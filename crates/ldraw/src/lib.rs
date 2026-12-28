@@ -9,6 +9,7 @@ mod header;
 mod inline;
 mod issue;
 mod library;
+mod linked;
 mod meaning;
 mod mend;
 mod outline;
@@ -26,12 +27,13 @@ pub use colour::{Colour, Finish, Grain, Paint, Palette, Rgb};
 pub use document::{Applied, Change, Difference, Document, Edit, Line, LineId, Outdated, Place};
 pub use flatten::{DEEPEST, Flattened, Placed, flatten, flatten_lines};
 pub use header::{Header, HeaderField, LICENCES, categories};
-pub use inline::{Inlining, inline, restore};
+pub use inline::{Inlining, inline};
 pub use issue::{Detail, Issue, IssueKind, Repair, Severity};
 pub use library::{
     Category, Content, Definition, FileKey, Found, Kind, Layer, Library, Pattern, primitive_categories, reference_name,
     title,
 };
+pub use linked::{Spread, restore, spread};
 pub use meaning::{Backdrop, Constant, Facing, Fault, Meaning, Point, Reference, Shape, ShapeKind, with_all_axes};
 pub use mend::straight_corners;
 pub use outline::{Audience, Drawn, Item, Outline};

@@ -1,9 +1,13 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::RangeInclusive;
 
-use ldraw::{Author, Change, Colour, Document, Edit, Kind, LineId, Meaning, Place, Reference};
+use ldraw::{
+    Author, Change, Colour, Document, Drawn, Edit, Item, Kind, LineId, Meaning, Outline, Place, Reference, TextureLine,
+};
 use mesh::Placement;
 
 use super::header::header;
+use crate::Problem;
 
 /// A piece of a part as a file of its own.
 #[derive(Clone, Debug)]
@@ -14,137 +18,106 @@ pub struct Extracted {
     pub edit: Edit,
 }
 
-/// Puts some lines of a part into a file of their own, together with the comments and commands before and between
-/// them. Nothing if none of the lines exist.
+/// Puts some lines of a part into a file of their own, together with the remarks before and between them. Everything
+/// looks the same afterwards, in the part and in the file. Fails if none of the lines exist, or if the lines before
+/// them say different things about them that can't go into one file.
 pub fn extract(
     part: &Document,
     lines: &BTreeSet<LineId>,
     author: &Author,
     kind: Kind,
     name: &str,
-) -> Option<Extracted> {
-    let all: Vec<_> = part.lines().collect();
-    let draws = |at: usize| ldraw::Drawn::of(all[at].meaning()).is_some();
-    let chosen: BTreeSet<usize> = lines.iter().filter_map(|id| part.position(*id)).filter(|at| draws(*at)).collect();
-    let (first, last) = (*chosen.first()?, *chosen.last()?);
-    let is_note = |at: &usize| match all[*at].meaning() {
-        Meaning::Blank | Meaning::InvertNext => true,
-        Meaning::Comment => all[*at].text().split_ascii_whitespace().nth(1).is_some_and(|word| word.starts_with("//")),
+) -> Result<Extracted, Problem> {
+    let outline = Outline::new(part);
+    let is_chosen = |item: &&Item| lines.contains(&item.line);
+    let chosen: BTreeMap<usize, &Item> =
+        outline.items.iter().filter(is_chosen).map(|item| (part.start_of(item.position), item)).collect();
+    let (Some((first, head)), Some((_, tail))) = (chosen.first_key_value(), chosen.last_key_value()) else {
+        return Err(Problem::NothingSelected);
+    };
+    let blocks = picture_blocks(part);
+    let is_whole = |block: &RangeInclusive<usize>| {
+        outline.items.iter().filter(|item| block.contains(&item.position)).all(|item| lines.contains(&item.line))
+    };
+    let (whole, cut): (Vec<_>, Vec<_>) = blocks.into_iter().partition(is_whole);
+    let around =
+        |item: &Item| cut.iter().position(|block| block.contains(&item.position)).map(|at| (at, item.audience));
+    if chosen.values().any(|item| around(item) != around(head)) {
+        return Err(Problem::PartlyPictured);
+    }
+
+    let meaning = |at: usize| part.line_at(at).map_or(&Meaning::Blank, |line| line.meaning());
+    let draws = |at: &usize| Drawn::of(meaning(*at)).is_some();
+    let is_note = |at: &usize| match meaning(*at) {
+        Meaning::Blank => true,
+        Meaning::Comment => part
+            .line_at(*at)
+            .is_some_and(|line| line.text().split_ascii_whitespace().nth(1).is_some_and(|word| word.starts_with("//"))),
         _ => false,
     };
-    let start = (0..first).rev().take_while(is_note).last().unwrap_or(first);
-    let mut taken = chosen.clone();
-    taken.extend(start..first);
-    // What stands behind a line belongs to it, up to the next one that draws.
-    for at in chosen.iter().filter(|at| **at != last) {
-        taken.extend((at + 1..last).take_while(|next| !draws(*next)));
+    let start = (0..*first).rev().take_while(is_note).last().unwrap_or(*first);
+    let mut taken: BTreeSet<usize> = (start..*first).collect();
+    for (from, item) in &chosen {
+        taken.extend((*from..=item.position).filter(|at| *at == item.position || meaning(*at).is_for_next()));
+        // Remarks behind a line are about it, and commands for solid bodies are about those before them.
+        let behind = (item.position + 1..tail.position).take_while(|next| !draws(next));
+        taken.extend(behind.filter(|at| matches!(meaning(*at), Meaning::Blank | Meaning::Comment | Meaning::Solid(_))));
     }
-    // What turns a line inside out goes wherever that line goes.
-    for at in (0..all.len()).filter(|at| matches!(all[*at].meaning(), Meaning::InvertNext)) {
-        let next = (at + 1..all.len()).find(|next| !matches!(all[*next].meaning(), Meaning::Blank));
-        match next.filter(|next| draws(*next)) {
-            Some(next) if chosen.contains(&next) => drop(taken.insert(at)),
-            Some(_) => drop(taken.remove(&at)),
-            None => {}
-        }
-    }
-    let facing = all.iter().find_map(|line| match line.meaning() {
-        Meaning::Facing(facing) => facing.clockwise.filter(|_| facing.certified != Some(false)),
-        _ => None,
+    whole.iter().for_each(|block| {
+        taken.extend(block.clone().filter(|at| matches!(meaning(*at), Meaning::Texture(_))));
     });
+    // The remarks and the block may begin before the first line itself.
+    let start = taken.first().copied().unwrap_or(start);
+
     let mut text = header(author, kind, name, "");
-    text.push(match facing {
-        Some(true) => "0 BFC CERTIFY CW".into(),
-        Some(false) => "0 BFC CERTIFY CCW".into(),
-        None => "0 BFC NOCERTIFY".into(),
-    });
+    let certified = |is_clockwise| if is_clockwise { "0 BFC CERTIFY CW" } else { "0 BFC CERTIFY CCW" };
+    text.push(head.clockwise.map_or("0 BFC NOCERTIFY", certified).into());
     text.push(String::new());
-    let is_blank = |at: &&usize| all[**at].text().trim().is_empty();
-    text.extend(taken.iter().skip_while(is_blank).map(|at| all[*at].text().to_owned()));
+    let mut facing = (head.clockwise, true);
+    for at in taken.iter().skip_while(|at| part.is_blank(**at)) {
+        let Some(line) = part.line_at(*at) else { continue };
+        // The part keeps what it says about fronts and backs, as other lines need it too, so the file says it itself.
+        if let Some(item) = chosen.get(at)
+            && let Some(is_clockwise) = item.clockwise
+        {
+            if facing.0 != Some(is_clockwise) {
+                text.push(if is_clockwise { "0 BFC CW" } else { "0 BFC CCW" }.into());
+            }
+            if facing.1 != item.clipped {
+                text.push(if item.clipped { "0 BFC CLIP" } else { "0 BFC NOCLIP" }.into());
+            }
+            facing = (Some(is_clockwise), item.clipped);
+        }
+        text.push(line.resolved().into_owned());
+    }
     text.push(String::new());
 
     let reference =
         Reference { colour: Colour::MAIN, placement: Placement::IDENTITY, name: format!("{}{name}", kind.prefix()) };
-    let mut edit: Edit = taken.iter().map(|at| Change::Remove(all[*at].id())).collect();
-    let before = start.checked_sub(1).map_or(Place::Start, |at| Place::After(all[at].id()));
+    let mut edit: Edit =
+        taken.iter().filter_map(|at| part.line_at(*at)).map(|line| Change::Remove(line.id())).collect();
+    let before =
+        start.checked_sub(1).and_then(|at| part.line_at(at)).map_or(Place::Start, |line| Place::After(line.id()));
     edit.changes.push(Change::Insert(before, vec![reference.to_string()]));
-    Some(Extracted { document: Document::parse(&text.join("\r\n")), edit })
+    Ok(Extracted { document: Document::parse(&text.join("\r\n")), edit })
 }
 
-/// A block that `0 !LPE INLINE` opened.
-struct Open {
-    /// What it is made from. Nothing if that can't be read, here or in a block inside of it.
-    reference: Option<Reference>,
-    lines: Vec<String>,
-    /// Whether it says that it is a basic form.
-    is_form: bool,
-}
-
-/// Turns every block between `0 !LPE INLINE` and `0 !LPE INLINE_END` back into the file it was made from. Blocks may
-/// be inside of others. The answer has the place in a library and the content of each; blocks whose first line can't
-/// be used are left out together with those around them, and the numbers of these lines follow.
-pub fn spread(part: &Document) -> (Vec<(String, Document)>, Vec<usize>) {
-    let (mut files, mut wrong) = (Vec::new(), Vec::new());
-    let mut open: Vec<Open> = Vec::new();
-    let close = |open: &mut Vec<Open>, files: &mut Vec<(String, Document)>| {
-        let Some(Open { reference: Some(reference), lines, is_form }) = open.pop() else { return };
-        let name = reference.name.replace('\\', "/");
-        let is_form = is_form || ["48/", "8/"].iter().any(|folder| name.starts_with(folder));
-        let kind = if is_form { Kind::Primitive } else { Kind::Part };
-        files.push((kind.path(&name), Document::parse(&lines.join("\r\n"))));
-    };
+/// The lines from the beginning to the end of each picture for several surfaces.
+fn picture_blocks(part: &Document) -> Vec<RangeInclusive<usize>> {
+    let (mut blocks, mut open) = (Vec::new(), None);
     for (at, line) in part.lines().enumerate() {
-        let words: Vec<&str> = line.text().split_ascii_whitespace().collect();
-        match &words[..] {
-            ["0", "!LPE", "INLINE", "1", rest @ ..] => {
-                let line = Document::parse(&format!("1 {}", rest.join(" ")));
-                let reference = line.references().next().cloned();
-                if reference.is_none() {
-                    wrong.push(at + 1);
-                    open.iter_mut().for_each(|outer| outer.reference = None);
-                } else if let Some(outer) = open.last_mut()
-                    && let Some(place) = &outer.reference
-                    && let Some(text) = line.line_at(0).and_then(|line| back_in_place(line.meaning(), place))
-                {
-                    outer.lines.push(text);
-                }
-                open.push(Open { reference, lines: Vec::new(), is_form: false });
+        let Meaning::Texture(command) = line.meaning() else {
+            if *line.meaning() == Meaning::Step {
+                blocks.extend(open.take().map(|start| start..=at.saturating_sub(1)));
             }
-            ["0", "!LPE", "INLINE_END"] => close(&mut open, &mut files),
-            _ => {
-                if let Some(block) = open.last_mut() {
-                    block.is_form |= Kind::of_header(line.text()).is_some_and(Kind::is_primitive);
-                    let text = block.reference.as_ref().and_then(|place| back_in_place(line.meaning(), place));
-                    block.lines.push(text.unwrap_or_else(|| line.text().to_owned()));
-                }
-            }
+            continue;
+        };
+        match **command {
+            TextureLine::Start(_) if open.is_none() => open = Some(at),
+            TextureLine::End => blocks.extend(open.take().map(|start| start..=at)),
+            _ => {}
         }
     }
-    while !open.is_empty() {
-        close(&mut open, &mut files);
-    }
-    (files, wrong)
-}
-
-/// A line as it was before it was put where a reference says.
-fn back_in_place(meaning: &Meaning, reference: &Reference) -> Option<String> {
-    let back = reference.placement.inverse()?;
-    let colour = |colour: Colour| if colour == reference.colour { Colour::MAIN } else { colour };
-    match meaning {
-        Meaning::Shape(shape) => {
-            let mut shape = (**shape).clone().map(|point| back * point);
-            shape.colour = colour(shape.colour);
-            if back.matrix.determinant().is_negative() && shape.kind().is_face() {
-                shape = shape.flipped();
-            }
-            Some(shape.to_string())
-        }
-        Meaning::Reference(inner) => {
-            let placement = back * inner.placement;
-            let inner = Reference { colour: colour(inner.colour), placement, name: inner.name.clone() };
-            Some(inner.to_string())
-        }
-        Meaning::Textured(inner) => Some(format!("0 !: {}", back_in_place(inner, reference)?)),
-        _ => None,
-    }
+    blocks.extend(open.map(|start| start..=part.len() - 1));
+    blocks
 }
