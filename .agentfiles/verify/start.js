@@ -37,6 +37,10 @@
     await page.getByLabel('Your name at LDraw.org').fill(user); await page.keyboard.press('Tab');
     await page.getByRole('button', { name: 'Start', exact: true }).click();
   }
+  // A field for the clipboard. It takes no room, or the page would get a scrollbar for a moment and fit its views again.
+  const addField = (id, value) => page.evaluate((own) => {
+    const field = Object.assign(document.createElement('textarea'), { ...own, style: 'position: fixed' }); document.body.append(field); field.select();
+  }, { id, value });
   const helpers = {
     check, same, until, ready, soon,
     shot: (picture) => page.screenshot({ path: `${pictures}/${picture}.png` }),
@@ -57,13 +61,13 @@
     },
     // Pastes lines over the whole text.
     write: async (...lines) => {
-      await page.evaluate((text) => { const place = document.body.appendChild(Object.assign(document.createElement('textarea'), { id: 'copied', value: text })); place.select(); }, lines.join('\n'));
+      await addField('copied', lines.join('\n'));
       await page.keyboard.press('Control+c'); await page.evaluate(() => document.getElementById('copied').remove());
       await page.locator('.cm-line').first().click(); await page.keyboard.press('Control+a'); await page.keyboard.press('Control+v');
     },
     // What was copied, as somebody gets it who pastes it.
     pasted: async () => {
-      await page.evaluate(() => document.body.appendChild(Object.assign(document.createElement('textarea'), { id: 'pasted' })).focus());
+      await addField('pasted', '');
       await page.keyboard.press('Control+v');
       return page.evaluate(() => { const place = document.getElementById('pasted'); place.remove(); return place.value; });
     },
