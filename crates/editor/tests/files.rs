@@ -214,6 +214,16 @@ fn blocks_of_subfiles_become_the_same_files() -> Outcome {
 
 /// proves: INT-140
 #[test]
+fn a_block_without_an_end_takes_no_line_of_the_part() {
+    let block = |name: &str| format!("0 !LPE INLINE 1 16 0 0 0 1 0 0 0 1 0 0 0 1 {name}.dat\n2 24 0 0 0 1 0 0");
+    let part = format!("{}\n{}\n0 !LPE INLINE_END\n2 24 0 0 0 2 0 0", block("open"), block("closed"));
+    let (files, wrong) = spread(&Document::parse(&part), &Library::default());
+    let paths: Vec<_> = files.iter().map(|file| &*file.path).collect();
+    assert_eq!((paths, wrong), (vec!["parts/closed.dat"], vec![1]));
+}
+
+/// proves: INT-140
+#[test]
 fn compiled_subfiles_are_open_and_not_saved() -> Outcome {
     let mut editor = Editor::new();
     let old = "0 Old\n0 text";

@@ -13,31 +13,54 @@ use crate::solid::{Form, Solid};
 use crate::texture::{BLOCK_END, beginning_block};
 use crate::{Change, Colour, Document, Edit, Inlining, Kind, Library, LineId, Meaning, Reference};
 
-/// The Edit that brings back the references of linked files that some lines belong to.
-pub fn restore(document: &Document, lines: &BTreeSet<LineId>) -> Edit {
-    let (mut open, mut wanted) = (Vec::new(), Vec::new());
-    for (position, line) in document.lines().enumerate() {
-        if let Some(link) = line.text().trim().strip_prefix(LINK) {
-            // Names of constants may stand for its numbers.
-            let is_whole = link.starts_with("1 ") && link.split_ascii_whitespace().count() > 14;
-            open.push((position, is_whole.then(|| link.to_owned()), lines.contains(&line.id())));
+/// What stands between the command that keeps a reference and the one that ends it.
+struct Block {
+    /// The position of the reference.
+    link: usize,
+    /// The position of the end, if there is one.
+    end: Option<usize>,
+    /// The positions of its lines. Of a block inside of it only the reference counts.
+    lines: Vec<usize>,
+}
+
+/// All blocks of a part, those inside of others before them.
+fn blocks(part: &Document) -> Vec<Block> {
+    let (mut closed, mut open) = (Vec::new(), Vec::<Block>::new());
+    for (at, line) in part.lines().enumerate() {
+        if line.text().trim() == LINK_END {
+            closed.extend(open.pop().map(|block| Block { end: Some(at), ..block }));
             continue;
         }
-        if let Some((_, _, is_wanted)) = open.last_mut() {
-            *is_wanted |= lines.contains(&line.id());
+        open.iter_mut().rev().take(1).for_each(|block| block.lines.push(at));
+        if line.text().trim().starts_with(LINK) {
+            open.push(Block { link: at, end: None, lines: Vec::new() });
         }
-        if line.text().trim() == LINK_END
-            && let Some((start, Some(link), true)) = open.pop()
-        {
+    }
+    closed.extend(open.into_iter().rev());
+    closed
+}
+
+/// The Edit that brings back the references of linked files that some lines belong to.
+pub fn restore(document: &Document, lines: &BTreeSet<LineId>) -> Edit {
+    let link = |at: usize| document.line_at(at)?.text().trim().strip_prefix(LINK);
+    let is_chosen = |at: usize| document.line_at(at).is_some_and(|line| lines.contains(&line.id()));
+    let mut wanted = Vec::new();
+    for block in blocks(document) {
+        // Names of constants may stand for its numbers.
+        let is_whole = |link: &&str| link.starts_with("1 ") && link.split_ascii_whitespace().count() > 14;
+        let Some((end, text)) = block.end.zip(link(block.link).filter(is_whole)) else { continue };
+        // A block inside of it comes back alone.
+        let own = block.lines.into_iter().filter(|at| link(*at).is_none());
+        if own.chain([block.link, end]).any(is_chosen) {
             // What is inside of it goes away with it.
-            wanted.retain(|(other, _, _)| *other < start);
-            wanted.push((start, position, link));
+            wanted.retain(|(other, _, _)| *other < block.link);
+            wanted.push((block.link, end, text));
         }
     }
     let mut edit = Edit::default();
     for (start, end, link) in wanted {
         edit.changes.extend(asides(document, start).map(|(id, aside)| Change::Replace(id, aside)));
-        edit.changes.extend(document.splice(start..end + 1, &[&link]).changes);
+        edit.changes.extend(document.splice(start..end + 1, &[link]).changes);
     }
     edit
 }
@@ -63,37 +86,22 @@ pub struct Spread {
 
 /// Turns every block that a linked file has in a part back into that file. Lines that nobody has changed since say what
 /// they say in the file, to the letter. Blocks may be inside of others. Files that would stay the same are left out,
-/// and so are blocks whose first line can't be used, together with those around them: the numbers of these lines
-/// follow.
+/// and so are blocks without an end or whose first line can't be used, together with those around them: the numbers of
+/// these lines follow.
 pub fn spread(part: &Document, library: &Library) -> (Vec<Spread>, Vec<usize>) {
     let opened = opened(part);
     let outline = Outline::new(&opened);
     let items = outline.items.iter().map(|item| (item.position, item)).collect();
-    let (mut files, mut wrong) = (Vec::new(), Vec::new());
-    let mut open: Vec<Block> = Vec::new();
-    let mut close = |open: &mut Vec<Block>| {
-        let block = open.pop().filter(|block| block.is_readable);
-        files.extend(block.and_then(|block| Way::new(&opened, &items, block.link)?.back(&block.lines, library)));
-    };
-    for (at, (line, own)) in opened.lines().zip(part.lines()).enumerate() {
-        let is_link = own.text().trim().starts_with(LINK);
-        let is_readable = !is_link || matches!(line.meaning(), Meaning::Reference(_));
-        if own.text().trim() == LINK_END {
-            close(&mut open);
-        } else if is_readable {
-            open.iter_mut().rev().take(1).for_each(|block| block.lines.push(at));
-        } else {
-            wrong.push(at + 1);
-            open.iter_mut().for_each(|outer| outer.is_readable = false);
-        }
-        if is_link {
-            open.push(Block { link: at, is_readable, lines: Vec::new() });
+    let (mut files, mut wrong) = (Vec::new(), BTreeSet::new());
+    for Block { link, end, lines } in blocks(part) {
+        let way = Way::new(&opened, &items, link);
+        if way.is_none() || end.is_none() {
+            wrong.insert(link + 1);
+        } else if wrong.range(link + 1..).next().is_none() {
+            files.extend(way.and_then(|way| way.back(&lines, library)));
         }
     }
-    while !open.is_empty() {
-        close(&mut open);
-    }
-    (files, wrong)
+    (files, wrong.into_iter().collect())
 }
 
 /// The part with the references of its blocks, each with what is said only about it. All lines keep their positions.
@@ -105,16 +113,6 @@ fn opened(part: &Document) -> Document {
         edit.changes.extend(asides(part, at).map(|(id, aside)| Change::Replace(id, aside)));
     }
     part.apply(&edit).map_or_else(|_| part.clone(), |applied| applied.document)
-}
-
-/// What stands in the place of a reference.
-struct Block {
-    /// The position of the reference.
-    link: usize,
-    /// Whether it says which file it is, and whether all blocks inside of it do.
-    is_readable: bool,
-    /// The positions of its lines. Of a block inside of it only the reference counts.
-    lines: Vec<usize>,
 }
 
 /// The line that turns a reference inside out together with the reference, or any other line alone.
