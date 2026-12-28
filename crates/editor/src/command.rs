@@ -1,9 +1,13 @@
+mod add;
+mod clipboard;
 mod edit;
 mod file;
+mod handles;
+mod pictures;
 mod select;
 mod view;
 
-use tools::{TOOLS, Tool};
+use tools::{Field, Setup, TOOLS, Tool, WrongSetting};
 
 use crate::{Editor, PartId, Problem, Viewing};
 
@@ -34,6 +38,10 @@ pub enum Group {
     Edit,
     /// What is selected.
     Select,
+    /// New shapes.
+    Add,
+    /// The handles, and moving with them.
+    Handles,
     /// What is shown, and how.
     View,
     /// Tools that change the part.
@@ -43,7 +51,21 @@ pub enum Group {
 #[derive(Clone, Copy, Debug)]
 enum Action {
     Do(fn(&mut Editor, &mut Viewing) -> Result<Done, Problem>),
+    /// Asks first.
+    Ask(Form),
+    /// Does it at once, but can be told more.
+    With(Form),
     Try(&'static Tool),
+}
+
+/// What a command can be told before it does something. The types come from [`tools::settings!`].
+#[derive(Clone, Copy, Debug)]
+struct Form {
+    fields: &'static [Field],
+    /// What the fields say at first.
+    usual: fn(&Editor, &Viewing) -> Setup,
+    /// Gets a value for every field.
+    run: fn(&mut Editor, &mut Viewing, &Setup) -> Result<Done, Problem>,
 }
 
 /// What came of a [`Command`].
@@ -62,6 +84,12 @@ pub enum Request {
     Open,
     /// Write a part to its file.
     Save(PartId),
+    /// Give this text to other programs.
+    Copy(String),
+    /// Let the user see a length in every unit.
+    ConvertUnits,
+    /// Keep the arrangement of the page under a name.
+    SaveLayout,
 }
 
 impl Done {
@@ -72,6 +100,18 @@ impl Done {
     const fn asked(request: Request) -> Self {
         Self { message: None, request: Some(request) }
     }
+}
+
+const fn always(_: &Editor) -> bool {
+    true
+}
+
+fn has_part(editor: &Editor) -> bool {
+    editor.part().is_some()
+}
+
+fn has_selection(editor: &Editor) -> bool {
+    editor.part().is_some_and(|part| !part.selection().is_empty())
 }
 
 /// Everything the user can do.
@@ -85,7 +125,18 @@ pub fn commands() -> impl Iterator<Item = Command> {
         ready: |editor| editor.part().is_some(),
         action: Action::Try(tool),
     };
-    let groups = [file::COMMANDS, edit::COMMANDS, select::COMMANDS, view::COMMANDS];
+    let groups = [
+        file::COMMANDS,
+        edit::COMMANDS,
+        clipboard::COMMANDS,
+        select::COMMANDS,
+        select::SWITCHES,
+        add::COMMANDS,
+        handles::COMMANDS,
+        pictures::COMMANDS,
+        view::COMMANDS,
+        view::SWITCHES,
+    ];
     groups.into_iter().flatten().copied().chain(TOOLS.iter().map(tool))
 }
 
@@ -94,16 +145,67 @@ impl Command {
     pub fn is_ready(&self, editor: &Editor) -> bool {
         (self.ready)(editor)
     }
+
+    /// Whether what it switches is on, if it switches something.
+    pub fn is_on(&self, editor: &Editor, viewing: &Viewing) -> Option<bool> {
+        view::is_on(self.id, viewing)
+            .or_else(|| handles::is_on(self.id, editor, viewing))
+            .or_else(|| add::is_on(self.id, viewing))
+            .or_else(|| select::is_on(self.id, viewing))
+            .or_else(|| select::is_aim(self.id, viewing))
+    }
+
+    /// Whether it wants to know something before it does anything.
+    pub const fn asks(&self) -> bool {
+        matches!(self.action, Action::Ask(_))
+    }
+
+    /// The values it can be given.
+    pub const fn fields(&self) -> &'static [Field] {
+        match &self.action {
+            Action::Do(_) => &[],
+            Action::Ask(form) | Action::With(form) => form.fields,
+            Action::Try(tool) => tool.fields,
+        }
+    }
+
+    /// The values it takes where it is given none.
+    pub fn usual_setup(&self, editor: &Editor, viewing: &Viewing) -> Setup {
+        match &self.action {
+            Action::Do(_) => Setup::new(),
+            Action::Ask(form) | Action::With(form) => (form.usual)(editor, viewing),
+            Action::Try(tool) => editor.begin(viewing, tool),
+        }
+    }
 }
 
 impl Editor {
-    /// Does what a command says. A tool only shows what it would do, see [`Editor::apply_tool`].
+    /// Does what a command says, with its usual values. A tool only shows what it would do, see
+    /// [`Editor::apply_tool`].
     pub fn run(&mut self, viewing: &mut Viewing, id: &str) -> Result<Done, Problem> {
+        self.run_with(viewing, id, &Setup::new())
+    }
+
+    /// Like [`Editor::run`], with values for some of [`Command::fields`].
+    pub fn run_with(&mut self, viewing: &mut Viewing, id: &str, values: &Setup) -> Result<Done, Problem> {
         tracing::debug!(id, "command");
         let command = commands().find(|command| command.id == id);
-        match command.ok_or_else(|| Problem::UnknownCommand(id.to_owned()))?.action {
+        let command = command.ok_or_else(|| Problem::UnknownCommand(id.to_owned()))?;
+        if let Some(id) = values.keys().find(|id| !command.fields().iter().any(|field| field.id == *id)) {
+            return Err(WrongSetting { id: id.clone() }.into());
+        }
+        match command.action {
             Action::Do(action) => action(self, viewing),
-            Action::Try(tool) => self.try_tool(tool).map(|()| Done::default()),
+            Action::Ask(form) | Action::With(form) => {
+                let mut setup = (form.usual)(self, viewing);
+                setup.extend(values.clone());
+                (form.run)(self, viewing, &setup)
+            }
+            Action::Try(tool) => {
+                self.try_tool(viewing, tool)?;
+                values.iter().try_for_each(|(field, value)| self.set(viewing, field, value))?;
+                Ok(Done::default())
+            }
         }
     }
 }

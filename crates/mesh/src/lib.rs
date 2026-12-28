@@ -6,12 +6,15 @@
 mod cells;
 mod key;
 mod matrix;
+mod nearest;
+pub mod plane;
 mod solid;
 mod sweep;
 mod vector;
 
 pub use key::VertexKey;
 pub use matrix::{Matrix, Placement};
+pub use nearest::{nearest_on_segment, nearest_on_triangle};
 pub use solid::{Operation, Reduction, Solid, Triangle};
 pub use sweep::{Profile, Segment, Sweep, Swept};
 pub use vector::{Scalar, Vector};

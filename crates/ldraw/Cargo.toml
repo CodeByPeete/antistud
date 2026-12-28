@@ -13,6 +13,7 @@ workspace = true
 decimal.workspace = true
 imbl.workspace = true
 mesh.workspace = true
+png.workspace = true
 serde.workspace = true
 
 [dev-dependencies]

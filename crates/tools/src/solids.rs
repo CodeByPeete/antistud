@@ -66,7 +66,7 @@ impl Operation for CombineSolids {
             Count::new(triangles, "triangle", "triangles"),
             Count::new(unknown, "line without a body", "lines without a body"),
         ];
-        Ok(Output { edit: Edit { changes }, select: Select::Added, counts })
+        Ok(Output { edit: Edit { changes }, select: Select::Added, counts, ..Output::default() })
     }
 }
 

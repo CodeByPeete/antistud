@@ -7,6 +7,7 @@ mod library;
 mod meaning;
 mod outline;
 mod parse;
+pub mod primitive;
 mod solid;
 mod texture;
 
@@ -19,4 +20,6 @@ pub use outline::{Audience, Drawn, Item, Outline};
 pub use solid::{
     Compiled, Detail, Form, Operation as SolidOperation, Origin, Setting as SolidSetting, Solid, compile, swept,
 };
-pub use texture::{Method, Projection, TextureLine};
+pub use texture::{
+    DataLimit, FoundPicture, Method, Picture, Pictures, Projection, TextureLine, read_data, textured, write_data,
+};

@@ -51,7 +51,7 @@ pub fn load(app: App, files: BTreeSet<FileKey>) {
     }
     spawn_local(async move {
         let mut app = app;
-        let reads: Vec<_> = new.into_iter().map(|file| async { (read(&file.path).await, file) }).collect();
+        let reads: Vec<_> = new.into_iter().map(|file| async { (fetch(&file.path).await, file) }).collect();
         let mut loaded = Vec::new();
         for read in reads {
             loaded.push(read.await);
@@ -60,7 +60,7 @@ pub fn load(app: App, files: BTreeSet<FileKey>) {
         editor.update_library(|library| {
             for (content, file) in loaded {
                 match content {
-                    Ok(document) => library.insert(file, document),
+                    Ok(content) => library.fill(file, &content),
                     Err(error) => {
                         tracing::debug!(%error, "a file of the library is missing");
                         library.remove(&file);

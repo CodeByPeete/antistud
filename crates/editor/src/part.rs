@@ -1,8 +1,11 @@
+use std::cell::Cell;
 use std::collections::BTreeSet;
 
+use decimal::Decimal;
 use ldraw::{Document, FileKey, LineId};
+use mesh::{Placement, VertexKey};
 use serde::{Deserialize, Serialize};
-use tools::{Grip, Output, Selection, Setup, Tool};
+use tools::{Grip, Output, Refusal, Selection, Setup, Tool};
 
 use crate::history::{History, Moment, Step};
 
@@ -20,9 +23,14 @@ pub struct Part {
     pub(crate) history: History,
     /// Goes up with every change, so that late answers can be told from fitting ones.
     pub(crate) version: u64,
-    pub(crate) hidden: BTreeSet<LineId>,
+    /// The point that was selected last. It may not be selected any more.
+    pub(crate) last_point: Option<VertexKey>,
     pub(crate) trial: Option<Trial>,
     pub(crate) drag: Option<Drag>,
+    /// Where the handles are and which way they point, if they don't follow what is selected.
+    pub(crate) pivot: Option<Placement<Decimal>>,
+    /// Where the handles are otherwise, and for which version of the part that was calculated.
+    pub(crate) middle: Cell<Option<(u64, Placement<Decimal>)>>,
 }
 
 /// A tool that shows what it would do.
@@ -32,15 +40,13 @@ pub struct Trial {
     pub tool: &'static Tool,
     /// Its settings.
     pub setup: Setup,
-    /// Its answer, once it is there.
-    pub answer: Option<Answer>,
+    /// What it said, and about which version of the part.
+    pub(crate) outcome: Option<(u64, Result<Answer, Refusal>)>,
 }
 
 /// What a tool would do with the part as it is.
 #[derive(Clone, Debug)]
 pub struct Answer {
-    /// Which version of the part it fits.
-    pub(crate) version: u64,
     /// What the tool says.
     pub output: Output,
     /// The part as it would be.
@@ -56,6 +62,12 @@ pub struct Answer {
 pub(crate) struct Drag {
     pub grip: Grip,
     pub start: Moment,
+    /// Where the handles were.
+    pub pivot: Placement<Decimal>,
+    /// [`Part::pivot`] at that time.
+    pub own_pivot: Option<Placement<Decimal>>,
+    /// The lines that aren't selected and move along.
+    pub followers: BTreeSet<LineId>,
     /// Whether it is somewhere else already, so that all of it is one step for undo.
     pub has_moved: bool,
 }
@@ -69,9 +81,11 @@ impl Part {
             saved: document.clone(),
             history: History::new(document),
             version: 0,
-            hidden: BTreeSet::new(),
+            last_point: None,
             trial: None,
             drag: None,
+            pivot: None,
+            middle: Cell::new(None),
         }
     }
 
@@ -100,6 +114,11 @@ impl Part {
         &self.history.now().selection
     }
 
+    /// What isn't shown and can't be selected in the views.
+    pub const fn hidden(&self) -> &Selection {
+        &self.history.now().hidden
+    }
+
     /// Whether there are changes that aren't in the file yet.
     pub fn is_changed(&self) -> bool {
         !self.document().is_same(&self.saved) && *self.document() != self.saved
@@ -112,7 +131,23 @@ impl Part {
 
     /// The answer of that tool, if it fits the part as it is now.
     pub fn answer(&self) -> Option<&Answer> {
-        self.trial.as_ref()?.answer.as_ref().filter(|answer| answer.version == self.version)
+        self.outcome()?.as_ref().ok()
+    }
+
+    /// Why that tool can't do anything with the part as it is now.
+    pub fn refusal(&self) -> Option<&Refusal> {
+        self.outcome()?.as_ref().err()
+    }
+
+    pub(crate) fn outcome(&self) -> Option<&Result<Answer, Refusal>> {
+        let (version, outcome) = self.trial.as_ref()?.outcome.as_ref()?;
+        (*version == self.version).then_some(outcome)
+    }
+
+    /// The lines that would be different if the user let go or accepted what a tool shows.
+    pub fn preview(&self) -> Option<&BTreeSet<LineId>> {
+        let dragged = self.drag.as_ref().filter(|drag| drag.has_moved).map(|drag| &drag.followers);
+        dragged.or_else(|| self.answer().map(|answer| &answer.changed))
     }
 
     pub(crate) fn note_saved(&mut self, document: Document) {
@@ -121,9 +156,8 @@ impl Part {
 
     /// The one way in which a part changes.
     pub(crate) fn change(&mut self, mut next: Moment, step: Step) {
-        let Moment { document, selection } = &mut next;
-        selection.lines.retain(|id| document.position(*id).is_some());
-        selection.inside.retain(|(id, _)| document.position(*id).is_some());
+        next.selection.keep_to(&next.document);
+        next.hidden.keep_to(&next.document);
         self.history.change(next, step);
         self.version += 1;
     }

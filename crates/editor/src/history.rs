@@ -1,6 +1,7 @@
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
-use ldraw::Document;
+use ldraw::{Document, Point};
+use mesh::VertexKey;
 use tools::Selection;
 
 /// A part at one moment: what it says and what was selected.
@@ -10,6 +11,15 @@ pub struct Moment {
     pub document: Document,
     /// What is selected.
     pub selection: Selection,
+    /// What isn't shown. Points are hidden with the shapes that use them, so there are none in it.
+    pub hidden: Selection,
+}
+
+impl Moment {
+    /// How much room it takes besides the text.
+    fn size(&self) -> usize {
+        self.selection.len() + self.hidden.len()
+    }
 }
 
 /// Whether a change is a step of its own for undo.
@@ -23,11 +33,15 @@ pub enum Step {
 
 /// How many steps can be undone. Moments share all lines that are equal, so each one is small.
 const DEEPEST: usize = 5_000;
+/// How much may be selected or hidden in all past moments together, as every one keeps that for itself.
+const LARGEST: usize = 4_000_000;
 
 /// All moments of a part since it was opened.
 #[derive(Clone, Debug, Default)]
 pub struct History {
     past: VecDeque<Moment>,
+    /// The size of all of them.
+    size: usize,
     now: Moment,
     future: Vec<Moment>,
 }
@@ -53,9 +67,10 @@ impl History {
         let before = std::mem::replace(&mut self.now, next);
         self.future.clear();
         if step == Step::New {
+            self.size += before.size();
             self.past.push_back(before);
-            if self.past.len() > DEEPEST {
-                self.past.pop_front();
+            while self.past.len() > DEEPEST || self.size > LARGEST {
+                self.size -= self.past.pop_front().map_or(self.size, |first| first.size());
             }
         }
     }
@@ -63,13 +78,29 @@ impl History {
     /// Goes back one step. Says whether there was one.
     pub fn undo(&mut self) -> bool {
         let Some(before) = self.past.pop_back() else { return false };
+        self.size -= before.size();
         self.future.push(std::mem::replace(&mut self.now, before));
         true
+    }
+
+    /// Changes the present without a step, with the same lines and points in other places.
+    pub fn adjust(&mut self, document: Document, points: BTreeMap<VertexKey, Point>) {
+        self.now.document = document;
+        self.now.selection.points = points;
+    }
+
+    /// Goes back one step for good, as if it had never been there.
+    pub fn withdraw(&mut self) {
+        if let Some(before) = self.past.pop_back() {
+            self.size -= before.size();
+            self.now = before;
+        }
     }
 
     /// Goes forward again. Says whether there was a step.
     pub fn redo(&mut self) -> bool {
         let Some(after) = self.future.pop() else { return false };
+        self.size += self.now.size();
         self.past.push_back(std::mem::replace(&mut self.now, after));
         true
     }

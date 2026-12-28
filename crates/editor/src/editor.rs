@@ -1,16 +1,13 @@
-use std::collections::BTreeSet;
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
-use decimal::Decimal;
-use ldraw::{Change, Document, Edit, FileKey, Library, LineId, Palette, Place};
-use mesh::Placement;
-use tools::{Grip, Refusal, Select, Selection, Tool, WrongSetting};
+use ldraw::{Change, Document, Edit, FileKey, Layer, Library, LineId, Meaning, Palette, Place};
+use tools::{Fonts, Kind, Refusal, Select, Selection, Setup, Tool, WrongSetting};
 
 use crate::history::{Moment, Step};
-use crate::part::{Answer, Drag, Part, PartId, Trial};
-use crate::{Job, JobResult};
+use crate::part::{Answer, Part, PartId, Trial};
+use crate::{Clip, Job, JobResult, Viewing, Work};
 
 /// All open parts and what they need: the whole app without a screen. Pages, the command line and agents only call it.
 #[derive(Debug, Default)]
@@ -22,6 +19,9 @@ pub struct Editor {
     palette: Arc<Palette>,
     /// Whether shapes follow when a point they share is moved.
     pub moves_neighbours: bool,
+    /// What was copied last, from any part.
+    pub(crate) clip: Clip,
+    fonts: Fonts,
 }
 
 /// Why something can't be done.
@@ -31,8 +31,18 @@ pub enum Problem {
     NoPart,
     /// A command that has to do with what is selected, while nothing is.
     NothingSelected,
+    /// What is selected can't be moved, for example a corner of a used file.
+    NothingMoves,
+    /// Nothing was copied that could be pasted.
+    NothingCopied,
+    /// There is no point, edge or surface to go to.
+    NothingNear,
     /// There is no such command.
     UnknownCommand(String),
+    /// A file with this name is open already.
+    AlreadyOpen,
+    /// A file isn't a font.
+    NoFont,
     /// The tool refused.
     Tool(Refusal),
 }
@@ -42,6 +52,11 @@ impl fmt::Display for Problem {
         match self {
             Self::NoPart => out.write_str("Open a part first"),
             Self::NothingSelected => out.write_str("Select something first"),
+            Self::NothingMoves => out.write_str("Nothing of the selection can be moved"),
+            Self::NothingCopied => out.write_str("Copy something first"),
+            Self::NothingNear => out.write_str("There is nothing to go to"),
+            Self::AlreadyOpen => out.write_str("This file is open already"),
+            Self::NoFont => out.write_str("This is no font that can be read"),
             Self::UnknownCommand(id) => write!(out, "There is no command {id}"),
             Self::Tool(refusal) => refusal.fmt(out),
         }
@@ -142,22 +157,63 @@ impl Editor {
     /// Selects something else.
     pub fn select(&mut self, selection: Selection) -> Result<(), Problem> {
         let part = self.part_mut()?;
+        let old = &part.selection().points;
+        part.last_point = selection.points.keys().rfind(|point| !old.contains_key(point)).copied().or(part.last_point);
         part.history.select(selection);
         // A tool may look at the selection.
         part.version += 1;
         Ok(())
     }
 
-    /// Puts other lines in the place of those at some positions, as when somebody types.
+    /// Puts other lines in the place of those at some positions, as when somebody types. Writing the line of a picture
+    /// selects it.
     pub fn write(&mut self, positions: Range<usize>, texts: &[&str], step: Step) -> Result<(), Problem> {
         let part = self.part_mut()?;
-        let edit = part.document().splice(positions, texts);
-        self.edit(&edit, Select::Same, step)
+        let before = part.document().clone();
+        let edit = before.splice(positions.clone(), texts);
+        self.edit(&edit, Select::Same, step)?;
+        // Whoever writes the line of a picture works on that picture.
+        let written = self.part().into_iter().flat_map(|part| part.document().lines());
+        let picture = written.skip(positions.start).take(texts.len()).find(|line| {
+            let is_new = before.line(line.id()).is_none_or(|old| old.text() != line.text());
+            is_new && matches!(line.meaning(), Meaning::Backdrop(_))
+        });
+        let picture = picture.map(|line| line.id());
+        match picture {
+            Some(line) => self.select_line(line),
+            None => Ok(()),
+        }
     }
 
     /// Lets a line say something else.
-    pub fn rewrite(&mut self, line: LineId, text: &str) -> Result<(), Problem> {
-        self.edit(&std::iter::once(Change::Replace(line, text.to_owned())).collect(), Select::Same, Step::New)
+    pub fn rewrite(&mut self, line: LineId, text: &str, step: Step) -> Result<(), Problem> {
+        self.edit(&std::iter::once(Change::Replace(line, text.to_owned())).collect(), Select::Same, step)
+    }
+
+    /// The fonts that texts can have.
+    pub fn fonts(&self) -> &Fonts {
+        &self.fonts
+    }
+
+    /// Adds the font of a file, or tells that it can't be read.
+    pub fn add_font(&mut self, name: &str, file: Vec<u8>) -> Result<(), Problem> {
+        self.fonts.add(name, file).map_err(|_| Problem::NoFont)
+    }
+
+    /// Opens the file that the tool which is tried has made. The part with the tool stays as it is.
+    pub fn open_made(&mut self) -> Result<PartId, Problem> {
+        let answer = self.part().and_then(|part| part.answer());
+        let made = answer.and_then(|answer| answer.output.file.clone()).ok_or(Problem::NothingSelected)?;
+        let file = FileKey::new(Layer::Project, &made.path);
+        if let Some(open) = self.parts.iter().find(|part| part.file() == Some(&file)).map(Part::id) {
+            self.show(open);
+            return Err(Problem::AlreadyOpen);
+        }
+        let name = made.path.rsplit('/').next().unwrap_or(&made.path);
+        let id = self.open(name, Some(file), Document::parse(&made.text));
+        // It exists nowhere yet.
+        self.note_saved(id, Document::default());
+        Ok(id)
     }
 
     /// Changes the part.
@@ -173,57 +229,16 @@ impl Editor {
             Select::Added => Selection { lines: applied.inserted.into_iter().collect(), ..Selection::default() },
             Select::These(selection) => selection,
         };
-        part.change(Moment { document: applied.document, selection }, step);
+        let hidden = part.hidden().clone();
+        part.change(Moment { document: applied.document, selection, hidden }, step);
         Ok(())
     }
 
-    /// Takes hold of what is selected, to move it.
-    pub fn grab(&mut self) -> Result<(), Problem> {
-        let neighbours = self.moves_neighbours;
+    /// Shows what a tool would do with the settings it had last.
+    pub fn try_tool(&mut self, viewing: &Viewing, tool: &'static Tool) -> Result<(), Problem> {
+        let setup = self.begin(viewing, tool);
         let part = self.part_mut()?;
-        let grip = Grip::new(part.document(), part.selection(), neighbours);
-        if grip.is_empty() {
-            return Err(Problem::NothingSelected);
-        }
-        part.drag = Some(Drag { grip, start: part.history.now().clone(), has_moved: false });
-        Ok(())
-    }
-
-    /// Puts what is held somewhere else, seen from where it was when it was grabbed.
-    pub fn drag(&mut self, by: &Placement<Decimal>) -> Result<(), Problem> {
-        let part = self.part_mut()?;
-        let Some(drag) = &mut part.drag else { return Err(Problem::NothingSelected) };
-        let step = if drag.has_moved { Step::Same } else { Step::New };
-        drag.has_moved = true;
-        let Ok(applied) = drag.start.document.apply(&drag.grip.moved(by)) else { return Ok(()) };
-        let selection = Grip::moved_selection(&drag.start.selection, by);
-        part.change(Moment { document: applied.document, selection }, step);
-        Ok(())
-    }
-
-    /// Lets go of what is held.
-    pub fn release(&mut self) {
-        if let Ok(part) = self.part_mut() {
-            part.drag = None;
-        }
-    }
-
-    /// Shows what a tool would do.
-    pub fn try_tool(&mut self, tool: &'static Tool) -> Result<(), Problem> {
-        let part = self.part_mut()?;
-        part.trial = Some(Trial { tool, setup: tool.usual_setup(), answer: None });
-        part.version += 1;
-        Ok(())
-    }
-
-    /// Changes a setting of the tool that is tried.
-    pub fn set(&mut self, field: &str, value: impl Into<String>) -> Result<(), Problem> {
-        let part = self.part_mut()?;
-        let Some(trial) = &mut part.trial else { return Ok(()) };
-        let mut setup = trial.setup.clone();
-        setup.insert(field.to_owned(), value.into());
-        trial.tool.check(&setup)?;
-        trial.setup = setup;
+        part.trial = Some(Trial { tool, setup, outcome: None });
         part.version += 1;
         Ok(())
     }
@@ -235,19 +250,29 @@ impl Editor {
         }
     }
 
-    /// The work that is needed to know what the tool would do now. Nothing if no tool is tried or it is known.
+    /// Which work is needed to know what the tool would do now. Nothing if no tool is tried or it is known.
+    pub fn wanted(&self) -> Option<Work> {
+        let part = self.part().filter(|part| part.trial().is_some() && part.outcome().is_none())?;
+        Some(Work { part: part.id(), version: part.version })
+    }
+
+    /// The work that is [wanted](Editor::wanted).
     pub fn job(&self) -> Option<Job> {
-        let part = self.part()?;
-        let trial = part.trial().filter(|_| part.answer().is_none())?;
+        let (work, part) = (self.wanted()?, self.part()?);
+        let trial = part.trial()?;
+        let mut library = self.library.used_by(part.document());
+        self.library.files().filter(|file| file.path.starts_with("p/")).for_each(|file| library.list(file.clone()));
+        let font = trial.tool.fields.iter().find(|field| field.kind == Kind::Font);
+        let font = font.and_then(|field| trial.setup.get(field.id));
         Some(Job {
-            part: part.id(),
-            version: part.version,
+            work,
             tool: trial.tool,
             setup: trial.setup.clone(),
             document: part.document().clone(),
             selection: part.selection().clone(),
             file: part.file().cloned(),
-            library: Arc::new(self.library.used_by(part.document())),
+            library: Arc::new(library),
+            fonts: font.map(|name| self.fonts.only(name)).unwrap_or_default(),
             palette: self.palette.clone(),
             place: self.place(),
         })
@@ -255,43 +280,58 @@ impl Editor {
 
     /// Takes the result of a [`Job`]. One that comes too late is left out.
     pub fn answer(&mut self, result: JobResult) -> Result<(), Problem> {
-        let Some(part) = self.parts.iter_mut().find(|part| part.id() == result.part) else { return Ok(()) };
+        let Some(part) = self.parts.iter_mut().find(|part| part.id() == result.work.part) else { return Ok(()) };
         let version = part.version;
         let before = part.document().clone();
-        let Some(trial) = part.trial.as_mut().filter(|_| version == result.version) else {
+        let Some(trial) = part.trial.as_mut().filter(|_| version == result.work.version) else {
             tracing::debug!("a result came too late");
             return Ok(());
         };
-        let output = result.output?;
-        let Ok(applied) = before.apply(&output.edit) else { return Ok(()) };
-        let changed: BTreeSet<LineId> = applied.document.difference(&before).changed.into_iter().collect();
-        trial.answer = Some(Answer { version, output, document: applied.document, changed, added: applied.inserted });
+        let answer = match result.output {
+            Ok(output) => {
+                let Ok(applied) = before.apply(&output.edit) else { return Ok(()) };
+                let changed = applied.document.difference(&before).changed.into_iter().collect();
+                Ok(Answer { output, document: applied.document, changed, added: applied.inserted })
+            }
+            Err(refusal) => Err(refusal),
+        };
+        trial.outcome = Some((version, answer));
         Ok(())
     }
 
     /// Makes what the tool shows real.
     pub fn apply_tool(&mut self) -> Result<Answer, Problem> {
         let part = self.part_mut()?;
-        let Some(answer) = part.answer().cloned() else { return Err(Problem::NothingSelected) };
+        let Some(outcome) = part.outcome().cloned() else { return Err(Problem::NothingSelected) };
+        let answer = outcome?;
         let selection = match &answer.output.select {
             Select::Same => part.selection().clone(),
             Select::Added => Selection { lines: answer.added.iter().copied().collect(), ..Selection::default() },
             Select::These(selection) => selection.clone(),
         };
         part.trial = None;
-        if !answer.output.edit.is_empty() {
-            part.change(Moment { document: answer.document.clone(), selection }, Step::New);
+        if answer.output.edit.is_empty() {
+            // It has found something without changing it.
+            self.select(selection)?;
+        } else {
+            let hidden = part.hidden().clone();
+            part.change(Moment { document: answer.document.clone(), selection, hidden }, Step::New);
         }
         Ok(answer)
     }
 
-    /// Where new lines go.
-    fn place(&self) -> Place {
-        Place::End
+    /// Lets a tool do its work at once, for one that is quick. One that is tried stays open.
+    pub fn apply_now(&mut self, tool: &'static Tool, setup: Setup) -> Result<Answer, Problem> {
+        tool.check(&setup)?;
+        let tried = self.part_mut()?.trial.replace(Trial { tool, setup, outcome: None });
+        let result = self.job().map(|job| job.run(&|_| {})).map_or(Ok(()), |result| self.answer(result));
+        let answer = result.and_then(|()| self.apply_tool());
+        self.part_mut()?.trial = tried;
+        answer
     }
 
-    /// Lines that aren't shown.
-    pub fn hidden(&self) -> Option<&BTreeSet<LineId>> {
-        self.part().map(|part| &part.hidden)
+    /// Where new lines go.
+    pub(crate) fn place(&self) -> Place {
+        Place::End
     }
 }

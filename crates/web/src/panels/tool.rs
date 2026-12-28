@@ -1,112 +1,127 @@
-use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{Editor, Group, Trial};
-use tools::{Field, Kind, Unit};
+use editor::{Editor, Trial};
+use tools::{Section, TOOLS, Tool};
 
-use crate::app::{App, use_app};
-use crate::controls::{Input, Row, Select, Slider, Switch};
+use crate::app::use_app;
+use crate::controls::{IconButton, Row};
+
+mod fields;
+mod fonts;
+
+use fields::set;
+pub use fields::{ColourMenu, Fields, OffersMenu};
 
 /// All tools, or the one that shows what it would do.
 #[component]
 pub fn Tools() -> Element {
     let app = use_app();
-    let editor = app.editor.read();
-    match editor.part().and_then(|part| part.trial()) {
-        Some(trial) => rsx! { Trying { trial: Shown(trial.clone()) } },
+    // Not a new list whenever a line changes.
+    let tried = use_memo(move || app.editor.read().part().and_then(|part| part.trial()).map(|trial| trial.tool.id));
+    match tried().and_then(Tool::named) {
+        Some(tool) => rsx! { Trying { key: "{tool.id}", tool: tool.id } },
         None => rsx! {
-            for command in editor::commands().filter(|command| command.group == Group::Tool) {
-                Row {
-                    key: "{command.id}",
-                    icon: command.id,
-                    text: command.title,
-                    hint: command.formerly.join(", "),
-                    onclick: move |()| app.run(command.id),
+            for section in Section::ALL {
+                h3 { "{section.title()}" }
+                for tool in TOOLS.iter().filter(|tool| tool.section == section) {
+                    Row {
+                        key: "{tool.id}",
+                        icon: tool.id,
+                        text: tool.title,
+                        hint: tool.formerly.join(", "),
+                        onclick: move |()| app.run(tool.id),
+                    }
                 }
             }
         },
     }
 }
 
-/// A tool that is tried, for a component.
-#[derive(Clone)]
-struct Shown(Trial);
-
-impl PartialEq for Shown {
-    fn eq(&self, _: &Self) -> bool {
-        false
-    }
-}
-
+/// A tool that is tried: its settings, what it would do, and the button that does it.
 #[component]
-fn Trying(trial: Shown) -> Element {
+fn Trying(tool: &'static str) -> Element {
     let mut app = use_app();
-    let Trial { tool, setup, .. } = trial.0;
     let editor = app.editor.read();
-    let answer = editor.part().and_then(|part| part.answer());
-    let counts = answer.map(|answer| {
-        let some = answer.output.counts.iter().filter(|count| count.number > 0);
-        some.map(ToString::to_string).collect::<Vec<_>>().join(", ")
-    });
-    let (sentence, button, is_ready) = match (&counts, answer) {
-        (Some(counts), Some(answer)) if !answer.output.edit.is_empty() => {
-            let lines = answer.changed.len();
-            (format!("{counts}."), format!("Change {lines} line{}", if lines == 1 { "" } else { "s" }), true)
-        }
-        (Some(_), _) => ("Nothing here to change.".into(), "Nothing to do".into(), false),
-        (None, _) => (String::from("…"), "Working".into(), false),
+    let Some((part, Trial { tool, setup, .. })) = editor.part().and_then(|part| Some((part, part.trial()?))) else {
+        return rsx! {};
     };
-    let apply = move |_| {
+    // While something new is calculated, the last sentence stays.
+    let mut told = use_signal(Default::default);
+    use_effect(move || {
+        let editor = app.editor.read();
+        let Some((part, now)) = editor.part().and_then(|part| Some((part, part.told()?))) else { return };
+        if now != *told.peek() {
+            told.set(now);
+            // There is nothing else to look at yet.
+            if part.draws_nothing() {
+                app.viewing.with_mut(|viewing| viewing.eyes.iter_mut().for_each(|eye| eye.needs_fit = true));
+            }
+        }
+    });
+    let is_known = part.told().is_some();
+    let told = told.read();
+    let title = tool.title;
+    let apply = move |event: FormEvent| {
+        event.prevent_default();
         if app.change(Editor::apply_tool).is_some() {
-            app.say_done(tool.title);
+            app.say_done(title);
         }
     };
     rsx! {
         Row { icon: "back", text: "All tools", onclick: move |()| app.editor.with_mut(Editor::drop_tool) }
-        h3 { class: "title", "{tool.title}" }
-        for field in tool.fields {
-            Setting { key: "{field.id}", field: *field, value: setup.get(field.id).cloned().unwrap_or_default() }
-        }
-        div { class: "field",
-            p { class: "result", "{sentence}" }
-            button { class: "apply", disabled: !is_ready, onclick: apply, span { "{button}" } }
+        // Enter in a field applies the tool.
+        form { onsubmit: apply,
+            h3 { class: "title", "{title}" }
+            Fields {
+                fields: tool.fields,
+                setup: setup.clone(),
+                onchange: move |(field, value): (&str, String)| set(app, field, value),
+            }
+            div { class: "field",
+                p { class: "result", role: "status", "{told.sentence}" }
+                if let Some(text) = &told.text {
+                    div { class: "taken",
+                        code { "{text}" }
+                        IconButton {
+                            icon: "duplicate",
+                            label: "Copy",
+                            onclick: {
+                                let text = text.clone();
+                                move |()| app.copy(text.clone())
+                            },
+                        }
+                    }
+                }
+                if let Some(file) = &told.file {
+                    div { class: "taken",
+                        code { "{file.path}" }
+                        small { if file.is_official { "Official size" } else { "Not an official size" } }
+                        IconButton {
+                            icon: "open",
+                            label: "Open as a part of its own",
+                            onclick: move |()| {
+                                app.change(Editor::open_made);
+                            },
+                        }
+                    }
+                }
+                button { class: "apply", r#type: "submit", disabled: !(is_known && told.is_ready),
+                    span { key: "{told.button}", "{told.button}" }
+                    if !is_known {
+                        Progress {}
+                    }
+                }
+            }
         }
     }
 }
 
+/// How far the work is.
 #[component]
-fn Setting(field: Field, value: String) -> Element {
-    let app: App = use_app();
-    let set = move |value: String| {
-        app.change(|editor| editor.set(field.id, value));
-    };
-    match field.kind {
-        Kind::Switch => rsx! {
-            Switch { label: field.label, on: value == "true", onchange: move |on: bool| set(on.to_string()) }
-        },
-        Kind::Choice(choices) => rsx! {
-            Select {
-                label: field.label,
-                options: choices.iter().map(|choice| [choice.id.to_owned(), choice.label.to_owned()]).collect::<Vec<_>>(),
-                value,
-                onchange: set,
-            }
-        },
-        Kind::Number { least, most, unit: Unit::Angle } => rsx! {
-            Slider {
-                label: field.label,
-                value: value.parse::<Decimal>().map_or(0.0, Decimal::to_f64),
-                least: least.to_f64(),
-                most: most.to_f64(),
-                step: 0.1,
-                unit: "°",
-                onchange: move |value: f64| set(Decimal::from_f64(value).round_places(3).to_string()),
-            }
-        },
-        _ => rsx! {
-            div { class: "field",
-                label { "{field.label}" }
-                Input { label: field.label, value, onchange: set }
-            }
-        },
+fn Progress() -> Element {
+    let done = 100.0 * *use_app().progress.read();
+    rsx! {
+        i { class: "busy", role: "progressbar", aria_label: "Working", aria_valuenow: "{done:.0}",
+            i { style: "width: {done}%" }
+        }
     }
 }

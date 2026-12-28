@@ -219,6 +219,6 @@ impl Operation for AddEdges {
             Count::new(lines.open, "open edge", "open edges"),
         ];
         let changes = if lines.texts.is_empty() { vec![] } else { vec![Change::Insert(input.place, lines.texts)] };
-        Ok(Output { edit: Edit { changes }, select: Select::Same, counts })
+        Ok(Output { edit: Edit { changes }, select: Select::Same, counts, ..Output::default() })
     }
 }

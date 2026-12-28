@@ -1,8 +1,10 @@
 use dioxus::prelude::*;
-use editor::{Editor, PartId, Problem, Request, Settings, Viewing};
+use editor::{Command, Editor, NarrowPlace, PartId, Problem, Request, Settings, Viewing};
 use ldraw::Document;
+use tools::Setup;
 use wasm_bindgen_futures::spawn_local;
 
+use crate::popover::{Menu, Popover};
 use crate::{folder, library, settings};
 
 /// What all parts of the page share.
@@ -18,6 +20,8 @@ pub struct App {
     pub message: Signal<Option<Message>>,
     /// What lies over the page.
     pub overlay: Signal<Option<Overlay>>,
+    /// How much of the work for a tool is done, from 0 to 1.
+    pub progress: Signal<f64>,
 }
 
 /// Something to tell the user for a moment.
@@ -30,23 +34,38 @@ pub struct Message {
 }
 
 /// What can lie over the page.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub enum Overlay {
     /// The search for commands.
     Search,
+    /// What a command wants to know before it does something.
+    Ask(Command),
+    /// A menu beside its button.
+    Popover(Popover),
+}
+
+impl Overlay {
+    /// The menu that is open, if this is one.
+    pub const fn menu(self) -> Option<Menu> {
+        match self {
+            Self::Popover(popover) => Some(popover.menu),
+            Self::Search | Self::Ask(_) => None,
+        }
+    }
 }
 
 impl App {
     /// Creates the state. Only for the outermost component.
     pub fn provide() -> Self {
         use_context_provider(|| {
-            let settings = settings::load();
+            let mut settings = settings::load();
             Self {
                 editor: Signal::new(Editor::new()),
-                viewing: Signal::new(Viewing { places: settings.places, ..Viewing::default() }),
+                viewing: Signal::new(std::mem::take(&mut settings.viewing)),
                 settings: Signal::new(settings),
                 message: Signal::new(None),
                 overlay: Signal::new(None),
+                progress: Signal::new(0.0),
             }
         })
     }
@@ -67,22 +86,46 @@ impl App {
         self.message.set(Some(Message { text: text.into(), can_undo: true }));
     }
 
-    /// Does what a command says, and what it asks the page for.
+    /// Does what a command says, after asking for what it wants to know.
     pub fn run(mut self, id: &str) {
+        let asks = editor::commands().find(|command| command.id == id && command.asks());
+        match asks {
+            Some(command) => self.overlay.set(Some(Overlay::Ask(command))),
+            None => self.run_with(id, &Setup::new()),
+        }
+    }
+
+    /// Does what a command says with some values, and what it asks the page for.
+    pub fn run_with(mut self, id: &str, values: &Setup) {
         let mut viewing = self.viewing.peek().clone();
-        let Some(done) = self.change(|editor| editor.run(&mut viewing, id)) else { return };
+        let Some(done) = self.change(|editor| editor.run_with(&mut viewing, id, values)) else { return };
         if let Some(message) = done.message {
             self.say(message);
         }
         if self.editor.peek().part().is_some_and(|part| part.trial().is_some()) {
             (viewing.places.right, viewing.places.tools) = (true, true);
+            viewing.places.narrow = NarrowPlace::Change;
         }
         self.viewing.set(viewing);
         match done.request {
             Some(Request::Open) => spawn_local(folder::open(self)),
             Some(Request::Save(part)) => spawn_local(folder::save(self, part)),
+            Some(Request::Copy(text)) => spawn_local(give(self, text)),
+            Some(Request::ConvertUnits) => {
+                self.overlay.set(Popover::over(Menu::Units, ".status").map(Overlay::Popover));
+            }
+            Some(Request::SaveLayout) => {
+                let viewing = self.viewing.peek().clone();
+                self.settings.with_mut(|settings| settings.save_layout(&viewing));
+            }
             None => {}
         }
+    }
+
+    /// Gives a text to other programs, and says so.
+    pub fn copy(self, text: String) {
+        self.say("Copied");
+        spawn_local(give(self, text));
     }
 
     /// Opens a file of the library.
@@ -101,6 +144,14 @@ impl App {
     /// Opens a part.
     pub fn open(mut self, name: String, file: Option<ldraw::FileKey>, document: Document) -> PartId {
         self.editor.write().open(name, file, document)
+    }
+}
+
+/// Gives a text to other programs.
+async fn give(app: App, text: String) {
+    let Some(window) = web_sys::window() else { return };
+    if wasm_bindgen_futures::JsFuture::from(window.navigator().clipboard().write_text(&text)).await.is_err() {
+        app.say("Copied here, but the browser keeps it from other programs.");
     }
 }
 

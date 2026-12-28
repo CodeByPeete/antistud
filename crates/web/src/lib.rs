@@ -4,9 +4,11 @@
 mod app;
 mod controls;
 mod folder;
+mod inputs;
 mod library;
 mod overlays;
 mod panels;
+mod popover;
 mod settings;
 mod shell;
 mod text;
@@ -26,8 +28,8 @@ pub fn start_page() {
     dioxus::web::launch::launch_cfg(shell::Shell, dioxus::web::Config::new());
 }
 
-/// Does packed work, in a worker beside the page. Both texts are JSON.
+/// Does packed work, in a worker beside the page. Both texts are JSON. `progress` is told how far it is, from 0 to 1.
 #[wasm_bindgen]
-pub fn do_job(job: &str) -> Option<String> {
-    work::do_packed(job)
+pub fn do_job(job: &str, progress: &js_sys::Function) -> Option<String> {
+    work::do_packed(job, progress)
 }

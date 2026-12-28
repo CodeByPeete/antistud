@@ -30,8 +30,12 @@ impl Camera {
     /// The same, turned around the middle of the picture by degrees around the screen's upright and level axes.
     pub fn orbited(self, across: f64, along: f64) -> Self {
         let [right, up, _] = self.orientation.0;
-        let turn = Matrix::rotation(up, across) * Matrix::rotation(right, along);
-        let [_, up, away] = self.orientation.0.map(|axis| turn * axis);
+        self.rotated(Matrix::rotation(up, across) * Matrix::rotation(right, along))
+    }
+
+    /// The same, turned around the middle of the picture by a rotation.
+    pub fn rotated(self, turn: Matrix<f64>) -> Self {
+        let [right, up, away] = self.orientation.0.map(|axis| turn * axis);
         // Rounding errors must not add up over thousands of small turns.
         let away = away.unit().unwrap_or(Self::FRONT.orientation[2]);
         let right = away.cross(up).unit().unwrap_or(right);

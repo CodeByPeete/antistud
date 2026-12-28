@@ -15,7 +15,7 @@ use ldraw::{
 };
 use mesh::{Matrix, Placement, Sweep, Vector};
 use oracle::Job;
-use tools::{Input, Refusal, Selection, Setup, Tool};
+use tools::{Fonts, Input, Refusal, Selection, Setup, Tool};
 
 /// How far a point may be from a plane that it is on.
 const CLOSE: f64 = 2e-4;
@@ -39,6 +39,7 @@ fn made(tool: &str, document: &Document, setup: &Setup, is_selected: impl Fn(&Me
         palette: &oracle::palette(),
         selection: &selection,
         place: Place::End,
+        fonts: &Fonts::default(),
         progress: &|_| {},
     };
     match Tool::named(tool).unwrap().run(&input, setup) {
@@ -157,7 +158,7 @@ fn other_lines(text: &str, before: &str) -> Vec<String> {
 }
 
 /// proves: GEB-077 GEB-078 GEB-079 GEB-080 GEB-081 GEB-082 GEB-083 GEB-084 GEB-085 GEB-086 GEB-087 GEB-088 GEB-089
-/// GEB-090 GEB-091 GEB-092 GEB-100 FMT-051a
+/// proves: GEB-090 GEB-091 GEB-092 GEB-100 FMT-051a
 ///
 /// The original divides surfaces by chance, so not the triangles are compared but what they cover.
 #[test]
@@ -263,8 +264,9 @@ fn bodies_move_in_the_same_way() {
                     .filter_map(|name| Some((name, job.settings.get(name)?.clone())))
                     .collect(),
             };
-            // What the original selects: copies only by a click.
+            // What the original selects: copies only by a click, and never lines for programs that show pictures.
             let is_selected = |meaning: &Meaning| match meaning {
+                Meaning::Textured(_) => false,
                 Meaning::Solid(solid) => !matches!(**solid, Solid::Copy { .. }) || given("copies", "") == "true",
                 _ => Drawn::of(meaning).is_some(),
             };

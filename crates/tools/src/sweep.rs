@@ -1,11 +1,11 @@
-use decimal::Decimal;
+use decimal::{Decimal, Tidy};
 use ldraw::{Change, Colour, Edit, Point, Shape, ShapeKind, swept};
 use mesh::{Vector, VertexKey};
 
 use crate::settings::{Kind, Unit, settings};
 use crate::sound::{rounded_point, sound};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
-use crate::{Grip, Selection, keyed};
+use crate::{Selection, keyed};
 
 /// Places of the points that are made.
 const PLACES: i32 = 6;
@@ -71,7 +71,10 @@ impl Operation for Sweep {
         let points = made.iter().flat_map(Shape::points).copied();
         let shared = keyed(points.filter(|point| VertexKey::new(*point) != VertexKey::new(round(*point))));
         let shared = Selection { points: shared, ..Selection::default() };
-        let mut changes = Grip::new(input.document, &shared, true).changed(false, round, |placement| placement).changes;
+        let mut changes = Input { selection: &shared, ..*input }
+            .grip(true, Tidy::Usual)
+            .changed(false, round, |whole| whole.placement)
+            .changes;
 
         let made: Vec<_> = made.into_iter().filter_map(|shape| sound(shape.map(round))).collect();
         let edges = made.iter().filter(|shape| shape.kind() == ShapeKind::Line).count();
@@ -79,7 +82,7 @@ impl Operation for Sweep {
         if !made.is_empty() {
             changes.push(Change::Insert(input.place, made.iter().map(Shape::to_string).collect()));
         }
-        Ok(Output { edit: Edit { changes }, select: Select::Added, counts })
+        Ok(Output { edit: Edit { changes }, select: Select::Added, counts, ..Output::default() })
     }
 }
 
