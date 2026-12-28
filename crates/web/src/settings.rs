@@ -26,11 +26,13 @@ pub fn read_text(name: &str) -> Option<String> {
     storage()?.get_item(name).ok()?
 }
 
-/// Lets the browser keep a short text.
-pub fn write_text(name: &str, text: &str) {
-    if storage().is_none_or(|storage| storage.set_item(name, text).is_err()) {
+/// Lets the browser keep a short text. Says whether it does.
+pub fn write_text(name: &str, text: &str) -> bool {
+    let is_kept = storage().is_some_and(|storage| storage.set_item(name, text).is_ok());
+    if !is_kept {
         tracing::warn!(name, "the browser doesn't keep this");
     }
+    is_kept
 }
 
 fn stored() -> Map<String, Value> {
@@ -56,6 +58,8 @@ pub fn load_failures() -> Vec<String> {
 /// Keeps the settings whenever they change, and lets the page look like them.
 pub fn use_kept(mut app: App) {
     let mut kept = use_hook(|| CopyValue::new(stored()));
+    // Every further change would say the same.
+    let mut is_told = use_hook(|| CopyValue::new(false));
     use_hook(|| {
         page::hear("storage", move |event: web_sys::StorageEvent| {
             let name = event.key().and_then(|key| key.strip_prefix(SETTING).map(str::to_owned));
@@ -77,8 +81,10 @@ pub fn use_kept(mut app: App) {
     });
     use_effect(move || {
         let (fields, mut kept) = (fields.read(), kept.write());
-        for (name, value) in fields.iter().filter(|(name, value)| kept.get(*name) != Some(*value)) {
-            write_text(&format!("{SETTING}{name}"), &value.to_string());
+        let changed = fields.iter().filter(|(name, value)| kept.get(*name) != Some(*value));
+        let lost = changed.filter(|(name, value)| !write_text(&format!("{SETTING}{name}"), &value.to_string()));
+        if lost.count() > 0 && !is_told.replace(true) {
+            app.fail("The browser doesn't keep your settings. They are gone when the page closes");
         }
         kept.clone_from(&fields);
     });

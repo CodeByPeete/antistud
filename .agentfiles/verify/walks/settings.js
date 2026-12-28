@@ -127,5 +127,9 @@ async (page, url, pictures, start) => {
   await find('Settings'); const bend = page.getByRole('slider', { name: 'Bend of a quad that is worth a warning' }); await bend.focus(); const steps = [];
   for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowLeft']) { await page.keyboard.press(key); await page.waitForTimeout(100); steps.push(await page.getByRole('textbox', { name: 'Bend of a quad that is worth a warning' }).inputValue()); }
   same('steps of a slider', steps, ['2', '1', '0.01']); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Escape');
+
+  // A browser that has no room for the settings.
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await find('Light or dark'); await page.getByRole('status').getByText("The browser doesn't keep your settings").waitFor({ timeout: 5000 });
   return done();
 }
