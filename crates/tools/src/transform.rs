@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::HashMap;
 
 use decimal::{Decimal, Tidy};
 use ldraw::{Change, Edit, Outline, Point};
@@ -168,17 +168,22 @@ impl Placing {
     }
 }
 
-/// The lines that an Edit makes out of others, as new ones. A reference that is turned inside out takes the line that
-/// says so along.
+/// The lines that an Edit makes out of others, as new ones. They take along what only says something about them.
 fn copied(input: &Input<'_>, edit: Edit) -> Vec<String> {
     let items = Outline::new(input.document).items;
-    let inverted: BTreeSet<_> = items.iter().filter(|item| item.inverted.is_some()).map(|item| item.line).collect();
-    let lines = edit.changes.into_iter().filter_map(|change| match change {
-        Change::Replace(line, text) => Some((inverted.contains(&line).then(|| "0 BFC INVERTNEXT".to_owned()), text)),
-        Change::Reshape(line) => Some((None, line.text().to_owned())),
-        _ => None,
-    });
-    lines.flat_map(|(invert, text)| invert.into_iter().chain([text])).collect()
+    let items: HashMap<_, _> = items.iter().map(|item| (item.line, item)).collect();
+    let mut lines = Vec::new();
+    for change in edit.changes {
+        let (line, text) = match change {
+            Change::Replace(line, text) => (line, text),
+            Change::Reshape(line) => (line.id(), line.text().to_owned()),
+            _ => continue,
+        };
+        let companions = items.get(&line).into_iter().flat_map(|item| item.companions());
+        lines.extend(companions.filter_map(|id| Some(input.document.line(id)?.text().to_owned())));
+        lines.push(text);
+    }
+    lines
 }
 
 impl Operation for Move {

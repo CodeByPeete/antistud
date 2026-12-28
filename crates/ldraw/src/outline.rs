@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use crate::meaning::{Facing, Meaning, Reference, Shape};
@@ -32,10 +32,19 @@ pub struct Item {
     pub clipped: bool,
     /// The line before it that turns this reference inside out, if one does.
     pub inverted: Option<LineId>,
+    /// The line before it that puts a picture on this one alone, if one does.
+    pub textured: Option<LineId>,
     /// The picture on it.
     pub texture: Option<usize>,
     /// Which programs should draw it.
     pub audience: Audience,
+}
+
+impl Item {
+    /// The lines before it that only say something about this one, in their order. They mean something else without it.
+    pub fn companions(&self) -> impl Iterator<Item = LineId> {
+        self.textured.into_iter().chain(self.inverted)
+    }
 }
 
 /// Which programs a line is for.
@@ -74,7 +83,7 @@ impl<'a> Drawn<'a> {
 #[derive(Clone, Copy)]
 enum Reach {
     Nothing,
-    Next(usize),
+    Next { texture: usize, line: LineId },
     Block { texture: usize, fallback: bool },
 }
 
@@ -101,7 +110,7 @@ impl Outline {
                     }
                     facing.clipped = new.clipped.or(facing.clipped);
                 }
-                Meaning::Texture(command) => reach = outline.reach(command, reach),
+                Meaning::Texture(command) => reach = outline.reach(line.id(), command, reach),
                 Meaning::Step => reach = Reach::Nothing,
                 Meaning::PictureData(name) => {
                     outline.pictures.insert(name.clone(), String::new());
@@ -114,10 +123,10 @@ impl Outline {
                     Reach::Nothing if textured => (None, Audience::WithTextures),
                     Reach::Nothing => (None, Audience::Everyone),
                     Reach::Block { fallback: true, .. } => (None, Audience::WithoutTextures),
-                    Reach::Next(texture) | Reach::Block { texture, .. } if textured => {
+                    Reach::Next { texture, .. } | Reach::Block { texture, .. } if textured => {
                         (Some(texture), Audience::WithTextures)
                     }
-                    Reach::Next(texture) | Reach::Block { texture, .. } => (Some(texture), Audience::Everyone),
+                    Reach::Next { texture, .. } | Reach::Block { texture, .. } => (Some(texture), Audience::Everyone),
                 };
                 outline.items.push(Item {
                     position,
@@ -125,12 +134,13 @@ impl Outline {
                     clockwise: facing.clockwise,
                     clipped: facing.clipped == Some(true),
                     inverted: inverted.filter(|_| matches!(meaning, Meaning::Reference(_))),
+                    textured: if let Reach::Next { line, .. } = reach { Some(line) } else { None },
                     texture,
                     audience,
                 });
             }
             let statement = matches!(meaning, Meaning::Facing(_) | Meaning::InvertNext | Meaning::Texture(_));
-            if matches!(reach, Reach::Next(_)) && !statement {
+            if matches!(reach, Reach::Next { .. }) && !statement {
                 reach = Reach::Nothing;
             }
             inverted = matches!(meaning, Meaning::InvertNext).then(|| line.id());
@@ -139,14 +149,23 @@ impl Outline {
         outline
     }
 
+    /// Some lines of a document, with their [`Item::companions`].
+    pub fn accompanied(document: &Document, mut lines: BTreeSet<LineId>) -> BTreeSet<LineId> {
+        let items = Self::new(document).items;
+        let companions = items.iter().filter(|item| lines.contains(&item.line)).flat_map(Item::companions);
+        let companions: Vec<_> = companions.collect();
+        lines.extend(companions);
+        lines
+    }
+
     /// What a texture command does to the reach of the one before. Blocks don't nest.
-    fn reach(&mut self, command: &TextureLine, reach: Reach) -> Reach {
+    fn reach(&mut self, line: LineId, command: &TextureLine, reach: Reach) -> Reach {
         match (command, reach) {
             (TextureLine::Fallback, Reach::Block { texture, .. }) => Reach::Block { texture, fallback: true },
             (TextureLine::Start(_) | TextureLine::Next(_), Reach::Block { .. }) => reach,
             (TextureLine::End | TextureLine::Fallback, _) => Reach::Nothing,
             (TextureLine::Start(projection), _) => Reach::Block { texture: self.texture(projection), fallback: false },
-            (TextureLine::Next(projection), _) => Reach::Next(self.texture(projection)),
+            (TextureLine::Next(projection), _) => Reach::Next { texture: self.texture(projection), line },
         }
     }
 

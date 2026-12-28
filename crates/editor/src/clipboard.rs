@@ -65,8 +65,11 @@ impl Clip {
 
     /// Its lines without the kinds that can't be selected, for a part whose surfaces go this way around their fronts.
     fn lines(&self, kinds: Kinds, clockwise: bool) -> Vec<String> {
+        let is_kept = |line: &Arc<Line>| line.meaning().shape().is_none_or(|shape| kinds.has(shape.kind()));
+        let others = self.0.lines().filter(|line| !is_kept(line)).map(|line| line.id()).collect();
+        let others = Outline::accompanied(&self.0, others);
         let shown = |line: &Arc<Line>| match line.meaning().shape() {
-            Some(shape) if !kinds.has(shape.kind()) => None,
+            _ if others.contains(&line.id()) => None,
             Some(shape) if clockwise && shape.kind().is_face() => Some(restated(line, true)),
             _ => Some(line.text().to_owned()),
         };
@@ -119,9 +122,7 @@ impl Editor {
                 }
                 continue;
             }
-            if item.inverted.is_some() {
-                lines.push("0 BFC INVERTNEXT".to_owned());
-            }
+            lines.extend(item.companions().filter_map(|id| Some(document.line(id)?.text().to_owned())));
             let turns = item.clockwise == Some(true);
             // Names of numbers mean nothing in other parts.
             lines.push(match (own, line.meaning()) {
@@ -161,13 +162,8 @@ impl Editor {
                     false => selection.has_points(points),
                 })
         };
-        let mut lines: BTreeSet<_> = document.lines().filter(|line| is_deleted(line)).map(|line| line.id()).collect();
-        // What turns a file inside out goes with that file.
-        let items = Outline::new(document).items;
-        let turns: Vec<_> =
-            items.iter().filter(|item| lines.contains(&item.line)).filter_map(|item| item.inverted).collect();
-        lines.extend(turns);
-        let edit = lines.into_iter().map(Change::Remove).collect();
+        let lines: BTreeSet<_> = document.lines().filter(|line| is_deleted(line)).map(|line| line.id()).collect();
+        let edit = Outline::accompanied(document, lines).into_iter().map(Change::Remove).collect();
         self.edit(&edit, Select::These(Selection::default()), Step::New)
     }
 
