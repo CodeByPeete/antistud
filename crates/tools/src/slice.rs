@@ -72,7 +72,7 @@ impl Slice {
 
 impl Operation for Slice {
     const ID: &'static str = "slice";
-    const TITLE: &'static str = "Slice with a plane";
+    const TITLE: &'static str = "Cut with a stencil";
     const SECTION: Section = Section::Cut;
     const FORMERLY: &'static [&'static str] = &["SlicerPro"];
 
