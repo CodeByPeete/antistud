@@ -67,9 +67,15 @@ pub struct App {
 pub struct Message {
     /// The words.
     pub text: String,
-    /// Whether what it tells can be undone.
-    pub can_undo: bool,
+    /// What helps now.
+    pub offer: Option<Offer>,
 }
+
+/// A command and the words on its button.
+pub type Offer = (&'static str, &'static str);
+
+/// The way to change a file that can only be looked at.
+pub const SAVE_A_COPY: Offer = ("save-as", "Save a copy");
 
 /// What can lie over the page.
 #[derive(Clone, Debug, PartialEq)]
@@ -163,17 +169,21 @@ impl App {
     /// Changes the editor, and tells the user if that isn't possible.
     pub fn change<T>(mut self, change: impl FnOnce(&mut Editor) -> Result<T, Problem>) -> Option<T> {
         let result = change(&mut self.editor.write());
-        result.map_err(|problem| self.say(problem.to_string())).ok()
+        let tell = |problem: Problem| {
+            let offer = (problem == Problem::ReadOnly).then_some(SAVE_A_COPY);
+            self.message.set(Some(Message { text: problem.to_string(), offer }));
+        };
+        result.map_err(tell).ok()
     }
 
     /// Tells the user something.
     pub fn say(mut self, text: impl Into<String>) {
-        self.message.set(Some(Message { text: text.into(), can_undo: false }));
+        self.message.set(Some(Message { text: text.into(), offer: None }));
     }
 
     /// Tells the user what was done, with a way back.
     pub fn say_done(mut self, text: impl Into<String>) {
-        self.message.set(Some(Message { text: text.into(), can_undo: true }));
+        self.message.set(Some(Message { text: text.into(), offer: Some(("undo", "Undo")) }));
     }
 
     /// Tells the user what went wrong, and keeps it to be read again.

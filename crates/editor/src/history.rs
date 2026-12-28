@@ -65,7 +65,8 @@ impl History {
 
     /// Goes on to another moment.
     pub fn change(&mut self, next: Moment, home: Home, step: Step) {
-        let before = std::mem::replace(&mut self.now, (next, home));
+        let mut before = std::mem::replace(&mut self.now, (next, home));
+        before.0.document.forget_positions();
         self.future.clear();
         if step == Step::New {
             self.steps += 1;

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use editor::{Cell, Editor, Gallery, Settings, TypedColour, colour_table, read_colour};
+use editor::{Cell, Editor, Gallery, Problem, Settings, TypedColour, Viewing, colour_table, read_colour};
 use ldraw::{Colour, Document, FileKey, Layer, Palette};
 use tools::Selection;
 use viewport::{Area, Camera, Frame};
@@ -47,6 +47,33 @@ fn any_mixture_is_a_colour() {
     let texts: Vec<_> =
         editor.part().into_iter().flat_map(|part| part.document().lines()).map(|line| line.text()).collect();
     assert_eq!(texts, ["0 Title", "  1  0x21A2B3C 0 0 0 1 0 0 0 1 0 0 0 1 a.dat", "0 4 5"]);
+}
+
+/// proves: TXT-076 TXT-078
+#[test]
+fn the_lines_of_the_text_cursor_get_a_colour() {
+    let mut editor = Editor::new();
+    let text = "0 Title\n2 24 0 0 0 1 0 0\n0 // between\n3 16 0 0 0 1 0 0 0 0 1\n3 16 0 0 0 1 0 0 0 1 0";
+    editor.open("a.dat", None, Document::parse(text));
+    let texts = |editor: &Editor| -> Vec<String> {
+        let lines = editor.part().into_iter().flat_map(|part| part.document().lines());
+        lines.map(|line| line.text().to_owned()).collect()
+    };
+    assert!(editor.put_cursor(1..4, 3).is_ok());
+    assert!(editor.colour_selection(Colour::Code(4)).is_ok());
+    let red = ["0 Title", "2 4 0 0 0 1 0 0", "0 // between", "3 4 0 0 0 1 0 0 0 0 1", "3 16 0 0 0 1 0 0 0 1 0"];
+    assert_eq!(texts(&editor), red);
+    assert!(editor.colour_selection(Colour::Direct([255, 136, 0])).is_ok(), "the same lines are still selected");
+    assert_eq!(texts(&editor)[1], "2 0x2FF8800 0 0 0 1 0 0");
+    assert!(editor.run(&mut Viewing::default(), "undo").is_ok());
+    assert_eq!(texts(&editor), red, "each colour is one step");
+    assert!(editor.run(&mut Viewing::default(), "undo").is_ok());
+    assert_eq!(texts(&editor).join("\n"), text);
+
+    let official = FileKey::new(Layer::Official, "parts/b.dat");
+    editor.open("b.dat", Some(official), Document::parse("4 16 0 0 0 1 0 0 1 1 0 0 1 0"));
+    assert!(editor.put_cursor(0..1, 0).is_ok());
+    assert_eq!(editor.colour_selection(Colour::Code(4)), Err(Problem::ReadOnly));
 }
 
 /// proves: ADD-004

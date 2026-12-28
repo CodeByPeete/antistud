@@ -425,6 +425,11 @@ impl Document {
             || is_short && self.lines.iter().zip(&other.lines).all(|(one, other)| Arc::ptr_eq(one, other))
     }
 
+    /// Lets go of what only makes it fast to find lines, for a document that is only kept. It is made again when needed.
+    pub fn forget_positions(&mut self) {
+        self.positions = Arc::default();
+    }
+
     /// The Edit that puts other lines in the place of those at some positions. Lines keep their names as long as
     /// there is a new one for them.
     pub fn splice(&self, positions: Range<usize>, texts: &[&str]) -> Edit {

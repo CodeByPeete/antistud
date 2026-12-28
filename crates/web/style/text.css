@@ -28,6 +28,20 @@
   margin-right: auto;
 }
 
+.read-only {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.read-only .push {
+  height: 26px;
+  padding: 0 10px;
+}
+
 .place,
 .finder small {
   font-variant-numeric: tabular-nums;

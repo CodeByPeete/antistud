@@ -97,9 +97,24 @@ async (page, url, pictures, start) => {
   await page.keyboard.down('Control'); await page.keyboard.down('Shift'); await page.mouse.move(...(await at(5, 35))); await settle();
   is('files look like links', await page.locator('.lines.follows').count(), 1); await shot('links'); await page.keyboard.up('Shift'); await page.keyboard.up('Control');
   const before = await place(); await click(5, 35, ['Control', 'Shift']); await page.getByRole('tab', { name: '3001.dat' }).waitFor(); await page.waitForTimeout(500);
-  is('opened', (await lines())[0], '0 Brick  2 x  4'); is('only to look at', (await place()).startsWith('Read only'), true); await shot('opened');
+  is('opened', (await lines())[0], '0 Brick  2 x  4'); is('only to look at', await page.locator('.read-only').innerText().then((text) => text.split('\n')[0]), 'Read only'); await shot('opened');
   await go(1); await type('x'); is('nothing is typed there', (await lines())[0], '0 Brick  2 x  4');
   is('and it says why', (await page.locator('.toast').innerText()).startsWith("Files of the library can't be changed"), true);
+  // The message goes away by itself, and offers what helps.
+  await page.locator('.toast').getByRole('button', { name: 'Save a copy' }).click(); await page.getByLabel('File name').waitFor(); await press('Escape');
+  const ends = () => page.evaluate(() => document.getAnimations().filter((each) => each.animationName === 'stay').map((each) => { const { duration } = each.effect.getTiming(); each.finish(); return duration; }));
+  await go(1); await type('x'); is('a message stays for some seconds', await ends(), [6000]); await until('and is gone', () => page.locator('.toast').count(), 0);
+  await page.locator('.read-only').getByRole('button', { name: 'Save a copy' }).click(); is('under its own name', await page.getByLabel('File name').inputValue(), '3001.dat'); await page.getByLabel('File name').fill('mine'); await press('Enter');
+  await page.getByRole('tab', { name: 'mine.dat' }).waitFor(); await settle(); is('the copy can be changed', await page.locator('.read-only').count(), 0);
+  await go(1); await type('!'); is('and is', (await lines())[0], '0 Brick  2 x  4!'); await press('Control+z');
+  // Its lines get a colour from the palette. proves: TXT-076 TXT-078
+  await page.locator('.cm-content').click(); await press('Control+Home'); await press('Control+f'); await page.keyboard.type('16 0'); await settle(); await press('Escape'); const at16 = await place(); const which = Number(at16.split(' ')[0]);
+  const rows = async () => (await page.locator('.cm-content').evaluate((element) => element.cmTile.view.state.doc.toString())).split('\n'); const plain = await rows();
+  await page.getByRole('tab', { name: 'Colours' }).click(); await page.getByRole('button', { name: /^Red, 4$/ }).first().click(); await settle();
+  is('the line is red', (await rows())[which - 1].split(' ')[1], '4'); is('no other line is', (await rows()).filter((row, at) => row !== plain[at]).length, 1);
+  await page.getByLabel('Mix your own').fill('#ff8800'); await settle(); is('any colour can be mixed', (await rows())[which - 1].split(' ')[1], '0x2FF8800');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click(); await page.getByRole('button', { name: 'Undo', exact: true }).click(); await settle(); is('each is one step', await rows(), plain);
+  await page.getByRole('tab', { name: 'Parts', exact: true }).click(); await page.getByRole('button', { name: 'Close mine.dat' }).click(); await settle();
 
   // Back, with the cursor where it was; then the tab goes to another place. proves: INT-329
   const names = () => page.locator('.open-part [role=tab]').allInnerTexts();

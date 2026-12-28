@@ -7,7 +7,7 @@ mod problems;
 use dioxus::prelude::*;
 use editor::{Keys, Show, Span, Tab, counted};
 
-use crate::app::{App, use_app, use_viewing};
+use crate::app::{App, SAVE_A_COPY, use_app, use_viewing};
 use crate::controls::{IconButton, Tabs};
 use finder::Finder;
 use header::HeaderForm;
@@ -44,6 +44,7 @@ pub fn TextPlace() -> Element {
     let choose = move |at: usize| {
         app.viewing.with_mut(|viewing| (viewing.writing.tab, viewing.places.text) = (TABS[at].0, true));
     };
+    let is_read_only = use_memo(move || app.editor.read().part().is_some_and(|part| part.is_read_only()));
     let tab = writing.read().tab;
     let count = issues.read().len();
     rsx! {
@@ -55,6 +56,12 @@ pub fn TextPlace() -> Element {
                     counts: vec![0, 0, count],
                     chosen: TABS.iter().position(|(other, _)| *other == tab).unwrap_or_default(),
                     onchoose: choose,
+                }
+                if is_read_only() {
+                    span { class: "read-only",
+                        "Read only"
+                        button { class: "push", onclick: move |_| app.run(SAVE_A_COPY.0), {SAVE_A_COPY.1} }
+                    }
                 }
                 if tab == Tab::Text {
                     Place {}
@@ -119,7 +126,6 @@ fn Place() -> Element {
         let editor = app.editor.read();
         let part = editor.part()?;
         match part.tied_points().len() {
-            _ if part.is_read_only() => Some("Read only".to_owned()),
             0 => None,
             count => Some(format!("Same point in {}", counted(count, "line", "lines"))),
         }

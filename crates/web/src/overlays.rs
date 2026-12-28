@@ -38,8 +38,8 @@ pub fn Notice() -> Element {
                 }
             },
             span { "{message.text}" }
-            if message.can_undo {
-                button { onclick: move |_| app.run("undo"), "Undo" }
+            if let Some((command, words)) = message.offer {
+                button { onclick: move |_| app.run(command), "{words}" }
             }
         }
     }

@@ -128,7 +128,8 @@
   z-index: 5;
 }
 
-.toast:hover {
+.toast:hover,
+.toast:focus-within {
   animation-play-state: paused;
 }
 
