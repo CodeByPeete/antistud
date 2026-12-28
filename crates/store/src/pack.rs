@@ -59,8 +59,8 @@ pub struct Built {
 
 /// About how large a block is, before it is compressed.
 const BLOCK: usize = 96 * 1024;
-/// No part of a pack may be larger.
-const LARGEST: usize = 256 << 20;
+/// Whatever is unpacked in a page may not be larger, so that a damaged file can't take all memory.
+pub const LARGEST: usize = 256 << 20;
 
 /// Undoes Deflate. Nothing if the bytes are damaged or give more than `limit`.
 pub fn inflate(bytes: &[u8], limit: usize) -> Option<Vec<u8>> {

@@ -129,7 +129,7 @@ impl<'a> Chunk<'a> {
         let (length, rest) = bytes.split_first_chunk()?;
         let (checked, rest) = rest.split_at_checked((u32::from_be_bytes(*length) as usize).checked_add(4)?)?;
         let (name, content) = checked.split_at_checked(4)?;
-        let is_right = u32::from_be_bytes(*rest.first_chunk()?) == checksum(checked);
+        let is_right = u32::from_be_bytes(*rest.first_chunk()?) == crc32fast::hash(checked);
         // Nobody reads the other kinds.
         (is_right || !matches!(name, b"IHDR" | b"PLTE" | b"tRNS" | b"IDAT")).then_some(Self { name, content })
     }
@@ -138,10 +138,4 @@ impl<'a> Chunk<'a> {
     const fn length(&self) -> usize {
         self.content.len() + 12
     }
-}
-
-/// CRC-32 as PNG uses it.
-fn checksum(bytes: &[u8]) -> u32 {
-    let step = |sum: u32, _| if sum & 1 == 1 { sum >> 1 ^ 0xEDB8_8320 } else { sum >> 1 };
-    !bytes.iter().fold(!0, |sum, byte| (0..8).fold(sum ^ u32::from(*byte), step))
 }

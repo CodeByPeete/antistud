@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use tools::{Selection, Setup};
 
 use super::{Home, Splice, spliced, splices};
-use crate::history::{Moment, Step};
+use crate::history::Step;
 use crate::part::Filing;
 use crate::{Editor, Part, PartId};
 
@@ -289,8 +289,7 @@ impl Editor {
             part.version += 1;
         } else {
             let step = if change.is_step { Step::New } else { Step::Same };
-            let hidden = part.hidden().clone();
-            part.change(Moment { document, selection, hidden }, step);
+            part.change(document, selection, step);
         }
         if !owns_past {
             part.travels = Some(change.travels);

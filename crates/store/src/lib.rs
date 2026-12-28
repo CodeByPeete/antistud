@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 pub use all::all;
 pub use memory::Memory;
-pub use pack::{Built, Pack, PackedFile, Shelf, build, inflate};
+pub use pack::{Built, LARGEST, Pack, PackedFile, Shelf, build, inflate};
 pub use packs::Packs;
 pub use zip::{Entry, entries, zip};
 

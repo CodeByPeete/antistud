@@ -97,7 +97,6 @@ mod text;
 mod view;
 
 use ldraw::Layer;
-pub use text::counted;
 use tools::{Field, Setup, TOOLS, Tool, WrongSetting};
 
 use crate::{Editor, PartId, Problem, Viewing};

@@ -3,9 +3,9 @@
 use decimal::Decimal;
 use ldraw::{Change, Colour, Drawn, Meaning, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
-use tools::{Axes, Field, Kind, Meant, NewFile, Select, Selection, SettingValue, Setup, Start, Tool};
+use tools::{Axes, Field, Kind, Meant, NewFile, Select, Selection, SettingValue, Setup, Start, Tool, counted};
 
-use crate::{Answer, Editor, Part, Problem, Viewing, count};
+use crate::{Answer, Editor, Part, Problem, Viewing};
 
 /// A value that can be put into a field with one press.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,17 +66,18 @@ impl Answer {
                 Change::Replace(..) | Change::Reshape(..) => replaced += 1,
             }
         }
+        let lines = |number| counted(number, "line", "lines");
         Some(match (added, removed, replaced) {
             (0, 0, 0) => match &self.output.select {
                 Select::These(selection) if selection != selected => "Select them".to_owned(),
                 _ => return None,
             },
-            (_, 0, 0) => format!("Add {}", count(added, "line")),
-            (0, _, 0) => format!("Remove {}", count(removed, "line")),
-            (0, 0, _) => format!("Change {}", count(replaced, "line")),
-            (0, _, _) => format!("Change {}", count(removed + replaced, "line")),
-            (_, 0, _) => format!("Add {}, change {replaced}", count(added, "line")),
-            _ => format!("Replace {}", count(removed + replaced, "line")),
+            (_, 0, 0) => format!("Add {}", lines(added)),
+            (0, _, 0) => format!("Remove {}", lines(removed)),
+            (0, 0, _) => format!("Change {}", lines(replaced)),
+            (0, _, _) => format!("Change {}", lines(removed + replaced)),
+            (_, 0, _) => format!("Add {}, change {replaced}", lines(added)),
+            _ => format!("Replace {}", lines(removed + replaced)),
         })
     }
 }

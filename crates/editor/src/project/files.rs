@@ -4,7 +4,7 @@ use ldraw::{Document, Edit, FileKey, Kind, Layer};
 use tools::Select;
 
 use super::{Home, News, Saving, check_name, difference, file_content, renamed, spread};
-use crate::history::{History, Moment};
+use crate::history::History;
 use crate::{Editor, Part, PartId, Problem, Step};
 
 /// The file of an open part, and what it said the last time somebody looked.
@@ -119,9 +119,8 @@ impl Editor {
         let part = self.get_mut(id)?;
         let document = part.document().apply(edit).map_or_else(|_| part.document().clone(), |new| new.document);
         part.let_go();
-        let (selection, hidden) = (part.selection().clone(), part.hidden().clone());
         part.move_to(home);
-        part.change(Moment { document, selection, hidden }, Step::New);
+        part.change(document, part.selection().clone(), Step::New);
         self.note_moved(id, &old);
         Ok(())
     }

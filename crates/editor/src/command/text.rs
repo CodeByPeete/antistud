@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use ldraw::{Change, Edit, Inlining, LineId, inline, restore};
-use tools::Select;
+use tools::{Select, counted};
 
 use super::Action::Do;
 use super::{Command, Group, always, has_part, has_selection};
@@ -111,11 +111,6 @@ fn show(viewing: &mut Viewing, tab: Tab) -> Result<(), Problem> {
     viewing.places.text = true;
     viewing.writing.tab = tab;
     Ok(())
-}
-
-/// A number with its word.
-pub fn counted(count: usize, one: &str, several: &str) -> String {
-    format!("{count} {}", if count == 1 { one } else { several })
 }
 
 fn insert(editor: &mut Editor, viewing: &mut Viewing, line: &str) -> Result<(), Problem> {

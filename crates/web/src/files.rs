@@ -8,7 +8,8 @@ use editor::{
     Copying, Errand, Home, News, Part, PartId, Recent, Saved, command, file_content, read_stl, shortcut_target, uses,
 };
 use ldraw::{Document, FileKey, Found, Kind, Layer, Library};
-use store::{StoreError, entries};
+use store::{LARGEST, StoreError, entries};
+use tools::counted;
 use wasm_bindgen::JsValue;
 use web_sys::{FileSystemDirectoryHandle, FileSystemFileHandle};
 
@@ -19,8 +20,6 @@ use crate::window;
 
 /// The files that can be opened.
 pub const ENDINGS: &str = ".dat,.zip,.stl,.lnk";
-/// So many bytes may be in an archive.
-const LARGEST: usize = 256 << 20;
 
 impl App {
     /// The name of a part that is open.
@@ -393,8 +392,7 @@ impl App {
         let shelves = self.places().await;
         let copies = shelves.copies(&library, &home, &document, with).await;
         if self.report(self.write_files(&copies, "The unofficial library").await) == Some(true) {
-            let count = copies.len();
-            self.say(format!("{count} file{} copied to the unofficial library", if count == 1 { "" } else { "s" }));
+            self.say(format!("{} copied to the unofficial library", counted(copies.len(), "file", "files")));
         }
     }
 }

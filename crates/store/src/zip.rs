@@ -83,7 +83,7 @@ pub fn zip(files: &[(String, Vec<u8>)]) -> Vec<u8> {
         let mut head = Vec::new();
         // Version 2.0, names in UTF-8, deflated, the first day that can be written.
         [20_u16, 0x800, 8, 0, 0x21].iter().for_each(|value| head.extend(value.to_le_bytes()));
-        let sizes = [checksum(content), packed.len() as u32, content.len() as u32, path.len() as u32];
+        let sizes = [crc32fast::hash(content), packed.len() as u32, content.len() as u32, path.len() as u32];
         sizes.iter().for_each(|value| head.extend(value.to_le_bytes()));
         archive.extend(CONTENT.iter().chain(&head).chain(path.as_bytes()).chain(&packed));
         list.extend(FILE.iter().chain(&[20, 0]).chain(&head).chain(&[0; 10]).chain(&start.to_le_bytes()));
@@ -95,12 +95,4 @@ pub fn zip(files: &[(String, Vec<u8>)]) -> Vec<u8> {
     archive.extend(END.iter().chain(&[0; 4]).chain(&count).chain(&count));
     archive.extend((list.len() as u32).to_le_bytes().iter().chain(&start.to_le_bytes()).chain(&[0; 2]));
     archive
-}
-
-/// The CRC-32 of some bytes.
-fn checksum(bytes: &[u8]) -> u32 {
-    let table: [u32; 256] = std::array::from_fn(|at| {
-        (0..8).fold(at as u32, |value, _| if value & 1 == 1 { value >> 1 ^ 0xEDB8_8320 } else { value >> 1 })
-    });
-    !bytes.iter().fold(!0, |sum, byte| table[usize::from(sum as u8 ^ byte)] ^ sum >> 8)
 }

@@ -40,7 +40,7 @@ mod viewing;
 
 pub use adding::{Adding, Addition, Pressed, Touch};
 pub use colour::{TypedColour, colour_table, read_colour};
-pub use command::{Command, Copying, Done, Group, Request, Screen, commands, counted};
+pub use command::{Command, Copying, Done, Group, Request, Screen, commands};
 pub use completion::{Completion, KINDS, Suggestion};
 pub use contents::{Contents, kind_name};
 pub use display::{Display, LineStyle};
@@ -66,7 +66,7 @@ pub use settings::{Appearance, KeyInUse, OwnColours, PREFERENCES, Preference, Re
 pub use sketch::{Form, Role, Sketch};
 pub use stage::Stage;
 pub use stages::{Shown, Stages};
-pub use status::{Status, count};
+pub use status::Status;
 pub use theme::{Theme, Tone, ToneOf};
 pub use viewing::{
     Act, Aim, Eye, Keys, Mouse, NarrowPlace, Places, Shared, Show, Tab, TextSide, Unit, Viewing, Writing,

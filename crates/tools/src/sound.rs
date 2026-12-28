@@ -1,11 +1,8 @@
 use std::collections::BTreeSet;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Point, Shape, ShapeKind};
+use ldraw::{Point, STRAIGHT, Shape, ShapeKind};
 use mesh::VertexKey;
-
-/// A surface with a corner outside of these angles, in degrees, is only a line.
-const CORNER: std::ops::RangeInclusive<f64> = 0.025..=179.9;
 
 /// The shape as it may stay in a part after its points were moved: a quad with two corners at the same place becomes a
 /// triangle, and nothing is left of a shape that has become a point or a line.
@@ -34,7 +31,7 @@ pub(crate) fn is_line(corners: &[Point]) -> bool {
     let count = corners.len();
     (0..count).any(|at| {
         let [before, here, after] = [at + count - 1, at, at + 1].map(|at| corners[at % count]);
-        !CORNER.contains(&(before - here).angle(after - here))
+        !STRAIGHT.contains(&(before - here).angle(after - here))
     })
 }
 

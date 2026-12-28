@@ -1,5 +1,6 @@
 use decimal::Decimal;
 use ldraw::{Meaning, Point, ShapeKind};
+use tools::counted;
 use viewport::Frame;
 
 use crate::contents::kind_name;
@@ -59,11 +60,6 @@ fn rounded(value: f64, places: i32) -> String {
     Decimal::from_f64(value).round_places(places).stripped().to_string()
 }
 
-/// How many there are of something.
-pub fn count(number: usize, word: &str) -> String {
-    if number == 1 { format!("1 {word}") } else { format!("{number} {word}s") }
-}
-
 /// What is selected, by kind. A single subpart comes with its name.
 pub(crate) fn selected(part: &Part) -> Option<String> {
     let selection = part.selection();
@@ -87,9 +83,8 @@ pub(crate) fn selected(part: &Part) -> Option<String> {
     }
     let words = names.into_iter().map(|(name, number)| match (name, number, file) {
         ("Subpart", 1, Some(file)) => file.clone(),
-        ("shape in subpart", 1, _) => String::from("1 shape in a subpart"),
-        ("shape in subpart", _, _) => format!("{number} shapes in subparts"),
-        _ => count(number, &name.to_lowercase()),
+        ("shape in subpart", ..) => counted(number, "shape in a subpart", "shapes in subparts"),
+        _ => counted(number, &name.to_lowercase(), &format!("{}s", name.to_lowercase())),
     });
     let words = words.collect::<Vec<_>>().join(", ");
     (!words.is_empty()).then_some(words)

@@ -5,7 +5,8 @@ mod looks;
 mod problems;
 
 use dioxus::prelude::*;
-use editor::{Command, Keys, Show, Span, Tab, Writing, command, counted};
+use editor::{Command, Keys, Show, Span, Tab, Writing, command};
+use tools::counted;
 
 use crate::app::{App, SAVE_A_COPY, use_app, use_viewing};
 use crate::controls::{IconButton, Tabs};

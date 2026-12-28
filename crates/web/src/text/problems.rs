@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use dioxus::prelude::*;
-use editor::{Keys, Span, command, counted};
+use editor::{Keys, Span, command};
 use ldraw::{Issue, IssueKind, Repair, Severity};
+use tools::counted;
 
 use super::looks::level;
 use super::show;

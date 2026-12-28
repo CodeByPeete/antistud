@@ -64,7 +64,7 @@ impl Editor {
     fn conceal(&mut self, hidden: Selection, selection: Selection) -> Result<(), Problem> {
         let part = self.part_mut()?;
         if *part.hidden() != hidden || *part.selection() != selection {
-            part.change(Moment { document: part.document().clone(), selection, hidden }, Step::New);
+            part.become_like(Moment { document: part.document().clone(), selection, hidden }, Step::New);
         }
         Ok(())
     }

@@ -8,7 +8,7 @@ use tools::{Kinds, Selecting, Selection};
 use viewport::{Covering, Hit, HitKind, Layer, Scene, View};
 
 use crate::contents::kind_name;
-use crate::history::{Moment, Step};
+use crate::history::Step;
 use crate::{Aim, Editor, Part, Problem, Shown, Viewing};
 
 /// A place in a view, in pixels from its corner.
@@ -335,7 +335,7 @@ impl Editor {
             return self.select(selection);
         }
         if *part.selection() != selection {
-            part.change(Moment { selection, ..part.history.now().clone() }, Step::New);
+            part.change(part.document().clone(), selection, Step::New);
             part.follow_selection();
         }
         Ok(())

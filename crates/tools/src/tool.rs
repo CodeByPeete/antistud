@@ -72,6 +72,11 @@ impl Input<'_> {
     }
 }
 
+/// A number with its word.
+pub fn counted(number: usize, one: &str, several: &str) -> String {
+    format!("{number} {}", if number == 1 { one } else { several })
+}
+
 /// How many of something a tool made or found.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Count {
@@ -90,7 +95,7 @@ impl Count {
 
 impl fmt::Display for Count {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(out, "{} {}", self.number, self.words[usize::from(self.number != 1)])
+        out.write_str(&counted(self.number, &self.words[0], &self.words[1]))
     }
 }
 

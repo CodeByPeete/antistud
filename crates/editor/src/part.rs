@@ -404,8 +404,13 @@ impl Part {
         }
     }
 
+    /// Changes what a part says and what is selected in it. What is hidden stays hidden.
+    pub(crate) fn change(&mut self, document: Document, selection: Selection, step: Step) {
+        self.become_like(Moment { document, selection, hidden: self.hidden().clone() }, step);
+    }
+
     /// The one way in which a part changes. Whoever is moving something in it takes hold again.
-    pub(crate) fn change(&mut self, mut next: Moment, step: Step) {
+    pub(crate) fn become_like(&mut self, mut next: Moment, step: Step) {
         self.let_go();
         self.carried = None;
         next.selection.keep_to(&next.document, self.document());

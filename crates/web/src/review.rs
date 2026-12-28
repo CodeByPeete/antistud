@@ -6,6 +6,7 @@ use dioxus::prelude::{ReadableExt, WritableExt};
 use editor::{Home, Part, PartId, Viewing};
 use ldraw::{Document, FileKey, Found, Kind, Layer, reference_name};
 use store::{all, is_inside};
+use tools::counted;
 
 use crate::app::App;
 use crate::device;
@@ -94,7 +95,7 @@ impl App {
             *viewing = viewing.for_review(views);
             viewing.follow(&self.editor.peek());
         });
-        self.say(format!("{name} with {others} other file{}", if others == 1 { "" } else { "s" }));
+        self.say(format!("{name} with {}", counted(others, "other file", "other files")));
     }
 
     /// A part and all files that it needs and that aren't released. The part itself comes last.

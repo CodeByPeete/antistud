@@ -89,7 +89,7 @@ pub use sort::{Sort, reorder};
 pub use subdivide::{Division, Subdivide};
 pub use sweep::Sweep;
 pub use text::{Background, Fonts, MakeText, Unreadable};
-pub use tool::{Count, Hidden, Input, NewFile, Operation, Output, Refusal, Section, Select, Tool};
+pub use tool::{Count, Hidden, Input, NewFile, Operation, Output, Refusal, Section, Select, Tool, counted};
 pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes, turn};
 pub use triangles::SplitTriangles;
 pub use typing::{direction, spherical, stepped, typed};

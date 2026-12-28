@@ -303,8 +303,8 @@ impl Editor {
         if let Some(last) = applied.inserted.last().filter(|_| inserts_at_cursor) {
             part.cursor = Some((*last, 0));
         }
-        let (selection, hidden) = (part.selected_after(select, &applied.inserted), part.hidden().clone());
-        part.change(Moment { document: applied.document, selection, hidden }, step);
+        let selection = part.selected_after(select, &applied.inserted);
+        part.change(applied.document, selection, step);
         Ok(())
     }
 
@@ -321,8 +321,7 @@ impl Editor {
             return Ok(());
         };
         let selection = part.selected_after(Select::Added, &applied.inserted);
-        let hidden = part.hidden().clone();
-        part.change(Moment { document: applied.document, selection, hidden }, step);
+        part.change(applied.document, selection, step);
         part.carried = Some(start);
         Ok(())
     }
@@ -424,7 +423,7 @@ impl Editor {
             // It has found something without changing it.
             self.select(selection)?;
         } else {
-            part.change(Moment { document: answer.document.clone(), selection, hidden }, Step::New);
+            part.become_like(Moment { document: answer.document.clone(), selection, hidden }, Step::New);
         }
         self.colour = colour.unwrap_or(self.colour);
         Ok(answer)

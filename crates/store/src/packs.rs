@@ -6,7 +6,7 @@ use std::sync::Arc;
 use futures_channel::oneshot;
 use ldraw::Layer;
 
-use crate::{Pack, Shelf, Store, StoreError, all, inflate};
+use crate::{LARGEST, Pack, Shelf, Store, StoreError, all, inflate};
 
 /// The files of a [`Pack`], whose blocks are read from another place when they are needed.
 #[derive(Debug)]
@@ -25,8 +25,6 @@ type Waiting = RefCell<Vec<oneshot::Sender<Block>>>;
 
 /// How many blocks stay open.
 const MOST_RECENT: usize = 48;
-/// More than any block has.
-const LIMIT: usize = 256 << 20;
 
 impl<S: Store> Packs<S> {
     /// Opens some packs at once. The first one that can't be opened ends it.
@@ -66,7 +64,7 @@ impl<S: Store> Packs<S> {
         let waiting = Rc::new(Waiting::default());
         self.fetched.borrow_mut().insert(number, Rc::downgrade(&waiting));
         let path = format!("{}/{number}", self.folder);
-        let block = inflate(&self.from.read(&path).await?, LIMIT).ok_or(StoreError::Damaged(path))?;
+        let block = inflate(&self.from.read(&path).await?, LARGEST).ok_or(StoreError::Damaged(path))?;
         let block = Rc::new(block);
         let mut recent = self.recent.borrow_mut();
         if recent.len() == MOST_RECENT {

@@ -276,7 +276,7 @@ fn compile_subfiles(editor: &mut Editor, _: &mut Viewing) -> Result<String, Prob
         (_, "") => String::new(),
         (_, lines) => format!(". The blocks in these lines can't be read: {lines}"),
     };
-    Ok(format!("{} updated, not saved yet{wrong}", super::counted(count, "subfile", "subfiles")))
+    Ok(format!("{} updated, not saved yet{wrong}", tools::counted(count, "subfile", "subfiles")))
 }
 
 fn review(_: &mut Editor, _: &mut Viewing, Review { name, keep }: Review) -> Result<Request, Problem> {

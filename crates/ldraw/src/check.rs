@@ -19,7 +19,7 @@ use crate::{Colour, Document, FileKey, Library, Line, LineId, Palette};
 /// Points closer than this are the same.
 const SAME: f64 = 0.0001;
 /// Corners with a smaller or larger angle are on one line.
-const STRAIGHT: std::ops::RangeInclusive<f64> = 0.025..=179.9;
+pub const STRAIGHT: std::ops::RangeInclusive<f64> = 0.025..=179.9;
 /// How far the length of an axis may be from 1 before it counts as stretched.
 const STRETCHED: f64 = 1e-6;
 

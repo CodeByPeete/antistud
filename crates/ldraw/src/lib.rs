@@ -20,7 +20,7 @@ mod table;
 mod texture;
 mod words;
 
-pub use check::{Author, Checks, Limits, Subject};
+pub use check::{Author, Checks, Limits, STRAIGHT, Subject};
 pub use colour::{Colour, Finish, Grain, Paint, Palette, Rgb};
 pub use document::{Applied, Change, Difference, Document, Edit, Line, LineId, Outdated, Place};
 pub use flatten::{DEEPEST, Flattened, Placed, flatten, flatten_lines};
