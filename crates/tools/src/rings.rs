@@ -55,15 +55,15 @@ settings! {
 }
 
 impl RingsAndCones {
-    fn primitive(&self, size: Decimal, width: Decimal) -> Result<Primitive, WrongSetting> {
+    fn primitive(&self, size: Decimal, width: Decimal) -> Result<Primitive, Refusal> {
         let form = match self.slope {
             Slope::Ring if size.is_zero() => Form::Disc,
             Slope::Ring => Form::Ring(Band { size, width }),
             Slope::Cone => Form::Cone(Band { size, width }),
         };
         let divisions = if self.fine { 48 } else { 16 };
-        let segments = self.part.edges(divisions, self.segments);
-        Primitive::new(form, divisions, segments, false).ok_or_else(|| WrongSetting { id: "segments".into() })
+        let segments = self.part.edges(divisions, self.segments)?;
+        Primitive::new(form, divisions, segments, false).ok_or_else(|| WrongSetting { id: "segments".into() }.into())
     }
 
     /// Where a primitive goes that reaches from one height to another. Cones are upside down, as they get narrower with
@@ -114,7 +114,7 @@ impl RingsAndCones {
     }
 
     /// The same shape from surfaces. They are where the primitives would be and face the same way.
-    fn surfaces(&self, from: Decimal, to: Decimal) -> Result<Vec<Shape>, WrongSetting> {
+    fn surfaces(&self, from: Decimal, to: Decimal) -> Result<Vec<Shape>, Refusal> {
         let primitive = self.primitive(from, to - from)?;
         let scale = if *primitive.form() == Form::Disc { to } else { Decimal::ONE };
         let placement = self.placement(primitive.form(), scale, [Decimal::ZERO, self.height]);

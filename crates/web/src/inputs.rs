@@ -116,6 +116,14 @@ pub fn Input(
             }
         }
     };
+    // What was no number stays only as long as the value that it was typed for.
+    use_effect(use_reactive!(|value| {
+        let _ = value;
+        if !*has_focus.peek() {
+            draft.set(None);
+            is_wrong.set(false);
+        }
+    }));
     let read = move |text: &str, is_finished| {
         if step.is_some() { typed(text, &kind, is_finished) } else { Some(text.to_owned()) }
     };
@@ -156,13 +164,23 @@ pub fn Input(
         let mut go = go.clone();
         move |event: KeyboardEvent| match event.key() {
             Key::Enter if draft.peek().is_some() => {
-                // What was typed is a value already, unless it is still a formula, so Enter may do more.
-                let is_value = |text: &str| step.is_none() || text.parse::<Decimal>().is_ok();
-                let is_known = live && draft.peek().as_deref().is_some_and(is_value);
+                // If what was typed counts already and just so, Enter may do more. Otherwise it is seen first.
+                let is_same = |text: &str| {
+                    let number = |text: &str| text.trim().replacen(',', ".", 1).parse::<Decimal>().ok();
+                    step.is_none()
+                        || number(text)
+                            .is_some_and(|typed| read(text, false).and_then(|text| number(&text)) == Some(typed))
+                };
+                let is_known = live && draft.peek().as_deref().is_some_and(is_same);
                 if !is_known {
                     event.prevent_default();
                 }
                 finish.call(());
+            }
+            // What was there before is back, and whatever else Escape does may follow.
+            Key::Escape => {
+                draft.set(None);
+                is_wrong.set(false);
             }
             key @ (Key::ArrowUp | Key::ArrowDown) if step.is_some() => {
                 event.prevent_default();
@@ -195,7 +213,7 @@ pub fn Input(
     let limits = kind.limits().filter(|_| step.is_some());
     let limits = limits.map(|[least, most]| format!("{least} to {most}")).unwrap_or_default();
     rsx! {
-        label { class: if axis.is_empty() { "input wide" } else { "input" }, title: limits,
+        label { class: if axis.is_empty() { "input wide" } else { "input" }, title: if limits.is_empty() { value.clone() } else { limits },
             if let Some(step) = step.filter(|_| !axis.is_empty()) {
                 Grab { class: "axis {axis.to_lowercase()}", value: value.clone(), kind, step, onchange, "{axis}" }
             }
@@ -211,11 +229,13 @@ pub fn Input(
                         input.select();
                     }
                 },
-                onblur: move |_| {
+                onblur: move |event| {
+                    // Firefox would go on showing the end, where a sign is missing.
+                    if let Some(input) = page::target::<HtmlInputElement, _>(&event) {
+                        input.set_scroll_left(0);
+                    }
+                    // What can't be calculated stays with its mark, and the last value counts.
                     finish.call(());
-                    // What can't be calculated is left out, the last value counts.
-                    draft.set(None);
-                    is_wrong.set(false);
                     has_focus.set(false);
                     is_turning.set(false);
                 },
@@ -224,7 +244,7 @@ pub fn Input(
                 onwheel: turn,
             }
             if is_wrong() {
-                span { class: "wrong", title: "This can't be calculated", Icon { name: "problem" } }
+                span { class: "wrong", title: "This is no number, so the last one counts", Icon { name: "problem" } }
             } else if !unit.is_empty() {
                 small { "{unit}" }
             }
@@ -284,6 +304,11 @@ pub fn Numbers(
     live: bool,
     onchange: EventHandler<(usize, Given)>,
 ) -> Element {
+    // Numbers stand below each other if they need more room than there is. That only grows, as nothing may jump while
+    // numbers change. A matrix keeps its form.
+    let mut longest = use_hook(|| CopyValue::new(0));
+    let digits = values.iter().map(String::len).max().filter(|_| !axes.is_empty()).unwrap_or_default();
+    longest.set(digits.max(longest()));
     let usual = use_viewing(|viewing| viewing.snap.steps().shift);
     let name =
         |at: usize| names.get(at).map_or_else(|| format!("{} {}", at / 3 + 1, at % 3 + 1), |name| name.to_string());
@@ -291,7 +316,7 @@ pub fn Numbers(
         if is_labelled {
             label { "{label}" }
         }
-        div { class: "xyz",
+        div { class: "xyz", style: "--digits: {longest}",
             for (at, value) in values.into_iter().enumerate() {
                 Input {
                     key: "{at}",

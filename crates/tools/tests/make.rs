@@ -11,7 +11,10 @@ use decimal::Decimal;
 use ldraw::primitive::{Band, Form, Primitive, Quality, Side, Torus};
 use ldraw::{Change, Document, Edit, FileKey, Layer, Library, Meaning, Palette, Place, Point, flatten};
 use mesh::Vector;
-use tools::{Coverage, Fonts, Input, MakePrimitive, Refusal, Selection, Settings, Setup, Tool, Unreadable, coverage};
+use tools::{
+    Coverage, Fonts, Input, MakePrimitive, Refusal, Selection, Settings, Setup, Tool, Unreadable, WrongSetting,
+    coverage,
+};
 
 /// The settings of the dialog of the original in our words.
 fn primitive_settings(given: &Given) -> Setup {
@@ -304,7 +307,22 @@ fn sizes_of_primitives_have_4_places() {
     let ring = primitive(&[("look", "ring"), ("size", "3.00001"), ("width", "1.00004")]).unwrap();
     assert!(ring.name() == "1-4ring3.dat" && ring.is_official());
     let thin = [("look", "torus"), ("side", "tube"), ("major", "1000"), ("minor", "0.0001")];
-    assert_eq!(primitive(&thin).unwrap_err().id, "minor");
+    assert_eq!(primitive(&thin).unwrap_err(), Refusal::Setting(WrongSetting { id: "minor".into() }));
+}
+
+#[test]
+fn a_quarter_is_never_another_part_of_the_circle() {
+    let made = |look: &str, divisions: &str, part: &str| {
+        let setup = [("look", look), ("detail", "own"), ("divisions", divisions), ("part", part)];
+        let setup = setup.map(|(name, value)| (name.to_owned(), value.to_owned())).into_iter().collect();
+        MakePrimitive::read(&setup).unwrap().primitive().map(|made| made.name().to_owned())
+    };
+    assert_eq!(made("circle", "12", "3-4").unwrap(), "12\\3-4edge.dat");
+    assert_eq!(made("circle", "10", "2-4").unwrap(), "10\\2-4edge.dat");
+    for (divisions, part) in [("10", "1-4"), ("6", "3-4"), ("5", "2-4"), ("3", "1-4")] {
+        assert!(matches!(made("circle", divisions, part), Err(Refusal::Impossible(_))), "{part} of {divisions}");
+    }
+    assert!(made("circle", "7", "4-4").is_ok());
 }
 
 /// The settings of the dialog of the original in our words. It counts parts of the circle in 48ths, from 0.

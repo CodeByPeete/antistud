@@ -123,5 +123,9 @@ async (page, url, pictures, start) => {
   await find('What went wrong'); await dialog.getByText('There are no colours in nothing.ldr').waitFor(); await page.keyboard.press('Escape');
   await find('About this program'); await dialog.getByText('LDPartEditor by Nils Schmidt').waitFor(); await shot('settings-about');
   await dialog.getByRole('button', { name: 'CC BY 4.0' }).click(); await dialog.getByText('Creative Commons').first().waitFor(); await page.keyboard.press('Escape');
+  // A slider that begins just above zero still gives whole numbers.
+  await find('Settings'); const bend = page.getByRole('slider', { name: 'Bend of a quad that is worth a warning' }); await bend.focus(); const steps = [];
+  for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowLeft']) { await page.keyboard.press(key); await page.waitForTimeout(100); steps.push(await page.getByRole('textbox', { name: 'Bend of a quad that is worth a warning' }).inputValue()); }
+  same('steps of a slider', steps, ['2', '1', '0.01']); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Escape');
   return done();
 }

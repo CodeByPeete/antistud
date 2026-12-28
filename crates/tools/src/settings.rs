@@ -208,7 +208,7 @@ impl SettingValue for Decimal {
     }
 
     fn read(text: &str, kind: &Kind) -> Option<Self> {
-        let value = decimal::evaluate(text, &|_| None).ok()?;
+        let value = decimal::calculate(text).ok()?;
         kind.limits().is_some_and(|[least, most]| (least..=most).contains(&value)).then_some(value)
     }
 }
@@ -299,7 +299,7 @@ impl SettingValue for Option<[Point; 2]> {
 
 /// So many points, with white space between all numbers.
 fn points<const N: usize>(text: &str) -> Option<[Point; N]> {
-    let numbers = text.split_whitespace().map(|word| decimal::evaluate(word, &|_| None).ok());
+    let numbers = text.split_whitespace().map(|word| decimal::calculate(word).ok());
     let numbers = numbers.collect::<Option<Vec<_>>>()?;
     let (points, rest) = numbers.as_chunks::<3>();
     if rest.is_empty() { <[_; N]>::try_from(points).ok().map(|points| points.map(Vector)) } else { None }

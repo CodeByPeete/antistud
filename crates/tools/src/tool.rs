@@ -163,7 +163,7 @@ impl Output {
             Change::Remove(_) | Change::Swap(..) | Change::Insert(..) => true,
         });
         let count = edit.changes.len();
-        let (edit, lost) = mending(input, edit);
+        let (edit, lost) = mending(input.document, edit);
         Self { lost, ..Self::new(edit, Select::Same).count(count - lost, one, several) }
     }
 

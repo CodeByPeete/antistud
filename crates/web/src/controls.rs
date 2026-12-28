@@ -141,15 +141,18 @@ pub fn Range(
     #[props(default = 1.0)] step: f64,
     onchange: EventHandler<String>,
 ) -> Element {
+    // The browser counts steps from the least value, which would never give whole numbers from .01 on. So what it gives
+    // can be a little less than that.
+    let begin = (least / step).floor() * step;
     rsx! {
         input {
             r#type: "range",
             aria_label: label,
-            min: least,
+            min: begin,
             max: most,
             step,
             value,
-            style: "--p: {100.0 * (value - least) / (most - least)}%",
+            style: "--p: {100.0 * (value - begin) / (most - begin)}%",
             oninput: move |event| onchange.call(event.value()),
         }
     }

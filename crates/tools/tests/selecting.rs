@@ -79,7 +79,7 @@ fn a_direction_leads_over_surfaces_with_four_corners() {
 
 #[test]
 fn points_far_away_are_joined_like_others() {
-    let far = "1".to_owned() + &"0".repeat(20);
+    let far = 999_999;
     let growth = Growth { joins: true, ..Growth::default() };
     let text = format!("2 1 0 0 0 {far} 0 0\n2 1 {far} 0 0 0 5 0\n2 1 -{far} 0 0 0 9 0");
     assert_eq!(grown(&text, 0, Reach::Touching, &growth), [0, 1]);

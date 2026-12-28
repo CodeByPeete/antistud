@@ -100,9 +100,18 @@
   align-items: center;
 }
 
+.coordinates > .input {
+  padding: 0 2px 0 6px;
+}
+
 .coordinates > .axis {
-  padding-left: 8px;
+  padding-left: 6px;
   font-size: 12px;
+}
+
+/* Only groups what is in it. */
+.plain {
+  display: contents;
 }
 
 .actions {

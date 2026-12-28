@@ -84,6 +84,32 @@ fn formulas_use_constants_and_stay_bounded() {
 }
 
 #[test]
+fn what_is_typed_is_calculated_as_people_do() {
+    let same = [
+        ("1/2", ".5"),
+        ("7 % 4 / 2", "1.5"),
+        ("10,5", "10.5"),
+        ("2*1,5", "3"),
+        ("1/3*3", "1"),
+        ("atan2(1,1)*0", "0"),
+        ("deg(atan2(1,1)) + 0,5", "45.5"),
+        ("sqrt(2,25)", "1.5"),
+        ("0,1+0,2", ".3"),
+        ("1.12345678901234567890", "1.1234567890123456789"),
+    ];
+    for (typed, result) in same {
+        assert_eq!(
+            decimal::calculate(typed).map(|value| value.stripped().to_string()),
+            Ok(result.to_owned()),
+            "{typed}"
+        );
+    }
+    for wrong in ["", "1,2,3", "1,000.5", "1/0", "a", "1 2", ","] {
+        assert!(decimal::calculate(wrong).is_err(), "{wrong}");
+    }
+}
+
+#[test]
 fn far_apart_numbers_add_up() {
     let large: Decimal = "1e300".parse().unwrap();
     let small: Decimal = "1e-300".parse().unwrap();

@@ -64,13 +64,18 @@ choice! {
 
 impl Part {
     /// How many edges it has, of a circle with so many. The last number is for any other part.
-    pub(crate) const fn edges(self, divisions: u32, own: u32) -> u32 {
-        match self {
-            Self::Quarter => divisions / 4,
-            Self::Half => divisions / 2,
-            Self::ThreeQuarters => divisions * 3 / 4,
-            Self::Whole => divisions,
-            Self::Own => own,
+    pub(crate) fn edges(self, divisions: u32, own: u32) -> Result<u32, Refusal> {
+        let (times, pieces, name) = match self {
+            Self::Quarter => (1, 4, "quarters"),
+            Self::Half => (1, 2, "halves"),
+            Self::ThreeQuarters => (3, 4, "quarters"),
+            Self::Whole => (1, 1, ""),
+            Self::Own => return Ok(own),
+        };
+        if divisions.is_multiple_of(pieces) {
+            Ok(divisions / pieces * times)
+        } else {
+            Err(Refusal::Impossible(format!("A circle with {divisions} edges can't be divided into {name}").into()))
         }
     }
 }
@@ -110,14 +115,14 @@ settings! {
 impl MakePrimitive {
     /// The primitive with these settings. Its name, title, file and whether it follows the official rules come with
     /// it.
-    pub fn primitive(&self) -> Result<Primitive, WrongSetting> {
+    pub fn primitive(&self) -> Result<Primitive, Refusal> {
         let divisions = match self.detail {
             Detail::Low => 8,
             Detail::Normal => 16,
             Detail::High => 48,
             Detail::Own => self.divisions,
         };
-        let segments = if self.look == Look::Sphere { 1 } else { self.part.edges(divisions, self.segments) };
+        let segments = if self.look == Look::Sphere { 1 } else { self.part.edges(divisions, self.segments)? };
         // Names and files have 4 places.
         let [size, width, major, minor] =
             [self.size, self.width, self.major, self.minor].map(|size| size.round_places(4));
@@ -155,7 +160,8 @@ impl MakePrimitive {
             _ if self.part == Part::Own => "segments",
             _ => "divisions",
         };
-        Primitive::new(form, divisions, segments, self.clockwise).ok_or_else(|| WrongSetting { id: wrong.into() })
+        Primitive::new(form, divisions, segments, self.clockwise)
+            .ok_or_else(|| WrongSetting { id: wrong.into() }.into())
     }
 }
 

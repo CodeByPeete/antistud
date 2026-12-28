@@ -99,7 +99,9 @@ fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
         event.prevent_default();
         return app.run(command!("cancel"));
     }
-    if field.is_some() && !(event.ctrl_key() || event.meta_key() || event.alt_key()) {
+    let is_function =
+        keys.trim_start_matches("Shift+").strip_prefix('F').is_some_and(|number| number.parse::<u8>().is_ok());
+    if field.is_some() && !(event.ctrl_key() || event.meta_key() || event.alt_key() || is_function) {
         return;
     }
     if keys == "Escape" && app.carried.peek().is_some() {

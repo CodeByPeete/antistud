@@ -66,6 +66,17 @@ fn moving_a_point_keeps_every_shape() {
     }
 }
 
+/// Joining is meant to last, so nothing broken stays.
+#[test]
+fn joining_two_points_leaves_whole_shapes() {
+    let mut bench = Bench::new("4 4 -20 -20 0 20 -20 0 20 20 0 -20 20 0\n2 24 20 20 0 -20 20 0");
+    bench.select_points(&[at(-20, 20, 0)]);
+    bench.editor.join_point(at(20, 20, 0)).unwrap();
+    assert_eq!(bench.text(), "3 4 -20 -20 0 20 -20 0 20 20 0");
+    bench.run("undo");
+    assert_eq!(bench.text().lines().count(), 2);
+}
+
 /// proves: GEA-070 GEA-070a
 #[test]
 fn a_subpart_gets_exactly_the_matrix_that_was_typed() {

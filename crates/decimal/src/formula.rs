@@ -28,7 +28,17 @@ impl fmt::Display for FormulaError {
 
 impl std::error::Error for FormulaError {}
 
-/// Works out a formula such as `(3 + 1) / 8.0` or `10 * cos(rad(30))`.
+/// Works out what somebody types, such as `10,5` or `-1/3 * cos(rad(30))`: like [`evaluate`], but nothing is lost when
+/// whole numbers are divided, and a comma is a decimal point, except between the two numbers for `atan2`.
+pub fn calculate(formula: &str) -> Result<Decimal, FormulaError> {
+    let formula = formula.trim();
+    let number = |text: &str| text.parse().ok();
+    // Nothing is calculated, so all digits are meant.
+    let plain = number(formula).or_else(|| number(&formula.replacen(',', ".", 1)));
+    plain.map_or_else(|| worked_out(formula, &|_| None, Arithmetic::Usual), Ok)
+}
+
+/// Works out a formula in a file, such as `(3 + 1) / 8.0` or `10 * cos(rad(30))`.
 ///
 /// It follows the arithmetic of Java, which existing files were written for: whole numbers stay whole, so
 /// `1 / 2` is 0 and `1 / 2.0` is 0.5. Known are `+ - * / %`, comparisons, `a ? b : c`, brackets, `PI`, `sin`,
@@ -38,7 +48,24 @@ pub fn evaluate(formula: &str, constant: &dyn Fn(&str) -> Option<Decimal>) -> Re
     if let Ok(number) = formula.trim().parse() {
         return Ok(number); // Nothing is calculated, so all digits are meant.
     }
-    let mut reader = Reader { text: formula, at: 0, depth: 0, constant };
+    worked_out(formula, constant, Arithmetic::Java)
+}
+
+/// How formulas are read.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Arithmetic {
+    /// Whole numbers stay whole.
+    Java,
+    /// As people calculate.
+    Usual,
+}
+
+fn worked_out(
+    formula: &str,
+    constant: &dyn Fn(&str) -> Option<Decimal>,
+    arithmetic: Arithmetic,
+) -> Result<Decimal, FormulaError> {
+    let mut reader = Reader { text: formula, at: 0, depth: 0, constant, arithmetic, is_first_of_two: false };
     let value = reader.choice()?;
     reader.skip_space();
     if reader.at < formula.len() {
@@ -94,6 +121,9 @@ struct Reader<'a> {
     at: usize,
     depth: u32,
     constant: &'a dyn Fn(&str) -> Option<Decimal>,
+    arithmetic: Arithmetic,
+    /// Whether a comma ends the number here.
+    is_first_of_two: bool,
 }
 
 impl Reader<'_> {
@@ -232,9 +262,12 @@ impl Reader<'_> {
         let start = self.at;
         let bytes = rest.as_bytes();
         let count = |from: usize| bytes[from..].iter().take_while(|byte| byte.is_ascii_digit()).count();
+        let is_usual = self.arithmetic == Arithmetic::Usual;
         let mut end = count(0);
-        if bytes.get(end) == Some(&b'.') {
-            end += 1 + count(end + 1);
+        match bytes.get(end) {
+            Some(b'.') => end += 1 + count(end + 1),
+            Some(b',') if is_usual && !self.is_first_of_two => end += 1 + count(end + 1),
+            _ => {}
         }
         if let Some(b'e' | b'E') = bytes.get(end) {
             let sign = usize::from(matches!(bytes.get(end + 1), Some(b'+' | b'-')));
@@ -243,10 +276,10 @@ impl Reader<'_> {
                 end += 1 + sign + exponent;
             }
         }
-        let text = &rest[..end];
+        let text = &*rest[..end].replace(',', ".");
         let suffix = bytes.get(end).map(u8::to_ascii_lowercase);
         self.at += end + usize::from(matches!(suffix, Some(b'l' | b'd' | b'f')));
-        let is_whole = text.bytes().all(|byte| byte.is_ascii_digit());
+        let is_whole = !is_usual && text.bytes().all(|byte| byte.is_ascii_digit());
         let value = match suffix {
             Some(b'l') if is_whole => text.parse().ok().map(Value::Long),
             Some(b'f') => text.parse::<f32>().ok().map(|value| Value::Real(value.into())),
@@ -268,7 +301,9 @@ impl Reader<'_> {
                 Err(FormulaError::UnknownName(start))
             };
         }
+        let is_first = std::mem::replace(&mut self.is_first_of_two, name == "atan2");
         let value = self.choice()?;
+        self.is_first_of_two = false;
         let x = value.real();
         let result = match name {
             "sin" => x.sin(),
@@ -297,6 +332,7 @@ impl Reader<'_> {
             _ => return Err(FormulaError::UnknownName(start)),
         };
         self.expect(")")?;
+        self.is_first_of_two = is_first;
         Ok(match (name, value) {
             ("abs", Value::Whole(value)) => Value::Whole(value.wrapping_abs()),
             ("abs", Value::Long(value)) => Value::Long(value.wrapping_abs()),

@@ -27,6 +27,20 @@ async (page, url, pictures, start) => {
   await page.keyboard.press('Enter'); await page.waitForTimeout(400); is('Enter applies', await page.locator('.cm-line').count(), 6);
   await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
 
+  // Another decimal sign, what is no number, and what is too large, which Enter shows before it applies anything.
+  await page.keyboard.press('Control+a'); await tool('Move'); const across = field('Distance X');
+  await across.click(); await page.keyboard.type('10,5'); await page.waitForTimeout(100); is('a comma counts at once', await across.inputValue(), '10,5');
+  await page.keyboard.press('Tab'); is('and is a decimal point', await across.inputValue(), '10.5');
+  await across.click(); await page.keyboard.type('1/2'); await page.keyboard.press('Enter'); await page.waitForTimeout(100); is('divided', await across.inputValue(), '.5');
+  await page.keyboard.press('Control+a'); await page.keyboard.type('abc'); await page.keyboard.press('Tab'); await page.waitForTimeout(100);
+  is('what is no number stays with its mark', [await across.inputValue(), await across.getAttribute('aria-invalid')], ['abc', 'true']);
+  await across.click(); await page.keyboard.type('.5'); await page.keyboard.press('Tab'); is('until it is one', await across.getAttribute('aria-invalid'), 'false');
+  await tool('Primitive'); const count = await page.locator('.cm-line').count();
+  await page.getByRole('combobox', { name: 'Shape' }).selectOption('ring'); await field('Inner radius').click(); await page.keyboard.type('99999'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  is('Enter shows the limit first', [await field('Inner radius').inputValue(), await page.locator('.cm-line').count()], ['1000', count]);
+  await page.getByRole('combobox', { name: 'Shape' }).selectOption('circle'); await page.getByRole('combobox', { name: 'Edges of a full circle' }).selectOption('own'); await field('Number of edges').click(); await page.keyboard.type('10'); await page.waitForTimeout(300);
+  is('no quarter of ten edges', (await said())[0], "A circle with 10 edges can't be divided into quarters."); await page.keyboard.press('Escape');
+
   // axes from the selected lines, and a text to take along
   await page.locator('.cm-line').nth(1).click(); await page.keyboard.press('Shift+ArrowDown'); await page.waitForTimeout(200);
   await tool('Slanted matrix'); await shot('slant');

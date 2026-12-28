@@ -1,19 +1,5 @@
 # Tracker
 
-## Typed numbers are changed without a word
-
-`10,5` becomes 10, `1/2` becomes 0, values beyond a limit are replaced and applied at once.
-
-- **Tags:** bug
-- **Class:** an action that ends without a word
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/web/src/{inputs,controls}.rs`, `crates/decimal/src/formula.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: views-2, shapes-4, make-23, make-12, interface-14, interface-9
-- **Cause:** leaving a field drops what can't be read and keeps the last value that could
-- **Fix:** a comma is a decimal point, fields divide exactly, what can't be used stays and is marked
-
 ## Keys depend on the keyboard and miss those of the original
 
 Letters fail on Greek, Russian, French and Mac keyboards, `Ctrl+N` belongs to the browser, `Ctrl+Shift+Z` is given twice, and the usual keys of tools and looks (F, J, Shift+E, Alt+Num1) are missing.
@@ -146,6 +132,20 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Area:** `.gitignore`, history
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
+
+## Typed numbers are changed without a word
+
+`10,5` becomes 10, `1/2` becomes 0, values beyond a limit are replaced and applied at once.
+
+- **Tags:** bug
+- **Class:** an action that ends without a word
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/web/src/{inputs,controls}.rs`, `crates/decimal/src/formula.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: views-2, shapes-4, make-23, make-12, interface-14, interface-9
+- **Cause:** leaving a field drops what can't be read and keeps the last value that could
+- **Fix:** a comma is a decimal point, fields divide exactly, what can't be used stays and is marked
 
 ## “Undo” in a message takes back something else
 

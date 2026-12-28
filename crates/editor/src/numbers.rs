@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, LineId, Meaning, Point, Reference, Shape};
+use ldraw::{Change, Edit, LineId, Meaning, Point, Reference, Shape};
 use mesh::{Placement, VertexKey};
-use tools::{Grip, Refusal, Select, Selection, keyed, measure};
+use tools::{Grip, Refusal, Select, Selection, keyed, measure, mending};
 
 use crate::{Editor, Problem, Step, Viewing};
 
@@ -53,6 +53,19 @@ impl Editor {
 
     /// Puts the one point that is selected somewhere else, in every line that uses it.
     pub fn move_point(&mut self, to: Point) -> Result<(), Problem> {
+        let edit = self.with_point_at(to)?;
+        self.edit(&edit, Select::These(Selection::of_points([to])), Step::New)
+    }
+
+    /// Makes the one point that is selected and the one at another place the same. Shapes that lose a corner by that
+    /// become what is left of them.
+    pub fn join_point(&mut self, to: Point) -> Result<(), Problem> {
+        let edit = self.with_point_at(to)?;
+        let (edit, _) = mending(self.shown()?.document(), edit);
+        self.edit(&edit, Select::These(Selection::of_points([to])), Step::New)
+    }
+
+    fn with_point_at(&self, to: Point) -> Result<Edit, Problem> {
         let part = self.shown()?;
         if !part.selection().is_one_point() {
             return Err(Problem::NothingSelected);
@@ -62,8 +75,7 @@ impl Editor {
         if grip.is_empty() {
             return Err(Problem::NothingMoves);
         }
-        let selection = Selection::of_points([to]);
-        self.edit(&grip.changed(false, |_| to, |whole| whole.placement), Select::These(selection), Step::New)
+        Ok(grip.changed(false, |_| to, |whole| whole.placement))
     }
 
     /// Puts a used file somewhere else, turned and stretched as this says. It must not become flat.

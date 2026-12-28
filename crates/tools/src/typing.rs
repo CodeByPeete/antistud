@@ -22,12 +22,13 @@ fn within(value: Decimal, kind: &Kind) -> Decimal {
 /// limit.
 pub fn typed(text: &str, kind: &Kind, is_finished: bool) -> Option<String> {
     let text = text.trim();
-    let value = text.parse::<Decimal>().ok().or_else(|| {
-        // Whole numbers are counts, nobody calculates them.
-        let is_formula = is_finished && !matches!(kind, Kind::Whole { .. });
-        let value = decimal::evaluate(text, &|_| None).ok().filter(|_| is_formula)?;
-        Some(value.round_places(CALCULATED))
-    })?;
+    // Whole numbers are counts, nobody calculates them.
+    let is_formula = text.replacen(',', ".", 1).parse::<Decimal>().is_err();
+    if is_formula && (!is_finished || matches!(kind, Kind::Whole { .. })) {
+        return None;
+    }
+    let value = decimal::calculate(text).ok()?;
+    let value = if is_formula { value.round_places(CALCULATED) } else { value };
     Some(within(value, kind).to_string())
 }
 
@@ -87,6 +88,13 @@ mod tests {
         assert_eq!(typed("2*3", &LENGTH, true), number("6"));
         assert_eq!(typed("1./3", &LENGTH, true), number(".33333333"));
         assert_eq!(typed("-", &LENGTH, true), None);
+        assert_eq!(typed("1/2", &LENGTH, true), number(".5"));
+        assert_eq!(typed("-1/3", &LENGTH, true), number("-.33333333"));
+        for is_finished in [false, true] {
+            assert_eq!(typed("10,5", &LENGTH, is_finished), number("10.5"));
+            assert_eq!(typed("1,000.5", &LENGTH, is_finished), None);
+            assert_eq!(typed("abc", &LENGTH, is_finished), None);
+        }
         assert_eq!(typed("7", &COUNT, false), number("7"));
         assert_eq!(typed("0", &COUNT, false), number("1"));
         assert_eq!(typed("2*3", &COUNT, true), None);

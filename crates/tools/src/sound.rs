@@ -1,10 +1,8 @@
 use std::collections::{HashMap, HashSet};
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, Edit, Meaning, Point, Shape};
+use ldraw::{Change, Document, Edit, Meaning, Point, Shape};
 use mesh::VertexKey;
-
-use crate::tool::Input;
 
 /// Places of coordinates that are calculated.
 pub(crate) const PLACES: i32 = 6;
@@ -21,16 +19,16 @@ pub(crate) fn finished(shape: Shape) -> Option<Shape> {
 
 /// Replaces those shapes that an Edit would spoil by moving their points with what is [left](Shape::mended) of them.
 /// Tells of how many nothing is.
-pub(crate) fn mending(input: &Input<'_>, mut edit: Edit) -> (Edit, usize) {
+pub fn mending(document: &Document, mut edit: Edit) -> (Edit, usize) {
     let is_sound = |meaning: &Meaning| meaning.shape().is_none_or(|shape| shape.is_sound());
     let spoilt = edit.changes.iter().filter_map(|change| match change {
         Change::Reshape(new) if !is_sound(new.meaning()) => {
-            input.document.line(new.id()).filter(|old| is_sound(old.meaning())).map(|_| new.id())
+            document.line(new.id()).filter(|old| is_sound(old.meaning())).map(|_| new.id())
         }
         _ => None,
     });
     let spoilt: HashSet<_> = spoilt.collect();
-    let after = if spoilt.is_empty() { None } else { input.document.apply(&edit).ok() };
+    let after = if spoilt.is_empty() { None } else { document.apply(&edit).ok() };
     let Some(after) = after else { return (edit, 0) };
     let mut users: HashMap<VertexKey, usize> = HashMap::new();
     let faces = after.document.lines().filter_map(|line| line.meaning().shape());

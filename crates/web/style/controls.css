@@ -109,8 +109,14 @@
 
 .xyz {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* The room for three numbers with so many digits. Without it each one gets a line. */
+  --needed: calc(3 * (var(--digits, 0) * 1ch + 32px) + 8px);
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max((100% - 9px) / 3, (var(--needed) - 100%) * 999)), 1fr)
+  );
   gap: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
 .input {

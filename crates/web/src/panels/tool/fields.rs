@@ -2,7 +2,7 @@ use decimal::Decimal;
 use dioxus::prelude::*;
 use editor::read_colour;
 use ldraw::{Colour, Point};
-use tools::{Axes, Field, Kind, Meant, SettingValue, Setup, Start, Unit, direction, spherical};
+use tools::{Axes, Field, Kind, Meant, SettingValue, Setup, Start, Unit, direction, spherical, typed};
 
 use crate::app::{App, use_app, use_viewing};
 use crate::controls::{IconButton, Range, Row, Select, Switch, Tabs};
@@ -177,6 +177,7 @@ fn OneNumber(field: Field, value: String, live: bool, onchange: EventHandler<Str
         Kind::Whole { least, most } => ("", most - least <= SLIDES),
         _ => ("", false),
     };
+    let slide = move |value: String| typed(&value, &kind, true).into_iter().for_each(|value| onchange.call(value));
     let range = kind.limits().filter(|_| slides).map(|limits| limits.map(Decimal::to_f64));
     rsx! {
         div { class: "field", title: help,
@@ -185,7 +186,7 @@ fn OneNumber(field: Field, value: String, live: bool, onchange: EventHandler<Str
                 Input { label, value: value.clone(), step, kind, unit, live, onchange: give }
             }
             if let Some([least, most]) = range {
-                Range { label, value: value.parse().map_or(0.0, Decimal::to_f64), least, most, onchange }
+                Range { label, value: value.parse().map_or(0.0, Decimal::to_f64), least, most, onchange: slide }
             }
         }
     }

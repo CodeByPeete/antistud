@@ -86,6 +86,7 @@ pub use smooth::Smooth;
 pub use snap::{Snap, SnapSize, SnapValue, Steps, whole};
 pub use solids::{Bodies, CombineSolids};
 pub use sort::{Sort, reorder};
+pub use sound::mending;
 pub use subdivide::{Division, Subdivide};
 pub use sweep::Sweep;
 pub use text::{Background, Fonts, MakeText, Unreadable};

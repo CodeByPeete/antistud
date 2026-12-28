@@ -63,15 +63,20 @@ pub fn SelectionPanel() -> Element {
         _ => rsx! {},
     };
     rsx! {
-        div { class: "heading",
-            h3 { "{kind}, line {position}" }
-            IconButton { icon: "previous", label: "Previous line", onclick: move |()| app.run(command!("select-previous")) }
-            IconButton { icon: "next", label: "Next line", onclick: move |()| app.run(command!("select-next")) }
-        }
-        {details}
-        p { class: "source", translate: "no", "{line.text()}" }
-        if !matches!(line.meaning(), Meaning::Backdrop(_)) {
-            AlsoSelect {}
+        // Every line has fields of its own, so that nothing that was typed for one stands at another.
+        for id in [id] {
+            div { key: "{id.number()}", class: "plain",
+                div { class: "heading",
+                    h3 { "{kind}, line {position}" }
+                    IconButton { icon: "previous", label: "Previous line", onclick: move |()| app.run(command!("select-previous")) }
+                    IconButton { icon: "next", label: "Next line", onclick: move |()| app.run(command!("select-next")) }
+                }
+                {details.clone()}
+                p { class: "source", translate: "no", "{line.text()}" }
+                if !matches!(line.meaning(), Meaning::Backdrop(_)) {
+                    AlsoSelect {}
+                }
+            }
         }
     }
 }
@@ -280,16 +285,17 @@ fn OnePoint() -> Element {
     // Which point should go where another one is already.
     let mut taken = use_signal(|| None::<[Point; 2]>);
     let point = use_memo(move || app.editor.read().middle());
-    let mut join = move |to: Point| {
-        taken.set(None);
-        app.change(|editor| editor.move_point(to));
-    };
     let mut move_to = move |to: Point| {
         if app.editor.peek().point_at(to).is_some() {
             taken.set(Some([*point.peek(), to]));
         } else {
-            join(to);
+            taken.set(None);
+            app.change(|editor| editor.move_point(to));
         }
+    };
+    let mut join = move |to: Point| {
+        taken.set(None);
+        app.change(|editor| editor.join_point(to));
     };
     let copied = app.editor.read().clip().point();
     rsx! {

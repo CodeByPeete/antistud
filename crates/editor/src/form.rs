@@ -53,6 +53,11 @@ impl Part {
             Err(Refusal::NeedsSelection(_)) if self.selection().is_all_inside() => {
                 nothing(format!("{}.", Problem::InSubpart))
             }
+            Err(Refusal::Setting(wrong)) => {
+                let mut fields = self.trial()?.tool.fields.iter();
+                let label = fields.find(|field| field.id == wrong.id).map_or("A setting", |field| field.label);
+                nothing(format!("“{label}” can't have this value here."))
+            }
             Err(refusal) => nothing(format!("{refusal}.")),
         })
     }
