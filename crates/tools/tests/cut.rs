@@ -575,24 +575,51 @@ fn slicing(given: &common::Given) -> Vec<(&'static str, String)> {
 fn slice() {
     let mut library = oracle::library();
     let mut failed = Vec::new();
-    for job in oracle::jobs("slicerpro").iter().filter(|job| job.settings.contains_key("useRectifier")) {
-        let text = done("slice", job, &mut library, &setup(slicing(&job.settings)));
-        failed.extend(different(job, &text, 2e-4, true));
+    for job in oracle::jobs("slicerpro") {
+        let text = done("slice", &job, &mut library, &setup(slicing(&job.settings)));
+        failed.extend(different(&job, &text, 2e-4, true));
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// `join_triangles` in `slice.rs` does nothing yet. As soon as it calls the tool that joins surfaces, this proves it and
-/// `should_panic` has to go.
+/// The original joins the pieces with its Rectifier, which other tests compare. The pieces come in the order of their
+/// addresses in memory, so what it joins differs from time to time: 324 to 326 quads for the cone.
 ///
 /// proves: GEA-135
 #[test]
-#[ignore = "needs oracle/setup and the tool that joins triangles"]
-#[should_panic(expected = "-joined.slicerpro")]
+#[ignore = "needs oracle/setup"]
 fn slice_and_join() {
-    let mut jobs = oracle::jobs("slicerpro");
-    jobs.retain(|job| !job.settings.contains_key("useRectifier"));
-    check("slice", &jobs, 2e-6, slicing);
+    let mut library = oracle::library();
+    let mut quads = 0;
+    for job in oracle::jobs("slicerpro") {
+        let cut = |library: &mut Library, join: &str| {
+            let mut words = slicing(&job.settings);
+            words.retain(|(name, _)| *name != "join");
+            words.push(("join", join.to_owned()));
+            let (document, output) = common::run("slice", &job, library, &setup(words));
+            document.apply(&output.unwrap().edit).unwrap()
+        };
+        let (pieces, joined) = (cut(&mut library, "false"), cut(&mut library, "true"));
+        if pieces.inserted.is_empty() {
+            continue;
+        }
+        let selection = Selection { lines: pieces.inserted.into_iter().collect(), ..Selection::default() };
+        let words = setup(vec![("scope", "selection".to_owned())]);
+        let empty = Selection::default();
+        let output = common::run_on(
+            &pieces.document,
+            "join-rectangles",
+            (&selection, &empty),
+            (&library, &Palette::default()),
+            &words,
+        )
+        .unwrap();
+        let after = pieces.document.apply(&output.edit).unwrap().document;
+        let sorted = |document: &Document| document.lines().map(|line| line.text().to_owned()).collect::<BTreeSet<_>>();
+        assert_eq!(sorted(&joined.document), sorted(&after), "{}", job.name);
+        quads += output.counts[0].number;
+    }
+    assert!(quads > 300, "only {quads} quads");
 }
 
 /// The original calculates with 32-bit floats and takes only corners that are equal to 0.00000001 for one, so it also

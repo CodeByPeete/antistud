@@ -110,6 +110,11 @@ impl Piece {
     pub fn is_own(&self) -> bool {
         !matches!(self.source, Source::File(_))
     }
+
+    /// The line of the part that says it.
+    pub fn line(&self) -> Option<LineId> {
+        if let Source::Line(line) = self.source { Some(line) } else { None }
+    }
 }
 
 /// Two triangles with a common side.

@@ -1,14 +1,16 @@
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use decimal::Decimal;
-use ldraw::{Colour, LineId, Point, Shape};
+use ldraw::{Colour, Point, Shape};
 use mesh::crossing::{front, triangles};
 use mesh::drawing::{overlap, turn};
 use mesh::{BoxTree, Placement, Vector};
 
 use crate::crossing::finished;
+use crate::draft::{Draft, Extent, Piece, ShapeId};
+use crate::rectangles::join_triangles;
 use crate::settings::{Kind, Start, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
 
 settings! {
     /// Cuts the selected surfaces out of all others that are shown behind or in front of them, like a stencil. The pieces lie on the
@@ -23,16 +25,9 @@ settings! {
     }
 }
 
-/// Joins triangles that form a quad.
-///
-/// It does nothing yet: the tool that joins surfaces does this.
-pub(crate) fn join_triangles(shapes: Vec<Shape>) -> Vec<Shape> {
-    shapes
-}
-
 /// A triangle, and how it is seen: its x and y there.
 struct Seen {
-    line: LineId,
+    shape: ShapeId,
     corners: [Point; 3],
     flat: [Point; 3],
 }
@@ -50,10 +45,10 @@ impl Seen {
 
 impl Slice {
     /// The triangles of a surface. What is seen from the side has no area to cut or to cover something with.
-    fn seen<'a>(&self, line: LineId, shape: &'a Shape) -> impl Iterator<Item = Seen> + 'a {
+    fn seen<'a>(&self, id: ShapeId, shape: &'a Shape) -> impl Iterator<Item = Seen> + 'a {
         let [right, down, _] = self.view.matrix.columns();
         let flat = move |point: Point| Vector([right.dot(point), down.dot(point), Decimal::ZERO]);
-        let seen = triangles(shape.points()).map(move |corners| Seen { line, corners, flat: corners.map(flat) });
+        let seen = triangles(shape.points()).map(move |corners| Seen { shape: id, corners, flat: corners.map(flat) });
         seen.filter(|seen| !turn(seen.flat).is_zero())
     }
 
@@ -77,31 +72,35 @@ impl Operation for Slice {
     const FORMERLY: &'static [&'static str] = &["SlicerPro"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let stencils: Vec<_> = input.selected_shapes().filter(|(_, shape)| shape.kind().is_face()).collect();
+        let mut draft = Draft::new(input);
+        let stencils = Extent::Selection.shapes(&draft, Piece::is_face);
         if stencils.is_empty() {
             return Err(Refusal::NeedsSelection("the surfaces to cut out".into()));
         }
         let is_target = |line| !input.selection.lines.contains(&line) && !input.hidden.lines.contains(&line);
-        let others = input.own_shapes().filter(|(line, shape)| shape.kind().is_face() && is_target(*line));
-        let targets: Vec<Seen> = others.flat_map(|(line, shape)| self.seen(line, shape)).collect();
+        let others = draft.pieces().filter(|(_, piece)| piece.is_face() && piece.line().is_some_and(is_target));
+        let targets: Vec<Seen> = others.flat_map(|(id, piece)| self.seen(id, &piece.shape)).collect();
         let tree = BoxTree::new(targets.iter().map(|target| target.flat), 0.0);
-        let mut pieces = Vec::new();
-        let mut cut = BTreeSet::new();
-        for (at, (line, shape)) in stencils.iter().enumerate() {
+        let mut cut: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        for (at, stencil) in stencils.iter().enumerate() {
             (input.progress)(at as f32 / stencils.len() as f32);
-            for stencil in self.seen(*line, shape) {
+            let Some(Piece { shape, .. }) = draft.get(*stencil) else { continue };
+            for stencil in self.seen(*stencil, shape) {
                 for target in tree.near(&stencil.flat).into_iter().map(|at| &targets[at]) {
-                    let before = pieces.len();
-                    pieces.extend(self.pieces(shape.colour, &stencil, target));
-                    if pieces.len() > before {
-                        cut.insert(target.line);
+                    let mut pieces = self.pieces(shape.colour, &stencil, target).peekable();
+                    if pieces.peek().is_some() {
+                        cut.entry(target.shape).or_default().extend(pieces);
                     }
                 }
             }
         }
-        let pieces = if self.join { join_triangles(pieces) } else { pieces };
-        let counts =
-            vec![Count::new(pieces.len(), "piece", "pieces"), Count::new(cut.len(), "cut surface", "cut surfaces")];
-        Ok(Output { counts, ..Output::replacing(cut, input.place, &pieces) })
+        let (first, surfaces) = (draft.next(), cut.len());
+        cut.into_iter().for_each(|(target, pieces)| _ = draft.swap(target, pieces));
+        if self.join {
+            join_triangles(&mut draft, first);
+        }
+        let pieces = draft.pieces().filter(|(id, _)| *id >= first).count();
+        let counts = vec![Count::new(pieces, "piece", "pieces"), Count::new(surfaces, "cut surface", "cut surfaces")];
+        Ok(Output { edit: draft.finish(), select: Select::These(<_>::default()), counts, ..Output::default() })
     }
 }

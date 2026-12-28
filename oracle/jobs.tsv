@@ -1034,8 +1034,6 @@ surface-tilted.slicerpro	surface_intersection.txt	slicerpro	select=6-8	useRectif
 symsplitter.slicerpro	symsplitter.txt	slicerpro	select=5-60	useRectifier=false	view=.6 .8 0 -.48 .36 .8 .64 -.48 .6
 32062.slicerpro	library/parts/32062.dat	slicerpro	select=40-60	useRectifier=false	view=.6 .8 0 -.48 .36 .8 .64 -.48 .6
 973p1b.slicerpro	library/parts/973p1b.dat	slicerpro	select=21	useRectifier=false
-cases-joined.slicerpro	slicerpro.txt	slicerpro	select=7,12,17,22,26,32,37,41,46,52,56,62,67,71,77,82,86,92,97,101,107,112,117,122,126
-cone-joined.slicerpro	slicerpro2.txt	slicerpro	select=78-125	view=1 0 0 0 0 1 0 -1 0
 both.lines2pattern	lines2pattern.txt	lines2pattern
 first.lines2pattern	lines2pattern.txt	lines2pattern	select=5-27
 second.lines2pattern	lines2pattern.txt	lines2pattern	select=30-66

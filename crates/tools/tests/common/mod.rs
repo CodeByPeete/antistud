@@ -26,23 +26,25 @@ pub fn run(tool: &str, job: &Job, library: &mut Library, setup: &Setup) -> (Docu
     let document = job.part();
     oracle::add_neighbours(library, job);
     oracle::load(library, &document);
-    let palette = oracle::palette();
     let selection = selection(job, &document);
     let hidden = job.settings.get("hidden").map(|lines| oracle::marked(lines).0).unwrap_or_default();
     let hidden = hidden.into_iter().filter_map(|number| Some(document.line_at(number - 1)?.id())).collect();
-    let input = Input {
-        document: &document,
-        file: None,
-        library,
-        palette: &palette,
-        selection: &selection,
-        hidden: &Selection { lines: hidden, ..Selection::default() },
-        place: Place::End,
-        fonts: &Fonts::default(),
-        progress: &|_| {},
-    };
-    let output = Tool::named(tool).unwrap().run(&input, setup);
+    let hidden = Selection { lines: hidden, ..Selection::default() };
+    let output = run_on(&document, tool, (&selection, &hidden), (library, &oracle::palette()), setup);
     (document, output)
+}
+
+/// Runs a tool on a part, of which some is selected and some hidden.
+pub fn run_on(
+    document: &Document,
+    tool: &str,
+    (selection, hidden): (&Selection, &Selection),
+    (library, palette): (&Library, &Palette),
+    setup: &Setup,
+) -> Result<Output, Refusal> {
+    let (fonts, progress, place) = (&Fonts::default(), &|_| {}, Place::End);
+    let input = Input { document, file: None, library, palette, selection, hidden, place, fonts, progress };
+    Tool::named(tool).unwrap().run(&input, setup)
 }
 
 /// What we made of a job, written like the original's result. A tool that refuses leaves the part as it is.
@@ -92,18 +94,8 @@ pub fn change(tool: &str, part: &str, setup: &[(&str, &str)]) -> Result<(String,
     let lines = document.lines().map(|line| line.id()).collect();
     let selection = Selection { lines, ..Selection::default() };
     let setup = setup.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
-    let input = Input {
-        document: &document,
-        file: None,
-        library: &Library::default(),
-        palette: &Palette::default(),
-        selection: &selection,
-        hidden: &Selection::default(),
-        place: Place::End,
-        fonts: &Fonts::default(),
-        progress: &|_| {},
-    };
-    let output = Tool::named(tool).unwrap().run(&input, &setup)?;
+    let around = (&Library::default(), &Palette::default());
+    let output = run_on(&document, tool, (&selection, &Selection::default()), around, &setup)?;
     Ok((document.apply(&output.edit).unwrap().document.text(), output))
 }
 

@@ -563,7 +563,6 @@ cap-turned-back-connected.select-grown	ok	56
 cap-turned-stop-connected.select-grown	ok	21	
 cap-turned-stop-touching.select-grown	ok	4	
 cases-back.slicerpro	ok	211	
-cases-joined.slicerpro	ok	217	
 cases-skewed.slicerpro	ok	218	
 cases.slicerpro	ok	222	
 cases-tilted.slicerpro	ok	268	
@@ -645,7 +644,6 @@ cone.full.missing.ringsandcones	ok	2
 cone.full.ringsandcones	ok	3	
 cone.half.ringsandcones	ok	4018	
 cone-hidden.slicerpro	ok	362	
-cone-joined.slicerpro	ok	785	
 cone.large.primitive	ok	0	
 cone.nothing.ringsandcones	ok	4006	Found no solution.
 cone.quarter.primitive	ok	1	
