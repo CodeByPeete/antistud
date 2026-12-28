@@ -3,7 +3,7 @@
 use decimal::Decimal;
 use ldraw::{Change, Colour, Drawn, Meaning, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
-use tools::{Axes, Field, Kind, Meant, NewFile, Select, Selection, SettingValue, Setup, Start, Tool};
+use tools::{Axes, Field, Kind, Lines, Meant, NewFile, Select, Selection, SettingValue, Setup, Start, Tool};
 
 use crate::{Answer, Editor, Part, Problem, Viewing, count};
 
@@ -114,6 +114,7 @@ impl Editor {
             Start::Line(code) => self.line(Some(Colour::Code(code))).map(|ends| Some(ends).write()),
             Start::LastPoint => self.chosen_point().map(|point| point.write()),
             Start::Neighbours => Some(viewing.handling.takes_neighbours.write()),
+            Start::Hidden => self.part().map(|part| Lines(part.hidden().lines.clone()).write()),
         }
     }
 

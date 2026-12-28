@@ -70,6 +70,7 @@
 3001.edger2-full	ok	78	
 3001.edger2	ok	63	
 3001.flatten	ok	1	
+3001.isecalc	ok	6060	
 3001.length.hand	ok	1	
 3001.line0-colour.hand	ok	3	
 3001.line0.hand	ok	52	
@@ -77,12 +78,15 @@
 3001.line1.hand	ok	1	
 3001.line2-colour.hand	ok	50	
 3001.line2.hand	ok	2	
+3001.linecrossing	ok	796	
+3001.linepiercing	ok	1898	
 3001.mirrored.scale	ok	27	
 3001.move-global.hand	ok	29	
 3001.move-x.hand	ok	103	
 3001.move-xz-turned.hand	ok	34	
 3001.onto.hand	ok	54	
 3001.onto-unscaled.hand	ok	21	
+3001.overlaps	ok	172	266 overlapping surfaces found
 3001.paste0.hand	ok	9	
 3001.paste1.hand	ok	8	
 3001.paste2.hand	ok	1	
@@ -167,11 +171,14 @@
 3001.turned.rotate	ok	31	
 3001.up.scale	ok	27	
 3001.xz.swap	ok	25	
+3001-z.symsplitter	ok	13	
 3024.edger2	ok	5	
 3024.flatten	ok	0	
 3024.problems	ok	0	
+32062-among.overlaps	ok	1	0 overlapping surfaces found
 32062.copies.hand	ok	119	
 32062.copy-rotate.hand	ok	26	
+32062-cut.symsplitter	ok	296	
 32062.delete0-adjacent.hand	ok	1	
 32062.delete0.hand	ok	2	
 32062.edge.hand	ok	1	
@@ -181,18 +188,25 @@
 32062.edger2-own	ok	14	
 32062.edger2-selection	ok	128	
 32062.face.hand	ok	0	
+32062-few.intersector	ok	207	
+32062-few.overlaps	ok	53	34 overlapping surfaces found
 32062.field-flat.hand	ok	0	
 32062.field-subpart.hand	ok	51	
 32062.flatten	ok	0	
+32062.intersector	ok	310	
+32062.isecalc	ok	1655	
 32062.like-edge.hand	ok	0	
 32062.like-face.hand	ok	1	
 32062.like-point.hand	ok	0	
+32062.linecrossing	ok	185	
+32062.linepiercing	ok	580	
 32062.middle.hand	ok	1	
 32062.move-global.hand	ok	46	
 32062.move-x.hand	ok	82	
 32062.move-xz-turned.hand	ok	25	
 32062.onto.hand	ok	20	
 32062.onto-unscaled.hand	ok	4	
+32062.overlaps	ok	55	152 overlapping surfaces found
 32062.paste0.hand	ok	4	
 32062.point.hand	ok	0	
 32062.problems	ok	14	
@@ -203,8 +217,10 @@
 32062.scale-back.hand	ok	24	
 32062.scale-x.hand	ok	46	
 32062.scale-yz-global.hand	ok	24	
+32062.slicerpro	ok	314	
 32062.subpart.hand	ok	0	
 32062.toward-point.hand	ok	0	
+32062-x.symsplitter	ok	90	
 3626bp01.flatten	ok	1	
 3626bp01.problems	ok	0	
 4070.chosen-edge.hand	ok	0	
@@ -278,7 +294,12 @@
 6362614a.problems	ok	4559	
 973p1b.edger2	ok	131	
 973p1b.flatten	ok	1	
+973p1b.intersector	ok	303	
+973p1b.isecalc	ok	6336	
+973p1b.overlaps	ok	573	129 overlapping surfaces found
 973p1b.problems	ok	0	
+973p1b.slicerpro	ok	292	
+973p1b-x.symsplitter	ok	25	
 added.select-point	ok	0	
 align-and-distribute.flatten	ok	3	
 align-and-distribute.middle.hand	ok	0	
@@ -372,10 +393,16 @@ axle-whole-connected.select-grown	ok	184
 axle-whole-touching.select-grown	ok	0	
 bg_image.flatten	ok	0	
 bg_image.problems	ok	0	
+both.lines2pattern	ok	403	
 cap-turned1-connected.select-grown	ok	72	
 cap-turned-back-connected.select-grown	ok	56	
 cap-turned-stop-connected.select-grown	ok	21	
 cap-turned-stop-touching.select-grown	ok	4	
+cases-back.slicerpro	ok	211	
+cases-joined.slicerpro	ok	217	
+cases-skewed.slicerpro	ok	218	
+cases.slicerpro	ok	222	
+cases-tilted.slicerpro	ok	268	
 ccw.edger2-full	ok	32	
 ccw.edger2	ok	117	
 ccw.flatten	ok	0	
@@ -426,16 +453,21 @@ cone.48.ringsandcones	ok	4026
 cone.8.primitive	ok	0	
 cone.any.48.ringsandcones	ok	4007	
 cone.any.ringsandcones	ok	4014	
+cone-back.slicerpro	ok	474	
 cone.cw.primitive	ok	1	
 cone.fraction.ringsandcones	ok	4013	
 cone.full.missing.ringsandcones	ok	2	
 cone.full.ringsandcones	ok	3	
 cone.half.ringsandcones	ok	4018	
+cone-hidden.slicerpro	ok	362	
+cone-joined.slicerpro	ok	785	
 cone.large.primitive	ok	0	
 cone.nothing.ringsandcones	ok	4006	Found no solution.
 cone.quarter.primitive	ok	1	
 cone.ringsandcones	ok	4028	
 cone.size.primitive	ok	0	
+cone-skewed.slicerpro	ok	206	
+cone.slicerpro	ok	477	
 cone.surfaces.part.ringsandcones	ok	4010	
 cone.surfaces.ringsandcones	ok	4017	
 cone.usual.ringsandcones	ok	4014	
@@ -569,6 +601,7 @@ cw.up.scale	ok	8
 cw.winding	ok	114	
 cw.x-only.round	ok	1	
 cw.xz.swap	ok	1	
+cw-z.symsplitter	ok	10	
 cylh.48.primitive	ok	0	
 cylh.8.primitive	ok	0	
 cylh.cw.primitive	ok	0	
@@ -623,6 +656,7 @@ empty-subpart.select-pick	ok	0
 empty-subparts-more.select-pick	ok	74	
 empty-subparts.select-pick	ok	0	
 exact.txt2dat	ok	261	
+first.lines2pattern	ok	315	
 flipper.flatten	ok	0	
 flipper.problems	ok	0	
 flip-turned179-connected.select-grown	ok	0	
@@ -701,12 +735,17 @@ fulltest.few-with-neighbours.set	ok	15
 fulltest.few-with-neighbours.translate	ok	11	
 fulltest.flatten	ok	178	
 fulltest.free.solid-colour	ok	698	
+fulltest.intersector	ok	6451	
+fulltest.isecalc	ok	5	
+fulltest.linecrossing	ok	47	
+fulltest.linepiercing	ok	4	
 fulltest.main.colour	ok	402	
 fulltest.mirrored.scale	ok	900	
 fulltest.mirrored.solid-scale	ok	1826	
 fulltest.move-global.hand	ok	1157	
 fulltest.move-x.hand	ok	3764	
 fulltest.move-xz-turned.hand	ok	1061	
+fulltest.overlaps	ok	1	0 overlapping surfaces found
 fulltest.paste0.hand	ok	628	
 fulltest.problems	ok	3	
 fulltest.quarter.rotate	ok	960	
@@ -728,9 +767,15 @@ fulltest.turned.solid-rotate	ok	1803
 fulltest.up.scale	ok	921	
 fulltest.up.solid-scale	ok	1826	
 fulltest.winding	ok	469	
+fulltest-x-back.symsplitter	ok	484	
 fulltest.x-only.solid-round	ok	503	
+fulltest-x.symsplitter	ok	431	
 fulltest.xz.solid-swap	ok	1485	
 fulltest.xz.swap	ok	971	
+fulltest-y-back.symsplitter	ok	426	
+fulltest-y.symsplitter	ok	442	
+fulltest-z-back.symsplitter	ok	436	
+fulltest-z.symsplitter	ok	474	
 full-touching.select-grown	ok	6	
 full-turned-alike.select-grown	ok	862	
 full-turned-wide-alike.select-grown	ok	901	
@@ -758,10 +803,33 @@ height.txt2dat	ok	7
 holes.each.txt2dat	ok	185	
 holes.none.txt2dat	ok	182	
 holes.txt2dat	ok	119	
+intersector-all.intersector	ok	413	
+intersector-colours.intersector	ok	615	
+intersector-cut.symsplitter	ok	210	
 intersector.edger2	ok	7	
 intersector.flatten	ok	0	
+intersector-hidden.intersector	ok	408	
+intersector.intersector	ok	780	
+intersector.isecalc	ok	58	
+intersector.linecrossing	ok	7	
+intersector-line-few.linepiercing	ok	0	
+intersector-line.linepiercing	ok	1	
+intersector.linepiercing	ok	19	
+intersector.overlaps	ok	4	37 overlapping surfaces found
+intersector-own.intersector	ok	205	
+intersector-own.isecalc	ok	55	
 intersector.problems	ok	1	
+intersector-shown.intersector	ok	718	
+intersector-solid.intersector	ok	203	
+intersector-x-back.symsplitter	ok	3	
+intersector-x.symsplitter	ok	3	
+intersector-y-back.symsplitter	ok	3	
+intersector-y.symsplitter	ok	3	
+intersector-z-back.symsplitter	ok	4	
+intersector-z.symsplitter	ok	53	
 isecalc.flatten	ok	1	
+isecalc.isecalc	ok	1354	
+isecalc.overlaps	ok	133	96 overlapping surfaces found
 isecalc.problems	ok	0	
 limit.txt2dat	ok	1327	
 lines2pattern.flatten	ok	0	
@@ -779,10 +847,14 @@ materials.problems	ok	0
 meshreduce.edger2-full	ok	1534	
 meshreduce.edger2	ok	357	
 meshreduce.flatten	ok	0	
+meshreduce.intersector	ok	1222	
+meshreduce.isecalc	ok	1235	
+meshreduce.overlaps	ok	881	9 overlapping surfaces found
 meshreduce.problems	ok	139	
 mesh-turned-stop-connected.select-grown	ok	21	
 mesh-turned-stop-touching.select-grown	ok	6	
 mirror.colour	ok	11	
+mirror-cut.symsplitter	ok	462	
 mirror.decolour	ok	10	
 mirror.edger2-full	ok	99	
 mirror.edger2	ok	11	
@@ -790,7 +862,10 @@ mirror.edger2-open	ok	20
 mirror.edger2-own	ok	11	
 mirror.edger2-selection	ok	91	
 mirror.flatten	ok	0	
+mirror.intersector	ok	408	
+mirror.isecalc	ok	3044	
 mirror.main.colour	ok	6	
+mirror.overlaps	ok	234	6 overlapping surfaces found
 mirror.problems	ok	35	
 mirror.winding	ok	13	
 missing.txt2dat	ok	48	
@@ -804,6 +879,7 @@ ndis.8.primitive	ok	0
 ndis.cw.primitive	ok	0	
 ndis.quarter.primitive	ok	0	
 ndis.whole.primitive	ok	0	
+new.lines2pattern	ok	314	
 nocertify.edger2-full	ok	80	
 nocertify.edger2	ok	14	
 nocertify.flatten	ok	0	
@@ -880,10 +956,15 @@ pathtruder4.sweep	ok	106
 pathtruder4.turned.sweep	ok	128	
 pathtruder4.widened.sweep	ok	104	
 pattern.along.ytruder	ok	11	
+pattern-file.linecrossing	ok	19	
+pattern-file.linepiercing	ok	0	
+pattern.linecrossing	ok	68	
+pattern.linepiercing	ok	1	
 pattern.mirrored.ytruder	ok	14	
 pattern.outward.ytruder	ok	17	
 pattern.plane.ytruder	ok	25	
 pattern.round.ytruder	ok	9	
+plain.lines2pattern	ok	211	
 primitive_substitution.flatten	ok	8	
 primitive_substitution.problems	ok	2	
 q24.substitute	ok	466	
@@ -930,6 +1011,7 @@ ring.usual.ringsandcones	ok	4079
 ring.whole.primitive	ok	1	
 round.txt2dat	ok	189	
 s01.winding	ok	12	
+second.lines2pattern	ok	342	
 size.large.txt2dat	ok	181	
 size.txt2dat	ok	61	
 slant.adjacent.slant	ok	3394	
@@ -960,6 +1042,7 @@ slicerpro.edger2-full	ok	71
 slicerpro.edger2	ok	2	
 slicerpro.flatten	ok	0	
 slicerpro.problems	ok	3	
+slices.overlaps	ok	3	0 overlapping surfaces found
 smooth.none.txt2dat	ok	160	
 smooth.txt2dat	ok	21	
 solid.circle-cut-reduced.solids	ok	5672	
@@ -1049,8 +1132,10 @@ stud-grid.delete0.hand	ok	1
 stud-grid.delete1-adjacent.hand	ok	1	
 stud-grid.delete1.hand	ok	1	
 stud-grid.flatten	ok	0	
+stud-grid.isecalc	ok	641	
 stud-grid.length.hand	ok	1	
 stud-grid.measures	ok	0	
+stud-grid.overlaps	ok	19	67 overlapping surfaces found
 stud-grid.paste0.hand	ok	2	
 stud-grid.paste1.hand	ok	3	
 stud-grid.problems	ok	0	
@@ -1081,8 +1166,14 @@ sub-turned-connected.select-grown	ok	352
 sub-turned-stop-connected.select-grown	ok	490	
 sub-turned-stop-touching.select-grown	ok	5	
 sub-turned-touching.select-grown	ok	3	
+surface-among.overlaps	ok	0	2 overlapping surfaces found
 surface.by.translate	ok	67	
 surface.colour	ok	70	
+surface-colours.intersector	ok	303	
+surface-cut.symsplitter	ok	292	
+surface-few.isecalc	ok	2	
+surface-few.overlaps	ok	402	5 overlapping surfaces found
+surface-flat.intersector	ok	203	
 surface_intersection.edge.hand	ok	1	
 surface_intersection.edger2	ok	36	
 surface_intersection.face.hand	ok	1	
@@ -1093,10 +1184,19 @@ surface_intersection.like-point.hand	ok	0
 surface_intersection.point.hand	ok	0	
 surface_intersection.problems	ok	2	
 surface_intersection.toward-point.hand	ok	0	
+surface.intersector	ok	304	
+surface.isecalc	ok	5883	
 surface.main.colour	ok	54	
 surface.mirrored.scale	ok	55	
+surface-one.intersector	ok	203	
+surface.overlaps	ok	478	101 overlapping surfaces found
+surface-own.intersector	ok	204	
 surface.quarter.rotate	ok	56	
+surface-rest.intersector	ok	604	
 surface.short.round	ok	15	
+surface-shown.intersector	ok	310	
+surface.slicerpro	ok	208	
+surface-tilted.slicerpro	ok	207	
 surface.turned.rotate	ok	58	
 surface.up.scale	ok	61	
 surface.winding	ok	17	
@@ -1110,10 +1210,32 @@ sweep.second-shape.sweep	ok	113
 sweep.two-directions.sweep	ok	4	
 sweep.uneven-paths.sweep	ok	4	
 sweep.uneven-shapes.sweep	ok	4	
+symsplitter-behind-shown.symsplitter	ok	199	
+symsplitter-between-shown.symsplitter	ok	162	
+symsplitter-checked-coloured.symsplitter	ok	192	
+symsplitter-checked.symsplitter	ok	334	
+symsplitter-coloured.symsplitter	ok	165	
+symsplitter-colours.intersector	ok	11364	
+symsplitter-cut.symsplitter	ok	3291	
 symsplitter.edger2-full	ok	977	
 symsplitter.edger2	ok	422	
 symsplitter.flatten	ok	10	
+symsplitter-front-shown.symsplitter	ok	177	
+symsplitter.intersector	ok	2418	
+symsplitter.isecalc	ok	240333	
+symsplitter.linecrossing	ok	23732	
+symsplitter.linepiercing	ok	53160	
+symsplitter-offset.symsplitter	ok	181	
+symsplitter.overlaps	ok	10	0 overlapping surfaces found
 symsplitter.problems	ok	78	
+symsplitter.slicerpro	ok	1334	
+symsplitter-snapped.symsplitter	ok	197	
+symsplitter-x-back.symsplitter	ok	135	
+symsplitter-x.symsplitter	ok	162	
+symsplitter-y-back.symsplitter	ok	188	
+symsplitter-y.symsplitter	ok	195	
+symsplitter-z-back.symsplitter	ok	141	
+symsplitter-z.symsplitter	ok	139	
 tang.48.primitive	ok	0	
 tang.cw.primitive	ok	0	
 tang.quarter.primitive	ok	1	
@@ -1122,9 +1244,12 @@ texmap_complete.flatten	ok	6
 texmap_complete.problems	ok	5	
 texmap_example.flatten	ok	4	
 texmap_example.problems	ok	0	
+texmap-x.symsplitter	ok	48	
 tjunctionfinder.edger2	ok	87	
 tjunctionfinder.flatten	ok	2	
 tjunctionfinder.problems	ok	31	
+tjunction.isecalc	ok	10026	
+tjunction.overlaps	ok	255	221 overlapping surfaces found
 tndis.48.primitive	ok	0	
 tndis.8.primitive	ok	0	
 tndis.cw.primitive	ok	0	
@@ -1147,13 +1272,21 @@ torus.tube.mixed.primitive	ok	1
 torus.tube.primitive	ok	2	
 torus.tube.whole.primitive	ok	4	
 torus.unit.primitive	ok	11824	
+two-first.linecrossing	ok	0	
+two.linecrossing	ok	0	
 u9328ap02.edger2	ok	639	
 u9328ap02.flatten	ok	3	
+u9328ap02.intersector	ok	6840	
+u9328ap02.isecalc	ok	2631	
+u9328ap02.overlaps	ok	2704	405 overlapping surfaces found
 u9328ap02.problems	ok	156	
+u9328ap02-y.symsplitter	ok	246	
 u9411-f1.edger2	ok	179	
 u9411-f1.edger2-open	ok	171	
 u9411-f1.edger2-own	ok	94	
 u9411-f1.flatten	ok	0	
+u9411-f1.isecalc	ok	18153	
+u9411-f1.overlaps	ok	434	98 overlapping surfaces found
 u9411-f1.problems	ok	100	
 views.conditionals	ok	59	
 views.embed	ok	20	
@@ -1169,5 +1302,6 @@ winding.main.colour	ok	21
 winding.paste0.hand	ok	2	
 winding.problems	ok	1	
 winding.winding	ok	24	
+winding-x.symsplitter	ok	36	
 xAxisTranslationBy5.flatten	ok	0	
 xAxisTranslationBy5.problems	ok	0	

@@ -408,6 +408,140 @@ nocertify.edger2-full	nocertify.dat	edger2	extendedRange=true	ac=30	ae=100
 subdivision.edger2-full	subdivision.txt	edger2	extendedRange=true	ac=30	ae=100
 slicerpro.edger2-full	slicerpro.txt	edger2	extendedRange=true	ac=30	ae=100
 cw.point.round	cw.dat	round	coordinates=1	select=none	points=.692925 -.225 -.287025	adjacent=true
+intersector.intersector	intersector.txt	intersector	select=4,7,8
+surface.intersector	surface_intersection.txt	intersector	select=6-8
+intersector-colours.intersector	intersector.txt	intersector	select=4,7,8	colourise=true
+surface-colours.intersector	surface_intersection.txt	intersector	select=6-8	colourise=true
+intersector-own.intersector	intersector.txt	intersector	select=4,7,8	ignoreSubfileContent=true
+surface-own.intersector	surface_intersection.txt	intersector	select=6-8	ignoreSubfileContent=true
+intersector-shown.intersector	intersector.txt	intersector	select=4,7,8	hidingOther=true	result=shown
+surface-shown.intersector	surface_intersection.txt	intersector	select=6-8	hidingOther=true	result=shown
+intersector-all.intersector	intersector.txt	intersector
+intersector-hidden.intersector	intersector.txt	intersector	select=4,7,8	hidden=10-14
+intersector-solid.intersector	intersector.txt	intersector	select=10-19
+surface-one.intersector	surface_intersection.txt	intersector	select=7	colourise=true
+surface-flat.intersector	surface_intersection.txt	intersector	select=14
+surface-rest.intersector	surface_intersection.txt	intersector	select=26-38
+symsplitter.intersector	symsplitter.txt	intersector	select=5-60
+symsplitter-colours.intersector	symsplitter.txt	intersector	select=61-200	colourise=true
+mirror.intersector	mirror.txt	intersector	select=20-120
+meshreduce.intersector	meshreduce.txt	intersector	select=4-60
+fulltest.intersector	fulltest.txt	intersector	select=27-93
+32062.intersector	library/parts/32062.dat	intersector
+32062-few.intersector	library/parts/32062.dat	intersector	select=30-70	colourise=true
+973p1b.intersector	library/parts/973p1b.dat	intersector
+u9328ap02.intersector	library/parts/u9328ap02.dat	intersector	select=30-400
+cases.slicerpro	slicerpro.txt	slicerpro	select=7,12,17,22,26,32,37,41,46,52,56,62,67,71,77,82,86,92,97,101,107,112,117,122,126	useRectifier=false
+cases-back.slicerpro	slicerpro.txt	slicerpro	select=6,11,16,21,27,31,36,42,47,51,57,61,66,72,76,81,87,91,96,102,106,111,116,121,127	useRectifier=false
+cases-tilted.slicerpro	slicerpro.txt	slicerpro	select=7,12,17,22,26,32,37,41,46,52,56,62,67,71,77,82,86,92,97,101,107,112,117,122,126	useRectifier=false	view=.8 0 -.6 0 1 0 .6 0 .8
+cases-skewed.slicerpro	slicerpro.txt	slicerpro	select=6,11,16,21,27,31,36,42,47,51,57,61,66,72,76,81,87,91,96,102,106,111,116,121,127	useRectifier=false	view=.6 .8 0 -.48 .36 .8 .64 -.48 .6
+cone.slicerpro	slicerpro2.txt	slicerpro	select=78-125	useRectifier=false	view=1 0 0 0 0 1 0 -1 0
+cone-back.slicerpro	slicerpro2.txt	slicerpro	select=12-75	useRectifier=false	view=1 0 0 0 0 1 0 -1 0
+cone-skewed.slicerpro	slicerpro2.txt	slicerpro	select=78-125	useRectifier=false	view=.6 .8 0 -.48 .36 .8 .64 -.48 .6
+cone-hidden.slicerpro	slicerpro2.txt	slicerpro	select=78-125	useRectifier=false	view=1 0 0 0 0 1 0 -1 0	hidden=12-30
+surface.slicerpro	surface_intersection.txt	slicerpro	select=6-8	useRectifier=false	view=1 0 0 0 0 1 0 -1 0
+surface-tilted.slicerpro	surface_intersection.txt	slicerpro	select=6-8	useRectifier=false	view=.8 0 -.6 0 1 0 .6 0 .8
+symsplitter.slicerpro	symsplitter.txt	slicerpro	select=5-60	useRectifier=false	view=.6 .8 0 -.48 .36 .8 .64 -.48 .6
+32062.slicerpro	library/parts/32062.dat	slicerpro	select=40-60	useRectifier=false	view=.6 .8 0 -.48 .36 .8 .64 -.48 .6
+973p1b.slicerpro	library/parts/973p1b.dat	slicerpro	select=21	useRectifier=false
+cases-joined.slicerpro	slicerpro.txt	slicerpro	select=7,12,17,22,26,32,37,41,46,52,56,62,67,71,77,82,86,92,97,101,107,112,117,122,126
+cone-joined.slicerpro	slicerpro2.txt	slicerpro	select=78-125	view=1 0 0 0 0 1 0 -1 0
+both.lines2pattern	lines2pattern.txt	lines2pattern
+first.lines2pattern	lines2pattern.txt	lines2pattern	select=5-27
+second.lines2pattern	lines2pattern.txt	lines2pattern	select=30-66
+plain.lines2pattern	lines2pattern.txt	lines2pattern	select=5-21
+new.lines2pattern	lines2pattern.txt	lines2pattern	select=5-27	result=selection
+symsplitter-z.symsplitter	symsplitter.txt	symsplitter	splitPlane=0
+fulltest-z.symsplitter	fulltest.txt	symsplitter	splitPlane=0
+intersector-z.symsplitter	intersector.txt	symsplitter	splitPlane=0
+symsplitter-y.symsplitter	symsplitter.txt	symsplitter	splitPlane=1
+fulltest-y.symsplitter	fulltest.txt	symsplitter	splitPlane=1
+intersector-y.symsplitter	intersector.txt	symsplitter	splitPlane=1
+symsplitter-x.symsplitter	symsplitter.txt	symsplitter	splitPlane=2
+fulltest-x.symsplitter	fulltest.txt	symsplitter	splitPlane=2
+intersector-x.symsplitter	intersector.txt	symsplitter	splitPlane=2
+symsplitter-z-back.symsplitter	symsplitter.txt	symsplitter	splitPlane=3
+fulltest-z-back.symsplitter	fulltest.txt	symsplitter	splitPlane=3
+intersector-z-back.symsplitter	intersector.txt	symsplitter	splitPlane=3
+symsplitter-y-back.symsplitter	symsplitter.txt	symsplitter	splitPlane=4
+fulltest-y-back.symsplitter	fulltest.txt	symsplitter	splitPlane=4
+intersector-y-back.symsplitter	intersector.txt	symsplitter	splitPlane=4
+symsplitter-x-back.symsplitter	symsplitter.txt	symsplitter	splitPlane=5
+fulltest-x-back.symsplitter	fulltest.txt	symsplitter	splitPlane=5
+intersector-x-back.symsplitter	intersector.txt	symsplitter	splitPlane=5
+symsplitter-offset.symsplitter	symsplitter.txt	symsplitter	splitPlane=2	offset=-20
+symsplitter-snapped.symsplitter	symsplitter.txt	symsplitter	splitPlane=2	offset=-20	precision=1
+symsplitter-coloured.symsplitter	symsplitter.txt	symsplitter	splitPlane=2	offset=-20	colourise=true
+symsplitter-checked.symsplitter	symsplitter.txt	symsplitter	splitPlane=2	offset=-20	validate=true	precision=.001
+symsplitter-checked-coloured.symsplitter	symsplitter.txt	symsplitter	splitPlane=2	offset=-20	validate=true	colourise=true
+symsplitter-cut.symsplitter	symsplitter.txt	symsplitter	splitPlane=2	offset=-20	cutAcross=true
+symsplitter-between-shown.symsplitter	symsplitter.txt	symsplitter	splitPlane=2	offset=-20	hideLevel=1	result=shown
+symsplitter-front-shown.symsplitter	symsplitter.txt	symsplitter	splitPlane=2	offset=-20	hideLevel=2	result=shown
+symsplitter-behind-shown.symsplitter	symsplitter.txt	symsplitter	splitPlane=2	offset=-20	hideLevel=3	result=shown
+mirror-cut.symsplitter	mirror.txt	symsplitter	splitPlane=2	cutAcross=true	offset=.5
+surface-cut.symsplitter	surface_intersection.txt	symsplitter	splitPlane=1	cutAcross=true
+intersector-cut.symsplitter	intersector.txt	symsplitter	splitPlane=0	cutAcross=true	offset=1
+3001-z.symsplitter	library/parts/3001.dat	symsplitter	colourise=true
+32062-x.symsplitter	library/parts/32062.dat	symsplitter	splitPlane=2	colourise=true	precision=.01
+32062-cut.symsplitter	library/parts/32062.dat	symsplitter	splitPlane=2	cutAcross=true
+973p1b-x.symsplitter	library/parts/973p1b.dat	symsplitter	splitPlane=2
+u9328ap02-y.symsplitter	library/parts/u9328ap02.dat	symsplitter	splitPlane=1	offset=10
+cw-z.symsplitter	cw.dat	symsplitter	splitPlane=0
+winding-x.symsplitter	winding.txt	symsplitter	splitPlane=2
+texmap-x.symsplitter	texmap_complete.txt	symsplitter	splitPlane=2
+pattern.linecrossing	lines2pattern.txt	linecrossing
+pattern-file.linecrossing	lines2pattern.txt	linecrossing	select=none
+intersector.linecrossing	intersector.txt	linecrossing
+symsplitter.linecrossing	symsplitter.txt	linecrossing
+fulltest.linecrossing	fulltest.txt	linecrossing	select=27-66
+3001.linecrossing	library/parts/3001.dat	linecrossing	select=none
+32062.linecrossing	library/parts/32062.dat	linecrossing	select=none
+pattern.linepiercing	lines2pattern.txt	linepiercing
+pattern-file.linepiercing	lines2pattern.txt	linepiercing	select=none
+intersector.linepiercing	intersector.txt	linepiercing
+symsplitter.linepiercing	symsplitter.txt	linepiercing
+fulltest.linepiercing	fulltest.txt	linepiercing	select=27-66
+3001.linepiercing	library/parts/3001.dat	linepiercing	select=none
+32062.linepiercing	library/parts/32062.dat	linepiercing	select=none
+two.linecrossing	lines2pattern.txt	linecrossing	select=19,22
+two-first.linecrossing	lines2pattern.txt	linecrossing	select=19,22	reference=first
+intersector-line.linepiercing	intersector.txt	linepiercing	select=7
+intersector-line-few.linepiercing	intersector.txt	linepiercing	select=7,10-15
+isecalc.overlaps	isecalc.txt	overlaps	scope=0	result=selection
+surface.overlaps	surface_intersection.txt	overlaps	scope=0	result=selection
+intersector.overlaps	intersector.txt	overlaps	scope=0	result=selection
+symsplitter.overlaps	symsplitter.txt	overlaps	scope=0	result=selection
+mirror.overlaps	mirror.txt	overlaps	scope=0	result=selection
+meshreduce.overlaps	meshreduce.txt	overlaps	scope=0	result=selection
+tjunction.overlaps	tjunctionfinder.txt	overlaps	scope=0	result=selection
+fulltest.overlaps	fulltest.txt	overlaps	scope=2	result=selection	select=27-66
+stud-grid.overlaps	stud-grid.txt	overlaps	scope=0	result=selection
+3001.overlaps	library/parts/3001.dat	overlaps	scope=0	result=selection
+32062.overlaps	library/parts/32062.dat	overlaps	scope=0	result=selection
+973p1b.overlaps	library/parts/973p1b.dat	overlaps	scope=0	result=selection
+u9411-f1.overlaps	library/parts/u9411-f1.dat	overlaps	scope=0	result=selection
+u9328ap02.overlaps	library/parts/u9328ap02.dat	overlaps	scope=0	result=selection
+slices.overlaps	slicerpro.txt	overlaps	scope=0	result=selection
+surface-few.overlaps	surface_intersection.txt	overlaps	scope=1	result=selection	select=6,14,21
+surface-among.overlaps	surface_intersection.txt	overlaps	scope=2	result=selection	select=6,7,14,21
+32062-few.overlaps	library/parts/32062.dat	overlaps	scope=1	result=selection	select=30-90
+32062-among.overlaps	library/parts/32062.dat	overlaps	scope=2	result=selection	select=30-90
+isecalc.isecalc	isecalc.txt	isecalc	scope=0
+surface.isecalc	surface_intersection.txt	isecalc	scope=0
+surface-few.isecalc	surface_intersection.txt	isecalc	select=6-8,14-17
+intersector.isecalc	intersector.txt	isecalc	scope=0
+intersector-own.isecalc	intersector.txt	isecalc
+symsplitter.isecalc	symsplitter.txt	isecalc	scope=0
+mirror.isecalc	mirror.txt	isecalc	scope=0
+meshreduce.isecalc	meshreduce.txt	isecalc	select=4-200
+tjunction.isecalc	tjunctionfinder.txt	isecalc	scope=0
+fulltest.isecalc	fulltest.txt	isecalc	select=27-66
+stud-grid.isecalc	stud-grid.txt	isecalc	scope=0
+3001.isecalc	library/parts/3001.dat	isecalc	scope=0
+32062.isecalc	library/parts/32062.dat	isecalc	scope=0
+973p1b.isecalc	library/parts/973p1b.dat	isecalc	scope=0
+u9411-f1.isecalc	library/parts/u9411-f1.dat	isecalc	scope=0
+u9328ap02.isecalc	library/parts/u9328ap02.dat	isecalc	select=30-300
 # Moving, adding, copying, deleting and typing numbers by hand.
 cw.middle.hand	cw.dat	handles	to=middle	select=4-6	handle=1.5 0 -2 .6 .8 0 -.8 .6 0 0 0 1	result=handle
 4070.middle.hand	library/parts/4070.dat	handles	to=middle	select=19-26	handle=1.5 0 -2 .6 .8 0 -.8 .6 0 0 0 1	result=handle

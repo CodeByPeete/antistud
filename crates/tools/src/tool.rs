@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::fmt;
 
 use decimal::Tidy;
@@ -103,6 +104,15 @@ pub enum Select {
     These(Selection),
 }
 
+/// What isn't shown afterwards. Everything else is.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hidden {
+    /// Lines the part had before.
+    pub lines: BTreeSet<LineId>,
+    /// New lines, by their positions among all lines the tool added.
+    pub added: BTreeSet<usize>,
+}
+
 /// What a tool answers.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Output {
@@ -110,6 +120,8 @@ pub struct Output {
     pub edit: Edit,
     /// What is selected afterwards.
     pub select: Select,
+    /// What isn't shown afterwards, if the tool changes that.
+    pub hide: Option<Hidden>,
     /// What was made or found, the most important first.
     pub counts: Vec<Count>,
     /// A text to take along, such as a line that isn't complete yet.
@@ -132,6 +144,18 @@ impl Output {
         });
         let counts = vec![Count::new(edit.changes.len(), one, several)];
         Self { edit, counts, ..Self::default() }
+    }
+
+    /// New lines at a place instead of some others. Nothing is selected afterwards.
+    pub fn replacing<T: ToString>(
+        others: impl IntoIterator<Item = LineId>,
+        place: Place,
+        new: impl IntoIterator<Item = T>,
+    ) -> Self {
+        let new: Vec<String> = new.into_iter().map(|line| line.to_string()).collect();
+        let new = (!new.is_empty()).then_some(Change::Insert(place, new));
+        let edit = others.into_iter().map(Change::Remove).chain(new).collect();
+        Self { edit, select: Select::These(Selection::default()), ..Self::default() }
     }
 }
 

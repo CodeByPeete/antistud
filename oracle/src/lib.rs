@@ -40,6 +40,8 @@ pub struct Job {
 pub enum Shows {
     /// The text of the part.
     Part,
+    /// The text of the part without the lines that aren't shown.
+    Shown,
     /// What is selected, but for solid bodies.
     Selection,
     /// Which solid bodies are selected. The original keeps them apart.
@@ -128,6 +130,7 @@ pub fn jobs(tool: &str) -> Vec<Job> {
         let points = points.collect();
         let shows = match settings.remove("result").as_deref() {
             None => Shows::Part,
+            Some("shown") => Shows::Shown,
             Some("selection") => Shows::Selection,
             Some("bodies") => Shows::Bodies,
             Some("handle") => Shows::Handle,

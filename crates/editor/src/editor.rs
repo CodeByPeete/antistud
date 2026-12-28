@@ -309,11 +309,17 @@ impl Editor {
             Select::These(selection) => selection.clone(),
         };
         part.trial = None;
-        if answer.output.edit.is_empty() {
+        let hidden = answer.output.hide.as_ref().map_or_else(
+            || part.hidden().clone(),
+            |hide| {
+                let added = hide.added.iter().filter_map(|at| answer.added.get(*at));
+                Selection { lines: hide.lines.iter().chain(added).copied().collect(), ..Selection::default() }
+            },
+        );
+        if answer.output.edit.is_empty() && hidden == *part.hidden() {
             // It has found something without changing it.
             self.select(selection)?;
         } else {
-            let hidden = part.hidden().clone();
             part.change(Moment { document: answer.document.clone(), selection, hidden }, Step::New);
         }
         Ok(answer)
