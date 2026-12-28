@@ -1,7 +1,7 @@
 use ldraw::{Change, Colour, Edit, LineId, Meaning, ShapeKind};
 
 use crate::settings::{Kind, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Section};
 
 settings! {
     /// Gives what is selected a colour.
@@ -25,9 +25,13 @@ settings! {
 }
 
 /// Gives lines the colours that `choose` gives them, by their place in the part and what they are.
-fn recoloured(input: &Input<'_>, is_chosen: impl Fn(LineId) -> bool, choose: impl Fn(usize, bool) -> Colour) -> Output {
-    let changed =
-        input.document.lines().enumerate().filter(|(_, line)| is_chosen(line.id())).filter_map(|(at, line)| {
+fn recoloured(input: &Input<'_>, is_chosen: impl Fn(LineId) -> bool, choose: impl Fn(usize, bool) -> Colour) -> Edit {
+    input
+        .document
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| is_chosen(line.id()))
+        .filter_map(|(at, line)| {
             let text = match line.meaning() {
                 Meaning::Shape(shape) if shape.kind() != ShapeKind::Vertex => {
                     let mut shape = (**shape).clone();
@@ -41,18 +45,28 @@ fn recoloured(input: &Input<'_>, is_chosen: impl Fn(LineId) -> bool, choose: imp
                     reference.colour = choose(at, false);
                     reference.to_string()
                 }
+                Meaning::Solid(solid) => {
+                    let mut solid = (**solid).clone();
+                    *solid.colour_mut()? = choose(at, false);
+                    solid.to_string()
+                }
                 _ => return None,
             };
             Some(Change::Replace(line.id(), text))
-        });
-    let edit: Edit = changed.collect();
-    let counts = vec![Count::new(edit.changes.len(), "coloured line", "coloured lines")];
-    Output { edit, select: Select::Same, counts, ..Output::default() }
+        })
+        .collect()
+}
+
+fn told(input: &Input<'_>, edit: Edit) -> Output {
+    Output::changing(input, edit, "coloured line", "coloured lines")
 }
 
 fn of_selection(input: &Input<'_>, choose: impl Fn(usize, bool) -> Colour) -> Result<Output, Refusal> {
-    let output = recoloured(input, |line| input.selection.lines.contains(&line), choose);
-    if output.edit.is_empty() { Err(Refusal::NeedsSelection("what you want to colour".into())) } else { Ok(output) }
+    let edit = recoloured(input, |line| input.selection.lines.contains(&line), choose);
+    if edit.is_empty() {
+        return Err(Refusal::NeedsSelection("what you want to colour".into()));
+    }
+    Ok(told(input, edit))
 }
 
 impl Operation for Recolour {
@@ -91,6 +105,7 @@ impl Operation for RemoveColours {
     const FORMERLY: &'static [&'static str] = &["Decolour Part"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        Ok(recoloured(input, |_| true, |_, is_edge| if is_edge { Colour::EDGE } else { Colour::MAIN }))
+        let edit = recoloured(input, |_| true, |_, is_edge| if is_edge { Colour::EDGE } else { Colour::MAIN });
+        Ok(told(input, edit))
     }
 }

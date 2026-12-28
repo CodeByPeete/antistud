@@ -123,8 +123,8 @@ pub struct Edit {
 
 impl Edit {
     /// Whether nothing changes.
-    pub const fn is_empty(&self) -> bool {
-        self.changes.is_empty()
+    pub fn is_empty(&self) -> bool {
+        self.changes.iter().all(|change| matches!(change, Change::Insert(_, texts) if texts.is_empty()))
     }
 }
 
@@ -323,11 +323,15 @@ impl Document {
         let mut constants_changed = false;
         if only_replaces {
             // Changing many lines of a tree one by one is slower than making a new one.
-            let mut all = (edit.changes.len() > self.len() / 8).then(|| self.lines.iter().cloned().collect::<Vec<_>>());
+            let mut all = (edit.changes.len() > self.len() / 8).then(|| vec![None; self.len()]);
+            let (mut following, mut near) = (0, self.lines.focus());
             for change in &edit.changes {
                 let (Change::Replace(id, _) | Change::Reshape(id, _)) = change else { continue };
-                let at = known(*id)?;
-                let before = &self.lines[at];
+                // Mostly it is the line behind the one before, which is quicker to see than to look up.
+                let is_following = near.get(following).is_some_and(|line| line.id == *id);
+                let at = if is_following { following } else { known(*id)? };
+                following = at + 1;
+                let Some(before) = near.get(at) else { return Err(Outdated(*id)) };
                 let line = match change {
                     Change::Reshape(_, shape) => before.drawing(shape),
                     Change::Replace(_, text) => before.saying(text),
@@ -335,12 +339,13 @@ impl Document {
                 };
                 constants_changed |= line.names_constants || before.names_constants;
                 match &mut all {
-                    Some(all) => all[at] = Arc::new(line),
+                    Some(all) => all[at] = Some(Arc::new(line)),
                     None => drop(next.lines.set(at, Arc::new(line))),
                 }
             }
             if let Some(all) = all {
-                next.lines = all.into();
+                let lines = self.lines.iter().zip(all).map(|(before, new)| new.unwrap_or_else(|| before.clone()));
+                next.lines = lines.collect();
             }
         } else {
             enum Fate<'a> {
@@ -437,6 +442,20 @@ impl Document {
         Edit { changes }
     }
 
+    /// The positions of the lines that stand at some positions in `other`, an earlier or later Document of the same
+    /// part. Lines that are only in `other` have an empty place here, behind the line that they follow there.
+    pub fn positions_from(&self, other: &Self, positions: Range<usize>) -> Range<usize> {
+        let behind = |at: usize| {
+            let lines = other.lines.iter().take(at).rev();
+            lines.filter_map(|line| self.position(line.id)).next().map_or(0, |position| position + 1)
+        };
+        let is_to_end = positions.end >= other.len();
+        let mut known = other.lines.iter().skip(positions.start).take(positions.len());
+        let first = known.find_map(|line| self.position(line.id)).filter(|_| positions.start > 0);
+        let start = first.unwrap_or_else(|| behind(positions.start));
+        start..if is_to_end { self.len() } else { behind(positions.end).max(start) }
+    }
+
     /// The position behind the last line with text.
     fn content_end(&self) -> usize {
         let empty = self.lines.iter().rev().take_while(|line| line.text().trim_ascii().is_empty()).count();
@@ -517,6 +536,11 @@ impl Line {
             constants.define(constant);
         }
         Self { id, text: OnceLock::from(Box::from(text)), ending, meaning, names_constants: names_constants(text) }
+    }
+
+    /// Whether it defines or uses names for numbers, so that it means something else among other lines.
+    pub const fn names_constants(&self) -> bool {
+        self.names_constants
     }
 
     fn saying(&self, text: &str) -> Self {

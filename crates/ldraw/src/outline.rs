@@ -1,9 +1,12 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use decimal::Decimal;
+use mesh::Placement;
+
 use crate::meaning::{Facing, Meaning, Reference, Shape};
 use crate::texture::{Projection, TextureLine};
-use crate::{Document, LineId};
+use crate::{Colour, Document, LineId, Solid};
 
 /// What the lines of one file draw, each with what the lines before it say about it.
 ///
@@ -30,8 +33,8 @@ pub struct Item {
     pub clockwise: Option<bool>,
     /// Whether the back may be left out.
     pub clipped: bool,
-    /// Whether a line before it turns this reference inside out.
-    pub inverted: bool,
+    /// The line before it that turns this reference inside out, if one does.
+    pub inverted: Option<LineId>,
     /// The picture on it.
     pub texture: Option<usize>,
     /// Which programs should draw it.
@@ -56,6 +59,15 @@ pub enum Drawn<'a> {
     Shape(&'a Shape),
     /// Another file.
     Reference(&'a Reference),
+    /// A solid body, in the line that puts it somewhere. It is seen if a later line shows it.
+    Solid {
+        /// The line.
+        solid: &'a Solid,
+        /// The colour it gives the body.
+        colour: Colour,
+        /// Where it puts it.
+        placement: &'a Placement<Decimal>,
+    },
 }
 
 impl<'a> Drawn<'a> {
@@ -64,8 +76,32 @@ impl<'a> Drawn<'a> {
         match meaning {
             Meaning::Shape(shape) => Some(Self::Shape(shape)),
             Meaning::Reference(reference) => Some(Self::Reference(reference)),
+            Meaning::Solid(solid) => match &**solid {
+                Solid::Body { colour, placement, .. } | Solid::Copy { colour, placement, .. } => {
+                    Some(Self::Solid { solid, colour: *colour, placement })
+                }
+                _ => None,
+            },
             Meaning::Textured(inner) => Self::of(inner),
             _ => None,
+        }
+    }
+
+    /// The colour that the line says.
+    pub fn colour(self) -> Colour {
+        match self {
+            Self::Shape(shape) => shape.colour,
+            Self::Reference(reference) => reference.colour,
+            Self::Solid { colour, .. } => colour,
+        }
+    }
+
+    /// Where the line puts something that has a place as a whole.
+    pub const fn placement(self) -> Option<&'a Placement<Decimal>> {
+        match self {
+            Self::Shape(_) => None,
+            Self::Reference(reference) => Some(&reference.placement),
+            Self::Solid { placement, .. } => Some(placement),
         }
     }
 }
@@ -83,7 +119,7 @@ impl Outline {
     pub fn new(document: &Document) -> Self {
         let mut outline = Self::default();
         let mut facing = Facing { certified: None, clipped: Some(true), clockwise: None };
-        let (mut inverted, mut reach) = (false, Reach::Nothing);
+        let (mut inverted, mut reach) = (None, Reach::Nothing);
         let mut picture: Option<&str> = None;
         for (position, line) in document.lines().enumerate() {
             let meaning = line.meaning();
@@ -124,7 +160,7 @@ impl Outline {
                     line: line.id(),
                     clockwise: facing.clockwise,
                     clipped: facing.clipped == Some(true),
-                    inverted: inverted && matches!(meaning, Meaning::Reference(_)),
+                    inverted: inverted.filter(|_| matches!(meaning, Meaning::Reference(_))),
                     texture,
                     audience,
                 });
@@ -133,7 +169,7 @@ impl Outline {
             if matches!(reach, Reach::Next(_)) && !statement {
                 reach = Reach::Nothing;
             }
-            inverted = matches!(meaning, Meaning::InvertNext);
+            inverted = matches!(meaning, Meaning::InvertNext).then(|| line.id());
             picture = if let Meaning::PictureData(name) = meaning { Some(name) } else { None };
         }
         outline

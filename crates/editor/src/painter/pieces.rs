@@ -1,0 +1,365 @@
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
+
+use ldraw::{Audience, Colour, DEEPEST, Definition, Detail, Drawn, FileKey, Found, Item, LineId, Reference};
+use mesh::{Placement, Vector, VertexKey};
+use tools::Selection;
+use viewport::{Instance, Layer, Mark, Model, Occasion, Tag};
+
+use super::Setup;
+use super::bodies::bodies;
+use super::brush::{Brush, Manner, Tones, border, hold, line, marked};
+use super::folds::{Fold, Folds};
+use super::images::{Images, Print};
+
+/// What a file draws by itself, and the files it uses.
+#[derive(Default)]
+pub struct Piece {
+    models: Vec<Surfaced>,
+    children: Vec<Child>,
+    /// How many shapes there are with all files inside, in the order of [`ldraw::flatten`].
+    pub count: u64,
+    /// How many instances a use of it makes at most.
+    pub uses: u64,
+    /// Whether there is nothing to see in it, although all of its files are there.
+    pub is_empty: bool,
+    /// Files that have to be loaded for the rest.
+    pub missing: BTreeSet<FileKey>,
+}
+
+impl Piece {
+    /// The most instances for one line of a part. A few small files that use each other often would fill the memory.
+    pub const MOST_USES: u64 = 1 << 18;
+}
+
+/// Shapes that are seen by the same programs and have the same picture.
+struct Surfaced {
+    model: Arc<Model>,
+    audience: Audience,
+    print: Option<Arc<Print>>,
+}
+
+struct Child {
+    piece: Arc<Piece>,
+    reference: Reference,
+    item: Item,
+    print: Option<Arc<Print>>,
+    /// How many shapes come before it.
+    first: u64,
+}
+
+/// Where a file is used.
+#[derive(Clone)]
+pub struct Use {
+    pub placement: Placement,
+    pub main: Colour,
+    pub inverted: bool,
+    pub clipped: bool,
+    pub mark: Mark,
+    pub line: LineId,
+    pub first: u64,
+    pub audience: Audience,
+    /// The picture on it, and where that is, seen from the file.
+    pub print: Option<Arc<Print>>,
+}
+
+impl Use {
+    /// The use of a file inside of this one.
+    pub fn below(
+        &self,
+        reference: &Reference,
+        inverted: bool,
+        clipped: bool,
+        audience: Audience,
+        print: Option<&Arc<Print>>,
+    ) -> Option<Self> {
+        let placement: Placement = reference.placement.to();
+        let mirrored = reference.placement.matrix.determinant().is_negative();
+        // The picture that is nearest to a surface wins.
+        let print = print
+            .cloned()
+            .or_else(|| self.print.clone())
+            .map(|print| Arc::new(Print { decal: Arc::clone(&print.decal), placement: print.placement * placement }));
+        Some(Self {
+            placement: self.placement * placement,
+            main: if reference.colour == Colour::MAIN { self.main } else { reference.colour },
+            inverted: self.inverted ^ inverted ^ mirrored,
+            clipped: self.clipped && clipped,
+            audience: common(self.audience, audience)?,
+            print,
+            ..self.clone()
+        })
+    }
+}
+
+/// The programs that both are for.
+fn common(a: Audience, b: Audience) -> Option<Audience> {
+    match (a, b) {
+        (Audience::Everyone, other) | (other, Audience::Everyone) => Some(other),
+        _ => (a == b).then_some(a),
+    }
+}
+
+pub const fn occasion(audience: Audience) -> Occasion {
+    match audience {
+        Audience::Everyone => Occasion::Always,
+        Audience::WithTextures => Occasion::Real,
+        Audience::WithoutTextures => Occasion::Working,
+    }
+}
+
+/// What isn't one of the shapes of a file has a number that none of them has.
+const NO_SHAPE: Tag = Tag(1 << 32);
+
+/// Whether a line is drawn at all. Shapes for programs with pictures are nothing without a picture.
+pub fn is_drawn(item: &Item) -> bool {
+    item.audience != Audience::WithTextures || item.texture.is_some()
+}
+
+/// Collects shapes in one model for each picture and audience.
+pub struct Brushes<'a> {
+    tones: Tones<'a>,
+    folds: &'a Folds,
+    borders: Option<Layer>,
+    all: Vec<(Audience, Option<Arc<Print>>, Brush<'a>)>,
+}
+
+impl<'a> Brushes<'a> {
+    pub const fn new(tones: Tones<'a>, folds: &'a Folds, borders: Option<Layer>) -> Self {
+        Self { tones, folds, borders, all: Vec::new() }
+    }
+
+    pub fn pick(&mut self, audience: Audience, print: Option<&Arc<Print>>) -> &mut Brush<'a> {
+        let known = self.all.iter().rposition(|(for_whom, on, _)| *for_whom == audience && on.as_ref() == print);
+        let at = known.unwrap_or_else(|| {
+            self.all.push((audience, print.cloned(), Brush::new(self.tones, self.folds, self.borders)));
+            self.all.len() - 1
+        });
+        &mut self.all[at].2
+    }
+
+    /// Everything that was drawn.
+    pub fn done(self) -> impl Iterator<Item = (Audience, Option<Arc<Print>>, Brush<'a>)> {
+        self.all.into_iter()
+    }
+}
+
+/// The files that a part uses, as pieces that never change.
+#[derive(Default)]
+pub struct Pieces(HashMap<FileKey, Arc<Piece>>);
+
+/// What a file depends on besides its text.
+pub struct Maker<'a> {
+    pub setup: &'a Setup,
+    pub images: &'a mut Images,
+    pub pieces: &'a mut Pieces,
+}
+
+impl<'a> Maker<'a> {
+    fn tones(&self) -> Tones<'a> {
+        Tones { palette: &self.setup.palette, is_dim: self.setup.dims }
+    }
+
+    /// The piece for the file with this name, or what is missing for it.
+    pub fn named(&mut self, name: &str, path: &mut Vec<FileKey>) -> Result<(Arc<Piece>, bool), Option<FileKey>> {
+        match self.setup.library.find(name) {
+            Found::Here(file, _) if path.contains(&file) || path.len() >= DEEPEST => Err(None),
+            Found::Here(file, definition) => {
+                if let Some(piece) = self.pieces.0.get(&file) {
+                    return Ok((Arc::clone(piece), true));
+                }
+                path.push(file);
+                let (piece, is_whole) = self.make(&definition, path);
+                let piece = Arc::new(piece);
+                if let Some(file) = path.pop().filter(|_| is_whole) {
+                    self.pieces.0.insert(file, Arc::clone(&piece));
+                }
+                Ok((piece, is_whole))
+            }
+            Found::NotLoaded(file) => Err(Some(file)),
+            Found::Missing => Err(None),
+        }
+    }
+
+    /// Makes a piece. It is not whole if some file inside of it was left out because of the way to it, and that may
+    /// be different elsewhere.
+    fn make(&mut self, definition: &Definition, path: &mut Vec<FileKey>) -> (Piece, bool) {
+        let (document, outline) = (definition.document(), definition.outline());
+        let mut piece = Piece::default();
+        let mut is_whole = true;
+        let prints = self.images.prints(outline, &self.setup.library, self.setup.limit, &mut piece.missing);
+        let meaning = |item: &Item| Some(document.line_at(item.position)?.meaning());
+        let mut folds = Folds::default();
+        folds.exchange(std::iter::empty(), Fold::all(outline.items.iter().filter_map(meaning)));
+        let bodies = bodies(document, Detail::Full);
+        let mut brushes = Brushes::new(self.tones(), &folds, self.setup.needs.borders.then_some(Layer::InnerBorder));
+        for item in outline.items.iter().filter(|item| is_drawn(item)) {
+            let print = item.texture.and_then(|at| prints[at].as_ref());
+            match meaning(item).and_then(Drawn::of) {
+                // Measuring lines only show in the file they are in.
+                Some(Drawn::Shape(shape)) if !is_measure(shape.kind()) => {
+                    let manner = Manner { clockwise: item.clockwise, clipped: item.clipped, mark: Mark::None };
+                    let is_extra = item.audience == Audience::WithTextures;
+                    // Shapes that only some programs see have no number of their own.
+                    let tag = Tag(piece.count | u64::from(is_extra) << 32);
+                    brushes.pick(item.audience, print).shape(shape, manner, tag);
+                    piece.count += u64::from(!is_extra);
+                }
+                Some(Drawn::Solid { .. }) => {
+                    let body = bodies.get(&item.line).into_iter().flat_map(|body| body.iter());
+                    brushes.pick(item.audience, None).body(body, Mark::None, NO_SHAPE);
+                }
+                Some(Drawn::Reference(reference)) => match self.named(&reference.name, path) {
+                    Ok((child, child_is_whole)) => {
+                        is_whole &= child_is_whole;
+                        piece.missing.extend(child.missing.iter().cloned());
+                        let first = piece.count;
+                        piece.count += if item.audience == Audience::WithTextures { 0 } else { child.count };
+                        let (reference, print) = (reference.clone(), print.cloned());
+                        piece.children.push(Child { piece: child, reference, item: *item, print, first });
+                    }
+                    Err(missing) => {
+                        is_whole &=
+                            missing.is_some() || matches!(self.setup.library.find(&reference.name), Found::Missing);
+                        piece.missing.extend(missing);
+                    }
+                },
+                _ => {}
+            }
+        }
+        piece.models = brushes
+            .done()
+            .map(|(audience, print, brush)| Surfaced { model: Arc::new(brush.done().0), audience, print })
+            .collect();
+        if self.setup.needs.logos {
+            self.logo(path, &mut piece);
+        }
+        let children = || piece.children.iter().map(|child| &child.piece);
+        piece.uses = children().map(|child| child.uses).fold(piece.models.len() as u64, u64::saturating_add);
+        piece.is_empty = piece.missing.is_empty()
+            && piece.models.iter().all(|surfaced| surfaced.model.is_empty())
+            && children().all(|child| child.is_empty);
+        (piece, is_whole)
+    }
+
+    /// Puts the letters on a stud.
+    fn logo(&self, path: &[FileKey], piece: &mut Piece) {
+        let Some(file) = path.last() else { return };
+        let (height, size) = match file.path.rsplit('/').next() {
+            Some("stud.dat") => (-4.04, 1.0),
+            Some("stud2.dat") => (-0.04, 0.62),
+            _ => return,
+        };
+        match self.setup.library.find("logo.dat") {
+            Found::Here(_, definition) => {
+                let mut model = Model::default();
+                for fold in Fold::all(definition.document().lines().map(|line| line.meaning())) {
+                    let ends = fold.ends.map(|end| end * size + Vector([0.0, height, 0.0]));
+                    model.draw(Layer::Logo, line(ends, Tag::default()));
+                }
+                let model = Arc::new(model);
+                piece.models.push(Surfaced { model, audience: Audience::Everyone, print: None });
+            }
+            Found::NotLoaded(file) => piece.missing.extend([file]),
+            Found::Missing => {}
+        }
+    }
+
+    /// Adds everything that a use of a file draws.
+    pub fn place(&self, piece: &Piece, place: &Use, instances: &mut Vec<Instance>) {
+        let tones = self.tones();
+        let [main, edge] = tones.of(place.main);
+        for Surfaced { model, audience, print } in &piece.models {
+            let Some(audience) = common(place.audience, *audience) else { continue };
+            if model.is_empty() {
+                continue;
+            }
+            instances.push(Instance {
+                placement: place.placement.to(),
+                inverted: place.inverted,
+                clipped: place.clipped,
+                mark: place.mark,
+                tag: Some(Tag(place.line.number())),
+                first: place.first,
+                finish: tones.finish(place.main),
+                decal: print.as_ref().or(place.print.as_ref()).map(|on| (Arc::clone(&on.decal), on.placement.to())),
+                occasion: occasion(audience),
+                ..Instance::plain(Arc::clone(model), main, edge)
+            });
+        }
+        for Child { piece, reference, item, print, first } in &piece.children {
+            let Item { inverted, clipped, audience, .. } = *item;
+            if let Some(below) = place.below(reference, inverted.is_some(), clipped, audience, print.as_ref()) {
+                self.place(piece, &Use { first: place.first + first, ..below }, instances);
+            }
+        }
+    }
+}
+
+pub const fn is_measure(kind: ldraw::ShapeKind) -> bool {
+    matches!(kind, ldraw::ShapeKind::Distance | ldraw::ShapeKind::Protractor)
+}
+
+/// Which shapes behind a reference are selected or hidden by themselves.
+#[derive(Default, PartialEq)]
+pub struct Singles {
+    held: BTreeSet<u64>,
+    hidden: BTreeSet<u64>,
+}
+
+impl Singles {
+    pub fn of(line: LineId, held: &Selection, hidden: &Selection) -> Self {
+        let of = |selection: &Selection| {
+            // Most of the time there are none, and there are many lines.
+            let range = (!selection.inside.is_empty()).then(|| selection.inside.range((line, 0)..=(line, u32::MAX)));
+            range.into_iter().flatten().map(|(_, place)| u64::from(*place)).collect()
+        };
+        Self { held: of(held), hidden: of(hidden) }
+    }
+
+    /// Gives one use of a file a model of its own, if some of its shapes differ from those of the other uses.
+    pub fn apply(&self, instance: &mut Instance) {
+        if self.held.is_empty() && self.hidden.is_empty() {
+            return;
+        }
+        let first = instance.first;
+        let has = |set: &BTreeSet<u64>, tag: Tag| set.contains(&(first + tag.0));
+        let old = Arc::clone(&instance.model);
+        let mut model = Model { faces: old.faces.clone(), strokes: old.strokes.clone(), ..Model::default() };
+        model.faces.retain(|face| !has(&self.hidden, face.tag));
+        model.strokes.iter_mut().for_each(|strokes| strokes.retain(|stroke| !has(&self.hidden, stroke.tag)));
+        for face in model.faces.iter_mut().filter(|face| has(&self.held, face.tag)) {
+            face.mark = Mark::Held;
+        }
+        for face in old.faces.iter().filter(|face| has(&self.held, face.tag)) {
+            border(&mut model, Layer::HeldBorder, face);
+        }
+        let edges = |model: &Model| [Layer::Edge, Layer::Conditional].map(|layer| model.layer(layer).to_vec()).concat();
+        edges(&old).into_iter().filter(|edge| has(&self.held, edge.tag)).for_each(|edge| hold(&mut model, edge));
+        // A point belongs to the first shape that has it, which may be hidden while others are not.
+        let shown = model.faces.iter().flat_map(|face| face.corners).map(VertexKey::from_floats);
+        let ends = edges(&model).into_iter().flat_map(|edge| edge.ends).map(VertexKey::from_floats);
+        let shown: HashSet<_> = shown.chain(ends).collect();
+        let gone = old.layer(Layer::Point).iter().filter(|dot| has(&self.hidden, dot.tag));
+        let back = gone.filter(|dot| shown.contains(&VertexKey::from_floats(dot.ends[0])));
+        back.for_each(|dot| model.draw(Layer::Point, *dot));
+        instance.model = Arc::new(model);
+    }
+}
+
+/// A reference that is marked shows by its surfaces. If it has none, its edges are drawn as marked ones.
+pub fn mark_edges(instances: &mut Vec<Instance>) {
+    if instances.iter().any(|instance| !instance.model.faces.is_empty()) {
+        return;
+    }
+    let marked = instances.iter().filter_map(|instance| {
+        let layer = marked(instance.mark)?;
+        let mut model = Model::default();
+        for edges in [Layer::Edge, Layer::Conditional] {
+            instance.model.layer(edges).iter().for_each(|stroke| model.draw(layer, *stroke));
+        }
+        Some(Instance { model: Arc::new(model), ..instance.clone() })
+    });
+    let marked: Vec<_> = marked.collect();
+    instances.extend(marked);
+}

@@ -1,10 +1,9 @@
-use std::collections::BTreeSet;
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
-use ldraw::{Change, Document, Edit, FileKey, Library, LineId, Meaning, Palette, Place};
-use tools::{Refusal, Select, Selection, Setup, Tool, WrongSetting};
+use ldraw::{Change, Document, Edit, FileKey, Layer, Library, LineId, Meaning, Palette, Place};
+use tools::{Fonts, Kind, Refusal, Select, Selection, Setup, Tool, WrongSetting};
 
 use crate::history::{Moment, Step};
 use crate::part::{Answer, Part, PartId, Trial};
@@ -18,10 +17,9 @@ pub struct Editor {
     opened: u32,
     library: Arc<Library>,
     palette: Arc<Palette>,
-    /// Whether shapes follow when a point they share is moved.
-    pub moves_neighbours: bool,
     /// What was copied last, from any part.
     pub(crate) clip: Clip,
+    fonts: Fonts,
 }
 
 /// Why something can't be done.
@@ -39,6 +37,10 @@ pub enum Problem {
     NothingNear,
     /// There is no such command.
     UnknownCommand(String),
+    /// A file with this name is open already.
+    AlreadyOpen,
+    /// A file isn't a font.
+    NoFont,
     /// The tool refused.
     Tool(Refusal),
 }
@@ -51,6 +53,8 @@ impl fmt::Display for Problem {
             Self::NothingMoves => out.write_str("Nothing of the selection can be moved"),
             Self::NothingCopied => out.write_str("Copy something first"),
             Self::NothingNear => out.write_str("There is nothing to go to"),
+            Self::AlreadyOpen => out.write_str("This file is open already"),
+            Self::NoFont => out.write_str("This is no font that can be read"),
             Self::UnknownCommand(id) => write!(out, "There is no command {id}"),
             Self::Tool(refusal) => refusal.fmt(out),
         }
@@ -74,7 +78,7 @@ impl From<WrongSetting> for Problem {
 impl Editor {
     /// An editor without parts.
     pub fn new() -> Self {
-        Self { moves_neighbours: true, ..Self::default() }
+        Self::default()
     }
 
     /// The files that parts can use.
@@ -151,6 +155,7 @@ impl Editor {
     /// Selects something else.
     pub fn select(&mut self, selection: Selection) -> Result<(), Problem> {
         let part = self.part_mut()?;
+        part.let_go();
         let old = &part.selection().points;
         part.last_point = selection.points.keys().rfind(|point| !old.contains_key(point)).copied().or(part.last_point);
         part.history.select(selection);
@@ -184,6 +189,32 @@ impl Editor {
         self.edit(&std::iter::once(Change::Replace(line, text.to_owned())).collect(), Select::Same, step)
     }
 
+    /// The fonts that texts can have.
+    pub fn fonts(&self) -> &Fonts {
+        &self.fonts
+    }
+
+    /// Adds the font of a file, or tells that it can't be read.
+    pub fn add_font(&mut self, name: &str, file: Vec<u8>) -> Result<(), Problem> {
+        self.fonts.add(name, file).map_err(|_| Problem::NoFont)
+    }
+
+    /// Opens the file that the tool which is tried has made. The part with the tool stays as it is.
+    pub fn open_made(&mut self) -> Result<PartId, Problem> {
+        let answer = self.part().and_then(|part| part.answer());
+        let made = answer.and_then(|answer| answer.output.file.clone()).ok_or(Problem::NothingSelected)?;
+        let file = FileKey::new(Layer::Project, &made.path);
+        if let Some(open) = self.parts.iter().find(|part| part.file() == Some(&file)).map(Part::id) {
+            self.show(open);
+            return Err(Problem::AlreadyOpen);
+        }
+        let name = made.path.rsplit('/').next().unwrap_or(&made.path);
+        let id = self.open(name, Some(file), Document::parse(&made.text));
+        // It exists nowhere yet.
+        self.note_saved(id, Document::default());
+        Ok(id)
+    }
+
     /// Changes the part.
     pub(crate) fn edit(&mut self, edit: &Edit, select: Select, step: Step) -> Result<(), Problem> {
         let part = self.part_mut()?;
@@ -197,7 +228,8 @@ impl Editor {
             Select::Added => Selection { lines: applied.inserted.into_iter().collect(), ..Selection::default() },
             Select::These(selection) => selection,
         };
-        part.change(Moment { document: applied.document, selection }, step);
+        let hidden = part.hidden().clone();
+        part.change(Moment { document: applied.document, selection, hidden }, step);
         Ok(())
     }
 
@@ -227,6 +259,10 @@ impl Editor {
     pub fn job(&self) -> Option<Job> {
         let (work, part) = (self.wanted()?, self.part()?);
         let trial = part.trial()?;
+        let mut library = self.library.used_by(part.document());
+        self.library.files().filter(|file| file.path.starts_with("p/")).for_each(|file| library.list(file.clone()));
+        let font = trial.tool.fields.iter().find(|field| field.kind == Kind::Font);
+        let font = font.and_then(|field| trial.setup.get(field.id));
         Some(Job {
             work,
             tool: trial.tool,
@@ -234,7 +270,8 @@ impl Editor {
             document: part.document().clone(),
             selection: part.selection().clone(),
             file: part.file().cloned(),
-            library: Arc::new(self.library.used_by(part.document())),
+            library: Arc::new(library),
+            fonts: font.map(|name| self.fonts.only(name)).unwrap_or_default(),
             palette: self.palette.clone(),
             place: self.place(),
         })
@@ -272,11 +309,18 @@ impl Editor {
             Select::These(selection) => selection.clone(),
         };
         part.trial = None;
-        if answer.output.edit.is_empty() {
+        let hidden = answer.output.hide.as_ref().map_or_else(
+            || part.hidden().clone(),
+            |hide| {
+                let added = hide.added.iter().filter_map(|at| answer.added.get(*at));
+                Selection { lines: hide.lines.iter().chain(added).copied().collect(), ..Selection::default() }
+            },
+        );
+        if answer.output.edit.is_empty() && hidden == *part.hidden() {
             // It has found something without changing it.
             self.select(selection)?;
         } else {
-            part.change(Moment { document: answer.document.clone(), selection }, Step::New);
+            part.change(Moment { document: answer.document.clone(), selection, hidden }, Step::New);
         }
         Ok(answer)
     }
@@ -294,10 +338,5 @@ impl Editor {
     /// Where new lines go.
     pub(crate) fn place(&self) -> Place {
         Place::End
-    }
-
-    /// Lines that aren't shown.
-    pub fn hidden(&self) -> Option<&BTreeSet<LineId>> {
-        self.part().map(|part| &part.hidden)
     }
 }

@@ -50,6 +50,12 @@ impl Fonts {
         names.into_iter()
     }
 
+    /// The same with only one of them.
+    #[must_use]
+    pub fn only(&self, name: &str) -> Self {
+        Self(self.0.get_key_value(name).map(|(name, file)| (name.clone(), file.clone())).into_iter().collect())
+    }
+
     /// The font with this name.
     pub(super) fn get(&self, name: &str) -> Option<Font> {
         match self.0.get(name) {

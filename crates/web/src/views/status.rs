@@ -33,5 +33,8 @@ pub fn Status() -> Element {
             button { title: "Change the unit", onclick: move |_| app.run("next-unit"), "{unit().name()}" }
             span { class: "notes", role: "status", {status.notes.join(" · ")} }
         }
+        if !status.guide.is_empty() {
+            p { class: "guide", role: "status", {status.guide.join(" · ")} }
+        }
     }
 }

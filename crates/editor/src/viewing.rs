@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
-use ldraw::{Colour, LineId};
+use ldraw::{Colour, DataLimit, LineId};
 use serde::{Deserialize, Serialize};
+use tools::adding::Rules;
 use tools::{Growth, Kinds, Setup};
 use viewport::{Area, Camera, Frame};
 
@@ -30,6 +31,9 @@ pub struct Viewing {
     pub aim: Aim,
     /// Which kinds can be selected.
     pub kinds: Kinds,
+    /// Whether the pointer goes through transparent surfaces. Then what comes from other files is transparent too.
+    #[serde(skip)]
+    pub sees_through: bool,
     /// How a selection grows.
     pub growth: Growth,
     /// What dragging does.
@@ -40,6 +44,10 @@ pub struct Viewing {
     pub handling: Handling,
     /// What each tool was set to last, without what depends on the part.
     pub tools: BTreeMap<String, Setup>,
+    /// How new shapes are made.
+    pub rules: Rules,
+    /// Points that are nearer to each other on the screen than this many pixels count as one while something is added.
+    pub merge_distance: Option<u16>,
     /// The shape that is being added.
     #[serde(skip)]
     pub adding: Option<Adding>,
@@ -54,6 +62,8 @@ pub struct Viewing {
     pub mouse: Mouse,
     /// The unit in which places are told.
     pub unit: Unit,
+    /// How large pictures inside of files may be.
+    pub data_limit: DataLimit,
     /// Colours that differ from the usual ones, for a bright and for a dark page.
     pub themes: [Theme; 2],
     /// The part that all views were told to show last.
@@ -119,6 +129,8 @@ pub struct Mouse {
     pub inverts_wheel: bool,
     /// Whether the picture moves while the pointer rests at a border.
     pub scrolls_at_borders: bool,
+    /// Whether the right button drops the points of the shape that is being added.
+    pub cancels_adding: bool,
 }
 
 /// A unit of length.
@@ -276,17 +288,21 @@ impl Default for Viewing {
             line_width: 1.5,
             aim: Aim::Faces,
             kinds: Kinds::default(),
+            sees_through: false,
             growth: Growth::default(),
             act: Act::Select,
             snap: Snap::default(),
             handling: Handling::default(),
             tools: BTreeMap::new(),
+            rules: Rules::default(),
+            merge_distance: Some(7),
             adding: None,
             measuring: None,
             places: Places::default(),
             shared: Shared::default(),
             mouse: Mouse::default(),
             unit: Unit::default(),
+            data_limit: DataLimit::default(),
             themes: [Theme::LIGHT, Theme::DARK],
             told: None,
         }
@@ -527,7 +543,8 @@ impl Viewing {
             (self.eyes, self.layout) = (vec![Eye::default()], Layout::One(0));
         }
         self.active = self.active.min(self.eyes.len() - 1);
-        self.snap = self.snap.repaired();
+        (self.snap, self.rules) = (self.snap.repaired(), self.rules.repaired());
+        self.handling.look = self.handling.look.repaired();
         self
     }
 }

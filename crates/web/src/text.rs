@@ -31,6 +31,9 @@ extern "C" {
 const HELD: u8 = 1;
 const NEW: u8 = 2;
 
+/// How many lines are written again while they move. More take longer than a frame, so they wait until they are there.
+const AT_ONCE: usize = 2_000;
+
 /// The text editor and what it shows.
 struct Shown {
     text: Text,
@@ -40,11 +43,14 @@ struct Shown {
 impl Shown {
     /// Brings the text up to date with a part, or with what a tool would make of it.
     fn follow(&mut self, part: &Part) {
-        let answer = part.answer();
-        let document = answer.map_or(part.document(), |answer| &answer.document);
+        let document = part.shown();
         if !document.is_same(&self.document) {
+            let ranges = document.changed_ranges(&self.document);
+            if part.is_moving() && ranges.iter().map(|(_, new)| new.len()).sum::<usize>() > AT_ONCE {
+                return;
+            }
             let changes = Array::new();
-            for (old, new) in document.changed_ranges(&self.document) {
+            for (old, new) in ranges {
                 let texts: Vec<&str> =
                     document.lines().skip(new.start).take(new.len()).map(|line| line.text()).collect();
                 let text = if texts.is_empty() { JsValue::NULL } else { texts.join("\n").into() };
@@ -60,30 +66,33 @@ impl Shown {
             }
         };
         part.selection().lines.iter().for_each(|id| mark(*id, HELD));
-        answer.iter().flat_map(|answer| &answer.changed).for_each(|id| mark(*id, NEW));
+        part.answer().iter().flat_map(|answer| &answer.changed).for_each(|id| mark(*id, NEW));
         self.text.mark(&marks);
     }
 }
 
-/// Takes over what somebody typed.
-fn typed(app: App, shown: &Rc<RefCell<Option<Shown>>>, lines: Range<usize>, text: &str, joins: bool) {
+/// Takes over what somebody typed. The lines are those of the text editor, which may show what a tool would make.
+fn typed(app: App, shown: &RefCell<Option<Shown>>, lines: Range<usize>, text: &str, joins: bool) {
+    let Some(shown) = &mut *shown.borrow_mut() else { return };
     let step = if joins { Step::Same } else { Step::New };
     let texts: Vec<&str> = text.split('\n').collect();
-    let after = app.change(|editor| {
-        editor.write(lines, &texts, step)?;
-        Ok(editor.part().map(|part| part.document().clone()))
+    app.change(|editor| {
+        let Some(part) = editor.part() else { return Ok(()) };
+        let own = part.document().positions_from(&shown.document, lines.clone());
+        editor.write(own, &texts, step)
     });
-    // The text editor shows this already.
-    if let (Some(Some(document)), Some(shown)) = (after, &mut *shown.borrow_mut()) {
-        shown.document = document;
+    // The text editor shows this already, whatever became of the part.
+    if let Ok(applied) = shown.document.apply(&shown.document.splice(lines, &texts)) {
+        shown.document = applied.document;
     }
 }
 
 /// Selects the lines that the cursor is on.
-fn moved(app: App, lines: Range<usize>) {
-    let editor = app.editor.peek();
-    let Some(part) = editor.part() else { return };
-    let ids = part.document().lines().skip(lines.start).take(lines.len());
+fn moved(app: App, shown: &RefCell<Option<Shown>>, lines: Range<usize>) {
+    let (editor, shown) = (app.editor.peek(), shown.borrow());
+    let (Some(part), Some(shown)) = (editor.part(), &*shown) else { return };
+    let own = part.document().positions_from(&shown.document, lines);
+    let ids = part.document().lines().skip(own.start).take(own.len());
     let drawn = ids.filter(|line| ldraw::Drawn::of(line.meaning()).is_some()).map(|line| line.id());
     let selection = Selection { lines: drawn.collect(), ..Selection::default() };
     drop(editor);
@@ -112,7 +121,10 @@ pub fn TextPlace() -> Element {
                 typed(app, &shown, from as usize..to as usize, &text, joins);
             })
         };
-        let moved = Closure::<dyn Fn(u32, u32)>::new(move |from, to| moved(app, from as usize..to as usize));
+        let moved = {
+            let shown = Rc::clone(&shown);
+            Closure::<dyn Fn(u32, u32)>::new(move |from, to| moved(app, &shown, from as usize..to as usize))
+        };
         let colour = Closure::<dyn Fn(String) -> Option<String>>::new(move |word: String| {
             let editor = app.editor.peek();
             let colour = Colour::parse(&word)?;

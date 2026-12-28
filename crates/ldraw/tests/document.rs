@@ -184,3 +184,21 @@ fn a_reshaped_line_says_the_same_as_a_written_one() {
     let mixed = document.apply(&mixed).unwrap().document;
     assert_eq!(mixed.text(), "3 4 0 0 0 1 0 0 0 1 0\r\n4 1 0 0 0 1.5 0 0 1 1 0 0 1 0");
 }
+
+#[test]
+fn lines_of_a_document_are_found_in_another_one_of_the_same_part() {
+    let part = Document::parse("a\nb\nc\nd");
+    let [_, b, c, _] = [0, 1, 2, 3].map(|at| part.line_at(at).unwrap().id());
+    let new = vec!["x".to_owned(), "y".to_owned()];
+    let edit = [Change::Replace(b, "B".into()), Change::Insert(Place::After(b), new), Change::Remove(c)];
+    // a B x y d
+    let shown = part.apply(&edit.into_iter().collect()).unwrap().document;
+    let found = |start, end| part.positions_from(&shown, start..end);
+    assert_eq!(found(1, 2), 1..2, "a line that says something else");
+    assert_eq!(found(4, 5), 3..4, "a line behind others that are gone or new");
+    assert_eq!(found(2, 4), 2..2, "new lines have no place of their own");
+    assert_eq!(found(1, 3), 1..2, "a line and a new one");
+    assert_eq!(found(0, 5), 0..4, "everything");
+    assert_eq!(shown.positions_from(&part, 2..3), 2..2, "a line that is gone");
+    assert_eq!(part.positions_from(&part, 1..3), 1..3);
+}

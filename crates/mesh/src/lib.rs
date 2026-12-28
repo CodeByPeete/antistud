@@ -3,13 +3,32 @@
 //! [`Vector`], [`Matrix`] and [`Placement`] work with any [`Scalar`]: exact decimals for what people read and
 //! write, 64-bit floats for calculating and 32-bit floats for drawing.
 
+mod bounds;
+mod box_tree;
+mod cells;
+pub mod crossing;
+mod division;
+pub mod drawing;
+mod groups;
 mod key;
+mod lines;
 mod matrix;
 mod nearest;
 pub mod plane;
+mod solid;
+mod sweep;
 mod vector;
 
+pub use bounds::Bounds;
+pub use box_tree::BoxTree;
+pub use division::{Divided, Join, divide};
 pub use key::VertexKey;
+pub use lines::united;
 pub use matrix::{Matrix, Placement};
 pub use nearest::{nearest_on_segment, nearest_on_triangle};
+pub use solid::{Operation, Reduction, Solid, Triangle};
+pub use sweep::{Profile, Segment, Sweep, Swept};
 pub use vector::{Scalar, Vector};
+
+/// A point that is known exactly.
+type Exact = Vector<decimal::Decimal>;

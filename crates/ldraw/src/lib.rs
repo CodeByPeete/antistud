@@ -17,5 +17,9 @@ pub use flatten::{DEEPEST, Flattened, Placed, flatten, flatten_lines};
 pub use library::{Definition, FileKey, Found, Layer, Library};
 pub use meaning::{Backdrop, Constant, Facing, Fault, Meaning, Point, Reference, Shape, ShapeKind};
 pub use outline::{Audience, Drawn, Item, Outline};
-pub use solid::{Extrusion, Form, Operation as SolidOperation, Setting as SolidSetting, Solid};
-pub use texture::{Method, Projection, TextureLine};
+pub use solid::{
+    Compiled, Detail, Form, Operation as SolidOperation, Origin, Setting as SolidSetting, Solid, compile, swept,
+};
+pub use texture::{
+    DataLimit, FoundPicture, Method, Picture, Pictures, Projection, TextureLine, read_data, textured, write_data,
+};

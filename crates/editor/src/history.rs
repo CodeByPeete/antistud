@@ -11,6 +11,15 @@ pub struct Moment {
     pub document: Document,
     /// What is selected.
     pub selection: Selection,
+    /// What isn't shown. Points are hidden with the shapes that use them, so there are none in it.
+    pub hidden: Selection,
+}
+
+impl Moment {
+    /// How much room it takes besides the text.
+    fn size(&self) -> usize {
+        self.selection.len() + self.hidden.len()
+    }
 }
 
 /// Whether a change is a step of its own for undo.
@@ -24,11 +33,16 @@ pub enum Step {
 
 /// How many steps can be undone. Moments share all lines that are equal, so each one is small.
 const DEEPEST: usize = 5_000;
+/// How much may be selected or hidden in all past moments together, as every one keeps that for itself. The last step
+/// can be undone in any case.
+const LARGEST: usize = 4_000_000;
 
 /// All moments of a part since it was opened.
 #[derive(Clone, Debug, Default)]
 pub struct History {
     past: VecDeque<Moment>,
+    /// The size of all of them.
+    size: usize,
     now: Moment,
     future: Vec<Moment>,
 }
@@ -52,38 +66,41 @@ impl History {
     /// Goes on to another moment.
     pub fn change(&mut self, next: Moment, step: Step) {
         let before = std::mem::replace(&mut self.now, next);
+        match step {
+            Step::New => self.remember(before),
+            Step::Same => self.future.clear(),
+        }
+    }
+
+    /// Makes one step of everything that is different now from a moment before.
+    pub fn remember(&mut self, before: Moment) {
         self.future.clear();
-        if step == Step::New {
-            self.past.push_back(before);
-            if self.past.len() > DEEPEST {
-                self.past.pop_front();
-            }
+        self.size += before.size();
+        self.past.push_back(before);
+        while self.past.len() > DEEPEST || self.size > LARGEST && self.past.len() > 1 {
+            self.size -= self.past.pop_front().map_or(self.size, |first| first.size());
         }
     }
 
     /// Goes back one step. Says whether there was one.
     pub fn undo(&mut self) -> bool {
         let Some(before) = self.past.pop_back() else { return false };
+        self.size -= before.size();
         self.future.push(std::mem::replace(&mut self.now, before));
         true
     }
 
-    /// Changes the present without a step, with the same lines and points in other places.
+    /// Changes the present without a step, with the same lines and points in other places. Undo doesn't know of it
+    /// before [`remember`](Self::remember) tells.
     pub fn adjust(&mut self, document: Document, points: BTreeMap<VertexKey, Point>) {
         self.now.document = document;
         self.now.selection.points = points;
     }
 
-    /// Goes back one step for good, as if it had never been there.
-    pub fn withdraw(&mut self) {
-        if let Some(before) = self.past.pop_back() {
-            self.now = before;
-        }
-    }
-
     /// Goes forward again. Says whether there was a step.
     pub fn redo(&mut self) -> bool {
         let Some(after) = self.future.pop() else { return false };
+        self.size += self.now.size();
         self.past.push_back(std::mem::replace(&mut self.now, after));
         true
     }
@@ -96,5 +113,22 @@ impl History {
     /// Whether [`History::redo`] would do something.
     pub fn can_redo(&self) -> bool {
         !self.future.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ldraw::LineId;
+
+    use super::*;
+
+    #[test]
+    fn the_last_step_can_always_be_undone() {
+        let many = (0..=LARGEST as u32).map(|at| (LineId::from_number(0), at)).collect();
+        let selection = Selection { inside: many, ..Selection::default() };
+        let mut history = History::new(Document::default());
+        history.change(Moment { selection, ..Moment::default() }, Step::New);
+        history.change(Moment::default(), Step::New);
+        assert_eq!([history.undo(), history.undo()], [true, false]);
     }
 }

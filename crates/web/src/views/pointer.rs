@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
-use editor::{Button, Deed, Hand, Held, Press, Sight};
+use editor::{Button, Deed, Hand, Held, Hint, Press, Sight};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 
@@ -21,6 +21,7 @@ pub struct Handlers {
     pub up: Callback<PointerEvent>,
     pub cancel: Callback,
     pub leave: Callback,
+    pub twice: Callback<MouseEvent>,
     pub wheel: Callback<WheelEvent>,
 }
 
@@ -31,6 +32,25 @@ const NOTCH: f64 = 100.0;
 pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
     let mut here = canvas.pointer;
     let hand = use_hook(|| Rc::new(RefCell::new(Hand::default())));
+    let aim = {
+        let (canvas, hand) = (canvas.clone(), hand.clone());
+        move |at: Option<[f64; 2]>| {
+            let (editor, viewing) = (app.editor.peek(), app.viewing.peek());
+            let aimed = at.and_then(|at| {
+                canvas.with_stages(|stages| {
+                    let sight = Sight { editor: &editor, viewing: &viewing, stages, room: *canvas.room.peek() };
+                    hand.borrow().aims_at(&sight, at)
+                })
+            });
+            let mut hint = canvas.hint;
+            let before = hint.peek().as_ref().map(|(eye, hint)| (*eye, hint.picked.clone()));
+            if aimed != before {
+                let shown =
+                    |(eye, picked): (usize, _)| Some((eye, Hint::new(&editor, viewing.eyes.get(eye)?.part?, picked)));
+                hint.set(aimed.and_then(shown));
+            }
+        }
+    };
     let act = {
         let canvas = canvas.clone();
         move |act: &mut dyn FnMut(&mut Hand, &Sight<'_>) -> Vec<Deed>| {
@@ -63,11 +83,13 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
         }
     });
     let moved = use_callback({
-        let act = act.clone();
+        let (act, aim) = (act.clone(), aim.clone());
         move |event: PointerEvent| {
             let (at, held) = (place(&event), held(event.modifiers()));
             here.set(Some(at));
             act(&mut |hand, sight| hand.moved(sight, event.pointer_id(), at, held));
+            // A finger hides what it is over, and only moves while it is pressed.
+            aim((event.pointer_type() != "touch").then_some(at));
         }
     });
     let up = use_callback({
@@ -80,7 +102,17 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
         let act = act.clone();
         move |()| act(&mut |hand, _| hand.cancel())
     });
-    let leave = use_callback(move |()| here.set(None));
+    let twice = use_callback({
+        let act = act.clone();
+        move |event: MouseEvent| {
+            let point = event.element_coordinates();
+            act(&mut |hand, sight| hand.press_twice(sight, [point.x, point.y]));
+        }
+    });
+    let leave = use_callback(move |()| {
+        here.set(None);
+        aim(None);
+    });
     let wheel = use_callback({
         let canvas = canvas.clone();
         move |event: WheelEvent| {
@@ -111,14 +143,15 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
         }
     });
     use_hook(|| listen(act, here));
-    Handlers { down, moved, up, cancel, leave, wheel }
+    Handlers { down, moved, up, cancel, leave, twice, wheel }
 }
 
 /// Lets a deed of the hand happen. Only what it changes is told to have changed.
 fn perform(mut app: App, deed: Deed) {
     match deed {
         Deed::View(deed) => app.viewing.with_mut(|viewing| deed.apply(viewing)),
-        Deed::Edit(deed) => drop(app.change(|editor| deed.apply(editor))),
+        Deed::Edit(deed) => drop(app.change(|editor| deed.apply(editor, &app.viewing.peek()))),
+        Deed::Fail(problem) => app.say(problem.to_string()),
         Deed::Menu(eye, [x, y]) => app.overlay.set(Popover::over_views(Menu::View(eye), x, y).map(Overlay::Popover)),
     }
 }

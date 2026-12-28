@@ -3,6 +3,7 @@ use std::fmt;
 use decimal::Decimal;
 use ldraw::Point;
 use mesh::{Matrix, Placement, Vector};
+use tools::measure::exact;
 use tools::{Axes, turn};
 
 use crate::{Act, Snap};
@@ -32,7 +33,7 @@ impl Motion {
             _ if axes == Axes::NONE => None,
             Act::Select => None,
             Act::Move | Act::All => Some(Self::Move(snap.along(axes, forward))),
-            Act::Rotate if axes == Axes::ALL => Some(Self::Roll(exact(toward), turn)),
+            Act::Rotate if axes == Axes::ALL => Some(Self::Roll(exact(toward.to()), turn)),
             Act::Rotate => Some(Self::Turn(axes, turn)),
             Act::Scale => Some(Self::Scale(axes, snap.factor(if forward { 1 } else { -1 }))),
         }
@@ -92,14 +93,5 @@ impl fmt::Display for Motion {
 /// Turns by degrees around a direction of length 1. Quarter turns around the axes of the part are exact.
 fn rotation(around: Point, degrees: Decimal) -> Matrix<Decimal> {
     let (sin, cos) = turn(degrees);
-    Matrix::from_columns(
-        Vector::AXES
-            .map(|axis| axis * cos + around.cross(axis) * sin + around * (around.dot(axis) * (Decimal::ONE - cos))),
-    )
-}
-
-/// A direction of the screen without the traces of calculating with floats.
-pub(super) fn exact(direction: Vector) -> Point {
-    const PLACES: i32 = 15;
-    direction.map(|value| Decimal::from_f64(value).round_places(PLACES).stripped())
+    Matrix::turning(around, sin, cos)
 }

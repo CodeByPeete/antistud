@@ -81,7 +81,7 @@ fn far_end(shape: &Shape) -> Option<(usize, Point)> {
 pub fn with_length(shape: &Shape, length: Decimal) -> Option<Shape> {
     let (at, direction) = far_end(shape).filter(|_| (LENGTHS[0]..=LENGTHS[1]).contains(&length))?;
     let mut shape = shape.clone();
-    shape.points_mut()[at] = tidied(shape.points()[0] + direction * length);
+    shape.points_mut()[at] = exact(shape.points()[0] + direction * length);
     Some(shape)
 }
 
@@ -111,19 +111,21 @@ pub fn with_angle(shape: &Shape, degrees: Decimal, locked: bool) -> Option<Shape
     };
     let angle = radians(degrees);
     let mut shape = shape.clone();
-    shape.points_mut()[2] = tidied(*corner + (along * angle.cos() + across * angle.sin()) * length);
+    shape.points_mut()[2] = exact(*corner + (along * angle.cos() + across * angle.sin()) * length);
     Some(shape)
 }
 
-fn tidied(point: Point) -> Point {
-    point.map(|value| value.tidy(Tidy::Usual))
+/// A calculated point without the last places, where rounding leaves its traces. Everything that people type stays.
+pub fn exact(point: Point) -> Point {
+    const PLACES: i32 = 15;
+    point.map(|value| value.round_places(PLACES).stripped())
 }
 
 /// A line for people that tells what a measuring line shows. Distances along the axes are seen in `axes`.
 pub fn comment(shape: &Shape, axes: &Matrix<Decimal>) -> Option<String> {
     match (shape.kind(), shape.points()) {
         (ShapeKind::Distance, [a, b]) => {
-            let [x, y, z] = tidied(axes.transposed() * (*a - *b)).0;
+            let [x, y, z] = exact(axes.transposed() * (*a - *b)).0;
             Some(format!("0 //~  DIST: {} DX: {x} DY: {y} DZ: {z}", length(shape)?))
         }
         (ShapeKind::Protractor, _) => Some(format!(
@@ -177,5 +179,21 @@ mod tests {
         let (before, after) = (on_picture(&picture), on_picture(&larger));
         assert!((0..2).all(|axis| (before[axis] - after[axis]).abs() < 1e-5), "{before:?} {after:?}");
         assert_eq!(calibrated(&picture, [line[0]; 2], Decimal::ONE), None);
+    }
+
+    /// proves: INT-088 DLG-016 DLG-017 DLG-018 DLG-019
+    #[test]
+    fn a_length_in_one_unit_gives_the_others() {
+        let texts = |lengths: Lengths| {
+            [lengths.ldu, lengths.mm, lengths.studs, lengths.inches].map(|length| length.stripped().to_string())
+        };
+        assert_eq!(texts(Lengths::from_ldu(Decimal::new(64, 0))), ["64", "25.6", "3.2", "1"]);
+        assert_eq!(
+            texts(Lengths::from_mm(Decimal::new(-8, 0))),
+            ["-20", "-8", "-1", "-.31496062992125984251968503937008"]
+        );
+        assert_eq!(texts(Lengths::from_studs(Decimal::new(225, 2))), ["45", "18", "2.25", ".703125"]);
+        assert_eq!(texts(Lengths::from_inches(Decimal::new(5, 1))), ["32", "12.8", "1.6", ".5"]);
+        assert_eq!(texts(Lengths::from_ldu(Decimal::new(17, 0)))[2], ".9", "studs have one place: .85 goes up");
     }
 }

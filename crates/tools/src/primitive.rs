@@ -5,7 +5,7 @@ use ldraw::primitive::{Band, Form, Primitive, Side, Torus};
 use ldraw::{Change, Document, Drawn, Edit, Place, Shape, ShapeKind};
 
 use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, NewFile, Operation, Output, Refusal, Section, Select};
 
 choice! {
     /// What a primitive looks like.
@@ -196,14 +196,23 @@ impl Operation for MakePrimitive {
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let primitive = self.primitive()?;
-        // Whoever wants a file of its own can take it along.
-        Ok(Output { text: Some(primitive.file(None)), ..made(input.place, Vec::new(), &primitive.shapes()) })
+        let file = NewFile {
+            path: format!("p/{}", primitive.name().replace('\\', "/")),
+            text: primitive.file(None),
+            is_official: primitive.is_official(),
+        };
+        Ok(Output { file: Some(file), ..made(input.place, Vec::new(), &primitive.shapes()) })
     }
 }
 
 /// What a tool answers that adds these lines.
 pub(crate) fn added(place: Place, lines: Vec<String>, counts: Vec<Count>) -> Output {
-    Output { edit: Edit { changes: vec![Change::Insert(place, lines)] }, select: Select::Added, counts, text: None }
+    Output {
+        edit: Edit { changes: vec![Change::Insert(place, lines)] },
+        select: Select::Added,
+        counts,
+        ..Output::default()
+    }
 }
 
 /// What a tool answers that adds these shapes, below lines that say something about them.
@@ -238,6 +247,7 @@ pub fn coverage(text: &Document, sample: &Document) -> Option<Coverage> {
             Drawn::Shape(shape) if shape.kind() == ShapeKind::Conditional => None,
             Drawn::Shape(shape) => Some((at, shape.to_string())),
             Drawn::Reference(reference) => Some((at, reference.to_string())),
+            Drawn::Solid { solid, .. } => Some((at, solid.to_string())),
         })
     }
     let wanted: HashSet<String> = drawn(sample).map(|(_, line)| line).collect();

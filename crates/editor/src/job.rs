@@ -23,10 +23,12 @@ pub struct Job {
     pub(crate) document: Document,
     pub(crate) selection: Selection,
     pub(crate) file: Option<FileKey>,
-    /// The files that the part uses.
+    /// The files that the part uses, and which primitives exist.
     pub(crate) library: Arc<Library>,
     pub(crate) palette: Arc<Palette>,
     pub(crate) place: Place,
+    /// The fonts that the settings name.
+    pub(crate) fonts: Fonts,
 }
 
 /// What came out of a [`Job`].
@@ -46,7 +48,7 @@ impl Job {
             palette: &self.palette,
             selection: &self.selection,
             place: self.place,
-            fonts: &Fonts::default(),
+            fonts: &self.fonts,
             progress,
         };
         JobResult { work: self.work, output: self.tool.run(&input, &self.setup) }

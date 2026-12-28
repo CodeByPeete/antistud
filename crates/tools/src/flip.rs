@@ -1,7 +1,9 @@
-use ldraw::{Change, Edit, Meaning, Place, Reference, ShapeKind};
+use std::collections::BTreeMap;
+
+use ldraw::{Change, Edit, LineId, Meaning, Outline, Place, Reference, ShapeKind};
 use mesh::{Matrix, Placement};
 
-use crate::files::{Flatness, inverting_line};
+use crate::files::Flatness;
 use crate::settings::settings;
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
 
@@ -18,6 +20,9 @@ impl Operation for Flip {
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut flatness = Flatness::new(input.library);
+        let items = Outline::new(input.document).items;
+        let inverting: BTreeMap<LineId, LineId> =
+            items.iter().filter_map(|item| Some((item.line, item.inverted?))).collect();
         let mut changes = Vec::new();
         let mut count = 0;
         for line in input.document.lines().filter(|line| input.selection.lines.contains(&line.id())) {
@@ -31,8 +36,8 @@ impl Operation for Flip {
                 }
                 Meaning::Reference(reference) => {
                     let flat = flatness.axis(&reference.name);
-                    changes.push(match (inverting_line(input.document, line.id()), flat) {
-                        (Some(inverting), _) => Change::Remove(inverting),
+                    changes.push(match (inverting.get(&line.id()), flat) {
+                        (Some(inverting), _) => Change::Remove(*inverting),
                         // Seen from the other side a flat file is its mirror image, so nothing else has to say it.
                         (None, Some(axis)) => {
                             let mut columns = reference.placement.matrix.columns();

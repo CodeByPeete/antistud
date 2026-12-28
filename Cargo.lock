@@ -1881,6 +1881,7 @@ dependencies = [
  "imbl",
  "mesh",
  "oracle",
+ "png",
  "serde",
 ]
 
@@ -2255,6 +2256,8 @@ version = "0.1.0"
 dependencies = [
  "decimal",
  "ldraw",
+ "mesh",
+ "tools",
 ]
 
 [[package]]

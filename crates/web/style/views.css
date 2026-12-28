@@ -131,13 +131,14 @@
   font-size: 12px;
   color: var(--soft);
   pointer-events: none;
+  align-items: end;
   white-space: nowrap;
   max-width: calc(50% - 230px);
 }
 
 .status .notes {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  text-wrap: balance;
 }
 
 .status b {
@@ -173,7 +174,7 @@
   color: var(--ink);
 }
 
-.hint {
+.guide {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -233,6 +234,18 @@
 
 .sketches .on-colour {
   color: #fff;
+}
+
+.sketches .held + .on-colour {
+  color: var(--on);
+}
+
+/* Numbers have to be read on any colour of the part. */
+.sketches text:not(.on-colour) {
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 
 .sketches text {

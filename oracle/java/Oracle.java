@@ -31,16 +31,23 @@ import org.nschmidt.ldparteditor.workbench.*;
  * <li>{@code points}: points to select as well, such as {@code 1 0 0;0 2 0}, the last one last;
  * <li>{@code view}: from where the part is seen, as the nine numbers of the view's rotation;
  * <li>{@code handle}: where the manipulator is, as three numbers and its three axes;
- * <li>{@code result=selection}: write what is selected afterwards instead of the text.
+ * <li>{@code result}: what to write instead of the text: {@code selection}, {@code bodies} for the selected solids only, or {@code handle} for the manipulator as a
+ * line of type 1.
  * </ul>
  * The tools are in the classes named in {@link #GROUPS}; a class that isn't there is left out.
  */
 public final class Oracle {
     interface Tool { void run(VertexManager v, Map<String, String> keys) throws Exception; }
     /** Tools that belong together. */
-    interface Group { void addTo(Map<String, Tool> tools); }
-    private static final String[] GROUPS = {"Place", "Repair", "Cut", "Make", "Solids", "Select"};
+    interface Group {
+        void addTo(Map<String, Tool> tools);
+        default void addReports(Map<String, Report> reports) { }
+    }
+    private static final String[] GROUPS = {"Place", "Repair", "Cut", "Make", "Solids", "Select", "Hand", "Views"};
     private static final Map<String, Tool> TOOLS = new HashMap<>();
+    /** Reports about a file instead of changing it. */
+    interface Report { String make(DatFile d) throws Exception; }
+    private static final Map<String, Report> REPORTS = new HashMap<>(Map.of("flatten", Oracle::flatten, "problems", Oracle::problems));
     static {
         TOOLS.put("none", (v, k) -> { });
         TOOLS.put("edger2", (v, k) -> v.addEdges(fill(new Edger2Settings(), k)));
@@ -54,7 +61,9 @@ public final class Oracle {
         TOOLS.put("loop", (v, k) -> v.subdivideLoop(false));
         for (String name : GROUPS) {
             try {
-                ((Group) Class.forName(name).getDeclaredConstructor().newInstance()).addTo(TOOLS);
+                Group group = (Group) Class.forName(name).getDeclaredConstructor().newInstance();
+                group.addTo(TOOLS);
+                group.addReports(REPORTS);
             } catch (ClassNotFoundException e) {
                 // Not built yet.
             } catch (ReflectiveOperationException e) {
@@ -62,10 +71,6 @@ public final class Oracle {
             }
         }
     }
-
-    /** Reports about a file instead of changing it. */
-    private interface Report { String make(DatFile d) throws Exception; }
-    private static final Map<String, Report> REPORTS = Map.of("flatten", Oracle::flatten, "problems", Oracle::problems);
 
     /** Every shape of the file and of all files in it, one per line, without anything else. */
     private static String flatten(DatFile d) throws Exception {
@@ -96,7 +101,7 @@ public final class Oracle {
     }
 
     /** What the editor lists as problems: line, kind, code and message. */
-    private static String problems(DatFile d) throws Exception {
+    static String problems(DatFile d) throws Exception {
         StringBuilder out = new StringBuilder();
         int n = 0;
         for (String line : Files.readAllLines(Path.of(d.getOldName()))) {
@@ -115,6 +120,7 @@ public final class Oracle {
         @Override public void updateTreeUnsavedEntries() { }
         @Override public void disableSelectionTab() { }
         @Override public void updateBgPictureTab() { }
+        @Override public void updateInitialScale(BigDecimal length, BigDecimal factor, boolean keepsLength) { }
         @Override public org.eclipse.swt.widgets.Shell getShell() { return null; }
         @Override public org.nschmidt.ldparteditor.composite.Composite3D getCurrentCoposite3d() { return view; }
     }
@@ -214,6 +220,22 @@ public final class Oracle {
         for (GData g : v.getSelectedData()) if (names.containsKey(g)) out.add(names.get(g));
         for (Vertex p : v.getSelectedVertices()) out.add("point " + p.xp.stripTrailingZeros().toPlainString() + " " + p.yp.stripTrailingZeros().toPlainString() + " " + p.zp.stripTrailingZeros().toPlainString());
         return String.join("\n", out) + "\n";
+    }
+
+    /** Every selected solid body. The original keeps them apart from everything else that is selected. */
+    private static String bodies(DatFile d) {
+        StringBuilder out = new StringBuilder();
+        Set<GDataCSG> selected = GDataCSG.getSelection(d);
+        for (int n = 1; d.getDrawPerLineNoClone().containsKey(n); n++)
+            if (d.getDrawPerLineNoClone().getValue(n) instanceof GDataCSG g && selected.contains(g)) out.append("line ").append(n).append('\n');
+        return out.toString();
+    }
+
+    private static String handle(DatFile d) {
+        var m = d.getLastSelectedComposite().getManipulator();
+        BigDecimal[] p = m.getAccuratePosition(), x = m.getAccurateXaxis(), y = m.getAccurateYaxis(), z = m.getAccurateZaxis();
+        BigDecimal[] all = {p[0], p[1], p[2], x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]};
+        return "1 0 " + java.util.Arrays.stream(all).map(BigDecimal::toPlainString).collect(java.util.stream.Collectors.joining(" ")) + " handle\n";
     }
 
     static <T> T fill(T settings, Map<String, String> keys) throws Exception {
@@ -337,6 +359,8 @@ public final class Oracle {
             catch (Exception e) { failure = e.toString(); }
             long ms = (System.nanoTime() - t) / 1_000_000;
             if ("selection".equals(keys.get("result"))) result = selection(d);
+            if ("bodies".equals(keys.get("result"))) result = bodies(d);
+            if ("handle".equals(keys.get("result"))) result = handle(d);
             d.getVertexManager().setModifiedNoSync();
             Path out = Path.of(job[1]);
             if (out.getParent() != null) Files.createDirectories(out.getParent());

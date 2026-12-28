@@ -1,8 +1,11 @@
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::fmt;
 
 use decimal::Tidy;
-use ldraw::{Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Shape, flatten};
+use ldraw::{
+    Change, Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Shape, flatten,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{Field, Settings, Setup, WrongSetting};
@@ -101,6 +104,15 @@ pub enum Select {
     These(Selection),
 }
 
+/// What isn't shown afterwards. Everything else is.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hidden {
+    /// Lines the part had before.
+    pub lines: BTreeSet<LineId>,
+    /// New lines, by their positions among all lines the tool added.
+    pub added: BTreeSet<usize>,
+}
+
 /// What a tool answers.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Output {
@@ -108,10 +120,54 @@ pub struct Output {
     pub edit: Edit,
     /// What is selected afterwards.
     pub select: Select,
+    /// What isn't shown afterwards, if the tool changes that.
+    pub hide: Option<Hidden>,
     /// What was made or found, the most important first.
     pub counts: Vec<Count>,
     /// A text to take along, such as a line that isn't complete yet.
     pub text: Option<String>,
+    /// The same as a file of its own.
+    pub file: Option<NewFile>,
+}
+
+impl Output {
+    /// Of a tool that only changes lines, with the words for one and for several of them. What says the same as before
+    /// isn't a change.
+    pub(crate) fn changing(input: &Input<'_>, mut edit: Edit, one: &'static str, several: &'static str) -> Self {
+        let line = |id: &LineId| input.document.line(*id);
+        edit.changes.retain(|change| match change {
+            Change::Replace(id, text) => line(id).is_none_or(|line| line.text() != text),
+            Change::Reshape(id, new) => {
+                line(id).is_none_or(|line| !matches!(line.meaning(), Meaning::Shape(old) if old == new))
+            }
+            Change::Remove(_) | Change::Insert(..) => true,
+        });
+        let counts = vec![Count::new(edit.changes.len(), one, several)];
+        Self { edit, counts, ..Self::default() }
+    }
+
+    /// New lines at a place instead of some others. Nothing is selected afterwards.
+    pub fn replacing<T: ToString>(
+        others: impl IntoIterator<Item = LineId>,
+        place: Place,
+        new: impl IntoIterator<Item = T>,
+    ) -> Self {
+        let new: Vec<String> = new.into_iter().map(|line| line.to_string()).collect();
+        let new = (!new.is_empty()).then_some(Change::Insert(place, new));
+        let edit = others.into_iter().map(Change::Remove).chain(new).collect();
+        Self { edit, select: Select::These(Selection::default()), ..Self::default() }
+    }
+}
+
+/// A file that a tool has made beside its changes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewFile {
+    /// Where it belongs in the library, with `/` between folders.
+    pub path: String,
+    /// Its text.
+    pub text: String,
+    /// Whether the official library takes files like this one.
+    pub is_official: bool,
 }
 
 /// Why a tool can't do anything.

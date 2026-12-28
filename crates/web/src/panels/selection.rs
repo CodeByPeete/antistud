@@ -1,6 +1,6 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{Editor, Measured, Part, Problem, kind_name, overview, selected};
+use editor::{Editor, Measured, Part, Problem, kind_name, selected};
 use ldraw::{Backdrop, Colour, LineId, Meaning, Point, Reference, Shape, ShapeKind};
 use tools::{Selection, measure};
 
@@ -62,11 +62,8 @@ pub fn SelectionPanel() -> Element {
     rsx! {
         div { class: "heading",
             h3 { "{kind}, line {position}" }
-            for (id, icon, name) in [("previous-item", "previous", "Previous line"), ("next-item", "next", "Next line")] {
-                if editor::commands().any(|command| command.id == id) {
-                    IconButton { icon, label: name, onclick: move |()| app.run(id) }
-                }
-            }
+            IconButton { icon: "previous", label: "Previous line", onclick: move |()| app.run("select-previous") }
+            IconButton { icon: "next", label: "Next line", onclick: move |()| app.run("select-next") }
         }
         {details}
         p { class: "source", "{line.text()}" }
@@ -81,8 +78,10 @@ pub fn SelectionPanel() -> Element {
 fn Overview() -> Element {
     let app = use_app();
     let canvas = use_context::<Canvas>();
-    let kinds = use_memo(move || app.editor.read().part().map(|part| overview(part.document())).unwrap_or_default());
+    let kinds =
+        use_memo(move || app.editor.read().part().map(|part| part.contents().kinds.clone()).unwrap_or_default());
     let size = use_memo(move || canvas.size());
+    let hidden = use_memo(move || app.editor.read().part().map_or(0, |part| part.hidden().len()));
     let studs = |size: f64, whole: f64, word: &str| {
         let number = Decimal::from_f64(size / whole).round_places(2).stripped();
         if number == Decimal::ONE { format!("1 {word}") } else { format!("{number} {word}s") }
@@ -101,15 +100,19 @@ fn Overview() -> Element {
                 class: "row",
                 title: "Select them",
                 onclick: {
-                    let selection = Selection { lines: lines.clone(), ..Selection::default() };
+                    let lines = lines.clone();
                     move |_| {
-                        app.change(|editor| editor.select(selection.clone()));
+                        let lines = lines.iter().copied().collect();
+                        app.change(|editor| editor.select(Selection { lines, ..Selection::default() }));
                     }
                 },
                 i { class: "dot o{at}" }
                 span { "{name}s" }
                 small { "{lines.len()}" }
             }
+        }
+        if hidden() > 0 {
+            Row { icon: "eye", text: "Show what is hidden", note: "{hidden}", onclick: move |()| app.run("show-all") }
         }
         if let Some([width, height, depth]) = size() {
             h3 { "Size" }
@@ -184,7 +187,7 @@ fn Corners(line: LineId, shape: Shape) -> Element {
         app.change(|editor| {
             let mut point = corner(editor, line, at)?;
             point[axis] = value;
-            editor.set_point(line, at, point, given.step)
+            editor.set_point(&app.viewing.peek(), line, at, point, given.step)
         });
     };
     rsx! {
@@ -215,7 +218,7 @@ fn Corners(line: LineId, shape: Shape) -> Element {
                 value: length.round_places(8).stripped(),
                 step: step(),
                 onchange: move |(value, step)| {
-                    app.change(|editor| editor.set_length(line, value, step));
+                    app.change(|editor| editor.set_length(&app.viewing.peek(), line, value, step));
                 },
             }
         }
@@ -226,7 +229,7 @@ fn Corners(line: LineId, shape: Shape) -> Element {
                 value: angle.stripped(),
                 step: Decimal::ONE,
                 onchange: move |(value, step)| {
-                    app.change(|editor| editor.set_angle(line, value, locked(), step));
+                    app.change(|editor| editor.set_angle(&app.viewing.peek(), line, value, locked(), step));
                 },
             }
             Switch { label: "Keep the other angle", on: locked(), onchange: move |on| locked.set(on) }
@@ -378,8 +381,7 @@ fn Centre() -> Element {
         let Some(value) = number(app, &given.text) else { return };
         let mut by = Point::ZERO;
         by[axis] = value - middle.peek()[axis];
-        let tidy = app.viewing.peek().snap.tidy();
-        app.change(|editor| editor.transform(&mesh::Placement::at(by), tidy));
+        app.change(|editor| editor.transform(&mesh::Placement::at(by), &app.viewing.peek()));
     };
     rsx! {
         div { class: "field",
@@ -405,8 +407,8 @@ fn Neighbours() -> Element {
     rsx! {
         Switch {
             label: "Move neighbours too",
-            on: app.editor.read().moves_neighbours,
-            onchange: move |on| app.editor.write().moves_neighbours = on,
+            on: app.viewing.read().handling.takes_neighbours,
+            onchange: move |on| app.viewing.write().handling.takes_neighbours = on,
         }
     }
 }

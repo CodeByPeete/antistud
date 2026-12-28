@@ -4,7 +4,6 @@ use decimal::{Decimal, Tidy};
 use ldraw::{Change, Edit, LineId, Meaning, Point, Reference};
 use mesh::{Placement, VertexKey};
 
-use crate::grip::ends;
 use crate::settings::{Axes, Kind, Start, Unit, choice, settings};
 use crate::sound::sound;
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
@@ -149,7 +148,7 @@ impl Things {
         let selected = flattened.shapes.iter().filter(|placed| input.selection.lines.contains(&placed.line));
         for placed in selected {
             let mut own = lines.get(&placed.line).map(|at| last(&joined, *at));
-            for point in ends(&placed.shape) {
+            for point in placed.shape.ends() {
                 let place = direction.dot(*point);
                 let known = own.unwrap_or_else(|| {
                     joined.push(all.len());
@@ -337,19 +336,17 @@ impl Operation for SnapToGrid {
     const FORMERLY: &'static [&'static str] = &["Snap To Grid"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let grip = input.grip(self.neighbours, Tidy::Usual);
+        let mut grip = input.grip(self.neighbours, Tidy::Usual);
         if grip.is_empty() {
             return Err(Refusal::NeedsSelection("what you want to snap".into()));
         }
         let snapped = |point: Point| self.axes.choose(point.map(|value| self.nearest(value)), point);
-        let edit = grip.changed(false, snapped, |reference| Placement {
-            offset: snapped(reference.placement.offset),
-            ..reference.placement
-        });
+        let edit = grip
+            .changed(false, snapped, |whole| Placement { offset: snapped(whole.placement.offset), ..whole.placement });
         let points = crate::keyed(input.selection.points.values().map(|point| snapped(*point)));
         let selection = crate::Selection { points, ..input.selection.clone() };
-        let counts = vec![Count::new(edit.changes.len(), "snapped line", "snapped lines")];
-        Ok(Output { edit, select: Select::These(selection), counts, ..Output::default() })
+        let changed = Output::changing(input, edit, "snapped line", "snapped lines");
+        Ok(Output { select: Select::These(selection), ..changed })
     }
 }
 

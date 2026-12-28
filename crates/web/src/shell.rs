@@ -1,12 +1,12 @@
 use dioxus::prelude::*;
-use editor::{Editor, NarrowPlace, Part, Places, TextSide};
+use editor::{Clip, Editor, NarrowPlace, Part, Places, TextSide};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
-use web_sys::KeyboardEvent as Press;
+use web_sys::{ClipboardEvent, KeyboardEvent as Press};
 
 use crate::app::{App, Overlay, use_viewing};
 use crate::controls::{Icon, IconButton, Splitter, Tabs};
-use crate::overlays::{Notice, Search};
+use crate::overlays::{Ask, Notice, Search};
 use crate::panels::{Colours, Parts, SelectionPanel, Tools};
 use crate::popover::OpenPopover;
 use crate::text::TextPlace;
@@ -65,6 +65,7 @@ pub fn Shell() -> Element {
             Notice {}
             match overlay {
                 Some(Overlay::Search) => rsx! { Search {} },
+                Some(Overlay::Ask(command)) => rsx! { Ask { key: "{command.id}", id: command.id } },
                 Some(Overlay::Popover(popover)) => rsx! { OpenPopover { popover } },
                 None => rsx! {},
             }
@@ -211,16 +212,29 @@ fn Narrow(place: NarrowPlace) -> Element {
 /// Hears every key as long as the page is there, wherever the focus is.
 fn listen(app: App) {
     let hear = Closure::<dyn Fn(Press)>::new(move |event| press(app, &event)).into_js_value();
+    let take = Closure::<dyn Fn(ClipboardEvent)>::new(move |event| paste(app, &event)).into_js_value();
+    let write = Closure::<dyn Fn()>::new(move || begin_writing(app)).into_js_value();
+    // On Linux the middle button pastes what was selected last. That is meant for texts, not for turning a view.
+    let keep = Closure::<dyn Fn(web_sys::MouseEvent)>::new(|event: web_sys::MouseEvent| {
+        if event.button() == 1 && !is_text(event.target()) {
+            event.prevent_default();
+        }
+    });
+    let keep = keep.into_js_value();
     if let Some(window) = web_sys::window() {
         // It only fails for things that are no functions.
+        let _ = window.add_event_listener_with_callback("focusin", write.unchecked_ref());
         let _ = window.add_event_listener_with_callback("keydown", hear.unchecked_ref());
+        let _ = window.add_event_listener_with_callback("paste", take.unchecked_ref());
+        let _ = window.add_event_listener_with_callback("mouseup", keep.unchecked_ref());
+        let _ = window.add_event_listener_with_callback("auxclick", keep.unchecked_ref());
     }
 }
 
 /// Runs the command that belongs to the pressed keys, if there is one.
 fn press(mut app: App, event: &Press) {
     let overlay = *app.overlay.peek();
-    if overlay == Some(Overlay::Search) || event.default_prevented() {
+    if matches!(overlay, Some(Overlay::Search | Overlay::Ask(_))) || event.default_prevented() {
         return;
     }
     if overlay.is_some() && event.key() == "Escape" {
@@ -247,17 +261,57 @@ fn press(mut app: App, event: &Press) {
     if is_typing() && !control {
         return;
     }
-    if let Some(command) = app.settings.peek().command(&keys) {
+    let command = app.settings.peek().command(&keys, &app.editor.peek());
+    if let Some(command) = command {
+        // Texts are copied by the browser. What other programs copied only comes with its own event.
+        if keys == PASTE || is_typing() && ["copy", "cut", "paste"].contains(&command.id) {
+            return;
+        }
         event.prevent_default();
         app.run(command.id);
     }
 }
 
+/// Ends adding shapes by hand as soon as somebody goes on in the text.
+fn begin_writing(mut app: App) {
+    if is_in("[contenteditable=true]") && app.viewing.peek().adding.is_some() {
+        app.viewing.write().adding = None;
+    }
+}
+
+/// The keys with which browsers paste.
+const PASTE: &str = "Ctrl+V";
+
+/// Puts what was copied into the part: lines from any program, or else what was copied last here.
+fn paste(mut app: App, event: &ClipboardEvent) {
+    if is_typing() || event.default_prevented() {
+        return;
+    }
+    let text = event.clipboard_data().and_then(|data| data.get_data("text/plain").ok());
+    match text.and_then(|text| Clip::read(&text)) {
+        Some(clip) => {
+            app.change(|editor| editor.paste(&clip, &mut app.viewing.write()));
+        }
+        None => app.run("paste"),
+    }
+}
+
+/// Whether somebody can write in what an event happened to.
+fn is_text(target: Option<web_sys::EventTarget>) -> bool {
+    let element = target.and_then(|target| target.dyn_into::<web_sys::Element>().ok());
+    element.is_some_and(|element| element.closest("input, [contenteditable=true]").is_ok_and(|text| text.is_some()))
+}
+
 /// Whether keys go into some text.
 pub fn is_typing() -> bool {
+    is_in("input, select, [contenteditable=true]")
+}
+
+/// Whether the focus is on something that a selector matches.
+fn is_in(selector: &str) -> bool {
     web_sys::window()
         .and_then(|window| window.document()?.active_element())
-        .is_some_and(|element| element.matches("input, select, [contenteditable=true]").unwrap_or(false))
+        .is_some_and(|element| element.matches(selector).unwrap_or(false))
 }
 
 /// What a key is called in the keys of a command.

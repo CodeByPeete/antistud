@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use decimal::Decimal;
-use ldraw::{Placed, Point, Shape, ShapeKind};
+use ldraw::{Placed, Point, ShapeKind};
 use mesh::{Matrix, Placement, Scalar, Vector, VertexKey, nearest_on_segment, nearest_on_triangle};
 
 use crate::Selection;
@@ -44,16 +44,16 @@ impl<'a> Surroundings<'a> {
 
     /// The nearest edge: a line or a side of a surface.
     pub fn edge(&self, to: Point) -> Option<[Point; 2]> {
-        let edges = EDGED.into_iter().flat_map(|kinds| self.of(kinds)).flat_map(|placed| sides(&placed.shape));
+        let edges = EDGED.into_iter().flat_map(|kinds| self.of(kinds)).flat_map(|placed| placed.shape.sides());
         let real = to.real();
         nearest(edges.map(|edge| (edge, nearest_on_segment(real, edge.map(Vector::real)))), to)
     }
 
     /// The nearest surface.
-    pub fn face(&self, to: Point) -> Option<&'a Shape> {
+    pub fn face(&self, to: Point) -> Option<&'a Placed> {
         let faces = [&[ShapeKind::Triangle][..], &[ShapeKind::Quad]].into_iter().flat_map(|kinds| self.of(kinds));
         let real = to.real();
-        nearest(faces.map(|placed| (&placed.shape, on_face(real, placed.shape.points().iter().map(|p| p.real())))), to)
+        nearest(faces.map(|placed| (placed, on_face(real, placed.shape.points().iter().map(|p| p.real())))), to)
     }
 
     /// The common direction of all surfaces that have every one of these points.
@@ -64,7 +64,7 @@ impl<'a> Surroundings<'a> {
             let has = keys(placed.shape.points());
             placed.shape.kind().is_face() && wanted.iter().all(|key| has.contains(key))
         });
-        beside.filter_map(|placed| normal(&placed.shape)).fold(Point::ZERO, |sum, normal| sum + normal).unit()
+        beside.filter_map(normal).fold(Point::ZERO, |sum, normal| sum + normal).unit()
     }
 }
 
@@ -73,17 +73,6 @@ fn nearest<T, S: Scalar>(things: impl Iterator<Item = (T, Vector<S>)>, to: Point
     let to = to.real();
     let measured = things.map(|(thing, at)| (thing, (at.real() - to).length()));
     measured.min_by(|(_, a), (_, b)| a.total_cmp(b)).map(|(thing, _)| thing)
-}
-
-/// The edges around a shape, or the edge it is.
-fn sides(shape: &Shape) -> impl Iterator<Item = [Point; 2]> {
-    let points = shape.points().to_vec();
-    let count = match shape.kind() {
-        ShapeKind::Vertex => 0,
-        ShapeKind::Line | ShapeKind::Distance | ShapeKind::Conditional => 1,
-        _ => points.len(),
-    };
-    (0..count).map(move |at| [points[at], points[(at + 1) % points.len()]])
 }
 
 /// The nearest point on a surface.
@@ -100,13 +89,33 @@ fn on_face<S: Scalar>(to: Vector<S>, corners: impl Iterator<Item = Vector<S>>) -
     }
 }
 
-/// The direction of a surface: against it, its corners go clockwise.
-fn normal(shape: &Shape) -> Option<Point> {
-    match *shape.points() {
+/// The surface that is met first by somebody who looks along a line from far away, and where that is.
+pub fn first_surface(shapes: &[Placed], through: Vector, along: Vector) -> Option<(&Placed, Vector)> {
+    let met = |[a, b, c]: [Vector; 3]| {
+        let (u, v, way) = (b - a, c - a, through - a);
+        let (across, turned) = (along.cross(v), way.cross(u));
+        let size = u.dot(across);
+        let (at_u, at_v) = (way.dot(across) / size, along.dot(turned) / size);
+        (at_u >= 0.0 && at_v >= 0.0 && at_u + at_v <= 1.0).then(|| v.dot(turned) / size)
+    };
+    let faces = shapes.iter().filter(|placed| matches!(placed.shape.kind(), ShapeKind::Triangle | ShapeKind::Quad));
+    let met = faces.filter_map(|placed| {
+        let points: Vec<_> = placed.shape.points().iter().map(|point| point.real()).collect();
+        let parts = points[1..].windows(2).filter_map(|pair| met([points[0], pair[0], pair[1]]));
+        parts.min_by(f64::total_cmp).map(|depth| (placed, depth))
+    });
+    let (placed, depth) = met.min_by(|(_, a), (_, b)| a.total_cmp(b))?;
+    Some((placed, through + along * depth))
+}
+
+/// The direction from the front of a surface to its back. Without a known front, corners go counter-clockwise.
+fn normal(placed: &Placed) -> Option<Point> {
+    let normal = match *placed.shape.points() {
         [a, b, c] => (c - a).cross(b - a).unit(),
         [a, b, c, d] => (d - b).cross(c - a).unit(),
         _ => None,
-    }
+    };
+    normal.map(|normal| if placed.clockwise == Some(true) { -normal } else { normal })
 }
 
 /// The point in the middle of all different points.
@@ -158,7 +167,7 @@ impl Spot {
                 let edge = around.edge(at)?;
                 (nearest_on_segment(at, edge), facing(edge[1] - edge[0]))
             }
-            Self::Face => (on_face(at, around.face(at)?.points().iter().copied()), None),
+            Self::Face => (on_face(at, around.face(at)?.shape.points().iter().copied()), None),
             Self::PointNormal => (at, toward(around.normal(&[around.point(at)?]))),
             Self::PointDirection => (at, toward(around.point(at)?.unit())),
             Self::EdgeNormal => (at, toward(around.normal(&around.edge(at)?))),
@@ -169,9 +178,9 @@ impl Spot {
 }
 
 /// A pivot on a surface: z like the surface, x along its shortest side.
-pub fn on_surface(shape: &Shape, at: Point) -> Option<Placement<Decimal>> {
-    let z = normal(shape)?;
-    let shortest = sides(shape).min_by(|a, b| {
+pub fn on_surface(surface: &Placed, at: Point) -> Option<Placement<Decimal>> {
+    let z = normal(surface)?;
+    let shortest = surface.shape.sides().min_by(|a, b| {
         let length = |[from, to]: &[Point; 2]| (*to - *from).real().length();
         length(a).total_cmp(&length(b))
     });
@@ -187,6 +196,16 @@ pub fn on_reference(placement: &Placement<Decimal>) -> Option<Placement<Decimal>
     let y = (y - x * x.dot(y)).unit()?;
     let z = (z - x * x.dot(z) - y * y.dot(z)).unit()?;
     Some(Placement { matrix: Matrix::from_columns([x, y, z]), offset: placement.offset })
+}
+
+/// A pivot after a movement. It turns with what moves, but nothing can stretch it.
+pub fn carried(pivot: &Placement<Decimal>, by: &Placement<Decimal>) -> Placement<Decimal> {
+    const EXACT: f64 = 1e-9;
+    let real: Matrix = by.matrix.to();
+    let product = (real * real.transposed()).0;
+    let is_turn = product.iter().zip(Vector::AXES).all(|(row, axis)| (*row - axis).length() < EXACT);
+    let matrix = if is_turn { by.matrix * pivot.matrix } else { pivot.matrix };
+    Placement { matrix, offset: *by * pivot.offset }
 }
 
 /// The movement that puts a used file on a pivot, its axes on those of the pivot. It keeps its size only if asked to.

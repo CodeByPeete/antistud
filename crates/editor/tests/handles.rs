@@ -110,7 +110,11 @@ fn the_handle_under_the_pointer_is_held_and_chosen_axes_go_first() {
     assert_eq!(roles(Some(Handle::Move(X)), Axes([false, true, false])), [Role::Quiet, Role::Held]);
     let both = Handle::Move(X).joined(Handle::Move(Axes::only(1)));
     assert_eq!((both, roles(Some(both), Axes::NONE)), (Handle::Move(XY), [Role::Held; 2]));
-    assert_eq!(Handle::Turn(1).joined(Handle::Turn(0)), Handle::Turn(1), "rings don't work together");
+    assert_eq!(
+        Handle::Turn(Axes::only(1)).joined(Handle::Turn(Axes::only(0))),
+        Handle::Turn(Axes::only(1)),
+        "rings don't work together"
+    );
 }
 
 /// proves: RND-069 RND-070
@@ -133,6 +137,24 @@ fn every_part_of_the_handles_can_be_thicker() {
     assert_eq!(sizes(&sketches(look)), [5.0, 15.0, 5.0, 15.0, 3.5, 2.0]);
     assert_eq!(sizes(&sketches(HandleLook { all: 2.0, ..look })), [10.0, 30.0, 10.0, 30.0, 5.5, 4.0]);
     assert_eq!(serde_json::from_str::<HandleLook>("{}").unwrap(), HandleLook::default());
+    let of = |act, look| {
+        let handling = Handling { look, ..Handling::default() };
+        plain(&Handles::new(Placement::IDENTITY, act, FRONT, &handling))
+    };
+    let rings = |look| sizes(&of(Act::Rotate, look)).iter().filter(|size| **size == 7.5).count();
+    assert_eq!(rings(HandleLook { ring: 3.0, ..HandleLook::default() }), 3);
+    assert_eq!(rings(HandleLook { outer: 3.0, ..HandleLook::default() }), 1);
+    let boxes = |look| {
+        let widths = of(Act::Scale, look).into_iter().filter_map(|sketch| match sketch.form {
+            Form::Area(corners) => Some(corners[1][0] - corners[0][0]),
+            _ => None,
+        });
+        widths.filter(|width| *width == 36.0).count()
+    };
+    assert_eq!(boxes(HandleLook { box_size: 2.0, ..HandleLook::default() }), 2);
+    let stored = r#"{"viewing": {"handling": {"look": {"line": -4.0, "head": 1e300}}}}"#;
+    let look = serde_json::from_str::<editor::Settings>(stored).unwrap().viewing.handling.look;
+    assert_eq!((look.line, look.head), (0.1, 10.0), "as far as they make sense");
 }
 
 /// proves: GEB-064
@@ -187,20 +209,22 @@ fn rings_turn_with_the_pointer() {
             if frame.away().dot(Vector::AXES[axis]).abs() < 0.2 {
                 continue;
             }
-            let motion = turned(frame, Handle::Turn(axis), from * 6.0, to * 2.0);
+            let motion = turned(frame, Handle::Turn(Axes::only(axis)), from * 6.0, to * 2.0);
             assert_eq!(motion, Motion::Turn(Axes::only(axis), number("90")));
             let there = motion.placement(&Placement::IDENTITY) * from.to();
             assert_eq!(there, to.to::<Decimal>(), "what was at one axis is at the next one");
         }
     }
     let right = Vector([1.0, 0.0, 0.0]);
-    let steps = turned(FRONT, Handle::Turn(2), right, Vector([1.0, 0.45, 0.0]));
+    let steps = turned(FRONT, Handle::Turn(Axes::only(2)), right, Vector([1.0, 0.45, 0.0]));
     assert_eq!(steps, Motion::Turn(Axes::only(2), number("22.5")), "24 degrees are two steps");
-    let roll = turned(FRONT, Handle::Roll, right, Vector([0.0, 1.0, 0.0]));
+    let beside = turned(FRONT, Handle::Turn(Axes::only(2)), right, Vector([-1.0, 0.02, 0.0]));
+    assert_eq!(beside, Motion::Turn(Axes::only(2), number("180")), "nobody can point exactly at the other side");
+    let roll = turned(FRONT, Handle::Turn(Axes::ALL), right, Vector([0.0, 1.0, 0.0]));
     let there = roll.placement(&Placement::IDENTITY) * at(1, 0, 0);
     assert_eq!(there, at(0, 1, 0), "the outer ring turns what is seen as well");
     // Seen from its edge, the front of the ring follows the pointer.
-    let motion = handles(Act::Rotate, FRONT).motion(Handle::Turn(1), [300.0; 2], [320.0, 300.0], &snap);
+    let motion = handles(Act::Rotate, FRONT).motion(Handle::Turn(Axes::only(1)), [300.0; 2], [320.0, 300.0], &snap);
     let front = -FRONT.away();
     let moved = motion.placement(&Placement::IDENTITY).matrix.to::<f64>() * front;
     assert!(moved[0] > 0.1, "to the right: {moved:?}");
@@ -224,7 +248,7 @@ fn scaling_goes_in_whole_steps_or_by_a_length() {
     assert_eq!([402.0, 334.0, -900.0].map(|to| scale(&snap, to)), ["1.5", "0.5", "0.25"].map(number));
     let by = Motion::Scale(X, number("1.5"));
     snap.follow(&by);
-    assert_eq!((snap.length, snap.steps().scale), (number("6"), Decimal::ONE), "the usual step stays");
+    assert_eq!((snap.length, snap.steps().scale), (Some(number("6")), Decimal::ONE), "the usual step stays");
     let placement = by.placement(&Placement::at(at(2, 2, 2)));
     assert_eq!(placement * at(4, 4, 4), at(5, 4, 4), "seen from the pivot");
 }

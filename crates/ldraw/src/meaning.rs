@@ -192,14 +192,32 @@ impl Shape {
         self
     }
 
+    /// Its points without the controls of a conditional line, which only tell when it is seen.
+    pub fn ends(&self) -> &[Point] {
+        if self.kind == ShapeKind::Conditional { &self.points[..2] } else { self.points() }
+    }
+
+    /// The edges around it, or the edge it is.
+    pub fn sides(&self) -> impl Iterator<Item = [Point; 2]> {
+        let ends = self.ends();
+        let count = if ends.len() > 2 { ends.len() } else { ends.len() - 1 };
+        (0..count).map(|at| [ends[at], ends[(at + 1) % ends.len()]])
+    }
+
     /// The same surface seen from the other side. Everything else stays.
-    pub fn flipped(mut self) -> Self {
+    pub fn flipped(&self) -> Self {
+        let mut other = self.clone();
+        other.flip();
+        other
+    }
+
+    /// Turns the front of a surface to the other side.
+    pub fn flip(&mut self) {
         match self.kind {
             ShapeKind::Triangle => self.points.swap(0, 1),
             ShapeKind::Quad => self.points.swap(1, 3),
             _ => {}
         }
-        self
     }
 }
 
@@ -252,7 +270,7 @@ pub(crate) fn tidy(value: Decimal) -> Decimal {
     value.tidy(Tidy::Usual)
 }
 
-fn write_point(f: &mut fmt::Formatter<'_>, point: &Vector<Decimal>) -> fmt::Result {
+pub(crate) fn write_point(f: &mut fmt::Formatter<'_>, point: &Vector<Decimal>) -> fmt::Result {
     let [x, y, z] = point.0;
     write!(f, " {x} {y} {z}")
 }
