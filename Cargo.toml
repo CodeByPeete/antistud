@@ -53,6 +53,24 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 
+# The page is loaded before it is used, so what draws no frame and calculates nothing is built small.
+[profile.page]
+inherits = "release"
+
+[profile.page.package]
+naga = { opt-level = "s" }
+wgpu-core = { opt-level = "s" }
+wgpu-hal = { opt-level = "s" }
+glow = { opt-level = "s" }
+wgpu = { opt-level = "s" }
+dioxus-html = { opt-level = "s" }
+dioxus-web = { opt-level = "s" }
+dioxus-core = { opt-level = "s" }
+serde_json = { opt-level = "s" }
+read-fonts = { opt-level = "s" }
+skrifa = { opt-level = "s" }
+png = { opt-level = "s" }
+
 [profile.page-quick]
 inherits = "dev"
 opt-level = 1
