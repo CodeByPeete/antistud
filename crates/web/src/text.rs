@@ -5,7 +5,7 @@ mod looks;
 mod problems;
 
 use dioxus::prelude::*;
-use editor::{Keys, Show, Span, Tab, counted};
+use editor::{Keys, Show, Span, Tab, Writing, counted};
 
 use crate::app::{App, use_app, use_viewing};
 use crate::controls::{IconButton, Tabs};
@@ -30,9 +30,15 @@ pub fn TextPlace() -> Element {
         size.read();
         main.read();
         writer.follow(&app.editor.read(), &issues.read());
-        if let Some(show) = writing.read().show {
+        let Writing { show, reveal, .. } = *writing.read();
+        if let Some(show) = show {
             writer.show(show);
-            app.viewing.write().writing.show = None;
+        }
+        if let Some(line) = reveal {
+            writer.reveal(line);
+        }
+        if show.is_some() || reveal.is_some() {
+            app.viewing.with_mut(|viewing| (viewing.writing.show, viewing.writing.reveal) = (None, None));
         }
     });
     let mount = move |event: Event<MountedData>| {

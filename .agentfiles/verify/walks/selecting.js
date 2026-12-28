@@ -51,5 +51,11 @@ async (page, url, pictures, table) => {
   await press('Next line'); same('the next line', await page.locator('.source').innerText(), table.cube[5]);
   for (let i = 0; i < 3; i++) await press('Next line'); same('round to the first', await page.locator('.source').innerText(), table.cube[3]);
   await press('Previous line'); same('and back', await page.locator('.source').innerText(), table.cube[7]); await shot('lines');
+
+  // The text shows what was picked, and keeps its cursor. In a file so long that only some of it is seen.
+  const long = ['0 Long', ...Array.from({ length: 200 }, (_, at) => `0 // ${at}`), ...table.cube.slice(1)];
+  await table.open('long.dat', long); const near = await table.front(); const cursor = await page.locator('.place').innerText();
+  const held = page.locator('.line-held'); await page.keyboard.press('F3'); same('nothing is selected yet', await held.count(), 0);
+  await click(near(10, 10)); await soon(); same('the text goes to the line', await held.allInnerTexts(), [table.cube[4]]); same('its cursor stays', await page.locator('.place').innerText(), cursor); await shot('text');
   return table.out;
 }

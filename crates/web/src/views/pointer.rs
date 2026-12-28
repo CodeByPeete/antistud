@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
-use editor::{Button, Deed, Hand, Held, Hint, Press, Sight};
+use editor::{Button, Deed, EditDeed, Hand, Held, Hint, Part, Press, Sight};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 
@@ -150,7 +150,14 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
 fn perform(mut app: App, deed: Deed) {
     match deed {
         Deed::View(deed) => app.viewing.with_mut(|viewing| deed.apply(viewing)),
-        Deed::Edit(deed) => drop(app.change(|editor| deed.apply(editor, &app.viewing.peek()))),
+        Deed::Edit(deed) => {
+            let selects = matches!(*deed, EditDeed::Select(..));
+            app.change(|editor| deed.apply(editor, &app.viewing.peek()));
+            let line = app.editor.peek().part().filter(|_| selects).and_then(Part::first_selected);
+            if line.is_some() {
+                app.viewing.write().writing.reveal = line;
+            }
+        }
         Deed::Fail(problem) => app.say(problem.to_string()),
         Deed::Menu(eye, [x, y]) => app.overlay.set(Popover::over_views(Menu::View(eye), x, y).map(Overlay::Popover)),
     }

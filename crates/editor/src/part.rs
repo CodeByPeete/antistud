@@ -174,6 +174,13 @@ impl Part {
         &self.together
     }
 
+    /// The position of the first line that is selected, or that has something that is.
+    pub fn first_selected(&self) -> Option<usize> {
+        let lines = self.marked.iter().chain(self.together.iter().map(|(line, _)| line));
+        let lines = lines.chain(self.selection().inside.iter().map(|(line, _)| line));
+        lines.filter_map(|line| self.document().position(*line)).min()
+    }
+
     /// The part as it is now.
     pub const fn document(&self) -> &Document {
         &self.history.now().document

@@ -178,7 +178,7 @@ fn ColourRow(colours: Vec<Colour>) -> Element {
     let [red, green, blue, _] = shown.unwrap_or([128; 4]);
     rsx! {
         button { class: "row", title: "Show all colours", onclick: move |_| show_colours(app),
-            i { class: "chip", style: "background: rgb({red} {green} {blue})" }
+            i { class: "chip", style: "--chip: rgb({red} {green} {blue})" }
             span { "{name}" }
             if let Colour::Code(code) = colour {
                 small { "{code}" }

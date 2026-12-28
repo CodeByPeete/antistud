@@ -291,6 +291,13 @@ export class Text {
     this.#dispatch({ selection: { anchor, head }, effects });
   }
 
+  /** Scrolls to a line if it isn't seen, with some lines around it. The cursor stays where it is. */
+  reveal(number) {
+    const { doc } = this.view.state;
+    const line = doc.line(Math.min(number + 1, doc.lines));
+    this.#dispatch({ effects: EditorView.scrollIntoView(line.from, { y: "nearest", yMargin: 60 }) });
+  }
+
   /** Lets the keys go here, and offers what can be written at the cursor if wanted. */
   focus(suggests) {
     this.view.focus();
