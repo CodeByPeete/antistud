@@ -8,7 +8,7 @@ use viewport::{Area, Camera, Frame};
 
 use crate::steering::zoomed;
 use crate::{
-    Adding, Corner, Direction, Display, Editor, Handling, Layout, PartId, Snap, SteeringKind, Theme, USUAL_SCALE,
+    Adding, Corner, Direction, Display, Editor, Handling, Layout, PartId, Snap, Span, SteeringKind, Theme, USUAL_SCALE,
     ViewCount, Viewpoint,
 };
 
@@ -64,6 +64,9 @@ pub struct Viewing {
     pub data_limit: DataLimit,
     /// Colours that differ from the usual ones, for a bright and for a dark page.
     pub themes: [Theme; 2],
+    /// What the place of the text shows.
+    #[serde(skip)]
+    pub writing: Writing,
     /// The part that all views were told to show last.
     #[serde(skip)]
     told: Option<PartId>,
@@ -224,6 +227,56 @@ pub enum Aim {
     Subparts,
 }
 
+/// What the place of the text shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Writing {
+    /// Which side of what is written.
+    pub tab: Tab,
+    /// The how manieth search for text this is, if one is open.
+    pub search: Option<u32>,
+    /// What the page has to show next. It forgets this once it is done.
+    pub show: Option<Show>,
+}
+
+/// The sides of what is written.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tab {
+    /// The lines.
+    #[default]
+    Text,
+    /// What the first lines tell about the part.
+    Header,
+    /// What is wrong.
+    Problems,
+}
+
+/// Some text that is to be selected and seen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Show {
+    /// Where it is.
+    pub span: Span,
+    /// Where the keys go then.
+    pub keys: Keys,
+}
+
+/// Where the keys go when some text is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keys {
+    /// Where they went before.
+    Stay,
+    /// To the text.
+    Text,
+    /// To the text, with a list of what can be written there.
+    Suggestions,
+}
+
+impl Show {
+    /// The start of a line.
+    pub const fn line(line: usize) -> Self {
+        Self { span: Span::at(line, 0), keys: Keys::Text }
+    }
+}
+
 /// Which places of the page are open, and how large they are in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -248,6 +301,8 @@ pub struct Places {
     pub text_share: f64,
     /// The same before one of both got nearly all of the room.
     pub text_share_before: f64,
+    /// How large the letters of the text are, up to [`Places::LARGEST_TEXT`].
+    pub text_size: u8,
     /// Which place is open where there is only room for one, below the views.
     pub narrow: NarrowPlace,
 }
@@ -301,6 +356,7 @@ impl Default for Viewing {
             unit: Unit::default(),
             data_limit: DataLimit::default(),
             themes: [Theme::LIGHT, Theme::DARK],
+            writing: Writing::default(),
             told: None,
         }
     }
@@ -340,6 +396,7 @@ impl Default for Places {
             text_side: TextSide::Below,
             text_share: TextSide::Below.usual_share(),
             text_share_before: TextSide::Below.usual_share(),
+            text_size: 0,
             narrow: NarrowPlace::Change,
         }
     }
@@ -355,6 +412,9 @@ impl TextSide {
 }
 
 impl Places {
+    /// The largest size of the letters.
+    pub const LARGEST_TEXT: u8 = 2;
+
     /// Puts the text somewhere else, with the usual size.
     pub fn put_text(&mut self, side: TextSide) {
         self.text = true;

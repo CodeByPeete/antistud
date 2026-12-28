@@ -11,6 +11,7 @@ pub mod pivot;
 mod round;
 mod selection;
 mod settings;
+mod sort;
 mod sound;
 mod tool;
 mod transform;
@@ -21,6 +22,7 @@ pub use grip::Grip;
 pub use round::Round;
 pub use selection::{Growth, Kinds, Reach, Scope, Selecting, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, SettingValue, Settings, Setup, Start, Unit, WrongSetting};
+pub use sort::{Sort, reorder};
 pub use tool::{Count, Input, Operation, Output, Refusal, Section, Select, Tool};
 pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes, turn};
 
@@ -33,4 +35,5 @@ pub const TOOLS: &[Tool] = &[
     Tool::of::<Scale>(),
     Tool::of::<SetCoordinates>(),
     Tool::of::<SwapAxes>(),
+    Tool::of::<Sort>(),
 ];

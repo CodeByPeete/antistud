@@ -319,6 +319,7 @@ impl Editor {
         }
         if *part.selection() != selection {
             part.change(Moment { selection, ..part.history.now().clone() }, Step::New);
+            part.follow_selection();
         }
         Ok(())
     }

@@ -35,8 +35,8 @@
     },
     lines: async () => (await page.locator('.cm-content').innerText()).split('\n'),
     line: async (at) => (await table.lines())[at],
-    // Runs a command by its name, as somebody without a mouse does.
-    async run(command) { await page.keyboard.press('Control+k'); await page.keyboard.type(command); await page.keyboard.press('Enter'); await soon(200); },
+    // Runs a command by its name, as somebody without a mouse does. In the text the keys mean something else.
+    async run(command) { await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+k'); await page.keyboard.type(command); await page.keyboard.press('Enter'); await soon(200); },
     press: async (button, within = page) => { await within.getByRole('button', { name: button, exact: true }).first().click(); await soon(); },
     box: (selector, nth = 0) => page.locator(selector).nth(nth).boundingBox(),
     notes: () => page.locator('.status .notes').innerText(),

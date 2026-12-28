@@ -5,8 +5,10 @@ mod file;
 mod handles;
 mod pictures;
 mod select;
+mod text;
 mod view;
 
+pub use text::counted;
 use tools::{Field, Setup, TOOLS, Tool, WrongSetting};
 
 use crate::{Editor, PartId, Problem, Viewing};
@@ -36,6 +38,8 @@ pub struct Command {
 pub enum Group {
     /// Files.
     File,
+    /// What is written. The keys of these count only while somebody writes in the text, and there before all others.
+    Text,
     /// Changes in general.
     Edit,
     /// What is selected.
@@ -133,6 +137,7 @@ pub fn commands() -> impl Iterator<Item = Command> {
     let groups = [
         file::COMMANDS,
         edit::COMMANDS,
+        text::COMMANDS,
         clipboard::COMMANDS,
         select::COMMANDS,
         select::AIMS,

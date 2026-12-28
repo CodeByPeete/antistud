@@ -21,8 +21,19 @@ pub fn load() -> Settings {
         .unwrap_or_default()
 }
 
-/// Keeps the settings whenever they change.
-pub fn use_kept(app: App) {
+/// The date of today, as `2024-12-31`.
+pub fn today() -> String {
+    let now = js_sys::Date::new_0();
+    format!("{:04}-{:02}-{:02}", now.get_full_year(), now.get_month() + 1, now.get_date())
+}
+
+/// Keeps the settings whenever they change, and lets the editor work with them.
+pub fn use_kept(mut app: App) {
+    use_effect(move || {
+        let settings = app.settings.read();
+        let mut editor = app.editor.write();
+        (editor.limits, editor.author) = (settings.limits, settings.author.clone());
+    });
     // Most changes only move a camera, which isn't stored. Then the text stays the same.
     let text = use_memo(move || {
         let settings = Settings { viewing: app.viewing.read().clone(), ..app.settings.read().clone() };

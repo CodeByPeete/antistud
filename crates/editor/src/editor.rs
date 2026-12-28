@@ -3,23 +3,33 @@ use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
-use ldraw::{Change, Document, Edit, FileKey, Library, LineId, Meaning, Palette, Place};
+use ldraw::{Author, Change, Document, Edit, FileKey, Library, Limits, LineId, Palette};
 use tools::{Refusal, Select, Selection, Tool, WrongSetting};
 
-use crate::history::{Moment, Step};
+use crate::history::Step;
 use crate::part::{Answer, Part, PartId, Trial};
 use crate::{Clip, Job, JobResult};
 
 /// All open parts and what they need: the whole app without a screen. Pages, the command line and agents only call it.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Editor {
     parts: Vec<Part>,
+    /// Parts that were closed with changes, the last one at the end.
+    closed: Vec<Part>,
     active: usize,
     opened: u32,
     library: Arc<Library>,
     palette: Arc<Palette>,
     /// What was copied last, from any part.
     pub(crate) clip: Clip,
+    /// Whether new lines go below the text cursor and not to the end.
+    pub inserts_at_cursor: bool,
+    /// How much a quad may be bent before it is an issue.
+    pub limits: Limits,
+    /// Who works on the parts.
+    pub author: Author,
+    /// Tells the date of today as `2024-12-31`.
+    pub today: fn() -> String,
 }
 
 /// Why something can't be done.
@@ -27,6 +37,10 @@ pub struct Editor {
 pub enum Problem {
     /// No part is open.
     NoPart,
+    /// The part can only be looked at.
+    ReadOnly,
+    /// There is no point at the text cursor.
+    NoPoint,
     /// A command that has to do with what is selected, while nothing is.
     NothingSelected,
     /// What is selected can't be moved, for example a corner of a used file.
@@ -45,6 +59,8 @@ impl fmt::Display for Problem {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NoPart => out.write_str("Open a part first"),
+            Self::ReadOnly => out.write_str("Files of the library can't be changed. Save a copy first"),
+            Self::NoPoint => out.write_str("Put the text cursor into the numbers of a point first"),
             Self::NothingSelected => out.write_str("Select something first"),
             Self::NothingMoves => out.write_str("Nothing of this can be moved alone. “Move neighbours too” helps"),
             Self::NothingCopied => out.write_str("Copy something first"),
@@ -66,6 +82,24 @@ impl From<Refusal> for Problem {
 impl From<WrongSetting> for Problem {
     fn from(wrong: WrongSetting) -> Self {
         Self::Tool(wrong.into())
+    }
+}
+
+impl Default for Editor {
+    fn default() -> Self {
+        Self {
+            parts: Vec::new(),
+            closed: Vec::new(),
+            active: 0,
+            opened: 0,
+            library: Arc::default(),
+            palette: Arc::default(),
+            clip: Clip::default(),
+            inserts_at_cursor: false,
+            limits: Limits::default(),
+            author: Author::default(),
+            today: String::new,
+        }
     }
 }
 
@@ -119,6 +153,11 @@ impl Editor {
         self.parts.get_mut(self.active).ok_or(Problem::NoPart)
     }
 
+    /// The part that is worked on, if it can be changed.
+    pub(crate) fn writable(&mut self) -> Result<&mut Part, Problem> {
+        self.part_mut().and_then(|part| if part.is_read_only() { Err(Problem::ReadOnly) } else { Ok(part) })
+    }
+
     /// Works on another open part.
     pub fn show(&mut self, id: PartId) {
         // Other parts may use the one that was worked on until now, so they get to know what it says.
@@ -133,10 +172,40 @@ impl Editor {
         }
     }
 
-    /// Closes a part, with everything in it that isn't saved.
+    /// Closes a part. One with changes can be brought back, see [`Editor::reopen`].
     pub fn close(&mut self, id: PartId) {
-        self.parts.retain(|part| part.id() != id);
-        self.active = self.active.min(self.parts.len().saturating_sub(1));
+        let Some(at) = self.parts.iter().position(|part| part.id() == id) else { return };
+        let part = self.parts.remove(at);
+        if part.is_changed() {
+            self.closed.push(part);
+        }
+        if at < self.active || self.active == self.parts.len() {
+            self.active = self.active.saturating_sub(1);
+        }
+    }
+
+    /// Whether a part was closed with changes.
+    pub fn can_reopen(&self) -> bool {
+        !self.closed.is_empty()
+    }
+
+    /// Brings back the part that was closed last with changes.
+    pub fn reopen(&mut self) {
+        if let Some(part) = self.closed.pop() {
+            let id = part.id();
+            self.parts.push(part);
+            self.show(id);
+        }
+    }
+
+    /// Puts a part in the place of another one in the row of open parts.
+    pub fn move_part(&mut self, id: PartId, to: PartId) {
+        let at = |id: PartId| self.parts.iter().position(|part| part.id() == id);
+        let (Some(from), Some(to)) = (at(id), at(to)) else { return };
+        let shown = self.part().map(Part::id);
+        let part = self.parts.remove(from);
+        self.parts.insert(to, part);
+        self.active = self.parts.iter().position(|part| Some(part.id()) == shown).unwrap_or_default();
     }
 
     /// Notes that the file of a part has this content now.
@@ -151,29 +220,23 @@ impl Editor {
         let part = self.part_mut()?;
         part.let_go();
         part.history.select(selection);
+        part.follow_selection();
         // A tool may look at the selection.
         part.version += 1;
         Ok(())
     }
 
-    /// Puts other lines in the place of those at some positions, as when somebody types. Writing the line of a picture
-    /// selects it.
-    pub fn write(&mut self, positions: Range<usize>, texts: &[&str], step: Step) -> Result<(), Problem> {
+    /// Puts other lines in the place of those at some positions, as when somebody types. All positions are those before
+    /// the change, and none is there twice.
+    pub fn write(&mut self, changes: &[(Range<usize>, Vec<&str>)], step: Step) -> Result<(), Problem> {
         let part = self.part_mut()?;
-        let before = part.document().clone();
-        let edit = before.splice(positions.clone(), texts);
+        let splices = changes.iter().flat_map(|(at, texts)| part.document().splice(at.clone(), texts).changes);
+        let edit = part.tied(splices.collect());
+        // The other lines may have to wait for the next letter.
+        let together = part.together.clone();
         self.edit(&edit, Select::Same, step)?;
-        // Whoever writes the line of a picture works on that picture.
-        let written = self.part().into_iter().flat_map(|part| part.document().lines());
-        let picture = written.skip(positions.start).take(texts.len()).find(|line| {
-            let is_new = before.line(line.id()).is_none_or(|old| old.text() != line.text());
-            is_new && matches!(line.meaning(), Meaning::Backdrop(_))
-        });
-        let picture = picture.map(|line| line.id());
-        match picture {
-            Some(line) => self.select_line(line),
-            None => Ok(()),
-        }
+        self.part_mut()?.together = together;
+        Ok(())
     }
 
     /// Lets a line say something else.
@@ -183,19 +246,20 @@ impl Editor {
 
     /// Changes the part.
     pub(crate) fn edit(&mut self, edit: &Edit, select: Select, step: Step) -> Result<(), Problem> {
-        let part = self.part_mut()?;
-        if edit.is_empty() {
+        let inserts_at_cursor = self.inserts_at_cursor;
+        let part = self.writable()?;
+        let says = |line: LineId, text: &str| part.document().line(line).is_some_and(|line| line.text() == text);
+        let is_known = |change: &Change| matches!(change, Change::Replace(line, text) if says(*line, text));
+        if edit.is_empty() || edit.changes.iter().all(is_known) {
             return Ok(());
         }
         // Edits are made from the part as it is now, so they always fit.
         let Ok(applied) = part.document().apply(edit) else { return Ok(()) };
-        let selection = match select {
-            Select::Same => part.selection().clone(),
-            Select::Added => Selection { lines: applied.inserted.into_iter().collect(), ..Selection::default() },
-            Select::These(selection) => selection,
-        };
-        let hidden = part.hidden().clone();
-        part.change(Moment { document: applied.document, selection, hidden }, step);
+        // The next new line goes below this one.
+        if let Some(last) = applied.inserted.last().filter(|_| inserts_at_cursor) {
+            part.cursor = Some((*last, 0));
+        }
+        part.change_to(applied.document, &applied.inserted, select, step);
         Ok(())
     }
 
@@ -262,23 +326,12 @@ impl Editor {
 
     /// Makes what the tool shows real.
     pub fn apply_tool(&mut self) -> Result<Answer, Problem> {
-        let part = self.part_mut()?;
+        let part = self.writable()?;
         let Some(answer) = part.answer().cloned() else { return Err(Problem::NothingSelected) };
-        let selection = match &answer.output.select {
-            Select::Same => part.selection().clone(),
-            Select::Added => Selection { lines: answer.added.iter().copied().collect(), ..Selection::default() },
-            Select::These(selection) => selection.clone(),
-        };
         part.trial = None;
         if !answer.output.edit.is_empty() {
-            let hidden = part.hidden().clone();
-            part.change(Moment { document: answer.document.clone(), selection, hidden }, Step::New);
+            part.change_to(answer.document.clone(), &answer.added, answer.output.select.clone(), Step::New);
         }
         Ok(answer)
-    }
-
-    /// Where new lines go.
-    pub(crate) fn place(&self) -> Place {
-        Place::End
     }
 }

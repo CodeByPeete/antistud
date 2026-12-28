@@ -261,10 +261,10 @@
 .toast.on {
   opacity: 1;
   transform: translate(-50%, 0);
-  pointer-events: auto;
 }
 
 .toast button {
+  pointer-events: auto;
   padding: 0 9px;
   height: 26px;
   border-radius: 7px;

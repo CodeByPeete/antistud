@@ -67,6 +67,7 @@ settings! {
 
 /// Starts to add something. The same command again drops the points that were pressed, or ends it if there are none.
 fn start(editor: &mut Editor, viewing: &mut Viewing, what: Addition) -> Result<Done, Problem> {
+    editor.writable()?;
     editor.release();
     editor.select(Selection::default())?;
     viewing.handling.instant = None;

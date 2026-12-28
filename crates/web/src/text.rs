@@ -1,152 +1,119 @@
-use std::cell::RefCell;
-use std::ops::Range;
-use std::rc::Rc;
+mod finder;
+mod header;
+mod lines;
+mod looks;
+mod problems;
 
 use dioxus::prelude::*;
-use editor::{Part, Step};
-use js_sys::Array;
-use ldraw::{Colour, Document};
-use tools::Selection;
-use wasm_bindgen::prelude::*;
+use editor::{Keys, Show, Span, Tab, counted};
 
-use crate::app::{App, use_app};
+use crate::app::{App, use_app, use_viewing};
 use crate::controls::{IconButton, Tabs};
+use finder::Finder;
+use header::HeaderForm;
+use lines::Writer;
+use problems::Problems;
 
-#[wasm_bindgen(module = "/js/text.js")]
-extern "C" {
-    /// The text editor, see `js/text.js`.
-    type Text;
+const TABS: [(Tab, &str); 3] = [(Tab::Text, "Text"), (Tab::Header, "Header"), (Tab::Problems, "Problems")];
 
-    #[wasm_bindgen(constructor)]
-    fn new(parent: &web_sys::Element, label: &str, typed: &JsValue, moved: &JsValue, colour: &JsValue) -> Text;
-    #[wasm_bindgen(method)]
-    fn replace(this: &Text, changes: Array);
-    #[wasm_bindgen(method)]
-    fn mark(this: &Text, marks: &[u8]);
-    #[wasm_bindgen(method)]
-    fn show(this: &Text, line: u32);
-}
-
-/// The marks of a line, as `js/text.js` knows them.
-const HELD: u8 = 1;
-const NEW: u8 = 2;
-
-/// How many lines are written again while they move. More take longer than a frame, so they wait until they are there.
-const AT_ONCE: usize = 2_000;
-
-/// The text editor and what it shows.
-struct Shown {
-    text: Text,
-    document: Document,
-}
-
-impl Shown {
-    /// Brings the text up to date with a part, or with what a tool would make of it.
-    fn follow(&mut self, part: &Part) {
-        let document = part.shown();
-        if !document.is_same(&self.document) {
-            let ranges = document.changed_ranges(&self.document);
-            if part.is_moving() && ranges.iter().map(|(_, new)| new.len()).sum::<usize>() > AT_ONCE {
-                return;
-            }
-            let changes = Array::new();
-            for (old, new) in ranges {
-                let texts: Vec<&str> =
-                    document.lines().skip(new.start).take(new.len()).map(|line| line.text()).collect();
-                let text = if texts.is_empty() { JsValue::NULL } else { texts.join("\n").into() };
-                changes.push(&Array::of3(&(old.start as u32).into(), &(old.end as u32).into(), &text));
-            }
-            self.text.replace(changes);
-            self.document = document.clone();
-        }
-        let mut marks = vec![0; document.len()];
-        let mut mark = |id, bit| {
-            if let Some(at) = document.position(id) {
-                marks[at] |= bit;
-            }
-        };
-        part.selection().lines.iter().for_each(|id| mark(*id, HELD));
-        part.answer().iter().flat_map(|answer| &answer.changed).for_each(|id| mark(*id, NEW));
-        self.text.mark(&marks);
-    }
-}
-
-/// Takes over what somebody typed.
-fn typed(app: App, shown: &Rc<RefCell<Option<Shown>>>, lines: Range<usize>, text: &str, joins: bool) {
-    let step = if joins { Step::Same } else { Step::New };
-    let texts: Vec<&str> = text.split('\n').collect();
-    let documents = app.change(|editor| {
-        let before = editor.part().map(|part| part.document().clone());
-        editor.write(lines, &texts, step)?;
-        Ok(before.zip(editor.part().map(|part| part.document().clone())))
-    });
-    // The text editor shows this already, if it was up to date.
-    if let (Some(Some((before, after))), Some(shown)) = (documents, &mut *shown.borrow_mut())
-        && before.is_same(&shown.document)
-    {
-        shown.document = after;
-    }
-}
-
-/// Selects the lines that the cursor is on.
-fn moved(app: App, lines: Range<usize>) {
-    let editor = app.editor.peek();
-    let Some(part) = editor.part() else { return };
-    let ids = part.document().lines().skip(lines.start).take(lines.len());
-    let drawn = ids.filter(|line| ldraw::Drawn::of(line.meaning()).is_some()).map(|line| line.id());
-    let selection = Selection { lines: drawn.collect(), ..Selection::default() };
-    drop(editor);
-    app.change(|editor| editor.select(selection));
-}
-
-/// What is written in the part.
+/// What is written in the part: its lines, its header and what is wrong.
 #[component]
 pub fn TextPlace() -> Element {
-    let app = use_app();
-    let shown = use_hook(|| Rc::new(RefCell::new(None::<Shown>)));
-    use_effect({
-        let shown = Rc::clone(&shown);
-        move || {
-            let editor = app.editor.read();
-            if let (Some(part), Some(shown)) = (editor.part(), &mut *shown.borrow_mut()) {
-                shown.follow(part);
-            }
+    let mut app = use_app();
+    let writer = use_context_provider(|| Writer::new(app));
+    let issues = use_memo(move || app.editor.read().issues());
+    let writing = use_viewing(|viewing| viewing.writing);
+    let size = use_viewing(|viewing| viewing.places.text_size);
+    let main = use_viewing(|viewing| viewing.main);
+    use_effect(move || {
+        // Both change how the lines look.
+        size.read();
+        main.read();
+        writer.follow(&app.editor.read(), &issues.read());
+        if let Some(show) = writing.read().show {
+            writer.show(show);
+            app.viewing.write().writing.show = None;
         }
     });
     let mount = move |event: Event<MountedData>| {
-        let Some(parent) = event.downcast::<web_sys::Element>() else { return };
-        let typed = {
-            let shown = Rc::clone(&shown);
-            Closure::<dyn Fn(u32, u32, String, bool)>::new(move |from, to, text: String, joins| {
-                typed(app, &shown, from as usize..to as usize, &text, joins);
-            })
-        };
-        let moved = Closure::<dyn Fn(u32, u32)>::new(move |from, to| moved(app, from as usize..to as usize));
-        let colour = Closure::<dyn Fn(String) -> Option<String>>::new(move |word: String| {
-            let editor = app.editor.peek();
-            let colour = Colour::parse(&word)?;
-            let [red, green, blue] = match colour {
-                Colour::EDGE => editor.palette().edge(app.viewing.peek().main),
-                Colour::MAIN => editor.palette().surface(app.viewing.peek().main)?.first_chunk().copied()?,
-                _ => editor.palette().surface(colour)?.first_chunk().copied()?,
-            };
-            Some(format!("rgb({red} {green} {blue})"))
-        });
-        // They live as long as the page, like the text editor itself.
-        let [typed, moved, colour] = [typed.into_js_value(), moved.into_js_value(), colour.into_js_value()];
-        let text = Text::new(parent, "The text of the part", &typed, &moved, &colour);
-        *shown.borrow_mut() = Some(Shown { text, document: Document::default() });
-        if let (Some(part), Some(shown)) = (app.editor.peek().part(), &mut *shown.borrow_mut()) {
-            shown.follow(part);
+        if let Some(parent) = event.downcast::<web_sys::Element>() {
+            writer.mount(parent);
+            writer.follow(&app.editor.peek(), &issues.peek());
         }
     };
+    let choose = move |at: usize| {
+        app.viewing.with_mut(|viewing| (viewing.writing.tab, viewing.places.text) = (TABS[at].0, true));
+    };
+    let tab = writing.read().tab;
+    let count = issues.read().len();
     rsx! {
         section { class: "text",
             div { class: "tabs-line",
-                Tabs { label: "What is written", names: vec!["Text".into()], chosen: 0, onchoose: |_| {} }
-                IconButton { icon: "panel-bottom", label: "Text", onclick: move |()| app.run("text") }
+                Tabs {
+                    label: "What is written",
+                    names: TABS.map(|(_, name)| name.to_owned()).to_vec(),
+                    counts: vec![0, 0, count],
+                    chosen: TABS.iter().position(|(other, _)| *other == tab).unwrap_or_default(),
+                    onchoose: choose,
+                }
+                if tab == Tab::Text {
+                    Place {}
+                    div { class: "tabs", role: "toolbar", aria_label: "For the text",
+                        for (id, name) in BUTTONS {
+                            if let Some(command) = editor::commands().find(|command| command.id == id) {
+                                button { key: "{id}", title: command.title, onclick: move |_| app.run(id), "{name}" }
+                            }
+                        }
+                    }
+                }
+                IconButton { icon: "panel-bottom", label: "Show or hide the text", onclick: move |()| app.run("text") }
             }
-            div { class: "lines", onmounted: mount }
+            if let Some(search) = writing.read().search.filter(|_| tab == Tab::Text) {
+                Finder { key: "{search}" }
+            }
+            div { class: "lines", hidden: tab != Tab::Text, style: "--size: {1.0 + f64::from(size()) / 2.0}", onmounted: mount }
+            match tab {
+                Tab::Text => rsx! {},
+                Tab::Header => rsx! { HeaderForm { issues: issues() } },
+                Tab::Problems => rsx! { Problems { issues: issues() } },
+            }
+        }
+    }
+}
+
+/// Selects some text and shows it. Commands for lines work on its lines then.
+fn show(mut app: App, span: Span, keys: Keys) {
+    app.change(|editor| editor.put_cursor(span.lines(), span.end.column));
+    app.viewing.with_mut(|viewing| {
+        viewing.writing.tab = Tab::Text;
+        viewing.writing.show = Some(Show { span, keys });
+    });
+}
+
+/// The commands beside the text and what is on their buttons.
+const BUTTONS: [(&str, &str); 3] = [("round", "Round"), ("sort", "Sort"), ("find", "Replace")];
+
+/// Where the cursor is, and what else to know while typing.
+#[component]
+fn Place() -> Element {
+    let app: App = use_app();
+    let writer: Writer = use_context();
+    let note = use_memo(move || {
+        let editor = app.editor.read();
+        let part = editor.part()?;
+        match part.tied_points().len() {
+            _ if part.is_read_only() => Some("Read only".to_owned()),
+            0 => None,
+            count => Some(format!("Same point in {}", counted(count, "line", "lines"))),
+        }
+    });
+    let (line, column) = (writer.cursor)();
+    rsx! {
+        span { class: "place soft", role: "status",
+            if let Some(note) = note() {
+                b { "{note}" }
+            }
+            "{line + 1} : {column + 1}"
         }
     }
 }

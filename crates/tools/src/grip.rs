@@ -2,7 +2,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, Document, Edit, FileKey, Library, Line, LineId, Meaning, Point, Reference, Shape, flatten_lines};
+use ldraw::{
+    Change, Document, Edit, FileKey, Library, Line, LineId, Meaning, Point, Reference, Shape, flatten_lines,
+    with_all_axes,
+};
 use mesh::{Matrix, Placement, VertexKey};
 
 use crate::sound::sound;
@@ -110,9 +113,14 @@ impl Grip {
         self.references.iter().map(|(line, _)| *line)
     }
 
+    /// How many lines move, at least with one of their points.
+    pub fn len(&self) -> usize {
+        self.shapes.len() + self.references.len()
+    }
+
     /// Whether nothing would move.
     pub fn is_empty(&self) -> bool {
-        self.shapes.is_empty() && self.references.is_empty()
+        self.len() == 0
     }
 
     /// The Edit that puts everything somewhere else, starting from where it was when the grip was made. Surfaces that
@@ -130,9 +138,8 @@ impl Grip {
     ) -> (Edit, BTreeMap<VertexKey, Point>) {
         let points = moved(by, &self.points);
         let flattens = by.matrix.determinant().is_zero();
-        let edit = self.placed(&points, files.determinant().is_negative(), flattens, |old| Placement {
-            matrix: files * old.matrix,
-            offset: *by * old.offset,
+        let edit = self.placed(&points, files.determinant().is_negative(), flattens, |old| {
+            with_all_axes(Placement { matrix: files * old.matrix, offset: *by * old.offset })
         });
         (edit, keyed(self.selected.iter().map(|at| points[*at])))
     }

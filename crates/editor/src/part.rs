@@ -4,14 +4,15 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use decimal::Decimal;
-use ldraw::{Document, FileKey, LineId, Point};
+use ldraw::{Checks, Document, FileKey, Layer, LineId, Point};
 use mesh::Placement;
 use serde::{Deserialize, Serialize};
-use tools::{Grip, Output, Selection, Setup, Tool, pivot};
+use tools::{Grip, Output, Select, Selection, Setup, Tool, pivot};
 
 use crate::Contents;
 use crate::carrying::{Carried, Carry};
 use crate::history::{History, Moment, Step};
+use crate::text::uses;
 
 /// Names an open part for as long as the program runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -35,6 +36,16 @@ pub struct Part {
     pub(crate) middle: Cell<Option<(u64, Point)>>,
     /// What it is made of, and the lines where that was found.
     contents: RefCell<(Document, Rc<Contents>)>,
+    /// The lines that commands for lines work on.
+    pub(crate) marked: Vec<LineId>,
+    /// The line with the text cursor, and the byte in it.
+    pub(crate) cursor: Option<(LineId, usize)>,
+    /// Where the point is written that changes in all lines together: in which line, as which point of its shape.
+    pub(crate) together: Vec<(LineId, usize)>,
+    /// The selected line that the text showed last.
+    pub(crate) shown: Option<LineId>,
+    /// They follow the part whenever somebody asks for its issues.
+    pub(crate) checks: RefCell<Checks>,
 }
 
 /// A tool that shows what it would do.
@@ -116,6 +127,11 @@ impl Part {
             pivot: None,
             middle: Cell::new(None),
             contents: RefCell::default(),
+            marked: Vec::new(),
+            cursor: None,
+            together: Vec::new(),
+            shown: None,
+            checks: RefCell::default(),
         }
     }
 
@@ -132,6 +148,26 @@ impl Part {
     /// Where it is in the library, if it has a place there.
     pub const fn file(&self) -> Option<&FileKey> {
         self.file.as_ref()
+    }
+
+    /// Whether it can only be looked at, like all files of the official library.
+    pub fn is_read_only(&self) -> bool {
+        self.file.as_ref().is_some_and(|file| file.layer == Layer::Official)
+    }
+
+    /// The lines that commands for lines work on: those of the text cursor, or what was selected after that.
+    pub fn marked(&self) -> &[LineId] {
+        &self.marked
+    }
+
+    /// Whether a point changes in all lines together, see [`Editor::tie_point`](crate::Editor::tie_point).
+    pub fn ties_point(&self) -> bool {
+        !self.together.is_empty()
+    }
+
+    /// The lines with that point, and as which point of their shape.
+    pub fn tied_points(&self) -> &[(LineId, usize)] {
+        &self.together
     }
 
     /// The part as it is now.
@@ -183,9 +219,11 @@ impl Part {
         Rc::clone(&known.1)
     }
 
-    /// Whether it is on its way to another place, and more changes will follow at once.
-    pub fn is_moving(&self) -> bool {
-        self.drag.is_some()
+    /// Whether so much of it is on its way to another place that writing and checking it can't keep up. Both wait until
+    /// it is there.
+    pub fn moves_many(&self) -> bool {
+        const AT_ONCE: usize = 2_000;
+        self.drag.as_ref().is_some_and(|drag| drag.grip.len() > AT_ONCE)
     }
 
     /// The lines that would be different if the user let go or accepted what a tool shows.
@@ -198,13 +236,27 @@ impl Part {
         self.saved = document;
     }
 
+    /// Makes a change that says itself what is selected after it.
+    pub(crate) fn change_to(&mut self, document: Document, added: &[LineId], select: Select, step: Step) {
+        let selection = match select {
+            Select::Same => self.selection().clone(),
+            Select::Added => Selection { lines: added.iter().copied().collect(), ..Selection::default() },
+            Select::These(selection) => {
+                self.marked = selection.lines.iter().copied().collect();
+                selection
+            }
+        };
+        self.change(Moment { document, selection, hidden: self.hidden().clone() }, step);
+    }
+
     /// The one way in which a part changes.
     pub(crate) fn change(&mut self, mut next: Moment, step: Step) {
         self.let_go();
         next.selection.keep_to(&next.document, self.document());
         next.hidden.keep_to(&next.document, self.document());
+        let before = self.document().clone();
         self.history.change(next, step);
-        self.version += 1;
+        self.settle(&before);
     }
 
     /// Ends a movement: what is held stays where it is now, in one step for undo. Nothing else may change the part while
@@ -213,14 +265,46 @@ impl Part {
         if let Some(drag) = self.drag.take().filter(|drag| drag.by != Placement::IDENTITY) {
             self.pivot = self.pivot.map(|_| drag.pivot());
             self.history.remember(drag.start);
+            self.check_tie();
         }
+    }
+
+    /// Lets commands for lines, and the text, work on what is selected now.
+    pub(crate) fn follow_selection(&mut self) {
+        let selection = self.selection();
+        let marked = selection.lines.iter().copied().collect();
+        // A single point can be changed in the text at once.
+        let alone = selection.lines.is_empty() && selection.inside.is_empty() && !self.is_read_only();
+        let point = selection.points.keys().next().filter(|_| alone && selection.points.len() == 1);
+        (self.together, self.marked) = (point.map(|point| uses(self.document(), *point)).unwrap_or_default(), marked);
     }
 
     /// Goes to another moment that was there before.
     pub(crate) fn travel(&mut self, go: impl FnOnce(&mut History) -> bool) -> bool {
         self.let_go();
+        let before = self.document().clone();
         let went = go(&mut self.history);
-        self.version += u64::from(went);
+        if went {
+            self.settle(&before);
+        }
         went
+    }
+
+    /// Lets everything that belongs to lines fit the part as it is now.
+    fn settle(&mut self, before: &Document) {
+        let now = &self.history.now().document;
+        self.marked.retain(|line| now.position(*line).is_some());
+        // Without its line, the text cursor goes to what is there instead, or else to the line before, as in the text.
+        let lost = self.cursor.filter(|(line, _)| now.position(*line).is_none());
+        if let Some(at) = lost.and_then(|(line, _)| before.position(line)) {
+            let instead = now.changed_ranges(before).into_iter().find(|(old, _)| old.contains(&at));
+            let at = instead.map_or(0, |(_, new)| new.start.saturating_sub(usize::from(new.is_empty())));
+            self.cursor = now.line_at(at).map(|line| (line.id(), 0));
+            if self.marked.is_empty() {
+                self.marked.extend(self.cursor.map(|(line, _)| line));
+            }
+        }
+        self.check_tie();
+        self.version += 1;
     }
 }
