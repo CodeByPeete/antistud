@@ -25,22 +25,24 @@ use pointer::Scene;
 use status::Status;
 pub use tones::TonesMenu;
 
-/// The part from one or several sides, and what else lies over it.
+/// The part from one or several sides, and what else lies over it. `is_empty` if there is no part.
 #[component]
-pub fn Views(children: Element) -> Element {
+pub fn Views(is_empty: bool, children: Element) -> Element {
     let app = use_app();
     let themes = use_viewing(|viewing| viewing.themes);
     rsx! {
         section { class: "views", style: tones::style(&themes.read()),
             Scene {}
-            Over {}
-            Frames {}
-            ViewTools {}
-            Status {}
-            Dock {}
-            if *app.is_blind.read() && app.editor.read().part().is_some() {
-                p { class: "welcome",
-                    "Parts can't be shown, because this browser offers no graphics chip to draw with. Their text and files can be used as always."
+            if !is_empty {
+                Over {}
+                Frames {}
+                ViewTools {}
+                Status {}
+                Dock {}
+                if *app.is_blind.read() {
+                    p { class: "welcome",
+                        "Parts can't be shown, because this browser offers no graphics chip to draw with. Their text and files can be used as always."
+                    }
                 }
             }
             {children}

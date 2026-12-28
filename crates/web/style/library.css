@@ -135,7 +135,7 @@
   background: none;
 }
 
-.app.empty :is(.lines, .dock) {
+.app.empty .lines {
   visibility: hidden;
 }
 

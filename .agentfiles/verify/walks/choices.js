@@ -61,6 +61,8 @@ async (page, url, pictures, start) => {
   check('all menus fit', true); await page.setViewportSize({ width: 1440, height: 900 }); await soon(200);
   // The arrow keys go through more than the search can show at once.
   await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+k'); for (let i = 0; i < 25; i++) await page.keyboard.press('ArrowDown'); await soon();
+  // While the box grows to its size, places are not whole pixels.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((one) => one.animationName === 'pop').map((one) => one.finished)));
   const list = await table.box('.commands .list'), chosen = await table.box('.commands .row.on'); check('the chosen row is seen', chosen.y >= list.y && chosen.y + chosen.height <= list.y + list.height, { list, chosen }); await page.keyboard.press('Escape');
   // proves: INT-122: a file of the library is added where one presses, once
   await table.front(); await run('Add a subpart'); await soon(200); await shot('ask'); await page.keyboard.type('stud4.dat'); await page.keyboard.press('Enter'); await soon(400);

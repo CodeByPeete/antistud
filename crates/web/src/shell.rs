@@ -150,7 +150,7 @@ fn Work(places: Places, is_empty: bool) -> Element {
                 }
             },
             if places.views {
-                Views {
+                Views { is_empty,
                     if is_empty {
                         Welcome {}
                     }
