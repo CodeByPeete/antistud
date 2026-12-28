@@ -355,7 +355,7 @@ fn is_opaque(instance: &Instance, face: &Face) -> bool {
 fn is_shown(look: &Look, instance: &Instance, kind: HitKind, at: usize, to_screen: &Placement) -> bool {
     let HitKind::Stroke(layer) = kind else { return true };
     let stroke = &instance.model.layer(layer)[at];
-    let style = look.strokes.iter().find(|style| style.layer == layer);
+    let style = look.style_of(layer);
     let (Some(StrokeRule::Controls), Some(controls)) = (style.map(|style| style.rule), stroke.controls) else {
         return true;
     };

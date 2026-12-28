@@ -118,7 +118,7 @@ impl Search<'_> {
     fn drawn(&self, kinds: &[HitKind]) -> Vec<HitKind> {
         let is_drawn = |kind: &HitKind| match kind {
             HitKind::Stroke(layer @ (Layer::Edge | Layer::Conditional | Layer::Distance | Layer::Angle)) => {
-                self.view.look.strokes.iter().any(|style| style.layer == *layer)
+                self.view.look.style_of(*layer).is_some()
             }
             _ => true,
         };

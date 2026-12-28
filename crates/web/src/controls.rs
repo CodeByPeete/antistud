@@ -3,6 +3,7 @@ use dioxus::prelude::*;
 use web_sys::HtmlElement;
 
 use crate::device::beside;
+use crate::inputs::{Given, Input};
 use crate::page;
 
 /// A picture from `icons.svg`, in the colour of the text.
@@ -187,19 +188,63 @@ pub fn Select(
     label: String,
     #[props(default)] help: String,
     options: Vec<[String; 2]>,
+    #[props(default)] is_open: bool,
     value: String,
     onchange: EventHandler<String>,
 ) -> Element {
     rsx! {
         div { class: "field", title: help,
             label { "{label}" }
-            div { class: "input wide",
-                select { aria_label: label, onchange: move |event| onchange.call(event.value()),
-                    for [id, name] in options {
-                        option { value: "{id}", selected: id == value, "{name}" }
-                    }
+            Options { label, options, is_open, value, onchange }
+        }
+    }
+}
+
+/// The list of a [`Select`] alone.
+#[component]
+pub fn Options(
+    label: String,
+    /// Each value with its words.
+    options: Vec<[String; 2]>,
+    /// Whether any other text will do as well, which is then typed below.
+    #[props(default)]
+    is_open: bool,
+    value: String,
+    onchange: EventHandler<String>,
+) -> Element {
+    const OWN: &str = "Own text…";
+    let mut is_own = use_signal(|| false);
+    let is_known = options.iter().any(|[id, _]| *id == value);
+    let types = is_open && (is_own() || !is_known);
+    let chosen = if types { OWN.to_owned() } else { value.clone() };
+    let choose = {
+        let (options, chosen) = (options.clone(), chosen.clone());
+        move |event: FormEvent| {
+            let wanted = page::taken(&event, &chosen);
+            let is_choice = !is_open || options.iter().any(|[id, _]| *id == wanted);
+            is_own.set(!is_choice);
+            if is_choice {
+                onchange.call(wanted);
+            }
+        }
+    };
+    rsx! {
+        div { class: "input wide",
+            select { aria_label: "{label}", onchange: choose,
+                // A value that nobody would choose today stays among them.
+                if !is_known && !is_open {
+                    option { value: "{value}", selected: true, "{value}" }
+                }
+                for [id, name] in options {
+                    option { key: "{id}", value: "{id}", selected: id == chosen, "{name}" }
+                }
+                if is_open {
+                    option { value: OWN, selected: types, {OWN} }
                 }
             }
+        }
+        if types {
+            Input { label: "{label}, own text", value, onchange: move |given: Given| onchange.call(given.text) }
         }
     }
 }

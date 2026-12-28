@@ -193,7 +193,7 @@ pub fn DisplayMenu() -> Element {
         }
         Row {
             icon: "colour",
-            text: "Colours of the views",
+            text: "Colours of the views and the text",
             onclick: move |()| app.overlay.with_mut(|overlay| {
                 if let Some(Overlay::Popover(popover)) = overlay {
                     *popover = popover.then(Menu::Tones);

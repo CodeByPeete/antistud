@@ -1,8 +1,8 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use ldraw::{Colour, Finish, Palette, Shape, ShapeKind};
 use mesh::{Folds, Vector, VertexKey};
-use viewport::{Face, Grain, Ink, Layer, Mark, Model, Side, Stroke, Tag};
+use viewport::{Face, Grain, Ink, Layer, Mark, Model, Stroke, Tag};
 
 /// Stands for colours that don't exist.
 pub const UNKNOWN: [u8; 4] = [255, 0, 255, 255];
@@ -108,8 +108,8 @@ impl<'a> Brush<'a> {
             ShapeKind::Line => self.edge(Layer::Edge, manner.mark, stroke(None)),
             ShapeKind::Distance => self.edge(Layer::Distance, manner.mark, stroke(None)),
             ShapeKind::Conditional => self.edge(Layer::Conditional, manner.mark, stroke(Some([at(2), at(3)]))),
-            ShapeKind::Triangle => self.face([at(0), at(1), at(2), at(2)], manner, shape.colour, tag),
-            ShapeKind::Quad => self.face([at(0), at(1), at(2), at(3)], manner, shape.colour, tag),
+            ShapeKind::Triangle => self.surface([at(0), at(1), at(2), at(2)], manner, shape.colour, tag),
+            ShapeKind::Quad => self.surface([at(0), at(1), at(2), at(3)], manner, shape.colour, tag),
             ShapeKind::Protractor => self.angle([at(0), at(1), at(2)], manner.mark, ink, tag),
             ShapeKind::Vertex => {}
         }
@@ -118,7 +118,21 @@ impl<'a> Brush<'a> {
     /// The triangles of a solid body, which go around its outside. They have no points that could be taken.
     pub fn body<'t>(&mut self, body: impl Iterator<Item = &'t (Colour, [Vector<f32>; 3])>, mark: Mark, tag: Tag) {
         let manner = Manner { clockwise: Some(false), clipped: true, mark };
-        body.for_each(|(colour, [a, b, c])| self.face([*a, *b, *c, *c], manner, *colour, tag));
+        let first = self.model.faces.len();
+        for (colour, [a, b, c]) in body {
+            self.face([*a, *b, *c, *c], manner, *colour, tag);
+        }
+        if mark != Mark::None {
+            rim(&mut self.model, first, tag);
+        }
+    }
+
+    /// A surface of the part, with its outline if it is marked.
+    fn surface(&mut self, corners: [Vector<f32>; 4], manner: Manner, colour: Colour, tag: Tag) {
+        let face = self.face(corners, manner, colour, tag);
+        if manner.mark != Mark::None {
+            border(&mut self.model, Layer::HeldBorder, &face);
+        }
     }
 
     /// Both sides of an angle, the first one in a grey that differs from its colour, and an arc between them.
@@ -147,16 +161,19 @@ impl<'a> Brush<'a> {
         }
     }
 
-    fn face(&mut self, corners: [Vector<f32>; 4], manner: Manner, colour: Colour, tag: Tag) {
-        let side = manner.clockwise.map_or(Side::Unknown, |_| Side::Known { clipped: manner.clipped });
+    fn face(&mut self, corners: [Vector<f32>; 4], manner: Manner, colour: Colour, tag: Tag) -> Face {
+        let side =
+            manner.clockwise.map_or(viewport::Side::Unknown, |_| viewport::Side::Known { clipped: manner.clipped });
         let corners = if manner.clockwise == Some(true) { turned(corners) } else { corners };
         let (ink, finish) = (self.ink(colour), self.tones.finish(colour));
         let face = Face { corners, normals: None, bulges: [0.0; 4], ink, finish, side, mark: manner.mark, tag };
         let count = if corners[2] == corners[3] { 3 } else { 4 };
         let normals = self.folds.normals(&corners[..count], face.normal());
         self.model.faces.push(Face { normals, ..face });
-        let held = (manner.mark != Mark::None).then_some(Layer::HeldBorder);
-        self.borders.into_iter().chain(held).for_each(|layer| border(&mut self.model, layer, &face));
+        if let Some(layer) = self.borders {
+            border(&mut self.model, layer, &face);
+        }
+        face
     }
 
     fn ink(&self, colour: Colour) -> Ink {
@@ -195,6 +212,36 @@ pub fn border(model: &mut Model, layer: Layer, face: &Face) {
             model.draw(layer, line(ends, tag));
         }
     }
+}
+
+/// Outlines the surfaces of a model from the `first` one on as one body, without the sides where they go on in the same
+/// plane.
+pub fn rim(model: &mut Model, first: usize, tag: Tag) {
+    /// Between surfaces whose directions have at least this cosine there is no edge.
+    const FLAT: f32 = 0.9;
+    struct Side {
+        ends: [Vector<f32>; 2],
+        /// The direction of the first surface there.
+        normal: Vector<f32>,
+        is_edge: bool,
+    }
+    let mut sides: BTreeMap<[VertexKey; 2], Side> = BTreeMap::new();
+    for face in &model.faces[first..] {
+        let normal = face.normal().unit().unwrap_or_default();
+        let [a, b, c, d] = face.corners;
+        for ends in [[a, b], [b, c], [c, d], [d, a]].into_iter().filter(|[from, to]| from != to) {
+            let mut names = ends.map(VertexKey::from_floats);
+            names.sort_unstable();
+            let known = sides.entry(names);
+            known.and_modify(|side| side.is_edge = normal.dot(side.normal).abs() < FLAT).or_insert(Side {
+                ends,
+                normal,
+                is_edge: true,
+            });
+        }
+    }
+    let edges = sides.into_values().filter(|side| side.is_edge);
+    edges.for_each(|side| model.draw(Layer::HeldBorder, line(side.ends, tag)));
 }
 
 /// The same corners the other way around, with the same first one. A triangle still has its last one twice.

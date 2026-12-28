@@ -70,7 +70,8 @@ pub struct FrameValues {
     flags: u32,
     depth: f32,
     seen: u32,
-    colours: [[f32; 4]; 4],
+    colours: [[f32; 4]; 5],
+    lights: [[f32; 4]; 3],
     bends: [f32; 4],
     seen_from: [[f32; 4]; Look::MEMORY],
 }
@@ -109,8 +110,9 @@ impl FrameValues {
             flags: u32::from(look.lit) | u32::from(look.smooth) << 1,
             depth: (camera.scale / depth_scale) as f32,
             seen: look.seen_from.len().min(Look::MEMORY) as u32,
-            colours: [look.front, look.back, look.unknown, look.held]
+            colours: [look.front, look.back, look.unknown, look.held, look.preview]
                 .map(|[red, green, blue]| [red, green, blue, shows_marks]),
+            lights: look.lights.map(|[red, green, blue]| [red, green, blue, 0.0]),
             bends: [look.bends[0], look.bends[1], 0.0, 0.0],
             seen_from,
         }

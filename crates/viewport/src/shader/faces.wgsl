@@ -40,6 +40,9 @@ const METAL = 5u;
 const GLITTER = 6u;
 const SPECKLE = 7u;
 
+// How much of the colour of the mark is on what is held.
+const TINT = 0.15;
+
 struct FacePoint {
     @builtin(position) position: vec4f,
     @location(0) normal: vec3f,
@@ -184,12 +187,13 @@ fn grain_at(place: vec3f, finish: vec2u, pixel: f32) -> vec2f {
 fn material(colour: vec3f, normal: vec3f, in: FacePoint, pixel: f32, gloss: f32) -> vec3f {
     let kind = in.finish.y & 255u;
     let half_way = normalize(SUN + vec3f(0.0, 0.0, -1.0));
-    let diffuse = max(dot(normal, SUN), 0.0);
+    let diffuse = max(dot(normal, SUN), 0.0) * frame.lights[0].rgb;
     let glance = max(dot(normal, half_way), 0.0);
     // What a mirror would show: a bright sky over a dark ground, with a soft lamp.
     let mirrored = reflect(vec3f(0.0, 0.0, 1.0), normal);
     let sky = smoothstep(-0.08, 0.12, mirrored.y) * (0.75 + 0.25 * mirrored.y);
-    let light = 0.62 + 0.46 * diffuse + 0.22 * max(dot(normal, normalize(vec3f(0.7, 0.1, -0.5))), 0.0);
+    let beside = max(dot(normal, normalize(vec3f(0.7, 0.1, -0.5))), 0.0) * frame.lights[1].rgb;
+    let light = 0.62 + 0.46 * diffuse + 0.22 * beside;
     var base = mix(colour, vec3f(1.0), 0.05) * light;
     var shine = 0.18 * pow(glance, 36.0);
     switch kind {
@@ -227,7 +231,7 @@ fn material(colour: vec3f, normal: vec3f, in: FacePoint, pixel: f32, gloss: f32)
         default: {}
     }
     if gloss >= 0.0 { shine = gloss * 0.9 * pow(glance, 24.0); }
-    return base + shine * mix(vec3f(1.0), colour, select(0.0, 0.4, kind == CHROME || kind == METAL));
+    return base + shine * frame.lights[2].rgb * mix(vec3f(1.0), colour, select(0.0, 0.4, kind == CHROME || kind == METAL));
 }
 
 fn face_colour(in: FacePoint) -> vec4f {
@@ -257,20 +261,21 @@ fn face_colour(in: FacePoint) -> vec4f {
     let is_material = decal.method == 0u || (decal.flags & DECAL_MATERIAL) != 0u;
     let is_lit = (frame.flags & LIT) != 0u && is_material;
     let is_marked = (in.flags & MARKED) != 0u && frame.held.a > 0.0;
-    if is_marked && is_material {
+    let is_preview = is_marked && (in.flags & PREVIEW) != 0u;
+    if is_preview && is_material {
         var light = 1.02;
         if is_lit { light = 0.82 + 0.2 * max(dot(normal, SUN), 0.0); }
         // Before it exists, what has a colour of its own shows a little of it, such as letters on their background.
-        let has_own = (in.flags & PREVIEW) != 0u && (in.flags & MAIN_INK) == 0u;
-        let marked = mix(frame.held.rgb, colour, select(0.0, 0.5, has_own));
+        let marked = mix(frame.preview.rgb, colour, select(0.5, 0.0, (in.flags & MAIN_INK) != 0u));
         return vec4f(marked * light, max(opacity, 0.8));
     }
-    if is_marked { colour *= mix(vec3f(1.0), frame.held.rgb, 0.3); }
     if is_lit {
         var plain = in;
         if frame.mode != REAL { plain.finish = vec2u(0u); }
         colour = material(colour, normal, plain, pixel, print.gloss);
     }
+    // What is held keeps its own colour under a tint.
+    if is_marked && !is_preview { colour = mix(colour, frame.held.rgb, TINT); }
     return vec4f(clamp(colour, vec3f(0.0), vec3f(1.0)), opacity);
 }
 

@@ -71,6 +71,7 @@ table! {
     "same-room" "Same room for views and text" ["Reset Area"] [] always,
         Look(|viewing| viewing.places.share_text(0.5));
     "save-layout" "Save this layout" [] [] always, Page(&Request::SaveLayout);
+    "colours" "Colours of the views and the text" ["Customise colours"] [] always, Page(&Request::ChooseTones);
     "convert-units" "Unit converter" ["Unit Converter"] [] always, Page(&Request::ConvertUnits);
     "faces-own" "Faces: own colours" ["No Backface Culling"] ["Alt+Num1"] always, display!(faces FaceMode::Own);
     "faces-random" "Faces: random colours" ["Random Colours"] ["Alt+Num2"] always, display!(faces FaceMode::RandomShapes);

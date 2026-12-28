@@ -26,6 +26,8 @@ fn look() -> Look {
         back,
         unknown,
         held,
+        preview: held,
+        lights: [[1.0; 3]; 3],
         bends: [1.0, 3.0],
         seen_from: Vec::new(),
         backdrops: true,
@@ -64,7 +66,7 @@ fn line(from: [f32; 3], to: [f32; 3]) -> Stroke {
 }
 
 fn style(layer: Layer, width: f32) -> StrokeStyle {
-    StrokeStyle { layer, width, colour: StrokeColour::Own, rule: StrokeRule::Always, covered: 0.0 }
+    StrokeStyle { layer, width, colour: StrokeColour::Own, rule: StrokeRule::Always, covered: 0.0, is_outline: false }
 }
 
 fn scene(faces: Vec<Face>, strokes: Vec<(Layer, Stroke)>) -> Scene {

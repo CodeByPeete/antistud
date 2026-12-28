@@ -1,18 +1,5 @@
 # Tracker
 
-## Texts and colours of the original's settings can't all be chosen
-
-15 of 52 colours of the views and none of the 14 of the text can be changed; header and suggestions leave out own licences and several `!LPE` lines.
-
-- **Tags:** bug
-- **Class:** a test that proves a function and not what a user can do
-- **Priority:** medium
-- **Status:** open
-- **Area:** `crates/editor/src/{theme,completion}.rs`, `crates/web/src/text/header.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** behaviours RND-101, WRK-039, TXT-129 to TXT-149
-- **Fix:** suggestions come from the parser's own list, so none can be forgotten
-
 ## Files that aren't what they claim are taken
 
 Binary and UTF-16 text, any file as STL, broken pictures and a damaged library are accepted, shown as garbage or stay broken.
@@ -93,6 +80,19 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Area:** `.gitignore`, history
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
+
+## Texts and colours of the original's settings can't all be chosen
+
+15 of 52 colours of the views and none of the 14 of the text can be changed; header and suggestions leave out own licences and several `!LPE` lines.
+
+- **Tags:** bug
+- **Class:** a test that proves a function and not what a user can do
+- **Priority:** medium
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/editor/src/{theme,completion}.rs`, `crates/web/src/text/header.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** behaviours RND-101, WRK-039, TXT-129 to TXT-149
+- **Fix:** suggestions come from the parser's own list, so none can be forgotten
 
 ## Round shapes can't be shown finer
 

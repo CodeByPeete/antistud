@@ -11,6 +11,7 @@ use tools::counted;
 use crate::app::{App, SAVE_A_COPY, use_app, use_viewing};
 use crate::controls::{IconButton, Tabs};
 use crate::page;
+use crate::views::text_style;
 use finder::Finder;
 use header::HeaderForm;
 use lines::Writer;
@@ -53,6 +54,7 @@ pub fn TextPlace() -> Element {
         app.viewing.with_mut(|viewing| (viewing.writing.tab, viewing.places.text) = (TABS[at].0, true));
     };
     let is_read_only = use_memo(move || app.editor.read().part().is_some_and(|part| part.is_read_only()));
+    let themes = use_viewing(|viewing| viewing.themes);
     let tab = writing.read().tab;
     let count = issues.read().len();
     rsx! {
@@ -88,7 +90,7 @@ pub fn TextPlace() -> Element {
                 class: "lines",
                 hidden: tab != Tab::Text,
                 translate: "no",
-                style: "--size: {1.0 + f64::from(size()) / 2.0}",
+                style: "--size: {1.0 + f64::from(size()) / 2.0}; {text_style(&themes.read())}",
                 onmounted: mount,
                 // A file that somebody carries from the left side goes above the line it is let go on.
                 onpointerup: move |event| {

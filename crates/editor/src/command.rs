@@ -206,6 +206,8 @@ pub enum Request {
     SavePictures(Vec<(String, Vec<u8>)>),
     /// Let the user see a length in every unit.
     ConvertUnits,
+    /// Let the user change the colours of the views and the text.
+    ChooseTones,
     /// Keep the arrangement of the page under a name.
     SaveLayout,
     /// Close a part, after asking about what isn't saved.

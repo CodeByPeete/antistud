@@ -69,7 +69,31 @@
   inset: 36px 0 0;
 }
 
+/* The colours of the text, unless the user chose others: `.lines` has the ones that count, without `usual-`. */
+:root {
+  --usual-text-background: var(--panel);
+  --usual-text-ink: var(--ink);
+  --usual-text-hidden: color-mix(in srgb, var(--soft) 60%, var(--panel));
+  --usual-text-held: var(--heldrow);
+  --usual-text-current: var(--fill);
+  --usual-text-marked: light-dark(#d7d4f0, #3d4163);
+  --usual-text-remark: var(--soft);
+  --usual-text-kind: var(--ink);
+  --usual-text-quad: var(--word);
+  --usual-text-colour: var(--ink);
+  --usual-text-point: var(--ink);
+  --usual-text-other-point: color-mix(in srgb, var(--ink) 68%, var(--panel));
+  --usual-text-word: var(--word);
+  --usual-text-file: var(--ref);
+  --usual-text-frame: var(--ink);
+  --usual-text-hint: var(--word);
+  --usual-text-warning: light-dark(#9a7400, #fac80a);
+  --usual-text-error: var(--bad);
+}
+
 .text .cm-editor {
+  background: var(--text-background);
+  color: var(--text-ink);
   height: 100%;
   outline: 0;
 }
@@ -90,11 +114,11 @@
 }
 
 .text .cm-cursor {
-  border-color: var(--ink);
+  border-color: var(--text-ink);
 }
 
 .text .cm-selectionBackground {
-  background: light-dark(#d7d4f0, #3d4163) !important;
+  background: var(--text-marked) !important;
 }
 
 .text .cm-line {
@@ -102,7 +126,7 @@
 }
 
 .text .cm-gutters {
-  background: var(--panel);
+  background: var(--text-background);
   color: var(--soft);
   border: 0;
   padding-left: 8px;
@@ -116,16 +140,16 @@
 
 .text .line-current,
 .text .cm-line:where(:hover) {
-  background: var(--fill);
+  background: var(--text-current);
 }
 
 .text .line-hidden:not(.line-held),
 .text .line-hidden:not(.line-held) * {
-  color: color-mix(in srgb, var(--soft) 60%, var(--panel));
+  color: var(--text-hidden);
 }
 
 .text .line-held {
-  background: var(--heldrow);
+  background: var(--text-held);
 }
 
 /* A tool would change this line. */
@@ -133,13 +157,20 @@
   color: light-dark(#7a5f00, #fac80a);
 }
 
-.token-warning,
-.level-warning {
-  --level: light-dark(#9a7400, #fac80a);
+.token-error {
+  --level: var(--text-error);
+}
+
+.token-warning {
+  --level: var(--text-warning);
 }
 
 .token-hint {
-  --level: var(--word);
+  --level: var(--text-hint);
+}
+
+.level-warning {
+  --level: var(--usual-text-warning);
 }
 
 .level-hint {
@@ -160,7 +191,7 @@
 }
 
 .token-comment {
-  color: var(--soft);
+  color: var(--text-remark);
 }
 
 .token-type,
@@ -168,22 +199,37 @@
   font-weight: 600;
 }
 
+.token-type {
+  color: var(--text-kind);
+}
+
+.token-quad {
+  color: var(--text-quad);
+}
+
+.token-point {
+  color: var(--text-point);
+}
+
 .token-other-point {
-  color: color-mix(in srgb, var(--ink) 68%, var(--panel));
+  color: var(--text-other-point);
 }
 
 .token-tied {
   border-radius: 4px;
-  box-shadow: 0 0 0 1px var(--ink);
+  box-shadow: 0 0 0 1px var(--text-frame);
 }
 
-.token-quad,
 .token-word {
-  color: var(--word);
+  color: var(--text-word);
 }
 
 .token-file {
-  color: var(--ref);
+  color: var(--text-file);
+}
+
+.chip {
+  color: var(--text-colour);
 }
 
 .follows .token-file {

@@ -12,7 +12,7 @@ use viewport::{Instance, Layer, Mark, Model, Occasion, Tag};
 
 use super::Setup;
 use super::bodies::bodies;
-use super::brush::{Brush, Manner, Tones, border, hold, line, marked};
+use super::brush::{Brush, Manner, Tones, border, hold, line, rim};
 use super::folds::{fold_of, folds_in};
 use super::images::{Images, Print};
 
@@ -390,16 +390,26 @@ impl Singles {
     }
 }
 
-/// A reference that is marked shows by its surfaces. If it has none, its edges are drawn as marked ones.
+/// Uses that are held have their edges as an outline, and those that would come into being have their surfaces. Without
+/// them, what else is there has to show it.
 pub fn mark_edges(instances: &mut Vec<Instance>) {
-    if instances.iter().any(|instance| !instance.model.faces.is_empty()) {
-        return;
-    }
+    let has = |what: &dyn Fn(&Model) -> bool| instances.iter().any(|instance| what(&instance.model));
+    let (has_faces, has_edges) =
+        (has(&|model| !model.faces.is_empty()), has(&|model| !model.layer(Layer::Edge).is_empty()));
     let marked = instances.iter().filter_map(|instance| {
-        let layer = marked(instance.mark)?;
         let mut model = Model::default();
-        for edges in [Layer::Edge, Layer::Conditional] {
-            instance.model.layer(edges).iter().for_each(|stroke| model.draw(layer, *stroke));
+        match instance.mark {
+            Mark::Preview if !has_faces => {
+                for edges in [Layer::Edge, Layer::Conditional] {
+                    instance.model.layer(edges).iter().for_each(|stroke| model.draw(Layer::Preview, *stroke));
+                }
+            }
+            Mark::Held if !has_edges => {
+                model.faces.clone_from(&instance.model.faces);
+                rim(&mut model, 0, Tag::default());
+                model.faces.clear();
+            }
+            _ => return None,
         }
         Some(Instance { model: Arc::new(model), ..instance.clone() })
     });

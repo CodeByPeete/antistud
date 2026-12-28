@@ -119,6 +119,23 @@ const OPERATIONS: [(Operation, &str); 3] =
     [(Operation::Union, "UNION"), (Operation::Difference, "DIFFERENCE"), (Operation::Intersection, "INTERSECTION")];
 
 impl Solid {
+    /// Every line that there is, with usual values, to begin with.
+    pub fn usual() -> Vec<Self> {
+        let [name, first, second] = ["name", "a", "b"].map(str::to_owned);
+        let (colour, placement) = (Colour::MAIN, Placement::default());
+        let mut lines: Vec<_> =
+            Form::ALL.into_iter().map(|(form, _)| Self::Body { form, name: name.clone(), colour, placement }).collect();
+        lines.push(Self::Copy { source: first.clone(), name: name.clone(), colour, placement });
+        lines.extend(OPERATIONS.map(|(operation, _)| Self::Combine {
+            operation,
+            sources: [first.clone(), second.clone()],
+            name: name.clone(),
+        }));
+        lines.push(Self::Compile(name));
+        lines.extend(Setting::usual().map(Self::Setting));
+        lines
+    }
+
     /// Where the line puts its body, to change it. Nothing for lines that don't put one anywhere.
     pub const fn placement_mut(&mut self) -> Option<&mut Placement<Decimal>> {
         match self {

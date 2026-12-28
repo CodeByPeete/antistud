@@ -24,7 +24,7 @@ pub use menus::{
 use over::Over;
 use pointer::Scene;
 use status::Status;
-pub use tones::TonesMenu;
+pub use tones::{TonesMenu, text_style};
 
 /// The part from one or several sides, and what else lies over it. `is_empty` if there is no part.
 #[component]

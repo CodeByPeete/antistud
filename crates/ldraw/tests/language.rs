@@ -144,7 +144,9 @@ fn numbers_too_large_to_be_drawn_take_nothing_else_along() {
         format!("0 !LPE VERTEX {far} 0 0"),
         format!("0 !LPE CSG_CUBOID a 4 0 0 0 {far} 0 0 0 10 0 0 0 10"),
     ] {
-        assert!(matches!(meaning(&line), Meaning::Faulty(Fault::TooFar)), "{line}");
+        let meaning = meaning(&line);
+        let drawn = if let Meaning::Textured(inner) = &meaning { inner } else { &meaning };
+        assert!(matches!(drawn, Meaning::Faulty(Fault::TooFar)), "{line}");
         assert_eq!(Document::parse(&line).text(), line);
     }
     assert!(matches!(meaning("2 24 0 0 0 -1000000 0 1e6"), Meaning::Shape(_)));

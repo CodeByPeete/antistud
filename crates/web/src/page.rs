@@ -3,6 +3,7 @@
 use dioxus::html::geometry::WheelDelta;
 use dioxus::prelude::*;
 use dioxus::web::WebEventExt;
+use js_sys::Reflect;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 use web_sys::{Element as Node, EventTarget, HtmlElement, ScrollIntoViewOptions, ScrollLogicalPosition};
@@ -62,6 +63,17 @@ where
     D: WebEventExt<WebEvent: AsRef<web_sys::Event>>,
 {
     event.try_as_web_event()?.as_ref().target()?.dyn_into().ok()
+}
+
+/// What somebody chose or typed in a field. The field goes back to `shown`: only what becomes of the value says what is
+/// shown from now on, also if nothing does.
+pub fn taken(event: &Event<FormData>, shown: &str) -> String {
+    let wanted = event.value();
+    if let Some(field) = target::<Node, _>(event) {
+        // It only fails for things that are no objects.
+        let _ = Reflect::set(&field, &"value".into(), &shown.into());
+    }
+    wanted
 }
 
 /// An element that is on the page from now on.

@@ -206,8 +206,28 @@
   color: var(--az);
 }
 
+.sketches .handle-x {
+  color: var(--hx);
+}
+
+.sketches .handle-y {
+  color: var(--hy);
+}
+
+.sketches .handle-z {
+  color: var(--hz);
+}
+
+.sketches .grip {
+  color: var(--grip);
+}
+
 .sketches .ink {
   color: var(--view-ink);
+}
+
+.sketches text.ink {
+  color: var(--view-words);
 }
 
 .sketches .quiet {
@@ -222,7 +242,7 @@
   color: #fff;
 }
 
-.sketches .held + .on-colour {
+.sketches :is(.held, .grip) + .on-colour {
   color: var(--on);
 }
 
@@ -244,9 +264,9 @@
 
 .band {
   position: absolute;
-  border: 1.5px solid var(--hold);
+  border: 1.5px solid var(--band);
   border-radius: 3px;
-  background: color-mix(in srgb, var(--hold) 14%, transparent);
+  background: color-mix(in srgb, var(--band) 14%, transparent);
   pointer-events: none;
 }
 

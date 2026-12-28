@@ -14,6 +14,9 @@ pub fn today() -> String {
 #[wasm_bindgen(module = "/js/device.js")]
 extern "C" {
     pub fn beside(file: &str) -> String;
+    /// A colour of the styles as it is seen now: red, green and blue.
+    #[wasm_bindgen(js_name = seenColour)]
+    pub fn seen_colour(name: &str) -> Vec<u8>;
     #[wasm_bindgen(catch)]
     pub async fn files(folder: &FileSystemDirectoryHandle) -> Result<Vec<String>, Failed>;
     #[wasm_bindgen(catch)]

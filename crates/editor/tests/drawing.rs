@@ -104,6 +104,12 @@ impl Shot {
     }
 }
 
+/// A colour under the tint of what is held.
+fn held_over(colour: [u8; 3]) -> [u8; 3] {
+    let held = bytes(THEME.held).map(u16::from);
+    std::array::from_fn(|at| ((u16::from(colour[at]) * 85 + held[at] * 15) / 100) as u8)
+}
+
 fn bytes(tone: Tone) -> [u8; 3] {
     tone.map(|part| (part * 255.0).round() as u8)
 }
@@ -339,8 +345,7 @@ fn what_is_held_stands_out() {
     easel.draw().is(-22.0, 8.0, bytes(THEME.held));
 
     easel.select(&[3]);
-    let top = easel.draw().pixel(-30.0, 0.0);
-    assert!(top[0] > 100 && top[0] > top[2] + 40, "the surface has the colour of what is held: {top:?}");
+    easel.draw().is(-30.0, 0.0, held_over([80; 3]));
     easel.after(&["faces-real"]).is(-30.0, 0.0, [80; 3]);
 }
 
@@ -353,7 +358,8 @@ fn bodies_of_solids_belong_to_their_line() {
     plain.is(0.0, 0.0, OWN);
     let held = easel.select(&[0]).draw();
     assert_ne!(held.pixel(0.0, 0.0), plain.pixel(0.0, 0.0));
-    held.is(-40.0, 0.0, bytes(THEME.on_held));
+    held.is(-40.0, 0.0, bytes(THEME.held));
+    held.is(3.0, 3.0, held_over(OWN));
     easel.after(&["hide"]).is_empty(0.0, 0.0);
 }
 
@@ -374,7 +380,7 @@ fn what_is_moved_is_shown_at_its_new_place_with_its_neighbours() {
     assert!(shot.has(-25.0, 0.0) && shot.has(-15.0, 0.0));
     let alone = shot.pixel(35.0, 0.0);
     assert_ne!(shot.pixel(-5.0, 0.0), alone, "the neighbour is marked");
-    shot.is(0.0, 0.0, bytes(THEME.on_held));
+    shot.is(0.0, 0.0, bytes(THEME.held));
     shot.is_empty(5.0, 0.0);
     assert_eq!(alone, [0, 0, 255, 255]);
     easel.bench.editor.release();
@@ -572,7 +578,7 @@ fn a_yellow_part_is_held_in_another_colour() {
     easel.bench.editor.set_palette(Palette::read("0 !COLOUR Yellow CODE 14 VALUE #F2CD37 EDGE #333333"));
     easel.bench.viewing.main = Colour::Code(14);
     easel.draw().is(0.0, 0.0, [242, 205, 55]);
-    let [red, _, blue, _] = easel.select(&[0]).draw().pixel(0.0, 0.0);
+    let [red, _, blue, _] = easel.select(&[0]).draw().pixel(-8.0, 0.0);
     assert!(blue > red, "{red} {blue}");
 }
 
@@ -688,6 +694,8 @@ fn what_is_carried_looks_as_if_it_was_painted_where_it_is() {
                     let what = format!("{style} {neighbours} {} {by:?}", lines.len());
                     let mut easel = furnished();
                     easel.bench.viewing.handling.takes_neighbours = neighbours;
+                    // Crowded lines are thinner, and how crowded they are depends on the box around them.
+                    easel.camera.scale = 4.0;
                     easel.run(&[style]).select(lines).draw();
                     easel.bench.editor.grab(&easel.bench.viewing).unwrap();
                     carried(&mut easel, &turned(0.0, [1, 0, 0]));

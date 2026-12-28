@@ -55,6 +55,8 @@ pub enum Kind {
     Switch,
     /// One of these.
     Choice(&'static [Choice]),
+    /// Any text, mostly one of these.
+    Suggested(&'static [Choice]),
     /// Three numbers.
     Point(Meant),
     /// Some of the axes, for example `XZ`.

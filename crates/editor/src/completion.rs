@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use ldraw::{HeaderField, LICENCES, Meaning, categories};
+use ldraw::{Form, HeaderField, LICENCES, Meaning, Solid, SolidOperation, SolidSetting, categories};
 
 use crate::Editor;
 
@@ -51,27 +51,57 @@ const LINES: &[(&str, &str)] = &[
     ("3 16 0 0 0 1 0 0 0 0 1", "Triangle"),
     ("4 16 0 0 0 1 0 0 1 0 1 0 0 1", "Quad"),
     ("5 24 0 0 0 1 0 0 0 1 0 0 0 1", "Conditional line"),
-    ("0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 0 1 ", "Picture on what follows, from a flat sheet"),
-    ("0 !TEXMAP START CYLINDRICAL 0 1 0 0 0 0 0 0 1 360 ", "Picture on what follows, from a tube"),
-    ("0 !TEXMAP START SPHERICAL 0 0 0 0 0 1 1 0 0 360 180 ", "Picture on what follows, from a ball"),
-    ("0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 0 1 ", "Picture on the next line only"),
     ("0 !TEXMAP FALLBACK", "What follows is for programs without pictures"),
     ("0 !TEXMAP END", "No picture from here on"),
+    ("0 !: ", "Line for programs that know pictures only"),
     ("0 STEP", "Step of a building instruction"),
     ("0 !LPE TODO ", "Note for later"),
     ("0 !LPE VERTEX 0 0 0", "Single point"),
     ("0 !LPE CONST name = 1", "Name for a number"),
     ("0 !LPE DISTANCE 24 0 0 0 1 0 0", "Distance between two points"),
     ("0 !LPE PROTRACTOR 24 0 0 0 1 0 0 0 1 0", "Angle at the first point"),
-    ("0 !LPE CSG_CUBOID name 16 0 0 0 1 0 0 0 1 0 0 0 1", "Solid box"),
-    ("0 !LPE CSG_ELLIPSOID name 16 0 0 0 1 0 0 0 1 0 0 0 1", "Solid ball"),
-    ("0 !LPE CSG_CYLINDER name 16 0 0 0 1 0 0 0 1 0 0 0 1", "Solid cylinder"),
-    ("0 !LPE CSG_CONE name 16 0 0 0 1 0 0 0 1 0 0 0 1", "Solid cone"),
-    ("0 !LPE CSG_UNION a b name", "Two solids together"),
-    ("0 !LPE CSG_DIFFERENCE a b name", "The first solid without the second"),
-    ("0 !LPE CSG_INTERSECTION a b name", "Where two solids overlap"),
-    ("0 !LPE CSG_COMPILE name", "Show a solid"),
+    ("0 !LPE PNG 0 0 0 0 0 0 1 1 ", "Picture in the background: middle, angles, width and height"),
 ];
+
+/// How a picture is put onto surfaces, and in words.
+const PROJECTIONS: [(&str, &str); 3] = [
+    ("PLANAR 0 0 0 1 0 0 0 0 1 ", "from a flat sheet"),
+    ("CYLINDRICAL 0 1 0 0 0 0 0 0 1 360 ", "from a tube"),
+    ("SPHERICAL 0 0 0 0 0 1 1 0 0 360 180 ", "from a ball"),
+];
+
+/// What a line about solid bodies is for.
+const fn about(solid: &Solid) -> &'static str {
+    match solid {
+        Solid::Body { form, .. } => match form {
+            Form::Cuboid => "Solid box",
+            Form::Ellipsoid => "Solid ball",
+            Form::RingedEllipsoid => "Solid ball, made of rings",
+            Form::Quad => "Solid square, flat",
+            Form::Cylinder => "Solid cylinder",
+            Form::Circle => "Solid disc, flat",
+            Form::Cone => "Solid cone",
+            Form::Mesh => "Solid from the surfaces in the lines below",
+            Form::Extrusion => "Solid along the lines below, drawn out",
+        },
+        Solid::Copy { .. } => "Moved copy of a solid",
+        Solid::Combine { operation, .. } => match operation {
+            SolidOperation::Union => "Two solids together",
+            SolidOperation::Difference => "The first solid without the second",
+            SolidOperation::Intersection => "Where two solids overlap",
+        },
+        Solid::Compile(_) => "Show a solid",
+        Solid::Setting(setting) => match setting {
+            SolidSetting::Quality(_) => "Edges of a circle, for the solids below",
+            SolidSetting::PlaneDistance(_) => "How exactly solids are cut",
+            SolidSetting::GapDistance(_) => "Solids: how close to an edge a corner counts as on it",
+            SolidSetting::Straightness(_) => "Solids: how straight edges must be to become one",
+            SolidSetting::JoinDistance(_) => "Solids: how close corners become one",
+            SolidSetting::Raw => "Leave the triangles of solids as they are calculated",
+            SolidSetting::Extrusion(_) => "How solids are drawn out",
+        },
+    }
+}
 
 /// What a kind of file can be, and in words.
 pub const KINDS: [(&str, &str); 9] = [
@@ -114,6 +144,11 @@ impl Editor {
         lines.extend(KINDS.map(|(kind, about)| line(HeaderField::Kind, kind, about)));
         lines.extend(LICENCES.map(|licence| line(HeaderField::Licence, licence, "Licence")));
         lines.extend(LINES.iter().map(|(text, about)| Suggestion::new(*text, *about)));
+        for (start, about) in [("START", "Picture on what follows"), ("NEXT", "Picture on the next line only")] {
+            let line = |(way, from)| Suggestion::new(format!("0 !TEXMAP {start} {way}"), format!("{about}, {from}"));
+            lines.extend(PROJECTIONS.map(line));
+        }
+        lines.extend(Solid::usual().iter().map(|solid| Suggestion::new(solid.to_string(), about(solid))));
         lines.extend(categories().map(|category| line(HeaderField::Category, category, "Category")));
         lines
     }

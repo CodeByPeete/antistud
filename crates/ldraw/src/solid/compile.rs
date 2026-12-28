@@ -60,6 +60,53 @@ impl Compiled {
     }
 }
 
+/// What the settings of a file say.
+struct Accuracy {
+    segments: u8,
+    tolerance: f64,
+    sweep: Sweep<Decimal>,
+    /// How triangles are reduced is settled for the whole file, also for the lines before.
+    reduction: Reduction,
+    is_raw: bool,
+}
+
+impl Default for Accuracy {
+    fn default() -> Self {
+        let reduction = Reduction { join: 0.1, gap: 0.1, straightness: 0.9999 };
+        Self { segments: 16, tolerance: 1e-3, sweep: Sweep::default(), reduction, is_raw: false }
+    }
+}
+
+impl Accuracy {
+    fn set(&mut self, setting: Setting) {
+        match setting {
+            Setting::Quality(value) => self.segments = value,
+            Setting::PlaneDistance(value) => self.tolerance = value,
+            Setting::Extrusion(value) => self.sweep = value,
+            Setting::JoinDistance(value) => self.reduction.join = value,
+            Setting::GapDistance(value) => self.reduction.gap = value,
+            Setting::Straightness(value) => self.reduction.straightness = value,
+            Setting::Raw => self.is_raw = true,
+        }
+    }
+}
+
+impl Setting {
+    /// Every setting, with what counts as long as no line says something else.
+    pub(super) fn usual() -> [Self; 7] {
+        let Accuracy { segments, tolerance, sweep, reduction, .. } = Accuracy::default();
+        [
+            Self::Quality(segments),
+            Self::PlaneDistance(tolerance),
+            Self::GapDistance(reduction.gap),
+            Self::Straightness(reduction.straightness),
+            Self::JoinDistance(reduction.join),
+            Self::Raw,
+            Self::Extrusion(sweep),
+        ]
+    }
+}
+
 fn rough(point: Vector) -> Vector {
     point * (1.0 / FINE)
 }
@@ -74,9 +121,7 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
     let (mut size, mut clockwise) = (0, None);
     // Where the lines begin that a body may be made of. Commands for other bodies may come before them.
     let mut behind = 0;
-    let (mut segments, mut tolerance, mut sweep) = (16, 1e-3, Sweep::default());
-    // How triangles are reduced is settled for the whole file, also for the lines before.
-    let (mut reduction, mut is_raw) = (Reduction { join: 0.1, gap: 0.1, straightness: 0.9999 }, false);
+    let mut accuracy = Accuracy::default();
     for (at, line) in lines.iter().enumerate() {
         let solid = match line.meaning() {
             Meaning::Solid(solid) => solid,
@@ -88,20 +133,13 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
         };
         let (name, body) = match &**solid {
             Solid::Setting(setting) => {
-                match *setting {
-                    Setting::Quality(value) => segments = value,
-                    Setting::PlaneDistance(value) => tolerance = value,
-                    Setting::Extrusion(value) => sweep = value,
-                    Setting::JoinDistance(value) => reduction.join = value,
-                    Setting::GapDistance(value) => reduction.gap = value,
-                    Setting::Straightness(value) => reduction.straightness = value,
-                    Setting::Raw => is_raw = true,
-                }
+                accuracy.set(*setting);
                 continue;
             }
             Solid::Body { form, name, colour, placement } => {
                 let own = Origin { colour: *colour, line: line.id() };
-                let segments = if detail == Detail::Draft { segments.min(DRAFT_SEGMENTS) } else { segments };
+                let segments =
+                    if detail == Detail::Draft { accuracy.segments.min(DRAFT_SEGMENTS) } else { accuracy.segments };
                 let body = match form {
                     Form::Cuboid => mesh::Solid::cuboid(Vector([1.0; 3]), own),
                     Form::Quad => mesh::Solid::cuboid(Vector([1.0, 0.5 / FINE, 1.0]), own),
@@ -134,7 +172,8 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
                             triangles(&corners).map(|half| (half.to_vec(), origin)).collect::<Vec<_>>()
                         };
                         // Lines that make no sense as paths and shapes make nothing.
-                        let swept = (*form == Form::Extrusion).then(|| swept(shapes.iter().copied(), &sweep).ok());
+                        let swept =
+                            (*form == Form::Extrusion).then(|| swept(shapes.iter().copied(), &accuracy.sweep).ok());
                         let swept = swept.flatten().unwrap_or_default().faces.into_iter().map(|corners| (corners, own));
                         mesh::Solid::new(surfaces.chain(swept).flat_map(halves))
                     }
@@ -154,7 +193,7 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
             }
             Solid::Combine { operation, sources: [a, b], name } => {
                 let (Some(a), Some(b)) = (bodies.get(&**a), bodies.get(&**b)) else { continue };
-                (name, a.combined(*operation, b, tolerance))
+                (name, a.combined(*operation, b, accuracy.tolerance))
             }
             Solid::Compile(name) => {
                 if let Some(body) = bodies.get(&**name).filter(|body| size + body.size() <= MOST_FACES) {
@@ -170,7 +209,7 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
             bodies.insert(name, body);
         }
     }
-    let reduction = (!is_raw).then_some(reduction);
+    let reduction = (!accuracy.is_raw).then_some(accuracy.reduction);
     shown.into_iter().map(|(line, body, clockwise)| Compiled { line, body, reduction, clockwise }).collect()
 }
 

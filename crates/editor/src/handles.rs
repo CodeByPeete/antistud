@@ -310,10 +310,10 @@ impl Handles {
         for (handle, points) in self.all().into_iter().rev() {
             let is_touched = touched.is_some_and(|touched| touched.covers(handle));
             let (role, is_held) = match handle {
-                _ if self.has_keys(handle, keys) => (Role::Held, true),
-                _ if is_touched => (if keys == Axes::NONE { Role::Held } else { Role::Quiet }, true),
+                _ if self.has_keys(handle, keys) => (Role::Grip, true),
+                _ if is_touched => (if keys == Axes::NONE { Role::Grip } else { Role::Quiet }, true),
                 Handle::Turn(Axes::ALL) | Handle::Pan => (Role::Quiet, false),
-                _ => (Role::Axis(self.colour(handle)), false),
+                _ => (Role::Handle(self.colour(handle)), false),
             };
             let line =
                 |points, factor| Sketch::line(points, thick(if is_held { HELD_WIDTH } else { WIDTH }, factor), role);

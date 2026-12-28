@@ -10,6 +10,19 @@ async function about(file, work) {
   }
 }
 
+/** A colour of the styles as it is seen now on the page behind it: red, green and blue. */
+export function seenColour(name) {
+  const context = new OffscreenCanvas(1, 1).getContext("2d");
+  const probe = document.body.appendChild(document.createElement("i"));
+  for (const each of ["panel", name]) {
+    probe.style.color = `var(--${each})`;
+    context.fillStyle = getComputedStyle(probe).color;
+    context.fillRect(0, 0, 1, 1);
+  }
+  probe.remove();
+  return context.getImageData(0, 0, 1, 1).data.slice(0, 3);
+}
+
 /** The paths of all files below a folder. */
 export async function files(folder) {
   const found = [];

@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use dioxus::prelude::*;
 use editor::KINDS;
-use js_sys::Reflect;
 use ldraw::{Detail, Header, HeaderField, Issue, LICENCES, categories};
 
 use crate::app::use_app;
+use crate::controls::Options;
 use crate::page;
 
 /// The words for the licences, in the order of [`LICENCES`].
@@ -74,19 +74,13 @@ pub fn HeaderForm(issues: Arc<[Issue]>) -> Element {
 fn FieldForm(field: HeaderField, label: &'static str, value: String, problem: String) -> Element {
     let app = use_app();
     let shown = value.clone();
-    let change = move |event: FormEvent| {
+    let set = move |text: &str| {
         let values: Vec<String> =
-            event.value().lines().map(str::trim).filter(|line| !line.is_empty()).map(str::to_owned).collect();
-        // The part says what is shown from now on, also if that is what was shown before.
-        if let Some(field) = page::target::<web_sys::Element, _>(&event) {
-            // It only fails for things that are no objects.
-            let _ = Reflect::set(&field, &"value".into(), &(&*shown).into());
-        }
+            text.lines().map(str::trim).filter(|line| !line.is_empty()).map(str::to_owned).collect();
         app.change(|editor| editor.set_header(field, &values));
     };
+    let change = move |event: FormEvent| set(&page::taken(&event, &shown));
     let choices = choices(field);
-    // What a file says already can stay, even if nobody would choose it today.
-    let is_unknown = choices.iter().all(|[known, _]| *known != value);
     rsx! {
         div { class: "field",
             label {
@@ -95,20 +89,21 @@ fn FieldForm(field: HeaderField, label: &'static str, value: String, problem: St
                     em { "{problem}" }
                 }
             }
-            div { class: "input wide",
-                if !choices.is_empty() {
-                    select { aria_label: label, onchange: change,
-                        if is_unknown {
-                            option { value: "{value}", selected: true, "{value}" }
-                        }
-                        for [text, words] in choices {
-                            option { key: "{text}", value: text, selected: text == value, "{words}" }
-                        }
+            if choices.is_empty() {
+                div { class: "input wide",
+                    if field.repeats() {
+                        textarea { aria_label: label, rows: value.lines().count().max(1) as i64, value, onchange: change }
+                    } else {
+                        input { aria_label: label, value, onchange: change }
                     }
-                } else if field.repeats() {
-                    textarea { aria_label: label, rows: value.lines().count().max(1) as i64, value, onchange: change }
-                } else {
-                    input { aria_label: label, value, onchange: change }
+                }
+            } else {
+                Options {
+                    label,
+                    options: choices.into_iter().map(|choice| choice.map(str::to_owned)).collect::<Vec<_>>(),
+                    is_open: field == HeaderField::Licence,
+                    value,
+                    onchange: move |value: String| set(&value),
                 }
             }
         }

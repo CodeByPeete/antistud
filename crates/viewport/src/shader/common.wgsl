@@ -17,6 +17,9 @@ struct Frame {
     unknown: vec4f,
     // Without opacity nothing is marked.
     held: vec4f,
+    preview: vec4f,
+    // From above, from the side, and where something shines.
+    lights: array<vec4f, 3>,
     bends: vec4f,
     seen_from: array<vec4f, 96>,
 }

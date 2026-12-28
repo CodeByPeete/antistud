@@ -21,7 +21,7 @@ use wgpu::{
 
 use crate::gpu::{Chip, InstanceVertex, Stock, Uploaded, address, corner_indices};
 use crate::pipelines::{DEPTH, Pipelines, SAMPLES, SHEET, group, pictures};
-use crate::scene::{FaceMode, Instance, Layer, Model, View};
+use crate::scene::{FaceMode, Instance, Layer, Mark, Model, View};
 use crate::surface::Image;
 use crate::values::{DecalValues, FrameValues, PatternValues, StyleValues, Uniforms};
 use crate::{Camera, Shot};
@@ -276,9 +276,10 @@ impl Drawing {
             });
             order.push((address(&instance.model), decal, instance, model));
         }
-        order.sort_by_key(|(address, decal, ..)| (*address, *decal));
+        order.sort_by_key(|(address, decal, instance, _)| (*address, *decal, instance.mark as u8));
         let start = load.batches.len();
-        for together in order.chunk_by(|a, b| (a.0, a.1, a.2.occasion) == (b.0, b.1, b.2.occasion)) {
+        for together in order.chunk_by(|a, b| (a.0, a.1, a.2.mark, a.2.occasion) == (b.0, b.1, b.2.mark, b.2.occasion))
+        {
             let (_, decal, first, model) = &together[0];
             let from = load.rows.len() as u32;
             let (mut opacity, mut bounds, mut lengths) = (u8::MAX, None, Lengths::default());
@@ -394,7 +395,7 @@ impl Drawing {
         let styles = seen.view.look.strokes.iter().enumerate().rev();
         for (at, style) in styles.filter(|(_, style)| (is_first || style.covered == 0.0) && style.width > 0.0) {
             pass.set_bind_group(1, &work.styles, &[Uniforms::<StyleValues>::offset(seen.styles + at)]);
-            for batch in work.seen_by(seen) {
+            for batch in work.seen_by(seen).filter(|batch| !style.is_outline || batch.first.mark == Mark::Held) {
                 let Some(strokes) = &batch.model.strokes[style.layer as usize] else { continue };
                 pass.set_pipeline(&self.pipelines.strokes[usize::from(strokes.has_controls)]);
                 pass.set_vertex_buffer(0, batch.model.buffer.slice(strokes.place.clone()));

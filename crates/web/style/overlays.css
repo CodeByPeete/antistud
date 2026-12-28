@@ -34,6 +34,10 @@
   flex: 1;
 }
 
+.row.colour > span {
+  white-space: normal;
+}
+
 .row.colour input {
   appearance: none;
   width: 28px;

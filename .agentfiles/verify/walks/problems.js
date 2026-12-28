@@ -57,7 +57,13 @@ async (page, url, pictures, start) => {
   // The header.
   const field = (label) => page.getByLabel(label, { exact: true });
   is('says what the file says', [await field('Description').inputValue(), await field('File name').inputValue(), await field('Kind').inputValue(), await field('Corner direction').inputValue()], ['Faulty', 'other.dat', 'Unofficial_Part', 'CERTIFY CCW']); await shot('header');
-  await field('Description').fill('Brick  1 x  1'); await press('Enter'); await field('Licence').selectOption({ label: 'CC0 1.0' }); await field('Category').selectOption('Brick'); await field('Keywords').fill('one, two\nthree'); await press('Tab'); await settle();
+  await field('Description').fill('Brick  1 x  1'); await press('Enter'); 
+  // proves: WRK-039: any other licence can be written
+  const own = page.getByRole('textbox', { name: 'Licence, own text' }), licence = async () => (await field('Licence').evaluate((list) => list.selectedOptions[0].label));
+  is('only the known ones', await own.count(), 0); await field('Licence').selectOption({ label: 'Own text…' }); await own.fill('Ask me first'); await press('Enter'); await settle();
+  is('an own one', [await licence(), await own.inputValue()], ['Own text…', 'Ask me first']);
+  await field('Licence').selectOption({ label: 'CC0 1.0' }); await settle(); is('a known one again', [await licence(), await own.count()], ['CC0 1.0', 0]);
+  await field('Category').selectOption('Brick'); await field('Keywords').fill('one, two\nthree'); await press('Tab'); await settle();
   await field('Author').fill(''); await press('Tab'); is('says what is missing', await page.locator('.form em').allInnerTexts(), ['There is no author']); await field('Author').fill('Ann [ann1]'); await press('Tab'); await shot('header-filled');
   // What is typed counts for the commands by keys, even before the field is left.
   await field('Description').fill('Plate'); await press('Control+z'); is('undo takes back what is typed', await field('Description').inputValue(), 'Brick  1 x  1');

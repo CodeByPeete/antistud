@@ -335,7 +335,8 @@ fn suggestions(editor: &Editor, line: &str) -> (usize, Vec<String>) {
 }
 
 /// proves: TXT-115 TXT-116 TXT-117 TXT-118 TXT-119 TXT-120 TXT-121 TXT-122 TXT-123 TXT-124 TXT-127
-/// proves: TXT-128 TXT-135 TXT-136 TXT-137
+/// proves: TXT-128 TXT-129 TXT-130 TXT-131 TXT-132 TXT-133 TXT-134 TXT-135 TXT-136 TXT-137 TXT-138 TXT-139 TXT-140
+/// proves: TXT-141 TXT-142 TXT-143 TXT-144 TXT-145 TXT-146 TXT-147 TXT-148 TXT-149
 #[test]
 fn every_line_can_be_composed() {
     let editor = editor("0 !LPE CONST width = 5\n");
@@ -359,10 +360,25 @@ fn every_line_can_be_composed() {
         ("0 bfc", "0 BFC INVERTNEXT"),
         ("0 BFC C", "0 BFC CLIP CW"),
         ("0 BFC CERT", "0 BFC CERTIFY CCW"),
+        ("0 !TEXMAP N", "0 !TEXMAP NEXT SPHERICAL 0 0 0 0 0 1 1 0 0 360 180 "),
+        ("0 !:", "0 !: "),
+        ("background", "0 !LPE PNG 0 0 0 0 0 0 1 1 "),
+        ("moved copy", "0 !LPE CSG_TRANSFORM a name 16 0 0 0 1 0 0 0 1 0 0 0 1"),
+        ("0 !LPE CSG_M", "0 !LPE CSG_MESH name 16 0 0 0 1 0 0 0 1 0 0 0 1"),
+        ("edges of a circle", "0 !LPE CSG_QUALITY 16"),
+        ("0 !LPE CSG_U", "0 !LPE CSG_UNIFY_EPSILON 0.1"),
+        ("0 !LPE CSG_EX", "0 !LPE CSG_EXTRUDE name 16 0 0 0 1 0 0 0 1 0 0 0 1"),
     ] {
         let (start, found) = suggestions(&editor, words);
         assert!(start == 0 || !words.starts_with('0'), "{words}");
         assert!(found.iter().any(|text| text == line), "{words}: {found:?}");
+    }
+    // Every line that calculates with solids is offered as it is written, and is read as what it says.
+    for solid in ldraw::Solid::usual() {
+        let line = solid.to_string();
+        assert!(suggestions(&editor, &line[..line.len() - 1]).1.contains(&line), "{line}");
+        let document = Document::parse(&line);
+        assert!(matches!(document.line_at(0).unwrap().meaning(), ldraw::Meaning::Solid(read) if **read == solid));
     }
     // What is offered as a whole line is understood as one.
     for line in suggestions(&editor, "").1 {

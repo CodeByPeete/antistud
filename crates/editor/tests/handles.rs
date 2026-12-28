@@ -105,11 +105,11 @@ fn the_handle_under_the_pointer_is_held_and_chosen_axes_go_first() {
         };
         [role("X"), role("Y")]
     };
-    assert_eq!(roles(None, Axes::NONE), [Role::Axis(0), Role::Axis(1)]);
-    assert_eq!(roles(Some(Handle::Move(X)), Axes::NONE), [Role::Held, Role::Axis(1)]);
-    assert_eq!(roles(Some(Handle::Move(X)), Axes([false, true, false])), [Role::Quiet, Role::Held]);
+    assert_eq!(roles(None, Axes::NONE), [Role::Handle(0), Role::Handle(1)]);
+    assert_eq!(roles(Some(Handle::Move(X)), Axes::NONE), [Role::Grip, Role::Handle(1)]);
+    assert_eq!(roles(Some(Handle::Move(X)), Axes([false, true, false])), [Role::Quiet, Role::Grip]);
     let both = Handle::Move(X).joined(Handle::Move(Axes::only(1)));
-    assert_eq!((both, roles(Some(both), Axes::NONE)), (Handle::Move(XY), [Role::Held; 2]));
+    assert_eq!((both, roles(Some(both), Axes::NONE)), (Handle::Move(XY), [Role::Grip; 2]));
     assert_eq!(
         Handle::Turn(Axes::only(1)).joined(Handle::Turn(Axes::only(0))),
         Handle::Turn(Axes::only(1)),

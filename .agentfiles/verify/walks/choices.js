@@ -33,14 +33,20 @@ async (page, url, pictures, start) => {
   await page.reload(); await table.ready(); await table.openFile('cube.dat', table.cube); await table.front(); await press('Display');
   await page.locator('.modes button', { hasText: 'As in reality' }).click(); await soon(); same('and never again', await said(), 0); await page.locator('.modes button', { hasText: 'Own colours' }).click();
   // proves: RND-101 RND-100: every colour of the views, kept for the next time
-  await row('Colours of the views').click(); await soon(200); await shot('tones');
+  await row('Colours of the views and the text').click(); await soon(200); await shot('tones');
   const back = async () => (await table.pixels(...at.exact(-60, -20), 1, 1))[0], stud = async () => (await table.pixels(...at.exact(0, -2), 1, 1))[0];
   const before = [await back(), await stud()];
+  // The colours of the text are among them.
+  const ink = () => page.evaluate(() => { const text = document.querySelector('.cm-content').closest('.text-panel, .text, .cm-editor'); return [getComputedStyle(text).backgroundColor, getComputedStyle(document.querySelector('.cm-line')).color]; });
+  const usual = await ink();
+  await page.getByLabel('Background of the text').fill('#203010'); await page.getByLabel('Letters and numbers').fill('#ffeedd'); await soon();
   await page.getByLabel('Background', { exact: true }).fill('#102030'); await page.getByLabel('Main colour of the part').fill('#ff0000'); await soon(300);
   same('the background', await back(), [16, 32, 48]); const [red, green] = await stud(); check('a pure colour for the part', red > 120 && green < 20, await stud());
   await page.keyboard.press('Escape'); await page.reload(); await table.ready(); await table.openFile('cube.dat', table.cube); await table.front();
   same('the next time', (await table.pixels(...at.exact(-60, -20), 1, 1))[0], [16, 32, 48]);
-  await press('Display'); await row('Colours of the views').click(); await row('Usual colours').click(); await soon(300); await page.keyboard.press('Escape');
+  same('the text too', await ink(), ['rgb(32, 48, 16)', 'rgb(255, 238, 221)']);
+  await press('Display'); await row('Colours of the views and the text').click(); await row('Usual colours').click(); await soon(300); await page.keyboard.press('Escape');
+  same('the usual text', await ink(), usual);
   same('the usual ones again', (await table.pixels(...at.exact(-60, -20), 1, 1))[0], before[0]);
   // proves: INT-088: one length in every unit
   await run('Unit converter'); await type('Studs', '2'); await shot('units');

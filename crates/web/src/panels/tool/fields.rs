@@ -111,12 +111,17 @@ pub fn Setting(
             Select {
                 label,
                 help,
-                // A value of somebody's own stays among them.
-                options: choices
-                    .iter()
-                    .map(|choice| [choice.id.to_owned(), choice.label.to_owned()])
-                    .chain((!choices.iter().any(|choice| choice.id == value)).then(|| [value.clone(), value.clone()]))
-                    .collect::<Vec<_>>(),
+                options: choices.iter().map(|choice| [choice.id.to_owned(), choice.label.to_owned()]).collect::<Vec<_>>(),
+                value,
+                onchange: set,
+            }
+        },
+        Kind::Suggested(choices) => rsx! {
+            Select {
+                label,
+                help,
+                is_open: true,
+                options: choices.iter().map(|choice| [choice.id.to_owned(), choice.label.to_owned()]).collect::<Vec<_>>(),
                 value,
                 onchange: set,
             }

@@ -316,6 +316,8 @@ pub struct StrokeStyle {
     pub rule: StrokeRule,
     /// How much is left of them behind surfaces, from 0 for nothing to 1 for all.
     pub covered: f32,
+    /// Whether it draws strokes once more, but only those of [`Mark::Held`] uses, as their outline.
+    pub is_outline: bool,
 }
 
 /// Something flat and endless with a pattern, like the ground or a grid.
@@ -369,8 +371,12 @@ pub struct Look {
     pub back: [f32; 3],
     /// The colour of surfaces whose front is not known, where that matters.
     pub unknown: [f32; 3],
-    /// The colour of what is selected or would come into being.
+    /// The tint of what is selected.
     pub held: [f32; 3],
+    /// The colour of what would come into being.
+    pub preview: [f32; 3],
+    /// The colours of the light: from above, from the side, and where something shines.
+    pub lights: [[f32; 3]; 3],
     /// From how many degrees on [`FaceMode::Flatness`] warns, and from how many on it is an error.
     pub bends: [f32; 2],
     /// Directions for [`StrokeColour::Memory`]. No more than [`Look::MEMORY`] of them count.
@@ -388,6 +394,11 @@ pub struct Look {
 impl Look {
     /// The most directions that can be remembered.
     pub const MEMORY: usize = 96;
+
+    /// How the strokes of a layer look, if they are shown at all.
+    pub fn style_of(&self, layer: Layer) -> Option<&StrokeStyle> {
+        self.strokes.iter().find(|style| style.layer == layer && !style.is_outline)
+    }
 }
 
 /// One picture: from where, and how it looks.

@@ -13,10 +13,10 @@ async (page, url, pictures, start) => {
   // proves: GEB-062: what dragging does
   const mode = async () => page.locator('.dock button.on').last().getAttribute('title');
   for (const [k, name] of [['2', 'Move'], ['3', 'Rotate'], ['4', 'Scale']]) { await key(k); same(`${k} is ${name}`, await mode(), name); await shot(`handles-${name}`); }
-  await key('c'); check('all at once', await page.locator('.sketches').count() === 1); await shot('handles-all'); await key('1'); same('no handles', await page.locator('.sketches .x').count(), 0);
+  await key('c'); check('all at once', await page.locator('.sketches').count() === 1); await shot('handles-all'); await key('1'); same('no handles', await page.locator('.sketches .handle-x').count(), 0);
 
   // proves: INT-040 INT-041: a handle on the page
-  await key('2'); const handle = await page.locator('.sketches .area.x').last().boundingBox(); const [hx, hy] = [handle.x + handle.width / 2, handle.y + handle.height / 2]; const unit = at.exact(1, 0)[0] - at.exact(0, 0)[0];
+  await key('2'); const handle = await page.locator('.sketches .area.handle-x').last().boundingBox(); const [hx, hy] = [handle.x + handle.width / 2, handle.y + handle.height / 2]; const unit = at.exact(1, 0)[0] - at.exact(0, 0)[0];
   await drag([hx, hy], [hx + 6.3 * unit, hy + 40], () => shot('dragged')); same('along x', await quad(), by(6, 0, 0)); await back();
 
   // proves: INT-047 INT-050 INT-051 RND-071: without a button, on one axis and on two

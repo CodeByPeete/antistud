@@ -1,13 +1,14 @@
 use dioxus::prelude::*;
-use editor::{Theme, Tone};
+use editor::{TextTheme, Theme, Tone};
 use ldraw::Colour;
 
 use super::canvas::theme_in_use;
 use crate::app::use_app;
 use crate::controls::Row;
+use crate::device;
 use crate::panels::UNKNOWN;
 
-/// The colours of the views, for the bright or the dark page that is there now. They are kept, and no file changes.
+/// The colours of the views and of the text, for the bright or the dark page that is there now. They are kept, and no file changes.
 #[component]
 pub fn TonesMenu() -> Element {
     let mut app = use_app();
@@ -20,15 +21,28 @@ pub fn TonesMenu() -> Element {
             value: main,
             onchange: move |value| app.viewing.write().main = Colour::Direct(value),
         }
-        hr {}
-        for (label, tone) in Theme::TONES {
+        for (title, tones) in Theme::TONES {
+            h3 { key: "{title}", "{title}" }
+            for (label, tone) in tones.iter().copied() {
+                ColourInput {
+                    key: "{label}",
+                    label,
+                    value: bytes(*tone(&mut viewing.themes[which].clone())),
+                    onchange: move |value| {
+                        app.viewing.with_mut(|viewing| *tone(&mut viewing.themes[which]) = tone_of(value));
+                    },
+                }
+            }
+        }
+        h3 { "Text" }
+        for (label, name, ink) in TextTheme::INKS {
             ColourInput {
                 key: "{label}",
                 label,
-                value: bytes(*tone(&mut viewing.themes[which].clone())),
-                onchange: move |value: [u8; 3]| app.viewing.with_mut(|viewing| {
-                    *tone(&mut viewing.themes[which]) = value.map(|part| f32::from(part) / 255.0);
-                }),
+                value: ink(&mut viewing.themes[which].text.clone()).map_or_else(|| usual(name), bytes),
+                onchange: move |value| {
+                    app.viewing.with_mut(|viewing| *ink(&mut viewing.themes[which].text) = Some(tone_of(value)));
+                },
             }
         }
         hr {}
@@ -41,6 +55,15 @@ pub fn TonesMenu() -> Element {
             }),
         }
     }
+}
+
+fn tone_of(bytes: [u8; 3]) -> Tone {
+    bytes.map(|part| f32::from(part) / 255.0)
+}
+
+/// A colour of the text as the page has it.
+fn usual(name: &str) -> [u8; 3] {
+    device::seen_colour(&format!("usual-{name}")).try_into().unwrap_or_default()
 }
 
 fn bytes(tone: Tone) -> [u8; 3] {
@@ -84,9 +107,30 @@ pub fn style([light, dark]: &[Theme; 2]) -> String {
         pair("view", |theme| theme.background),
         pair("view-ink", |theme| theme.ink),
         pair("hold", |theme| theme.held),
+        pair("view-words", |theme| theme.words),
+        pair("band", |theme| theme.band),
+        pair("grip", |theme| theme.grip),
+        pair("hx", |theme| theme.handles[0]),
+        pair("hy", |theme| theme.handles[1]),
+        pair("hz", |theme| theme.handles[2]),
         pair("ax", |theme| theme.axes[0]),
         pair("ay", |theme| theme.axes[1]),
         pair("az", |theme| theme.axes[2]),
     ]
     .concat()
+}
+
+/// The colours of the text for its styles: those that somebody chose, and the usual ones of the page for the rest.
+pub fn text_style(themes: &[Theme; 2]) -> String {
+    let inks = TextTheme::INKS.map(|(_, name, ink)| {
+        let [light, dark] = themes.map(|mut theme| {
+            let chosen = ink(&mut theme.text).map(bytes);
+            chosen.map_or_else(
+                || format!("var(--usual-{name})"),
+                |[red, green, blue]| format!("rgb({red} {green} {blue})"),
+            )
+        });
+        format!("--{name}: light-dark({light}, {dark});")
+    });
+    inks.concat()
 }

@@ -83,7 +83,7 @@ macro_rules! preferences {
 
 const LANGUAGES: Kind = Kind::Choice(&[Choice { id: "en", label: "English" }]);
 
-const LICENCE: Kind = Kind::Choice(&[
+const LICENCE: Kind = Kind::Suggested(&[
     Choice { id: LICENCES[0], label: "Free for everyone who names you (CC BY 4.0)" },
     Choice { id: LICENCES[2], label: "Free for everyone (CC0)" },
     Choice { id: LICENCES[1], label: "Free for everyone who names you (CC BY 2.0 and 4.0)" },
@@ -96,7 +96,7 @@ pub const PREFERENCES: &[Preference] = preferences! {
     You, author.name, "name", "Your name", Kind::Text, "", "Real name";
     You, author.user, "user", "Your name at LDraw.org", Kind::Text, "", "LDraw user name";
     You, author.licence, "licence", "Others may use your parts", LICENCE, "LDraw.org only takes parts that are free.", "License";
-    Look, appearance, "theme", "Colours", Appearance::KIND, "", "Customise colours, theme";
+    Look, appearance, "theme", "Colours", Appearance::KIND, "", "Theme";
     Look, language, "language", "Language", LANGUAGES, "", "Locale";
     Look, icon_size, "icons", "Size of pictures on buttons", ICONS, "", "Set Icon Size";
     Look, sharpness, "sharpness", "Sharpness of the drawing", SHARPNESS, "More than 1 is finer and slower.", "Viewport scale factor";

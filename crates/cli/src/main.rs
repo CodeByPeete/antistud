@@ -177,6 +177,9 @@ fn describe(field: &Field, usual: &str) -> Value {
         tools::Kind::Colour => json!("a colour code or 0x2RRGGBB"),
         tools::Kind::Switch => json!(["false", "true"]),
         tools::Kind::Choice(choices) => choices.iter().map(|choice| choice.id).collect(),
+        tools::Kind::Suggested(choices) => {
+            json!({ "text": choices.iter().map(|choice| choice.id).collect::<Vec<_>>() })
+        }
         tools::Kind::Font => json!("the name of a font"),
         tools::Kind::Text => Value::Null,
     };

@@ -63,6 +63,10 @@ pub enum Form {
 pub enum Role {
     /// Has to do with x, y or z: 0, 1 or 2.
     Axis(usize),
+    /// The same for a handle.
+    Handle(usize),
+    /// A handle that is used.
+    Grip,
     /// Must be seen on the background.
     Ink,
     /// A help that should not catch the eye.

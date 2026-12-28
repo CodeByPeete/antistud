@@ -370,6 +370,9 @@ impl App {
             Request::SavePictures(pictures) => {
                 pictures.iter().for_each(|(name, content)| device::download(name, content))
             }
+            Request::ChooseTones => {
+                self.overlay.set(Popover::over(Menu::Tones, ".view-tools").map(Overlay::Popover));
+            }
             Request::ConvertUnits => self.overlay.set(Popover::over(Menu::Units, ".status").map(Overlay::Popover)),
             Request::SaveLayout => {
                 let viewing = self.viewing.peek().clone();

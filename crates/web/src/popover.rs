@@ -34,7 +34,7 @@ pub enum Menu {
     Add,
     /// How far the steps of a movement go.
     Snap,
-    /// The colours of the views.
+    /// The colours of the views and the text.
     Tones,
     /// A length in every unit.
     Units,
@@ -61,7 +61,7 @@ impl Menu {
             Self::Handles => ("Place of the handles", 284.0),
             Self::Add => ("Add", 300.0),
             Self::Snap => ("Snap", 244.0),
-            Self::Tones => ("Colours of the views", 330.0),
+            Self::Tones => ("Colours of the views and the text", 330.0),
             Self::Units => ("Unit converter", 200.0),
             Self::View(_) => ("View", 244.0),
             Self::Offers(_) => ("Take from", 244.0),

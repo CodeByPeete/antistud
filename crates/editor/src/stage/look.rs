@@ -43,16 +43,29 @@ impl Stage {
     pub fn view(&self, frame: Frame, eye: usize, viewing: &Viewing, theme: &Theme) -> View {
         let display = &viewing.eyes[eye].display;
         let is_real = display.faces == FaceMode::Real;
-        let [held, on_held] = if self.is_yellow { ON_YELLOW } else { [theme.held, theme.on_held] };
+        let mut theme = *theme;
+        if self.is_yellow {
+            // What the user chose stays.
+            let [mark, on_mark] = ON_YELLOW;
+            for tone in [&mut theme.held, &mut theme.held_point, &mut theme.preview] {
+                if *tone == Theme::LIGHT.held {
+                    *tone = mark;
+                    theme.on_held = on_mark;
+                }
+            }
+        }
+        let theme = &theme;
         let look = Look {
             faces: display.faces,
             lit: display.lit,
             smooth: display.smooth || is_real,
-            strokes: strokes(display, viewing, theme, [held, on_held]),
+            strokes: strokes(display, viewing, theme),
             front: theme.front,
             back: theme.back,
             unknown: theme.unknown,
-            held,
+            held: theme.held,
+            preview: theme.preview,
+            lights: theme.lights,
             bends: BENDS,
             seen_from: if shows_conditionals(display, viewing) { self.seen_from.clone() } else { Vec::new() },
             backdrops: display.pictures,
@@ -74,10 +87,7 @@ impl Stage {
     /// The baseplate under the part, and the grid behind it.
     fn patterns(&self, frame: Frame, display: &Display, theme: &Theme) -> Vec<Pattern> {
         let mut patterns = Vec::new();
-        let colour = |opacity| {
-            let [red, green, blue] = theme.ink;
-            [red, green, blue, opacity]
-        };
+        let colour = |[red, green, blue]: Tone, opacity| [red, green, blue, opacity];
         let away = frame.away();
         if display.floor && away[1].abs() > 0.05 {
             // Without anything on it, it shows where the origin is.
@@ -96,7 +106,7 @@ impl Stage {
                 axes: [Vector::AXES[0], Vector::AXES[2]],
                 step: STUDS,
                 circles: STUD,
-                colour: colour(0.24),
+                colour: colour(theme.floor, 0.24),
                 fade: Some((reach * 1.7).max(75.0)),
                 shadow: (self.range.is_some() && away[1] > 0.0).then_some(Shadow {
                     range: [0, 2].map(|axis| [low[axis] - origin[axis] + 2.0, high[axis] - origin[axis] - 2.0]),
@@ -111,7 +121,8 @@ impl Stage {
             let [right, up, _] = frame.camera.orientation.0;
             // Lines are 8 to 80 pixels apart, whatever the size of the part.
             let step = 10_f64.powf((8.0 / frame.camera.scale).log10().ceil()) * display.grid_scale.max(0.01);
-            patterns.push(Pattern { axes: [right, up], step, strong: 10, colour: colour(0.18), ..Pattern::default() });
+            let colour = colour(theme.grid, 0.18);
+            patterns.push(Pattern { axes: [right, up], step, strong: 10, colour, ..Pattern::default() });
         }
         patterns
     }
@@ -143,9 +154,10 @@ impl Stage {
 }
 
 /// All layers from the lowest to the highest.
-fn strokes(display: &Display, viewing: &Viewing, theme: &Theme, [held, on_held]: [Tone; 2]) -> Vec<StrokeStyle> {
+fn strokes(display: &Display, viewing: &Viewing, theme: &Theme) -> Vec<StrokeStyle> {
     let fixed = |[red, green, blue]: Tone, opacity| StrokeColour::Fixed([red, green, blue, opacity]);
-    let [ink, border, held, on_held] = [theme.ink, theme.border, held, on_held].map(|tone| fixed(tone, 1.0));
+    let [ink, border, on_held] = [theme.ink, theme.border, theme.on_held].map(|tone| fixed(tone, 1.0));
+    let [held, held_point, preview] = [theme.held, theme.held_point, theme.preview].map(|tone| fixed(tone, 1.0));
     let [control, second_control] = [theme.control, theme.control.map(|part| part / 2.0)].map(|tone| fixed(tone, 1.0));
     let memory = StrokeColour::Memory([theme.ink, theme.was_seen, theme.never_seen]);
     let colour = match (display.lines, display.faces) {
@@ -184,22 +196,33 @@ fn strokes(display: &Display, viewing: &Viewing, theme: &Theme, [held, on_held]:
         (is_working && display.points, Layer::Point, 5.0, fixed(theme.point, 1.0), covered_points),
         (is_working, Layer::HeldControl, 3.0, control, 1.0),
         (is_working, Layer::HeldSecondControl, 3.0, second_control, 1.0),
-        (is_working, Layer::HeldBorder, 2.5, on_held, 0.35),
+        (is_working, Layer::HeldBorder, 5.0, on_held, 0.2),
+        (is_working, Layer::HeldBorder, 3.0, held, 0.35),
         (is_working, Layer::Held, 7.0, on_held, 1.0),
         (is_working, Layer::Held, 4.0, held, 1.0),
         (is_working, Layer::Preview, 7.0, on_held, 1.0),
-        (is_working, Layer::Preview, 4.0, held, 1.0),
+        (is_working, Layer::Preview, 4.0, preview, 1.0),
         (has_controls, Layer::Control, 5.0, control, 0.5),
         (is_working, Layer::HeldPoint, 10.0, on_held, 1.0),
-        (is_working, Layer::HeldPoint, 7.0, held, 1.0),
+        (is_working, Layer::HeldPoint, 7.0, held_point, 1.0),
     ];
     let shown = all.into_iter().filter(|(is_shown, ..)| *is_shown);
     let style = |(_, layer, width, colour, covered)| {
         let is_hinted = layer == Layer::Conditional && !tells_seen && display.lines != LineStyle::All;
         let rule = if is_hinted { StrokeRule::Controls } else { StrokeRule::Always };
-        StrokeStyle { layer, width, colour, rule, covered }
+        StrokeStyle { layer, width, colour, rule, covered, is_outline: false }
     };
-    shown.map(style).collect()
+    let mut styles: Vec<_> = shown.map(style).collect();
+    if is_working {
+        // Uses of files that are held, right below the lines that are.
+        let place = styles.iter().position(|style| style.layer == Layer::HeldControl).unwrap_or(styles.len());
+        let outline = [(5.0, on_held, 0.1), (3.0, held, 0.2)].into_iter().flat_map(|(width, colour, covered)| {
+            [(Layer::Conditional, StrokeRule::Controls), (Layer::Edge, StrokeRule::Always)]
+                .map(|(layer, rule)| StrokeStyle { layer, width, colour, rule, covered, is_outline: true })
+        });
+        styles.splice(place..place, outline);
+    }
+    styles
 }
 
 /// Draws what is there of a shape that is on its way into the part, as if the next point was pressed here.
