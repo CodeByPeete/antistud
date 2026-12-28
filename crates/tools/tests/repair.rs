@@ -362,6 +362,28 @@ fn measured_angles_stay() {
     assert_eq!(lines, [part.lines().next().unwrap(), "2 24 1 0 0 0 0 0"]);
 }
 
+/// The halves of a quad whose sides cross lie on both sides of the edge between them, whichever sides cross.
+///
+/// proves: GEB-004
+#[test]
+fn halves_of_crossed_quads_do_not_overlap() {
+    for quad in ["4 16 4 18 0 14 15 0 3 15 0 2 8 0", "4 16 4 18 0 2 8 0 3 15 0 14 15 0"] {
+        let (halves, _) = repaired("split-triangles", quad, &[], &[], &[]);
+        let halves: Vec<_> = halves.iter().map(|line| Document::read(line.as_bytes())).collect();
+        let corners = halves.iter().flat_map(|half| half.lines()).map(|line| match line.meaning() {
+            Meaning::Shape(shape) => shape.points().to_vec(),
+            _ => panic!("no triangle"),
+        });
+        let corners: Vec<_> = corners.collect();
+        let shared: Vec<_> = corners[0].iter().filter(|corner| corners[1].contains(corner)).collect();
+        let side = |at: usize| {
+            let alone = corners[at].iter().find(|corner| !shared.contains(corner)).unwrap();
+            Vector::normal([*shared[0], *shared[1], *alone])[2]
+        };
+        assert!((side(0) * side(1)).is_negative(), "{quad}: {corners:?}");
+    }
+}
+
 /// A quad that counts as a line can't become triangles, so it stays as it is and tears no hole.
 ///
 /// proves: GEB-007

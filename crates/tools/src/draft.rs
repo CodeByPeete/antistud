@@ -64,7 +64,7 @@ enum Source {
 
 /// A shape while a tool works on its part.
 pub(crate) struct Piece {
-    /// Its line, for reading. Only the [`Draft`] changes it.
+    /// What it draws, for reading. Only the [`Draft`] changes it.
     pub shape: Shape,
     /// Whether its corners go clockwise around the front, if that is known.
     pub clockwise: Option<bool>,
@@ -132,7 +132,7 @@ pub(crate) struct Draft {
     uses: Vec<BTreeSet<ShapeId>>,
     /// The points that are selected by themselves.
     pub selected_points: Vec<Corner>,
-    /// Changes of lines that aren't shapes.
+    /// Changes of lines that aren't shapes of the draft.
     pub others: Vec<Change>,
 }
 
@@ -267,28 +267,19 @@ impl Draft {
         Some(Pair { triangles, corners: outline.map(|(piece, at)| piece.corners[at]), points })
     }
 
-    /// Takes a shape away.
-    pub fn remove(&mut self, id: ShapeId) {
-        if self.get(id).is_some_and(Piece::is_own) {
-            self.leave(id);
-            self.pieces[id].gone = true;
-        }
+    /// Takes a shape of the part itself away. Tells behind which line something else can take its place.
+    pub fn remove(&mut self, id: ShapeId) -> Option<LineId> {
+        let (Source::Line(line) | Source::Tool(line)) = self.get(id)?.source else { return None };
+        self.leave(id);
+        self.pieces[id].gone = true;
+        Some(line)
     }
 
     /// Puts other shapes in the place of one.
     pub fn swap(&mut self, id: ShapeId, shapes: impl IntoIterator<Item = Shape>) -> Vec<ShapeId> {
-        let Piece { source, clockwise, .. } = self.pieces[id];
-        let (Source::Line(line) | Source::Tool(line)) = source else { return Vec::new() };
-        self.remove(id);
+        let clockwise = self.pieces[id].clockwise;
+        let Some(line) = self.remove(id) else { return Vec::new() };
         shapes.into_iter().map(|shape| self.put(shape, Source::Tool(line), false, clockwise)).collect()
-    }
-
-    /// Puts a line of text in the place of a shape.
-    pub fn swap_for_text(&mut self, id: ShapeId, text: String) {
-        if let Source::Line(line) | Source::Tool(line) = self.pieces[id].source {
-            self.others.push(Change::Insert(Place::After(line), vec![text]));
-            self.remove(id);
-        }
     }
 
     /// Makes the shapes of files the part's own, in the place of the lines that use them. The part may count its corners
@@ -353,7 +344,7 @@ impl Draft {
             match sound(piece.shape.clone()) {
                 Some(shape) if shape == piece.shape => continue,
                 Some(shape) => self.change(id, shape),
-                None => self.remove(id),
+                None => _ = self.remove(id),
             }
             cleaned += 1;
         }
@@ -365,7 +356,8 @@ impl Draft {
         self.clean(0..self.pieces.len())
     }
 
-    /// The points around another one if the surfaces there close around it, by x, y and z.
+    /// The points around another one if the surfaces there close around it, by x, y and z. There are none around a point
+    /// without surfaces.
     pub fn ring(&self, corner: Corner) -> Option<Vec<Corner>> {
         let (mut once, mut twice, mut faces) = (BTreeSet::new(), BTreeSet::new(), 0);
         for (_, face) in self.faces_at(corner) {

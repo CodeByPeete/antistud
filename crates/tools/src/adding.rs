@@ -142,7 +142,7 @@ fn normals([a, b, c, d]: &[Point; 4]) -> [Vector; 4] {
 }
 
 /// How many corners of a quad point the other way than the first one.
-fn dents(corners: &[Point; 4]) -> usize {
+pub(crate) fn dents(corners: &[Point; 4]) -> usize {
     let normals = normals(corners);
     normals.iter().filter(|normal| normals[0].dot(**normal) < 0.0).count()
 }

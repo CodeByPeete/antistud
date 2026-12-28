@@ -94,7 +94,7 @@ impl Operation for Subdivide {
         let mut draft = Draft::new(input);
         let mut faces = Extent::Selection.faces(&draft)?;
         let conditional = Extent::Part.shapes(&draft, |piece| piece.shape.kind() == ShapeKind::Conditional);
-        conditional.iter().for_each(|id| draft.remove(*id));
+        conditional.iter().for_each(|id| _ = draft.remove(*id));
         if self.into == Division::Triangles {
             faces = split_quads(&mut draft, faces);
             // A quad that counts as a line has no triangles, so it stays.
@@ -128,14 +128,14 @@ impl Operation for Subdivide {
             let Some(face) = draft.get(id) else { continue };
             let tips = face.corners().iter().zip(face.shape.points());
             let tips: Vec<_> = tips.map(|(corner, point)| *moved.get(corner).unwrap_or(point)).collect();
-            let pieces = pieces(&face.shape, &tips, self.into);
-            new.extend(draft.swap(id, pieces));
+            let smaller = pieces(&face.shape, &tips, self.into);
+            new.extend(draft.swap(id, smaller));
         }
         if self.into == Division::Triangles {
             draft.round_corners(corners(&draft, &new), PLACES);
-            let mut moved = moves(&draft, &new, by_triangles);
-            moved.retain(|corner, _| !border.contains(&VertexKey::new(draft.point(*corner))));
-            draft.move_corners(&moved);
+            let mut rounder = moves(&draft, &new, by_triangles);
+            rounder.retain(|corner, _| !border.contains(&VertexKey::new(draft.point(*corner))));
+            draft.move_corners(&rounder);
         }
         draft.round_corners(corners(&draft, &new), PLACES);
         let mut counts = vec![Count::new(new.len(), "surface", "surfaces")];

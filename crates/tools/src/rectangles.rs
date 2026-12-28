@@ -1,9 +1,10 @@
 use std::collections::BTreeSet;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Colour, Point, Reference, Shape, ShapeKind};
+use ldraw::{Change, Colour, Place, Point, Reference, Shape, ShapeKind};
 use mesh::{Matrix, Placement, Vector, VertexKey};
 
+use crate::adding::dents;
 use crate::draft::{Draft, Extent, Pair, ShapeId};
 use crate::settings::{Kind, Unit, settings};
 use crate::sound::{is_line, tidied};
@@ -51,13 +52,6 @@ settings! {
     }
 }
 
-/// Which corners of a quad turn against its first one. One or three do if it is dented, two if it is crossed.
-pub(crate) fn turns(corners: [Point; 4]) -> [bool; 4] {
-    let normal = |at: usize| Vector::normal([0, 1, 2].map(|step| corners[(at + step) % 4]));
-    let first = normal(0);
-    [0, 1, 2, 3].map(|at| first.dot(normal(at)).is_negative())
-}
-
 /// How much longer one diagonal is than the other one in the quad that two triangles can become. The most regular quad
 /// has 1.
 fn unevenness(draft: &Draft, pair: &Pair, angle: Decimal) -> Option<Decimal> {
@@ -75,7 +69,7 @@ fn unevenness(draft: &Draft, pair: &Pair, angle: Decimal) -> Option<Decimal> {
         || one.clockwise != other.clockwise
         || bends([a, b, d], [b, c, d], true)
         || bends([a, b, c], [c, d, a], false)
-        || turns(pair.points).into_iter().filter(|is_against| *is_against).count() % 2 == 1
+        || dents(&pair.points) % 2 == 1
         || is_line(&pair.points)
     {
         return None;
@@ -102,11 +96,11 @@ fn join(
     let (_, pair) = pairs.min_by_key(|(order, _)| *order)?;
     let [first, second] = pair.triangles;
     let quad = Shape::quad(colour.unwrap_or(draft.get(first)?.shape.colour), pair.points);
-    draft.remove(first);
+    _ = draft.remove(first);
     let quad = *draft.swap(second, [quad]).first()?;
     let [a, b, c, d] = pair.corners;
     let across = [[a, c], [b, d]].map(|diagonal| draft.lines_between(diagonal, ShapeKind::Conditional)).concat();
-    across.iter().for_each(|line| draft.remove(*line));
+    across.iter().for_each(|line| _ = draft.remove(*line));
     Some((quad, across.len()))
 }
 
@@ -207,11 +201,14 @@ impl Operation for JoinRectangles {
                 quads += 1;
                 conditional += between;
             }
-            if let Some((reference, lines)) = self.rectangle(&draft, quad).filter(|_| self.rectangles) {
+            if self.rectangles
+                && let Some((reference, lines)) = self.rectangle(&draft, quad)
+                && let Some(line) = draft.remove(quad)
+            {
+                draft.others.push(Change::Insert(Place::After(line), vec![reference.to_string()]));
                 rectangles += 1;
                 edges += lines.len();
-                draft.swap_for_text(quad, reference.to_string());
-                lines.into_iter().for_each(|line| draft.remove(line));
+                lines.into_iter().for_each(|line| _ = draft.remove(line));
             }
         }
         let counts = vec![

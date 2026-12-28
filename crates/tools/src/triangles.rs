@@ -1,8 +1,9 @@
 use ldraw::{Change, Meaning, Outline, Shape, ShapeKind};
 
+use crate::adding::uncrossed;
 use crate::draft::{Draft, Extent, ShapeId};
 use crate::files::inverting_line;
-use crate::rectangles::{RECTANGLES, turns};
+use crate::rectangles::RECTANGLES;
 use crate::settings::{Kind, settings};
 use crate::sound::is_line;
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
@@ -20,19 +21,11 @@ settings! {
     }
 }
 
-/// The two triangles of a quad. If it is crossed they share the side where it isn't. A quad that is only a line has none.
+/// The two triangles of a quad, side by side even if it is crossed. A quad that is only a line has none.
 fn halves(quad: &Shape) -> Option<[Shape; 2]> {
-    let corners @ [a, b, c, d] = <[_; 4]>::try_from(quad.points()).ok().filter(|_| quad.kind() == ShapeKind::Quad)?;
-    if is_line(&corners) {
-        return None;
-    }
-    let against = turns(corners);
-    let triangles = match against.iter().filter(|is_against| **is_against).count() {
-        2 if against[1] => [[b, a, c], [c, d, b]],
-        2 => [[a, b, d], [d, c, a]],
-        _ => [[a, b, c], [c, d, a]],
-    };
-    Some(triangles.map(|corners| Shape::triangle(quad.colour, corners)))
+    let corners = <[_; 4]>::try_from(quad.points()).ok().filter(|_| quad.kind() == ShapeKind::Quad)?;
+    let [a, b, c, d] = uncrossed(corners);
+    (!is_line(&corners)).then(|| [[a, b, c], [c, d, a]].map(|corners| Shape::triangle(quad.colour, corners)))
 }
 
 /// Splits those of these surfaces that are quads. Tells what there is then.

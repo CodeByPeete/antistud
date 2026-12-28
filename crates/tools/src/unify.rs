@@ -37,8 +37,8 @@ settings! {
     }
 }
 
-/// Points that are nearer to each other than the distance: with each of `with` those of `others` that aren't in a group
-/// yet and don't come before it. Only a point that `begins` gets others.
+/// Groups of points. Each of `with` in turn that `begins` one takes those of `others` that are nearer than the distance.
+/// A point that has had its turn or was taken is in no other group.
 fn groups(
     draft: &Draft,
     with: &[Corner],
