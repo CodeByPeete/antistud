@@ -88,6 +88,11 @@ impl App {
         for (home, content) in files {
             self.editor.write().open_at(home, Document::read(&content));
         }
+        let views = self.settings.peek().review_views;
+        self.viewing.with_mut(|viewing| {
+            *viewing = viewing.for_review(views);
+            viewing.follow(&self.editor.peek());
+        });
         self.say(format!("{name} with {others} other file{}", if others == 1 { "" } else { "s" }));
     }
 

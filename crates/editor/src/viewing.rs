@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
-use viewport::{Area, Camera, Direction, Frame, Layout, SteeringKind, USUAL_SCALE, ViewCount, Viewpoint, zoomed};
+use viewport::{
+    Area, Camera, Direction, FaceMode, Frame, Layout, SteeringKind, USUAL_SCALE, ViewCount, Viewpoint, zoomed,
+};
 
 use ldraw::{Colour, DataLimit, LineId};
 use serde::{Deserialize, Serialize};
@@ -7,7 +9,7 @@ use tools::adding::Rules;
 use tools::{Growth, Kinds, Snap};
 
 use crate::settings::known;
-use crate::{Adding, Display, Editor, Handling, PartId, Span, Theme};
+use crate::{Adding, Display, Editor, Handling, LineStyle, PartId, Span, Theme};
 
 /// How the user looks at parts and works on them by hand: what is shown, from where, what the pointer does, and how the
 /// page is arranged. It says nothing about the parts themselves. What only counts for the open parts isn't stored.
@@ -583,6 +585,28 @@ impl Viewing {
         }
     }
 
+    /// The same with up to four new views that show a part in the ways that tell most about it.
+    #[must_use]
+    pub fn for_review(&self, count: u8) -> Self {
+        let usual = Display::default();
+        let displays = [
+            Display { logos: true, axes: true, axes_in_middle: true, ..usual.clone() },
+            Display { faces: FaceMode::RandomShapes, ..usual.clone() },
+            Display { lines: LineStyle::Conditional, ..usual.clone() },
+            Display { faces: FaceMode::Hidden, ..usual },
+        ];
+        let mut viewing = Self { eyes: vec![Eye::default()], layout: Layout::One(0), active: 0, ..self.clone() };
+        viewing.places.views = true;
+        let splits = [(0, Direction::Across), (0, Direction::Down), (1, Direction::Down)];
+        for (beside, direction) in splits.into_iter().take(usize::from(count.saturating_sub(1))) {
+            viewing.active = beside;
+            viewing.split(direction);
+        }
+        viewing.active = 0;
+        viewing.eyes.iter_mut().zip(displays).for_each(|(eye, display)| eye.display = display);
+        viewing
+    }
+
     /// Closes the view that was used last. The last one isn't closed but hidden.
     pub fn close(&mut self) {
         match self.layout.clone().without(self.active) {
@@ -692,6 +716,28 @@ mod tests {
         viewing.follow(&editor);
         assert_eq!(shown(&viewing), [Some(new); 2], "if all stay, a new part is still seen");
         assert!(viewing.eyes.iter().all(|eye| eye.stays));
+    }
+
+    /// proves: WRK-097
+    #[test]
+    fn a_review_shows_a_part_in_up_to_four_ways() {
+        let mut before = Viewing::default();
+        before.places.views = false;
+        let looks = |count: u8| {
+            let viewing = before.for_review(count);
+            assert!(viewing.places.views && viewing.layout.areas(Area::default()).len() == viewing.eyes.len());
+            let displays = viewing.eyes.iter().map(|eye| &eye.display);
+            displays.map(|display| (display.faces, display.lines, display.logos)).collect::<Vec<_>>()
+        };
+        let all = [
+            (FaceMode::Own, LineStyle::AsSeen, true),
+            (FaceMode::RandomShapes, LineStyle::AsSeen, false),
+            (FaceMode::Own, LineStyle::Conditional, false),
+            (FaceMode::Hidden, LineStyle::AsSeen, false),
+        ];
+        for count in 0..=5 {
+            assert_eq!(looks(count), all[..usize::from(count.clamp(1, 4))]);
+        }
     }
 
     /// proves: RND-046 RND-050 RND-053 RND-058
