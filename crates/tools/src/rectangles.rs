@@ -148,8 +148,9 @@ impl JoinRectangles {
         let offset = (corners[0] + corners[2]) * half;
         let is_there = |corner, way| VertexKey::new(corner) == VertexKey::new(offset + way);
         let matrix = with_thickness([x, z.cross(x) * Decimal::TWO, z])?;
-        let is_even = is_straight(&matrix) || !has_decimals(&matrix);
-        if !is_there(a, -x - z) || !is_there(b, x - z) || !self.any_matrix && !is_even {
+        // As it isn't flat, one value in every row is also one in every column.
+        let is_straight = matrix.0.iter().all(|row| row.0.iter().filter(|value| !value.is_zero()).count() == 1);
+        if !is_there(a, -x - z) || !is_there(b, x - z) || !(self.any_matrix || is_straight || !has_decimals(&matrix)) {
             return None;
         }
         let placement = Placement { matrix, offset };
@@ -171,12 +172,6 @@ fn with_thickness(columns: [Point; 3]) -> Option<Matrix<Decimal>> {
     };
     let is_solid = |matrix: &Matrix<Decimal>| matrix.determinant().abs() >= Decimal::new(1, 6);
     [1, 0, 2].map(along).into_iter().find(is_solid)
-}
-
-/// Whether every row has only one value, each in another column.
-fn is_straight(matrix: &Matrix<Decimal>) -> bool {
-    let axes = matrix.0.map(|row| (0..3).find(|axis| (0..3).all(|other| other == *axis || row[other].is_zero())));
-    axes.iter().all(Option::is_some) && axes[0] != axes[1] && axes[1] != axes[2] && axes[0] != axes[2]
 }
 
 fn has_decimals(matrix: &Matrix<Decimal>) -> bool {

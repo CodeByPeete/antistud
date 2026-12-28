@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use ldraw::{Change, Edit, LineId, Place, Point, Shape, ShapeKind};
 use mesh::VertexKey;
@@ -56,8 +56,8 @@ impl Extent {
 enum Source {
     /// This line of the part.
     Line(LineId),
-    /// A file the part uses. Nothing can change it.
-    File,
+    /// A file that this line uses. Nothing can change it.
+    File(LineId),
     /// The tool, which puts it behind this line.
     Tool(LineId),
 }
@@ -109,7 +109,7 @@ impl Piece {
 
     /// Whether the part itself has it, so that it can change.
     pub fn is_own(&self) -> bool {
-        self.source != Source::File
+        !matches!(self.source, Source::File(_))
     }
 }
 
@@ -133,7 +133,7 @@ pub(crate) struct Draft {
     /// The points that are selected by themselves.
     pub selected_points: Vec<Corner>,
     /// Changes of lines that aren't shapes.
-    others: Vec<Change>,
+    pub others: Vec<Change>,
 }
 
 impl Draft {
@@ -142,7 +142,7 @@ impl Draft {
         let mut draft = Self::default();
         for placed in input.flattened().shapes {
             let selected = input.selection.holds(&placed);
-            let source = if placed.inside.is_some() { Source::File } else { Source::Line(placed.line) };
+            let source = if placed.inside.is_some() { Source::File } else { Source::Line }(placed.line);
             draft.put(placed.shape, source, selected, placed.clockwise);
         }
         let points = input.selection.points.values();
@@ -291,10 +291,23 @@ impl Draft {
         }
     }
 
-    /// Puts shapes in the place of a line that isn't a shape. They count as selected.
-    pub fn swap_line(&mut self, line: LineId, shapes: impl IntoIterator<Item = Shape>) {
-        self.others.push(Change::Remove(line));
-        shapes.into_iter().for_each(|shape| _ = self.put(shape, Source::Tool(line), true, None));
+    /// Makes the shapes of files the part's own, in the place of the lines that use them. The part may count its corners
+    /// `clockwise` where the file doesn't. Tells which of the lines had shapes.
+    pub fn take_apart(&mut self, files: &HashMap<LineId, Option<bool>>) -> BTreeSet<LineId> {
+        let mut apart = BTreeSet::new();
+        for id in 0..self.pieces.len() {
+            let piece = &mut self.pieces[id];
+            let Source::File(line) = piece.source else { continue };
+            let Some(clockwise) = files.get(&line) else { continue };
+            piece.source = Source::Tool(line);
+            if piece.clockwise.zip(*clockwise).is_some_and(|(there, here)| there != here) {
+                let flipped = piece.shape.clone().flipped();
+                self.change(id, flipped);
+            }
+            apart.insert(line);
+        }
+        self.others.extend(apart.iter().map(|line| Change::Remove(*line)));
+        apart
     }
 
     /// Changes a shape. It keeps its line.

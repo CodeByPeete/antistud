@@ -1,6 +1,4 @@
-use std::collections::HashMap;
-
-use ldraw::{Meaning, Outline, Placed, Shape, ShapeKind};
+use ldraw::{Change, Meaning, Outline, Shape, ShapeKind};
 
 use crate::draft::{Draft, Extent, ShapeId};
 use crate::files::inverting_line;
@@ -65,21 +63,11 @@ impl Operation for SplitTriangles {
             };
             let items = Outline::new(input.document).items.into_iter();
             let wanted = items.filter(|item| is_wanted(item.line) && is_rectangle(item.line));
-            let facing: HashMap<_, _> = wanted.map(|item| (item.line, item.clockwise)).collect();
-            for inside in input.flattened().shapes.chunk_by(|a, b| a.line == b.line) {
-                let Some(here) = facing.get(&inside[0].line) else { continue };
-                // The part may count its corners the other way round than the primitive.
-                let turns = |placed: &Placed| placed.clockwise.zip(*here).is_some_and(|(there, here)| there != here);
-                let shape = |placed: &Placed| {
-                    let shape = placed.shape.clone();
-                    if turns(placed) { shape.flipped() } else { shape }
-                };
-                draft.swap_line(inside[0].line, inside.iter().map(shape));
-                if let Some(line) = inverting_line(input.document, inside[0].line) {
-                    draft.swap_line(line, []);
-                }
-                primitives += 1;
-            }
+            let files = wanted.map(|item| (item.line, item.clockwise)).collect();
+            let apart = draft.take_apart(&files);
+            let inverting = apart.iter().filter_map(|line| inverting_line(input.document, *line));
+            draft.others.extend(inverting.map(Change::Remove));
+            primitives = apart.len();
         }
         let faces = self.scope.shapes(&draft, |piece| self.quads && piece.is_face());
         let before = faces.len();

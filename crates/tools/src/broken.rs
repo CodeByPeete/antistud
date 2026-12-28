@@ -22,9 +22,8 @@ impl Operation for RemoveBroken {
         let points = input.document.lines().map(AsRef::as_ref).filter(is_point);
         let points: Vec<_> = points.map(|line| Change::Remove(line.id())).collect();
         let count = draft.clean_all() + points.len();
-        let mut edit = draft.finish();
-        edit.changes.extend(points);
+        draft.others = points;
         let counts = vec![Count::new(count, "shape removed or mended", "shapes removed or mended")];
-        Ok(Output { edit, counts, ..Output::default() })
+        Ok(Output { edit: draft.finish(), counts, ..Output::default() })
     }
 }
