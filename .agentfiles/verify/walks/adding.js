@@ -5,16 +5,16 @@ async (page, url, pictures, table) => {
   const at = await table.front(); const count = (await table.lines()).length;
   const added = async () => (await table.lines()).slice(count);
 
-  // proves: GEA-050a INT-124a: one kind at a time, by key and by button
+  // proves: GEA-050a: one kind at a time, by key and by button
   await page.keyboard.press('Control+a'); await soon(); await page.keyboard.press('8'); await soon();
   check('nothing is selected any more', !(await table.notes()).includes('quads'), await table.notes());
-  // proves: INT-121a RND-088d
+  // proves: INT-121a GEA-058
   await click(at(40, 0)); await page.mouse.move(...at(60, 0)); await soon(60); await shot('line');
   check('how long the line is', (await table.guide()).includes('20 LDU'), await table.guide());
   check('what Control and Shift do', (await table.guide()).includes('Ctrl'), await table.guide());
   await click(at(60, 0)); same('a line', await added(), ['2 24 40 0 0 60 0 0']);
   await click(at(60, 20)); same('the next one starts at its end', (await added())[1], '2 24 60 0 0 60 20 0');
-  // proves: GEA-059 INT-124 INT-125: Escape drops the points first, and then ends it
+  // proves: GEA-059: Escape drops the points first, and then ends it
   await page.keyboard.press('Escape'); await soon(); await click(at(40, 30)); await click(at(50, 30));
   same('it started anew', (await added())[2], '2 24 40 30 0 50 30 0');
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await soon(); await click(at(-70, 30)); await click(at(-80, 40));
@@ -34,17 +34,17 @@ async (page, url, pictures, table) => {
   check('a point', /^0 !LPE VERTEX 100 0 0/.test((await added())[8]), await added());
   await shot('all');
 
-  // proves: GEA-059 WRK-061: the right button, if it may
+  // proves: GEA-059: the right button, if it may
   await run('The right button drops'); await page.keyboard.press('8'); await click(at(-90, 0)); await click(at(-80, 0), { button: 'right' }); await page.keyboard.press('Escape');
   await click(at(-90, 20)); await click(at(-60, 20)); same('the right button drops the first point', (await added())[9], '2 24 -90 20 0 -60 20 0');
 
-  // proves: GEA-057 GEA-058 INT-120 INT-121: Shift starts at the nearest end, Control keeps what there is
+  // proves: GEA-057 GEA-058: Shift starts at the nearest end, Control keeps what there is
   await page.keyboard.press('8'); await soon(); await page.keyboard.press('8'); await soon();
   await page.keyboard.press('8'); await click(at(100, 50));
   await page.keyboard.down('Shift'); await page.mouse.move(...at(39, 3)); await page.mouse.move(...at(38, 4)); await page.keyboard.up('Shift');
   await click(at(30, 10)); same('from the nearest end', (await added())[10], '2 24 40 0 0 30 10 0');
 
-  // proves: ADD-005 TXT-025b
+  // proves: ADD-005
   await page.locator('.cm-line').first().click(); await soon(); await click(at(30, -50)); await click(at(50, -50));
   same('writing ends adding', (await added()).length, 11); await shot('end');
   return table.out;

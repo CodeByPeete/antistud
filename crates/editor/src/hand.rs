@@ -683,7 +683,7 @@ mod tests {
         assert_eq!(begun(&table), None);
     }
 
-    /// proves: GEA-190 RND-055
+    /// proves: GEA-190
     #[test]
     fn pressing_twice_turns_the_view_around_what_is_there() {
         let mut table = Table::new();
