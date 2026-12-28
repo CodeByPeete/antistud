@@ -107,10 +107,14 @@ Arrows only point down.
   `Request`.
 - **Saving looks before it writes**, and compares with what the file said last, so that nobody's work is replaced
   unasked. No clock or date is trusted. Whoever writes a file waits for whoever does already, so the last save counts.
+- **What a tool would do is only in the views**, which say so. The text, the checks and the files are the part as it is,
+  so nobody takes one for the other. Saving, closing and giving away ask about it (`Part::pending`), saving by itself
+  leaves it alone.
 - **Every change has a copy at once** (`Safety`): all of a part, then each change as a file of its own. Files are only
   added, and removed in an order in which whatever is left fits together, so an end at any moment loses nothing. A copy
-  knows its project, its file and what that said last, so that a part comes back as it was and saving still asks. What is held isn't a change yet: it is copied once
-  it is let go, so that moving a large part doesn't write all of it at every step.
+  knows its project, its file and what that said last, so that a part comes back as it was and saving still asks. What is
+  held isn't a change yet: it is copied once it is let go, so that moving a large part doesn't write all of it at every
+  step.
 - **A part follows its file even while that is away**, as many programs replace a file by taking the old one away first.
 - **Every setting is stored under its own name**, so a window writes only what it changed and never takes back what
   another one chose.

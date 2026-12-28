@@ -33,7 +33,11 @@ fn cancel(editor: &mut Editor, viewing: &mut Viewing) -> Result<(), Problem> {
     let was_moving = editor.put_back();
     if let Some(adding) = viewing.adding.take() {
         viewing.adding = adding.has_begun().then(|| Adding::new(adding.what));
-    } else if !was_moving && editor.part().is_some() {
+    } else if was_moving {
+        // That was all that went on.
+    } else if editor.part().is_some_and(|part| part.trial().is_some()) {
+        editor.drop_tool();
+    } else if editor.part().is_some() {
         editor.select(Selection::default())?;
     }
     Ok(())

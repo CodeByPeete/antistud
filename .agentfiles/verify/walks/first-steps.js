@@ -11,7 +11,7 @@ async (page, url, pictures, start) => {
   await page.mouse.move(...at(20, 24)); await page.mouse.move(...at(20, 28)); await page.mouse.move(...at(20, 34)); await soon(); await shot('moved'); await page.mouse.down(); await page.mouse.up(); await soon();
   const moved = await line(4); check('a point moved', /^4 14 -20 0 20 20 0 20 20 3[0-9] 20 -20 24 20$/.test(moved), moved);
   await page.getByRole('tab', { name: 'Tools' }).click(); await press('Add edges'); await soon(800); await shot('tool');
-  await page.locator('.apply').click(); await soon(500); const all = await lines(); check('edges were added', all.length > table.cube.length, all); await shot('applied');
+  await page.locator('.right .apply').click(); await soon(500); const all = await lines(); check('edges were added', all.length > table.cube.length, all); await shot('applied');
   await page.keyboard.press('Control+s'); await soon(500); await shot('saved');
   const written = await page.evaluate(async () => (await (await window.showOpenFilePicker())[0].getFile()).text());
   same('saved', written.trimEnd().split(/\r?\n/), all.filter((line, i) => line || i < all.length - 1));

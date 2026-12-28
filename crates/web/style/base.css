@@ -13,7 +13,6 @@
   --hold: #fac80a;
   --on: #1b1c1e;
   --heldrow: light-dark(#fac80a59, #fac80a2b);
-  --newrow: light-dark(#fac80a2e, #fac80a14);
   --bad: light-dark(#c2271b, #ff8478);
   --ref: light-dark(#24704a, #83c9a0);
   --word: light-dark(#3a5f94, #92b4de);
@@ -45,7 +44,6 @@
   --soft: #a3aac6;
   --hold: #f1fa8c;
   --heldrow: #f1fa8c2b;
-  --newrow: #f1fa8c14;
   --bad: #ff7979;
   --ref: #50fa7b;
   --word: #bd93f9;

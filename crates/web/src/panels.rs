@@ -10,4 +10,4 @@ pub use colours::{Colours, UNKNOWN, background, chip};
 pub use parts::Parts;
 pub use primitives::Primitives;
 pub use selection::SelectionPanel;
-pub use tool::{ColourMenu, Fields, OffersMenu, Setting, Tools};
+pub use tool::{ColourMenu, Fields, OffersMenu, Preview, Setting, Tools};

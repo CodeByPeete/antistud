@@ -68,6 +68,31 @@
   max-width: calc(100% - 16px);
 }
 
+/* What the views show isn't in the part yet. */
+.preview {
+  position: absolute;
+  top: 8px;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--menu);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: var(--shadow);
+}
+
+.preview .apply {
+  width: auto;
+  height: 28px;
+  padding: 0 12px;
+}
+
 .dock button {
   height: 30px;
   min-width: 32px;

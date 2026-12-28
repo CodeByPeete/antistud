@@ -128,11 +128,8 @@
   background: var(--heldrow);
 }
 
-.text .line-new {
-  background: var(--newrow);
-}
-
-.text .number-new {
+/* A tool would change this line. */
+.text .number-tried {
   color: light-dark(#7a5f00, #fac80a);
 }
 

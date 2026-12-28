@@ -29,16 +29,14 @@ async (page, url, pictures, start) => {
   await page.locator('.cm-line').nth(4).click(); await press('Home'); await press('Shift+ArrowDown'); await press('Shift+End'); await button('In selection'); is('only in the selected lines', await page.locator('.finder small').innerText(), '2 found');
   await page.getByLabel('Find', { exact: true }).focus(); await press('Escape'); is('closed', await page.locator('.finder').count(), 0); is('the text has the keys', await page.evaluate(() => document.activeElement.className.includes('cm-content')), true);
 
-  // A tool shows what it would do: its lines aren't checked yet, and nothing can be typed.
+  // A tool shows in the picture what it would do. The text and its marks stay those of the part.
   const waved = () => page.locator('.cm-line:has(.token-error)').allTextContents().then((all) => all.map((text) => text[0]));
-  const before = [await lines(), await waved()]; await button('Sort'); await page.locator('.line-new').first().waitFor(); const tried = await lines();
-  is('sorted lines are shown', tried.slice(3, 8).map((text) => text[0]).join(''), '11224'); is('without the marks of the old ones', await waved(), ['3']);
+  const before = [await lines(), await waved()]; await button('Sort'); await page.locator('.preview').waitFor();
+  is('the text stays', [await lines(), await waved()], before);
   // Nobody scrolls and presses between two pictures.
-  const second = async () => { const line = page.locator('.cm-line').nth(1); await line.scrollIntoViewIfNeeded(); await settle(); await line.click(); await settle(); };
-  await second(); await page.waitForTimeout(500); await page.keyboard.type('x'); await press('Enter'); is('nothing is typed', await lines(), tried); is('and it says why', await page.locator('.toast').innerText(), 'Apply the tool or leave it first');
-  await button('All tools'); is('the marks are back', [await lines(), await waved()], before);
+  const second = async () => { const line = page.locator('.cm-line').nth(1); await line.scrollIntoViewIfNeeded(); await settle(); await line.click(); await settle(); }; await button('All tools');
   await second(); await page.evaluate(() => document.activeElement.blur()); await press('i');
-  await button('Add edges'); await page.locator('.line-new').first().waitFor(); await shot('tried'); is('new lines are shown at the cursor', (await lines())[2], '2 24 0 10 0 10 0 0');
+  await button('Add edges'); await page.locator('.preview').waitFor(); await shot('tried'); await button('Apply'); is('new lines are at the cursor', (await lines())[2], '2 24 0 10 0 10 0 0'); await press('Control+z'); await button('Add edges'); await page.locator('.preview').waitFor();
   await tab(/^Problems/); await page.locator('.problem', { hasText: 'Its edges cross' }).locator('.problem-go').click(); await page.waitForTimeout(500); is('goes to the line of the problem', await place(), '4 : 33');
   await button('All tools'); await page.evaluate(() => document.activeElement.blur()); await press('i');
 

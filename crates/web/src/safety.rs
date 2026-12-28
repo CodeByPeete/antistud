@@ -139,7 +139,7 @@ fn autosave(app: App) {
     }
     let parts = alone(app);
     if !parts.is_empty() {
-        soon(app.save(parts));
+        soon(app.write_parts(parts));
     }
 }
 

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use dioxus::prelude::{ReadableExt, WritableExt};
 use editor::{
-    Copying, Errand, Home, News, Part, PartId, Recent, Saved, Saving, Shelves, command, file_content, read_stl,
+    Copying, Editor, Errand, Home, News, Part, PartId, Recent, Saved, Saving, Shelves, command, file_content, read_stl,
     shortcut_target, uses,
 };
 use ldraw::{Document, FileKey, Found, Kind, Layer, Library};
@@ -244,9 +244,35 @@ impl App {
         }
     }
 
-    /// Writes parts to their files, with a question wherever something could get lost. One that can't be saved keeps
-    /// none of the others from it. Says whether all of them are saved.
-    pub async fn save(mut self, parts: Vec<PartId>) -> bool {
+    /// Lets the user decide about a change that the views show and that isn't made. Says whether to go on.
+    async fn settle_tool(mut self, part: PartId) -> bool {
+        let Some(tool) = self.editor.peek().get(part).and_then(Part::pending) else { return true };
+        self.editor.write().show(part);
+        let title = format!("Apply “{}” first?", tool.title);
+        let text = "The picture shows a preview. It isn't in the part yet.";
+        match self.ask(&title, text, &["Apply it", "Leave it out", "Cancel"]).await {
+            Some(0) => self.change(Editor::apply_tool).is_some(),
+            Some(1) => {
+                self.editor.write().drop_tool();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Writes parts to their files, after asking about what a tool shows of them. Says whether all of them are saved.
+    pub async fn save(self, parts: Vec<PartId>) -> bool {
+        for part in &parts {
+            if !self.settle_tool(*part).await {
+                return false;
+            }
+        }
+        self.write_parts(parts).await
+    }
+
+    /// Writes parts as they are to their files, with a question wherever something could get lost. One that can't be
+    /// saved keeps none of the others from it. Says whether all of them are saved.
+    pub async fn write_parts(mut self, parts: Vec<PartId>) -> bool {
         let (mut texts, mut left) = (Vec::new(), Vec::new());
         for part in &parts {
             let is_draft = self.editor.peek().get(*part).is_some_and(Part::is_draft);
@@ -412,6 +438,9 @@ impl App {
     /// Says whether to go on.
     pub async fn settle(self, parts: &[PartId]) -> bool {
         for part in parts {
+            if !self.settle_tool(*part).await {
+                return false;
+            }
             let is_unsaved = self.editor.peek().get(*part).is_some_and(Part::is_unsaved);
             if !is_unsaved || self.is_reviewed(*part) {
                 continue;
@@ -438,8 +467,11 @@ impl App {
         may_close
     }
 
-    /// A part to give away, and the files around it.
-    fn given(self, part: PartId) -> Option<(Home, Document, Arc<Library>)> {
+    /// A part to give away, and the files around it. Nothing if the user changed their mind.
+    async fn given(self, part: PartId) -> Option<(Home, Document, Arc<Library>)> {
+        if !self.settle_tool(part).await {
+            return None;
+        }
         let editor = self.editor.peek();
         let part = editor.get(part)?;
         Some((part.home().clone(), part.document().clone(), Arc::clone(editor.library())))
@@ -448,7 +480,7 @@ impl App {
     /// Gives the user a part with everything it needs, in an archive with this name. Without one, a part that needs
     /// nothing else stays a single file.
     pub async fn export(self, part: PartId, name: Option<String>) {
-        let Some((home, document, library)) = self.given(part) else { return };
+        let Some((home, document, library)) = self.given(part).await else { return };
         let shelves = self.places().await;
         let archive = shelves.archive(&library, &home, &document).await;
         let (name, content) = match name {
@@ -467,7 +499,7 @@ impl App {
 
     /// Copies a part to the unofficial library.
     pub async fn copy_to_unofficial(self, part: PartId, with: Copying) {
-        let Some((home, document, library)) = self.given(part) else { return };
+        let Some((home, document, library)) = self.given(part).await else { return };
         let shelves = self.places().await;
         let copies = shelves.copies(&library, &home, &document, with).await;
         if self.report(self.write_files(&copies, "The unofficial library").await) == Some(true) {

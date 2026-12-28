@@ -1,9 +1,9 @@
 use dioxus::prelude::*;
-use editor::{Command, Editor, Trial};
+use editor::{Command, Editor, Part, Trial};
 use tools::{Section, TOOLS, Tool};
 
-use crate::app::use_app;
-use crate::controls::{IconButton, Row};
+use crate::app::{App, soon, use_app};
+use crate::controls::{Icon, IconButton, Row};
 
 mod fields;
 mod fonts;
@@ -46,9 +46,18 @@ fn Trying(tool: &'static str) -> Element {
     };
     // While something new is calculated, the last sentence stays.
     let mut told = use_signal(Default::default);
+    // Leaving a field can change it, so what the tool does then isn't known yet when the button is pressed.
+    let mut waits = use_signal(|| false);
     use_effect(move || {
         let editor = app.editor.read();
         let Some((part, now)) = editor.part().and_then(|part| Some((part, part.told()?))) else { return };
+        if waits() {
+            waits.set(false);
+            if now.is_ready {
+                // The editor is read here.
+                soon(async move { apply(app) });
+            }
+        }
         if now != *told.peek() {
             told.set(now);
             // There is nothing else to look at yet.
@@ -60,21 +69,22 @@ fn Trying(tool: &'static str) -> Element {
     let is_known = part.told().is_some();
     let told = told.read();
     let title = tool.title;
-    let apply = move |event: FormEvent| {
-        event.prevent_default();
-        if app.change(Editor::apply_tool).is_some() {
-            app.say_done(title);
-        }
-    };
     rsx! {
         Row { icon: "back", text: "All tools", onclick: move |()| app.editor.write().drop_tool() }
         // Enter in a field applies the tool.
-        form { onsubmit: apply,
+        form {
+            onsubmit: move |event| {
+                event.prevent_default();
+                if app.editor.peek().wanted().is_some() { waits.set(true) } else { apply(app) }
+            },
             h3 { class: "title", "{title}" }
             Fields {
                 fields: tool.fields,
                 setup: setup.clone(),
-                onchange: move |(field, value): (&str, String)| set(app, field, value),
+                onchange: move |(field, value): (&str, String)| {
+                    waits.set(false);
+                    set(app, field, value);
+                },
             }
             div { class: "field",
                 p { class: "result", role: "status", "{told.sentence}" }
@@ -104,13 +114,37 @@ fn Trying(tool: &'static str) -> Element {
                         }
                     }
                 }
-                button { class: "apply", r#type: "submit", disabled: !(is_known && told.is_ready),
+                button { class: "apply", r#type: "submit", disabled: is_known && !told.is_ready, aria_busy: !is_known,
                     span { key: "{told.button}", "{told.button}" }
                     if !is_known {
                         Progress {}
                     }
                 }
             }
+        }
+    }
+}
+
+/// Makes what the tool shows real.
+fn apply(app: App) {
+    let tool = app.editor.peek().part().and_then(Part::trial).map(|trial| trial.tool);
+    if let Some(tool) = tool.filter(|_| app.change(Editor::apply_tool).is_some()) {
+        app.say_done(tool.title);
+    }
+}
+
+/// Says over the views that they show something which isn't in the part yet.
+#[component]
+pub fn Preview() -> Element {
+    let mut app = use_app();
+    let tool = use_memo(move || app.editor.read().part().and_then(Part::pending).map(|tool| (tool.id, tool.title)));
+    let Some((icon, title)) = tool() else { return rsx! {} };
+    rsx! {
+        div { class: "preview", role: "group", aria_label: "Preview",
+            Icon { name: icon }
+            span { "Preview of “{title}”" }
+            button { class: "apply", onclick: move |_| apply(app), "Apply" }
+            IconButton { icon: "close", label: "Leave it out", keys: "Escape", onclick: move |()| app.editor.write().drop_tool() }
         }
     }
 }

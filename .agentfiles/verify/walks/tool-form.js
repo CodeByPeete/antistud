@@ -8,7 +8,7 @@ async (page, url, pictures, start) => {
   const tool = async (name) => { await page.getByRole('tab', { name: 'Tools' }).click(); const back = page.getByRole('button', { name: 'All tools' }); if (await back.count()) await back.click(); await page.locator('.right').getByRole('button', { name, exact: true }).click(); await page.waitForTimeout(400); };
   const field = (name) => page.getByRole('textbox', { name, exact: true });
   const value = (name) => field(name).inputValue();
-  const said = async () => { await page.waitForTimeout(400); return [await page.locator('.result').innerText(), await page.locator('.apply span').innerText()]; };
+  const said = async () => { await page.waitForTimeout(400); return [await page.locator('.result').innerText(), await page.locator('.right .apply span').innerText()]; };
   await page.getByRole('tab', { name: 'Tools' }).click(); await shot('list');
 
   await tool('Add edges'); await shot('edges');

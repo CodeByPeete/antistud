@@ -62,20 +62,21 @@ async (page, url, pictures, start) => {
       if (name === 'Colour') { await page.locator('.beside button').click(); await page.locator('.popover').getByRole('button', { name: `, ${value}`, exact: false }).first().click(); continue; }
       await right.getByRole('textbox', { name, exact: true }).click(); await page.keyboard.type(value); }
     await page.waitForTimeout(250);
-    const sentence = await page.locator('.result').innerText(); const button = await page.locator('.apply span').innerText();
+    const sentence = await page.locator('.result').innerText(); const button = await page.locator('.right .apply span').innerText();
     await page.screenshot({ path: `${pictures}/tool-${tool.toLowerCase().replace(/[^a-z]+/g, '-')}.png` });
-    await page.locator('.apply').click(); await page.waitForTimeout(200);
+    await page.locator('.right .apply').click(); await page.waitForTimeout(200);
     const found = (await page.locator('.cm-line').allInnerTexts()).slice(1).map((text) => text.trim()).join(' | ');
     table.check(`${tool}: ${sentence} [${button}]`, found === wanted, { found, wanted });
   }
 
-  // What a tool would do follows every value, and leaves the part alone.
+  // What a tool does follows every value, and trying it leaves the part alone.
   const shown = async () => (await line(1).innerText()).trim(); const choose = async (tool) => { await right.getByRole('button', { name: tool, exact: true }).click(); await table.soon(300); };
   await table.write('0 Tools', ...rows.find(([tool]) => tool === 'Smooth')[1]); await table.soon(200); await page.keyboard.press('Control+a'); await table.soon();
-  await choose('Smooth'); const seenAs = [];
-  for (const strength of ['1', '.25', '-1']) { await right.getByRole('textbox', { name: 'Strength', exact: true }).fill(strength); await table.soon(300); seenAs.push(await shown()); await table.shot(`smooth-${strength}`); }
+  const seenAs = [];
+  for (const strength of ['1', '.25', '-1']) { await choose('Smooth'); await right.getByRole('textbox', { name: 'Strength', exact: true }).fill(strength); await table.soon(300); await table.shot(`smooth-${strength}`);
+    table.same('only the picture shows it', await shown(), '3 16 0 -8 0 20 0 0 0 0 20'); await page.locator('.right .apply').click(); await table.soon(); seenAs.push(await shown()); await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press('Control+z'); await table.soon(); }
   table.same('smoothed as strongly as the form says', seenAs, ['3 16 0 0 0 20 0 0 0 0 20', '3 16 0 -6 0 20 0 0 0 0 20', '3 16 0 -16 0 20 0 0 0 0 20']);
-  await table.press('All tools', right); table.same('nothing has changed', await shown(), '3 16 0 -8 0 20 0 0 0 0 20');
+  await choose('Smooth'); await table.press('All tools', right); table.same('nothing has changed', await shown(), '3 16 0 -8 0 20 0 0 0 0 20');
   // A tool remembers its settings, also after a new start.
   const rect = right.getByRole('switch', { name: 'Make rect primitives' });
   await choose('Join into rectangles'); table.same('no rect primitives at first', await rect.isChecked(), false); await rect.click(); await table.soon(1500);

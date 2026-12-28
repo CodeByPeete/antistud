@@ -42,8 +42,8 @@ extern "C" {
     fn line_at(this: &Text, x: f64, y: f64) -> usize;
 }
 
-/// The text editor of the page, which shows the part that is worked on. Places it takes and gives are those in the
-/// part, also while it shows what a tool would do.
+/// The text editor of the page, which shows the part that is worked on as it is, also while the views show what a tool
+/// would do. Places it takes and gives are those in the part.
 #[derive(Clone, Copy)]
 pub struct Writer {
     app: App,
@@ -52,9 +52,6 @@ pub struct Writer {
     /// Where the cursor is: the line and how many letters are before it.
     pub cursor: Signal<(usize, usize)>,
 }
-
-/// Nobody can write while a tool shows what it would do.
-const LEAVE_FIRST: &str = "Apply the tool or leave it first";
 
 /// What the text editor shows. It asks for this while it changes, so nobody may hold it then.
 #[derive(Default)]
@@ -78,7 +75,7 @@ impl Writer {
         self.text.set(Some(text));
     }
 
-    /// Brings the text up to date with the part, or with what a tool would make of it.
+    /// Brings the text up to date with the part.
     pub fn follow(mut self, editor: &Editor, issues: &[Issue]) {
         let Some(text) = self.text.cloned() else { return };
         let part = editor.part();
@@ -97,8 +94,7 @@ impl Writer {
             // With its cursor where it was the last time.
             text.restore(&state);
         }
-        let answer = part.and_then(|part| part.answer());
-        let document = part.map(|part| part.shown());
+        let document = part.map(|part| part.document());
         let waits = part.is_some_and(|part| part.moves_many());
         let changes = Array::new();
         self.shown.with_mut(|shown| {
@@ -112,9 +108,7 @@ impl Writer {
                 shown.document = document.clone();
             }
             shown.worst.clear();
-            // What a tool would write isn't checked yet.
-            let is_checked = |line: &LineId| answer.is_none_or(|answer| !answer.changed.contains(line));
-            let found = issues.iter().filter_map(|issue| Some((issue.line.filter(is_checked)?, issue.kind)));
+            let found = issues.iter().filter_map(|issue| Some((issue.line?, issue.kind)));
             for (line, kind) in found {
                 let worst = shown.worst.entry(line).or_insert(kind);
                 if kind.severity() < worst.severity() {
@@ -122,7 +116,7 @@ impl Writer {
                 }
             }
         });
-        text.update(changes, answer.is_some() || part.is_none_or(|part| part.is_read_only()));
+        text.update(changes, part.is_none_or(|part| part.is_read_only()));
     }
 
     /// Selects some text where it can be seen.
@@ -162,19 +156,11 @@ impl Writer {
     /// Puts a reference to a file above the line at a place of the page.
     pub fn put_file(self, name: &str, at: ClientPoint) {
         let Some(line) = self.text.cloned().map(|text| text.line_at(at.x, at.y)) else { return };
-        if self.is_tried() {
-            return self.app.say(LEAVE_FIRST);
-        }
         let reference = Reference { colour: Colour::MAIN, placement: Placement::IDENTITY, name: name.to_owned() };
         let text = reference.to_string();
         if self.app.change(|editor| editor.write(&[(line..line, vec![&text])], Step::New)).is_some() {
             show(self.app, Span::at(line, text.len()), Keys::Text);
         }
-    }
-
-    /// Whether it shows what a tool would do.
-    fn is_tried(self) -> bool {
-        self.app.editor.peek().part().is_some_and(|part| part.answer().is_some())
     }
 
     /// The text that is selected.
@@ -197,7 +183,7 @@ impl Writer {
         self.shown.read().document.line_at(position as usize).cloned()
     }
 
-    /// The position in the part of a shown line. A tool may show lines that aren't there yet.
+    /// The position in the part of a shown line. It may be gone by now.
     fn in_part(self, position: u32) -> Option<usize> {
         self.app.editor.peek().part()?.document().position(self.line(position)?.id())
     }
@@ -268,10 +254,7 @@ impl Listener {
 
     /// Somebody tried to change what nobody can.
     pub fn refused(&self) {
-        match self.0.is_tried() {
-            true => self.0.app.say(LEAVE_FIRST),
-            false => drop(self.0.app.change(|editor| editor.write(&[], Step::New))),
-        }
+        self.0.app.change(|editor| editor.write(&[], Step::New));
     }
 
     /// How a line looks: the classes of the line and of its number, then `[from, to, class, colour]` for some of its
@@ -284,15 +267,12 @@ impl Listener {
         };
         let id = line.id();
         let worst = shown.worst.get(&id).copied();
-        let is_new = part.answer().is_some_and(|answer| answer.changed.contains(&id));
-        let classes = [
-            (part.selection().lines.contains(&id), "line-held "),
-            (is_new, "line-new "),
-            (part.hidden().lines.contains(&id), "line-hidden "),
-        ];
+        let is_tried = part.answer().is_some_and(|answer| answer.changed.contains(&id));
+        let classes =
+            [(part.selection().lines.contains(&id), "line-held "), (part.hidden().lines.contains(&id), "line-hidden ")];
         let classes: String = classes.into_iter().filter(|(has_it, _)| *has_it).map(|(_, class)| class).collect();
         let token = worst.map(|kind| format!("token-{}", looks::level(kind.severity())));
-        let number = format!("{} {}", if is_new { "number-new" } else { "" }, token.as_deref().unwrap_or_default());
+        let number = format!("{} {}", if is_tried { "number-tried" } else { "" }, token.as_deref().unwrap_or_default());
         let words = looks::words(text);
         let look = |at: Range<usize>, class: &str, colour: Option<String>| {
             let [from, to] = [at.start, at.end].map(|at| JsValue::from(units(text, at) as u32));

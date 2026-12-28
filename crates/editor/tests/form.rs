@@ -204,3 +204,32 @@ fn tools_know_which_primitives_exist() {
     let text = editor.part().unwrap().document().text();
     assert!(text.contains("4-4ring1.dat") && !text.contains("4 16"), "{text}");
 }
+
+/// proves: DLG-004
+#[test]
+fn a_tried_tool_is_only_a_picture() {
+    let (mut editor, mut viewing) = (editor("0 a\n2 24 0 0 0 1 0 0"), Viewing::default());
+    select(&mut editor, &[1]);
+    let answer = |editor: &mut Editor| {
+        let result = editor.job().unwrap().run(&|_| {});
+        editor.answer(result).unwrap();
+    };
+    editor.try_tool(&viewing, Tool::named("move").unwrap()).unwrap();
+    editor.set(&mut viewing, "by", "5 0 0").unwrap();
+    answer(&mut editor);
+    let part = editor.part().unwrap();
+    assert_eq!(part.pending().map(|tool| tool.id), Some("move"));
+    assert_eq!((part.document().text().as_str(), part.is_changed()), ("0 a\n2 24 0 0 0 1 0 0", false));
+    assert_eq!(part.shown().text(), "0 a\n2 24 5 0 0 6 0 0");
+    // Somebody types meanwhile: that is in the part, and the tool goes on from there.
+    editor.write(&[(1..2, vec!["2 24 1 0 0 2 0 0"])], editor::Step::New).unwrap();
+    assert!(editor.part().unwrap().pending().is_none(), "what it showed doesn't fit any more");
+    answer(&mut editor);
+    assert_eq!(editor.part().unwrap().shown().text(), "0 a\n2 24 6 0 0 7 0 0");
+    // Escape first leaves the tool, then what is selected.
+    editor.run(&mut viewing, "cancel").unwrap();
+    let part = editor.part().unwrap();
+    assert!(part.trial().is_none() && !part.selection().lines.is_empty());
+    editor.run(&mut viewing, "cancel").unwrap();
+    assert!(editor.part().unwrap().selection().lines.is_empty());
+}

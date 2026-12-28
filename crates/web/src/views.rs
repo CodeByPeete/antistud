@@ -14,6 +14,7 @@ use viewport::{Area, Direction, Layout, Viewpoint};
 
 use crate::app::{Overlay, use_app, use_viewing};
 use crate::controls::Splitter;
+use crate::panels::Preview;
 use crate::popover::{Menu, Popover};
 pub use canvas::{Canvas, density, keep_graphics, theme, theme_in_use};
 use dock::{Dock, ViewTools};
@@ -38,6 +39,7 @@ pub fn Views(is_empty: bool, children: Element) -> Element {
                 Frames {}
                 ViewTools {}
                 Status {}
+                Preview {}
                 Dock {}
                 if *app.is_blind.read() {
                     p { class: "welcome",

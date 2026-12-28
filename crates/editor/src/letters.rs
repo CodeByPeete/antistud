@@ -1,7 +1,9 @@
 //! Letters, numbers and flat lines over a view that tell about the part: distances, angles, axes, rulers.
 
+use std::collections::BTreeSet;
+
 use decimal::Decimal;
-use ldraw::{Layer, Meaning, Point, ShapeKind};
+use ldraw::{Layer, LineId, Meaning, Point, ShapeKind};
 use mesh::Vector;
 use viewport::{Area, FaceMode, Frame, Viewpoint};
 
@@ -46,7 +48,9 @@ impl Viewing {
         if display.faces != FaceMode::Real && self.line_width > 0.0 {
             let hidden = |line| part.hidden().lines.contains(&line);
             let axes = self.handling.pivot(editor.pivot_of(part)).matrix.columns();
-            for line in part.contents().measures.iter().copied().filter(|line| !hidden(*line)) {
+            let tried = part.answer().map(|answer| &answer.changed).into_iter().flatten();
+            let lines: BTreeSet<LineId> = part.contents().measures.iter().chain(tried).copied().collect();
+            for line in lines.into_iter().filter(|line| !hidden(*line)) {
                 let Some(Meaning::Shape(shape)) = part.shown().line(line).map(|line| line.meaning()) else { continue };
                 match (shape.kind(), shape.points()) {
                     (ShapeKind::Distance, [a, b]) if display.lines != LineStyle::Hidden => {

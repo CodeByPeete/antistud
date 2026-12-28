@@ -1,19 +1,5 @@
 # Tracker
 
-## What a tool tries out looks like the part
-
-Text and views show the result of a tool that isn't applied, but saving stores the old part, says “Saved” and closes without a question; what is typed meanwhile is shown with other numbers.
-
-- **Tags:** bug
-- **Class:** one thing worked out in two places
-- **Priority:** critical
-- **Status:** open
-- **Area:** `crates/editor/src/part.rs` (`Trial`), `crates/web/src/panels/tool.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: whole-1, whole-2, shapes-8, make-17
-- **Cause:** the text gets the document of the trial, saving that of the part
-- **Fix:** the text always shows the part; only the views show the trial, marked as such; one rule for saving, closing, typing and Escape
-
 ## Shapes disappear when points meet or move
 
 A quad with three usable corners is deleted instead of becoming a triangle by rounding, joining and mending, and a shape that is flat for a moment is deleted while a point moves.
@@ -229,6 +215,20 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Area:** `.gitignore`, history
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
+
+## What a tool tries out looks like the part
+
+Text and views show the result of a tool that isn't applied, but saving stores the old part, says “Saved” and closes without a question; what is typed meanwhile is shown with other numbers.
+
+- **Tags:** bug
+- **Class:** one thing worked out in two places
+- **Priority:** critical
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/editor/src/part.rs` (`Trial`), `crates/web/src/panels/tool.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: whole-1, whole-2, shapes-8, make-17
+- **Cause:** the text gets the document of the trial, saving that of the part
+- **Fix:** the text always shows the part; only the views show the trial, marked as such; one rule for saving, closing, typing and Escape
 
 ## Saving can lose work or claim to have saved what is gone
 

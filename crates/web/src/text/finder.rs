@@ -54,7 +54,7 @@ pub fn Finder() -> Element {
     };
     let is_empty = count() == 0;
     rsx! {
-        div { class: "finder", role: "search", onkeydown: move |event| if event.key() == Key::Escape { close() },
+        div { class: "finder", role: "search", onkeydown: move |event| if event.key() == Key::Escape { event.prevent_default(); close() },
             label { class: "input",
                 input {
                     r#type: "text",

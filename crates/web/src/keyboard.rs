@@ -95,6 +95,10 @@ fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
         return app.overlay.set(Some(Overlay::Search));
     }
     let field = focused().filter(|_| is_typing());
+    if keys == "Escape" && field.is_some() && app.editor.peek().part().is_some_and(|part| part.trial().is_some()) {
+        event.prevent_default();
+        return app.run(command!("cancel"));
+    }
     if field.is_some() && !(event.ctrl_key() || event.meta_key() || event.alt_key()) {
         return;
     }

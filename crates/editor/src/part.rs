@@ -329,15 +329,21 @@ impl Part {
         (*version == self.version).then_some(outcome)
     }
 
-    /// The part as the user sees it: as it is now, or as the tool would make it.
+    /// The tool that shows a change which isn't made yet, so that nobody takes the picture of it for the part.
+    pub fn pending(&self) -> Option<&'static Tool> {
+        let shows_change = !self.answer()?.output.edit.is_empty() && !self.is_read_only();
+        self.trial().filter(|_| shows_change).map(|trial| trial.tool)
+    }
+
+    /// The part as the views show it: as it is now, or as the tool would make it.
     pub fn shown(&self) -> &Document {
         self.answer().map_or(self.document(), |answer| &answer.document)
     }
 
-    /// What the shown part is made of.
+    /// What it is made of.
     pub fn contents(&self) -> Ref<'_, Contents> {
         // Nothing that moves becomes something else.
-        let now = self.drag.as_ref().map_or_else(|| self.shown(), |drag| &drag.start.document);
+        let now = self.drag.as_ref().map_or_else(|| self.document(), |drag| &drag.start.document);
         if !self.contents.borrow().0.is_same(now) {
             let (before, contents) = &mut *self.contents.borrow_mut();
             contents.follow(before, now);
