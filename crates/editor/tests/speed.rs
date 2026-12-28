@@ -192,6 +192,7 @@ fn large_parts_answer_within_a_frame() {
             moved += 1;
             let offset = Vector([Decimal::new(moved, 1), Decimal::ZERO, Decimal::ZERO]);
             editor.drag(&Placement { matrix, offset }).unwrap();
+            editor.issues();
         });
         best(&format!("paint while it does: {name}"), Duration::from_millis(3), || {
             drop(stage.refresh(&editor, &viewing))

@@ -7,8 +7,6 @@ use mesh::{Matrix, Placement, Vector};
 use crate::meaning::{Backdrop, Constant, Facing, Fault, Meaning, Point, Reference, Shape, ShapeKind};
 use crate::{Colour, solid::Solid, texture::TextureLine};
 
-/// A matrix whose determinant is smaller than this flattens what it is applied to.
-pub(crate) const FLATTENED: f32 = 1e-6;
 /// Two ends of a line closer than 0.0001 are the same point.
 const SAME_POINT_SQUARED: Decimal = Decimal::new(1, 8);
 /// Words that can't be names of constants, because they already mean something in part files.
@@ -86,6 +84,11 @@ fn is_name(word: &str) -> bool {
         && word.parse::<Decimal>().is_err()
 }
 
+/// Whether a matrix flattens what it is applied to. A file or a solid body can't have such a one.
+pub fn is_flat(matrix: &Matrix<Decimal>) -> bool {
+    matrix.map(Decimal::to_f32).determinant().abs() < 1e-6
+}
+
 /// Reads offset and matrix of a type 1 line.
 pub(crate) fn placement(words: &[&str], number: impl Fn(&str) -> Option<Decimal>) -> Option<Placement<Decimal>> {
     let points = points(words, number)?;
@@ -123,7 +126,7 @@ impl Reader<'_> {
         if name.contains('/') {
             return Err(Fault::Slash);
         }
-        if placement.matrix.map(Decimal::to_f32).determinant().abs() < FLATTENED {
+        if is_flat(&placement.matrix) {
             return Err(Fault::Flattened);
         }
         Ok(Meaning::Reference(Box::new(Reference { colour, placement, name })))

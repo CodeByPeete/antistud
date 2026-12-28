@@ -1,7 +1,16 @@
+//! `0 !LPE CSG_…`: solid bodies in the lines of a part, and what they look like.
+
+mod compile;
+mod sweep;
+
+pub use compile::{Compiled, Detail, Origin, compile};
+pub use mesh::Operation;
+pub use sweep::swept;
+
 use std::fmt;
 
 use decimal::Decimal;
-use mesh::Placement;
+use mesh::{Placement, Sweep};
 
 use crate::Colour;
 use crate::meaning::Written;
@@ -69,17 +78,6 @@ pub enum Form {
     Extrusion,
 }
 
-/// How two bodies become one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Operation {
-    /// Both together.
-    Union,
-    /// The first without the second.
-    Difference,
-    /// Where both are.
-    Intersection,
-}
-
 /// Something that applies to the bodies that follow.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Setting {
@@ -96,40 +94,7 @@ pub enum Setting {
     /// Leaves the triangles as they come from the calculation.
     Raw,
     /// How lines are extruded.
-    Extrusion(Extrusion),
-}
-
-/// How lines are extruded.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Extrusion {
-    /// The longest piece.
-    pub segment_length: Decimal,
-    /// How many steps lead from the first path to the second.
-    pub transitions: u32,
-    /// 1 is even, 10 like an S, 100 abrupt.
-    pub curve: Decimal,
-    /// Where the middle of the curve is, 0 to 1.
-    pub centre: Decimal,
-    /// Turn around the first path in degrees.
-    pub rotation: Decimal,
-    /// Whether sharp corners are evened out.
-    pub compensated: bool,
-    /// Whether the front is inside.
-    pub inverted: bool,
-}
-
-impl Default for Extrusion {
-    fn default() -> Self {
-        Self {
-            segment_length: Decimal::new(100_000, 0),
-            transitions: 1,
-            curve: Decimal::new(10, 0),
-            centre: Decimal::new(5, 1),
-            rotation: Decimal::ZERO,
-            compensated: false,
-            inverted: false,
-        }
-    }
+    Extrusion(Sweep<Decimal>),
 }
 
 impl Form {
@@ -150,12 +115,18 @@ impl Form {
     }
 }
 
-impl Operation {
-    const ALL: [(Self, &'static str); 3] =
-        [(Self::Union, "UNION"), (Self::Difference, "DIFFERENCE"), (Self::Intersection, "INTERSECTION")];
-}
+const OPERATIONS: [(Operation, &str); 3] =
+    [(Operation::Union, "UNION"), (Operation::Difference, "DIFFERENCE"), (Operation::Intersection, "INTERSECTION")];
 
 impl Solid {
+    /// Where the line puts its body, to change it. Nothing for lines that don't put one anywhere.
+    pub const fn placement_mut(&mut self) -> Option<&mut Placement<Decimal>> {
+        match self {
+            Self::Body { placement, .. } | Self::Copy { placement, .. } => Some(placement),
+            _ => None,
+        }
+    }
+
     /// The body that a line makes.
     pub fn name(&self) -> Option<&str> {
         match self {
@@ -168,7 +139,7 @@ impl Solid {
     pub(crate) fn first_number(command: &str) -> Option<usize> {
         let begins = |word: &str| command.starts_with(word);
         match () {
-            () if begins("COMPILE") || Operation::ALL.iter().any(|(_, word)| begins(word)) => None,
+            () if begins("COMPILE") || OPERATIONS.iter().any(|(_, word)| begins(word)) => None,
             () if Form::ALL.iter().any(|(_, word)| begins(word)) => Some(5),
             () if begins("TRANSFORM") => Some(6),
             () => Some(3),
@@ -178,12 +149,9 @@ impl Solid {
     /// Reads the words after `0 !LPE CSG_`. Commands are known by their beginning; a wrong line says nothing.
     pub(crate) fn parse(words: &[&str], number: impl Fn(&str) -> Option<Decimal>) -> Option<Self> {
         let (command, rest) = words.split_first()?;
-        let value = || {
-            let [text] = rest else { return None };
-            number(text).map(Decimal::to_f64)
-        };
+        let value = || number(rest.first().filter(|_| rest.len() == 1)?).map(Decimal::to_f64);
         let begins = |word: &str| command.starts_with(word);
-        if let Some((operation, _)) = Operation::ALL.iter().find(|(_, word)| begins(word)) {
+        if let Some((operation, _)) = OPERATIONS.iter().find(|(_, word)| begins(word)) {
             let [a, b, name] = rest else { return None };
             let sources = [a, b].map(|name| (*name).to_owned());
             return Some(Self::Combine { operation: *operation, sources, name: (*name).to_owned() });
@@ -205,6 +173,7 @@ impl Solid {
             let [text] = rest else { return None };
             Setting::Quality(text.parse().ok().filter(|quality| (1..=48).contains(quality)).unwrap_or(16))
         } else if begins("EPSILON") {
+            let [_] = rest else { return None };
             Setting::PlaneDistance(value().filter(|value| *value > 0.0).unwrap_or(1e-6))
         } else if begins("TJUNCTION_EPSILON") {
             Setting::GapDistance(value().filter(|value| *value > 0.0)?)
@@ -215,6 +184,9 @@ impl Solid {
         } else if begins("DONT_OPTIMIZE") || begins("DONT_OPTIMISE") {
             Setting::Raw
         } else if begins("EXT_CFG") {
+            if rest.len() != 14 && rest != ["DEFAULT"] {
+                return None;
+            }
             Setting::Extrusion(extrusion(rest, &number).unwrap_or_default())
         } else {
             return None;
@@ -229,22 +201,25 @@ fn placed(
     number: &impl Fn(&str) -> Option<Decimal>,
 ) -> Option<(Colour, Placement<Decimal>)> {
     let placement = crate::parse::placement(numbers, number)?;
-    let flat = placement.matrix.map(Decimal::to_f32).determinant().abs() < crate::parse::FLATTENED;
-    (!flat).then(|| (Colour::parse(colour).unwrap_or(Colour::MAIN), placement))
+    let colour = Colour::parse(colour).or_else(|| Colour::parse(&spelled(colour, number)?));
+    (!crate::is_flat(&placement.matrix)).then_some((colour.unwrap_or(Colour::MAIN), placement))
+}
+
+/// The number that a word stands for, as text: itself or what a constant with this name says.
+fn spelled(word: &str, number: &impl Fn(&str) -> Option<Decimal>) -> Option<String> {
+    if word.parse::<Decimal>().is_ok() { Some(word.to_owned()) } else { number(word).map(|value| value.to_string()) }
 }
 
 /// `seg_len= 100000 no_of_tr= 1 curve= 10 center= .5 rot= 0 comp= false invert= false`; only the values count.
-fn extrusion(words: &[&str], number: &impl Fn(&str) -> Option<Decimal>) -> Option<Extrusion> {
-    let [_, length, _, transitions, _, curve, _, centre, _, rotation, _, compensated, _, inverted] = words else {
-        return None;
-    };
-    Some(Extrusion {
-        segment_length: number(length)?,
-        transitions: transitions.parse().ok()?,
+fn extrusion(words: &[&str], number: &impl Fn(&str) -> Option<Decimal>) -> Option<Sweep<Decimal>> {
+    let [_, longest, _, changes, _, curve, _, centre, _, turn, _, widened, _, inverted] = words else { return None };
+    Some(Sweep {
+        longest: number(longest)?,
+        changes: spelled(changes, number)?.parse().ok()?,
         curve: number(curve)?,
         centre: number(centre)?,
-        rotation: number(rotation)?,
-        compensated: compensated.eq_ignore_ascii_case("true"),
+        turn: number(turn)?,
+        widened: widened.eq_ignore_ascii_case("true"),
         inverted: inverted.eq_ignore_ascii_case("true"),
     })
 }
@@ -262,7 +237,7 @@ impl fmt::Display for Solid {
                 write!(f, "TRANSFORM {source} {name} {colour}{}", Written(&written))
             }
             Self::Combine { operation, sources: [a, b], name } => {
-                let word = Operation::ALL.iter().find(|(other, _)| other == operation).map_or("", |(_, word)| word);
+                let word = OPERATIONS.iter().find(|(other, _)| other == operation).map_or("", |(_, word)| word);
                 write!(f, "{word} {a} {b} {name}")
             }
             Self::Compile(name) => write!(f, "COMPILE {name}"),
@@ -279,19 +254,11 @@ impl fmt::Display for Setting {
             Self::GapDistance(value) => write!(f, "TJUNCTION_EPSILON {value}"),
             Self::Straightness(value) => write!(f, "EDGE_COLLAPSE_EPSILON {value}"),
             Self::JoinDistance(value) => write!(f, "UNIFY_EPSILON {value}"),
-            Self::Raw => f.write_str("DONT_OPTIMIZE"),
-            Self::Extrusion(Extrusion {
-                segment_length,
-                transitions,
-                curve,
-                centre,
-                rotation,
-                compensated,
-                inverted,
-            }) => write!(
+            Self::Raw => f.write_str("DONT_OPTIMISE"),
+            Self::Extrusion(Sweep { longest, changes, curve, centre, turn, widened, inverted }) => write!(
                 f,
-                "EXT_CFG seg_len= {segment_length} no_of_tr= {transitions} curve= {curve} center= {centre} \
-                 rot= {rotation} comp= {compensated} invert= {inverted}"
+                "EXT_CFG seg_len= {longest} no_of_tr= {changes} curve= {curve} center= {centre} rot= {turn} \
+                 comp= {widened} invert= {inverted}"
             ),
         }
     }

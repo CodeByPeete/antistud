@@ -1,3 +1,4 @@
+mod bodies;
 mod brush;
 mod folds;
 mod images;
@@ -8,13 +9,14 @@ use std::sync::Arc;
 
 use ldraw::{
     Audience, Backdrop, Colour, DataLimit, Document, Drawn, FileKey, Item, Library, Line, LineId, Meaning, Outline,
-    Palette, Placed, Point, Shape, flatten,
+    Palette, Placed, Point, SolidDetail, flatten,
 };
 use mesh::{Bounds, Facet, Fold, Folds, Matrix, Placement, Vector, VertexKey, bulges};
 use tools::{Carried, Selection};
 use viewport::{Decal, Face, Ink, Instance, Layer, Mark, Model, Occasion, Projection, Scene, Side, Tag};
 
 use crate::part::Drag;
+use bodies::{Bodies, Body};
 
 use brush::{Manner, Tones, UNKNOWN, border, dot, line, marked, turned};
 use folds::folds_in;
@@ -34,8 +36,8 @@ pub struct Subject<'a> {
     pub hidden: &'a Selection,
     /// Lines that a tool would add or change.
     pub preview: &'a BTreeSet<LineId>,
-    /// Surfaces that belong to a line without being written there, as those of solid bodies.
-    pub bodies: &'a BTreeMap<LineId, Arc<[Shape]>>,
+    /// How exactly its solid bodies are calculated.
+    pub detail: SolidDetail,
     /// The movement, if something only changes its place at the moment.
     pub carry: Option<&'a Drag>,
     /// What everything depends on.
@@ -87,6 +89,7 @@ pub struct Painter {
     setup: Option<Setup>,
     images: Images,
     pieces: Pieces,
+    bodies: Bodies,
     still: Group,
     /// What is carried, as it was when it was grabbed.
     carried: Group,
@@ -136,15 +139,15 @@ struct Style {
     print: Option<Arc<Print>>,
     /// Shapes of its file that differ from the others.
     singles: Singles,
-    /// Surfaces that belong to it.
-    body: Option<Body>,
+    /// Its surfaces, if it is a solid body.
+    body: Option<Surfaces>,
 }
 
 /// Surfaces that never change, so that equal means the same ones.
 #[derive(Clone)]
-struct Body(Arc<[Shape]>);
+struct Surfaces(Body);
 
-impl PartialEq for Body {
+impl PartialEq for Surfaces {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
@@ -171,17 +174,17 @@ impl Painter {
         let mut painting = Painting::default();
         let outline = Outline::new(subject.document);
         let prints = self.images.prints(&outline, &setup.library, setup.limit, &mut painting.not_loaded);
+        self.bodies.refresh(subject.document, subject.detail);
         let items = outline.items.iter().filter(|item| is_drawn(item) && !subject.hidden.lines.contains(&item.line));
         let (carried, still): (Vec<_>, Vec<_>) =
             items.partition(|item| subject.carry.is_some_and(|carry| carry.takes(item)));
         let mut maker = Maker { setup, images: &mut self.images, pieces: &mut self.pieces };
-        let style = |item: &Item| style(subject, item, &prints);
+        let style = |item: &Item| style(subject, item, &prints, &self.bodies);
         let mut lines = subject.document.lines().enumerate();
         let still = still.iter().filter_map(|item: &&Item| {
             let (_, line) = lines.find(|(position, _)| *position == item.position)?;
             Some((line, style(item)))
         });
-        let still = still.chain(bodies(subject));
         if let Some(Drag { carried: what, start, .. }) = subject.carry {
             // Nothing but its place changes while it is carried, except for the mark of what comes along.
             let key = (Arc::clone(what), subject.preview.is_empty());
@@ -314,41 +317,26 @@ fn folds_of(entries: &[Entry]) -> impl Iterator<Item = Fold> {
 }
 
 fn mark(subject: &Subject<'_>, line: LineId) -> Mark {
-    if subject.selection.lines.contains(&line) {
-        Mark::Held
-    } else if subject.preview.contains(&line) {
+    // What a tool would change is selected most of the time. What becomes of it matters more.
+    if subject.preview.contains(&line) {
         Mark::Preview
+    } else if subject.selection.lines.contains(&line) {
+        Mark::Held
     } else {
         Mark::None
     }
 }
 
 /// How a line that is drawn looks now.
-fn style(subject: &Subject<'_>, item: &Item, prints: &[Option<Arc<Print>>]) -> Style {
+fn style(subject: &Subject<'_>, item: &Item, prints: &[Option<Arc<Print>>], bodies: &Bodies) -> Style {
     Style {
         manner: Manner { clockwise: item.clockwise, clipped: item.clipped, mark: mark(subject, item.line) },
         inverted: item.inverted.is_some(),
         audience: item.audience,
         print: item.texture.and_then(|at| prints[at].clone()),
         singles: Singles::of(item.line, subject.selection, subject.hidden),
-        body: None,
+        body: bodies.by_line.get(&item.line).map(|body| Surfaces(Arc::clone(body))),
     }
-}
-
-/// What belongs to lines that draw nothing themselves.
-fn bodies<'a>(subject: &'a Subject<'_>) -> impl Iterator<Item = (&'a Arc<Line>, Style)> {
-    let bodies = subject.bodies.iter().filter(|(line, _)| !subject.hidden.lines.contains(line));
-    bodies.filter_map(|(id, shapes)| {
-        let style = Style {
-            manner: Manner { clockwise: Some(false), clipped: true, mark: mark(subject, *id) },
-            inverted: false,
-            audience: Audience::Everyone,
-            print: None,
-            singles: Singles::default(),
-            body: Some(Body(Arc::clone(shapes))),
-        };
-        Some((subject.document.line(*id)?, style))
-    })
 }
 
 /// The lines of a chunk that is to be drawn.
@@ -426,14 +414,14 @@ fn chunk(maker: &mut Maker<'_>, subject: &Subject<'_>, folds: &Folds, entries: V
     let (mut instances, mut missing) = (Vec::new(), BTreeSet::new());
     for Entry { line, style: Style { manner, inverted, audience, print, singles, body } } in &entries {
         let id = line.id();
-        if let Some(body) = body {
-            let brush = brushes.pick(*audience, None);
-            body.0.iter().for_each(|shape| brush.shape(shape, *manner, Tag(id.number())));
-            continue;
-        }
         let reference = match Drawn::of(line.meaning()) {
             Some(Drawn::Shape(shape)) => {
                 brushes.pick(*audience, print.as_ref()).shape(shape, *manner, Tag(id.number()));
+                continue;
+            }
+            Some(Drawn::Solid { .. }) => {
+                let body = body.iter().flat_map(|body| body.0.iter());
+                brushes.pick(*audience, None).body(body, manner.mark, Tag(id.number()));
                 continue;
             }
             Some(Drawn::Reference(reference)) => reference,

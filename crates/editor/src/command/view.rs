@@ -94,7 +94,7 @@ table! {
     "lines-none" "Lines: none" ["Hide All"] [] always, display!(lines LineStyle::Hidden);
     "left-side" "Left side" [] [] always, choose!(|viewing| viewing.places.left);
     "right-side" "Right side" [] [] always, choose!(|viewing| viewing.places.right);
-    "text" "Text" [] [] always, choose!(|viewing| viewing.places.text);
+    "text-panel" "Text" [] [] always, choose!(|viewing| viewing.places.text);
     "lock-direction" "Lock the direction" ["Lock Rotation"] [] always,
         choose!(|viewing| viewing.eyes[viewing.active].is_locked);
     "keep-part" "Keep this part in the view" ["Lock File on View"] [] always,

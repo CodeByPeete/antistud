@@ -62,7 +62,7 @@ async (page, url, pictures, start) => {
   await press('Snap'); await page.locator('.popover').getByRole('button', { name: 'Usual steps of this size' }).click(); await key('Escape', 'Escape'); await click(at(10, 10)); await key('2', 'F6', 'ArrowRight'); same('the usual step', await quad(), by(1, 0, 0)); await back();
 
   // proves: GEB-054 GEB-057: copy, cut and paste
-  const count = (await table.lines()).length; await key('Control+c', 'Control+v'); await soon(200); same('pasted', (await table.lines()).length, count + 1);
+  const count = (await table.lines()).length; await key('Control+c'); await soon(); await key('Control+v'); await soon(200); same('pasted', (await table.lines()).length, count + 1);
   await key('Control+x'); await soon(); same('cut', (await table.lines()).length, count); await key('Control+z', 'Control+z'); same('as before', (await table.lines()).length, count);
 
   // proves: GEB-053 INT-068: a file goes to the handles, and loses its scale if wanted

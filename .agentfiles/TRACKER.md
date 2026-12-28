@@ -1,17 +1,5 @@
 # Tracker
 
-## Background workers pile up and a dead one goes unnoticed
-
-After every answer the busy worker becomes the spare one, and the spare one that was already waiting is dropped without being ended. A worker that dies never answers, so the tool seems to run forever.
-
-- **Tags:** bug
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/web/src/work.rs`
-- **Opened:** 2026-12-28 at dd37e9a
-- **Cause:** `own.spare = own.busy.take()` replaces a live worker; no `onerror` is set
-- **Fix:** end what is replaced, and report and replace a worker that fails; given to the owner `tools`
-
 ## Some modules are over their line budget
 
 Without empty lines, comments and tests `cli` has 826 lines of 600, `editor` 9,541 of 6,000 (with the files side and the
@@ -57,6 +45,48 @@ A repair can bring up the next problem, for example a copy that only became one,
 - **Area:** `crates/web`
 - **Opened:** 2026-12-28 at d0376f7
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, row "open"
+
+## Pasting right after copying can bring what was copied before
+
+Ctrl+V within a few milliseconds of Ctrl+C, as a macro sends it, inserts the lines that were in the clipboard before.
+
+- **Tags:** bug
+- **Class:** a deed counts as done before it is
+- **Priority:** low
+- **Status:** open
+- **Area:** `crates/web/src/app.rs` (`give`), `crates/web/src/shell.rs` (`press`, `paste`)
+- **Opened:** 2026-12-28 at 4b9cf3d
+- **Evidence:** `walks/moving.js` with both keys at once and LDraw lines in the clipboard: 2 of about 12 runs failed
+- **Cause:** `navigator.clipboard.writeText` ends some time after the key
+- **Fix:** write into the browser's own `copy` and `cut` events, which are done at once; belongs to the owner `view`
+
+## Two windows can take back each other's settings
+
+A setting that changes in one window, such as which project is open, is lost if the other window writes its settings before it has heard of that.
+
+- **Tags:** bug
+- **Class:** the whole is written where only a part of it changed
+- **Priority:** medium
+- **Status:** open
+- **Area:** `crates/web/src/settings.rs` (`use_kept`, `follow`)
+- **Opened:** 2026-12-28 at eac4e88
+- **Evidence:** `walks/safety.js`, last part, about one run of ten: the second window stores the project "Boats", and 20 ms later the first one stores its settings with "My parts"
+- **Cause:** each window writes all settings whenever its own text of them changes, also what it doesn't know the latest state of
+- **Fix:** write only what this window changed into what is stored now; belongs to the owner `files`
+
+## Background workers pile up and a dead one goes unnoticed
+
+After every answer the busy worker became the spare one, and the spare one that was already waiting was dropped without being ended. A worker that died never answered, so the tool seemed to run forever.
+
+- **Tags:** bug
+- **Class:** something that was started has no owner that ends it
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/web/src/work.rs`, `crates/web/js/worker.js`
+- **Opened:** 2026-12-28 at dd37e9a
+- **Evidence:** `.agentfiles/verify/walks/workers.js`: 12 workers before, never more than two now
+- **Cause:** `own.spare = own.busy.take()` replaced a live worker; nobody listened to `onerror`, which doesn't hear rejected promises either
+- **Fix:** 19a616c: a worker ends when nobody holds it any more; one that fails ends its tool with a sentence and is replaced
 
 ## The picture stayed blank after the browser took WebGL away
 

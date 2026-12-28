@@ -43,6 +43,8 @@ pub struct App {
     pub failures: Signal<Vec<String>>,
     /// What lies over the page.
     pub overlay: Signal<Option<Overlay>>,
+    /// How much of the work for a tool is done, from 0 to 1.
+    pub progress: Signal<f64>,
     /// What the left side shows.
     pub shelf: Signal<Shelf>,
     /// Where files are.
@@ -180,6 +182,7 @@ impl App {
                 message: Signal::new(None),
                 failures: Signal::new(settings::load_failures()),
                 overlay: Signal::new(None),
+                progress: Signal::new(0.0),
                 shelf: Signal::new(Shelf::default()),
                 shelves: Signal::new(Shelves::default()),
                 asked: Signal::new(BTreeSet::new()),
@@ -366,6 +369,12 @@ impl App {
         if JsFuture::from(window.navigator().clipboard().write_text(text)).await.is_err() {
             self.say("Copied here, but the browser keeps it from other programs.");
         }
+    }
+
+    /// Gives a text to other programs, and says so.
+    pub fn copy(self, text: String) {
+        self.say("Copied");
+        spawn_local(async move { self.give(&text).await });
     }
 
     /// Lets the user choose a picture and shows it behind the part.

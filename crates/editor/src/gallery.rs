@@ -1,7 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
-use ldraw::{Colour, DataLimit, Definition, FileKey, Found, Palette};
+use ldraw::{Colour, DataLimit, Definition, FileKey, Found, Palette, SolidDetail};
 use mesh::{Bounds, Matrix, Placement, Vector};
 use tools::Selection;
 use viewport::{Frame, Instance, Scene};
@@ -97,7 +97,7 @@ impl Picture {
             selection: &nothing,
             hidden: &nothing,
             preview: &BTreeSet::new(),
-            bodies: &BTreeMap::new(),
+            detail: SolidDetail::Full,
             carry: None,
             setup: &Setup {
                 library: Arc::clone(editor.library()),

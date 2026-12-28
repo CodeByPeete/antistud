@@ -32,8 +32,6 @@ const WITH: Field = Field::new("with", "Together with", "", Copying::KIND);
 const WAITING: Field =
     text("name", "Name of the part", "It is taken from the parts that wait for their release at LDraw.org.");
 const KEEP: Field = Field::new("keep", "Keep its files as a project", "", tools::Kind::Switch);
-const COLOUR: Field =
-    text("colour", "Colour", "A number of the colour table, or 0x2 and six digits for red, green and blue.");
 const SIZE: Field = Field::new("size", "How many", "", OWN_COLOURS);
 
 const fn ask(
@@ -160,9 +158,6 @@ pub(super) const COMMANDS: &[Command] = &[
     program("load-settings", "Load settings from a file", Page(&Request::LoadSettings)).was(&["Load User Settings"]),
     program("reset-settings", "Reset all settings", Page(&Request::ResetSettings))
         .was(&["Reset All Settings On Restart"]),
-    program("colour", "Colour the selection", ask(&[COLOUR], last_colour, colour))
-        .was(&["Colour the selection", "Direct Colour"])
-        .when(has_lines),
     program("colour-table", "Table of all colours", Page(&Request::Show(Screen::Colours))).was(&["Show Colour Table"]),
     program("save-palette", "Save the own colours to a file", Page(&Request::SavePalette)).was(&["Save Palette"]),
     program("load-palette", "Load own colours from a file", Page(&Request::LoadPalette)).was(&["Load Palette"]),
@@ -259,10 +254,6 @@ fn subfile_home(editor: &Editor, _: &Viewing) -> Setup {
     let name = editor.part().map_or("", Part::name);
     let name = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     setup([("kind", "subpart"), ("name", &format!("{name}s01.dat")), ("cut", "true")])
-}
-
-fn last_colour(editor: &Editor, _: &Viewing) -> Setup {
-    setup([("colour", &editor.colour.to_string())])
 }
 
 fn project_name(setup: &Setup) -> Result<String, Problem> {
@@ -379,10 +370,4 @@ fn review(_: &mut Editor, _: &mut Viewing, setup: &Setup) -> Outcome {
         return Err(WrongName::NotAllowed(name).into());
     }
     page(Request::Review { name, is_kept: setup["keep"] == "true" })
-}
-
-fn colour(editor: &mut Editor, _: &mut Viewing, setup: &Setup) -> Outcome {
-    let colour = crate::read_colour(&setup["colour"]).ok_or_else(|| wrong("colour"))?;
-    editor.colour = colour;
-    editor.colour_selection(colour).map(|()| Done::default())
 }

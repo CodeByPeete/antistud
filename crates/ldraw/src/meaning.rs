@@ -53,6 +53,16 @@ impl Meaning {
         }
     }
 
+    /// Whether it only says something about the next line, which it can't be parted from.
+    pub fn is_for_next(&self) -> bool {
+        match self {
+            Self::InvertNext => true,
+            Self::Texture(command) => matches!(**command, TextureLine::Next(_)),
+            Self::Textured(inner) => inner.is_for_next(),
+            _ => false,
+        }
+    }
+
     pub(crate) fn shape_mut(&mut self) -> Option<&mut Arc<Shape>> {
         match self {
             Self::Shape(shape) => Some(shape),
@@ -284,6 +294,13 @@ pub struct Facing {
     pub clipped: Option<bool>,
     /// Whether corners go clockwise around the front instead of counter-clockwise.
     pub clockwise: Option<bool>,
+}
+
+impl Facing {
+    /// Whether corners go clockwise around the front from here on. Nothing if that is not known.
+    pub(crate) fn clockwise_after(self, before: Option<bool>) -> Option<bool> {
+        if self.certified == Some(false) { None } else { self.clockwise.or(before) }
+    }
 }
 
 /// `0 !LPE PNG …`: a picture to draw over.

@@ -6,7 +6,7 @@ use tools::{Growth, Kind, Kinds, Reach, Selecting, Selection, Settings, Unit, ke
 
 use super::Action::{Ask, Choose, Edit, Look, With};
 use super::{Command, Done, Form, Group, always, has_part, has_selection};
-use crate::picking::is_file;
+use crate::picking::is_whole;
 use crate::{Aim, Editor, Problem, Viewing};
 
 /// Spreads the selection, with the stored options or others.
@@ -171,7 +171,7 @@ fn deselect(editor: &mut Editor, aim: Aim, Dropping { keeps_subparts }: &Droppin
     let selection = if aim == Aim::Subparts && !keeps_subparts {
         let part = editor.part().ok_or(Problem::NoPart)?;
         let mut selection = part.selection().clone();
-        selection.lines.retain(|line| !is_file(part, line));
+        selection.lines.retain(|line| !is_whole(part, line));
         selection
     } else {
         editor.selecting()?.without(kinds, *keeps_subparts)
@@ -196,10 +196,7 @@ impl Editor {
                 let shapes = self.flattened(part, &[line].into());
                 return shapes.iter().find(|placed| selection.holds(placed)).map(|placed| placed.shape.colour);
             }
-            match Drawn::of(document.line(line)?.meaning())? {
-                Drawn::Shape(shape) => Some(shape.colour),
-                Drawn::Reference(reference) => Some(reference.colour),
-            }
+            Drawn::of(document.line(line)?.meaning()).map(Drawn::colour)
         };
         let mut lines: Vec<_> = selection.touched().collect();
         lines.sort_by_key(|line| document.position(*line));

@@ -55,16 +55,52 @@ pub enum Kind {
     Switch,
     /// One of these.
     Choice(&'static [Choice]),
-    /// A point or a direction: three numbers.
-    Point,
+    /// Three numbers.
+    Point(Meant),
     /// Some of the axes, for example `XZ`.
     Axes,
     /// Where an origin is and where its three axes point to: four points.
     Frame,
+    /// A line between two points, or nothing.
+    Segment,
     /// A colour of the palette or a free one.
     Colour,
     /// Any text.
     Text,
+    /// The name of a font, one of [`Fonts::names`](crate::Fonts::names).
+    Font,
+}
+
+impl Kind {
+    /// The smallest and the largest number that a setting can be, if it is one.
+    pub fn limits(&self) -> Option<[Decimal; 2]> {
+        match *self {
+            Self::Number { least, most, .. } => Some([least, most]),
+            Self::Whole { least, most } => Some([least, most].map(|limit| Decimal::new(limit.into(), 0))),
+            _ => None,
+        }
+    }
+}
+
+/// What three numbers mean.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Meant {
+    /// A place in the part.
+    Place,
+    /// A place whose coordinates count along the axes of the [`Kind::Frame`] with this name. Only those count that the
+    /// [`Kind::Axes`] with the other name has.
+    PlaceIn {
+        /// The name of the frame.
+        frame: &'static str,
+        /// The name of the axes.
+        axes: &'static str,
+    },
+    /// How far something goes along each axis.
+    Distance,
+    /// Which way something goes. Its length makes no difference.
+    Direction,
+    /// How many times as large something becomes along each axis.
+    Factor,
 }
 
 /// What a setting begins with when somebody opens the tool, if that depends on what they do. Tools don't know it: the
@@ -73,12 +109,18 @@ pub enum Kind {
 pub enum Start {
     /// The place and the axes of the handle.
     Handle,
-    /// The middle of the selection.
-    Middle,
+    /// The axes of the view: its right, down and away.
+    View,
+    /// The grid of the view.
+    Grid,
+    /// The selected line with this colour.
+    Line(u32),
     /// The point that was selected last.
     LastPoint,
     /// Whether neighbours move too.
     Neighbours,
+    /// The colour that was used last. Applying the tool makes the one it has now the last one.
+    Colour,
 }
 
 /// What there is to know about a setting in order to show and change it.
@@ -92,10 +134,21 @@ pub struct Field {
     pub help: &'static str,
     /// Which values it can have.
     pub kind: Kind,
-    /// It only counts while the setting with this name has one of these values.
-    pub when: Option<(&'static str, &'static [&'static str])>,
+    /// When it counts, if not always.
+    pub when: Option<When>,
     /// What it begins with, if not with its usual value.
     pub start: Option<Start>,
+}
+
+/// What another setting has to be so that one counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct When {
+    /// The name of the other one.
+    pub field: &'static str,
+    /// Some of its values.
+    pub values: &'static [&'static str],
+    /// Whether it has to be one of them, or must not be.
+    pub holds: bool,
 }
 
 impl Field {
@@ -104,9 +157,13 @@ impl Field {
         Self { id, label, help, kind, when: None, start: None }
     }
 
-    /// Whether it counts with these settings.
-    pub fn counts(&self, setup: &Setup) -> bool {
-        self.when.is_none_or(|(field, values)| setup.get(field).is_none_or(|value| values.contains(&value.as_str())))
+    /// Whether it counts with these settings. All `fields` that belong to it are needed, as the one it depends on may not
+    /// count itself.
+    pub fn counts(&self, fields: &[Self], setup: &Setup) -> bool {
+        self.when.is_none_or(|When { field, values, holds }| {
+            setup.get(field).is_none_or(|value| values.contains(&value.as_str()) == holds)
+                && fields.iter().filter(|other| other.id == field).all(|other| other.counts(fields, setup))
+        })
     }
 }
 
@@ -152,7 +209,7 @@ impl SettingValue for Decimal {
 
     fn read(text: &str, kind: &Kind) -> Option<Self> {
         let value = decimal::evaluate(text, &|_| None).ok()?;
-        matches!(kind, Kind::Number { least, most, .. } if (*least..=*most).contains(&value)).then_some(value)
+        kind.limits().is_some_and(|[least, most]| (least..=most).contains(&value)).then_some(value)
     }
 }
 
@@ -172,8 +229,7 @@ impl SettingValue for u32 {
     }
 
     fn read(text: &str, kind: &Kind) -> Option<Self> {
-        let value = decimal::evaluate(text, &|_| None).ok()?.stripped().to_string().parse().ok()?;
-        matches!(kind, Kind::Whole { least, most } if (*least..=*most).contains(&value)).then_some(value)
+        <Decimal as SettingValue>::read(text, kind)?.stripped().to_string().parse().ok()
     }
 }
 
@@ -218,6 +274,16 @@ impl SettingValue for Placement<Decimal> {
     fn read(text: &str, _: &Kind) -> Option<Self> {
         let [offset, axes @ ..] = points::<4>(text)?;
         Some(Self { matrix: Matrix::from_columns(axes), offset }).filter(|frame| !frame.matrix.determinant().is_zero())
+    }
+}
+
+impl SettingValue for Option<[Point; 2]> {
+    fn write(&self) -> String {
+        self.map(|ends| ends.map(|end| end.write()).join(" ")).unwrap_or_default()
+    }
+
+    fn read(text: &str, _: &Kind) -> Option<Self> {
+        if text.trim().is_empty() { Some(None) } else { points(text).map(Some) }
     }
 }
 
@@ -296,18 +362,21 @@ macro_rules! rough {
 }
 rough!(u8, f64);
 
-/// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`. Behind the help there may be
-/// `when "field" = ["value"]` for a setting that doesn't always count, and `start Start::…` for one that begins with
+/// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`. The label documents them too,
+/// so only what it can't say needs a comment. Behind the help there may be
+/// `when "field" = ["value"]` or `!=` for a setting that doesn't always count, and `start Start::…` for one that begins with
 /// something else than its usual value.
 #[macro_export]
 macro_rules! settings {
+    (@holds =) => { true };
+    (@holds !=) => { false };
     ($(#[$about:meta])* pub struct $name:ident {
         $($(#[$doc:meta])* $field:ident: $type:ty = $value:expr, $label:literal, $kind:expr, $help:expr
-            $(, when $when:literal = $values:expr)? $(, start $start:expr)?;)*
+            $(, when $when:literal $is:tt $values:expr)? $(, start $start:expr)?;)*
     }) => {
         $(#[$about])*
         #[derive(Clone, Debug, PartialEq)]
-        pub struct $name { $($(#[$doc])* pub $field: $type,)* }
+        pub struct $name { $(#[doc = $label] $(#[$doc])* pub $field: $type,)* }
 
         impl Default for $name {
             fn default() -> Self {
@@ -322,41 +391,41 @@ macro_rules! settings {
                     let mut field = $crate::Field {
                         id: stringify!($field), label: $label, help: $help, kind: $kind, when: None, start: None,
                     };
-                    $(field.when = Some(($when, &$values));)?
+                    $(field.when = Some($crate::When {
+                        field: $when, values: &$values, holds: $crate::settings!(@holds $is),
+                    });)?
                     $(field.start = Some($start);)?
                     field
                 },)*];
 
             fn write(&self) -> $crate::Setup {
-                use $crate::SettingValue;
-                [$((stringify!($field).to_owned(), self.$field.write()),)*].into()
+                [$((stringify!($field).to_owned(), $crate::SettingValue::write(&self.$field)),)*].into()
             }
 
             fn read(setup: &$crate::Setup) -> Result<Self, $crate::WrongSetting> {
-                let mut settings = Self::default();
-                for (id, text) in setup {
-                    match id.as_str() {
+                #[allow(unused_mut, unused_variables, reason = "some have no fields")]
+                setup.iter().try_fold(Self::default(), |mut settings, (id, text)| {
+                    let read = match id.as_str() {
                         $(stringify!($field) => {
-                            settings.$field = $crate::SettingValue::read(text, &$kind)
-                                .ok_or_else(|| $crate::WrongSetting { id: id.clone() })?;
+                            $crate::SettingValue::read(text, &$kind).map(|value| settings.$field = value)
                         })*
-                        _ => return Err($crate::WrongSetting { id: id.clone() }),
-                    }
-                }
-                Ok(settings)
+                        _ => None,
+                    };
+                    read.map(|()| settings).ok_or_else(|| $crate::WrongSetting { id: id.clone() })
+                })
             }
         }
     };
 }
 pub(crate) use settings;
 
-/// Defines a setting that is one of several values: `Value = "id", "Label";`.
+/// Defines a setting that is one of several values: `Value = "id", "Label";`. The label documents them too.
 #[macro_export]
 macro_rules! choice {
     ($(#[$about:meta])* pub enum $name:ident { $($(#[$doc:meta])* $value:ident = $id:literal, $label:literal;)* }) => {
         $(#[$about])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-        pub enum $name { $($(#[$doc])* $value,)* }
+        pub enum $name { $(#[doc = $label] $(#[$doc])* $value,)* }
 
         impl $name {
             /// The kind of a setting with this type.

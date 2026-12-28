@@ -3,9 +3,9 @@ use std::ops::RangeInclusive;
 
 use decimal::{Decimal, evaluate};
 
-use crate::meaning::{Fault, Meaning, Point};
+use crate::meaning::{Fault, Meaning, Point, ShapeKind};
 use crate::solid::Solid;
-use crate::{Document, Line, LineId};
+use crate::{Colour, Document, Drawn, Line, LineId};
 
 /// Changes words of a line and keeps the spaces between them. Words count from 0.
 pub(crate) fn with_words(line: &str, change: impl Fn(usize, &str) -> Option<String>) -> String {
@@ -27,6 +27,10 @@ pub(crate) fn with_words(line: &str, change: impl Fn(usize, &str) -> Option<Stri
 pub(crate) fn numbers(line: &str) -> RangeInclusive<usize> {
     let words: Vec<&str> = line.split_ascii_whitespace().take(3).collect();
     let first = match words[..] {
+        ["0", "!:", ..] => {
+            let behind = numbers(line.split_once("!:").map_or("", |(_, behind)| behind));
+            return behind.start().saturating_add(2)..=behind.end().saturating_add(2);
+        }
         ["1", ..] => return 2..=13,
         ["2" | "3" | "4" | "5", ..] => Some(2),
         ["0", "!LPE", "VERTEX"] => Some(3),
@@ -52,9 +56,15 @@ impl Line {
         numbers(self.text())
     }
 
+    /// What it says with something else in place of what it draws: behind `0 !:` if it stands there itself.
+    pub fn with_drawn(&self, drawn: impl std::fmt::Display) -> String {
+        let is_textured = matches!(self.meaning(), Meaning::Textured(_));
+        if is_textured { format!("0 !: {drawn}") } else { drawn.to_string() }
+    }
+
     /// Which point of its shape is written at a byte of the line.
     pub fn point_at(&self, column: usize) -> Option<usize> {
-        let Meaning::Shape(shape) = self.meaning() else { return None };
+        let shape = self.meaning().shape()?;
         let (before, behind) = self.text().split_at_checked(column)?;
         let is_space = |c: char| c.is_ascii_whitespace();
         let is_in_word = !before.ends_with(is_space);
@@ -70,6 +80,14 @@ impl Line {
     pub fn with_point(&self, point: usize, place: Point) -> String {
         let first = numbers(self.text()).start().saturating_add(3 * point);
         with_words(self.text(), |at, _| Some(place.0.get(at.checked_sub(first)?)?.to_string()))
+    }
+
+    /// The line with another colour, also behind `0 !:`. The rest stays as it is written. Nothing if it has none.
+    pub fn with_colour(&self, colour: Colour) -> Option<String> {
+        let has_colour = Drawn::of(self.meaning())
+            .is_some_and(|drawn| !matches!(drawn, Drawn::Shape(shape) if shape.kind() == ShapeKind::Vertex));
+        let place = has_colour.then(|| self.numbers().start() - 1)?;
+        Some(with_words(self.text(), |at, _| (at == place).then(|| colour.to_string())))
     }
 }
 

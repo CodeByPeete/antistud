@@ -410,7 +410,8 @@ fn a_tool_that_refused_is_only_asked_again_once_something_changed() {
     let mut editor = editor(EDGE);
     editor.run(&mut Viewing::default(), "round").unwrap();
     let job = editor.job().unwrap();
-    assert!(editor.answer(job.run(&|_| {})).is_err(), "nothing is selected");
+    editor.answer(job.run(&|_| {})).unwrap();
+    assert!(editor.apply_tool().is_err(), "nothing is selected");
     assert!(editor.job().is_none());
     editor.put_cursor(0..1, 0).unwrap();
     assert!(editor.job().is_some());

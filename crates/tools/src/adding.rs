@@ -4,12 +4,11 @@ use std::collections::BTreeSet;
 
 use decimal::Decimal;
 use ldraw::{Colour, Placed, Point, Shape, ShapeKind};
-use mesh::{Scalar, Vector, VertexKey};
+use mesh::{Cells, Scalar, Vector, VertexKey};
 use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
 use crate::sound::is_line;
-use crate::welding::Nearby;
 
 /// How new shapes are made.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -71,7 +70,7 @@ impl Rules {
             return refuse("There is one at these points already");
         }
         let is_seen = |corners: &[Point]| {
-            let front = (corners[1] - corners[0]).cross(corners[2] - corners[0]).real();
+            let front = Vector::normal([corners[0], corners[1], corners[2]]).real();
             (front.dot(toward) >= 0.0) != (self.turns_away ^ is_clockwise)
         };
         // Two corners change places to turn a surface to the viewer.
@@ -117,14 +116,14 @@ fn normals([a, b, c, d]: &[Point; 4]) -> [Vector; 4] {
 }
 
 /// Which corners of a quad point the other way than the second one, beginning with that, and how many there are.
-fn turned(corners: &[Point; 4]) -> ([bool; 4], usize) {
+pub(crate) fn turned(corners: &[Point; 4]) -> ([bool; 4], usize) {
     let normals = normals(corners);
     let turned = normals.map(|normal| normals[0].dot(normal) < 0.0);
     (turned, turned.iter().filter(|is_turned| **is_turned).count())
 }
 
 /// The corner of a quad at which it has a dent: the only one that points another way than the others.
-fn dent(corners: &[Point; 4]) -> Option<usize> {
+pub(crate) fn dent(corners: &[Point; 4]) -> Option<usize> {
     let (turned, count) = turned(corners);
     let other = turned.iter().position(|is_turned| *is_turned == (count == 1)).filter(|_| count % 2 == 1);
     other.map(|at| (at + 1) % 4)
@@ -145,11 +144,14 @@ pub fn uncrossed(corners: [Point; 4]) -> [Point; 4] {
 
 /// The points without those that are less than a distance away from one before them, as `place` tells where they are.
 pub fn distinct<S: Scalar>(mut points: Vec<Point>, distance: S, place: impl Fn(Point) -> Vector<S>) -> Vec<Point> {
-    let mut before = Nearby::new(distance);
+    let mut cells = Cells::new(distance.real());
+    let mut before = Vec::with_capacity(points.len());
     points.retain(|point| {
         let place = place(*point);
-        let is_new = before.around(place).next().is_none();
-        before.put(0, place);
+        let square = |way: Vector<S>| way.dot(way);
+        let is_new = !cells.near(place.real()).any(|at: usize| square(before[at] - place) < distance * distance);
+        cells.add(place.real(), before.len());
+        before.push(place);
         is_new
     });
     points

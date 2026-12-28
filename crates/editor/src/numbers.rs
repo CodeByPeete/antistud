@@ -63,7 +63,7 @@ impl Editor {
             return Err(Problem::NothingMoves);
         }
         let selection = Selection { points: keyed([to]), ..Selection::default() };
-        self.edit(&grip.changed(|_| to, |placement| placement), Select::These(selection), Step::New)
+        self.edit(&grip.changed(false, |_| to, |whole| whole.placement), Select::These(selection), Step::New)
     }
 
     /// Puts a used file somewhere else, turned and stretched as this says. It must not become flat.

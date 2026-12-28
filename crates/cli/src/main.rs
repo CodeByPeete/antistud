@@ -37,6 +37,7 @@ Options:
   --project FOLDER     the project, in which new files are made
   --settings FILE      stored settings, for example the name for headers (part-editor/settings.json where this
                        computer keeps settings); `settings --from FILE` reads others, also the original program's
+  --font FILE          a font for the tool text; its name is that of the file without the ending
   --lines LINES        what is selected before: 3,7-9 are lines, and 12#0 is the first shape that comes with line 12
   --out FILE           write the shown part, archive or settings here instead
   --replace            files with other content may be replaced
@@ -51,7 +52,7 @@ Options:
   --port NUMBER        where `serve` listens (any free one)";
 
 /// Pixels that a picture can be wide and high; every graphics chip can draw these.
-const SIZES: RangeInclusive<f64> = 1.0..=8192.0;
+const SIZES: RangeInclusive<u32> = 1..=8192;
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -73,7 +74,8 @@ struct Request<'a> {
 
 impl<'a> Request<'a> {
     fn read(given: &'a [String]) -> Result<Self, Failure> {
-        const WITH_VALUE: [&str; 14] = [
+        const WITH_VALUE: [&str; 15] = [
+            "font",
             "library",
             "unofficial",
             "project",
@@ -166,12 +168,14 @@ fn describe(field: &Field, usual: &str) -> Value {
     let values = match field.kind {
         tools::Kind::Number { least, most, .. } => json!([least.to_string(), most.to_string()]),
         tools::Kind::Whole { least, most } => json!([least, most]),
-        tools::Kind::Point => json!("X Y Z"),
+        tools::Kind::Point(_) => json!("X Y Z"),
         tools::Kind::Axes => json!("some of XYZ"),
         tools::Kind::Frame => json!("where the origin is, then where x, y and z point to: 12 numbers"),
+        tools::Kind::Segment => json!("the two ends of a line: 6 numbers, or nothing"),
         tools::Kind::Colour => json!("a colour code or 0x2RRGGBB"),
         tools::Kind::Switch => json!(["false", "true"]),
         tools::Kind::Choice(choices) => choices.iter().map(|choice| choice.id).collect(),
+        tools::Kind::Font => json!("the name of a font"),
         tools::Kind::Text => Value::Null,
     };
     json!({ "name": field.id, "title": field.label, "help": field.help, "usual": usual, "values": values })
@@ -199,11 +203,15 @@ async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Val
         let selection = read_selection(part.document(), desk.editor.library(), lines);
         desk.editor.select(selection.ok_or("--lines needs lines of the part, like 3,7-9,12#0")?)?;
     }
+    if let Some(font) = request.option("font").map(Path::new) {
+        let name = font.file_stem().unwrap_or_default().to_string_lossy();
+        desk.editor.add_font(&name, std::fs::read(font)?)?;
+    }
     let done = desk.editor.run_with(&mut Viewing::default(), command, &read_setup(words)?)?;
-    let mut counts = Vec::new();
+    let mut output = tools::Output::default();
     if let Some(job) = desk.editor.job() {
         desk.editor.answer(job.run(&|_| {}))?;
-        counts = desk.editor.apply_tool()?.output.counts.iter().map(ToString::to_string).collect();
+        output = desk.editor.apply_tool()?.output;
     }
     let mut out = request.out();
     let mut written = Vec::new();
@@ -256,8 +264,9 @@ async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Val
         let points: Vec<_> = part.selection().points.values().map(tools::SettingValue::write).collect();
         json!({ "lines": write_selection(part.document(), part.selection()), "points": points })
     });
-    Ok(json!({ "changed": changed, "message": done.message, "result": counts, "files": written,
-        "selected": selected }))
+    let counts: Vec<_> = output.counts.iter().map(ToString::to_string).collect();
+    Ok(json!({ "changed": changed, "message": done.message, "result": counts, "text": output.text, "file": output.file,
+        "files": written, "selected": selected }))
 }
 
 /// A path that nobody has yet.
@@ -396,11 +405,11 @@ async fn keep(request: &Request<'_>, settings: &editor::Settings) -> Result<Valu
 async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Value, Failure> {
     let mut desk = Desk::new(request).await?;
     desk.open(path).await?;
-    let size: f64 = request.option("size").unwrap_or("1024").parse()?;
-    if !SIZES.contains(&size) {
+    let pixels: u32 = request.option("size").unwrap_or("1024").parse()?;
+    if !SIZES.contains(&pixels) {
         return Err(format!("--size goes from {} to {}", SIZES.start(), SIZES.end()).into());
     }
-    let pixels = size as u32;
+    let size = f64::from(pixels);
     let (yaw, pitch) = request.option("view").unwrap_or("30,25").split_once(',').ok_or("--view needs YAW,PITCH")?;
     let mut stage = Stage::default();
     let mut viewing = Viewing::default();

@@ -6,7 +6,7 @@ use viewport::{
 use ldraw::{Colour, DataLimit, LineId};
 use serde::{Deserialize, Serialize};
 use tools::adding::Rules;
-use tools::{Growth, Kinds, Snap};
+use tools::{Growth, Kinds, Setup, Snap};
 
 use crate::settings::known;
 use crate::{Adding, Display, Editor, Handling, LineStyle, PartId, Span, Theme};
@@ -43,6 +43,8 @@ pub struct Viewing {
     pub snap: Snap,
     /// How the handles are used.
     pub handling: Handling,
+    /// What each tool was set to last, without what depends on the part.
+    pub tools: BTreeMap<String, Setup>,
     /// How new shapes are made.
     pub rules: Rules,
     /// Points that are nearer to each other on the screen than this many pixels count as one while something is added.
@@ -336,6 +338,7 @@ impl Default for Viewing {
             act: Act::Select,
             snap: Snap::default(),
             handling: Handling::default(),
+            tools: BTreeMap::new(),
             rules: Rules::default(),
             merge_distance: Some(7),
             adding: None,
@@ -402,7 +405,7 @@ impl TextSide {
 }
 
 impl Places {
-    /// The largest size of the letters.
+    /// The largest size of the letters of the text.
     pub const LARGEST_TEXT: u8 = 2;
     /// The smallest and the largest share of the room that the text can have.
     const SHARES: [f64; 2] = [0.05, 0.95];

@@ -31,7 +31,7 @@ import org.nschmidt.ldparteditor.workbench.*;
  * <li>{@code points}: points to select as well, such as {@code 1 0 0;0 2 0}, the last one last;
  * <li>{@code view}: from where the part is seen, as the nine numbers of the view's rotation;
  * <li>{@code handle}: where the manipulator is, as three numbers and its three axes;
- * <li>{@code result}: what to write instead of the text: {@code selection}, or {@code handle} for the manipulator as a
+ * <li>{@code result}: what to write instead of the text: {@code selection}, {@code bodies} for the selected solids only, or {@code handle} for the manipulator as a
  * line of type 1.
  * </ul>
  * The tools are in the classes named in {@link #GROUPS}; a class that isn't there is left out.
@@ -122,6 +122,7 @@ public final class Oracle {
         @Override public void updateBgPictureTab() { }
         @Override public void updateInitialScale(BigDecimal length, BigDecimal factor, boolean keepsLength) { }
         @Override public org.eclipse.swt.widgets.Shell getShell() { return null; }
+        @Override public org.nschmidt.ldparteditor.composite.Composite3D getCurrentCoposite3d() { return view; }
     }
 
     /** The file these points belong to. */
@@ -149,6 +150,8 @@ public final class Oracle {
         return (sun.misc.Unsafe) f.get(null);
     }
 
+    /** From where the part of this job is seen. */
+    private static org.nschmidt.ldparteditor.composite.Composite3D view;
     /** An object that nobody has prepared. */
     static <T> T blank(Class<T> type) throws Exception {
         return type.cast(unsafe().allocateInstance(type));
@@ -182,7 +185,9 @@ public final class Oracle {
             }
         }
         field(c, "manipulator", handle);
+        field(c, "lockableDatFileReference", d);
         d.setLastSelectedComposite(c);
+        view = c;
     }
 
     /** Names everything that can be selected: lines by their number, shapes in files also by their place there. */
@@ -215,6 +220,15 @@ public final class Oracle {
         for (GData g : v.getSelectedData()) if (names.containsKey(g)) out.add(names.get(g));
         for (Vertex p : v.getSelectedVertices()) out.add("point " + p.xp.stripTrailingZeros().toPlainString() + " " + p.yp.stripTrailingZeros().toPlainString() + " " + p.zp.stripTrailingZeros().toPlainString());
         return String.join("\n", out) + "\n";
+    }
+
+    /** Every selected solid body. The original keeps them apart from everything else that is selected. */
+    private static String bodies(DatFile d) {
+        StringBuilder out = new StringBuilder();
+        Set<GDataCSG> selected = GDataCSG.getSelection(d);
+        for (int n = 1; d.getDrawPerLineNoClone().containsKey(n); n++)
+            if (d.getDrawPerLineNoClone().getValue(n) instanceof GDataCSG g && selected.contains(g)) out.append("line ").append(n).append('\n');
+        return out.toString();
     }
 
     private static String handle(DatFile d) {
@@ -345,6 +359,7 @@ public final class Oracle {
             catch (Exception e) { failure = e.toString(); }
             long ms = (System.nanoTime() - t) / 1_000_000;
             if ("selection".equals(keys.get("result"))) result = selection(d);
+            if ("bodies".equals(keys.get("result"))) result = bodies(d);
             if ("handle".equals(keys.get("result"))) result = handle(d);
             d.getVertexManager().setModifiedNoSync();
             Path out = Path.of(job[1]);

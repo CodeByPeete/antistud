@@ -1,12 +1,13 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use ldraw::{Audience, Colour, DEEPEST, Definition, Drawn, FileKey, Found, Item, LineId, Reference};
+use ldraw::{Audience, Colour, DEEPEST, Definition, Drawn, FileKey, Found, Item, LineId, Reference, SolidDetail};
 use mesh::{Folds, Placement, Vector, VertexKey};
 use tools::Selection;
 use viewport::{Instance, Layer, Mark, Model, Occasion, Tag};
 
 use super::Setup;
+use super::bodies::bodies;
 use super::brush::{Brush, Manner, Tones, border, hold, line, marked};
 use super::folds::folds_in;
 use super::images::{Images, Print};
@@ -107,6 +108,9 @@ pub const fn occasion(audience: Audience) -> Occasion {
     }
 }
 
+/// What isn't one of the shapes of a file has a number that none of them has.
+const NO_SHAPE: Tag = Tag(1 << 32);
+
 /// Whether a line is drawn at all. Shapes for programs with pictures are nothing without a picture.
 pub fn is_drawn(item: &Item) -> bool {
     item.audience != Audience::WithTextures || item.texture.is_some()
@@ -187,6 +191,7 @@ impl<'a> Maker<'a> {
         let meaning = |item: &Item| Some(document.line_at(item.position)?.meaning());
         let mut folds = Folds::default();
         folds.exchange(std::iter::empty(), folds_in(outline.items.iter().filter_map(meaning)));
+        let bodies = bodies(document, SolidDetail::Full);
         let mut brushes = Brushes::new(self.tones(), &folds, self.setup.needs.borders.then_some(Layer::InnerBorder));
         for item in outline.items.iter().filter(|item| is_drawn(item)) {
             let print = item.texture.and_then(|at| prints[at].as_ref());
@@ -199,6 +204,10 @@ impl<'a> Maker<'a> {
                     let tag = Tag(piece.count | u64::from(is_extra) << 32);
                     brushes.pick(item.audience, print).shape(shape, manner, tag);
                     piece.count += u64::from(!is_extra);
+                }
+                Some(Drawn::Solid { .. }) => {
+                    let body = bodies.get(&item.line).into_iter().flat_map(|body| body.iter());
+                    brushes.pick(item.audience, None).body(body, Mark::None, NO_SHAPE);
                 }
                 Some(Drawn::Reference(reference)) => match self.named(&reference.name, path) {
                     Ok((child, child_is_whole)) => {

@@ -4,41 +4,30 @@ use mesh::Placement;
 
 use crate::settings::{Axes, Kind, Start, settings};
 use crate::sound::{rounded, rounded_point};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal};
 
 const PLACES: Kind = Kind::Whole { least: 0, most: 32 };
 
 settings! {
     /// Rounds the coordinates and matrices of what is selected.
     pub struct Round {
-        /// Places of coordinates.
         coordinates: u32 = 3, "Places of coordinates", PLACES, "";
-        /// Places of the matrices of subparts.
         matrices: u32 = 5, "Places of matrices", PLACES, "How exactly subparts are turned and scaled.";
-        /// Which coordinates are rounded.
         axes: Axes = Axes::ALL, "Round", Kind::Axes, "";
-        /// Whether shapes with common points follow.
         neighbours: bool = false, "Move neighbours too", Kind::Switch, "Shapes that share a point follow with it.",
             start Start::Neighbours;
     }
 }
 
 impl Operation for Round {
-    const ID: &'static str = "round";
-    const TITLE: &'static str = "Round numbers";
-    const FORMERLY: &'static [&'static str] = &["Round Selection"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut grip = input.grip(self.neighbours, Tidy::Usual);
-        if grip.is_empty() {
-            return Err(Refusal::NeedsSelection("what you want to round".into()));
-        }
+        Refusal::unless_selected(!grip.is_empty(), "what you want to round")?;
         let point = |point: Point| self.axes.choose(rounded_point(point, self.coordinates as i32), point);
-        let edit = grip.changed(point, |placement| Placement {
-            matrix: placement.matrix.map(|value| rounded(value, self.matrices as i32)),
-            offset: point(placement.offset),
+        let edit = grip.changed(false, point, |whole| Placement {
+            matrix: whole.placement.matrix.map(|value| rounded(value, self.matrices as i32)),
+            offset: point(whole.placement.offset),
         });
-        let counts = vec![Count::new(edit.changes.len(), "line", "lines")];
-        Ok(Output { edit, select: Select::Same, counts })
+        Ok(Output::changing(input, edit, "rounded line", "rounded lines"))
     }
 }

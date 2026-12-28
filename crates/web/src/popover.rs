@@ -5,6 +5,7 @@ use wasm_bindgen::JsCast;
 
 use crate::app::{Overlay, use_app};
 use crate::controls::Icon;
+use crate::panels::{ColourMenu, OffersMenu};
 use crate::views::{
     AddMenu, DisplayMenu, HandlesMenu, LayoutMenu, SelectMenu, SnapMenu, TonesMenu, UnitsMenu, ViewMenu,
 };
@@ -39,6 +40,10 @@ pub enum Menu {
     Units,
     /// Everything about one view: where it looks from, and its place.
     View(usize),
+    /// What can be put into this field of a tool.
+    Offers(&'static str),
+    /// The colours that this field of a tool can have.
+    Colour(&'static str),
 }
 
 /// Below this width of the page a menu takes all of it.
@@ -59,6 +64,8 @@ impl Menu {
             Self::Tones => ("Colours of the views", 330.0),
             Self::Units => ("Unit converter", 200.0),
             Self::View(_) => ("View", 244.0),
+            Self::Offers(_) => ("Take from", 244.0),
+            Self::Colour(_) => ("Colour", 264.0),
         }
     }
 }
@@ -114,12 +121,14 @@ impl Popover {
 #[component]
 pub fn MenuButton(
     menu: Menu,
-    icon: String,
+    #[props(default)] icon: String,
     #[props(default)] text: String,
     /// Whether the text goes away when there is little room.
     #[props(default)]
     optional: bool,
     #[props(default)] on: bool,
+    /// A picture of what is chosen.
+    children: Element,
 ) -> Element {
     let mut app = use_app();
     let (name, _) = menu.shape();
@@ -127,6 +136,7 @@ pub fn MenuButton(
     rsx! {
         button {
             class: if on || is_open { "on" },
+            r#type: "button",
             title: name,
             aria_label: name,
             aria_haspopup: "dialog",
@@ -135,7 +145,10 @@ pub fn MenuButton(
                 let popover = Popover::beside(menu, &event).filter(|_| !is_open);
                 app.overlay.set(popover.map(Overlay::Popover));
             },
-            Icon { name: icon }
+            if !icon.is_empty() {
+                Icon { name: icon }
+            }
+            {children}
             if !text.is_empty() {
                 span { class: if optional { "optional" }, "{text}" }
             }
@@ -166,6 +179,8 @@ pub fn OpenPopover(popover: Popover) -> Element {
                 Menu::Tones => rsx! { TonesMenu {} },
                 Menu::Units => rsx! { UnitsMenu {} },
                 Menu::View(eye) => rsx! { ViewMenu { eye } },
+                Menu::Offers(field) => rsx! { OffersMenu { field } },
+                Menu::Colour(field) => rsx! { ColourMenu { field } },
             }
         }
     }

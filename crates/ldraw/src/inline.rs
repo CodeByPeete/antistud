@@ -74,9 +74,8 @@ pub fn inline(
         let (start, end) = around.map(|[start, end]| (start, end)).unzip();
         writer.texts.extend(start);
         // What was only for the reference has done its work, and a picture for one line is now for a block of them.
-        let before = (document.start_of(item.position)..item.position).filter_map(|at| document.line_at(at));
         let mut has_block = false;
-        for before in before.filter(|before| before.is_for_next()) {
+        for before in document.statements_for(item.line) {
             if let Meaning::Texture(command) = before.meaning() {
                 let TextureLine::Next(projection) = &**command else { continue };
                 // Inside a block, only the picture of the block counts.
@@ -126,7 +125,7 @@ pub fn restore(document: &Document, lines: &BTreeSet<LineId>) -> Edit {
         let mut first = start;
         while let Some((before, line)) = document.text_before(first)
             && let Some(aside) = line.text().trim().strip_prefix(ASIDE)
-            && Document::parse(aside).lines().all(|line| line.is_for_next())
+            && Document::parse(aside).lines().all(|line| line.meaning().is_for_next())
         {
             edit.changes.push(Change::Replace(line.id(), aside.to_owned()));
             first = before;
@@ -185,17 +184,15 @@ impl Writer<'_> {
         let number = self.free;
         self.free += 1;
         for (position, line) in definition.document().lines().enumerate() {
-            if let Some(item) = items.next_if(|item| item.position == position) {
-                self.draw(line.meaning(), item, outside);
-                continue;
-            }
+            let item = items.next_if(|item| item.position == position);
             match line.meaning() {
+                Meaning::Solid(solid) => self.solid(solid, number, outside),
+                meaning if let Some(item) = item => self.draw(meaning, item, outside),
                 Meaning::Texture(_) | Meaning::Step if outside.has_texture => {}
                 Meaning::Texture(command) => self.texts.push(moved_texture(command, line.text(), outside)),
                 Meaning::Step | Meaning::PictureData(_) | Meaning::Textured(_) => {
                     self.texts.push(line.text().to_owned());
                 }
-                Meaning::Solid(solid) => self.solid(solid, number, outside),
                 Meaning::Blank if with_remarks => self.texts.push(String::new()),
                 Meaning::Comment | Meaning::Facing(_) | Meaning::Faulty(_) if with_remarks => {
                     let words = line.text().trim();

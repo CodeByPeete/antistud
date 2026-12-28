@@ -62,6 +62,13 @@ impl Shown<'_> {
         }
     }
 
+    /// Where a solid body is under the pointer, if it is in front of everything else. No line has its surfaces.
+    pub(crate) fn body_at(&self, part: &Part, [x, y]: [f64; 2]) -> Option<Vector> {
+        let hit = self.stage.scene().face_at(&self.view, x, y, Covering::Every)?;
+        let (line, place) = line_of(&hit);
+        (place.is_none() && !matches!(meaning(part, &line)?, Meaning::Shape(_))).then_some(hit.at)
+    }
+
     /// The points in a place of the view, whatever the pointer looks for.
     pub fn points(&self, editor: &Editor, viewing: &Viewing, zone: Zone) -> Vec<Point> {
         let Some(search) = self.search(editor, viewing, Kinds::ALL) else { return Vec::new() };
@@ -200,14 +207,14 @@ impl Search<'_> {
     fn subparts(&self, zone: Zone) -> Selection {
         let kinds = [HitKind::Face, EDGE, CONDITIONAL, POINT];
         let files = |hits: Vec<Hit>| -> BTreeSet<LineId> {
-            hits.iter().map(|hit| line_of(hit).0).filter(|line| is_file(self.part, line)).collect()
+            hits.iter().map(|hit| line_of(hit).0).filter(|line| is_whole(self.part, line)).collect()
         };
         let lines = match zone {
             Zone::At(x, y) => {
                 let near = |reach| {
                     let kinds = self.drawn(&kinds[1..]);
                     let mut hits = self.scene.strokes_at(self.view, [x, y], reach, &kinds, self.covering);
-                    hits.retain(|hit| is_file(self.part, &line_of(hit).0));
+                    hits.retain(|hit| is_whole(self.part, &line_of(hit).0));
                     self.nearest(hits)
                 };
                 let face = self.scene.face_at(self.view, x, y, self.covering);
@@ -259,9 +266,10 @@ fn meaning<'a>(part: &'a Part, line: &LineId) -> Option<&'a Meaning> {
     part.document().line(*line).map(|line| line.meaning())
 }
 
-/// Whether a line uses a file.
-pub(crate) fn is_file(part: &Part, line: &LineId) -> bool {
-    matches!(meaning(part, line), Some(Meaning::Reference(_)))
+/// Whether a line puts something somewhere as a whole: a file or a solid body.
+pub(crate) fn is_whole(part: &Part, line: &LineId) -> bool {
+    let drawn = meaning(part, line).and_then(Drawn::of);
+    drawn.is_some_and(|drawn| drawn.placement().is_some())
 }
 
 impl Editor {
@@ -276,7 +284,7 @@ impl Editor {
         }
         let mut gone = before.common(&picked);
         if combine == Combine::Add {
-            gone.lines.retain(|line| is_file(part, line));
+            gone.lines.retain(|line| is_whole(part, line));
             gone = Selection { lines: gone.lines, ..Selection::default() };
         }
         // No shape has only one point.

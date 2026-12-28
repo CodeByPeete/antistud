@@ -13,6 +13,7 @@ mod meaning;
 mod outline;
 mod parse;
 mod positions;
+pub mod primitive;
 mod repair;
 mod solid;
 mod table;
@@ -32,8 +33,12 @@ pub use library::{
 };
 pub use meaning::{Backdrop, Constant, Facing, Fault, Meaning, Point, Reference, Shape, ShapeKind, with_all_axes};
 pub use outline::{Audience, Drawn, Item, Outline};
+pub use parse::is_flat;
 pub use repair::fix;
-pub use solid::{Extrusion, Form, Operation as SolidOperation, Setting as SolidSetting, Solid};
+pub use solid::{
+    Compiled, Detail as SolidDetail, Form, Operation as SolidOperation, Origin, Setting as SolidSetting, Solid,
+    compile, swept,
+};
 pub use texture::{
     DataLimit, FoundPicture, Method, Picture, Pictures, Projection, TextureLine, read_data, textured, write_data,
 };

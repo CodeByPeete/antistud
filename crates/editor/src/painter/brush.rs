@@ -122,6 +122,12 @@ impl<'a> Brush<'a> {
         }
     }
 
+    /// The triangles of a solid body, which go around its outside. They have no points that could be taken.
+    pub fn body<'t>(&mut self, body: impl Iterator<Item = &'t (Colour, [Vector<f32>; 3])>, mark: Mark, tag: Tag) {
+        let manner = Manner { clockwise: Some(false), clipped: true, mark };
+        body.for_each(|(colour, [a, b, c])| self.face([*a, *b, *c, *c], manner, *colour, tag));
+    }
+
     /// Both sides of an angle, the first one in a grey that differs from its colour, and an arc between them.
     fn angle(&mut self, [middle, first, second]: [Vector<f32>; 3], mark: Mark, ink: Ink, tag: Tag) {
         const ARC: [[f32; 2]; 5] = [[0.2, 0.0], [0.168, 0.072], [0.125, 0.125], [0.072, 0.168], [0.0, 0.2]];

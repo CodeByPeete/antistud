@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
@@ -6,11 +5,11 @@ use std::sync::Arc;
 use decimal::Decimal;
 use ldraw::{Author, Change, Colour, Document, Edit, FileKey, Layer, Library, Limits, LineId, Palette, Reference};
 use mesh::{Placement, Vector};
-use tools::{Clip, Refusal, Select, Selection, Tool, WrongSetting};
+use tools::{Clip, Fonts, Kind, Refusal, Select, Selection, Setup, Tool, WrongSetting};
 
 use crate::history::{History, Moment, Step};
 use crate::part::{Answer, Part, PartId, Trial};
-use crate::{Home, Job, JobResult, WrongName};
+use crate::{Home, Job, JobResult, Viewing, Work, WrongName};
 
 /// All open parts and what they need: the whole app without a screen. Pages, the command line and agents only call it.
 #[derive(Debug)]
@@ -24,6 +23,7 @@ pub struct Editor {
     palette: Arc<Palette>,
     /// What was copied last, from any part.
     pub(crate) clip: Clip,
+    fonts: Fonts,
     /// Whether new lines go below the text cursor and not to the end.
     pub inserts_at_cursor: bool,
     /// How much a quad may be bent before it is an issue.
@@ -59,6 +59,8 @@ pub enum Problem {
     NothingNear,
     /// There is no such command.
     UnknownCommand(String),
+    /// A file isn't a font.
+    NoFont,
     /// The header needs an author, and nobody said who that is.
     NoName,
     /// The tool refused.
@@ -81,6 +83,7 @@ impl fmt::Display for Problem {
             Self::NothingMoves => out.write_str("Nothing of this can be moved alone. “Move neighbours too” helps"),
             Self::NothingCopied => out.write_str("Copy something first"),
             Self::NothingNear => out.write_str("There is nothing to go to"),
+            Self::NoFont => out.write_str("This is no font that can be read"),
             Self::UnknownCommand(id) => write!(out, "There is no command {id}"),
             Self::NoName => out.write_str("Enter your name in the settings first"),
             Self::Tool(refusal) => refusal.fmt(out),
@@ -121,6 +124,7 @@ impl Default for Editor {
             library: Arc::default(),
             palette: Arc::default(),
             clip: Clip::default(),
+            fonts: Fonts::default(),
             inserts_at_cursor: false,
             limits: Limits::default(),
             author: Author::default(),
@@ -219,6 +223,8 @@ impl Editor {
     pub fn select(&mut self, selection: Selection) -> Result<(), Problem> {
         let part = self.part_mut()?;
         part.let_go();
+        let old = &part.selection().points;
+        part.last_point = selection.points.keys().rfind(|point| !old.contains_key(point)).copied().or(part.last_point);
         part.history.select(selection);
         part.follow_selection();
         // A tool may look at the selection.
@@ -230,7 +236,8 @@ impl Editor {
     /// the change, and none is there twice.
     pub fn write(&mut self, changes: &[(Range<usize>, Vec<&str>)], step: Step) -> Result<(), Problem> {
         let part = self.part_mut()?;
-        let splices = changes.iter().flat_map(|(at, texts)| part.document().splice(at.clone(), texts).changes);
+        let before = part.document().clone();
+        let splices = changes.iter().flat_map(|(at, texts)| before.splice(at.clone(), texts).changes);
         let edit = part.tied(splices.collect());
         // The other lines may have to wait for the next letter.
         let together = part.together.clone();
@@ -242,6 +249,27 @@ impl Editor {
     /// Lets a line say something else.
     pub fn rewrite(&mut self, line: LineId, text: &str, step: Step) -> Result<(), Problem> {
         self.edit(&Change::Replace(line, text.to_owned()).into(), Select::Same, step)
+    }
+
+    /// The fonts that texts can have.
+    pub fn fonts(&self) -> &Fonts {
+        &self.fonts
+    }
+
+    /// Adds the font of a file, or tells that it can't be read.
+    pub fn add_font(&mut self, name: &str, file: Vec<u8>) -> Result<(), Problem> {
+        self.fonts.add(name, file).map_err(|_| Problem::NoFont)
+    }
+
+    /// Opens the file that the tool which is tried has made. The part with the tool stays as it is.
+    pub fn open_made(&mut self) -> Result<PartId, Problem> {
+        let answer = self.part().and_then(|part| part.answer());
+        let made = answer.and_then(|answer| answer.output.file.clone()).ok_or(Problem::NothingSelected)?;
+        let home = Home { layer: Layer::Project, path: made.path };
+        if let Some(open) = self.find_open(&home.key()) {
+            self.show(open);
+        }
+        self.create(home, Document::parse(&made.text))
     }
 
     /// Changes the part.
@@ -263,7 +291,8 @@ impl Editor {
         if let Some(last) = applied.inserted.last().filter(|_| inserts_at_cursor) {
             part.cursor = Some((*last, 0));
         }
-        part.change_to(applied.document, &applied.inserted, select, step);
+        let (selection, hidden) = (part.selected_after(select, &applied.inserted), part.hidden().clone());
+        part.change(Moment { document: applied.document, selection, hidden }, step);
         Ok(())
     }
 
@@ -276,11 +305,10 @@ impl Editor {
         let start = part.carried.take().unwrap_or_else(|| part.document().clone());
         let placement = Placement { offset: to, ..Placement::IDENTITY };
         let reference = Reference { colour, placement, name: name.to_owned() };
-        let Ok(applied) = start.apply(&std::iter::once(Change::Insert(place, vec![reference.to_string()])).collect())
-        else {
+        let Ok(applied) = start.apply(&Change::Insert(place, vec![reference.to_string()]).into()) else {
             return Ok(());
         };
-        let selection = Selection { lines: applied.inserted.into_iter().collect(), ..Selection::default() };
+        let selection = part.selected_after(Select::Added, &applied.inserted);
         let hidden = part.hidden().clone();
         part.change(Moment { document: applied.document, selection, hidden }, step);
         part.carried = Some(start);
@@ -297,22 +325,11 @@ impl Editor {
         }
     }
 
-    /// Shows what a tool would do.
-    pub fn try_tool(&mut self, tool: &'static Tool) -> Result<(), Problem> {
+    /// Shows what a tool would do with the settings it had last.
+    pub fn try_tool(&mut self, viewing: &Viewing, tool: &'static Tool) -> Result<(), Problem> {
+        let setup = self.begin(viewing, tool);
         let part = self.part_mut()?;
-        part.trial = Some(Trial { tool, setup: tool.usual_setup(), answer: None, answered: None });
-        part.version += 1;
-        Ok(())
-    }
-
-    /// Changes a setting of the tool that is tried.
-    pub fn set(&mut self, field: &str, value: impl Into<String>) -> Result<(), Problem> {
-        let part = self.part_mut()?;
-        let Some(trial) = &mut part.trial else { return Ok(()) };
-        let mut setup = trial.setup.clone();
-        setup.insert(field.to_owned(), value.into());
-        trial.tool.check(&setup)?;
-        trial.setup = setup;
+        part.trial = Some(Trial { tool, setup, outcome: None });
         part.version += 1;
         Ok(())
     }
@@ -324,19 +341,30 @@ impl Editor {
         }
     }
 
-    /// The work that is needed to know what the tool would do now. Nothing if no tool is tried or it has answered.
+    /// Which work is needed to know what the tool would do now. Nothing if no tool is tried or it is known.
+    pub fn wanted(&self) -> Option<Work> {
+        let part = self.part().filter(|part| part.trial().is_some() && part.outcome().is_none())?;
+        Some(Work { part: part.id(), version: part.version })
+    }
+
+    /// The work that is [wanted](Editor::wanted).
     pub fn job(&self) -> Option<Job> {
-        let part = self.part()?;
-        let trial = part.trial().filter(|trial| trial.answered != Some(part.version))?;
+        let (work, part) = (self.wanted()?, self.part()?);
+        let trial = part.trial()?;
+        let mut library = self.library.used_by(part.document());
+        self.library.files().filter(|file| file.path.starts_with("p/")).for_each(|file| library.list(file.clone()));
+        let font = trial.tool.fields.iter().find(|field| field.kind == Kind::Font);
+        let font = font.and_then(|field| trial.setup.get(field.id));
         Some(Job {
-            part: part.id(),
-            version: part.version,
+            work,
             tool: trial.tool,
             setup: trial.setup.clone(),
             document: part.document().clone(),
             selection: part.selection().clone(),
+            hidden: part.hidden().clone(),
             file: part.file().cloned(),
-            library: Arc::new(self.library.used_by(part.document())),
+            library: Arc::new(library),
+            fonts: font.map(|name| self.fonts.only(name)).unwrap_or_default(),
             palette: self.palette.clone(),
             place: self.place(),
         })
@@ -344,29 +372,59 @@ impl Editor {
 
     /// Takes the result of a [`Job`]. One that comes too late is left out.
     pub fn answer(&mut self, result: JobResult) -> Result<(), Problem> {
-        let Ok(part) = self.get_mut(result.part) else { return Ok(()) };
+        let Ok(part) = self.get_mut(result.work.part) else { return Ok(()) };
         let version = part.version;
         let before = part.document().clone();
-        let Some(trial) = part.trial.as_mut().filter(|_| version == result.version) else {
+        let Some(trial) = part.trial.as_mut().filter(|_| version == result.work.version) else {
             tracing::debug!("a result came too late");
             return Ok(());
         };
-        (trial.answer, trial.answered) = (None, Some(version));
-        let output = result.output?;
-        let Ok(applied) = before.apply(&output.edit) else { return Ok(()) };
-        let changed: BTreeSet<LineId> = applied.document.difference(&before).changed.into_iter().collect();
-        trial.answer = Some(Answer { output, document: applied.document, changed, added: applied.inserted });
+        let answer = match result.output {
+            Ok(output) => {
+                let Ok(applied) = before.apply(&output.edit) else { return Ok(()) };
+                let changed = applied.document.difference(&before).changed.into_iter().collect();
+                Ok(Answer { output, document: applied.document, changed, added: applied.inserted })
+            }
+            Err(refusal) => Err(refusal),
+        };
+        trial.outcome = Some((version, answer));
         Ok(())
     }
 
     /// Makes what the tool shows real.
     pub fn apply_tool(&mut self) -> Result<Answer, Problem> {
-        let part = self.writable()?;
-        let Some(answer) = part.answer().cloned() else { return Err(Problem::NothingSelected) };
-        part.trial = None;
-        if !answer.output.edit.is_empty() {
-            part.change_to(answer.document.clone(), &answer.added, answer.output.select.clone(), Step::New);
+        let part = self.part_mut()?;
+        let Some(outcome) = part.outcome().cloned() else { return Err(Problem::NothingSelected) };
+        let answer = outcome?;
+        if !answer.output.edit.is_empty() && part.is_read_only() {
+            return Err(Problem::ReadOnly);
         }
+        let selection = part.selected_after(answer.output.select.clone(), &answer.added);
+        let colour = part.trial.take().and_then(|trial| trial.colour());
+        let hidden = answer.output.hide.as_ref().map_or_else(
+            || part.hidden().clone(),
+            |hide| {
+                let added = hide.added.iter().filter_map(|at| answer.added.get(*at));
+                Selection { lines: hide.lines.iter().chain(added).copied().collect(), ..Selection::default() }
+            },
+        );
+        if answer.output.edit.is_empty() && hidden == *part.hidden() {
+            // It has found something without changing it.
+            self.select(selection)?;
+        } else {
+            part.change(Moment { document: answer.document.clone(), selection, hidden }, Step::New);
+        }
+        self.colour = colour.unwrap_or(self.colour);
         Ok(answer)
+    }
+
+    /// Lets a tool do its work at once, for one that is quick. One that is tried stays open.
+    pub fn apply_now(&mut self, tool: &'static Tool, setup: Setup) -> Result<Answer, Problem> {
+        tool.check(&setup)?;
+        let tried = self.part_mut()?.trial.replace(Trial { tool, setup, outcome: None });
+        let result = self.job().map(|job| job.run(&|_| {})).map_or(Ok(()), |result| self.answer(result));
+        let answer = result.and_then(|()| self.apply_tool());
+        self.part_mut()?.trial = tried;
+        answer
     }
 }

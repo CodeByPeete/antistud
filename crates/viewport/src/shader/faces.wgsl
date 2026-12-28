@@ -105,7 +105,7 @@ fn face_vertex(
     if frame.mode == RANDOM_INSTANCES { out.colour = vec4f(random_instance(flags.y, instance), out.colour.a); }
     out.finish = select(finish, instance.finish, (flags.x & MAIN_INK) != 0u);
     let clipped = flags.x & instance.flags.x & CLIPPED;
-    out.flags = (flags.x & KNOWN) | clipped | ((flags.x | instance.flags.x) & MARKED);
+    out.flags = (flags.x & (KNOWN | MAIN_INK)) | clipped | ((flags.x | instance.flags.x) & (MARKED | PREVIEW));
     out.heat = shape.y;
     if frame.mode == FLATNESS { out.heat = bend_heat(shape.x); }
     let model_point = vec4f(position, 1.0);
@@ -260,7 +260,10 @@ fn face_colour(in: FacePoint) -> vec4f {
     if is_marked && is_material {
         var light = 1.02;
         if is_lit { light = 0.82 + 0.2 * max(dot(normal, SUN), 0.0); }
-        return vec4f(frame.held.rgb * light, max(opacity, 0.8));
+        // Before it exists, what has a colour of its own shows a little of it, such as letters on their background.
+        let has_own = (in.flags & PREVIEW) != 0u && (in.flags & MAIN_INK) == 0u;
+        let marked = mix(frame.held.rgb, colour, select(0.0, 0.5, has_own));
+        return vec4f(marked * light, max(opacity, 0.8));
     }
     if is_marked { colour *= mix(vec3f(1.0), frame.held.rgb, 0.3); }
     if is_lit {

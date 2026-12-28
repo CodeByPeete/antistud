@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{LineId, Meaning, Placed, Point, flatten, flatten_lines};
+use ldraw::{Drawn, LineId, Placed, Point, flatten, flatten_lines};
 use mesh::{Placement, Vector};
 use tools::{Carried, Grip, Kinds, Select, Selection, pivot};
 
@@ -82,7 +82,7 @@ impl Editor {
             (start.document.clone(), start.selection.points.clone())
         } else {
             // The grip was made from this document, so it always fits.
-            let (edit, points) = drag.grip.moved_with_points(by, by.matrix);
+            let (edit, points) = drag.grip.moved_with_points(by);
             let Ok(applied) = start.document.apply(&edit) else { return Ok(()) };
             (applied.document, points)
         };
@@ -202,14 +202,11 @@ impl Editor {
         shapes
     }
 
-    /// The used files that are selected, in the order of the part.
+    /// The used files and solid bodies that are selected, in the order of the part.
     pub(crate) fn selected_references(&self) -> Vec<(LineId, Placement<Decimal>)> {
         let Some(part) = self.part() else { return Vec::new() };
         let selected = part.selection().lines.iter().filter_map(|id| part.document().line(*id));
-        let references = selected.filter_map(|line| match line.meaning() {
-            Meaning::Reference(reference) => Some((line.id(), reference.placement)),
-            _ => None,
-        });
+        let references = selected.filter_map(|line| Some((line.id(), *Drawn::of(line.meaning())?.placement()?)));
         let mut references: Vec<_> = references.collect();
         references.sort_by_key(|(id, _)| part.document().position(*id));
         references

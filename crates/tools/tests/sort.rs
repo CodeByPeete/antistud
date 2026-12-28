@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, reason = "a test may stop")]
 
 use ldraw::{Document, Library, Palette, Place};
-use tools::{Input, Refusal, Selection, Tool};
+use tools::{Fonts, Input, Refusal, Selection, Tool};
 
 /// Sorts lines, of which some are selected. Gives the text and the texts of what is selected afterwards.
 fn sorted(text: &str, selected: &[usize], setup: &[(&str, &str)]) -> Result<(String, Vec<String>), Refusal> {
@@ -15,7 +15,9 @@ fn sorted(text: &str, selected: &[usize], setup: &[(&str, &str)]) -> Result<(Str
         library: &Library::default(),
         palette: &Palette::default(),
         selection: &selection,
+        hidden: &Selection::default(),
         place: Place::End,
+        fonts: &Fonts::default(),
         progress: &|_| {},
     };
     let setup = setup.iter().map(|(id, value)| ((*id).to_owned(), (*value).to_owned())).collect();
@@ -64,4 +66,14 @@ fn sorts_lines() {
         sorted(&[TURN, R, E, R].join("\n"), &[1, 2], &[("range", "selection"), ("descending", "true")]).unwrap();
     assert_eq!(turned.0, [E, TURN, R, R].join("\n"));
     assert!(matches!(sorted(&text, &[], &[("range", "selection")]), Err(Refusal::NeedsSelection(_))));
+}
+
+/// Not even the last line of the range is parted from what it is for.
+///
+/// proves: GEA-178
+#[test]
+fn what_is_for_the_line_behind_the_range_goes_with_it() {
+    let text = [T16, TURN, "", R, E].join("\n");
+    let some = sorted(&text, &[0, 1], &[("range", "selection"), ("mixed", "true")]).unwrap();
+    assert_eq!(some.0, [TURN, "", R, T16, E].join("\n"));
 }

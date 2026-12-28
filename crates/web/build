@@ -6,15 +6,14 @@ cd "$(dirname "$0")"
 root=../..
 out=$root/dist
 glue=$root/target/page
-profile=${1:-release}
-[ "$profile" = quick ] && flags=(--profile page-quick) name=page-quick || { flags=(--release); name=release; }
-cargo build -p web --target wasm32-unknown-unknown "${flags[@]}"
+profile=page${1:+-$1}
+cargo build -p web --target wasm32-unknown-unknown --profile "$profile"
 rm -rf "$glue"
-wasm-bindgen --target web --no-typescript --out-dir "$glue" --out-name web "$root/target/wasm32-unknown-unknown/$name/web.wasm"
+wasm-bindgen --target web --no-typescript --out-dir "$glue" --out-name web "$root/target/wasm32-unknown-unknown/$profile/web.wasm"
 # What belongs together is in one folder, named after its content, so that no browser pairs old files with new ones.
 rm -rf "$out"/page-*
 mkdir -p "$out/page-new"
-if [ "$profile" = quick ]; then
+if [ "$profile" = page-quick ]; then
   cp "$glue/web_bg.wasm" "$out/page-new"
 else
   node_modules/.bin/wasm-opt -O3 "$glue/web_bg.wasm" -o "$out/page-new/web_bg.wasm"

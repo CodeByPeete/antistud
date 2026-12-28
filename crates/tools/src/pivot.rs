@@ -2,11 +2,10 @@
 //!
 //! A pivot is a [`Placement`] whose offset is the place and whose columns are the directions of x, y and z.
 
-use std::collections::BTreeMap;
-
 use decimal::Decimal;
 use ldraw::{Placed, Point, ShapeKind};
-use mesh::{Matrix, Placement, Scalar, Vector, VertexKey, nearest_on_segment, nearest_on_triangle};
+use mesh::crossing::{line_on_triangle, triangles};
+use mesh::{Matrix, Placement, Scalar, Vector, VertexKey, nearest_on_segment, nearest_on_surface};
 
 use crate::Selection;
 
@@ -53,7 +52,8 @@ impl<'a> Surroundings<'a> {
     pub fn face(&self, to: Point) -> Option<&'a Placed> {
         let faces = [&[ShapeKind::Triangle][..], &[ShapeKind::Quad]].into_iter().flat_map(|kinds| self.of(kinds));
         let real = to.real();
-        nearest(faces.map(|placed| (placed, on_face(real, placed.shape.points().iter().map(|p| p.real())))), to)
+        let corners = |placed: &Placed| placed.shape.points().iter().map(|point| point.real()).collect::<Vec<_>>();
+        nearest(faces.filter_map(|placed| Some((placed, nearest_on_surface(real, &corners(placed))?))), to)
     }
 
     /// The common direction of all surfaces that have every one of these points.
@@ -75,34 +75,13 @@ fn nearest<T, S: Scalar>(things: impl Iterator<Item = (T, Vector<S>)>, to: Point
     measured.min_by(|(_, a), (_, b)| a.total_cmp(b)).map(|(thing, _)| thing)
 }
 
-/// The nearest point on a surface.
-fn on_face<S: Scalar>(to: Vector<S>, corners: impl Iterator<Item = Vector<S>>) -> Vector<S> {
-    let corners: Vec<_> = corners.collect();
-    match corners[..] {
-        [a, b, c] => nearest_on_triangle(to, [a, b, c]),
-        [a, b, c, d] => {
-            let halves = [[a, b, c], [c, d, a]].map(|half| nearest_on_triangle(to, half));
-            let distance = |point: Vector<S>| (to - point).dot(to - point);
-            if distance(halves[1]) < distance(halves[0]) { halves[1] } else { halves[0] }
-        }
-        _ => to,
-    }
-}
-
 /// The surface that is met first by somebody who looks along a line from far away, and where that is.
 pub fn first_surface(shapes: &[Placed], through: Vector, along: Vector) -> Option<(&Placed, Vector)> {
-    let met = |[a, b, c]: [Vector; 3]| {
-        let (u, v, way) = (b - a, c - a, through - a);
-        let (across, turned) = (along.cross(v), way.cross(u));
-        let size = u.dot(across);
-        let (at_u, at_v) = (way.dot(across) / size, along.dot(turned) / size);
-        (at_u >= 0.0 && at_v >= 0.0 && at_u + at_v <= 1.0).then(|| v.dot(turned) / size)
-    };
-    let faces = shapes.iter().filter(|placed| matches!(placed.shape.kind(), ShapeKind::Triangle | ShapeKind::Quad));
+    let faces = shapes.iter().filter(|placed| placed.shape.kind().is_face());
     let met = faces.filter_map(|placed| {
-        let points: Vec<_> = placed.shape.points().iter().map(|point| point.real()).collect();
-        let parts = points[1..].windows(2).filter_map(|pair| met([points[0], pair[0], pair[1]]));
-        parts.min_by(f64::total_cmp).map(|depth| (placed, depth))
+        let halves = triangles(placed.shape.points()).map(|half| half.map(Vector::real));
+        let depths = halves.filter_map(|half| line_on_triangle(through, along, half));
+        depths.min_by(f64::total_cmp).map(|depth| (placed, depth))
     });
     let (placed, depth) = met.min_by(|(_, a), (_, b)| a.total_cmp(b))?;
     Some((placed, through + along * depth))
@@ -120,11 +99,7 @@ fn normal(placed: &Placed) -> Option<Point> {
 
 /// The point in the middle of all different points.
 pub fn middle(points: impl IntoIterator<Item = Point>) -> Option<Point> {
-    let different: BTreeMap<VertexKey, Point> = crate::keyed(points);
-    let count = Decimal::from(different.len() as i32);
-    let sum = different.into_values().fold(Point::ZERO, |sum, point| sum + point);
-    let [x, y, z] = sum.0;
-    Some(Vector([x.checked_div(count)?, y.checked_div(count)?, z.checked_div(count)?]))
+    Vector::mean(crate::keyed(points).into_values())
 }
 
 /// Three axes at right angles with z in this direction. Nothing if it has no length.
@@ -167,7 +142,7 @@ impl Spot {
                 let edge = around.edge(at)?;
                 (nearest_on_segment(at, edge), facing(edge[1] - edge[0]))
             }
-            Self::Face => (on_face(at, around.face(at)?.shape.points().iter().copied()), None),
+            Self::Face => (nearest_on_surface(at, around.face(at)?.shape.points())?, None),
             Self::PointNormal => (at, toward(around.normal(&[around.point(at)?]))),
             Self::PointDirection => (at, toward(around.point(at)?.unit())),
             Self::EdgeNormal => (at, toward(around.normal(&around.edge(at)?))),

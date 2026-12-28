@@ -16,21 +16,45 @@ public final class Place implements Oracle.Group {
         tools.put("winding", (v, k) -> v.windingChangeSelection(true));
         tools.put("colour", (v, k) -> {
             int code = whole(k, "code", 16);
-            GColour c = code < 0 ? new GColour(-1, .2f, .4f, .6f, 1f) : LDConfig.getColour(code);
-            v.colourChangeSelection(code, c.getR(), c.getG(), c.getB(), c.getA(), true);
+            if (code < 0) v.colourChangeSelection(-1, .2f, .4f, .6f, 1f, true); else paint(v, code);
         });
         tools.put("ytruder", (v, k) -> v.yTruder(Oracle.fill(new YTruderSettings(), k)));
+        tools.put("decolour", (v, k) -> {
+            // What the button does, which can't be pressed without its window.
+            v.selectAll(new SelectorSettings(), true);
+            v.getSelectedLines().clear();
+            v.getSelectedCondlines().clear();
+            paint(v, 16);
+            v.clearSelection();
+            v.selectAll(new SelectorSettings(), true);
+            v.getSelectedTriangles().clear();
+            v.getSelectedQuads().clear();
+            v.getSelectedSubfiles().clear();
+            paint(v, 24);
+        });
+        tools.put("align", (v, k) -> {
+            moveAdjacent(k);
+            var axis = AlignAndDistribute.valueOf(k.get("side"));
+            switch (k.get("what")) {
+                case "align" -> AlignAndDistribute.align(axis);
+                case "distribute" -> AlignAndDistribute.distribute(axis);
+                default -> AlignAndDistribute.distributeEqually(axis);
+            }
+        });
         tools.put("slant", (v, k) -> {
-            // The lines that give the axes are kept as soon as something is noted for undo while they are selected.
-            var data = new java.util.ArrayList<>(v.getSelectedLines());
-            v.getSelectedLines().clear();
-            for (String n : k.get("axes").split(",")) v.getSelectedLines().add((GData2) Oracle.file(v).getDrawPerLineNoClone().getValue(Integer.parseInt(n)));
+            // The original keeps the ends of coloured lines as soon as something is noted for undo while they are selected.
+            var projector = Class.forName("org.nschmidt.ldparteditor.data.VM28SlantingMatrixProjector");
+            moveAdjacent(k);
             v.resetSlantingMatrixProjector();
-            var store = Class.forName("org.nschmidt.ldparteditor.data.VM28SlantingMatrixProjector").getDeclaredMethod("storeAxisForSlantingMatrixProjector");
-            store.setAccessible(true);
-            store.invoke(v);
-            v.getSelectedLines().clear();
-            v.getSelectedLines().addAll(data);
+            int axes = 0, mode = 0;
+            for (String axis : new String[] {"x", "y", "z"}) {
+                if (!k.containsKey(axis)) { mode = axis.equals("x") ? 3 : axis.equals("y") ? 2 : 1; continue; }
+                String[] w = k.get(axis).split(" ");
+                Vertex[] ends = new Vertex[2];
+                for (int i = 0; i < 2; i++) ends[i] = new Vertex(new BigDecimal(w[3 * i]), new BigDecimal(w[3 * i + 1]), new BigDecimal(w[3 * i + 2]));
+                set(projector, "axis" + ++axes, ends);
+            }
+            set(projector, "axisSelectionMode", mode);
             var settings = new SlantingMatrixProjectorSettings();
             settings.setMovingOriginToAxisCenter(!"false".equals(k.get("centre")));
             settings.setResettingSubfileTransformation(!"false".equals(k.get("reset")));
@@ -38,6 +62,19 @@ public final class Place implements Oracle.Group {
         });
     }
 
+    private static void paint(VertexManager v, int code) {
+        GColour c = LDConfig.getColour(code);
+        v.colourChangeSelection(code, c.getR(), c.getG(), c.getB(), c.getA(), true);
+    }
+    /** Some tools don't get it as a setting but look at the switch of the window. */
+    private static void moveAdjacent(Map<String, String> k) throws Exception {
+        set(org.nschmidt.ldparteditor.shell.editor3d.toolitem.MiscToggleToolItem.class, "movingAdjacentData", yes(k, "adjacent"));
+    }
+    private static void set(Class<?> of, String name, Object value) throws Exception {
+        var field = of.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(null, value);
+    }
     private static BigDecimal number(Map<String, String> k, String key, String usual) { return new BigDecimal(k.getOrDefault(key, usual)); }
     private static int whole(Map<String, String> k, String key, int usual) { return Integer.parseInt(k.getOrDefault(key, "" + usual)); }
     private static boolean yes(Map<String, String> k, String key) { return "true".equals(k.get(key)); }

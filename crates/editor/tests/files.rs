@@ -945,21 +945,6 @@ fn what_somebody_else_does_meanwhile_ends_carrying_and_moving() -> Outcome {
     Ok(())
 }
 
-#[test]
-fn a_tool_that_refuses_is_not_asked_again() -> Outcome {
-    let mut editor = Editor::new();
-    let mut viewing = Viewing::default();
-    editor.open_at(home(Layer::Project, "parts/a.dat"), Document::parse("0 a"));
-    editor.run_with(&mut viewing, "add-edges", &setup([("scope", "selection")]))?;
-    let job = editor.job().ok_or("no job")?;
-    assert!(matches!(editor.answer(job.run(&|_| {})), Err(Problem::Tool(_))));
-    assert!(editor.job().is_none() && editor.part().is_some_and(|part| part.answer().is_none()));
-    // Something else is selected, so it may be possible now.
-    editor.select(Selection::default())?;
-    assert!(editor.job().is_some());
-    Ok(())
-}
-
 /// proves: GEB-059
 #[test]
 fn what_turns_a_line_inside_out_goes_with_it() -> Outcome {

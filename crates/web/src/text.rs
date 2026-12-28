@@ -60,7 +60,7 @@ pub fn TextPlace() -> Element {
                     label: "What is written",
                     names: TABS.map(|(_, name)| name.to_owned()).to_vec(),
                     counts: vec![0, 0, count],
-                    chosen: TABS.iter().position(|(other, _)| *other == tab).unwrap_or_default(),
+                    chosen: TABS.iter().position(|(other, _)| *other == tab),
                     onchoose: choose,
                 }
                 if is_read_only() {
@@ -79,7 +79,7 @@ pub fn TextPlace() -> Element {
                         }
                     }
                 }
-                IconButton { icon: "panel-bottom", label: "Show or hide the text", onclick: move |()| app.run("text") }
+                IconButton { icon: "panel-bottom", label: "Show or hide the text", onclick: move |()| app.run("text-panel") }
             }
             if let Some(search) = writing.read().search.filter(|_| tab == Tab::Text) {
                 Finder { key: "{search}" }

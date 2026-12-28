@@ -9,7 +9,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use common::{Bench, at};
 use decimal::Decimal;
 use editor::{Adding, Addition, Display, Stage, Theme, Tone};
-use ldraw::{Colour, Document, FileKey, Layer, Palette, Shape, ShapeKind};
+use ldraw::{Colour, Document, FileKey, Layer, Palette, ShapeKind};
 use mesh::{Bounds, Matrix, Placement, Vector};
 use tools::Selection;
 use viewport::{Area, Camera, Frame, Model, Picture, Renderer, Viewpoint};
@@ -347,24 +347,14 @@ fn what_is_held_stands_out() {
 /// proves: RND-077
 #[test]
 fn bodies_of_solids_belong_to_their_line() {
-    let mut easel = Easel::new("0 !LPE CSG_CUBOID a 0x2AAAA00 0 0 0 1 0 0 0 1 0 0 0 1");
-    let body = Document::parse(&square("0x2AAAA00", 0, 0, 0));
-    let shapes: Vec<Shape> = body
-        .lines()
-        .filter_map(|line| match line.meaning() {
-            ldraw::Meaning::Shape(shape) => Some(Shape::clone(shape)),
-            _ => None,
-        })
-        .collect();
-    let line = easel.bench.line(0);
-    easel.stage.bodies.insert(line, shapes.into());
+    let text = "0 !LPE CSG_CUBOID a 0x2AAAA00 0 0 0 40 0 0 0 40 0 0 0 40\n0 !LPE CSG_COMPILE a";
+    let mut easel = Easel::new(text);
     let plain = easel.draw();
     plain.is(0.0, 0.0, OWN);
     let held = easel.select(&[0]).draw();
     assert_ne!(held.pixel(0.0, 0.0), plain.pixel(0.0, 0.0));
-    held.is(-8.0, 0.0, bytes(THEME.on_held));
-    easel.stage.bodies.clear();
-    easel.draw().is_empty(0.0, 0.0);
+    held.is(-40.0, 0.0, bytes(THEME.on_held));
+    easel.after(&["hide"]).is_empty(0.0, 0.0);
 }
 
 /// proves: RND-078 RND-079

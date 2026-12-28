@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use decimal::Decimal;
 use ldraw::{Checks, Document, Drawn, FileKey, Item, Layer, Line, LineId, Point};
-use mesh::Placement;
+use mesh::{Placement, VertexKey};
 use serde::{Deserialize, Serialize};
-use tools::{Carried, Grip, Output, Select, Selection, Setup, Tool, pivot};
+use tools::{Carried, Grip, Output, Refusal, Select, Selection, Setup, Tool, pivot};
 
 use crate::Home;
 use crate::history::{History, Moment, Step};
@@ -26,6 +26,8 @@ pub struct Part {
     pub(crate) history: History,
     /// Goes up with every change, so that late answers can be told from fitting ones.
     pub(crate) version: u64,
+    /// The point that was selected last. It may not be selected any more.
+    pub(crate) last_point: Option<VertexKey>,
     pub(crate) trial: Option<Trial>,
     pub(crate) drag: Option<Drag>,
     /// Where the handles are and which way they point, if they don't follow what is selected.
@@ -76,10 +78,8 @@ pub struct Trial {
     pub tool: &'static Tool,
     /// Its settings.
     pub setup: Setup,
-    /// Its answer, once it is there.
-    pub answer: Option<Answer>,
-    /// Which version of the part the tool has answered for. If there is no answer, it refused.
-    pub(crate) answered: Option<u64>,
+    /// What it said, and about which version of the part.
+    pub(crate) outcome: Option<(u64, Result<Answer, Refusal>)>,
 }
 
 /// What a tool would do with the part as it is.
@@ -146,6 +146,7 @@ impl Part {
             history: History::new(document.clone(), home.clone()),
             filing: Filing { saved: is_saved.then(|| home.clone()), home, begun: document },
             version: 0,
+            last_point: None,
             trial: None,
             drag: None,
             pivot: None,
@@ -287,7 +288,17 @@ impl Part {
 
     /// The answer of that tool, if it fits the part as it is now.
     pub fn answer(&self) -> Option<&Answer> {
-        self.trial.as_ref().filter(|trial| trial.answered == Some(self.version))?.answer.as_ref()
+        self.outcome()?.as_ref().ok()
+    }
+
+    /// Why that tool can't do anything with the part as it is now.
+    pub fn refusal(&self) -> Option<&Refusal> {
+        self.outcome()?.as_ref().err()
+    }
+
+    pub(crate) fn outcome(&self) -> Option<&Result<Answer, Refusal>> {
+        let (version, outcome) = self.trial.as_ref()?.outcome.as_ref()?;
+        (*version == self.version).then_some(outcome)
     }
 
     /// The part as the user sees it: as it is now, or as the tool would make it.
@@ -355,17 +366,16 @@ impl Part {
         }
     }
 
-    /// Makes a change that says itself what is selected after it.
-    pub(crate) fn change_to(&mut self, document: Document, added: &[LineId], select: Select, step: Step) {
-        let selection = match select {
+    /// What is selected after a change that says so itself.
+    pub(crate) fn selected_after(&mut self, select: Select, added: &[LineId]) -> Selection {
+        match select {
             Select::Same => self.selection().clone(),
             Select::Added => Selection { lines: added.iter().copied().collect(), ..Selection::default() },
             Select::These(selection) => {
                 self.marked = selection.lines.iter().copied().collect();
                 selection
             }
-        };
-        self.change(Moment { document, selection, hidden: self.hidden().clone() }, step);
+        }
     }
 
     /// The one way in which a part changes. Whoever is moving something in it takes hold again.

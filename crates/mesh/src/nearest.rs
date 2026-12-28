@@ -1,4 +1,4 @@
-use crate::{Scalar, Vector};
+use crate::{Scalar, Vector, crossing::triangles};
 
 /// The point between two ends that is nearest to another one.
 pub fn nearest_on_segment<S: Scalar>(to: Vector<S>, [a, b]: [Vector<S>; 2]) -> Vector<S> {
@@ -13,17 +13,26 @@ pub fn nearest_on_segment<S: Scalar>(to: Vector<S>, [a, b]: [Vector<S>; 2]) -> V
     }
 }
 
+/// The first of some points that is nearest to another one.
+fn nearest<S: Scalar>(to: Vector<S>, points: impl IntoIterator<Item = Vector<S>>) -> Option<Vector<S>> {
+    let distance = |point: Vector<S>| (to - point).dot(to - point);
+    points.into_iter().reduce(|best, next| if distance(next) < distance(best) { next } else { best })
+}
+
 /// The point of a triangle that is nearest to another one.
 pub fn nearest_on_triangle<S: Scalar>(to: Vector<S>, [a, b, c]: [Vector<S>; 3]) -> Vector<S> {
-    let normal = (b - a).cross(c - a);
+    let normal = Vector::normal([a, b, c]);
     let sides = [[a, b], [b, c], [c, a]];
-    let above = |[from, to_corner]: [Vector<S>; 2]| (to_corner - from).cross(to - from).dot(normal) >= S::ZERO;
+    let above = |[from, end]: [Vector<S>; 2]| (end - from).cross(to - from).dot(normal) >= S::ZERO;
     if sides.into_iter().all(above)
         && let Some(height) = (to - a).dot(normal).over(normal.dot(normal))
     {
         return to - normal * height;
     }
-    let distance = |point: Vector<S>| (to - point).dot(to - point);
-    let [first, others @ ..] = sides.map(|side| nearest_on_segment(to, side));
-    others.into_iter().fold(first, |best, next| if distance(next) < distance(best) { next } else { best })
+    nearest(to, sides.map(|side| nearest_on_segment(to, side))).unwrap_or(a)
+}
+
+/// The point of a surface with three or four corners that is nearest to another one.
+pub fn nearest_on_surface<S: Scalar>(to: Vector<S>, corners: &[Vector<S>]) -> Option<Vector<S>> {
+    nearest(to, triangles(corners).map(|half| nearest_on_triangle(to, half)))
 }

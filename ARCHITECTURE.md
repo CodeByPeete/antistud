@@ -11,8 +11,11 @@ LDPartEditor by Nils Schmidt (MIT). "The original" means that program, version 1
 - **Edit**: replace, insert or remove lines by id. Typing, dragging, tools and reloading all produce Edits, so undo,
   merging and "what changed" exist once.
 - **Library file and instance**: a file is read once; every use of it is a placement, a colour and a winding.
-- **Operation**: a tool, a pure function from Document, selection and typed settings to an Edit and a report. Its
-  settings are declared once and give the form, the command line options and the checks.
+- **Operation**: a tool, a pure function from an `Input` (Document, library, what is selected and hidden) and typed
+  settings to an Edit and a report. Its settings are declared once and give the form, the command line options and the
+  checks. What it is called and is for is its row in `TOOLS`.
+- **Solid**: a body with a volume, for joining and cutting (`mesh`). The `!LPE CSG_…` lines of a part build them (`ldraw`);
+  what a body looks like belongs to the line that puts it somewhere, and is never stored.
 - **Command**: everything a user can do, in one list. Buttons, search, keys, command line and agents are made from it.
 - **Home**: the layer and the path of a part's file. Layers hide each other in this order: files beside the part, the
   project, the unofficial library, the official one. A part is changed as soon as its Home or its text differs from what
@@ -28,9 +31,9 @@ Arrows only point down.
 | Crate | Owns | Knows nothing of |
 |---|---|---|
 | `decimal` | exact numbers with the original's rules, formulas | everything else |
-| `mesh` | points, planes, placements, `VertexKey`, geometry, how faces fold and bulge beside each other | LDraw |
+| `mesh` | points, planes, placements, `VertexKey`, what is near (`Near` for shapes, `Cells` for points), geometry, how faces fold and bulge beside each other | LDraw |
 | `ldraw` | the file language, colours, the library, drawing context, `flatten`, inlining, checks and repairs | screens |
-| `tools` | Operations, `Selection`, copying what is selected, moving it and in which steps | screens |
+| `tools` | Operations, `Selection`, copying what is selected, moving it and in which steps | screens, who runs them |
 | `viewport` | drawing models, finding what is under a point, how views share the screen and are steered | LDraw, this app |
 | `editor` | open parts, history, commands, settings, `Stage` (parts to models), jobs, `Store` | pages, files |
 | `web` | the page, browser files, workers | |
@@ -62,8 +65,9 @@ Arrows only point down.
 - **One selection.** The lines of the text cursor are the selection of the part. Commands for lines work on the same
   lines whether they were chosen in the text or in the picture. If a change takes the line of the cursor away, the part
   itself moves the cursor to where the text shows it.
-- **One row for each kind.** Kinds of issues, statements of the header and commands are rows of a table with everything
-  that belongs to them, so a new one is a row and can't be forgotten anywhere. A menu says only which rows it has.
+- **One row for each kind.** Kinds of issues, statements of the header, commands and tools are rows of a table with
+  everything that belongs to them, so a new one is a row and can't be forgotten anywhere. A menu says only which rows it
+  has.
 - **Files of the official library can only be looked at**, as in the original; they change on `library.ldraw.org`.
 - **Drawing caches by chunk**: `Painter` cuts a part where the ids of its lines say so, so that a change draws one chunk
   again, wherever it happens. What only changes its place while it is held (`Carried`) keeps the models it had when it
@@ -74,6 +78,9 @@ Arrows only point down.
 - **Dragging starts over from where it was grabbed** at every step, so long drags gather no rounding. A `Grip` holds
   each different point once. It also keeps the lines it moves and changes them in place once nobody shows the place
   before anymore, as making new ones took a quarter of each step.
+- **Tools hold a part in one of two ways.** A `Grip` moves points and whole files and is made to be asked again at every
+  step of a drag. A `Draft` changes shapes that share points, adds and removes them, and is used once. Both write a line
+  again only where it changes, and `sound` alone says what a shape that can be written is.
 - **A `Part` keeps what is known about it**, like what it consists of, and follows its changes line by line. While very
   much is dragged, the text and the checks wait until it is let go, so that the picture keeps up.
 - **Pointing reads the same scene that is drawn**: every `Model` makes one tree of its own when it is first asked, which
@@ -120,7 +127,18 @@ Arrows only point down.
   own work: Firefox would begin other work of the program in the middle of it, which Rust forbids.
 - **The name of the program** is written in `index.html` only.
 - **Settings of a tool are text**, which may be a formula, until the tool reads them. The page, the command line and
-  stored settings share that form.
+  stored settings share that form. A setting has a `Kind`, and the page has one control for each kind, so that no tool
+  needs a form of its own. What a tool can't know, like where the handles are, is only the `Start` of a setting: the app
+  fills it in, and people see and change it.
+- **A tool that is tried changes nothing.** Every change of the part, the selection or a setting makes new `Work`; the
+  result belongs to that work only, so one that comes late is never shown. While new work is done, the last answer stays.
+- **What is written before a line only for it goes with it** (`Document::with_statements`), whoever removes, moves or copies it.
+- **Solids are cut by planes with 64-bit floats** and written in the original's rounding. Every piece keeps the plane it
+  was cut from, so cutting again doesn't let it drift. While something is dragged, curves are coarser (`SolidDetail`).
+- **Primitives, rings and texts are calculated, not stored.** `ldraw::primitive` is the one place that knows how a round
+  primitive looks and is called; showing finer curves, the generator and the search for rings all use it.
+- **Searches end by themselves.** Tools limit their steps and how much they make, never their time, so that the same
+  input gives the same result on every machine.
 
 ## Dependencies
 
@@ -134,6 +152,8 @@ Arrows only point down.
 | `serde`, `serde_json` | jobs, settings, command line answers |
 | `miniz_oxide` | packs, archives and the original's settings, which are all Deflate |
 | `png` | pictures |
+| `spade` | dividing flat outlines into triangles |
+| `skrifa` | outlines of letters |
 | `tracing`, `tracing-wasm`, `console_error_panic_hook` | logs, never with contents of files |
 | `futures-channel`, `pollster` | waiting for the graphics chip, files and answers of people |
 | `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | the browser |

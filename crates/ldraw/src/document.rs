@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 use std::ops::Range;
 use std::sync::{Arc, OnceLock};
@@ -8,9 +8,9 @@ use imbl::Vector as Shared;
 use serde::{Deserialize, Serialize};
 
 use crate::meaning::{Meaning, Shape};
+use crate::outline::Drawn;
 use crate::parse::{Constants, names_constants, parse};
 use crate::positions::Positions;
-use crate::texture::TextureLine;
 
 /// Names one line for as long as it exists, wherever it moves and however its text changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -63,15 +63,6 @@ impl Line {
         self.text = OnceLock::new();
         self.names_constants = false;
         Some(Arc::make_mut(shape))
-    }
-
-    /// Whether it only says something about the next line, which it can't be parted from.
-    pub fn is_for_next(&self) -> bool {
-        match &self.meaning {
-            Meaning::InvertNext => true,
-            Meaning::Texture(command) => matches!(**command, TextureLine::Next(_)),
-            _ => false,
-        }
     }
 }
 
@@ -376,10 +367,28 @@ impl Document {
 
     /// Where a line begins together with those before it that are only for it.
     pub fn start_of(&self, mut position: usize) -> usize {
-        while let Some((before, _)) = self.text_before(position).filter(|(_, line)| line.is_for_next()) {
+        while let Some((before, _)) = self.text_before(position).filter(|(_, line)| line.meaning().is_for_next()) {
             position = before;
         }
         position
+    }
+
+    /// The lines before a line that are only for what it draws, in their order. Without it they would count for whatever
+    /// comes next.
+    pub fn statements_for(&self, line: LineId) -> impl Iterator<Item = &Arc<Line>> {
+        let draws = |at: &usize| self.line_at(*at).is_some_and(|line| Drawn::of(line.meaning()).is_some());
+        let position = self.position(line).filter(draws);
+        let before = position.into_iter().flat_map(|at| self.start_of(at)..at).filter_map(|at| self.line_at(at));
+        before.filter(|line| line.meaning().is_for_next())
+    }
+
+    /// These lines, each with its [statements](Self::statements_for).
+    pub fn with_statements(&self, lines: impl IntoIterator<Item = LineId>) -> BTreeSet<LineId> {
+        let mut found: BTreeSet<LineId> = lines.into_iter().collect();
+        let statements: Vec<_> =
+            found.iter().flat_map(|line| self.statements_for(*line)).map(|line| line.id()).collect();
+        found.extend(statements);
+        found
     }
 
     fn first_text(&self, mut positions: impl Iterator<Item = usize>) -> Option<(usize, &Arc<Line>)> {

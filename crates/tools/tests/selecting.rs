@@ -84,3 +84,15 @@ fn points_far_away_are_joined_like_others() {
     let text = format!("2 1 0 0 0 {far} 0 0\n2 1 {far} 0 0 0 5 0\n2 1 -{far} 0 0 0 9 0");
     assert_eq!(grown(&text, 0, Reach::Touching, &growth), [0, 1]);
 }
+
+/// A file that isn't there has no kind, and neither has a solid body.
+///
+/// proves: GEA-028
+#[test]
+fn only_what_has_shapes_is_of_the_same_kind() {
+    let growth = Growth { same_kind: true, ..Growth::default() };
+    let place = "0 0 0 1 0 0 0 1 0 0 0 1";
+    let text = format!("3 1 0 0 0 1 0 0 0 1 0\n1 16 {place} missing.dat\n0 !LPE CSG_CUBOID a 1 {place}");
+    assert_eq!(grown(&text, 0, Reach::Alike, &growth), [0]);
+    assert_eq!(grown(&text, 1, Reach::Alike, &growth), [1]);
+}

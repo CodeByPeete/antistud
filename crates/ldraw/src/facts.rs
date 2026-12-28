@@ -46,7 +46,7 @@ impl KnownFiles {
         path.push(file.clone());
         let names = drawn(&definition).filter_map(|(_, drawn)| match drawn {
             Drawn::Reference(reference) => Some(&*reference.name),
-            Drawn::Shape(_) => None,
+            Drawn::Shape(_) | Drawn::Solid { .. } => None,
         });
         let names: BTreeSet<&str> = names.collect();
         for inner in names.into_iter().filter_map(|name| self.facts(name, library, path)) {
@@ -86,6 +86,7 @@ fn is_flat(definition: &Arc<Definition>, library: &Library, axis: usize) -> bool
                         return false;
                     }
                 }
+                Drawn::Solid { .. } => return false,
                 Drawn::Reference(reference) => {
                     let Found::Here(file, inner) = library.find(&reference.name) else { continue };
                     let Placement { matrix, offset: place } = reference.placement.to();

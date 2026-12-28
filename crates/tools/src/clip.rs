@@ -43,7 +43,7 @@ impl Clip {
                 }
                 continue;
             }
-            lines.extend(item.companions().filter_map(|id| Some(document.line(id)?.text().to_owned())));
+            lines.extend(document.statements_for(item.line).map(|line| line.text().to_owned()));
             let turns = item.clockwise == Some(true);
             // Names of numbers mean nothing in other parts.
             lines.push(match (own, line.meaning()) {
@@ -109,8 +109,8 @@ impl Clip {
     /// Its lines without the kinds that can't be selected, for a part whose surfaces go this way around their fronts.
     pub fn lines(&self, kinds: Kinds, clockwise: bool) -> Vec<String> {
         let is_kept = |line: &Arc<Line>| line.meaning().shape().is_none_or(|shape| kinds.has(shape.kind()));
-        let others = self.0.lines().filter(|line| !is_kept(line)).map(|line| line.id()).collect();
-        let others = Outline::accompanied(&self.0, others);
+        let others = self.0.lines().filter(|line| !is_kept(line)).map(|line| line.id());
+        let others = self.0.with_statements(others);
         let shown = |line: &Arc<Line>| match line.meaning().shape() {
             _ if others.contains(&line.id()) => None,
             Some(shape) if clockwise && shape.kind().is_face() => Some(restated(line, true)),

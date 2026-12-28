@@ -4,7 +4,7 @@ Temporary, for the time four builders work in parallel. Read first: `ARCHITECTUR
 3, 4, 6, 7, 8), `.agentfiles/verify/README.md`, and the code of the module you build on.
 
 What works today: open, see, type, select, drag a point, "Add edges" with preview, undo, save, on the page and on the
-command line. `crates/tools/src/edges.rs` is the example for a tool, `crates/tools/tests/original.rs` for its proof.
+command line. `crates/tools/src/edges.rs` is the example for a tool, `crates/tools/tests/edges.rs` for its proof.
 
 ## Who owns what
 

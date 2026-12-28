@@ -1,10 +1,10 @@
 mod look;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use decimal::Decimal;
-use ldraw::{FileKey, LineId, Shape};
+use ldraw::{FileKey, SolidDetail};
 use mesh::{Bounds, Placement, Vector};
 use tools::Axes;
 use viewport::{Camera, FaceMode, Layer, Look, Scene};
@@ -16,9 +16,6 @@ use crate::{Editor, Handle, Part, PartId, Viewing};
 /// The pictures of a part, and what is where in them.
 #[derive(Default)]
 pub struct Stage {
-    /// Surfaces that belong to a line without being written there: those of the solid body that it makes. Who
-    /// calculates them puts them here before [`refresh`](Self::refresh).
-    pub bodies: BTreeMap<LineId, Arc<[Shape]>>,
     painter: Painter,
     /// The part that is seen.
     pub(crate) part: Option<PartId>,
@@ -71,7 +68,7 @@ impl Stage {
             selection: part.selection(),
             hidden: part.hidden(),
             preview: part.preview().unwrap_or(&nothing),
-            bodies: &self.bodies,
+            detail: if part.drag.is_some() { SolidDetail::Draft } else { SolidDetail::Full },
             carry: part.drag.as_ref().filter(|_| part.answer().is_none()).and_then(Drag::carries),
             setup: &setup,
         });

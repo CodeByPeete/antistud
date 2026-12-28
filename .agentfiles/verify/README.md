@@ -27,9 +27,13 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
   event, as `walks/text.js` does.
 - What the hand does: `views` (arrangements), `selecting`, `moving`, `adding`, `panel` (typed values of what is selected),
   `choices` (looks, colours, mouse, units). `first-steps` goes from opening a file to saving it.
+- Tools: `every-tool` uses each one once, by a row with a part, settings and the lines that come out; a new tool only needs
+  a row. `tool-form` tries every kind of field, `make` what is made from nothing, `solids` solid bodies.
 - `walks/drawing.js` shows all that a view can draw. Do it with `webgpu` and with `webgl`: tests only draw with Vulkan.
 - `dist/cases` are the example files of the editor's tests.
 - Samples of our own for the original are in `oracle/samples/`; `oracle/java/Views.java` reports what views calculate.
+- `walks/workers.js` counts the workers beside the page and makes them fail; `walks/tool-speed.js` measures the slowest
+  tools with a full build.
 - A second visit gets the kept page: `start.js` removes it, a page opened by hand needs "Empty cache" after a build. The
   change to a new version can't be walked, as the browser that is driven keeps the old service worker.
 - `walks/graphics.js` takes the graphics chip away. A WebGL context that a page took away itself returns only by

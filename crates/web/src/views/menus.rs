@@ -10,7 +10,8 @@ use web_sys::HtmlCanvasElement;
 
 use super::canvas::{Canvas, Sample};
 use crate::app::{Overlay, use_app, use_viewing};
-use crate::controls::{Icon, IconButton, Number, Row, Switch};
+use crate::controls::{Icon, IconButton, Row, Switch};
+use crate::inputs::Number;
 use crate::popover::Menu;
 
 pub fn command(id: &str) -> Option<Command> {

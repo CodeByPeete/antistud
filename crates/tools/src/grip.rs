@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
 use ldraw::{
-    Change, Document, Edit, FileKey, Library, Line, LineId, Meaning, Point, Reference, Shape, flatten_lines,
-    with_all_axes,
+    Change, Document, Drawn, Edit, FileKey, Library, Line, LineId, Meaning, Point, Reference, Shape, flatten_lines,
+    is_flat, with_all_axes,
 };
 use mesh::{Matrix, Placement, VertexKey};
 
@@ -20,7 +20,45 @@ pub struct Grip {
     /// Which of the points in [`Grip::points`] are selected themselves.
     selected: Vec<usize>,
     shapes: Vec<Held>,
-    references: Vec<(LineId, Reference)>,
+    wholes: Vec<Whole>,
+}
+
+/// A line that puts something as a whole somewhere, so that only its placement can change.
+#[derive(Clone, Debug)]
+pub struct Whole {
+    line: Arc<Line>,
+    /// Where it is.
+    pub placement: Placement<Decimal>,
+}
+
+impl Whole {
+    fn new(line: &Arc<Line>) -> Option<Self> {
+        let placement = *Drawn::of(line.meaning())?.placement()?;
+        Some(Self { line: line.clone(), placement })
+    }
+
+    /// The name of the file, unless it is a solid body.
+    pub fn file(&self) -> Option<&str> {
+        match Drawn::of(self.line.meaning()) {
+            Some(Drawn::Reference(reference)) => Some(&reference.name),
+            _ => None,
+        }
+    }
+
+    /// The change that puts it somewhere else. What would become flat there keeps its size and direction.
+    fn at(&self, Placement { matrix, offset }: Placement<Decimal>) -> Option<Change> {
+        let placement = Placement { matrix: if is_flat(&matrix) { self.placement.matrix } else { matrix }, offset };
+        let text = match Drawn::of(self.line.meaning())? {
+            Drawn::Reference(reference) => self.line.with_drawn(Reference { placement, ..reference.clone() }),
+            Drawn::Solid { solid, .. } => {
+                let mut solid = solid.clone();
+                *solid.placement_mut()? = placement;
+                self.line.with_drawn(solid)
+            }
+            Drawn::Shape(_) => return None,
+        };
+        Some(Change::Replace(self.line.id(), text))
+    }
 }
 
 /// A line with a shape that moves, at least with one of its points.
@@ -72,7 +110,7 @@ impl Grip {
 
     /// Takes hold of the selected lines, and of the points that `along` picks in all others.
     fn holding(document: &Document, selection: &Selection, tidy: Tidy, along: impl Fn(&Shape) -> [bool; 4]) -> Self {
-        let mut grip = Self { points: Vec::new(), selected: Vec::new(), shapes: Vec::new(), references: Vec::new() };
+        let mut grip = Self { points: Vec::new(), selected: Vec::new(), shapes: Vec::new(), wholes: Vec::new() };
         let mut places: HashMap<Point, usize> = HashMap::new();
         let mut place = |point: &Point| {
             *places.entry(*point).or_insert_with(|| {
@@ -91,8 +129,8 @@ impl Grip {
                 if corners != [None; 4] {
                     grip.shapes.push(Held { line: line.clone(), corners });
                 }
-            } else if let (Meaning::Reference(reference), true) = (line.meaning(), is_selected) {
-                grip.references.push((line.id(), (**reference).clone()));
+            } else if is_selected {
+                grip.wholes.extend(Whole::new(line));
             }
         }
         grip.selected = selection.points.values().map(place).collect();
@@ -110,12 +148,12 @@ impl Grip {
 
     /// The lines of all files that move.
     pub fn references(&self) -> impl Iterator<Item = LineId> {
-        self.references.iter().map(|(line, _)| *line)
+        self.wholes.iter().filter(|whole| whole.file().is_some()).map(|whole| whole.line.id())
     }
 
     /// How many lines move, at least with one of their points.
     pub fn len(&self) -> usize {
-        self.shapes.len() + self.references.len()
+        self.shapes.len() + self.wholes.len()
     }
 
     /// Whether nothing would move.
@@ -123,35 +161,48 @@ impl Grip {
         self.len() == 0
     }
 
+    /// The names of the files that move.
+    pub(crate) fn files(&self) -> impl Iterator<Item = &str> {
+        self.wholes.iter().filter_map(Whole::file)
+    }
+
     /// The Edit that puts everything somewhere else, starting from where it was when the grip was made. Surfaces that
     /// are mirrored as a whole keep their front.
     pub fn moved(&mut self, by: &Placement<Decimal>) -> Edit {
-        self.moved_with_points(by, by.matrix).0
+        self.moved_with_points(by).0
     }
 
-    /// Like [`Grip::moved`], together with where the selected points are then. Files are turned and stretched by a
-    /// matrix of their own, as they must not become flat.
-    pub fn moved_with_points(
+    /// Like [`Grip::moved`], together with where the selected points are then.
+    pub fn moved_with_points(&mut self, by: &Placement<Decimal>) -> (Edit, BTreeMap<VertexKey, Point>) {
+        self.turned(by, by.matrix.determinant().is_negative(), |old| by.matrix * old.placement.matrix)
+    }
+
+    /// The same, but files and solid bodies are turned and stretched in another way, as they must not become flat, and
+    /// it is said whether it `mirrors`, which something flat can't tell.
+    pub(crate) fn turned(
         &mut self,
         by: &Placement<Decimal>,
-        files: Matrix<Decimal>,
+        mirrors: bool,
+        wholes: impl Fn(&Whole) -> Matrix<Decimal>,
     ) -> (Edit, BTreeMap<VertexKey, Point>) {
         let points = moved(by, &self.points);
         let flattens = by.matrix.determinant().is_zero();
-        let edit = self.placed(&points, files.determinant().is_negative(), flattens, |old| {
-            with_all_axes(Placement { matrix: files * old.matrix, offset: *by * old.offset })
+        let edit = self.placed(&points, mirrors, flattens, |old| {
+            with_all_axes(Placement { matrix: wholes(old), offset: *by * old.placement.offset })
         });
         (edit, keyed(self.selected.iter().map(|at| points[*at])))
     }
 
-    /// The Edit that changes every point that is held with one function and every reference with another.
+    /// The Edit that changes every point that is held with one function, and the place of every file and solid body with
+    /// another.
     pub fn changed(
         &mut self,
+        mirrors: bool,
         point: impl Fn(Point) -> Point,
-        placement: impl Fn(Placement<Decimal>) -> Placement<Decimal>,
+        placement: impl Fn(&Whole) -> Placement<Decimal>,
     ) -> Edit {
         let points: Vec<_> = self.points.iter().map(|old| point(*old)).collect();
-        self.placed(&points, false, true, placement)
+        self.placed(&points, mirrors, true, placement)
     }
 
     /// The Edit that gives every point its new place. Shapes that become a point or a line go away; shapes that move
@@ -161,7 +212,7 @@ impl Grip {
         points: &[Point],
         mirrors: bool,
         flattens: bool,
-        placement: impl Fn(Placement<Decimal>) -> Placement<Decimal>,
+        placement: impl Fn(&Whole) -> Placement<Decimal>,
     ) -> Edit {
         let mut changes = Vec::with_capacity(self.len());
         let shapes = self.shapes.iter_mut().filter_map(|held| {
@@ -181,11 +232,7 @@ impl Grip {
             *Arc::make_mut(&mut line).shape_mut()? = sound;
             Some(Change::Reshape(line))
         });
-        let references = self.references.iter().map(|(line, reference)| {
-            let reference = Reference { placement: placement(reference.placement), ..reference.clone() };
-            Change::Replace(*line, reference.to_string())
-        });
-        changes.extend(shapes.chain(references));
+        changes.extend(shapes.chain(self.wholes.iter().filter_map(|whole| whole.at(placement(whole)))));
         Edit { changes }
     }
 }

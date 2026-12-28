@@ -40,6 +40,7 @@ const INVERTED = 32u;
 const FAR_END = 64u;
 const OTHER_SIDE = 128u;
 const CONDITIONAL = 256u;
+const PREVIEW = 512u;
 
 // Depths that differ less are the same, whatever the scale.
 const SAME_DEPTH = 2e-6;

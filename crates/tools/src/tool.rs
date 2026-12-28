@@ -1,12 +1,15 @@
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::fmt;
 
 use decimal::Tidy;
-use ldraw::{Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Shape, flatten};
+use ldraw::{
+    Change, Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Shape, flatten,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{Field, Settings, Setup, WrongSetting};
-use crate::{Grip, Scope, Selection};
+use crate::{Fonts, Grip, Scope, Selection};
 
 /// What a tool works on.
 #[derive(Clone, Copy)]
@@ -21,8 +24,12 @@ pub struct Input<'a> {
     pub palette: &'a Palette,
     /// What is selected.
     pub selection: &'a Selection,
+    /// What isn't shown. Without the word for it, a tool takes it like everything else.
+    pub hidden: &'a Selection,
     /// Where new lines go.
     pub place: Place,
+    /// The fonts for texts, besides the one that is always there.
+    pub fonts: &'a Fonts,
     /// Told how much is done, from 0 to 1.
     pub progress: &'a dyn Fn(f32),
 }
@@ -99,6 +106,15 @@ pub enum Select {
     These(Selection),
 }
 
+/// What isn't shown afterwards. Everything else is.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hidden {
+    /// Lines the part had before.
+    pub lines: BTreeSet<LineId>,
+    /// New lines, by their positions among all lines the tool added.
+    pub added: BTreeSet<usize>,
+}
+
 /// What a tool answers.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Output {
@@ -106,8 +122,68 @@ pub struct Output {
     pub edit: Edit,
     /// What is selected afterwards.
     pub select: Select,
+    /// What isn't shown afterwards, if the tool changes that.
+    pub hide: Option<Hidden>,
     /// What was made or found, the most important first.
     pub counts: Vec<Count>,
+    /// A text to take along, such as a line that isn't complete yet.
+    pub text: Option<String>,
+    /// The same as a file of its own.
+    pub file: Option<NewFile>,
+}
+
+impl Output {
+    /// These changes, and what is selected afterwards.
+    pub(crate) fn new(edit: Edit, select: Select) -> Self {
+        Self { edit, select, ..Self::default() }
+    }
+
+    /// The same with so many of something made or found, with the words for one and for several.
+    pub(crate) fn count(mut self, number: usize, one: &'static str, several: &'static str) -> Self {
+        self.counts.push(Count::new(number, one, several));
+        self
+    }
+
+    /// Of a tool that only changes lines, with the words for one and for several of them. What says the same as before
+    /// isn't a change.
+    pub(crate) fn changing(input: &Input<'_>, mut edit: Edit, one: &'static str, several: &'static str) -> Self {
+        let line = |id: &LineId| input.document.line(*id);
+        edit.changes.retain(|change| match change {
+            Change::Replace(id, text) => line(id).is_none_or(|line| line.text() != text),
+            Change::Reshape(new) => line(&new.id()).is_none_or(|line| line.meaning() != new.meaning()),
+            Change::Remove(_) | Change::Insert(..) => true,
+        });
+        let count = edit.changes.len();
+        Self::new(edit, Select::Same).count(count, one, several)
+    }
+
+    /// New lines at a place, which are selected afterwards.
+    pub(crate) fn adding<T: ToString>(place: Place, new: impl IntoIterator<Item = T>) -> Self {
+        Self { select: Select::Added, ..Self::replacing([], place, new) }
+    }
+
+    /// New lines at a place instead of some others. Nothing is selected afterwards.
+    pub fn replacing<T: ToString>(
+        others: impl IntoIterator<Item = LineId>,
+        place: Place,
+        new: impl IntoIterator<Item = T>,
+    ) -> Self {
+        let new: Vec<String> = new.into_iter().map(|line| line.to_string()).collect();
+        let new = (!new.is_empty()).then_some(Change::Insert(place, new));
+        let edit = others.into_iter().map(Change::Remove).chain(new).collect();
+        Self::new(edit, Select::These(Selection::default()))
+    }
+}
+
+/// A file that a tool has made beside its changes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewFile {
+    /// Where it belongs in the library, with `/` between folders.
+    pub path: String,
+    /// Its text.
+    pub text: String,
+    /// Whether the official library takes files like this one.
+    pub is_official: bool,
 }
 
 /// Why a tool can't do anything.
@@ -119,6 +195,18 @@ pub enum Refusal {
     Setting(WrongSetting),
     /// It can't be done with this part; this says why, as a sentence without its full stop.
     Impossible(Cow<'static, str>),
+}
+
+impl Refusal {
+    /// Refuses unless enough is selected; `what` has to be selected otherwise.
+    pub(crate) fn unless_selected(is_selected: bool, what: &'static str) -> Result<(), Self> {
+        if is_selected { Ok(()) } else { Err(Self::NeedsSelection(what.into())) }
+    }
+
+    /// Refuses unless it can be done; `why` says why not, as a sentence without its full stop.
+    pub(crate) fn unless(is_possible: bool, why: &'static str) -> Result<(), Self> {
+        if is_possible { Ok(()) } else { Err(Self::Impossible(why.into())) }
+    }
 }
 
 impl fmt::Display for Refusal {
@@ -139,15 +227,42 @@ impl From<WrongSetting> for Refusal {
     }
 }
 
+/// What a tool is for. The list of tools is divided by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Section {
+    /// Makes and changes edges.
+    Edges,
+    /// Changes how surfaces are divided.
+    Faces,
+    /// Removes what is wrong or not needed.
+    Clean,
+    /// Cuts and combines bodies.
+    Cut,
+    /// Makes something new.
+    Make,
+    /// Puts things somewhere else.
+    Place,
+}
+
+impl Section {
+    /// All of them, in the order in which people see them.
+    pub const ALL: [Self; 6] = [Self::Edges, Self::Faces, Self::Clean, Self::Cut, Self::Make, Self::Place];
+
+    /// What people read.
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Edges => "Edges",
+            Self::Faces => "Faces",
+            Self::Clean => "Clean up",
+            Self::Cut => "Cut and combine",
+            Self::Make => "Make",
+            Self::Place => "Place",
+        }
+    }
+}
+
 /// The settings of a tool, which know how to do its work.
 pub trait Operation: Settings {
-    /// The lasting name of the tool.
-    const ID: &'static str;
-    /// What people read.
-    const TITLE: &'static str;
-    /// What it was called in the original program, to find it by.
-    const FORMERLY: &'static [&'static str];
-
     /// Does the work.
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal>;
 }
@@ -159,7 +274,9 @@ pub struct Tool {
     pub id: &'static str,
     /// What people read.
     pub title: &'static str,
-    /// What it was called in the original program.
+    /// What it is for.
+    pub section: Section,
+    /// What it was called in the original program, to find it by.
     pub formerly: &'static [&'static str],
     /// What can be set.
     pub fields: &'static [Field],
@@ -187,11 +304,17 @@ impl Tool {
         crate::TOOLS.iter().find(|tool| tool.id == id)
     }
 
-    pub(crate) const fn of<O: Operation>() -> Self {
+    pub(crate) const fn of<O: Operation>(
+        id: &'static str,
+        title: &'static str,
+        section: Section,
+        formerly: &'static [&'static str],
+    ) -> Self {
         Self {
-            id: O::ID,
-            title: O::TITLE,
-            formerly: O::FORMERLY,
+            id,
+            title,
+            section,
+            formerly,
             fields: O::FIELDS,
             usual: || O::default().write(),
             check: |setup| O::read(setup).map(drop),
@@ -211,6 +334,15 @@ impl Tool {
 
     /// Does the work.
     pub fn run(&self, input: &Input<'_>, setup: &Setup) -> Result<Output, Refusal> {
-        (self.run)(input, setup)
+        let mut output = (self.run)(input, setup)?;
+        let removed = output.edit.changes.iter().filter_map(|change| match change {
+            Change::Remove(line) => Some(*line),
+            _ => None,
+        });
+        let removed: BTreeSet<_> = removed.collect();
+        // What is written before a line only for it goes with it.
+        let all = input.document.with_statements(removed.iter().copied());
+        output.edit.changes.extend(all.difference(&removed).copied().map(Change::Remove));
+        Ok(output)
     }
 }

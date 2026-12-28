@@ -3,7 +3,7 @@ use editor::{Done, commands};
 
 use super::Dialog;
 use crate::app::{Reply, use_app};
-use crate::panels::Setting;
+use crate::panels::Fields;
 
 /// Asks for what a command has to know. It stays open until the command can be done with it.
 #[component]
@@ -25,16 +25,13 @@ pub fn Form(command: &'static str, reply: Reply<Done>) -> Element {
     rsx! {
         Dialog { title: command.title,
             form { onsubmit: run,
-                for field in command.fields() {
-                    Setting {
-                        key: "{field.id}",
-                        field: *field,
-                        value: setup.read().get(field.id).cloned().unwrap_or_default(),
-                        onchange: move |value| {
-                            problem.set(String::new());
-                            setup.write().insert(field.id.to_owned(), value);
-                        },
-                    }
+                Fields {
+                    fields: command.fields(),
+                    setup: setup.read().clone(),
+                    onchange: move |(field, value): (&str, String)| {
+                        problem.set(String::new());
+                        setup.write().insert(field.to_owned(), value);
+                    },
                 }
                 p { class: "note bad", role: "alert", "{problem}" }
                 footer {

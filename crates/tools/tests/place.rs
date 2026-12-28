@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Given, compare};
+use common::{Given, compare, compare_some};
 use decimal::Decimal;
 
 /// Three numbers of a job as a point. Only the axes that take part count.
@@ -59,7 +59,7 @@ fn scales() {
     compare("scale", "scale", 1e-9, |given| [common_settings(given), vec![("by", point(given, XYZ, "1"))]].concat());
 }
 
-/// proves: GEB-047 DLG-097 DLG-102
+/// proves: GEB-047 DLG-097 DLG-102 WRK-115
 #[test]
 #[ignore = "needs oracle/setup"]
 fn sets_coordinates() {
@@ -77,7 +77,7 @@ fn swaps_axes() {
     });
 }
 
-/// proves: GEA-170 GEA-171 GEA-172 TXT-107 TXT-108 TXT-109
+/// proves: GEA-170 GEA-171 GEA-172 WRK-116 TXT-107 TXT-108 TXT-109
 #[test]
 #[ignore = "needs oracle/setup"]
 fn rounds() {
@@ -91,4 +91,103 @@ fn rounds() {
         });
         own.collect()
     });
+}
+
+/// proves: GEB-030 GEB-031 GEB-032 GEB-033 DLG-150 DLG-151 DLG-152
+#[test]
+#[ignore = "needs oracle/setup"]
+fn extrudes() {
+    // The original takes 8.99991 for a trace of calculation and moves the lines themselves to 9.
+    compare("extrude", "ytruder", 1.01e-4, |given| {
+        let translate = |(name, value): (&String, &String)| match name.as_str() {
+            "distance" => ("distance", value.clone()),
+            "condlineAngleThreshold" => ("round", value.clone()),
+            "axis" => ("axis", ["x", "y", "z"][value.parse::<usize>().unwrap()].into()),
+            "mode" => ("toward", ["along", "mirrored", "plane", "outward"][value.parse::<usize>().unwrap() - 1].into()),
+            _ => unreachable!("{name}"),
+        };
+        given.iter().map(translate).collect()
+    });
+}
+
+/// proves: GEA-175
+#[test]
+#[ignore = "needs oracle/setup"]
+fn flips() {
+    compare("flip", "winding", 0.0, |_| vec![]);
+}
+
+/// proves: GEB-045
+#[test]
+#[ignore = "needs oracle/setup"]
+fn colours() {
+    compare("colour", "colour", 0.0, |given| {
+        // The harness has one free colour.
+        let code = given["code"].as_str();
+        vec![("colour", if code == "-1" { "0x2336699" } else { code }.into())]
+    });
+}
+
+/// proves: GEB-045A
+#[test]
+#[ignore = "needs oracle/setup"]
+fn removes_colours() {
+    compare("remove-colours", "decolour", 0.0, |_| vec![]);
+}
+
+/// proves: GEB-035 GEB-036 DLG-113 DLG-115 DLG-116
+#[test]
+#[ignore = "needs oracle/setup"]
+fn slants() {
+    compare("slanted-matrix", "slant", 1e-9, |given| {
+        let own = ["x", "y", "z", "centre", "reset"].into_iter();
+        let own = own.filter_map(|name| Some((name, given.get(name)?.clone())));
+        own.chain(given.get("adjacent").map(|value| ("neighbours", value.clone()))).collect()
+    });
+}
+
+/// How a job of the original says which axis and which side of things counts, in our words: from where it is seen so
+/// that this axis goes to the right, and the side.
+fn side(given: &Given, sides: [&str; 4]) -> Vec<(&'static str, String)> {
+    let (axis, side) = given["side"].split_at(1);
+    let side = match side {
+        "_MIN" => sides[0],
+        "_AVG" => sides[1],
+        "_MAX" => sides[2],
+        _ => sides[3],
+    };
+    let axes = match axis {
+        "X" => "1 0 0 0 1 0 0 0 1",
+        "Y" => "0 1 0 1 0 0 0 0 1",
+        _ => "0 0 1 0 1 0 1 0 0",
+    };
+    let neighbours = given.get("adjacent").cloned().unwrap_or_else(|| "false".into());
+    let name = if sides[3].is_empty() { "side" } else { "spacing" };
+    vec![(name, side.into()), ("view", format!("0 0 0 {axes}")), ("neighbours", neighbours)]
+}
+
+/// proves: INT-195 INT-196 INT-197 INT-198 INT-199 INT-200
+#[test]
+#[ignore = "needs oracle/setup"]
+fn aligns() {
+    compare_some(
+        "align",
+        "align",
+        1e-9,
+        |given| given["what"] == "align",
+        |given| side(given, ["left", "centre", "right", ""]),
+    );
+}
+
+/// proves: INT-201 INT-202 INT-203 INT-204 INT-205 INT-206 INT-207 INT-208
+#[test]
+#[ignore = "needs oracle/setup"]
+fn spaces_evenly() {
+    compare_some(
+        "space-evenly",
+        "align",
+        1e-9,
+        |given| given["what"] != "align",
+        |given| side(given, ["left", "centre", "right", "across"]),
+    );
 }

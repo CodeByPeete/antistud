@@ -225,3 +225,27 @@ fn only_what_changed_is_told() {
     assert_eq!(ranges(vec![Change::Remove(id(0)), Change::Remove(id(4))]).0, [(0..1, 0..0), (4..5, 3..3)]);
     assert_eq!(ranges(vec![insert(Place::After(id(4)))]).0, [(5..5, 5..7)]);
 }
+
+/// Only the word with the colour changes: spaces, names of numbers and long numbers stay.
+///
+/// proves: GEB-045
+#[test]
+fn a_colour_changes_nothing_else() {
+    let text = "0 !LPE CONST $a = 5\n 2  24 $a 0.0  0 1 0 0\n0 !: 1 16 0 0 0 1 0 0 0 1 0 0 0 1 a b.dat\n\
+                0 !LPE DISTANCE 24 0 0 0 1 0 0\n0 !LPE CSG_CUBOID box 0x2FF0000 0 0 0 1 0 0 0 1 0 0 0 1\n\
+                0 !LPE CSG_TRANSFORM box other 4 0 0 0 1 0 0 0 1 0 0 0 1\n0 !LPE VERTEX 1 2 3\n0 !LPE CSG_COMPILE box\n0 1 16";
+    let document = Document::parse(text);
+    let coloured = document.lines().map(|line| line.with_colour(Colour::Code(7))).collect::<Vec<_>>();
+    let wanted = [
+        None,
+        Some(" 2  7 $a 0.0  0 1 0 0"),
+        Some("0 !: 1 7 0 0 0 1 0 0 0 1 0 0 0 1 a b.dat"),
+        Some("0 !LPE DISTANCE 7 0 0 0 1 0 0"),
+        Some("0 !LPE CSG_CUBOID box 7 0 0 0 1 0 0 0 1 0 0 0 1"),
+        Some("0 !LPE CSG_TRANSFORM box other 7 0 0 0 1 0 0 0 1 0 0 0 1"),
+        None,
+        None,
+        None,
+    ];
+    assert_eq!(coloured.iter().map(Option::as_deref).collect::<Vec<_>>(), wanted);
+}

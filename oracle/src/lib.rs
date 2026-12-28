@@ -31,8 +31,23 @@ pub struct Job {
     pub inside: BTreeSet<(usize, u32)>,
     /// The points that are selected as well.
     pub points: Vec<Point>,
-    /// Whether the result is what is selected afterwards, and not the text.
-    pub shows_selection: bool,
+    /// What the result is.
+    pub shows: Shows,
+}
+
+/// What a result is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shows {
+    /// The text of the part.
+    Part,
+    /// The text of the part without the lines that aren't shown.
+    Shown,
+    /// What is selected, but for solid bodies.
+    Selection,
+    /// Which solid bodies are selected. The original keeps them apart.
+    Bodies,
+    /// Where the handles are.
+    Handle,
 }
 
 impl Job {
@@ -51,9 +66,11 @@ impl Job {
 impl Job {
     /// How our result differs from the original's, apart from what `fixes.tsv` lists. Lines may be in any order.
     /// Numbers may differ by `tolerance`, and it makes no difference from which end an edge or from which corner a
-    /// surface is written. The fix `fronts` allows surfaces to face the other way.
+    /// surface is written. The fix `fronts` allows surfaces to face the other way, and `diagonals` allows the original
+    /// to draw a diagonal across a flat rectangle of ours, or to divide it there.
     pub fn differences(&self, ours: &str, tolerance: f64) -> Vec<String> {
-        self.unexpected(differences(ours, &self.result(), tolerance, self.fixes().any(|fix| fix == "fronts")))
+        let [fronts, diagonals] = ["fronts", "diagonals"].map(|fix| self.fixes().any(|own| own == fix));
+        self.unexpected(differences(ours, &self.result(), tolerance, fronts, diagonals))
     }
 
     /// Leaves out the differences that `fixes.tsv` lists.
@@ -111,8 +128,15 @@ pub fn jobs(tool: &str) -> Vec<Job> {
             Some(Point::new(numbers.next()?, numbers.next()?, numbers.next()?))
         });
         let points = points.collect();
-        let shows_selection = settings.remove("result").is_some();
-        Some(Job { name, input, tool, settings, lines, inside: inside.unwrap_or_default(), points, shows_selection })
+        let shows = match settings.remove("result").as_deref() {
+            None => Shows::Part,
+            Some("shown") => Shows::Shown,
+            Some("selection") => Shows::Selection,
+            Some("bodies") => Shows::Bodies,
+            Some("handle") => Shows::Handle,
+            Some(other) => panic!("{name}: result={other}"),
+        };
+        Some(Job { name, input, tool, settings, lines, inside: inside.unwrap_or_default(), points, shows })
     };
     let all = include_str!("../jobs.tsv").lines().filter(|line| !line.starts_with('#')).filter_map(line);
     all.filter(|job| job.tool == tool).collect()
@@ -171,7 +195,7 @@ pub fn palette() -> Palette {
 }
 
 /// Lines that only one of the two texts has. Empty lines don't count.
-fn differences(ours: &str, theirs: &str, tolerance: f64, either_side: bool) -> Vec<String> {
+fn differences(ours: &str, theirs: &str, tolerance: f64, either_side: bool, diagonals: bool) -> Vec<String> {
     let words = |text| -> Vec<Words> {
         let lines = str::lines(text).filter(|line| !line.trim().is_empty());
         lines.map(|line| Words::new(line, either_side)).collect()
@@ -189,12 +213,18 @@ fn differences(ours: &str, theirs: &str, tolerance: f64, either_side: bool) -> V
         let near = theirs[from..].iter_mut().take_while(|other| other.first() <= line.first() + 2.0 * tolerance);
         match near.into_iter().find(|other| !other.taken && other.equals(line, tolerance)) {
             Some(other) => other.taken = true,
-            None => only_ours.push(format!("only ours:   {}", line.text)),
+            None => only_ours.push(line),
         }
     }
-    let only_theirs = theirs.iter().filter(|line| !line.taken).map(|line| format!("only theirs: {}", line.text));
-    only_ours.extend(only_theirs);
-    only_ours
+    let mut only_theirs: Vec<_> = theirs.iter().filter(|line| !line.taken).collect();
+    if diagonals {
+        let is = |line: &Words, kind| line.head.first() == Some(&kind);
+        let is_across = |line: &Words, quad: &Words| is(quad, "4") && quad.has_corners(line, tolerance);
+        only_ours.retain(|line| only_theirs.iter().filter(|half| is(half, "3") && is_across(half, line)).count() != 2);
+        only_theirs.retain(|line| !(is(line, "3") || is(line, "5")) || !ours.iter().any(|quad| is_across(line, quad)));
+    }
+    let only_ours = only_ours.iter().map(|line| format!("only ours:   {}", line.text));
+    only_ours.chain(only_theirs.iter().map(|line| format!("only theirs: {}", line.text))).collect()
 }
 
 struct Words<'a> {
@@ -213,6 +243,7 @@ impl<'a> Words<'a> {
         let words: Vec<&str> = normal.split_whitespace().collect();
         let start = match words.first() {
             Some(&"1" | &"2" | &"3" | &"4" | &"5") => 2,
+            _ if normal.starts_with("0 !LPE VERTEX ") => 3,
             // These have a colour, too.
             _ if matches!(words[..], ["0", "!LPE", "DISTANCE" | "PROTRACTOR", ..]) => 4,
             _ => words.len(),
@@ -255,6 +286,13 @@ impl<'a> Words<'a> {
 
     fn order(&self, other: &Self) -> std::cmp::Ordering {
         self.first().total_cmp(&other.first())
+    }
+
+    /// Whether all points of another line are corners of this one.
+    fn has_corners(&self, other: &Self, tolerance: f64) -> bool {
+        let is_near = |a: &[f64; 3], b: &[f64; 3]| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= tolerance);
+        let corners = self.numbers.as_chunks::<3>().0;
+        other.numbers.as_chunks::<3>().0.iter().all(|point| corners.iter().any(|corner| is_near(corner, point)))
     }
 
     fn equals(&self, other: &Self, tolerance: f64) -> bool {

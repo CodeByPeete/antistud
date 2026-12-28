@@ -6,6 +6,7 @@ mod controls;
 mod device;
 mod files;
 mod folder;
+mod inputs;
 mod library;
 mod overlays;
 mod panels;
@@ -22,6 +23,7 @@ mod window;
 mod words;
 mod work;
 
+use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 /// Shows the app in the element `main`.
@@ -35,8 +37,9 @@ pub fn start_page() {
     dioxus::web::launch::launch_cfg(shell::Shell, dioxus::web::Config::new());
 }
 
-/// Does packed work, in a worker beside the page. Both texts are JSON.
+/// Does packed work, in a worker beside the page. Both texts are JSON. `progress` is told how far it is, from 0 to 1.
 #[wasm_bindgen]
-pub fn do_job(job: &str) -> Option<String> {
-    work::do_packed(job)
+pub fn do_job(job: &str, progress: &js_sys::Function) -> Result<String, JsError> {
+    console_error_panic_hook::set_once();
+    Ok(work::do_packed(job, progress)?)
 }

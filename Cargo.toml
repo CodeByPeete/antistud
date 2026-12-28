@@ -28,6 +28,8 @@ png = "0.18"
 pollster = "1"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
+skrifa = { version = "0.50", default-features = false, features = ["std"] }
+spade = "2.15"
 tracing = "0.1"
 tracing-wasm = "0.2"
 wasm-bindgen = "0.2"
@@ -50,6 +52,24 @@ opt-level = 3
 lto = "fat"
 codegen-units = 1
 panic = "abort"
+
+# The page is loaded before it is used, so what draws no frame and calculates nothing is built small.
+[profile.page]
+inherits = "release"
+
+[profile.page.package]
+naga = { opt-level = "s" }
+wgpu-core = { opt-level = "s" }
+wgpu-hal = { opt-level = "s" }
+glow = { opt-level = "s" }
+wgpu = { opt-level = "s" }
+dioxus-html = { opt-level = "s" }
+dioxus-web = { opt-level = "s" }
+dioxus-core = { opt-level = "s" }
+serde_json = { opt-level = "s" }
+read-fonts = { opt-level = "s" }
+skrifa = { opt-level = "s" }
+png = { opt-level = "s" }
 
 [profile.page-quick]
 inherits = "dev"

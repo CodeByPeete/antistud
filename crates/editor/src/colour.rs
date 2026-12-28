@@ -1,7 +1,7 @@
-use ldraw::{Change, Colour, Document, LineId, Meaning, Paint, Palette};
-use tools::Select;
+use ldraw::{Colour, Paint, Palette};
+use tools::{SettingValue, Start, Tool};
 
-use crate::{Editor, Problem, Step};
+use crate::{Editor, Problem, Trial};
 
 /// Reads a colour as people and browsers write it: a number, `0x2RRGGBB` or `#rrggbb`.
 pub fn read_colour(text: &str) -> Option<Colour> {
@@ -41,27 +41,15 @@ impl TypedColour {
 impl Editor {
     /// Gives everything that is selected a colour.
     pub fn colour_selection(&mut self, colour: Colour) -> Result<(), Problem> {
-        let part = self.part().ok_or(Problem::NoPart)?;
-        let lines = &part.selection().lines;
-        if lines.is_empty() {
-            return Err(Problem::NothingSelected);
-        }
-        let edit =
-            lines.iter().filter_map(|line| Some(Change::Replace(*line, coloured(part.document(), *line, colour)?)));
-        self.edit(&edit.collect(), Select::Same, Step::New)
+        let tool = Tool::named("colour").ok_or_else(|| Problem::UnknownCommand("colour".into()))?;
+        self.apply_now(tool, [("colour".to_owned(), colour.write())].into()).map(drop)
     }
 }
 
-/// The text of a line with another colour. Nothing if it has none or that one already.
-fn coloured(document: &Document, line: LineId, colour: Colour) -> Option<String> {
-    let line = document.line(line)?;
-    let text = line.text();
-    let before = if matches!(line.meaning(), Meaning::Textured(_)) { text.find("!:")? + 2 } else { 0 };
-    let start = before + text[before..].find(|c: char| !c.is_whitespace())?;
-    let after =
-        &text[start..].strip_prefix(['1', '2', '3', '4', '5']).filter(|rest| rest.starts_with(char::is_whitespace))?;
-    let from = text.len() - after.trim_start().len();
-    let to = from + text[from..].find(char::is_whitespace)?;
-    let new = colour.to_string();
-    (text[from..to] != new).then(|| format!("{}{new}{}", &text[..from], &text[to..]))
+impl Trial {
+    /// The colour that the tool uses, if it is one that others should go on with.
+    pub(crate) fn colour(&self) -> Option<Colour> {
+        let field = self.tool.fields.iter().find(|field| field.start == Some(Start::Colour))?;
+        Colour::read(self.setup.get(field.id)?, &field.kind)
+    }
 }

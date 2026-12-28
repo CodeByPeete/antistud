@@ -125,6 +125,11 @@ impl<S: Scalar> Vector<S> {
         Self([b * f - c * e, c * d - a * f, a * e - b * d])
     }
 
+    /// The direction at right angles to a triangle, as long as twice its area.
+    pub fn normal([a, b, c]: [Self; 3]) -> Self {
+        (b - a).cross(c - a)
+    }
+
     /// The length.
     pub fn length(self) -> S {
         self.dot(self).root()
@@ -140,12 +145,23 @@ impl<S: Scalar> Vector<S> {
     /// The angle to another direction in degrees, from 0 to 180. Zero if either has no length.
     pub fn angle(self, other: Self) -> f64 {
         let (a, b) = (self.real(), other.real());
-        a.cross(b).length().atan2(a.dot(b)).to_degrees()
+        // Without the sum, a dot product of -0 would make half a turn of no length.
+        a.cross(b).length().atan2(a.dot(b) + 0.0).to_degrees()
     }
 
     /// The point this far on the way to another one; 0 is here, 1 is there.
     pub fn toward(self, other: Self, part: S) -> Self {
         self + (other - self) * part
+    }
+
+    /// The middle of some points, or nothing if there are none.
+    pub fn mean(points: impl IntoIterator<Item = Self>) -> Option<Self> {
+        let (mut sum, mut count) = (Self::ZERO, S::ZERO);
+        for point in points {
+            (sum, count) = (sum + point, count + S::ONE);
+        }
+        let [x, y, z] = sum.0;
+        Some(Self([x.over(count)?, y.over(count)?, z.over(count)?]))
     }
 
     /// Whether every coordinate is a usable number.

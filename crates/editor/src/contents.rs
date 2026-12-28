@@ -15,12 +15,13 @@ pub struct Contents {
 }
 
 /// What a line can draw, those with the most work in them first.
-const KINDS: [&str; 8] = [
+const KINDS: [&str; 9] = [
     shape_name(ShapeKind::Quad),
     shape_name(ShapeKind::Triangle),
     shape_name(ShapeKind::Line),
     shape_name(ShapeKind::Conditional),
     SUBPART,
+    SOLID,
     shape_name(ShapeKind::Vertex),
     shape_name(ShapeKind::Distance),
     shape_name(ShapeKind::Protractor),
@@ -52,6 +53,7 @@ impl Contents {
                 change(self.files.entry(reference.name.to_lowercase()).or_default());
                 SUBPART
             }
+            Drawn::Solid { .. } => SOLID,
             Drawn::Shape(shape) => {
                 if matches!(shape.kind(), ShapeKind::Distance | ShapeKind::Protractor) {
                     if comes {
@@ -69,6 +71,7 @@ impl Contents {
 }
 
 const SUBPART: &str = "Subpart";
+const SOLID: &str = "Solid";
 
 const fn shape_name(kind: ShapeKind) -> &'static str {
     match kind {
@@ -87,6 +90,7 @@ pub fn kind_name(meaning: &Meaning) -> &'static str {
     match (Drawn::of(meaning), meaning) {
         (Some(Drawn::Shape(shape)), _) => shape_name(shape.kind()),
         (Some(Drawn::Reference(_)), _) => SUBPART,
+        (Some(Drawn::Solid { .. }), _) => SOLID,
         (None, Meaning::Backdrop(_)) => "Picture",
         _ => "Text",
     }

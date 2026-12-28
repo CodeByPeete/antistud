@@ -405,19 +405,20 @@ impl Hand {
     /// go there too, or to the only used file that is selected.
     pub fn press_twice(&self, sight: &Sight<'_>, at: [f64; 2]) -> Vec<Deed> {
         let Some(shown) = sight.at(at).filter(|_| sight.viewing.adding.is_none()) else { return Vec::new() };
-        let Shown { eye, view, .. } = shown;
+        let Shown { eye, view, .. } = &shown;
         let [x, y] = inside(view.frame.area, at);
         let there = view.frame.unproject(x, y);
         let surface = sight.editor.first_surface(there, view.frame.away());
-        let centre = surface.map_or(there, |(_, _, at)| at);
-        let camera = Camera { centre, ..sight.viewing.eyes[eye].camera };
+        let body = sight.editor.part().and_then(|part| shown.body_at(part, [x, y]));
+        let centre = body.or(surface.map(|(_, _, at)| at)).unwrap_or(there);
+        let camera = Camera { centre, ..sight.viewing.eyes[*eye].camera };
         let place = match sight.editor.selected_references().len() {
             1 => Some(EditDeed::PlaceOnSubpart),
             _ if sight.viewing.act == Act::Select => None,
             _ => surface.map(|(line, inside, at)| EditDeed::Place(line, inside, at)),
         };
         let place = place.map(|place| Deed::Edit(Box::new(place)));
-        std::iter::once(Deed::View(ViewDeed::Look(eye, camera))).chain(place).collect()
+        std::iter::once(Deed::View(ViewDeed::Look(*eye, camera))).chain(place).collect()
     }
 
     /// Lets go of everything, as when the system takes the pointer away.

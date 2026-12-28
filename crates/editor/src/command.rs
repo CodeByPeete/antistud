@@ -342,7 +342,7 @@ impl Command {
     pub fn usual_setup(&self, editor: &Editor, viewing: &Viewing) -> Setup {
         match &self.action {
             Action::Ask(form) | Action::With(form) => (form.usual)(editor, viewing),
-            Action::Try(tool) => tool.usual_setup(),
+            Action::Try(tool) => editor.begin(viewing, tool),
             _ => Setup::new(),
         }
     }
@@ -380,8 +380,8 @@ impl Editor {
                 (form.run)(self, viewing, &setup)
             }
             Action::Try(tool) => {
-                self.try_tool(tool)?;
-                values.iter().try_for_each(|(field, value)| self.set(field, value))?;
+                self.try_tool(viewing, tool)?;
+                values.iter().try_for_each(|(field, value)| self.set(viewing, field, value))?;
                 Ok(Done::default())
             }
         }

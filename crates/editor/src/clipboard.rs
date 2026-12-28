@@ -1,8 +1,6 @@
 //! Copying lines, also out of used files, and putting them into a part.
 
-use std::collections::BTreeSet;
-
-use ldraw::{Change, Drawn, Line, Outline};
+use ldraw::{Change, Drawn, Line};
 use mesh::Matrix;
 use tools::{Clip, Kinds, Select, Selection};
 
@@ -37,8 +35,8 @@ impl Editor {
                     false => selection.has_points(points),
                 })
         };
-        let lines: BTreeSet<_> = document.lines().filter(|line| is_deleted(line)).map(|line| line.id()).collect();
-        let edit = Outline::accompanied(document, lines).into_iter().map(Change::Remove).collect();
+        let lines = document.lines().filter(|line| is_deleted(line)).map(|line| line.id());
+        let edit = document.with_statements(lines).into_iter().map(Change::Remove).collect();
         self.edit(&edit, Select::These(Selection::default()), Step::New)
     }
 
