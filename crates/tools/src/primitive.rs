@@ -147,7 +147,10 @@ impl MakePrimitive {
             Detail::Own => self.divisions,
         };
         let segments = if self.look == Look::Sphere { 1 } else { self.part.edges(divisions, self.segments) };
-        let band = Band { size: self.size, width: self.width };
+        // Names and files have 4 places.
+        let [size, width, major, minor] =
+            [self.size, self.width, self.major, self.minor].map(|size| size.round_places(4));
+        let band = Band { size, width };
         let form = match self.look {
             Look::Circle => Form::Circle,
             Look::Ring => Form::Ring(band),
@@ -159,8 +162,8 @@ impl MakePrimitive {
                     TorusSide::Tube => Side::Tube,
                 },
                 across: if self.mixed { self.across } else { divisions },
-                major: self.major,
-                minor: self.minor,
+                major,
+                minor,
             }),
             Look::Cylinder => Form::Cylinder,
             Look::PlainCylinder => Form::PlainCylinder,
@@ -175,7 +178,12 @@ impl MakePrimitive {
             Look::Tangent => Form::Tangent,
             Look::Sphere => Form::Sphere,
         };
-        let wrong = if self.part == Part::Own && self.look != Look::Sphere { "segments" } else { "divisions" };
+        let wrong = match self.look {
+            Look::Torus if (1..=divisions).contains(&segments) => "minor",
+            Look::Sphere => "divisions",
+            _ if self.part == Part::Own => "segments",
+            _ => "divisions",
+        };
         Primitive::new(form, divisions, segments, self.clockwise).ok_or_else(|| WrongSetting { id: wrong.into() })
     }
 }
@@ -193,22 +201,33 @@ impl Operation for MakePrimitive {
             text: primitive.file(None),
             is_official: primitive.is_official(),
         };
-        Ok(Output { file: Some(file), ..made(input.place, &primitive.shapes()) })
+        Ok(Output { file: Some(file), ..made(input.place, Vec::new(), &primitive.shapes()) })
     }
 }
 
-/// What a tool answers that adds these shapes.
-pub(crate) fn made(place: Place, shapes: &[Shape]) -> Output {
-    let number = |wanted: &[ShapeKind]| shapes.iter().filter(|shape| wanted.contains(&shape.kind())).count();
+/// What a tool answers that adds these lines.
+pub(crate) fn added(place: Place, lines: Vec<String>, counts: Vec<Count>) -> Output {
+    Output {
+        edit: Edit { changes: vec![Change::Insert(place, lines)] },
+        select: Select::Added,
+        counts,
+        ..Output::default()
+    }
+}
+
+/// What a tool answers that adds these shapes, below lines that say something about them.
+pub(crate) fn made(place: Place, mut lines: Vec<String>, shapes: &[Shape]) -> Output {
+    let count = |wanted: &[ShapeKind], one, several| {
+        Count::new(shapes.iter().filter(|shape| wanted.contains(&shape.kind())).count(), one, several)
+    };
     let mut counts = vec![
-        Count::new(number(&[ShapeKind::Triangle, ShapeKind::Quad]), "surface", "surfaces"),
-        Count::new(number(&[ShapeKind::Line]), "edge", "edges"),
-        Count::new(number(&[ShapeKind::Conditional]), "conditional line", "conditional lines"),
+        count(&[ShapeKind::Triangle, ShapeKind::Quad], "surface", "surfaces"),
+        count(&[ShapeKind::Line], "edge", "edges"),
+        count(&[ShapeKind::Conditional], "conditional line", "conditional lines"),
     ];
     counts.retain(|count| count.number > 0);
-    let lines = shapes.iter().map(ToString::to_string).collect();
-    let edit = Edit { changes: vec![Change::Insert(place, lines)] };
-    Output { edit, select: Select::Added, counts, ..Output::default() }
+    lines.extend(shapes.iter().map(ToString::to_string));
+    added(place, lines, counts)
 }
 
 /// How much of a sample a text has.
@@ -234,7 +253,7 @@ pub fn coverage(text: &Document, sample: &Document) -> Option<Coverage> {
     let wanted: HashSet<String> = drawn(sample).map(|(_, line)| line).collect();
     let (same, others): (Vec<_>, Vec<_>) = drawn(text).partition(|(_, line)| wanted.contains(line));
     let found: HashSet<String> = same.into_iter().map(|(_, line)| line).collect();
-    let first = others.first().and_then(|(at, _)| Some((at + 1, text.line_at(*at)?.text().to_owned())));
+    let first_other = others.first().and_then(|(at, _)| Some((at + 1, text.line_at(*at)?.text().to_owned())));
     let percent = 100.0 * found.len() as f64 / wanted.len() as f64;
-    (!wanted.is_empty()).then_some(Coverage { percent, first_other: first })
+    (!wanted.is_empty()).then_some(Coverage { percent, first_other })
 }

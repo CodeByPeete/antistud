@@ -1,5 +1,7 @@
 //! Round primitives: circles, discs, rings, cones, cylinders, tori and spheres with any number of edges.
 
+use std::ops::{Range, RangeInclusive};
+
 use decimal::Decimal;
 use mesh::{Scalar, Vector};
 
@@ -42,6 +44,23 @@ pub enum Form {
     Sphere,
 }
 
+/// The forms without sizes with the word for them in names of files, and their title with `#` for the part of the circle.
+const PLAIN: [(Form, &str, &str); 13] = [
+    (Form::Circle, "edge", "Circle #"),
+    (Form::Disc, "disc", "Disc #"),
+    (Form::NegativeDisc, "ndis", "Disc Negative #"),
+    (Form::TruncatedNegativeDisc, "tndis", "Disc Negative Truncated #"),
+    (Form::Tangent, "tang", "Disc Negative Tangent #"),
+    (Form::Chord, "chrd", "Chord #"),
+    (Form::Cylinder, "cyli", "Cylinder #"),
+    (Form::PlainCylinder, "cyli2", "Cylinder #  without Conditional Lines"),
+    (Form::SlopedCylinder, "cyls", "Cylinder Sloped #"),
+    (Form::ConvexSlopedCylinder, "cyls2", "Cylinder Sloped # Convex"),
+    (Form::HelicalCylinder, "cylh", "Cylinder Helical #"),
+    (Form::HelicalEdge, "edgh", "Cylinder Helical Edge #"),
+    (Form::Sphere, "sphe", "Sphere #"),
+];
+
 /// The two circles of a ring or a cone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Band {
@@ -73,6 +92,17 @@ pub enum Side {
     Outside,
     /// All of it.
     Tube,
+}
+
+impl Side {
+    /// The letter for it in names of files, and the word in titles.
+    const fn words(self) -> (char, &'static str) {
+        match self {
+            Self::Inside => ('i', "Inside"),
+            Self::Outside => ('o', "Outside"),
+            Self::Tube => ('q', "Tube"),
+        }
+    }
 }
 
 /// How many edges a circle has at most when primitives are shown with finer curves: a multiple of 8 from 8 to 96.
@@ -107,17 +137,20 @@ pub struct Primitive {
 }
 
 impl Primitive {
-    /// A primitive with `segments` edges out of `divisions` that a full circle has. Nothing if there are fewer than 3
-    /// divisions, more segments than divisions, a size that isn't above 0, or a sphere whose divisions 4 doesn't
-    /// divide.
+    /// How many edges a full circle can have.
+    pub const DIVISIONS: RangeInclusive<u32> = 3..=360;
+
+    /// A primitive with `segments` edges out of `divisions` that a full circle has. Nothing if a circle has a number of
+    /// edges outside of [`Primitive::DIVISIONS`], if there are more segments than divisions, a size that isn't above 0,
+    /// a torus whose tube is too thin for 4 places, or a sphere whose divisions 4 doesn't divide.
     pub fn new(form: Form, divisions: u32, segments: u32, clockwise: bool) -> Option<Self> {
         let sizes = match form {
             Form::Ring(band) | Form::Cone(band) => !band.size.is_negative() && band.width > Decimal::ZERO,
-            Form::Torus(torus) => torus.across >= 3 && torus.major > Decimal::ZERO && torus.minor > Decimal::ZERO,
+            Form::Torus(torus) => Self::DIVISIONS.contains(&torus.across) && torus.ratio() > Decimal::ZERO,
             Form::Sphere => divisions.is_multiple_of(4),
             _ => true,
         };
-        let is_possible = sizes && divisions >= 3 && (1..=divisions).contains(&segments);
+        let is_possible = sizes && Self::DIVISIONS.contains(&divisions) && (1..=divisions).contains(&segments);
         is_possible.then_some(Self { form, divisions, segments, clockwise })
     }
 
@@ -132,8 +165,8 @@ impl Primitive {
             Some(_) => return None,
         };
         let (form, fraction) = named(name).or_else(|| torus_in(name, file, quality))?;
-        let [segments, divisions] = reduced(fraction)?;
-        let times = (quality.edges() / divisions).max(1);
+        let [segments, divisions] = reduced(fraction);
+        let times = quality.edges().checked_div(divisions)?.max(1);
         Self::new(form, divisions * times, segments * times, false)
     }
 
@@ -159,44 +192,34 @@ impl Primitive {
 
     fn build(&self, finish: impl Fn(Decimal) -> Decimal) -> Vec<Shape> {
         let one = Decimal::ONE;
-        let height = |step: i64| Decimal::from(4 * step as i32).over(self.count(self.divisions)).unwrap_or_default();
+        let height = |step: i64| number(4 * step).over(number(self.divisions)).unwrap_or_default();
+        let edge = |ends| Shape::line(Colour::EDGE, ends);
+        let triangle = |corners| Shape::triangle(Colour::MAIN, corners);
         let shapes = match self.form {
-            Form::Circle => self.steps(|a, b| Shape::line(Colour::EDGE, [self.at(a), self.at(b)])),
-            Form::HelicalEdge => self
-                .steps(|a, b| Shape::line(Colour::EDGE, [a, b].map(|step| raised(self.at(step), one, height(step))))),
-            Form::Disc => self.steps(|a, b| Shape::triangle(Colour::MAIN, [Point::ZERO, self.at(a), self.at(b)])),
-            Form::Chord => self.steps(|a, b| Shape::triangle(Colour::MAIN, [self.at(0), self.at(a), self.at(b)])),
+            Form::Circle => self.steps(|a, b| edge([self.at(a), self.at(b)])),
+            Form::HelicalEdge => self.steps(|a, b| edge([a, b].map(|step| raised(self.at(step), one, height(step))))),
+            Form::Disc => self.steps(|a, b| triangle([Point::ZERO, self.at(a), self.at(b)])),
+            Form::Chord => self.steps(|a, b| triangle([self.at(0), self.at(a), self.at(b)])),
             Form::NegativeDisc => self.around(4, None),
             Form::TruncatedNegativeDisc => self.around(4, Some(self.at(self.segments.into())[2])),
             Form::Tangent => self.around(16, None),
             Form::Ring(Band { size, width }) => {
-                let flat = |radius| move |point, _| raised(point, radius, Decimal::ZERO);
-                self.wall(flat(size), flat(size + width), None)
+                self.wall(None, |point, _| [size + width, size].map(|radius| raised(point, radius, Decimal::ZERO)))
             }
-            Form::Cone(Band { size, width }) => {
-                let bottom = |point, _| raised(point, size + width, Decimal::ZERO);
-                let top = |point, _| raised(point, size, one);
-                // At the tip of a full cone all points of the upper circle are the same one.
-                self.wall(bottom, top, Some(if size.is_zero() { &bottom } else { &top }))
-            }
-            Form::Cylinder | Form::PlainCylinder => {
-                let top = |point, _| raised(point, one, one);
-                let sides: Side3<'_> = &top;
-                self.wall(|point, _| point, top, (self.form == Form::Cylinder).then_some(sides))
-            }
+            // At the tip of a full cone all points of the upper circle are the same one.
+            Form::Cone(Band { size, width }) => self
+                .wall(Some(if size.is_zero() { LOWER } else { UPPER }), |point, _| {
+                    [raised(point, size, one), raised(point, size + width, Decimal::ZERO)]
+                }),
+            Form::Cylinder => self.wall(Some(UPPER), |point, _| [raised(point, one, one), point]),
+            Form::PlainCylinder => self.wall(None, |point, _| [raised(point, one, one), point]),
             Form::SlopedCylinder => {
-                let top = |point: Point, step| raised(point, one, one - self.at(step)[0]);
-                self.wall(|point, _| point, top, Some(&top))
+                self.wall(Some(UPPER), |point, step| [raised(point, one, one - self.at(step)[0]), point])
             }
             Form::ConvexSlopedCylinder => {
-                let mirrored = |point: Point, _| Vector([-point[0], point[1], point[2]]);
-                let top = |point: Point, _| Vector([-point[0], point[0], point[2]]);
-                self.wall(mirrored, top, Some(&mirrored))
+                self.wall(Some(LOWER), |Vector([x, y, z]), _| [Vector([-x, x, z]), Vector([-x, y, z])])
             }
-            Form::HelicalCylinder => {
-                let top = |point, step| raised(point, one, height(step));
-                self.wall(|point, _| point, top, Some(&|point, _| point))
-            }
+            Form::HelicalCylinder => self.wall(Some(LOWER), |point, step| [raised(point, one, height(step)), point]),
             Form::Torus(torus) => self.torus(&torus),
             Form::Sphere => self.sphere(),
         };
@@ -217,10 +240,6 @@ impl Primitive {
         self.segments == self.divisions
     }
 
-    fn count(&self, number: u32) -> Decimal {
-        Decimal::from(number as i32)
-    }
-
     fn steps(&self, make: impl Fn(i64, i64) -> Shape) -> Vec<Shape> {
         (0..self.segments.into()).map(|step| make(step, step + 1)).collect()
     }
@@ -234,26 +253,22 @@ impl Primitive {
         Vector([cos - sin * length, 0.0, sin + cos * length]).map(rounded)
     }
 
-    /// Quads between two curves, which both follow the circle. `sides` gives the control points of the conditional
-    /// lines between the quads, from a neighbour on the circle and the number of the line.
-    fn wall(
-        &self,
-        bottom: impl Fn(Point, i64) -> Point,
-        top: impl Fn(Point, i64) -> Point,
-        sides: Option<Side3<'_>>,
-    ) -> Vec<Shape> {
-        let ends = |step| [top(self.at(step), step), bottom(self.at(step), step)];
+    /// Quads between two curves, which both follow the circle. `ends` gives the points of the upper and the lower one
+    /// from a point of the circle and the number of the line there. Lines between the quads bend by the neighbours on
+    /// the curve that `bends` chooses.
+    fn wall(&self, bends: Option<fn([Point; 2]) -> Point>, ends: impl Fn(Point, i64) -> [Point; 2]) -> Vec<Shape> {
         let mut shapes = self.steps(|a, b| {
-            let ([above, below], [next_above, next_below]) = (ends(a), ends(b));
+            let ([above, below], [next_above, next_below]) = (ends(self.at(a), a), ends(self.at(b), b));
             Shape::quad(Colour::MAIN, [next_below, below, above, next_above])
         });
-        if let Some(sides) = sides {
+        if let Some(chosen) = bends {
             let last = i64::from(self.segments);
             shapes.extend((0..=last - i64::from(self.is_closed())).map(|step| {
                 let is_open = |end| !self.is_closed() && step == end;
                 let before = if is_open(0) { self.beyond(step, -1.0) } else { self.at(step - 1) };
                 let after = if is_open(last) { self.beyond(step, 1.0) } else { self.at(step + 1) };
-                Shape::conditional(Colour::EDGE, ends(step), [sides(before, step), sides(after, step)])
+                let controls = [before, after].map(|point| chosen(ends(point, step)));
+                Shape::conditional(Colour::EDGE, ends(self.at(step), step), controls)
             }));
         }
         shapes
@@ -261,34 +276,27 @@ impl Primitive {
 
     /// Triangles between the circle and a regular polygon around it, whose sides touch the circle at whole multiples
     /// of its angle. `cut` is where the first corner of a square ends instead.
-    fn around(&self, sides: u32, cut: Option<Decimal>) -> Vec<Shape> {
-        let half = std::f64::consts::PI / f64::from(sides);
+    fn around(&self, sides: i64, cut: Option<Decimal>) -> Vec<Shape> {
+        let half = std::f64::consts::PI / sides as f64;
         let corner = |number: i64| {
             let (sin, cos) = (half * (2 * number + 1) as f64).sin_cos();
             let corner = Vector([cos, 0.0, sin]).map(|value| rounded(value / half.cos()));
             Vector([corner[0], corner[1], cut.filter(|_| number == 0).unwrap_or(corner[2])])
         };
-        let turn = |number, point| Shape::triangle(Colour::MAIN, [corner(number), corner(number + 1), point]);
-        let mut shapes = Vec::new();
-        let mut number = 0;
-        for step in 0..i64::from(self.segments) {
-            // The polygon turns where one of its sides touches the circle, which can be in the middle of an edge. Then
-            // the nearer end of the edge fills the turn.
-            let (middle, end) = ((2 * step + 1) * i64::from(sides), 2 * (step + 1) * i64::from(sides));
-            let touches = |number: i64| 2 * (number + 1) * i64::from(self.divisions);
-            while touches(number) < middle {
-                shapes.push(turn(number, self.at(step)));
-                number += 1;
-            }
-            shapes.push(Shape::triangle(Colour::MAIN, [corner(number), self.at(step + 1), self.at(step)]));
-            while touches(number) <= end {
-                if touches(number) < end {
-                    shapes.push(turn(number, self.at(step + 1)));
-                }
-                number += 1;
-            }
-        }
-        shapes
+        // Places on the circle count in parts of half an edge, so that all of these are whole numbers.
+        let side = 2 * i64::from(self.divisions);
+        // The polygon turns where one of its sides touches the circle, which can be in the middle of an edge. Then the
+        // nearer end of the edge fills the turn.
+        let turns = |places: Range<i64>, step| {
+            let turned = (0..sides).filter(move |number| places.contains(&((number + 1) * side)));
+            turned.map(move |number| [corner(number), corner(number + 1), self.at(step)])
+        };
+        let triangles = (0..i64::from(self.segments)).flat_map(|step| {
+            let [start, middle, end] = [0, 1, 2].map(|half| (2 * step + half) * sides);
+            let along = [corner((middle - 1) / side), self.at(step + 1), self.at(step)];
+            turns(start + 1..middle, step).chain([along]).chain(turns(middle..end, step + 1))
+        });
+        triangles.map(|corners| Shape::triangle(Colour::MAIN, corners)).collect()
     }
 
     fn torus(&self, torus: &Torus) -> Vec<Shape> {
@@ -348,16 +356,8 @@ impl Primitive {
         let z = |edge| Vector([1.0 - side(edge), side(edge), 0.0]);
         let x = |edge| Vector([0.0, 1.0 - side(edge), side(edge)]);
         let at = |i: usize, j: usize| {
-            let point = if i + j == edges {
-                x(j)
-            } else if i == 0 {
-                z(edges - j)
-            } else if j == 0 {
-                y(i)
-            } else {
-                y(i) + x(edges - i) + z(edges - j) + x(j) + y(i + j) + z(edges - i - j) - x(0) - y(0) - z(0)
-            };
-            Vector::to(point.unit().unwrap_or_default())
+            let along = y(i) + x(edges - i) + z(edges - j) + x(j) + y(i + j) + z(edges - i - j);
+            Vector::to((along - x(0) - y(0) - z(0)).unit().unwrap_or_default())
         };
         let mut shapes = Vec::new();
         let mut lines = Vec::new();
@@ -373,9 +373,8 @@ impl Primitive {
                 let before = if i > 0 { at(i - 1, j + 1) } else { a - az };
                 let beside = if is_last { b - ax } else { at(i + 1, j + 1) };
                 let below = if j > 0 { at(i + 1, j - 1) } else { a - ay };
-                lines.push(Shape::conditional(Colour::EDGE, [a, b], [before, c]));
-                lines.push(Shape::conditional(Colour::EDGE, [b, c], [a, beside]));
-                lines.push(Shape::conditional(Colour::EDGE, [a, c], [b, below]));
+                let sides = [([a, b], [before, c]), ([b, c], [a, beside]), ([a, c], [b, below])];
+                lines.extend(sides.map(|(ends, controls)| Shape::conditional(Colour::EDGE, ends, controls)));
             }
         }
         shapes.extend(lines);
@@ -386,68 +385,60 @@ impl Primitive {
     fn fraction(&self) -> [u32; 2] {
         let fraction = if self.form == Form::Sphere { [1, 8] } else { [self.segments, self.divisions] };
         match reduced(fraction) {
-            Some([_, 1]) => [4, 4],
-            Some([1, 2]) => [2, 4],
-            Some(fraction) => fraction,
-            None => [self.segments, self.divisions],
+            [_, 1] => [4, 4],
+            [1, 2] => [2, 4],
+            fraction => fraction,
         }
     }
 
     /// How much of a circle it has.
     fn part(&self) -> Decimal {
-        let [upper, lower] = self.fraction().map(|number| self.count(number));
+        let [upper, lower] = self.fraction().map(number);
         upper.over(lower).unwrap_or_default()
     }
 
-    /// The name other files refer to it by, with the folder for all numbers of edges but 16.
-    pub fn name(&self) -> String {
+    /// The name of its file without folder and ending, and its title without its detail.
+    fn words(&self) -> [String; 2] {
         let [upper, lower] = self.fraction();
-        let sizes = |band: &Band| match short(band.width) {
-            width if width == "1" => short(band.size),
-            width => format!("{}w{width}", short(band.size)),
+        let part = with_place(self.part());
+        let band = |word: &str, title: &str, Band { size, width }: Band| {
+            let (size, width) = (short(size), short(width));
+            let widths =
+                if width == "1" { Default::default() } else { [format!("w{width}"), format!(" Width {width}")] };
+            [format!("{upper}-{lower}{word}{size}{}", widths[0]), format!("{title} {size:>2} x {part}{}", widths[1])]
         };
-        let kind = match &self.form {
-            Form::Circle => "edge",
-            Form::Disc => "disc",
-            Form::NegativeDisc => "ndis",
-            Form::TruncatedNegativeDisc => "tndis",
-            Form::Tangent => "tang",
-            Form::Chord => "chrd",
-            Form::Ring(band) => &format!("ring{}", sizes(band)),
-            Form::Cone(band) => &format!("con{}", sizes(band)),
-            Form::Cylinder => "cyli",
-            Form::PlainCylinder => "cyli2",
-            Form::SlopedCylinder => "cyls",
-            Form::ConvexSlopedCylinder => "cyls2",
-            Form::HelicalCylinder => "cylh",
-            Form::HelicalEdge => "edgh",
-            Form::Sphere => "sphe",
-            Form::Torus(_) => "",
-        };
-        let name = match &self.form {
+        match self.form {
+            Form::Ring(sizes) => band("ring", "Ring", sizes),
+            Form::Cone(sizes) => band("con", "Cone", sizes),
             Form::Torus(torus) => {
+                let (letter, side) = torus.side.words();
                 let first = if torus.minor < torus.major { "t" } else { "r" };
-                let mixed = if self.is_mixed() { "m" } else { "" };
+                let (mixed, part) = if self.is_mixed() { ("m", long(self.part())) } else { ("", part) };
                 let sweep = match [upper, lower] {
                     [4, 4] => "01".to_owned(),
                     [2, 4] => "02".to_owned(),
                     [1, lower] if lower < 100 => format!("{lower:02}"),
                     [upper, lower] => format!("{upper}-{lower}"),
                 };
-                let side = match torus.side {
-                    Side::Inside => "i",
-                    Side::Outside => "o",
-                    Side::Tube => "q",
+                let ratio = long(torus.ratio());
+                let digits = match &*ratio {
+                    "1.0000" => "unit".to_owned(),
+                    _ => ratio.trim_start_matches('0').chars().filter(char::is_ascii_digit).take(4).collect(),
                 };
-                let ratio = match long(torus.ratio()) {
-                    ratio if ratio == "1.0000" => "unit".to_owned(),
-                    ratio => ratio.trim_start_matches('0').chars().filter(char::is_ascii_digit).take(4).collect(),
-                };
-                format!("{first}{mixed}{sweep}{side}{ratio}")
+                [format!("{first}{mixed}{sweep}{letter}{digits}"), format!("Torus {side}  1 x {ratio} x {part}")]
             }
-            _ => format!("{upper}-{lower}{kind}"),
-        };
+            form => {
+                let plain = PLAIN.iter().find(|(plain, ..)| *plain == form);
+                let words = plain.map(|(_, word, title)| [format!("{upper}-{lower}{word}"), title.replace('#', &part)]);
+                words.unwrap_or_default()
+            }
+        }
+    }
+
+    /// The name other files refer to it by, with the folder for all numbers of edges but 16.
+    pub fn name(&self) -> String {
         let folder = if self.divisions == 16 { String::new() } else { format!("{}\\", self.divisions) };
+        let [name, _] = self.words();
         format!("{folder}{name}.dat")
     }
 
@@ -458,43 +449,13 @@ impl Primitive {
 
     /// The first line of its file.
     pub fn title(&self) -> String {
-        let part = with_places(self.part(), 1);
-        let band = |kind: &str, band: &Band| {
-            let width = if short(band.width) == "1" { String::new() } else { format!(" Width {}", short(band.width)) };
-            format!("{kind} {:>2} x {part}{width}", short(band.size))
-        };
-        let title = match &self.form {
-            Form::Circle => format!("Circle {part}"),
-            Form::Disc => format!("Disc {part}"),
-            Form::NegativeDisc => format!("Disc Negative {part}"),
-            Form::TruncatedNegativeDisc => format!("Disc Negative Truncated {part}"),
-            Form::Tangent => format!("Disc Negative Tangent {part}"),
-            Form::Chord => format!("Chord {part}"),
-            Form::Ring(sizes) => band("Ring", sizes),
-            Form::Cone(sizes) => band("Cone", sizes),
-            Form::Cylinder => format!("Cylinder {part}"),
-            Form::PlainCylinder => format!("Cylinder {part}  without Conditional Lines"),
-            Form::SlopedCylinder => format!("Cylinder Sloped {part}"),
-            Form::ConvexSlopedCylinder => format!("Cylinder Sloped {part} Convex"),
-            Form::HelicalCylinder => format!("Cylinder Helical {part}"),
-            Form::HelicalEdge => format!("Cylinder Helical Edge {part}"),
-            Form::Sphere => format!("Sphere {part}"),
-            Form::Torus(torus) => {
-                let side = match torus.side {
-                    Side::Inside => "Inside",
-                    Side::Outside => "Outside",
-                    Side::Tube => "Tube",
-                };
-                let part = if self.is_mixed() { long(self.part()) } else { part };
-                format!("Torus {side}  1 x {} x {part}", long(torus.ratio()))
-            }
-        };
         let detail = match self.divisions {
             _ if self.is_mixed() => "Mixed-Mode ",
             ..16 => "Lo-Res ",
             16 => "",
             _ => "Hi-Res ",
         };
+        let [_, title] = self.words();
         format!("{detail}{title}")
     }
 
@@ -526,8 +487,8 @@ impl Primitive {
             let ratio = long(torus.ratio());
             let part = if self.is_closed() { "1.00".to_owned() } else { short(self.part()) };
             lines.extend([
-                format!("{MAJOR}{}", with_places(torus.major, 1)),
-                format!("{MINOR}{}", with_places(torus.minor, 1)),
+                format!("{MAJOR}{}", with_place(torus.major)),
+                format!("{MINOR}{}", with_place(torus.minor)),
                 format!("{SWEEP}{}/{} = {part}", self.segments, self.divisions),
                 "0 // 1 9 0 0 0 1 0 0 0 1 0 0 0 1 4-4edge.dat".to_owned(),
                 format!("0 // 1 12 1 0 0 {ratio} 0 0 0 0 {ratio} 0 1 0 4-4edge.dat"),
@@ -535,25 +496,28 @@ impl Primitive {
             ]);
         }
         let shapes = self.shapes();
-        let surfaces = shapes.iter().position(|shape| shape.kind() == ShapeKind::Conditional).unwrap_or(shapes.len());
-        lines.extend(shapes[..surfaces].iter().map(ToString::to_string));
-        if surfaces < shapes.len() && self.form != Form::Sphere {
-            lines.push("0 // conditional lines".to_owned());
+        let bend = shapes.iter().position(|shape| shape.kind() == ShapeKind::Conditional);
+        let bend = bend.filter(|_| self.form != Form::Sphere).map(|at| lines.len() + at);
+        lines.extend(shapes.iter().map(ToString::to_string));
+        if let Some(at) = bend {
+            lines.insert(at, "0 // conditional lines".to_owned());
         }
-        lines.extend(shapes[surfaces..].iter().map(ToString::to_string));
         lines.push("0 // Build by LDPartEditor (PrimGen 2.X)".to_owned());
         lines.join("\n")
     }
 }
 
 impl Torus {
+    /// How much smaller the tube is than the circle it follows, with 4 places. It is 0 if a size isn't above 0.
     fn ratio(&self) -> Decimal {
-        self.minor.over(self.major).unwrap_or_default()
+        let is_possible = self.major > Decimal::ZERO && self.minor > Decimal::ZERO;
+        self.minor.over(self.major).filter(|_| is_possible).unwrap_or_default().round_places(4)
     }
 }
 
-/// Gives a control point from a neighbour on the circle and the number of the line.
-type Side3<'a> = &'a dyn Fn(Point, i64) -> Point;
+/// Which curve of a wall has the control points of its lines.
+const UPPER: fn([Point; 2]) -> Point = |[above, _]| above;
+const LOWER: fn([Point; 2]) -> Point = |[_, below]| below;
 
 /// The comments that hold the sizes of a torus.
 const MAJOR: &str = "0 // Major Radius: ";
@@ -562,9 +526,13 @@ const SWEEP: &str = "0 // Segments(Sweep): ";
 
 /// The point after so many of the edges of a full circle with radius 1, from x to z. All primitives take its
 /// coordinates with 4 places and multiply them with their radius, so that they fit together.
-pub fn on_circle(step: i64, edges: u32) -> Point {
+fn on_circle(step: i64, edges: u32) -> Point {
     let (sin, cos) = (std::f64::consts::TAU / f64::from(edges) * step as f64).sin_cos();
     Vector([cos, 0.0, sin]).map(rounded)
+}
+
+fn number(value: impl Into<i128>) -> Decimal {
+    Decimal::new(value.into(), 0)
 }
 
 fn rounded(value: f64) -> Decimal {
@@ -576,19 +544,20 @@ fn raised(point: Point, radius: Decimal, height: Decimal) -> Point {
     Vector([point[0] * radius, height, point[2] * radius])
 }
 
-/// The shape without corners that are at the same place, such as those at the tip of a cone.
+/// The shape without corners that are at the same place, such as those at the tip of a cone. Nothing is left of it if all
+/// of them are on one line.
 fn whole(shape: Shape) -> Option<Shape> {
+    let points = shape.points();
     if !shape.kind().is_face() {
-        return (shape.points()[0] != shape.points()[1]).then_some(shape);
+        return (points[0] != points[1]).then_some(shape);
     }
-    let mut corners: Vec<Point> = Vec::new();
-    for corner in shape.points() {
-        if !corners.contains(corner) {
-            corners.push(*corner);
-        }
+    let is_new = |(at, point): &(usize, &Point)| !points[..*at].contains(point);
+    let corners: Vec<Point> = points.iter().enumerate().filter(is_new).map(|(_, point)| *point).collect();
+    match corners[..] {
+        [a, b, c] if (b - a).cross(c - a) != Point::ZERO => Some(Shape::triangle(shape.colour, [a, b, c])),
+        [a, b, c, d] => Some(Shape::quad(shape.colour, [a, b, c, d])),
+        _ => None,
     }
-    let kind = if corners.len() == 3 { ShapeKind::Triangle } else { shape.kind() };
-    Shape::new(kind, shape.colour, &corners)
 }
 
 /// A number with exactly 4 places.
@@ -598,29 +567,34 @@ fn long(value: Decimal) -> String {
 
 /// A number with 4 places without zeros at its end.
 fn short(value: Decimal) -> String {
-    long(value).trim_end_matches('0').trim_end_matches('.').to_owned()
+    value.round_places(4).to_f64().to_string()
 }
 
-/// The same, but with at least so many places.
-fn with_places(value: Decimal, least: usize) -> String {
-    let text = short(value);
-    if text.contains('.') { text } else { format!("{text}.{:0<least$}", "") }
+/// The same, but with at least one place.
+fn with_place(value: Decimal) -> String {
+    format!("{:?}", value.round_places(4).to_f64())
 }
 
-/// A fraction with the smallest numbers, or nothing if one of them is 0.
-fn reduced([upper, lower]: [u32; 2]) -> Option<[u32; 2]> {
-    let (mut a, mut b) = (upper, lower);
-    while b > 0 {
-        (a, b) = (b, a % b);
+/// A part of a circle with the smallest numbers. It isn't more than the whole circle.
+fn reduced([upper, lower]: [u32; 2]) -> [u32; 2] {
+    let upper = upper.min(lower);
+    let (mut common, mut rest) = (lower, upper);
+    while rest > 0 {
+        (common, rest) = (rest, common % rest);
     }
-    (upper > 0 && lower > 0).then(|| [upper.min(lower) / a, lower / a])
+    [upper, lower].map(|number| number / common.max(1))
+}
+
+/// The digits at the beginning of a text, and what follows.
+fn digits(text: &str) -> (&str, &str) {
+    text.split_at(text.find(|character: char| !character.is_ascii_digit()).unwrap_or(text.len()))
 }
 
 /// The form and the part of the circle that the name of a file says, without folder and ending.
 fn named(name: &str) -> Option<(Form, [u32; 2])> {
-    let (upper, rest) = name.split_once('-')?;
-    let kind = rest.trim_start_matches(|character: char| character.is_ascii_digit());
-    let fraction = [upper.parse().ok()?, rest[..rest.len() - kind.len()].parse().ok()?];
+    let (upper, rest) = digits(name);
+    let (lower, kind) = digits(rest.strip_prefix('-')?);
+    let fraction = [upper.parse().ok()?, lower.parse().ok()?];
     let number = |text: &str| -> Option<Decimal> {
         text.chars().all(|character| character.is_ascii_digit() || character == '.').then(|| text.parse().ok())?
     };
@@ -628,25 +602,13 @@ fn named(name: &str) -> Option<(Form, [u32; 2])> {
         let (size, width) = sizes.split_once('w').unwrap_or((sizes, "1"));
         Some(Band { size: number(size)?, width: number(width)? })
     };
-    let form = match kind {
-        "edge" => Form::Circle,
-        "disc" => Form::Disc,
-        "ndis" => Form::NegativeDisc,
-        "tndis" => Form::TruncatedNegativeDisc,
-        "tang" => Form::Tangent,
-        "chrd" => Form::Chord,
-        "cyli" => Form::Cylinder,
-        "cyli2" => Form::PlainCylinder,
-        "cyls" => Form::SlopedCylinder,
-        "cyls2" => Form::ConvexSlopedCylinder,
-        "cylh" => Form::HelicalCylinder,
-        "edgh" => Form::HelicalEdge,
-        "sphe" if reduced(fraction) == Some([1, 8]) => Form::Sphere,
-        _ => match kind.strip_prefix("con") {
-            Some(sizes) => Form::Cone(band(sizes)?),
-            // Old names are shorter, as they had to have 8 characters.
-            None => Form::Ring(["ring", "rin", "ri"].iter().find_map(|word| band(kind.strip_prefix(word)?))?),
-        },
+    let form = if let Some((form, ..)) = PLAIN.iter().find(|(_, word, _)| *word == kind) {
+        (*form != Form::Sphere || reduced(fraction) == [1, 8]).then_some(*form)?
+    } else if let Some(sizes) = kind.strip_prefix("con") {
+        Form::Cone(band(sizes)?)
+    } else {
+        // Old names are shorter, as they had to have 8 characters.
+        Form::Ring(["ring", "rin", "ri"].iter().find_map(|word| band(kind.strip_prefix(word)?))?)
     };
     Some((form, fraction))
 }
@@ -656,19 +618,14 @@ fn torus_in(name: &str, file: &Document, quality: Quality) -> Option<(Form, [u32
     let rest = name.strip_prefix(['t', 'r'])?;
     let rest = rest.strip_prefix('m').unwrap_or(rest);
     let rest = rest.trim_start_matches(|character: char| character.is_ascii_digit() || character == '-');
-    let side = match rest.chars().next()? {
-        'i' => Side::Inside,
-        'o' => Side::Outside,
-        'q' => Side::Tube,
-        _ => return None,
-    };
-    let ratio = &rest[1..];
-    if ratio != "unit" && !(ratio.len() == 4 && ratio.chars().all(|character| character.is_ascii_digit())) {
+    let mut sides = [Side::Inside, Side::Outside, Side::Tube].into_iter();
+    let (side, ratio) = sides.find_map(|side| Some((side, rest.strip_prefix(side.words().0)?)))?;
+    if ratio != "unit" && (ratio.len() != 4 || digits(ratio).0 != ratio) {
         return None;
     }
-    let comment = |start: &str| file.lines().find_map(|line| line.text().strip_prefix(start));
-    let [major, minor] = [comment(MAJOR)?.trim().parse().ok()?, comment(MINOR)?.trim().parse().ok()?];
-    let (segments, divisions) = comment(SWEEP)?.split('=').next()?.trim().split_once('/')?;
+    let comment = |start: &str| Some(file.lines().find_map(|line| line.text().strip_prefix(start))?.trim());
+    let (segments, divisions) = comment(SWEEP)?.split('=').next()?.split_once('/')?;
+    let [major, minor] = [comment(MAJOR)?.parse().ok()?, comment(MINOR)?.parse().ok()?];
     let torus = Torus { side, across: quality.edges(), major, minor };
     Some((Form::Torus(torus), [segments.trim().parse().ok()?, divisions.trim().parse().ok()?]))
 }

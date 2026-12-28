@@ -9,7 +9,7 @@ use std::fmt::Write;
 use common::{Given, run};
 use decimal::Decimal;
 use ldraw::primitive::{Band, Form, Primitive, Quality, Side, Torus};
-use ldraw::{Change, Document, Edit, FileKey, Layer, Library, Meaning, Palette, Place, flatten};
+use ldraw::{Change, Document, Edit, FileKey, Layer, Library, Meaning, Palette, Place, Point, flatten};
 use mesh::Vector;
 use tools::{Coverage, Fonts, Input, MakePrimitive, Refusal, Selection, Settings, Setup, Tool, Unreadable, coverage};
 
@@ -268,6 +268,45 @@ fn a_negative_disc_has_no_gaps() {
     }
 }
 
+/// Three corners on one line are no surface, so nothing is written for them.
+#[test]
+fn no_surface_is_a_line() {
+    for form in [Form::NegativeDisc, Form::TruncatedNegativeDisc, Form::Tangent] {
+        for (divisions, segments) in [(6, 2), (159, 40), (16, 16)] {
+            for shape in Primitive::new(form, divisions, segments, false).unwrap().shapes() {
+                let [a, b, c] = [0, 1, 2].map(|at| shape.points()[at]);
+                assert!((b - a).cross(c - a) != Point::ZERO, "{form:?} {divisions} {segments}: {shape}");
+            }
+        }
+    }
+}
+
+/// Names of files can say anything, so they must not lead to endless work, or to more than a full circle.
+#[test]
+fn fractions_in_names_have_limits() {
+    let finer = |name: &str| Primitive::finer(name, &Document::parse(""), Quality::new(56));
+    let whole = finer("4-4disc.dat");
+    assert!(whole.is_some() && finer("7-6disc.dat") == whole && finer("101-100disc.dat") == whole);
+    for name in ["99999999-100000000edge.dat", "1-361edge.dat", "0-4edge.dat", "4-0edge.dat", "+1-4edge.dat"] {
+        assert_eq!(finer(name), None, "{name}");
+    }
+    let torus = Torus { side: Side::Tube, across: 361, major: number("2"), minor: number("1") };
+    assert_eq!(Primitive::new(Form::Torus(torus), 16, 4, false), None);
+}
+
+/// Sizes have 4 places in names and files, so more of them must not make another primitive.
+#[test]
+fn sizes_of_primitives_have_4_places() {
+    let primitive = |setup: &[(&str, &str)]| {
+        let setup = setup.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
+        MakePrimitive::read(&setup).unwrap().primitive()
+    };
+    let ring = primitive(&[("look", "ring"), ("size", "3.00001"), ("width", "1.00004")]).unwrap();
+    assert!(ring.name() == "1-4ring3.dat" && ring.is_official());
+    let thin = [("look", "torus"), ("side", "tube"), ("major", "1000"), ("minor", "0.0001")];
+    assert_eq!(primitive(&thin).unwrap_err().id, "minor");
+}
+
 /// The settings of the dialog of the original in our words. It counts parts of the circle in 48ths, from 0.
 fn rings_settings(given: &Given) -> Setup {
     let is = |name: &str, usual: bool| given.get(name).map_or(usual, |value| value == "true");
@@ -428,6 +467,20 @@ fn surfaces_instead_of_primitives_are_the_same() {
             shapes.collect::<BTreeSet<_>>()
         };
         assert_eq!(shapes(&surfaces), shapes(&reference), "{name}");
+    }
+}
+
+/// Lines have no room for the height of a cone that is much thinner than the others, or for a tiny scale.
+#[test]
+fn references_that_would_be_flat_are_not_made() {
+    let names: Vec<String> = (0..=99).map(|size| format!("4-4con{size}.dat")).collect();
+    let mut names: Vec<&str> = names.iter().map(String::as_str).collect();
+    names.push("4-4disc.dat");
+    let cases = [("cone", "0.1", "9990", "7.7"), ("cone", "0", "5", "0.0001"), ("ring", "0", "0.0001", "1")];
+    for (slope, radius1, radius2, height) in cases {
+        let setup = [("slope", slope), ("radius1", radius1), ("radius2", radius2), ("height", height)];
+        let (part, _) = added("rings-and-cones", &setup, &names).unwrap();
+        assert!(!part.lines().any(|line| matches!(line.meaning(), Meaning::Faulty(_))), "{}", part.text());
     }
 }
 
@@ -638,6 +691,33 @@ fn a_text_needs_letters_and_a_font_that_is_there() {
     };
     assert_eq!(wrong(&[("text", "A"), ("font", "Nobody has this")]), "font");
     assert_eq!(wrong(&[("text", &"A".repeat(1001))]), "text");
+}
+
+/// Two accents cross each other, and the corners where they do are rounded.
+#[test]
+fn triangles_of_crossing_outlines_have_an_area() {
+    let accents = ["\u{300}", "\u{301}", "\u{302}", "\u{303}", "\u{308}", "\u{327}", "\u{328}", "\u{338}", "\u{335}"];
+    let pairs = accents.iter().flat_map(|first| accents.iter().map(move |second| format!("{first}{second}")));
+    for text in pairs.flat_map(|accents| ["A", "O", "Q"].map(|letter| format!("{letter}{accents}"))) {
+        for height in ["1", "2", "10", "50"] {
+            let (part, _) = added("text", &[("text", &text), ("height", height)], &[]).unwrap();
+            for line in part.lines() {
+                let Meaning::Shape(shape) = line.meaning() else { continue };
+                let [a, b, c] = [0, 1, 2].map(|at| shape.points()[at]);
+                assert!((b - a).cross(c - a)[2].is_negative(), "{text:?} {height}: {}", line.text());
+            }
+        }
+    }
+}
+
+/// The finest curves of a long text would be tens of millions of corners. Nobody waits for them to be refused.
+#[test]
+#[ignore = "needs a release build"]
+fn texts_that_are_too_fine_are_refused_quickly() {
+    let start = std::time::Instant::now();
+    let setup = [("text", &*"abcdefg@&%".repeat(100)), ("size", "1000"), ("flatness", "0")];
+    assert!(matches!(added("text", &setup, &[]), Err(Refusal::Impossible(_))));
+    assert!(start.elapsed() < std::time::Duration::from_millis(500), "{:?}", start.elapsed());
 }
 
 /// proves: DLG-135
