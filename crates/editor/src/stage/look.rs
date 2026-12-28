@@ -150,9 +150,7 @@ impl Stage {
             let ink = Ink::Fixed([red, green, blue, (opacity * 255.0) as u8]);
             model.draw(Layer::Guide, Stroke { ends, controls: None, ink, tag: Tag::default() });
         };
-        if let Some(handle) = viewing.handling.instant {
-            handle.axes().each().for_each(|axis| draw(axis, origin, GUIDE, 1.0));
-        }
+        self.guides.each().for_each(|axis| draw(axis, origin, GUIDE, 1.0));
         if display.space_grid {
             let step = 10_f64.powf((10.0 / frame.camera.scale).log10().ceil().clamp(-3.0, 1.0)) as f32;
             let length = step * GRID_LINES as f32;

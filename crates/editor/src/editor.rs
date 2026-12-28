@@ -117,6 +117,8 @@ impl Editor {
     /// Changes which files parts can use, or adds contents.
     pub fn update_library(&mut self, change: impl FnOnce(&mut Library)) {
         change(Arc::make_mut(&mut self.library));
+        // What is selected may be in the files.
+        self.parts.iter().for_each(|part| part.middle.set(None));
     }
 
     /// The colours.
@@ -160,9 +162,12 @@ impl Editor {
 
     /// Works on another open part.
     pub fn show(&mut self, id: PartId) {
+        // Nobody could let go of what is held in a part that isn't worked on.
+        self.release();
         // Other parts may use the one that was worked on until now, so they get to know what it says.
         if let Some(part) = self.part()
             && let Some(file) = part.file().cloned()
+            && self.library.content(&file) != Some(part.document())
         {
             let document = part.document().clone();
             self.update_library(|library| library.insert(file, document));
@@ -175,7 +180,8 @@ impl Editor {
     /// Closes a part. One with changes can be brought back, see [`Editor::reopen`].
     pub fn close(&mut self, id: PartId) {
         let Some(at) = self.parts.iter().position(|part| part.id() == id) else { return };
-        let part = self.parts.remove(at);
+        let mut part = self.parts.remove(at);
+        part.let_go();
         if part.is_changed() {
             self.closed.push(part);
         }

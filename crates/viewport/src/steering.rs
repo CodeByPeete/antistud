@@ -73,9 +73,10 @@ impl Steering {
     }
 }
 
-/// The same camera some steps nearer, or farther away if there are less than 0, around the middle of the picture.
+/// The same camera some steps nearer, or farther away if there are less than 0, around the middle of the picture. A
+/// camera beyond the limits, as for a very large part, can only come back.
 pub fn zoomed(camera: Camera, steps: f64) -> Camera {
-    let [least, most] = SCALES;
+    let [least, most] = [SCALES[0].min(camera.scale), SCALES[1].max(camera.scale)];
     Camera { scale: (camera.scale * 10_f64.powf(steps / STEPS)).clamp(least, most), ..camera }
 }
 
@@ -185,6 +186,9 @@ mod tests {
         assert_eq!(zoomed(usual, 41.0).scale, 100_000.0);
         assert_eq!(zoomed(usual, -21.0).scale, 0.1);
         assert_eq!(zoomed(usual, 1.0).centre, usual.centre);
+        let far = Camera { scale: 0.003, ..usual };
+        assert_eq!(zoomed(far, -1.0).scale, 0.003, "a part that is too large never jumps nearer");
+        assert!(zoomed(far, 1.0).scale > 0.003);
     }
 
     /// proves: RND-057

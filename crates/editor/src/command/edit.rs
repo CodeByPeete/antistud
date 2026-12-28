@@ -30,7 +30,7 @@ fn cancel(editor: &mut Editor, viewing: &mut Viewing) -> Result<(), Problem> {
     viewing.kinds = Kinds::ALL;
     (viewing.handling.axes, viewing.handling.touched) = (Axes::NONE, None);
     viewing.snap.length = None;
-    let was_moving = editor.put_back() | viewing.handling.instant.take().is_some();
+    let was_moving = editor.put_back();
     if let Some(adding) = viewing.adding.take() {
         viewing.adding = adding.has_begun().then(|| Adding::new(adding.what));
     } else if !was_moving && editor.part().is_some() {

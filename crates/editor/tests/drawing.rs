@@ -8,7 +8,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use common::{Bench, at};
 use decimal::Decimal;
-use editor::{Adding, Addition, Display, Handle, Stage, Theme, Tone};
+use editor::{Adding, Addition, Display, Stage, Theme, Tone};
 use ldraw::{Colour, Document, FileKey, Layer, Palette, Shape, ShapeKind};
 use mesh::{Bounds, Matrix, Placement, Vector};
 use tools::Selection;
@@ -296,8 +296,7 @@ fn guides_go_through_the_handles_in_the_colours_of_their_axes() {
     assert!(grid.has(-45.0, 0.0) && grid.has(10.0, -35.0), "every ten units");
     assert!(!grid.has(-45.0, 5.0));
 
-    easel.run(&["show-space-grid"]).bench.viewing.handling.instant =
-        Some(Handle::Move(tools::Axes([true, false, false])));
+    easel.run(&["show-space-grid", "move-now", "only-x"]);
     let line = easel.draw();
     line.is(-45.0, 10.0, x);
     line.is(45.0, 10.0, x);

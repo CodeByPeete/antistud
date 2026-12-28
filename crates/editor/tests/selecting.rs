@@ -27,7 +27,7 @@ fn table() -> Table {
 }
 
 fn front(mut bench: Bench) -> Table {
-    bench.viewing.eye_mut().look_from(Viewpoint::Front);
+    bench.viewing.look_from(Viewpoint::Front);
     bench.viewing.eye_mut().camera.scale = 10.0;
     Table::new(bench)
 }
@@ -384,10 +384,7 @@ fn a_view_of_another_part_finds_what_it_shows() {
     viewing.follow(&editor);
     editor.run(&mut viewing, "split-beside").unwrap();
     viewing.eyes[1].part = Some(second);
-    for eye in &mut viewing.eyes {
-        eye.look_from(Viewpoint::Front);
-        eye.camera = Camera { scale: 10.0, centre: Vector::ZERO, ..eye.camera };
-    }
+    viewing.eyes.iter_mut().for_each(|eye| eye.camera = Viewpoint::Front.camera(10.0));
     let room = Area { x: 0.0, y: 0.0, width: 800.0, height: 800.0 };
     let mut stages = Stages::default();
     stages.refresh(&editor, &viewing);

@@ -1,4 +1,4 @@
-use ldraw::{Change, Outline, Placed, Point, Reference, Shape, ShapeKind, flatten};
+use ldraw::{Change, Outline, Point, Reference, Shape, ShapeKind, flatten};
 use mesh::{Placement, Vector, VertexKey};
 use tools::adding::{Rules, distinct, uncrossed};
 use tools::{Refusal, Select, Selection, keyed};
@@ -74,11 +74,6 @@ impl Touch<'_> {
         self.at.map(|[x, y]| self.viewing.snap.place(self.frame.unproject(x, y)))
     }
 
-    fn shapes(&self) -> Vec<Placed> {
-        let part = self.editor.part();
-        part.map(|part| flatten(part.document(), part.file(), self.editor.library()).shapes).unwrap_or_default()
-    }
-
     /// The points to start from: the nearest side among some, or only the nearest end of one.
     fn start(&self, sides: impl Iterator<Item = [Point; 2]>, whole: bool, to: [f64; 2]) -> Option<Vec<Point>> {
         if whole {
@@ -126,7 +121,7 @@ impl Adding {
 
     /// Starts from the nearest edge of the part, or only from one of its ends.
     fn start_at_edge(&mut self, touch: &Touch<'_>, at: [f64; 2]) {
-        let shapes = touch.shapes();
+        let shapes = touch.editor.part().map(|part| touch.editor.shown_shapes(part)).unwrap_or_default();
         let is_side = self.what.grows_at_sides() && self.points.len() > 1;
         let is_edge = |shape: &&Shape| shape.ends().len() == 2 || is_side && shape.kind().is_face();
         let sides = shapes.iter().map(|placed| &placed.shape).filter(is_edge).flat_map(Shape::sides);
@@ -204,7 +199,10 @@ impl Adding {
             allows_invalid: rules.allows_invalid || touch.viewing.eye().display.faces == FaceStyle::Flatness,
             ..rules.clone()
         };
-        match rules.shapes(kind, &adding.points, -touch.frame.away(), is_clockwise, &touch.shapes()) {
+        // Those that are hidden are there as well.
+        let part = touch.editor.part();
+        let there = part.map(|part| flatten(part.document(), part.file(), touch.editor.library()).shapes);
+        match rules.shapes(kind, &adding.points, -touch.frame.away(), is_clockwise, &there.unwrap_or_default()) {
             Ok(shapes) => {
                 let lines = shapes.iter().map(ToString::to_string).collect();
                 let points = std::mem::take(&mut adding.points);

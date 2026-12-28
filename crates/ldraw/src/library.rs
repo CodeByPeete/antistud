@@ -185,6 +185,11 @@ impl Library {
         self.files.keys()
     }
 
+    /// What a file says, if that is loaded.
+    pub fn content(&self, file: &FileKey) -> Option<&Document> {
+        self.files.get(file)?.as_deref().map(Definition::document)
+    }
+
     /// Finds the file that a reference names.
     pub fn find(&self, name: &str) -> Found {
         let name = normalized(name);

@@ -56,7 +56,6 @@ fn start(editor: &mut Editor, viewing: &mut Viewing, what: Addition) -> Result<(
     editor.writable()?;
     editor.release();
     editor.select(Selection::default())?;
-    viewing.handling.instant = None;
     let ends = viewing.adding.as_ref().is_some_and(|adding| adding.what == what && !adding.has_begun());
     viewing.adding = (!ends).then(|| Adding::new(what));
     Ok(())

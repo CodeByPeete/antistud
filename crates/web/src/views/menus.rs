@@ -64,7 +64,7 @@ pub fn ViewMenu(eye: usize) -> Element {
                 on: now() == Some(name),
                 onclick: move |()| {
                     app.overlay.set(None);
-                    app.viewing.with_mut(|viewing| viewing.eye_mut().look_from(viewpoint));
+                    app.viewing.with_mut(|viewing| viewing.look_from(viewpoint));
                 },
             }
         }

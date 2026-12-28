@@ -33,12 +33,12 @@ table! {
         Edit(|editor, viewing| follow_pointer(editor, viewing, Act::Rotate, Handle::Turn(Axes::ALL)));
     "scale-now" "Scale with the pointer" [] ["S"] has_selection,
         Edit(|editor, viewing| follow_pointer(editor, viewing, Act::Scale, Handle::Scale(Axes::ALL)));
-    "only-x" "Only along x" [] ["X"] Editor::is_dragging, Look(|viewing| limit(viewing, X));
-    "only-y" "Only along y" [] ["Y"] Editor::is_dragging, Look(|viewing| limit(viewing, Y));
-    "only-z" "Only along z" [] ["Z"] Editor::is_dragging, Look(|viewing| limit(viewing, Z));
-    "not-x" "Along y and z" [] ["Ctrl+Shift+X"] Editor::is_dragging, Look(|viewing| limit(viewing, YZ));
-    "not-y" "Along x and z" [] ["Ctrl+Shift+Y"] Editor::is_dragging, Look(|viewing| limit(viewing, XZ));
-    "not-z" "Along x and y" [] ["Ctrl+Shift+Z"] Editor::is_dragging, Look(|viewing| limit(viewing, XY));
+    "only-x" "Only along x" [] ["X"] Editor::is_dragging, Edit(|editor, _| limit(editor, X));
+    "only-y" "Only along y" [] ["Y"] Editor::is_dragging, Edit(|editor, _| limit(editor, Y));
+    "only-z" "Only along z" [] ["Z"] Editor::is_dragging, Edit(|editor, _| limit(editor, Z));
+    "not-x" "Along y and z" [] ["Ctrl+Shift+X"] Editor::is_dragging, Edit(|editor, _| limit(editor, YZ));
+    "not-y" "Along x and z" [] ["Ctrl+Shift+Y"] Editor::is_dragging, Edit(|editor, _| limit(editor, XZ));
+    "not-z" "Along x and y" [] ["Ctrl+Shift+Z"] Editor::is_dragging, Edit(|editor, _| limit(editor, XY));
     "step-x" "Arrow keys along x" ["Mode X"] ["F6"] always, choose!(|viewing| viewing.handling.axes => X);
     "step-y" "Arrow keys along y" ["Mode Y"] ["F7"] always, choose!(|viewing| viewing.handling.axes => Y);
     "step-z" "Arrow keys along z" ["Mode Z"] ["F8"] always, choose!(|viewing| viewing.handling.axes => Z);
@@ -134,30 +134,28 @@ fn act(editor: &mut Editor, viewing: &mut Viewing, act: Act) -> Result<(), Probl
     editor.release();
     viewing.act = act;
     viewing.adding = None;
-    viewing.handling.instant = None;
     Ok(())
 }
 
 /// Lets what is selected follow the pointer without a pressed button.
 fn follow_pointer(editor: &mut Editor, viewing: &mut Viewing, what: Act, handle: Handle) -> Result<(), Problem> {
+    editor.writable()?;
     act(editor, viewing, what)?;
     if viewing.handling.is_global {
         editor.set_pivot(Some(viewing.handling.pivot(editor.pivot())))?;
         viewing.handling.is_global = false;
     }
     editor.grab(viewing)?;
-    viewing.handling.instant = Some(handle);
+    editor.follow_pointer(handle);
     Ok(())
 }
 
 /// Lets what follows the pointer move only on some axes. Nothing can turn around two at once.
-fn limit(viewing: &mut Viewing, axes: Axes) {
-    let instant = &mut viewing.handling.instant;
-    if let Some(handle) = *instant
-        && (axes.each().count() == 1 || !matches!(handle, Handle::Turn(_)))
-    {
-        *instant = Some(handle.on(axes));
-    }
+fn limit(editor: &mut Editor, axes: Axes) -> Result<(), Problem> {
+    let handle = editor.instant();
+    let handle = handle.filter(|handle| axes.each().count() == 1 || !matches!(handle, Handle::Turn(_)));
+    handle.into_iter().for_each(|handle| editor.follow_pointer(handle.on(axes)));
+    Ok(())
 }
 
 /// Moves what is selected, or copies of it, by one step on the axes of the arrow keys.

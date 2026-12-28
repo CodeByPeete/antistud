@@ -6,7 +6,7 @@ mod common;
 use common::{Bench, at, number};
 use decimal::{Decimal, Tidy};
 use editor::{Act, Adding, Addition, Handle, Problem, Settings, Step};
-use ldraw::{Point, ShapeKind};
+use ldraw::{Document, FileKey, Layer, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
 use tools::{Axes, SnapSize, SnapValue};
 use viewport::Viewpoint;
@@ -85,7 +85,7 @@ fn arrow_keys_turn_and_scale_about_the_pivot() {
     bench.press("ArrowUp");
     assert_eq!(bench.text(), "2 24 2 -1 0 2 1 0", "exact quarter turns about the middle");
     bench.run("undo");
-    bench.viewing.eye_mut().look_from(Viewpoint::Right);
+    bench.viewing.look_from(Viewpoint::Right);
     bench.press("F12");
     bench.press("ArrowUp");
     assert_eq!(bench.text(), LINE, "around the direction to the viewer, along which the line goes");
@@ -188,7 +188,7 @@ fn what_is_selected_follows_the_pointer_at_once() {
     ] {
         bench.viewing.adding = Some(Adding::new(Addition::Shape(ShapeKind::Line)));
         bench.press(key);
-        assert_eq!((bench.viewing.act, bench.viewing.handling.instant), (act, Some(handle)));
+        assert_eq!((bench.viewing.act, bench.editor.instant()), (act, Some(handle)));
         assert!(bench.editor.is_dragging() && bench.viewing.adding.is_none());
     }
     assert!(!bench.viewing.handling.is_global);
@@ -196,17 +196,17 @@ fn what_is_selected_follows_the_pointer_at_once() {
     // Keys that do something else otherwise.
     for (key, axes) in [("X", [true, false, false]), ("Y", [false, true, false]), ("Z", [false, false, true])] {
         bench.press(key);
-        assert_eq!(bench.viewing.handling.instant, Some(Handle::Scale(Axes(axes))));
+        assert_eq!(bench.editor.instant(), Some(Handle::Scale(Axes(axes))));
         bench.press(&format!("Ctrl+Shift+{key}"));
-        assert_eq!(bench.viewing.handling.instant, Some(Handle::Scale(Axes(axes.map(|is_on| !is_on)))));
+        assert_eq!(bench.editor.instant(), Some(Handle::Scale(Axes(axes.map(|is_on| !is_on)))));
     }
     bench.press("R");
     bench.press("Y");
     bench.press("Ctrl+Shift+Y");
-    assert_eq!(bench.viewing.handling.instant, Some(Handle::Turn(Axes::only(1))), "nothing turns around two axes");
+    assert_eq!(bench.editor.instant(), Some(Handle::Turn(Axes::only(1))), "nothing turns around two axes");
     bench.editor.drag(&Placement::at(at(0, 9, 0))).unwrap();
     bench.press("Escape");
-    assert_eq!((bench.text().as_str(), bench.viewing.handling.instant), (LINE, None));
+    assert_eq!((bench.text().as_str(), bench.editor.instant()), (LINE, None));
     assert_eq!(bench.selected(), [0], "it stays selected");
     assert_eq!(bench.press("Ctrl+Shift+Z"), "redo", "nothing is held any more");
     assert_eq!(Bench::new(LINE).editor.run(&mut bench.viewing, "move-now"), Err(Problem::NothingSelected));
@@ -407,4 +407,55 @@ fn every_size_has_its_own_steps() {
         let motion = handles.motion(Handle::Pan, [0.0; 2], to, &bench.viewing.snap);
         assert_eq!(motion.placement(handles.pivot()).offset, by, "across the picture too");
     }
+}
+
+#[test]
+fn nothing_stays_held_in_a_part_that_is_left() {
+    let mut bench = holding(LINE);
+    let first = bench.editor.part().unwrap().id();
+    let second = bench.editor.open("b.dat", None, Document::parse(LINE));
+    bench.select(&[0]);
+    bench.editor.show(first);
+    bench.press("G");
+    bench.editor.drag(&Placement::at(at(0, 0, 5))).unwrap();
+    bench.editor.show(second);
+    assert!(!bench.editor.is_dragging() && bench.editor.instant().is_none());
+    bench.editor.show(first);
+    assert_eq!((bench.editor.is_dragging(), bench.editor.instant()), (false, None));
+    bench.press("Escape");
+    assert_eq!(bench.text(), "2 24 1 0 5 3 0 5", "it was moved for good");
+    bench.run("undo");
+    bench.select(&[0]);
+    bench.press("G");
+    bench.editor.close(first);
+    bench.editor.reopen();
+    assert!(!bench.editor.is_dragging());
+}
+
+#[test]
+fn nothing_begins_to_move_in_a_part_that_can_only_be_looked_at() {
+    let mut bench = holding(LINE);
+    let file = FileKey::new(Layer::Official, "parts/b.dat");
+    bench.editor.open("b.dat", Some(file), Document::parse(LINE));
+    bench.select(&[0]);
+    bench.viewing.handling.is_global = true;
+    assert_eq!(bench.editor.run(&mut bench.viewing, "move-now"), Err(Problem::ReadOnly));
+    assert_eq!((bench.viewing.act, bench.viewing.handling.is_global), (Act::Select, true));
+}
+
+#[test]
+fn the_handles_go_to_the_middle_once_a_file_is_there() {
+    let bench = holding("1 16 0 0 0 1 0 0 0 1 0 0 0 1 later.dat");
+    assert_eq!(bench.editor.middle(), Point::ZERO);
+    assert_eq!(bench.with_file("later.dat", "2 24 10 0 0 10 4 0").editor.middle(), at(10, 2, 0));
+}
+
+#[test]
+fn the_pivot_goes_to_nothing_that_is_hidden() {
+    let mut bench = Bench::new("2 24 1 0 0 1 4 0\n2 24 9 0 0 9 4 0");
+    bench.select(&[0]);
+    bench.run("hide");
+    bench.run("select-nothing");
+    bench.run("handles-to-point");
+    assert_eq!(bench.editor.pivot().offset, at(9, 0, 0));
 }

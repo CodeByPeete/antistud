@@ -416,13 +416,6 @@ impl Places {
 }
 
 impl Eye {
-    /// Looks from somewhere else, at the origin, unless the direction is locked.
-    pub fn look_from(&mut self, viewpoint: Viewpoint) {
-        if !self.is_locked {
-            self.camera = viewpoint.camera(self.camera.scale);
-        }
-    }
-
     /// Whether the part has to be fitted into this area.
     pub(crate) fn wants_fit(&self, area: Area) -> bool {
         self.needs_fit || self.fitted.is_some_and(|(camera, before)| camera == self.camera && before != area)
@@ -477,7 +470,7 @@ impl Viewing {
             }
         }
         let now = editor.part().map(crate::Part::id);
-        let is_new = std::mem::replace(&mut self.told, now) != now;
+        let is_new = self.tell(now);
         let all_stay = self.eyes.iter().all(|eye| eye.stays);
         for eye in &mut self.eyes {
             if eye.part.is_none() || is_new && (all_stay || !eye.stays) {
@@ -490,14 +483,24 @@ impl Viewing {
     pub fn enter(&mut self, eye: usize) -> Option<PartId> {
         self.active = eye.min(self.eyes.len() - 1);
         let part = self.eye().part;
-        self.told = part.or(self.told);
+        self.tell(part.or(self.told));
         part
     }
 
-    /// Moves the camera of a view, and what the others share with it.
+    /// Notes which part is worked on, and says whether it was another one before. What was begun in that is over.
+    fn tell(&mut self, part: Option<PartId>) -> bool {
+        let is_new = std::mem::replace(&mut self.told, part) != part;
+        if is_new {
+            self.measuring = None;
+            self.adding = self.adding.take().map(|adding| Adding::new(adding.what));
+        }
+        is_new
+    }
+
+    /// Moves the camera of a view, and what the others share with it. A direction that is locked stays.
     pub fn look(&mut self, eye: usize, camera: Camera) {
         let Some(own) = self.eyes.get_mut(eye) else { return };
-        own.camera = camera;
+        own.camera = Camera { orientation: if own.is_locked { own.camera } else { camera }.orientation, ..camera };
         let (part, shared) = (own.part, self.shared);
         for other in self.eyes.iter_mut().filter(|other| other.part == part) {
             if shared.position {
@@ -506,6 +509,13 @@ impl Viewing {
             if shared.zoom {
                 other.camera.scale = camera.scale;
             }
+        }
+    }
+
+    /// Looks at the origin from somewhere else, unless the direction is locked.
+    pub fn look_from(&mut self, viewpoint: Viewpoint) {
+        if !self.eye().is_locked {
+            self.look(self.active, viewpoint.camera(self.eye().camera.scale));
         }
     }
 
@@ -734,5 +744,36 @@ mod tests {
         assert_eq!((viewing.eyes.len(), viewing.places.views), (1, false));
         run(&mut editor, &mut viewing, "open-views");
         assert!(viewing.places.views);
+    }
+
+    #[test]
+    fn every_way_to_look_elsewhere_heeds_what_is_shared_and_locked() {
+        let (mut editor, _) = opened(&["a.dat"]);
+        let mut viewing = Viewing::default();
+        viewing.follow(&editor);
+        for id in ["split-beside", "share-position", "pan-right", "view-left"] {
+            editor.run(&mut viewing, id).unwrap();
+        }
+        assert_eq!(viewing.eyes[0].camera.centre, viewing.eyes[1].camera.centre);
+        editor.run(&mut viewing, "lock-direction").unwrap();
+        let before = viewing.eye().camera.orientation;
+        editor.run(&mut viewing, "face-picture").unwrap();
+        assert_eq!(viewing.eye().camera.orientation, before);
+    }
+
+    #[test]
+    fn what_was_begun_in_a_part_ends_with_it() {
+        let (mut editor, ids) = opened(&["a.dat", "b.dat"]);
+        let mut viewing = Viewing::default();
+        viewing.follow(&editor);
+        editor.run(&mut viewing, "measure-picture").unwrap();
+        editor.run(&mut viewing, "add-triangle").unwrap();
+        viewing.adding.as_mut().unwrap().points.push(ldraw::Point::ZERO);
+        viewing.follow(&editor);
+        assert!(viewing.measuring.is_some() && viewing.adding.as_ref().unwrap().has_begun());
+        editor.show(ids[0]);
+        viewing.follow(&editor);
+        assert_eq!(viewing.measuring, None);
+        assert!(!viewing.adding.unwrap().has_begun(), "it goes on without the points of the other part");
     }
 }

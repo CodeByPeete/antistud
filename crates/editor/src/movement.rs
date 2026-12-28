@@ -11,7 +11,7 @@ use tools::{Grip, Kinds, Select, Selection, pivot};
 use crate::carrying::Carried;
 use crate::history::Step;
 use crate::part::{Drag, Part};
-use crate::{Editor, Problem, Viewing};
+use crate::{Editor, Handle, Problem, Viewing};
 
 impl Editor {
     /// Takes hold of what is selected, to move it.
@@ -39,10 +39,31 @@ impl Editor {
         // Single shapes of used files stay where they are.
         let middle = part.known_middle().filter(|_| start.selection.inside.is_empty());
         let carried = Arc::new(Carried::new(&grip));
-        let by = Placement::IDENTITY;
-        part.drag =
-            Some(Drag { grip, start, pivot, middle, followers, carried, version: part.version, by, has_moved: false });
+        part.drag = Some(Drag {
+            grip,
+            start,
+            pivot,
+            middle,
+            followers,
+            carried,
+            version: part.version,
+            by: Placement::IDENTITY,
+            has_moved: false,
+            instant: None,
+        });
         Ok(())
+    }
+
+    /// Lets what is held follow the pointer by this handle, without a pressed button.
+    pub(crate) fn follow_pointer(&mut self, handle: Handle) {
+        if let Some(drag) = self.part_mut().ok().and_then(|part| part.drag.as_mut()) {
+            drag.instant = Some(handle);
+        }
+    }
+
+    /// The handle by which something follows the pointer without a pressed button.
+    pub fn instant(&self) -> Option<Handle> {
+        self.part()?.drag.as_ref()?.instant
     }
 
     /// Whether something is held.
@@ -141,7 +162,7 @@ impl Editor {
     /// Puts the pivot on something near it.
     pub fn move_pivot(&mut self, spot: pivot::Spot) -> Result<(), Problem> {
         let part = self.part().ok_or(Problem::NoPart)?;
-        let shapes = flatten(part.document(), part.file(), self.library()).shapes;
+        let shapes = self.shown_shapes(part);
         let around = pivot::Surroundings { shapes: &shapes, selection: part.selection() };
         let found = spot.find(&self.pivot(), &around);
         self.set_pivot(Some(found.ok_or(Problem::NothingNear)?))
@@ -166,9 +187,15 @@ impl Editor {
     /// The surface that is seen first along a line, and where that is.
     pub(crate) fn first_surface(&self, through: Vector, along: Vector) -> Option<(LineId, Option<u32>, Vector)> {
         let part = self.part()?;
+        pivot::first_surface(&self.shown_shapes(part), through, along)
+            .map(|(placed, at)| (placed.line, placed.inside, at))
+    }
+
+    /// Everything that a part draws and that isn't hidden.
+    pub(crate) fn shown_shapes(&self, part: &Part) -> Vec<Placed> {
         let mut shapes = flatten(part.document(), part.file(), self.library()).shapes;
         shapes.retain(|placed| !part.hidden().holds(placed));
-        pivot::first_surface(&shapes, through, along).map(|(placed, at)| (placed.line, placed.inside, at))
+        shapes
     }
 
     /// The used files that are selected, in the order of the part.

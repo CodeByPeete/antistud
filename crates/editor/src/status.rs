@@ -165,7 +165,7 @@ mod tests {
         editor.open("a.dat", None, Document::parse(text));
         editor.select(selection).unwrap();
         let mut viewing = Viewing::default();
-        viewing.eye_mut().look_from(Viewpoint::Front);
+        viewing.look_from(Viewpoint::Front);
         change(&mut viewing);
         Status::new(&editor, &viewing, editor.part().unwrap().selected(), Some(&FRAME), None).notes
     }

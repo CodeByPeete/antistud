@@ -8,10 +8,10 @@ use mesh::Placement;
 use serde::{Deserialize, Serialize};
 use tools::{Grip, Output, Select, Selection, Setup, Tool, pivot};
 
-use crate::Contents;
 use crate::carrying::{Carried, Carry};
 use crate::history::{History, Moment, Step};
 use crate::text::uses;
+use crate::{Contents, Handle};
 
 /// Names an open part for as long as the program runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -94,6 +94,8 @@ pub(crate) struct Drag {
     pub by: Placement<Decimal>,
     /// Whether it was somewhere else since it was grabbed.
     pub has_moved: bool,
+    /// The handle by which it follows the pointer without a pressed button.
+    pub instant: Option<Handle>,
 }
 
 impl Drag {

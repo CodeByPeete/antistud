@@ -25,9 +25,6 @@ pub struct Handling {
     /// pointer left.
     #[serde(skip)]
     pub touched: Option<Handle>,
-    /// What follows the pointer without a pressed button.
-    #[serde(skip)]
-    pub instant: Option<Handle>,
     /// How thick the handles are.
     pub look: HandleLook,
 }
