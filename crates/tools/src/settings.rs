@@ -71,6 +71,17 @@ pub enum Kind {
     Font,
 }
 
+impl Kind {
+    /// The smallest and the largest number that a setting can be, if it is one.
+    pub fn limits(&self) -> Option<[Decimal; 2]> {
+        match *self {
+            Self::Number { least, most, .. } => Some([least, most]),
+            Self::Whole { least, most } => Some([least, most].map(|limit| Decimal::new(limit.into(), 0))),
+            _ => None,
+        }
+    }
+}
+
 /// What three numbers mean.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Meant {
@@ -191,7 +202,7 @@ impl SettingValue for Decimal {
 
     fn read(text: &str, kind: &Kind) -> Option<Self> {
         let value = decimal::evaluate(text, &|_| None).ok()?;
-        matches!(kind, Kind::Number { least, most, .. } if (*least..=*most).contains(&value)).then_some(value)
+        kind.limits().is_some_and(|[least, most]| (least..=most).contains(&value)).then_some(value)
     }
 }
 
@@ -211,8 +222,7 @@ impl SettingValue for u32 {
     }
 
     fn read(text: &str, kind: &Kind) -> Option<Self> {
-        let value = decimal::evaluate(text, &|_| None).ok()?.stripped().to_string().parse().ok()?;
-        matches!(kind, Kind::Whole { least, most } if (*least..=*most).contains(&value)).then_some(value)
+        <Decimal as SettingValue>::read(text, kind)?.stripped().to_string().parse().ok()
     }
 }
 

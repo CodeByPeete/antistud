@@ -5,7 +5,7 @@ use tools::{Axes, Field, Kind, Meant, SettingValue, Setup, Start, Unit, directio
 
 use crate::app::{App, use_app, use_viewing};
 use crate::controls::{IconButton, Row, Select, Switch, Tabs};
-use crate::inputs::{Given, Grab, Input, Slider};
+use crate::inputs::{Given, Grab, Input};
 use crate::panels::colours::{Swatches, described};
 use crate::panels::tool::fonts::FontField;
 use crate::popover::{Menu, MenuButton};
@@ -76,7 +76,6 @@ pub fn set(mut app: App, field: &str, value: String) {
 
 #[component]
 fn Setting(field: Field, value: String, onchange: EventHandler<String>) -> Element {
-    let grid = use_viewing(|viewing| viewing.snap.steps().shift);
     let set = move |value: String| onchange.call(value);
     let give = move |given: Given| set(given.text);
     let Field { label, help, kind, .. } = field;
@@ -104,18 +103,7 @@ fn Setting(field: Field, value: String, onchange: EventHandler<String>) -> Eleme
                 onchange: set,
             }
         },
-        Kind::Number { unit, .. } => {
-            let sign = ["", "", "°", "%"][unit as usize];
-            if is_bend(&kind) || unit == Unit::Percent {
-                rsx! { Slider { label, help, value, kind, unit: sign, onchange: set } }
-            } else {
-                rsx! { OneNumber { label, help, value, kind, unit: sign, step: grid(), onchange: set } }
-            }
-        }
-        Kind::Whole { least, most } if most - least <= SLIDES => {
-            rsx! { Slider { label, help, value, kind, unit: "", onchange: set } }
-        }
-        Kind::Whole { .. } => rsx! { OneNumber { label, help, value, kind, unit: "", step: grid(), onchange: set } },
+        Kind::Number { .. } | Kind::Whole { .. } => rsx! { OneNumber { field, value, onchange: set } },
         Kind::Text => rsx! {
             div { class: "field", title: help,
                 label { "{label}" }
@@ -158,23 +146,64 @@ fn Setting(field: Field, value: String, onchange: EventHandler<String>) -> Eleme
     }
 }
 
-/// A number beside its name.
+/// A number beside its name, with a slider if all that it can be is close together.
 #[component]
-fn OneNumber(
-    label: String,
-    help: String,
-    value: String,
-    kind: Kind,
-    unit: String,
-    step: Decimal,
-    onchange: EventHandler<String>,
-) -> Element {
+fn OneNumber(field: Field, value: String, onchange: EventHandler<String>) -> Element {
+    let grid = use_viewing(|viewing| viewing.snap.steps().shift);
+    let step = grid();
+    let Field { label, help, kind, .. } = field;
     let give = move |given: Given| onchange.call(given.text);
+    let (unit, slides) = match kind {
+        Kind::Number { unit: Unit::Angle, .. } => ("°", is_bend(&kind)),
+        Kind::Number { unit: Unit::Percent, .. } => ("%", true),
+        Kind::Whole { least, most } => ("", most - least <= SLIDES),
+        _ => ("", false),
+    };
+    let range = kind.limits().filter(|_| slides).map(|limits| limits.map(Decimal::to_f64));
+    let at = value.parse().map_or(0.0, Decimal::to_f64);
     rsx! {
         div { class: "field", title: help,
             div { class: "beside",
                 Grab { value: value.clone(), kind, step, onchange: give, "{label}" }
-                Input { label, value, step, kind, unit, live: true, onchange: give }
+                Input { label, value: value.clone(), step, kind, unit, live: true, onchange: give }
+            }
+            if let Some([least, most]) = range {
+                input {
+                    r#type: "range",
+                    aria_label: label,
+                    min: least,
+                    max: most,
+                    value,
+                    style: "--p: {100.0 * (at - least) / (most - least)}%",
+                    oninput: move |event| onchange.call(event.value()),
+                }
+            }
+        }
+    }
+}
+
+/// Three numbers that belong together, each behind its letter. `onchange` gets the place of the one that has changed.
+#[component]
+fn Three(
+    label: String,
+    /// The letter and the name of each.
+    names: [(&'static str, &'static str); 3],
+    values: [String; 3],
+    step: Decimal,
+    onchange: EventHandler<(usize, String)>,
+) -> Element {
+    rsx! {
+        div { class: "xyz",
+            for (at, ((axis, name), value)) in names.into_iter().zip(values).enumerate() {
+                Input {
+                    key: "{axis}",
+                    axis,
+                    label: "{label} {name}",
+                    value,
+                    step,
+                    live: true,
+                    onchange: move |given: Given| onchange.call((at, given.text)),
+                }
             }
         }
     }
@@ -198,57 +227,31 @@ fn Numbers(
         _ => steps.read().shift,
     };
     let numbers = value.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
-    rsx! {
-        div { class: "xyz",
-            for (at, axis) in AXES.into_iter().enumerate() {
-                Input {
-                    key: "{axis}",
-                    axis,
-                    label: "{label} {axis}",
-                    value: numbers.get(first + at).cloned().unwrap_or_default(),
-                    step,
-                    live: true,
-                    onchange: {
-                        let numbers = numbers.clone();
-                        move |given: Given| {
-                            let mut numbers = numbers.clone();
-                            if let Some(number) = numbers.get_mut(first + at) {
-                                *number = given.text;
-                            }
-                            onchange.call(numbers.join(" "));
-                        }
-                    },
-                }
-            }
+    let values = [0, 1, 2].map(|at| numbers.get(first + at).cloned().unwrap_or_default());
+    let change = move |(at, number): (usize, String)| {
+        let mut numbers = numbers.clone();
+        if let Some(old) = numbers.get_mut(first + at) {
+            *old = number;
         }
-    }
+        onchange.call(numbers.join(" "));
+    };
+    rsx! { Three { label, names: AXES.map(|axis| (axis, axis)), values, step, onchange: change } }
 }
 
 /// A direction as its length, its angle from the z axis and its angle around it.
 #[component]
 fn Spherical(label: String, value: String, onchange: EventHandler<String>) -> Element {
     let around = Point::read(&value, &Kind::Point(Meant::Direction)).map(spherical).unwrap_or_default();
-    rsx! {
-        div { class: "xyz",
-            for (at, (letter, name)) in [("r", "length"), ("θ", "angle from Z"), ("φ", "angle around Z")].into_iter().enumerate() {
-                Input {
-                    key: "{letter}",
-                    axis: letter,
-                    label: "{label}, {name}",
-                    value: around[at].to_string(),
-                    step: Decimal::ONE,
-                    live: true,
-                    onchange: move |given: Given| {
-                        let mut around = around;
-                        if let Ok(number) = given.text.parse() {
-                            around[at] = number;
-                            onchange.call(direction(around).write());
-                        }
-                    },
-                }
-            }
+    let change = move |(at, number): (usize, String)| {
+        let mut around = around;
+        if let Ok(number) = number.parse() {
+            around[at] = number;
+            onchange.call(direction(around).write());
         }
-    }
+    };
+    let names = [("r", "length"), ("θ", "angle from Z"), ("φ", "angle around Z")];
+    let values = around.map(|number| number.to_string());
+    rsx! { Three { label: "{label},", names, values, step: Decimal::ONE, onchange: change } }
 }
 
 /// Which axes count.

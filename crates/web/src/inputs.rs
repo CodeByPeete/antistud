@@ -3,7 +3,7 @@
 use decimal::{Decimal, evaluate};
 use dioxus::prelude::*;
 use editor::Step;
-use tools::{Kind, Meant, Typed, stepped, typed};
+use tools::{Kind, Meant, stepped, typed};
 use wasm_bindgen::JsCast;
 
 use crate::app::{App, use_app};
@@ -104,15 +104,15 @@ pub fn Input(
             }
         }
     };
+    let read = move |text: &str, is_finished| {
+        if step.is_some() { typed(text, &kind, is_finished) } else { Some(text.to_owned()) }
+    };
     let finish = use_callback({
         let give = give.clone();
         move |()| {
             let Some(text) = draft.peek().clone() else { return };
-            match step.map(|_| typed(&text, &kind, true)) {
-                None => give(text, Step::New),
-                Some(Typed::Number(text)) => give(text, Step::New),
-                Some(_) => return is_wrong.set(true),
-            }
+            let Some(text) = read(&text, true) else { return is_wrong.set(true) };
+            give(text, Step::New);
             draft.set(None);
         }
     });
@@ -120,15 +120,11 @@ pub fn Input(
         let give = give.clone();
         move |event: FormEvent| {
             let text = event.value();
-            draft.set(Some(text.clone()));
-            is_wrong.set(false);
-            if live {
-                match step.map(|_| typed(&text, &kind, false)) {
-                    None => give(text, Step::New),
-                    Some(Typed::Number(text)) => give(text, Step::New),
-                    Some(_) => {}
-                }
+            if let Some(text) = read(&text, false).filter(|_| live) {
+                give(text, Step::New);
             }
+            draft.set(Some(text));
+            is_wrong.set(false);
         }
     };
     let go = {
@@ -182,12 +178,8 @@ pub fn Input(
             let _ = input.focus();
         }
     };
-    let limits = match kind {
-        _ if step.is_none() => String::new(),
-        Kind::Number { least, most, .. } => format!("{least} to {most}"),
-        Kind::Whole { least, most } => format!("{least} to {most}"),
-        _ => String::new(),
-    };
+    let limits = kind.limits().filter(|_| step.is_some());
+    let limits = limits.map(|[least, most]| format!("{least} to {most}")).unwrap_or_default();
     rsx! {
         label { class: if axis.is_empty() { "input wide" } else { "input" }, title: limits,
             if let Some(step) = step.filter(|_| !axis.is_empty()) {
@@ -262,47 +254,4 @@ pub fn Number(
 /// What a typed formula gives.
 pub fn number(app: App, text: &str) -> Option<Decimal> {
     evaluate(text, &|_| None).map_err(|error| app.say(error.to_string())).ok()
-}
-
-/// A number between two others that aren't far away from each other: to be dragged, or typed.
-#[component]
-pub fn Slider(
-    label: String,
-    #[props(default)] help: String,
-    value: String,
-    kind: Kind,
-    unit: String,
-    onchange: EventHandler<String>,
-) -> Element {
-    let [least, most] = match kind {
-        Kind::Number { least, most, .. } => [least.to_f64(), most.to_f64()],
-        Kind::Whole { least, most } => [least.into(), most.into()],
-        _ => [0.0, 1.0],
-    };
-    let part = 100.0 * (value.parse::<Decimal>().map_or(0.0, Decimal::to_f64) - least) / (most - least);
-    rsx! {
-        div { class: "field", title: help,
-            div { class: "beside",
-                Grab { value: value.clone(), kind, step: Decimal::ONE, onchange: move |given: Given| onchange.call(given.text), "{label}" }
-                Input {
-                    label: label.clone(),
-                    value: value.clone(),
-                    step: Decimal::ONE,
-                    kind,
-                    unit,
-                    live: true,
-                    onchange: move |given: Given| onchange.call(given.text),
-                }
-            }
-            input {
-                r#type: "range",
-                aria_label: label,
-                min: least,
-                max: most,
-                value,
-                style: "--p: {part}%",
-                oninput: move |event| onchange.call(event.value()),
-            }
-        }
-    }
 }

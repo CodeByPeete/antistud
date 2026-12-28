@@ -84,7 +84,7 @@ pub use text::{Background, Fonts, MakeText, Unreadable};
 pub use tool::{Count, Hidden, Input, NewFile, Operation, Output, Refusal, Section, Select, Tool};
 pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes, turn};
 pub use triangles::SplitTriangles;
-pub use typing::{Typed, direction, spherical, stepped, typed};
+pub use typing::{direction, spherical, stepped, typed};
 pub use unify::{JoinClosePoints, Onto};
 
 /// All tools, section by section: their lasting ids, what people read, what they are for and what they were called in the

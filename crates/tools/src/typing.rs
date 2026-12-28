@@ -6,54 +6,29 @@ use mesh::Vector;
 
 use crate::settings::{Kind, Unit};
 
-/// What a text in the field of a number stands for.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Typed {
-    /// This number, in the way it is stored.
-    Number(String),
-    /// Perhaps a formula. It is calculated when the field is finished.
-    Unfinished,
-    /// Nothing that can be calculated. The last number counts.
-    Wrong,
-}
-
 /// How many digits a calculated number keeps behind the point.
 const CALCULATED: i32 = 8;
 
-/// The limits of a kind, and whether only whole numbers count. Numbers that are part of something larger, such as a
-/// point, have those of a coordinate.
-const fn limits(kind: &Kind) -> (Decimal, Decimal, bool) {
-    match *kind {
-        Kind::Number { least, most, .. } => (least, most, false),
-        Kind::Whole { least, most } => (Decimal::new(least as i128, 0), Decimal::new(most as i128, 0), true),
-        _ => (Decimal::new(-1_000_000, 0), Decimal::new(1_000_000, 0), false),
-    }
-}
-
 /// The nearest number that a setting can have.
 fn within(value: Decimal, kind: &Kind) -> Decimal {
-    let (least, most, is_whole) = limits(kind);
-    let value = if is_whole { value.round_places(0) } else { value };
+    // Numbers that are part of something larger, such as a point, have the limits of a coordinate.
+    let [least, most] = kind.limits().unwrap_or([-1, 1].map(|sign| Decimal::new(sign * 1_000_000, 0)));
+    let value = if matches!(kind, Kind::Whole { .. }) { value.round_places(0) } else { value };
     value.clamp(least, most).stripped()
 }
 
-/// Reads what is in a field. A number counts at once and with all its digits, a formula when the field `is_finished`.
-/// What is beyond a limit becomes the limit.
-pub fn typed(text: &str, kind: &Kind, is_finished: bool) -> Typed {
+/// The number that a text in a field stands for, in the way it is stored; nothing if it can't be calculated. A number
+/// counts at once and with all its digits, a formula when the field `is_finished`. What is beyond a limit becomes the
+/// limit.
+pub fn typed(text: &str, kind: &Kind, is_finished: bool) -> Option<String> {
     let text = text.trim();
-    if let Ok(value) = text.parse::<Decimal>() {
-        return Typed::Number(within(value, kind).to_string());
-    }
-    if !is_finished {
-        return Typed::Unfinished;
-    }
-    // Whole numbers are counts, nobody calculates them.
-    match decimal::evaluate(text, &|_| None) {
-        Ok(value) if !matches!(kind, Kind::Whole { .. }) => {
-            Typed::Number(within(value.round_places(CALCULATED), kind).to_string())
-        }
-        _ => Typed::Wrong,
-    }
+    let value = text.parse::<Decimal>().ok().or_else(|| {
+        // Whole numbers are counts, nobody calculates them.
+        let is_formula = is_finished && !matches!(kind, Kind::Whole { .. });
+        let value = decimal::evaluate(text, &|_| None).ok().filter(|_| is_formula)?;
+        Some(value.round_places(CALCULATED))
+    })?;
+    Some(within(value, kind).to_string())
 }
 
 /// The number after some steps up or down, as with a wheel. `length` is how far a step goes for something measured in
@@ -98,8 +73,8 @@ mod tests {
     const LENGTH: Kind = Kind::Number { least: Decimal::new(-100, 0), most: Decimal::new(100, 0), unit: Unit::Length };
     const COUNT: Kind = Kind::Whole { least: 1, most: 20 };
 
-    fn number(text: &str) -> Typed {
-        Typed::Number(text.into())
+    fn number(text: &str) -> Option<String> {
+        Some(text.into())
     }
 
     /// proves: DLG-001 DLG-005 DLG-007
@@ -107,13 +82,13 @@ mod tests {
     fn numbers_count_at_once_and_formulas_when_finished() {
         assert_eq!(typed("1.23456789012", &LENGTH, false), number("1.23456789012"));
         assert_eq!(typed("250", &LENGTH, false), number("100"));
-        assert_eq!(typed("2*3", &LENGTH, false), Typed::Unfinished);
+        assert_eq!(typed("2*3", &LENGTH, false), None);
         assert_eq!(typed("2*3", &LENGTH, true), number("6"));
         assert_eq!(typed("1./3", &LENGTH, true), number(".33333333"));
-        assert_eq!(typed("-", &LENGTH, true), Typed::Wrong);
+        assert_eq!(typed("-", &LENGTH, true), None);
         assert_eq!(typed("7", &COUNT, false), number("7"));
         assert_eq!(typed("0", &COUNT, false), number("1"));
-        assert_eq!(typed("2*3", &COUNT, true), Typed::Wrong);
+        assert_eq!(typed("2*3", &COUNT, true), None);
     }
 
     /// proves: DLG-001a DLG-003

@@ -401,15 +401,14 @@ struct Filter<'a> {
 impl<'a> Filter<'a> {
     fn new(part: &'a Selecting<'_>, kinds: Kinds, growth: &'a Growth) -> Self {
         let kinds = if growth.same_kind {
-            let held: HashSet<ShapeKind> =
-                part.shapes.iter().filter(|item| item.is_held).map(|item| item.placed.shape.kind()).collect();
-            let any = |kinds: &[ShapeKind]| kinds.iter().any(|kind| held.contains(kind));
+            let held: Vec<_> = part.shapes.iter().filter(|item| item.is_held).collect();
+            let has = |kinds: Kinds| held.iter().any(|item| kinds.has(item.placed.shape.kind()));
             Kinds {
                 points: !part.held_points().is_empty(),
-                lines: any(&[ShapeKind::Line, ShapeKind::Distance]),
-                triangles: any(&[ShapeKind::Triangle, ShapeKind::Protractor]),
-                quads: any(&[ShapeKind::Quad]),
-                conditionals: any(&[ShapeKind::Conditional]),
+                lines: has(Kinds { lines: true, ..Kinds::NONE }),
+                triangles: has(Kinds { triangles: true, ..Kinds::NONE }),
+                quads: has(Kinds { quads: true, ..Kinds::NONE }),
+                conditionals: has(Kinds { conditionals: true, ..Kinds::NONE }),
             }
         } else {
             kinds

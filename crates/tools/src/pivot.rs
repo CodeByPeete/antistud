@@ -2,8 +2,6 @@
 //!
 //! A pivot is a [`Placement`] whose offset is the place and whose columns are the directions of x, y and z.
 
-use std::collections::BTreeMap;
-
 use decimal::Decimal;
 use ldraw::{Placed, Point, ShapeKind};
 use mesh::crossing::{line_on_triangle, triangles};
@@ -101,11 +99,7 @@ fn normal(placed: &Placed) -> Option<Point> {
 
 /// The point in the middle of all different points.
 pub fn middle(points: impl IntoIterator<Item = Point>) -> Option<Point> {
-    let different: BTreeMap<VertexKey, Point> = crate::keyed(points);
-    let count = Decimal::from(different.len() as i32);
-    let sum = different.into_values().fold(Point::ZERO, |sum, point| sum + point);
-    let [x, y, z] = sum.0;
-    Some(Vector([x.checked_div(count)?, y.checked_div(count)?, z.checked_div(count)?]))
+    Vector::mean(crate::keyed(points).into_values())
 }
 
 /// Three axes at right angles with z in this direction. Nothing if it has no length.

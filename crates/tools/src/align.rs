@@ -1,8 +1,8 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use decimal::{Decimal, Tidy};
 use ldraw::{Change, LineId, Meaning, Point, Reference};
-use mesh::{Placement, VertexKey};
+use mesh::{Placement, VertexKey, groups};
 
 use crate::settings::{Axes, Kind, Start, Unit, choice, settings};
 use crate::sound::sound;
@@ -110,50 +110,28 @@ struct Things {
 
 impl Things {
     fn new(input: &Input<'_>, direction: Point, together: bool) -> Self {
-        let mut lines: BTreeMap<LineId, usize> = BTreeMap::new();
-        let mut points: BTreeMap<VertexKey, usize> = BTreeMap::new();
-        let mut all: Vec<Thing> = Vec::new();
-        // Things that turned out to be one point to the one that goes on.
-        let mut joined: Vec<usize> = Vec::new();
-        let last = |joined: &[usize], mut at: usize| {
-            while joined[at] != at {
-                at = joined[at];
-            }
-            at
-        };
-        let flattened = input.flattened();
-        let selected = flattened.shapes.iter().filter(|placed| input.selection.lines.contains(&placed.line));
-        for placed in selected {
-            let mut own = lines.get(&placed.line).map(|at| last(&joined, *at));
-            for point in placed.shape.ends() {
-                let place = direction.dot(*point);
-                let known = own.unwrap_or_else(|| {
-                    joined.push(all.len());
-                    all.push(Thing { from: place, to: place, by: Decimal::ZERO });
-                    all.len() - 1
-                });
-                let mut thing = known;
-                if together {
-                    let other = *points.entry(VertexKey::new(*point)).or_insert(known);
-                    thing = last(&joined, other);
-                    if thing != known {
-                        joined[known] = thing;
-                        let (from, to) = (all[known].from.min(all[thing].from), all[known].to.max(all[thing].to));
-                        (all[thing].from, all[thing].to) = (from, to);
-                    }
-                }
-                all[thing].from = all[thing].from.min(place);
-                all[thing].to = all[thing].to.max(place);
-                own = Some(thing);
-                lines.insert(placed.line, thing);
-            }
+        let shapes = input.flattened().shapes;
+        let lines = shapes.chunk_by(|a, b| a.line == b.line).map(|drawn| (drawn[0].line, drawn));
+        let lines: Vec<_> = lines.filter(|(line, _)| input.selection.lines.contains(line)).collect();
+        let ends = |at: &usize| lines[*at].1.iter().flat_map(|placed| placed.shape.ends());
+        let mut users: BTreeMap<VertexKey, BTreeSet<usize>> = BTreeMap::new();
+        for at in (0..lines.len()).filter(|_| together) {
+            ends(&at).for_each(|point| _ = users.entry(VertexKey::new(*point)).or_default().insert(at));
         }
-        // From here on every line and point knows its thing directly, and the numbers have no gaps.
-        let kept: Vec<usize> = (0..all.len()).filter(|at| joined[*at] == *at).collect();
-        let number = |at: &mut usize| *at = kept.binary_search(&last(&joined, *at)).unwrap_or_default();
-        lines.values_mut().for_each(number);
-        points.values_mut().for_each(number);
-        Self { lines, points, all: kept.into_iter().map(|at| all[at]).collect() }
+        let beside = |at: usize| {
+            let users = ends(&at).filter_map(|point| users.get(&VertexKey::new(*point)));
+            users.flatten().copied().collect::<Vec<_>>()
+        };
+        let mut things = Self { lines: BTreeMap::new(), points: BTreeMap::new(), all: Vec::new() };
+        for (number, group) in groups(lines.len(), beside).into_iter().enumerate() {
+            let places = || group.iter().flat_map(ends).map(|point| direction.dot(*point));
+            let (from, to) = (places().min().unwrap_or_default(), places().max().unwrap_or_default());
+            things.all.push(Thing { from, to, by: Decimal::ZERO });
+            things.lines.extend(group.iter().map(|at| (lines[*at].0, number)));
+            let points = group.iter().flat_map(ends).filter(|_| together);
+            things.points.extend(points.map(|point| (VertexKey::new(*point), number)));
+        }
+        things
     }
 
     /// Moves every thing as far as it says.
