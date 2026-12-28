@@ -30,6 +30,8 @@ const DECAL_MATERIAL = 1u;
 const DECAL_GLOSS = 2u;
 const DECAL_BRIGHT_GLOSS = 4u;
 
+const SUN = vec3f(-0.420758, 0.621119, -0.661191);
+
 const CHROME = 1u;
 const PEARL = 2u;
 const RUBBER = 3u;
@@ -180,9 +182,8 @@ fn grain_at(place: vec3f, finish: vec2u, pixel: f32) -> vec2f {
 
 fn material(colour: vec3f, normal: vec3f, in: FacePoint, pixel: f32, gloss: f32) -> vec3f {
     let kind = in.finish.y & 255u;
-    let sun = normalize(vec3f(-0.42, 0.62, -0.66));
-    let half_way = normalize(sun + vec3f(0.0, 0.0, -1.0));
-    let diffuse = max(dot(normal, sun), 0.0);
+    let half_way = normalize(SUN + vec3f(0.0, 0.0, -1.0));
+    let diffuse = max(dot(normal, SUN), 0.0);
     let glance = max(dot(normal, half_way), 0.0);
     // What a mirror would show: a bright sky over a dark ground, with a soft lamp.
     let mirrored = reflect(vec3f(0.0, 0.0, 1.0), normal);
@@ -237,28 +238,27 @@ fn face_colour(in: FacePoint) -> vec4f {
     var normal = normalize(in.light_normal);
     if !is_front { normal = -normal; }
     let known = (in.flags & KNOWN) != 0u;
-    if frame.mode == FRONT_ONLY && !is_front && (in.flags & CLIPPED) != 0u && in.colour.a == 1.0 { discard; }
+    let clipped = (in.flags & CLIPPED) != 0u;
+    if frame.mode == FRONT_ONLY && !is_front && clipped && in.colour.a == 1.0 { discard; }
 
     var colour = in.colour.rgb;
-    if frame.mode == SIDES {
+    if frame.mode == SIDES || frame.mode == MARKED_BACK {
+        // Where backs are meant to be seen, there is nothing to warn about.
         if !known { colour = frame.unknown.rgb; }
-        else if is_front { colour = frame.front.rgb; }
-        else { colour = frame.back.rgb; }
-    }
-    if frame.mode == MARKED_BACK {
-        if !known { colour = frame.unknown.rgb; }
-        else if !is_front { colour = frame.back.rgb; }
+        else if clipped && !is_front { colour = frame.back.rgb; }
+        else if clipped && frame.mode == SIDES { colour = frame.front.rgb; }
     }
     if frame.mode == FLATNESS || frame.mode == BULGES { colour = heat_colour(in.heat); }
 
     let print = print_at(in.on_picture, right, down);
     colour = colour * (1.0 - print.colour.a) + print.colour.rgb;
     var opacity = mix(in.colour.a, 1.0, print.colour.a);
-    let is_lit = (frame.flags & LIT) != 0u && (decal.method == 0u || (decal.flags & DECAL_MATERIAL) != 0u);
+    let is_material = decal.method == 0u || (decal.flags & DECAL_MATERIAL) != 0u;
+    let is_lit = (frame.flags & LIT) != 0u && is_material;
     let is_marked = (in.flags & MARKED) != 0u && frame.held.a > 0.0;
-    if is_marked && (decal.method == 0u || (decal.flags & DECAL_MATERIAL) != 0u) {
+    if is_marked && is_material {
         var light = 1.02;
-        if is_lit { light = 0.82 + 0.2 * max(dot(normal, normalize(vec3f(-0.42, 0.62, -0.66))), 0.0); }
+        if is_lit { light = 0.82 + 0.2 * max(dot(normal, SUN), 0.0); }
         return vec4f(frame.held.rgb * light, max(opacity, 0.8));
     }
     if is_marked { colour *= mix(vec3f(1.0), frame.held.rgb, 0.3); }

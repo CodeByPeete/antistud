@@ -46,7 +46,6 @@ pub use hint::Hint;
 pub use history::Step;
 pub use job::{Job, JobResult};
 pub use layout::{Direction, Divider, Layout, Split, ViewCount};
-pub use painter::{Needs, Painter, Painting, Subject};
 pub use part::{Answer, Part, PartId, Trial};
 pub use picking::{Combine, Zone};
 pub use pictures::Measured;

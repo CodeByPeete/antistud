@@ -22,7 +22,7 @@ stop() {
 case ${1:-} in
   start)
     stop
-    [ -e "$root/.reference/library/files.txt" ] || (cd "$root/.reference/library" && find -L parts p -iname '*.dat' | sort > files.txt)
+    [ -e "$root/.reference/library/files.txt" ] || (cd "$root/.reference/library" && find -L parts p -iname '*.dat' -o -iname '*.png' | sort > files.txt)
     [ -e "$root/dist/library" ] || ln -s "$root/.reference/library" "$root/dist/library"
     rm -f "$state/port"
     cat > "$state/serve.py" <<'PY'

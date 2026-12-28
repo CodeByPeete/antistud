@@ -100,6 +100,12 @@ impl Editor {
 
     /// Where the handles are and which way they point: where they were put, or else in the middle of what is selected
     /// with the axes of the part.
+    pub fn pivot_of(&self, part: &Part) -> Placement<Decimal> {
+        // Only the part that is worked on has handles.
+        if self.part().is_some_and(|active| active.id() == part.id()) { self.pivot() } else { Placement::IDENTITY }
+    }
+
+    /// The same for the part that is worked on.
     pub fn pivot(&self) -> Placement<Decimal> {
         let Some(part) = self.part() else { return Placement::IDENTITY };
         let held = part.drag.as_ref().map(Drag::pivot);
@@ -184,7 +190,7 @@ impl Editor {
     }
 
     /// The shapes that some lines of a part draw.
-    fn flattened(&self, part: &Part, wanted: &BTreeSet<LineId>) -> Vec<Placed> {
+    pub(crate) fn flattened(&self, part: &Part, wanted: &BTreeSet<LineId>) -> Vec<Placed> {
         if wanted.is_empty() {
             return Vec::new();
         }
@@ -194,8 +200,7 @@ impl Editor {
     /// The selected shapes, also those in used files.
     fn selected_shapes(&self, part: &Part) -> Vec<Placed> {
         let selection = part.selection();
-        let wanted = selection.lines.iter().copied().chain(selection.inside.iter().map(|(id, _)| *id)).collect();
-        let mut shapes = self.flattened(part, &wanted);
+        let mut shapes = self.flattened(part, &selection.touched().collect());
         shapes.retain(|placed| selection.holds(placed));
         shapes
     }

@@ -34,9 +34,9 @@ fn rounded(value: f32) -> f32 {
         return value; // Such floats are whole numbers already.
     }
     // A 32-bit float times 100 fits a 64-bit float exactly, so this rounds the true value.
-    let hundredths = (f64::from(value.abs()) * 100.0 + 0.5).floor();
-    // Whole hundredths are never so near to the middle between two 32-bit floats that rounding twice could go wrong.
-    let result = (hundredths / 100.0) as f32;
+    let hundredths = (f64::from(value.abs()) * 100.0 + 0.5) as u32;
+    // No hundredth is so close to the middle between two 32-bit floats that rounding twice makes a difference.
+    let result = (f64::from(hundredths) / 100.0) as f32;
     if value < 0.0 && result != 0.0 { -result } else { result }
 }
 

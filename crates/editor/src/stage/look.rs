@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use ldraw::ShapeKind;
-use mesh::Vector;
+use mesh::{Bounds, Vector};
 use viewport::{
-    FaceMode, Frame, Ink, Instance, Layer, Look, Model, Shadow, Sheet, Stroke, StrokeColour, StrokeRule, StrokeStyle,
+    FaceMode, Frame, Ink, Instance, Layer, Look, Model, Pattern, Shadow, Stroke, StrokeColour, StrokeRule, StrokeStyle,
     Tag, View,
 };
 
@@ -39,8 +39,9 @@ impl Stage {
         viewing.eyes.iter().any(|eye| shows_conditionals(&eye.display, viewing))
     }
 
-    /// How a view looks.
-    pub fn view(&self, frame: Frame, display: &Display, viewing: &Viewing, theme: &Theme) -> View {
+    /// How a view looks. `eye` is its place in [`Viewing::eyes`].
+    pub fn view(&self, frame: Frame, eye: usize, viewing: &Viewing, theme: &Theme) -> View {
+        let display = &viewing.eyes[eye].display;
         let is_real = display.faces == FaceStyle::Real;
         let [held, on_held] = if self.is_yellow { ON_YELLOW } else { [theme.held, theme.on_held] };
         let faces = match display.faces {
@@ -67,14 +68,14 @@ impl Stage {
             bends: BENDS,
             seen_from: if shows_conditionals(display, viewing) { self.seen_from.clone() } else { Vec::new() },
             backdrops: display.pictures,
-            sheets: self.sheets(frame, display, theme),
+            patterns: self.patterns(frame, display, theme),
             stereo: display.stereo && !is_real,
             density: 1.0,
         };
         let mut own = Model::default();
         if !is_real {
             self.guide(&mut own, frame, display, viewing, theme);
-            if let Some(adding) = &viewing.adding {
+            if let Some(adding) = viewing.adding.as_ref().filter(|_| eye == viewing.active) {
                 draw_adding(&mut own, adding);
             }
         }
@@ -83,15 +84,15 @@ impl Stage {
     }
 
     /// The baseplate under the part, and the grid behind it.
-    fn sheets(&self, frame: Frame, display: &Display, theme: &Theme) -> Vec<Sheet> {
-        let mut sheets = Vec::new();
+    fn patterns(&self, frame: Frame, display: &Display, theme: &Theme) -> Vec<Pattern> {
+        let mut patterns = Vec::new();
         let colour = |opacity| {
             let [red, green, blue] = theme.ink;
             [red, green, blue, opacity]
         };
         let away = frame.away();
         if display.floor
-            && let Some([low, high]) = self.range
+            && let Some(Bounds { low, high }) = self.range
             && away[1].abs() > 0.05
         {
             let is_dark = theme.ink.iter().sum::<f32>() > 1.5;
@@ -103,7 +104,7 @@ impl Stage {
             };
             let origin = Vector([side(0), high[1] + 0.02, side(2)]);
             let reach = (high[0] - low[0]).hypot(high[2] - low[2]) / 2.0;
-            sheets.push(Sheet {
+            patterns.push(Pattern {
                 origin,
                 axes: [Vector::AXES[0], Vector::AXES[2]],
                 step: STUDS,
@@ -123,7 +124,7 @@ impl Stage {
             let [right, up, _] = frame.camera.orientation.0;
             // Lines are 8 to 80 pixels apart, whatever the size of the part.
             let step = 10_f64.powf((8.0 / frame.camera.scale).log10().ceil()) * display.grid_scale.max(0.01);
-            sheets.push(Sheet {
+            patterns.push(Pattern {
                 origin: Vector::ZERO,
                 axes: [right, up],
                 step,
@@ -135,7 +136,7 @@ impl Stage {
                 is_before: false,
             });
         }
-        sheets
+        patterns
     }
 
     /// Grids through the handles, and lines along the axes on which something is moved without a pressed button.

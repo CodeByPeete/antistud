@@ -50,6 +50,19 @@ Arrows only point down.
   again, wherever it happens.
 - **Dragging starts over from where it was grabbed** at every step. A `Grip` holds each different point once, so long
   drags gather no rounding and the largest parts still follow the pointer.
+- **Pointing reads the same scene that is drawn**: every `Model` makes one tree of its own when it is first asked, which
+  all its uses share. So a change costs only the tree of its chunk, and nothing is found that can't be seen.
+- **What is hidden belongs to the history, not to the Document**, so undo brings it back and no file ever says it.
+- **One scene serves all views.** A model holds what any view may need; the `Look` of a view chooses from it (`Occasion`,
+  `Layer`, modes of faces and strokes). So a change is painted once, however many views show it differently. A use of a
+  file gets a model of its own only where single shapes of it are held or hidden, or where it bulges differently.
+- **Views draw from front to back**, layer by layer, and mix each layer under what is there. That makes transparency right
+  whatever the order of lines, without sorting or lists on the chip, which WebGL2 doesn't have.
+- **A stroke is hidden by what covers its axis**, not by what covers its pixels. Otherwise a surface cuts the half of
+  each line that lies on it, and curved ones look dashed.
+- **Points and lines that crowd get thinner**, by how many there are for the space they have, so that a small picture of
+  a big part stays readable.
+- **Numbers, axes and rulers are `Sketch`es** in the page's own letters, not drawn by the chip.
 - **Colours are mixed as they are written**, without gamma, like in every other LDraw program.
 - **Content reaches the graphics chip through the queue**, as mapping memory fails if the chip went away. The page then
   gets it ready again.

@@ -17,7 +17,7 @@ pub use camera::{Area, Camera, Frame};
 pub use pick::{Covering, Hit, HitKind, Trees};
 pub use renderer::{Lost, Picture, Renderer, Screen, SetupError, Shot};
 pub use scene::{
-    Face, FaceMode, Ink, Instance, Layer, Look, Mark, Model, Occasion, Scene, Shadow, Sheet, Side, Stroke,
+    Face, FaceMode, Ink, Instance, Layer, Look, Mark, Model, Occasion, Pattern, Scene, Shadow, Side, Stroke,
     StrokeColour, StrokeRule, StrokeStyle, Tag, View,
 };
 pub use surface::{Decal, Finish, Grain, Image, Projection};

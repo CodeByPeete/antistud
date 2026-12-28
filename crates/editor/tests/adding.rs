@@ -111,7 +111,7 @@ fn lines_go_on_from_the_nearer_end() {
     click(&mut bench, &[[0.0, 0.0], [10.0, 0.0], [10.0, 5.0]]);
     assert_eq!(hover(&mut bench, [9.0, 1.0], NOTHING), [at(10, 0, 0)]);
     let status = |bench: &Bench| {
-        Status::new(&bench.editor, &bench.viewing, None, Some(&FRAME), None).notes.first().cloned().unwrap()
+        Status::new(&bench.editor, &bench.viewing, None, Some(&FRAME), None).guide.first().cloned().unwrap()
     };
     assert_eq!(status(&bench), "1.4142 LDU, .57 mm");
     click(&mut bench, &[[5.0, 0.0]]);
@@ -247,7 +247,7 @@ fn shift_starts_somewhere_else_and_control_stays() {
     assert_eq!(hover(&mut bench, [-41.0, 20.0], CONTROL), start);
     assert_eq!(bench.viewing.adding.as_ref().unwrap().next, Some(at(-41, 20, 0)), "the other end follows");
     assert_ne!(hover(&mut bench, [-41.0, 20.0], NOTHING), start);
-    let hint = Status::new(&bench.editor, &bench.viewing, None, Some(&FRAME), None).notes;
+    let hint = Status::new(&bench.editor, &bench.viewing, None, Some(&FRAME), None).guide;
     assert!(hint.iter().any(|note| note.contains("Shift") && note.contains("Ctrl")), "{hint:?}");
     for id in ["add-triangle", "add-quad", "add-angle"] {
         bench.run(id);

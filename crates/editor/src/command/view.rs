@@ -230,6 +230,7 @@ switches! {
     ("show-origin", "Origin", ["Origin"], [], |viewing| viewing.eyes[viewing.active].display.origin),
     ("show-axes", "Axes", ["XYZ-Axis"], [], |viewing| viewing.eyes[viewing.active].display.axes),
     ("show-axes-in-middle", "Axes in the middle", ["Center Axis"], [], |viewing| viewing.eyes[viewing.active].display.axes_in_middle),
+    ("show-axis-letters", "Letters at the axes", ["Axis Label"], [], |viewing| viewing.eyes[viewing.active].display.axis_letters),
     ("show-rulers", "Rulers", ["Toggle Ruler"], ["Ctrl+L"], |viewing| viewing.eyes[viewing.active].display.rulers),
     ("show-stereo", "For glasses in red and cyan", ["Anaglyph 3D"], [], |viewing| viewing.eyes[viewing.active].display.stereo),
 }

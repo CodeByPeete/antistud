@@ -133,6 +133,7 @@ pub fn commands() -> impl Iterator<Item = Command> {
         edit::COMMANDS,
         clipboard::COMMANDS,
         select::COMMANDS,
+        select::AIMS,
         select::SWITCHES,
         add::COMMANDS,
         add::SWITCHES,

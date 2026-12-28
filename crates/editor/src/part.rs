@@ -158,8 +158,8 @@ impl Part {
     /// The one way in which a part changes.
     pub(crate) fn change(&mut self, mut next: Moment, step: Step) {
         self.let_go();
-        next.selection.keep_to(&next.document);
-        next.hidden.keep_to(&next.document);
+        next.selection.keep_to(&next.document, self.document());
+        next.hidden.keep_to(&next.document, self.document());
         self.history.change(next, step);
         self.version += 1;
     }

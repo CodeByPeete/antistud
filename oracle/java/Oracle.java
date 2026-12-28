@@ -39,9 +39,15 @@ import org.nschmidt.ldparteditor.workbench.*;
 public final class Oracle {
     interface Tool { void run(VertexManager v, Map<String, String> keys) throws Exception; }
     /** Tools that belong together. */
-    interface Group { void addTo(Map<String, Tool> tools); }
-    private static final String[] GROUPS = {"Place", "Repair", "Cut", "Make", "Solids", "Select", "Hand"};
+    interface Group {
+        void addTo(Map<String, Tool> tools);
+        default void addReports(Map<String, Report> reports) { }
+    }
+    private static final String[] GROUPS = {"Place", "Repair", "Cut", "Make", "Solids", "Select", "Hand", "Views"};
     private static final Map<String, Tool> TOOLS = new HashMap<>();
+    /** Reports about a file instead of changing it. */
+    interface Report { String make(DatFile d) throws Exception; }
+    private static final Map<String, Report> REPORTS = new HashMap<>(Map.of("flatten", Oracle::flatten, "problems", Oracle::problems));
     static {
         TOOLS.put("none", (v, k) -> { });
         TOOLS.put("edger2", (v, k) -> v.addEdges(fill(new Edger2Settings(), k)));
@@ -55,7 +61,9 @@ public final class Oracle {
         TOOLS.put("loop", (v, k) -> v.subdivideLoop(false));
         for (String name : GROUPS) {
             try {
-                ((Group) Class.forName(name).getDeclaredConstructor().newInstance()).addTo(TOOLS);
+                Group group = (Group) Class.forName(name).getDeclaredConstructor().newInstance();
+                group.addTo(TOOLS);
+                group.addReports(REPORTS);
             } catch (ClassNotFoundException e) {
                 // Not built yet.
             } catch (ReflectiveOperationException e) {
@@ -63,10 +71,6 @@ public final class Oracle {
             }
         }
     }
-
-    /** Reports about a file instead of changing it. */
-    private interface Report { String make(DatFile d) throws Exception; }
-    private static final Map<String, Report> REPORTS = Map.of("flatten", Oracle::flatten, "problems", Oracle::problems);
 
     /** Every shape of the file and of all files in it, one per line, without anything else. */
     private static String flatten(DatFile d) throws Exception {
@@ -97,7 +101,7 @@ public final class Oracle {
     }
 
     /** What the editor lists as problems: line, kind, code and message. */
-    private static String problems(DatFile d) throws Exception {
+    static String problems(DatFile d) throws Exception {
         StringBuilder out = new StringBuilder();
         int n = 0;
         for (String line : Files.readAllLines(Path.of(d.getOldName()))) {
