@@ -395,6 +395,7 @@ chains4.mirrored.ytruder	ok	4
 chains4.outward.ytruder	ok	5	
 chains4.plane.ytruder	ok	4	
 chains4.round.ytruder	ok	4	
+checker.embed	ok	13	
 chrd.48.primitive	ok	0	
 chrd.8.primitive	ok	0	
 chrd.cw.primitive	ok	0	
@@ -594,6 +595,7 @@ cyls.cw.primitive	ok	0
 cyls.quarter.primitive	ok	2	
 cyls.whole.primitive	ok	0	
 data_metacommand.flatten	ok	0	
+data_metacommand.pictures	ok	2	
 data_metacommand.problems	ok	0	
 disc.360.primitive	ok	1	
 disc.48.primitive	ok	0	
@@ -1048,6 +1050,7 @@ stud-grid.delete1-adjacent.hand	ok	1
 stud-grid.delete1.hand	ok	1	
 stud-grid.flatten	ok	0	
 stud-grid.length.hand	ok	1	
+stud-grid.measures	ok	0	
 stud-grid.paste0.hand	ok	2	
 stud-grid.paste1.hand	ok	3	
 stud-grid.problems	ok	0	
@@ -1152,6 +1155,12 @@ u9411-f1.edger2-open	ok	171
 u9411-f1.edger2-own	ok	94	
 u9411-f1.flatten	ok	0	
 u9411-f1.problems	ok	100	
+views.conditionals	ok	59	
+views.embed	ok	20	
+views.measures	ok	12	
+views.pictures	ok	9	
+views.texture-places	ok	50	
+views.texture-problems	ok	19	
 winding.colour	ok	17	
 winding.delete0-adjacent.hand	ok	1	
 winding.delete0.hand	ok	1	

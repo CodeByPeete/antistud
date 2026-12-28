@@ -45,7 +45,9 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
             let mut hint = canvas.hint;
             let before = hint.peek().as_ref().map(|(eye, hint)| (*eye, hint.picked.clone()));
             if aimed != before {
-                hint.set(aimed.map(|(eye, picked)| (eye, Hint::new(&editor, picked))));
+                let shown =
+                    |(eye, picked): (usize, _)| Some((eye, Hint::new(&editor, viewing.eyes.get(eye)?.part?, picked)));
+                hint.set(aimed.and_then(shown));
             }
         }
     };
@@ -148,7 +150,7 @@ pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
 fn perform(mut app: App, deed: Deed) {
     match deed {
         Deed::View(deed) => app.viewing.with_mut(|viewing| deed.apply(viewing)),
-        Deed::Edit(deed) => drop(app.change(|editor| deed.apply(editor))),
+        Deed::Edit(deed) => drop(app.change(|editor| deed.apply(editor, &app.viewing.peek()))),
         Deed::Fail(problem) => app.say(problem.to_string()),
         Deed::Menu(eye, [x, y]) => app.overlay.set(Popover::over_views(Menu::View(eye), x, y).map(Overlay::Popover)),
     }

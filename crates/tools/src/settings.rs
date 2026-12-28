@@ -207,7 +207,8 @@ impl SettingValue for String {
     }
 
     fn read(text: &str, _: &Kind) -> Option<Self> {
-        Some(text.to_owned())
+        // It may become a part of a line, which a break would cut in two.
+        (!text.contains(char::is_control)).then(|| text.to_owned())
     }
 }
 

@@ -1,5 +1,5 @@
 use std::fmt;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use futures_channel::oneshot;
 use wgpu::{BufferUsages, CurrentSurfaceTexture, TextureFormat, TextureUsages};
@@ -111,7 +111,11 @@ impl Renderer {
     async fn on(adapter: &wgpu::Adapter, format: TextureFormat) -> Result<(Self, Lost), SetupError> {
         let info = adapter.get_info();
         tracing::debug!(name = info.name, backend = %info.backend, ?format, "using graphics chip");
-        let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
+        let most = adapter.limits();
+        let limits = wgpu::Limits {
+            max_buffer_size: most.max_buffer_size,
+            ..wgpu::Limits::downlevel_webgl2_defaults().using_resolution(most)
+        };
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor { required_limits: limits, ..Default::default() })
             .await
@@ -125,6 +129,9 @@ impl Renderer {
                 let _ = lose.send(());
             }
         });
+
+        // Something that is too large is missing in the picture. Without this, everything would end.
+        device.on_uncaptured_error(Arc::new(|error| tracing::error!(%error, "something can't be drawn")));
 
         let chip = Chip { device, queue };
         let drawing = Drawing::new(&chip, format);
@@ -158,14 +165,15 @@ impl Renderer {
         true
     }
 
-    /// Makes a picture without showing it. Nothing comes back if the graphics chip went away meanwhile.
-    pub async fn picture(&mut self, scene: &Scene, view: &View) -> Option<Picture> {
-        let most = self.chip.device.limits().max_texture_dimension_2d;
-        let area = view.frame.area;
-        let [width, height] = [area.x + area.width, area.y + area.height].map(|size| (size as u32).clamp(1, most));
+    /// Makes a picture of this size in pixels without showing it. Nothing comes back if the size is zero or too large
+    /// for the graphics chip, or if that went away meanwhile.
+    pub async fn picture(&mut self, [width, height]: [u32; 2], shots: &[Shot<'_>]) -> Option<Picture> {
+        if width.min(height) == 0 || width.max(height) > self.chip.device.limits().max_texture_dimension_2d {
+            return None;
+        }
         let usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC;
         let texture = self.chip.texture([width, height], [1, 1], self.format, usage);
-        self.drawing.draw(&self.chip, &texture, &[Shot { scene, view }]);
+        self.drawing.draw(&self.chip, &texture, shots);
 
         let row = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let buffer = self.chip.device.create_buffer(&wgpu::BufferDescriptor {

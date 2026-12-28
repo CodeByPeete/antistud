@@ -87,7 +87,7 @@ impl Operation for Slant {
                 selection.lines.remove(&line);
             }
         }
-        let grip = Input { selection: &selection, ..*input }.grip(self.neighbours, Tidy::Usual);
+        let mut grip = Input { selection: &selection, ..*input }.grip(self.neighbours, Tidy::Usual);
         let edit = if grip.is_empty() {
             Edit::default()
         } else {

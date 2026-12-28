@@ -1,36 +1,35 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use ldraw::{
-    Audience, Colour, DEEPEST, DataLimit, Definition, Detail, Drawn, FileKey, Found, Item, Library, LineId, Reference,
-};
+use ldraw::{Audience, Colour, DEEPEST, Definition, Detail, Drawn, FileKey, Found, Item, LineId, Reference};
 use mesh::{Placement, Vector, VertexKey};
 use tools::Selection;
 use viewport::{Instance, Layer, Mark, Model, Occasion, Tag};
 
-use super::Needs;
+use super::Setup;
 use super::bodies::bodies;
-use super::brush::{Brush, Manner, Tones, border, hold, line};
+use super::brush::{Brush, Manner, Tones, border, hold, line, marked};
 use super::folds::{Fold, Folds};
 use super::images::{Images, Print};
 
 /// What a file draws by itself, and the files it uses.
+#[derive(Default)]
 pub struct Piece {
     models: Vec<Surfaced>,
     children: Vec<Child>,
     /// How many shapes there are with all files inside, in the order of [`ldraw::flatten`].
     pub count: u64,
+    /// How many instances a use of it makes at most.
+    pub uses: u64,
+    /// Whether there is nothing to see in it, although all of its files are there.
+    pub is_empty: bool,
     /// Files that have to be loaded for the rest.
     pub missing: BTreeSet<FileKey>,
 }
 
 impl Piece {
-    /// Whether there is nothing to see in it, although all of its files are there.
-    pub fn is_empty(&self) -> bool {
-        self.missing.is_empty()
-            && self.models.iter().all(|surfaced| surfaced.model.is_empty())
-            && self.children.iter().all(|child| child.piece.is_empty())
-    }
+    /// The most instances for one line of a part. A few small files that use each other often would fill the memory.
+    pub const MOST_USES: u64 = 1 << 18;
 }
 
 /// Shapes that are seen by the same programs and have the same picture.
@@ -151,18 +150,19 @@ pub struct Pieces(HashMap<FileKey, Arc<Piece>>);
 
 /// What a file depends on besides its text.
 pub struct Maker<'a> {
-    pub library: &'a Library,
-    pub tones: Tones<'a>,
-    pub needs: Needs,
-    pub limit: DataLimit,
+    pub setup: &'a Setup,
     pub images: &'a mut Images,
     pub pieces: &'a mut Pieces,
 }
 
-impl Maker<'_> {
+impl<'a> Maker<'a> {
+    fn tones(&self) -> Tones<'a> {
+        Tones { palette: &self.setup.palette, is_dim: self.setup.dims }
+    }
+
     /// The piece for the file with this name, or what is missing for it.
     pub fn named(&mut self, name: &str, path: &mut Vec<FileKey>) -> Result<(Arc<Piece>, bool), Option<FileKey>> {
-        match self.library.find(name) {
+        match self.setup.library.find(name) {
             Found::Here(file, _) if path.contains(&file) || path.len() >= DEEPEST => Err(None),
             Found::Here(file, definition) => {
                 if let Some(piece) = self.pieces.0.get(&file) {
@@ -185,25 +185,25 @@ impl Maker<'_> {
     /// be different elsewhere.
     fn make(&mut self, definition: &Definition, path: &mut Vec<FileKey>) -> (Piece, bool) {
         let (document, outline) = (definition.document(), definition.outline());
-        let mut piece = Piece { models: Vec::new(), children: Vec::new(), count: 0, missing: BTreeSet::new() };
+        let mut piece = Piece::default();
         let mut is_whole = true;
-        let prints = self.images.prints(outline, self.library, self.limit, &mut piece.missing);
-        let drawn = |item: &Item| Drawn::of(document.line_at(item.position)?.meaning());
+        let prints = self.images.prints(outline, &self.setup.library, self.setup.limit, &mut piece.missing);
+        let meaning = |item: &Item| Some(document.line_at(item.position)?.meaning());
         let mut folds = Folds::default();
-        folds.extend(outline.items.iter().filter_map(|item| match drawn(item)? {
-            Drawn::Shape(shape) => Fold::of(shape),
-            Drawn::Reference(_) | Drawn::Solid { .. } => None,
-        }));
+        folds.exchange(std::iter::empty(), Fold::all(outline.items.iter().filter_map(meaning)));
         let bodies = bodies(document, Detail::Full);
-        let mut brushes = Brushes::new(self.tones, &folds, self.needs.borders.then_some(Layer::InnerBorder));
+        let mut brushes = Brushes::new(self.tones(), &folds, self.setup.needs.borders.then_some(Layer::InnerBorder));
         for item in outline.items.iter().filter(|item| is_drawn(item)) {
             let print = item.texture.and_then(|at| prints[at].as_ref());
-            match drawn(item) {
+            match meaning(item).and_then(Drawn::of) {
                 // Measuring lines only show in the file they are in.
                 Some(Drawn::Shape(shape)) if !is_measure(shape.kind()) => {
                     let manner = Manner { clockwise: item.clockwise, clipped: item.clipped, mark: Mark::None };
-                    brushes.pick(item.audience, print).shape(shape, manner, Tag(piece.count));
-                    piece.count += u64::from(item.audience != Audience::WithTextures);
+                    let is_extra = item.audience == Audience::WithTextures;
+                    // Shapes that only some programs see have no number of their own.
+                    let tag = Tag(piece.count | u64::from(is_extra) << 32);
+                    brushes.pick(item.audience, print).shape(shape, manner, tag);
+                    piece.count += u64::from(!is_extra);
                 }
                 Some(Drawn::Solid { .. }) => {
                     let body = bodies.get(&item.line).into_iter().flat_map(|body| body.iter());
@@ -219,7 +219,8 @@ impl Maker<'_> {
                         piece.children.push(Child { piece: child, reference, item: *item, print, first });
                     }
                     Err(missing) => {
-                        is_whole &= missing.is_some() || matches!(self.library.find(&reference.name), Found::Missing);
+                        is_whole &=
+                            missing.is_some() || matches!(self.setup.library.find(&reference.name), Found::Missing);
                         piece.missing.extend(missing);
                     }
                 },
@@ -230,9 +231,14 @@ impl Maker<'_> {
             .done()
             .map(|(audience, print, brush)| Surfaced { model: Arc::new(brush.done().0), audience, print })
             .collect();
-        if self.needs.logos {
+        if self.setup.needs.logos {
             self.logo(path, &mut piece);
         }
+        let children = || piece.children.iter().map(|child| &child.piece);
+        piece.uses = children().map(|child| child.uses).fold(piece.models.len() as u64, u64::saturating_add);
+        piece.is_empty = piece.missing.is_empty()
+            && piece.models.iter().all(|surfaced| surfaced.model.is_empty())
+            && children().all(|child| child.is_empty);
         (piece, is_whole)
     }
 
@@ -244,13 +250,10 @@ impl Maker<'_> {
             Some("stud2.dat") => (-0.04, 0.62),
             _ => return,
         };
-        match self.library.find("logo.dat") {
+        match self.setup.library.find("logo.dat") {
             Found::Here(_, definition) => {
                 let mut model = Model::default();
-                for fold in definition.document().lines().filter_map(|line| match Drawn::of(line.meaning())? {
-                    Drawn::Shape(shape) => Fold::of(shape),
-                    Drawn::Reference(_) | Drawn::Solid { .. } => None,
-                }) {
+                for fold in Fold::all(definition.document().lines().map(|line| line.meaning())) {
                     let ends = fold.ends.map(|end| end * size + Vector([0.0, height, 0.0]));
                     model.draw(Layer::Logo, line(ends, Tag::default()));
                 }
@@ -264,7 +267,8 @@ impl Maker<'_> {
 
     /// Adds everything that a use of a file draws.
     pub fn place(&self, piece: &Piece, place: &Use, instances: &mut Vec<Instance>) {
-        let [main, edge] = self.tones.of(place.main);
+        let tones = self.tones();
+        let [main, edge] = tones.of(place.main);
         for Surfaced { model, audience, print } in &piece.models {
             let Some(audience) = common(place.audience, *audience) else { continue };
             if model.is_empty() {
@@ -277,7 +281,7 @@ impl Maker<'_> {
                 mark: place.mark,
                 tag: Some(Tag(place.line.number())),
                 first: place.first,
-                finish: self.tones.finish(place.main),
+                finish: tones.finish(place.main),
                 decal: print.as_ref().or(place.print.as_ref()).map(|on| (Arc::clone(&on.decal), on.placement.to())),
                 occasion: occasion(audience),
                 ..Instance::plain(Arc::clone(model), main, edge)
@@ -285,7 +289,7 @@ impl Maker<'_> {
         }
         for Child { piece, reference, item, print, first } in &piece.children {
             let Item { inverted, clipped, audience, .. } = *item;
-            if let Some(below) = place.below(reference, inverted, clipped, audience, print.as_ref()) {
+            if let Some(below) = place.below(reference, inverted.is_some(), clipped, audience, print.as_ref()) {
                 self.place(piece, &Use { first: place.first + first, ..below }, instances);
             }
         }
@@ -349,11 +353,7 @@ pub fn mark_edges(instances: &mut Vec<Instance>) {
         return;
     }
     let marked = instances.iter().filter_map(|instance| {
-        let layer = match instance.mark {
-            Mark::None => return None,
-            Mark::Held => Layer::Held,
-            Mark::Preview => Layer::Preview,
-        };
+        let layer = marked(instance.mark)?;
         let mut model = Model::default();
         for edges in [Layer::Edge, Layer::Conditional] {
             instance.model.layer(edges).iter().for_each(|stroke| model.draw(layer, *stroke));

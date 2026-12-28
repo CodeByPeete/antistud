@@ -46,7 +46,7 @@ async (page, url, pictures, table) => {
   await run('Select everything'); const all = await selected(); await page.getByRole('button', { name: 'Select faces', exact: true }).click({ modifiers: ['Alt'] }); await soon();
   check('no quads any more', /quad/.test(all) && !/quad/.test(await selected()), [all, await selected()]);
 
-  // proves: GEA-072 INT-089 INT-090: line by line
+  // proves: GEA-072 INT-090: line by line
   await page.keyboard.press('F3'); await click(at(10, 10)); same('the text of the line', await page.locator('.source').innerText(), table.cube[4]);
   await press('Next line'); same('the next line', await page.locator('.source').innerText(), table.cube[5]);
   for (let i = 0; i < 3; i++) await press('Next line'); same('round to the first', await page.locator('.source').innerText(), table.cube[3]);

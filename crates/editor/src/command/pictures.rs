@@ -15,6 +15,7 @@ macro_rules! picture {
                 let action: fn(&mut Editor, &mut crate::Viewing) -> Result<(), Problem> = $action;
                 action(editor, viewing).map(|()| Done::default())
             }),
+            on: None,
         }
     };
 }

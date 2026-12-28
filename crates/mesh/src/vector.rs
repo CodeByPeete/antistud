@@ -16,6 +16,10 @@ pub trait Scalar:
     fn over(self, divisor: Self) -> Option<Self>;
     /// The square root; zero for anything below it.
     fn root(self) -> Self;
+    /// The lower one of both.
+    fn least(self, other: Self) -> Self;
+    /// The higher one of both.
+    fn most(self, other: Self) -> Self;
     /// The nearest 64-bit float.
     fn real(self) -> f64;
     /// The nearest number of this kind.
@@ -33,6 +37,12 @@ macro_rules! float_scalar {
             }
             fn root(self) -> Self {
                 self.max(0.0).sqrt()
+            }
+            fn least(self, other: Self) -> Self {
+                self.min(other)
+            }
+            fn most(self, other: Self) -> Self {
+                self.max(other)
             }
             fn real(self) -> f64 {
                 self.into()
@@ -56,6 +66,12 @@ impl Scalar for Decimal {
     }
     fn root(self) -> Self {
         self.sqrt().unwrap_or_default()
+    }
+    fn least(self, other: Self) -> Self {
+        Ord::min(self, other)
+    }
+    fn most(self, other: Self) -> Self {
+        Ord::max(self, other)
     }
     fn real(self) -> f64 {
         self.to_f64()

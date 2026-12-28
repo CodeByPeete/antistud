@@ -140,6 +140,7 @@ impl Library {
     /// Forgets a file.
     pub fn remove(&mut self, file: &FileKey) {
         self.files.remove(file);
+        self.pictures.remove(file);
     }
 
     /// Forgets all files of a layer.

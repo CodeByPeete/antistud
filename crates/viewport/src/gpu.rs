@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 
 use bytemuck::{Pod, Zeroable};
-use mesh::Vector;
+use mesh::{Bounds, Vector};
 use wgpu::{
     BufferUsages, TextureFormat, TextureUsages, VertexAttribute, VertexBufferLayout, VertexStepMode, vertex_attr_array,
 };
@@ -196,12 +196,10 @@ impl Rectangles {
 pub struct Uploaded {
     pub faces: Option<Rectangles>,
     pub strokes: [Option<Rectangles>; Layer::COUNT],
-    /// The lowest and highest corner of the box around everything, unless it is empty.
-    pub bounds: Option<[Vector<f32>; 2]>,
-    /// The lowest opacity a surface has by itself.
-    pub opacity: u8,
-    /// Whether some surface has the main colour, which may be transparent.
-    pub has_main: bool,
+    /// The box around everything, unless it is empty.
+    pub bounds: Option<Bounds<f32>>,
+    /// The inks of its surfaces: the most transparent one with a colour of its own, and those that uses give one.
+    inks: Vec<Ink>,
     /// How long the strokes of each layer are together, and how many dots it has.
     pub lengths: [(f32, u32); Layer::COUNT],
 }
@@ -213,7 +211,12 @@ impl Uploaded {
             let corners: Vec<_> = strokes.iter().map(StrokeVertex::of).collect();
             Rectangles::new(chip, &corners)
         });
-        let opacity = |face: &Face| if let Ink::Fixed([.., opacity]) = face.ink { opacity } else { 255 };
+        let corners = model.faces.iter().flat_map(|face| face.corners);
+        let ends = model.strokes.iter().flatten().flat_map(|stroke| stroke.ends);
+        let inks = || model.faces.iter().map(|face| face.ink);
+        let own = inks().filter_map(|ink| if let Ink::Fixed(colour) = ink { Some(colour) } else { None });
+        let own = own.min_by_key(|[.., opacity]| *opacity).map(Ink::Fixed);
+        let others = [Ink::Main, Ink::Edge].into_iter().filter(|ink| inks().any(|other| other == *ink));
         let lengths = model.strokes.each_ref().map(|strokes| {
             let of = |stroke: &Stroke| (stroke.ends[1] - stroke.ends[0]).length();
             strokes.iter().map(of).fold((0.0, 0), |(sum, dots), length| (sum + length, dots + u32::from(length == 0.0)))
@@ -221,11 +224,15 @@ impl Uploaded {
         Self {
             faces: Rectangles::new(chip, &faces),
             strokes,
-            bounds: bounds(model),
-            opacity: model.faces.iter().map(opacity).min().unwrap_or(255),
-            has_main: model.faces.iter().any(|face| face.ink == Ink::Main),
+            bounds: Bounds::around(corners.chain(ends)),
+            inks: own.into_iter().chain(others).collect(),
             lengths,
         }
+    }
+
+    /// The lowest opacity that a surface has in this use.
+    pub fn opacity(&self, instance: &Instance) -> u8 {
+        self.inks.iter().map(|ink| instance.colour(*ink)[3]).min().unwrap_or(u8::MAX)
     }
 
     /// The number of rectangles in the largest group.
@@ -233,18 +240,6 @@ impl Uploaded {
         let strokes = self.strokes.iter().flatten().map(|group| group.count);
         strokes.chain(self.faces.as_ref().map(|group| group.count)).max().unwrap_or(0)
     }
-}
-
-fn bounds(model: &Model) -> Option<[Vector<f32>; 2]> {
-    let corners = model.faces.iter().flat_map(|face| face.corners);
-    let ends = model.strokes.iter().flatten().flat_map(|stroke| stroke.ends);
-    corners.chain(ends).fold(None, |bounds, point| {
-        let [low, high] = bounds.unwrap_or([point; 2]);
-        let pick = |choose: fn(f32, f32) -> f32, with: Vector<f32>| {
-            Vector(std::array::from_fn(|axis| choose(with[axis], point[axis])))
-        };
-        Some([pick(f32::min, low), pick(f32::max, high)])
-    })
 }
 
 /// Two triangles for each of this many rectangles.
@@ -255,7 +250,7 @@ pub fn corner_indices(count: u32) -> Vec<u32> {
 /// What the graphics chip has got. It keeps everything as long as somebody holds what it was made from.
 pub struct Stock<T, U> {
     /// By address, which the Weak keeps taken.
-    kept: HashMap<usize, (Weak<T>, U)>,
+    kept: HashMap<usize, (Weak<T>, Arc<U>)>,
 }
 
 impl<T, U> Default for Stock<T, U> {
@@ -271,13 +266,8 @@ impl<T, U> Stock<T, U> {
     }
 
     /// What was made from this, made now if it is new.
-    pub fn of(&mut self, from: &Arc<T>, make: impl FnOnce(&T) -> U) -> &U {
-        &self.kept.entry(address(from)).or_insert_with(|| (Arc::downgrade(from), make(from))).1
-    }
-
-    /// What was made from the thing with this address.
-    pub fn get(&self, address: usize) -> Option<&U> {
-        self.kept.get(&address).map(|(_, made)| made)
+    pub fn of(&mut self, from: &Arc<T>, make: impl FnOnce(&T) -> U) -> Arc<U> {
+        self.kept.entry(address(from)).or_insert_with(|| (Arc::downgrade(from), Arc::new(make(from)))).1.clone()
     }
 }
 

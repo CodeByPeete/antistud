@@ -10,7 +10,7 @@ todo=$(mktemp)
 trap 'rm "$todo"' EXIT
 grep -v '^#' jobs.tsv | while IFS=$'\t' read -r name file tool settings; do
   [ -e "$results/$name" ] && continue
-  case $file in library/*) input=$library/${file#library/} ;; *) input=$original/$file ;; esac
+  case $file in library/*) input=$library/${file#library/} ;; samples/*) input=$PWD/$file ;; *) input=$original/$file ;; esac
   printf '%s\t%s\t%s%s\n' "$input" "$results/$name" "$tool" "${settings:+$'\t'$settings}"
 done > "$todo"
 [ -s "$todo" ] || { echo "Nothing left to do."; exit; }

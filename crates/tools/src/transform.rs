@@ -1,11 +1,11 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, Edit, Meaning, Point};
+use ldraw::{Change, Edit, Outline, Point};
 use mesh::{Matrix, Placement, Scalar, Vector};
 
 use crate::Selection;
-use crate::files::{Flatness, inverting_line};
+use crate::files::Flatness;
 use crate::settings::{Axes, Kind, Meant, Start, Unit, choice, settings};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
 
@@ -142,7 +142,7 @@ impl Placing {
         // Cleaning up would undo the very smallest steps.
         let is_tiny = |value: &Decimal| !value.is_zero() && value.abs() < Decimal::new(1, 3);
         let tidy = if by.offset.0.iter().any(is_tiny) { Tidy::Fine } else { Tidy::Usual };
-        let grip = input.grip(self.neighbours && !self.copy, tidy);
+        let mut grip = input.grip(self.neighbours && !self.copy, tidy);
         if grip.is_empty() {
             return Err(Refusal::NeedsSelection("what you want to change".into()));
         }
@@ -158,9 +158,10 @@ impl Placing {
         let steps = std::iter::successors(Some((by, files)), |(now, turned)| Some((by * *now, files * *turned)));
         let steps = steps.take(self.times as usize);
         let mut flatness = Flatness::new(input.library);
+        let flat = grip.files().filter_map(|name| Some((name.to_owned(), flatness.axis(name)?)));
+        let flat: BTreeMap<String, _> = flat.collect();
         let mut put = |by: &Frame, files: Matrix<Decimal>| {
-            let flat: BTreeMap<_, _> = grip.files().filter_map(|name| Some((name, flatness.axis(name)?))).collect();
-            grip.flattened(by, files.determinant().is_negative(), |whole| {
+            grip.turned(by, files.determinant().is_negative(), |whole| {
                 let (old, mut columns) = (whole.placement.matrix.columns(), files * whole.placement.matrix);
                 // Files without thickness are never stretched in that direction.
                 let Some(axis) = whole.file().and_then(|name| flat.get(name)) else { return columns };
@@ -175,29 +176,26 @@ impl Placing {
             })
         };
         if self.copy {
-            let texts: Vec<_> = steps.flat_map(|(by, files)| copied(input, put(&by, files))).collect();
+            let texts: Vec<_> = steps.flat_map(|(by, files)| copied(input, put(&by, files).0)).collect();
             let counts = vec![Count::new(texts.len(), "new line", "new lines")];
             let edit = Edit { changes: vec![Change::Insert(input.place, texts)] };
             return Ok(Output { edit, select: Select::Added, counts, ..Output::default() });
         }
         let (by, files) = steps.last().unwrap_or_default();
-        let edit = if by == Frame::IDENTITY { Edit::default() } else { put(&by, files) };
-        let selection = Selection { points: grip.moved_points(&by), ..input.selection.clone() };
+        let (edit, points) = put(&by, files);
+        let edit = if by == Frame::IDENTITY { Edit::default() } else { edit };
         let changed = Output::changing(input, edit, "changed line", "changed lines");
-        Ok(Output { select: Select::These(selection), ..changed })
+        Ok(Output { select: Select::These(Selection { points, ..input.selection.clone() }), ..changed })
     }
 }
 
 /// The lines that an Edit makes out of others, as new ones. A reference that is turned inside out takes the line that
 /// says so along.
 fn copied(input: &Input<'_>, edit: Edit) -> Vec<String> {
-    let is_inverted = |line| {
-        let is_reference =
-            input.document.line(line).is_some_and(|line| matches!(line.meaning(), Meaning::Reference(_)));
-        is_reference && inverting_line(input.document, line).is_some()
-    };
+    let items = Outline::new(input.document).items;
+    let inverted: BTreeSet<_> = items.iter().filter(|item| item.inverted.is_some()).map(|item| item.line).collect();
     let lines = edit.changes.into_iter().filter_map(|change| match change {
-        Change::Replace(line, text) => Some((is_inverted(line).then(|| "0 BFC INVERTNEXT".to_owned()), text)),
+        Change::Replace(line, text) => Some((inverted.contains(&line).then(|| "0 BFC INVERTNEXT".to_owned()), text)),
         Change::Reshape(_, shape) => Some((None, shape.to_string())),
         _ => None,
     });
@@ -225,15 +223,7 @@ impl Operation for Rotate {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let placing = Placing { frame: self.frame, times: self.times, copy: self.copy, neighbours: self.neighbours };
         let (sin, cos) = turn(self.angle);
-        // The two axes that turn into each other.
-        let (from, to) = match self.axis {
-            Axis::X => (1, 2),
-            Axis::Y => (2, 0),
-            Axis::Z => (0, 1),
-        };
-        let mut matrix = Matrix::IDENTITY;
-        (matrix.0[from][from], matrix.0[to][to]) = (cos, cos);
-        (matrix.0[to][from], matrix.0[from][to]) = (sin, -sin);
+        let matrix = Matrix::turning(Vector::AXES[self.axis as usize], sin, cos);
         placing.run(input, Placement { matrix, offset: Point::ZERO })
     }
 }

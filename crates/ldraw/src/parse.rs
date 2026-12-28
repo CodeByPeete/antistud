@@ -151,6 +151,8 @@ impl Reader<'_> {
             ("!LPE", rest) => self.own(rest),
             ("!TEXMAP", rest) => TextureLine::parse(rest, self.line)
                 .map_or(Meaning::Faulty(Fault::Texture), |line| Meaning::Texture(Box::new(line))),
+            // Once is enough: nothing can be meant for those with pictures twice.
+            ("!:", ["0", "!:", ..]) => Meaning::Comment,
             ("!:", [_, ..]) => {
                 let content = self.line.split_once("!:").map_or("", |(_, content)| content);
                 Meaning::Textured(Box::new(parse(content, &Constants::default())))

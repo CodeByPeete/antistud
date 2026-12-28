@@ -214,11 +214,20 @@ fn listen(app: App) {
     let hear = Closure::<dyn Fn(Press)>::new(move |event| press(app, &event)).into_js_value();
     let take = Closure::<dyn Fn(ClipboardEvent)>::new(move |event| paste(app, &event)).into_js_value();
     let write = Closure::<dyn Fn()>::new(move || begin_writing(app)).into_js_value();
+    // On Linux the middle button pastes what was selected last. That is meant for texts, not for turning a view.
+    let keep = Closure::<dyn Fn(web_sys::MouseEvent)>::new(|event: web_sys::MouseEvent| {
+        if event.button() == 1 && !is_text(event.target()) {
+            event.prevent_default();
+        }
+    });
+    let keep = keep.into_js_value();
     if let Some(window) = web_sys::window() {
         // It only fails for things that are no functions.
         let _ = window.add_event_listener_with_callback("focusin", write.unchecked_ref());
         let _ = window.add_event_listener_with_callback("keydown", hear.unchecked_ref());
         let _ = window.add_event_listener_with_callback("paste", take.unchecked_ref());
+        let _ = window.add_event_listener_with_callback("mouseup", keep.unchecked_ref());
+        let _ = window.add_event_listener_with_callback("auxclick", keep.unchecked_ref());
     }
 }
 
@@ -274,18 +283,23 @@ fn begin_writing(mut app: App) {
 const PASTE: &str = "Ctrl+V";
 
 /// Puts what was copied into the part: lines from any program, or else what was copied last here.
-fn paste(app: App, event: &ClipboardEvent) {
+fn paste(mut app: App, event: &ClipboardEvent) {
     if is_typing() || event.default_prevented() {
         return;
     }
     let text = event.clipboard_data().and_then(|data| data.get_data("text/plain").ok());
-    match text.and_then(|text| Clip::read(&text)).filter(Clip::draws) {
+    match text.and_then(|text| Clip::read(&text)) {
         Some(clip) => {
-            let viewing = app.viewing.peek().clone();
-            app.change(|editor| editor.paste(&clip, &viewing));
+            app.change(|editor| editor.paste(&clip, &mut app.viewing.write()));
         }
         None => app.run("paste"),
     }
+}
+
+/// Whether somebody can write in what an event happened to.
+fn is_text(target: Option<web_sys::EventTarget>) -> bool {
+    let element = target.and_then(|target| target.dyn_into::<web_sys::Element>().ok());
+    element.is_some_and(|element| element.closest("input, [contenteditable=true]").is_ok_and(|text| text.is_some()))
 }
 
 /// Whether keys go into some text.

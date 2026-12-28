@@ -47,9 +47,10 @@ impl From<DataLimit> for u32 {
     }
 }
 
-/// The lines that put a file into a part, or nothing if it is empty or too large.
+/// The lines that put a file into a part, or nothing if it is empty or too large, or if a name like this doesn't
+/// fit into a line.
 pub fn write_data(name: &str, bytes: &[u8], limit: DataLimit) -> Option<String> {
-    if bytes.is_empty() || bytes.len() > limit.bytes() {
+    if name.contains(char::is_control) || bytes.is_empty() || bytes.len() > limit.bytes() {
         return None;
     }
     let letters: Vec<char> = bytes.chunks(3).flat_map(letters).collect();
@@ -69,7 +70,7 @@ fn letters(bytes: &[u8]) -> [char; 4] {
 /// The picture in the text of [`Outline::pictures`](crate::Outline::pictures), or nothing if it is too large or no
 /// PNG of the simple kind that is allowed there. Whatever comes after its pixels is left out, as anything could be.
 pub fn read_data(text: &str, limit: DataLimit) -> Option<Vec<u8>> {
-    if text.len() > limit.bytes() / 3 * 4 {
+    if text.len() > limit.bytes().div_ceil(3) * 4 {
         return None;
     }
     let bytes = bytes(text)?;
@@ -126,8 +127,8 @@ impl<'a> Chunk<'a> {
     /// The first one here, if its content is complete and right.
     fn read(bytes: &'a [u8]) -> Option<Self> {
         let (length, rest) = bytes.split_first_chunk()?;
-        let (checked, rest) = rest.split_at_checked(u32::from_be_bytes(*length) as usize + 4)?;
-        let (name, content) = checked.split_at(4);
+        let (checked, rest) = rest.split_at_checked((u32::from_be_bytes(*length) as usize).checked_add(4)?)?;
+        let (name, content) = checked.split_at_checked(4)?;
         let is_right = u32::from_be_bytes(*rest.first_chunk()?) == checksum(checked);
         // Nobody reads the other kinds.
         (is_right || !matches!(name, b"IHDR" | b"PLTE" | b"tRNS" | b"IDAT")).then_some(Self { name, content })

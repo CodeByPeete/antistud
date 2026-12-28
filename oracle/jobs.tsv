@@ -921,6 +921,15 @@ missing.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf
 dots.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=j;i:	mode=1
 long.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=(jumbled) text: the quick brown fox jumps over the lazy dog 0123456789	mode=2
 exact.txt2dat	cw.dat	txt2dat	font=crates/tools/fonts/JetBrainsMono-Regular.ttf	text=S	flatness=.001	mode=1
+views.texture-places	samples/views.txt	texture-places
+views.texture-problems	samples/views.txt	texture-problems
+views.pictures	samples/views.txt	pictures
+data_metacommand.pictures	data_metacommand.txt	pictures
+checker.embed	checker.png	embed
+views.embed	samples/views.txt	embed
+views.measures	samples/views.txt	measures
+stud-grid.measures	stud-grid.txt	measures
+views.conditionals	samples/views.txt	conditionals
 full-point.select-pick	fulltest.txt	select-pick	turn=30,25	from=-21.8103,1.5504	select=none	result=selection
 full-point-again.select-pick	fulltest.txt	select-pick	turn=30,25	from=-21.8103,1.5504	ctrl=true	select=28	points=-10 10 26.3	result=selection
 full-point-more.select-pick	fulltest.txt	select-pick	turn=30,25	from=-21.8103,1.5504	ctrl=true	select=28	result=selection

@@ -20,32 +20,34 @@ macro_rules! view {
                 $change;
                 Ok(Done::default())
             }),
+            on: None,
         }
     };
 }
 
-/// Commands of a group that change whether something is so, and whether it is.
+/// Commands of a group that change whether something is so.
 macro_rules! switches {
     ($group:expr; $(($id:literal, $title:literal, [$($formerly:literal),*], [$($key:literal),*], |$viewing:ident| $place:expr),)*) => {
         pub(super) const SWITCHES: &[Command] = &[$(
             Command {
                 group: $group,
+                on: Some(|$viewing| $place),
                 ..view!($id, $title, [$($formerly),*], [$($key),*], |$viewing| {
                     let on = &mut $place;
                     *on = !*on;
                 })
             },
         )*];
+    };
+}
 
-        /// Whether what a command switches is so, or nothing for other commands.
-        pub(super) fn is_on(id: &str, viewing: &Viewing) -> Option<bool> {
-            match id {
-                $($id => {
-                    let $viewing = viewing;
-                    Some($place)
-                })*
-                _ => None,
-            }
+/// A command of a group that chooses one of several things: `|viewing| place => value`.
+macro_rules! choice {
+    ($group:expr, $id:literal, $title:literal, [$($formerly:literal),*], [$($key:literal),*], |$viewing:ident| $place:expr => $value:expr) => {
+        Command {
+            group: $group,
+            on: Some(|$viewing| $place == $value),
+            ..view!($id, $title, [$($formerly),*], [$($key),*], |$viewing| $place = $value)
         }
     };
 }
@@ -131,6 +133,7 @@ pub(super) const COMMANDS: &[Command] = &[
         keys: &[],
         ready: |_| true,
         action: Action::Do(|_, _| Ok(Done::asked(Request::SaveLayout))),
+        on: None,
     },
     Command {
         id: "convert-units",
@@ -140,6 +143,7 @@ pub(super) const COMMANDS: &[Command] = &[
         keys: &[],
         ready: |_| true,
         action: Action::Do(|_, _| Ok(Done::asked(Request::ConvertUnits))),
+        on: None,
     },
     view!("faces-own", "Faces: own colours", ["No Backface Culling"], [], |viewing| viewing.eye_mut().display.faces =
         FaceStyle::Own),
@@ -196,7 +200,7 @@ pub(super) const COMMANDS: &[Command] = &[
     view!("lines-none", "Lines: none", ["Hide All"], [], |viewing| viewing.eye_mut().display.lines = LineStyle::Hidden),
 ];
 
-pub(super) use {switches, view};
+pub(super) use {choice, switches, view};
 
 switches! {
     Group::View;
@@ -226,6 +230,7 @@ switches! {
     ("show-origin", "Origin", ["Origin"], [], |viewing| viewing.eyes[viewing.active].display.origin),
     ("show-axes", "Axes", ["XYZ-Axis"], [], |viewing| viewing.eyes[viewing.active].display.axes),
     ("show-axes-in-middle", "Axes in the middle", ["Center Axis"], [], |viewing| viewing.eyes[viewing.active].display.axes_in_middle),
+    ("show-axis-letters", "Letters at the axes", ["Axis Label"], [], |viewing| viewing.eyes[viewing.active].display.axis_letters),
     ("show-rulers", "Rulers", ["Toggle Ruler"], ["Ctrl+L"], |viewing| viewing.eyes[viewing.active].display.rulers),
     ("show-stereo", "For glasses in red and cyan", ["Anaglyph 3D"], [], |viewing| viewing.eyes[viewing.active].display.stereo),
 }

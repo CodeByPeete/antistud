@@ -31,6 +31,9 @@ extern "C" {
 const HELD: u8 = 1;
 const NEW: u8 = 2;
 
+/// How many lines are written again while they move. More take longer than a frame, so they wait until they are there.
+const AT_ONCE: usize = 2_000;
+
 /// The text editor and what it shows.
 struct Shown {
     text: Text,
@@ -40,11 +43,14 @@ struct Shown {
 impl Shown {
     /// Brings the text up to date with a part, or with what a tool would make of it.
     fn follow(&mut self, part: &Part) {
-        let answer = part.answer();
-        let document = answer.map_or(part.document(), |answer| &answer.document);
+        let document = part.shown();
         if !document.is_same(&self.document) {
+            let ranges = document.changed_ranges(&self.document);
+            if part.is_moving() && ranges.iter().map(|(_, new)| new.len()).sum::<usize>() > AT_ONCE {
+                return;
+            }
             let changes = Array::new();
-            for (old, new) in document.changed_ranges(&self.document) {
+            for (old, new) in ranges {
                 let texts: Vec<&str> =
                     document.lines().skip(new.start).take(new.len()).map(|line| line.text()).collect();
                 let text = if texts.is_empty() { JsValue::NULL } else { texts.join("\n").into() };
@@ -60,7 +66,7 @@ impl Shown {
             }
         };
         part.selection().lines.iter().for_each(|id| mark(*id, HELD));
-        answer.iter().flat_map(|answer| &answer.changed).for_each(|id| mark(*id, NEW));
+        part.answer().iter().flat_map(|answer| &answer.changed).for_each(|id| mark(*id, NEW));
         self.text.mark(&marks);
     }
 }
@@ -69,13 +75,16 @@ impl Shown {
 fn typed(app: App, shown: &Rc<RefCell<Option<Shown>>>, lines: Range<usize>, text: &str, joins: bool) {
     let step = if joins { Step::Same } else { Step::New };
     let texts: Vec<&str> = text.split('\n').collect();
-    let after = app.change(|editor| {
+    let documents = app.change(|editor| {
+        let before = editor.part().map(|part| part.document().clone());
         editor.write(lines, &texts, step)?;
-        Ok(editor.part().map(|part| part.document().clone()))
+        Ok(before.zip(editor.part().map(|part| part.document().clone())))
     });
-    // The text editor shows this already.
-    if let (Some(Some(document)), Some(shown)) = (after, &mut *shown.borrow_mut()) {
-        shown.document = document;
+    // The text editor shows this already, if it was up to date.
+    if let (Some(Some((before, after))), Some(shown)) = (documents, &mut *shown.borrow_mut())
+        && before.is_same(&shown.document)
+    {
+        shown.document = after;
     }
 }
 

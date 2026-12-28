@@ -4,7 +4,6 @@
 mod common;
 
 use common::{Bench, Table, at};
-use decimal::Tidy;
 use editor::{Aim, Stages};
 use mesh::Placement;
 use tools::Tool;
@@ -99,7 +98,7 @@ fn round_bodies_are_simpler_while_they_move() {
     );
     let full = faces(&bench);
     bench.select(&[1]);
-    bench.editor.grab(Tidy::Usual).unwrap();
+    bench.editor.grab(&bench.viewing).unwrap();
     bench.editor.drag(&Placement { offset: at(5, 0, 0), ..Placement::IDENTITY }).unwrap();
     assert!(faces(&bench) < full / 3);
     bench.editor.release();

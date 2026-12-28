@@ -3,11 +3,11 @@
 use std::marker::PhantomData;
 
 use bytemuck::{Pod, Zeroable};
-use mesh::{Placement, Vector};
+use mesh::{Bounds, Placement, Vector};
 use wgpu::{BufferUsages, ShaderStages};
 
 use crate::gpu::Chip;
-use crate::scene::{Look, Sheet, StrokeColour, StrokeRule, StrokeStyle, View};
+use crate::scene::{Look, Pattern, StrokeColour, StrokeRule, StrokeStyle, View};
 use crate::surface::{Decal, Projection};
 use crate::{Camera, Frame};
 
@@ -76,20 +76,16 @@ pub struct FrameValues {
 }
 
 impl FrameValues {
-    /// `corners` are points of the part that enclose everything that is seen.
-    pub fn new(view: &View, camera: Camera, corners: &[Vector<f64>]) -> Self {
+    /// `bounds` is the box around everything that is seen, unless that is nothing.
+    pub fn new(view: &View, camera: Camera, bounds: Option<Bounds>) -> Self {
         let area = view.frame.area;
         let look = &view.look;
         let [right, up, away] = camera.orientation.0;
-        let depths = corners.iter().map(|corner| away.dot(*corner));
-        let (near, far) =
-            depths.fold((f64::INFINITY, f64::NEG_INFINITY), |(near, far), at| (near.min(at), far.max(at)));
+        let (middle, depth) =
+            bounds.map_or((camera.centre, 0.0), |bounds| (bounds.middle(), away.map(f64::abs).dot(bounds.size())));
         // Something flat has a place, but no depth.
-        let (near, depth) = match far - near {
-            depth if depth > 0.0 => (near, depth),
-            0.0 => (near - 1.0, 2.0),
-            _ => (away.dot(camera.centre) - 1.0, 2.0),
-        };
+        let depth = if depth > 0.0 { depth } else { 2.0 };
+        let near = away.dot(middle) - depth / 2.0;
         let level = |direction: Vector<f64>, size: f64| {
             let scale = camera.scale * 2.0 / size;
             row(direction * scale, -direction.dot(camera.centre) * scale)
@@ -174,10 +170,10 @@ impl DecalValues {
     }
 }
 
-/// `Sheet` in the shader.
+/// `Pattern` in the shader.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-pub struct SheetValues {
+pub struct PatternValues {
     axes: [[f32; 4]; 2],
     colour: [f32; 4],
     shadow: [f32; 4],
@@ -191,37 +187,37 @@ pub struct SheetValues {
     unused: u32,
 }
 
-impl SheetValues {
-    /// Nothing if the sheet is seen from its edge.
-    pub fn new(sheet: &Sheet, density: f32, Frame { camera, area }: Frame) -> Option<Self> {
+impl PatternValues {
+    /// Nothing if the pattern is seen from its edge.
+    pub fn new(pattern: &Pattern, density: f32, Frame { camera, area }: Frame) -> Option<Self> {
         let [right, up, away] = camera.orientation.0;
-        let normal = sheet.axes[0].cross(sheet.axes[1]);
+        let normal = pattern.axes[0].cross(pattern.axes[1]);
         let slope = normal.dot(away);
         if slope.abs() < 0.02 {
             return None;
         }
-        // Where the line of sight through a pixel meets the sheet, as a function of the pixel.
-        let axes = sheet.axes.map(|axis| {
+        // Where the line of sight through a pixel meets the pattern, as a function of the pixel.
+        let axes = pattern.axes.map(|axis| {
             let along = |step: Vector| axis.dot(step - away * (normal.dot(step) / slope));
             let (across, down) = (along(right) / camera.scale, -along(up) / camera.scale);
-            let middle = along(camera.centre - sheet.origin);
+            let middle = along(camera.centre - pattern.origin);
             let [x, y] = [area.x + area.width / 2.0, area.y + area.height / 2.0];
             [across, down, middle - across * x - down * y, 0.0].map(|value| value as f32)
         });
         let (range, softness, strength) =
-            sheet.shadow.map_or(([[0.0; 2]; 2], 1.0, 0.0), |shadow| (shadow.range, shadow.softness, shadow.strength));
+            pattern.shadow.map_or(([[0.0; 2]; 2], 1.0, 0.0), |shadow| (shadow.range, shadow.softness, shadow.strength));
         let [[left, right], [low, high]] = range;
         Some(Self {
             axes,
-            colour: sheet.colour,
+            colour: pattern.colour,
             shadow: [left, low, right, high].map(|value| value as f32),
-            step: sheet.step as f32,
-            circles: sheet.circles as f32,
-            fade: sheet.fade.unwrap_or(0.0) as f32,
+            step: pattern.step as f32,
+            circles: pattern.circles as f32,
+            fade: pattern.fade.unwrap_or(0.0) as f32,
             width: density,
             softness: softness as f32,
             strength,
-            strong: sheet.strong,
+            strong: pattern.strong,
             unused: 0,
         })
     }

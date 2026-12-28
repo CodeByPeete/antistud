@@ -1,14 +1,20 @@
 //! Where surfaces meet, so that round ones can look round.
+//!
+//! Every file is looked at alone, so that all its uses share a model. Where two files join, light therefore depends on
+//! the points that the conditional lines at the border name, and half of the primitives name points of the plane that
+//! touches the round surface there instead of points of the next surface. Such joins stay visible as a faint crease.
 
 use std::collections::{HashMap, HashSet};
 
-use ldraw::{Shape, ShapeKind};
+use ldraw::{Drawn, Meaning, Shape, ShapeKind};
 use mesh::{Vector, VertexKey};
 
 /// Directions that differ less, as a part of their length, are the same.
 const SAME: f64 = 1e-3;
 /// Edges that rise less than this over a surface lie in it.
 const FLAT: f64 = 0.05;
+/// Where more folds than this meet, all are sharp. Round primitives have 48 around a point at most, twice if they touch.
+const MOST: usize = 128;
 
 /// An edge between two surfaces.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -19,8 +25,16 @@ pub struct Fold {
 }
 
 impl Fold {
+    /// Those of some lines.
+    pub fn all<'a>(lines: impl Iterator<Item = &'a Meaning>) -> impl Iterator<Item = Self> {
+        lines.filter_map(|meaning| match Drawn::of(meaning)? {
+            Drawn::Shape(shape) => Self::of(shape),
+            Drawn::Reference(_) | Drawn::Solid { .. } => None,
+        })
+    }
+
     /// What an edge or a conditional line says about the surfaces beside it.
-    pub fn of(shape: &Shape) -> Option<Self> {
+    fn of(shape: &Shape) -> Option<Self> {
         let point = |at: usize| shape.points()[at].drawn();
         match shape.kind() {
             ShapeKind::Line => Some(Self { ends: [point(0), point(1)], beside: None }),
@@ -44,29 +58,32 @@ impl Fold {
 pub struct Folds(HashMap<VertexKey, Vec<Fold>>);
 
 impl Folds {
-    /// Adds some.
-    pub fn extend(&mut self, folds: impl Iterator<Item = Fold>) {
-        for fold in folds {
-            for end in fold.ends {
-                self.0.entry(VertexKey::from_floats(end)).or_default().push(fold);
-            }
+    /// Puts new ones in the place of old ones, and tells at which points something is different now. Several lines may
+    /// make the same fold, which stays until the last of them is gone.
+    pub fn exchange(&mut self, old: impl Iterator<Item = Fold>, new: impl Iterator<Item = Fold>) -> HashSet<VertexKey> {
+        let mut changes: HashMap<[u32; 13], (Fold, i32)> = HashMap::new();
+        for (fold, by) in old.map(|fold| (fold, -1)).chain(new.map(|fold| (fold, 1))) {
+            changes.entry(fold.bits()).or_insert((fold, 0)).1 += by;
         }
-    }
-
-    /// Puts new ones in the place of old ones, and tells at which points something is different now.
-    pub fn exchange(&mut self, old: &[Fold], new: &[Fold]) -> HashSet<VertexKey> {
-        let [before, after] = [old, new].map(|folds| folds.iter().map(Fold::bits).collect::<HashSet<_>>());
-        let gone = old.iter().filter(|fold| !after.contains(&fold.bits()));
-        let come = new.iter().filter(|fold| !before.contains(&fold.bits()));
-        for fold in gone.clone() {
+        let mut touched = HashSet::new();
+        for (bits, (fold, change)) in changes.into_iter().filter(|(_, (_, change))| *change != 0) {
             for end in fold.ends.map(VertexKey::from_floats) {
-                if let Some(folds) = self.0.get_mut(&end) {
-                    folds.retain(|other| other != fold);
+                let folds = self.0.entry(end).or_default();
+                // They have an order of their own, so that it doesn't matter when they came.
+                let start = folds.partition_point(|other| other.bits() < bits);
+                if change > 0 {
+                    folds.splice(start..start, (0..change).map(|_| fold));
+                } else {
+                    let same = folds[start..].iter().take_while(|other| other.bits() == bits).count();
+                    folds.drain(start..start + same.min(change.unsigned_abs() as usize));
                 }
+                if folds.is_empty() {
+                    self.0.remove(&end);
+                }
+                touched.insert(end);
             }
         }
-        self.extend(come.clone().copied());
-        gone.chain(come).flat_map(|fold| fold.ends).map(VertexKey::from_floats).collect()
+        touched
     }
 
     /// The directions of light at the corners of a surface that faces along `normal`, or nothing if it is flat.
@@ -76,7 +93,8 @@ impl Folds {
         let count = corners.len();
         let at_corner = |at: usize| {
             let corner = corners[at % count];
-            let Some(folds) = self.0.get(&VertexKey::from_floats(corner)) else { return own };
+            let folds = self.0.get(&VertexKey::from_floats(corner)).filter(|folds| folds.len() <= MOST);
+            let Some(folds) = folds else { return own };
             let toward = |other: Vector<f32>| (other - corner).real().unit();
             let ways: Vec<Way> = folds
                 .iter()
@@ -161,16 +179,13 @@ fn around(ways: &[Way], [start, end]: [Vector; 2], mut plane: Vector, sense: f64
 #[allow(clippy::unwrap_used, reason = "a test may stop")]
 mod tests {
     use decimal::Decimal;
-    use ldraw::{Document, Meaning};
+    use ldraw::Document;
 
     use super::*;
 
     fn folds(text: &str) -> Folds {
         let mut folds = Folds::default();
-        folds.extend(Document::parse(text).lines().filter_map(|line| match line.meaning() {
-            Meaning::Shape(shape) => Fold::of(shape),
-            _ => None,
-        }));
+        folds.exchange(std::iter::empty(), Fold::all(Document::parse(text).lines().map(|line| line.meaning())));
         folds
     }
 
