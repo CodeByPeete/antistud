@@ -4,10 +4,12 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::error::Error;
 
+use decimal::Decimal;
 use editor::{
     Editor, Home, Memory, PartId, Problem, Safety, Saved, Step, Store, StoreError, Unsaved, Viewing, file_content,
 };
-use ldraw::{Document, Layer};
+use ldraw::{Document, Layer, Point};
+use mesh::Placement;
 use pollster::block_on;
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -242,6 +244,27 @@ fn whatever_was_written_is_there_after_a_crash() -> Outcome {
             }
         }
     }
+    Ok(())
+}
+
+#[test]
+fn what_is_held_is_kept_once_it_is_let_go() -> Outcome {
+    let (store, mut safety) = (Memory::default(), Safety::new("one"));
+    let (mut editor, _) = edited("parts/a.dat", "0 a", "2 24 0 0 0 1 0 0")?;
+    let mut keep = |editor: &Editor| {
+        block_on(safety.keep(&editor.unsaved(), &store))?;
+        Ok::<_, StoreError>((block_on(store.list())?.len(), found(&store)[0].document.text()))
+    };
+    let before = keep(&editor)?;
+    let mut viewing = Viewing::default();
+    editor.run(&mut viewing, "select-all")?;
+    editor.grab(&viewing)?;
+    for x in 1..=3 {
+        editor.drag(&Placement::at(Point::new(x.into(), Decimal::ZERO, Decimal::ZERO)))?;
+        assert_eq!(keep(&editor)?, before, "no step on the way is written");
+    }
+    editor.release();
+    assert_eq!(keep(&editor)?, (before.0 + 1, "2 24 3 0 0 4 0 0".into()));
     Ok(())
 }
 

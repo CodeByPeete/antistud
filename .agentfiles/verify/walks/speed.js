@@ -30,7 +30,9 @@ async (page, url, pictures, start) => {
   await drag('turn one of four views', 400, 150, { button: 'middle' }); await page.keyboard.press('F3'); await measure('pointer over surfaces in four views', 50, move(400, 150));
   await page.locator('.cm-line').nth(2).click(); await page.keyboard.press('End');
   await measure('type', 30, async () => { await page.keyboard.type('x'); await frame(); });
-  await measure('undo', 1, async () => { await page.keyboard.press('Control+z'); await page.waitForTimeout(50); });
+  // Each time in another place, so that there are as many steps.
+  for (let i = 0; i < 5; i++) { await page.keyboard.press('ArrowLeft'); await page.keyboard.type('y'); }
+  await measure('undo', 5, async () => { await page.keyboard.press('Control+z'); await page.waitForTimeout(50); });
   const all = JSON.stringify(out, null, 1); if (page.failed.length) page.failed.push(all);
   return `${table.done()}\n${all}`;
 }
