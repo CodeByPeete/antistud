@@ -342,14 +342,12 @@ impl Operation for SnapToGrid {
             return Err(Refusal::NeedsSelection("what you want to snap".into()));
         }
         let snapped = |point: Point| self.axes.choose(point.map(|value| self.nearest(value)), point);
-        let edit = grip.changed(false, snapped, |reference| Placement {
-            offset: snapped(reference.placement.offset),
-            ..reference.placement
-        });
+        let edit = grip
+            .changed(false, snapped, |whole| Placement { offset: snapped(whole.placement.offset), ..whole.placement });
         let points = crate::keyed(input.selection.points.values().map(|point| snapped(*point)));
         let selection = crate::Selection { points, ..input.selection.clone() };
-        let counts = vec![Count::new(edit.changes.len(), "snapped line", "snapped lines")];
-        Ok(Output { edit, select: Select::These(selection), counts, ..Output::default() })
+        let changed = Output::changing(input, edit, "snapped line", "snapped lines");
+        Ok(Output { select: Select::These(selection), ..changed })
     }
 }
 

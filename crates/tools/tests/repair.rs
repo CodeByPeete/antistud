@@ -9,7 +9,7 @@ use common::{Given, change, compare, compare_some, run};
 use decimal::Decimal;
 use ldraw::{Document, Library, Meaning, Palette, Place, Placed, flatten};
 use mesh::{Vector, VertexKey};
-use tools::{Input, Refusal, Select, Selection, SettingValue, Setup, Tool, keyed};
+use tools::{Fonts, Input, Refusal, Select, Selection, SettingValue, Setup, Tool, keyed};
 
 /// A choice that the original knows as a number.
 fn choice(of: &[&str], value: &str) -> String {
@@ -261,6 +261,7 @@ fn every_point_goes_to_its_own_nearest_one() {
         palette: &Palette::default(),
         selection: &Selection { points, ..Selection::default() },
         place: Place::End,
+        fonts: &Fonts::default(),
         progress: &|_| {},
     };
     let setup = [("to".to_owned(), "point".to_owned())].into();

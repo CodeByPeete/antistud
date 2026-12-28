@@ -1,25 +1,30 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
 use ldraw::{Colour, Point};
-use tools::{Axes, Field, Kind, Meant, SettingValue, Setup, Start, Tool, Unit, direction, spherical};
+use tools::{Axes, Field, Kind, Meant, SettingValue, Setup, Start, Unit, direction, spherical};
 
 use crate::app::{App, use_app, use_viewing};
 use crate::controls::{IconButton, Row, Select, Switch, Tabs};
 use crate::inputs::{Given, Grab, Input, Slider};
 use crate::panels::colours::{Swatches, described};
+use crate::panels::tool::fonts::FontField;
 use crate::popover::{Menu, MenuButton};
 
 const AXES: [&str; 3] = ["X", "Y", "Z"];
 /// A slider has a place for every number up to here.
 const SLIDES: u32 = 100;
 
-/// The settings of a tool that count now.
+/// The settings of a tool or a command that count now.
 #[component]
-pub fn Fields(tool: &'static str, setup: Setup) -> Element {
+pub fn Fields(
+    fields: &'static [Field],
+    setup: Setup,
+    /// Gets the name of a setting and its new value.
+    onchange: EventHandler<(&'static str, String)>,
+) -> Element {
     // The angle that is shown as a picture is the one that somebody has changed last.
     let mut last = use_signal(|| None::<&'static str>);
-    let Some(tool) = Tool::named(tool) else { return rsx! {} };
-    let fields = tool.fields.iter().filter(|field| field.counts(&setup));
+    let fields = fields.iter().filter(|field| field.counts(&setup));
     let bends = fields.clone().filter(|field| is_bend(&field.kind)).collect::<Vec<_>>();
     let shown = bends.iter().find(|field| Some(field.id) == last()).or(bends.last()).map(|field| field.id);
     let value = |id: &str| setup.get(id).cloned().unwrap_or_default();
@@ -28,7 +33,15 @@ pub fn Fields(tool: &'static str, setup: Setup) -> Element {
             Hinge { degrees: value(shown).parse::<Decimal>().map_or(0.0, Decimal::to_f64) }
         }
         for field in fields {
-            Setting { key: "{field.id}", field: *field, value: value(field.id), onchange: move |()| last.set(Some(field.id)) }
+            Setting {
+                key: "{field.id}",
+                field: *field,
+                value: value(field.id),
+                onchange: move |value| {
+                    last.set(Some(field.id));
+                    onchange.call((field.id, value));
+                },
+            }
         }
     }
 }
@@ -53,7 +66,8 @@ fn Hinge(degrees: f64) -> Element {
     }
 }
 
-fn set(mut app: App, field: &str, value: String) {
+/// Changes a setting of the tool that is tried.
+pub fn set(mut app: App, field: &str, value: String) {
     let mut viewing = app.viewing.peek().clone();
     if app.change(|editor| editor.set(&mut viewing, field, value)).is_some() {
         app.viewing.set(viewing);
@@ -61,13 +75,9 @@ fn set(mut app: App, field: &str, value: String) {
 }
 
 #[component]
-fn Setting(field: Field, value: String, onchange: EventHandler) -> Element {
-    let app = use_app();
+fn Setting(field: Field, value: String, onchange: EventHandler<String>) -> Element {
     let grid = use_viewing(|viewing| viewing.snap.steps().shift);
-    let set = move |value: String| {
-        set(app, field.id, value);
-        onchange.call(());
-    };
+    let set = move |value: String| onchange.call(value);
     let give = move |given: Given| set(given.text);
     let Field { label, help, kind, .. } = field;
     match kind {
@@ -112,6 +122,7 @@ fn Setting(field: Field, value: String, onchange: EventHandler) -> Element {
                 Input { label, value, live: true, onchange: give }
             }
         },
+        Kind::Font => rsx! { FontField { label, help, value, onchange: set } },
         Kind::Axes => rsx! { SomeAxes { label, help, value, onchange: set } },
         Kind::Colour => rsx! { OneColour { field, value } },
         Kind::Point(meant) => rsx! {
@@ -301,6 +312,9 @@ fn Origin(field: Field, value: String, onchange: EventHandler<String>) -> Elemen
 #[component]
 fn Offers(field: Field) -> Element {
     let app = use_app();
+    if tried(app, field.id).is_none() {
+        return rsx! {};
+    }
     let offers = app.editor.read().offers(&app.viewing.read(), &field);
     match &offers[..] {
         [] => rsx! {},

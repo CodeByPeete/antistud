@@ -38,6 +38,15 @@
   display: none;
 }
 
+.popover.select,
+.popover.place {
+  width: 330px;
+}
+
+.popover.units {
+  width: 200px;
+}
+
 .popover.show {
   width: 388px;
   padding: 10px 12px;
@@ -75,8 +84,24 @@
 }
 
 .popover.lay,
+.popover.select,
+.popover.place,
 .popover.menu {
   width: 284px;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 0 6px;
+}
+
+.steps .field {
+  padding: 4px;
+}
+
+.steps .field:last-child {
+  grid-column: 1 / -1;
 }
 
 .modes {
@@ -165,7 +190,13 @@
   overflow: hidden;
 }
 
-.palette-box input {
+.palette-box.ask {
+  width: min(340px, calc(100% - 24px));
+  padding: 8px 6px;
+  outline: none;
+}
+
+.palette-box > input {
   width: 100%;
   height: 50px;
   border: 0;

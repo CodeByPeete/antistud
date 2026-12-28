@@ -1,7 +1,9 @@
 use std::collections::{BTreeSet, HashSet};
 use std::ops::Range;
 
-use ldraw::{Audience, Colour, Document, Drawn, FileKey, Library, LineId, Outline, Placed, Point, ShapeKind, flatten};
+use ldraw::{
+    Audience, Colour, Document, Drawn, FileKey, Library, LineId, Outline, Placed, Point, ShapeKind, Solid, flatten,
+};
 use mesh::{Vector, VertexKey};
 
 use super::{Growth, Kinds, Selection, keyed};
@@ -23,11 +25,13 @@ struct Item {
     is_hidden: bool,
 }
 
-/// A line that uses a file, and which shapes come with it.
+/// A line that puts something somewhere as a whole: a file, with the shapes that come with it, or a solid body.
 struct File {
     line: LineId,
     colour: Colour,
     shapes: Range<usize>,
+    /// Whether it is a moved copy of a body. It goes along with that one, so that it would move twice if both did.
+    follows: bool,
     is_held: bool,
     is_hidden: bool,
 }
@@ -79,11 +83,14 @@ impl<'a> Selecting<'a> {
             let start = at;
             at += shapes[at..].iter().take_while(|item| item.placed.line == drawn.line).count();
             let line = document.line_at(drawn.position);
-            if let Some(Drawn::Reference(reference)) = line.and_then(|line| Drawn::of(line.meaning())) {
+            if let Some(own @ (Drawn::Reference(_) | Drawn::Solid { .. })) =
+                line.and_then(|line| Drawn::of(line.meaning()))
+            {
                 files.push(File {
                     line: drawn.line,
-                    colour: reference.colour,
+                    colour: own.colour(),
                     shapes: start..at,
+                    follows: matches!(own, Drawn::Solid { solid: Solid::Copy { .. }, .. }),
                     is_held: selection.lines.contains(&drawn.line),
                     is_hidden: hidden.lines.contains(&drawn.line),
                 });
@@ -96,7 +103,7 @@ impl<'a> Selecting<'a> {
     pub fn all(&self, kinds: Kinds, with_hidden: bool) -> Selection {
         let sees = |is_hidden: bool| with_hidden || !is_hidden;
         let shapes = self.which(|item| kinds.has(item.placed.shape.kind()) && sees(item.is_hidden));
-        let files = self.which_files(|file| kinds == Kinds::ALL && sees(file.is_hidden));
+        let files = self.which_files(|file| kinds == Kinds::ALL && !file.follows && sees(file.is_hidden));
         let points = if kinds.points { self.points(|item| sees(item.is_hidden)) } else { Vec::new() };
         self.selected(Taken { shapes, files, points })
     }
@@ -104,7 +111,7 @@ impl<'a> Selecting<'a> {
     /// Everything of these kinds that is shown and not selected.
     pub fn inverse(&self, kinds: Kinds) -> Selection {
         let shapes = self.which(|item| kinds.has(item.placed.shape.kind()) && !item.is_hidden && !item.is_held);
-        let files = self.which_files(|file| kinds == Kinds::ALL && !file.is_hidden && !file.is_held);
+        let files = self.which_files(|file| kinds == Kinds::ALL && !file.follows && !file.is_hidden && !file.is_held);
         let mut points = if kinds.points { self.points(|item| !item.is_hidden) } else { Vec::new() };
         let held = self.held_points();
         points.retain(|point| !held.contains(&VertexKey::new(*point)));
@@ -115,8 +122,9 @@ impl<'a> Selecting<'a> {
     pub fn same_colours(&self, kinds: Kinds, with_hidden: bool) -> Selection {
         let colours = self.held_colours();
         let sees = |is_hidden: bool| with_hidden || !is_hidden;
-        let files =
-            self.which_files(|file| kinds == Kinds::ALL && colours.contains(&file.colour) && sees(file.is_hidden));
+        let files = self.which_files(|file| {
+            kinds == Kinds::ALL && !file.follows && colours.contains(&file.colour) && sees(file.is_hidden)
+        });
         let mut shapes = self.which(|item| {
             let is_point = item.placed.shape.kind() == ShapeKind::Vertex;
             !is_point && kinds.has(item.placed.shape.kind()) && colours.contains(&item.placed.shape.colour)

@@ -1,8 +1,8 @@
-use ldraw::Change;
-use tools::{Select, Selection};
+use decimal::Decimal;
+use tools::{Axes, Kinds, Selection};
 
 use super::{Action, Command, Done, Group};
-use crate::{Editor, Problem, Step, Viewing};
+use crate::{Adding, Editor, Problem, Viewing};
 
 pub(super) const COMMANDS: &[Command] = &[
     Command {
@@ -11,7 +11,7 @@ pub(super) const COMMANDS: &[Command] = &[
         formerly: &[],
         group: Group::Edit,
         keys: &["Ctrl+Z"],
-        ready: |editor| editor.part().is_some_and(|part| part.history.can_undo()),
+        ready: |editor| editor.part().is_some_and(|part| part.history.can_undo() && part.drag.is_none()),
         action: Action::Do(|editor, _| travel(editor, true)),
     },
     Command {
@@ -20,7 +20,7 @@ pub(super) const COMMANDS: &[Command] = &[
         formerly: &[],
         group: Group::Edit,
         keys: &["Ctrl+Y", "Ctrl+Shift+Z"],
-        ready: |editor| editor.part().is_some_and(|part| part.history.can_redo()),
+        ready: |editor| editor.part().is_some_and(|part| part.history.can_redo() && part.drag.is_none()),
         action: Action::Do(|editor, _| travel(editor, false)),
     },
     Command {
@@ -29,8 +29,17 @@ pub(super) const COMMANDS: &[Command] = &[
         formerly: &["Delete Selection"],
         group: Group::Edit,
         keys: &["Delete"],
-        ready: |editor| editor.part().is_some_and(|part| !part.selection().lines.is_empty()),
-        action: Action::Do(delete),
+        ready: |editor| editor.part().is_some_and(|part| !part.selection().is_empty()),
+        action: Action::Do(|editor, _| editor.delete().map(|()| Done::default())),
+    },
+    Command {
+        id: "cancel",
+        title: "Cancel",
+        formerly: &[],
+        group: Group::Edit,
+        keys: &["Escape"],
+        ready: |_| true,
+        action: Action::Do(cancel),
     },
 ];
 
@@ -40,13 +49,16 @@ fn travel(editor: &mut Editor, back: bool) -> Result<Done, Problem> {
     Ok(if went { Done::default() } else { Done::said(nothing) })
 }
 
-fn delete(editor: &mut Editor, _: &mut Viewing) -> Result<Done, Problem> {
-    let part = editor.part().ok_or(Problem::NoPart)?;
-    let lines = &part.selection().lines;
-    if lines.is_empty() {
-        return Err(Problem::NothingSelected);
+/// Ends what is going on, and first what was begun last. Limits that could be forgotten are gone then too.
+fn cancel(editor: &mut Editor, viewing: &mut Viewing) -> Result<Done, Problem> {
+    viewing.kinds = Kinds::ALL;
+    (viewing.handling.axes, viewing.handling.touched) = (Axes::NONE, None);
+    viewing.snap.length = Decimal::ZERO;
+    let was_moving = editor.put_back() | viewing.handling.instant.take().is_some();
+    if let Some(adding) = viewing.adding.take() {
+        viewing.adding = adding.has_begun().then(|| Adding::new(adding.what));
+    } else if !was_moving && editor.part().is_some() {
+        editor.select(Selection::default())?;
     }
-    let edit = lines.iter().map(|id| Change::Remove(*id)).collect();
-    editor.edit(&edit, Select::These(Selection::default()), Step::New)?;
     Ok(Done::default())
 }

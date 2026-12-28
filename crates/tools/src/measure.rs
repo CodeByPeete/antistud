@@ -178,4 +178,20 @@ mod tests {
         assert!((0..2).all(|axis| (before[axis] - after[axis]).abs() < 1e-5), "{before:?} {after:?}");
         assert_eq!(calibrated(&picture, [line[0]; 2], Decimal::ONE), None);
     }
+
+    /// proves: INT-088 DLG-016 DLG-017 DLG-018 DLG-019
+    #[test]
+    fn a_length_in_one_unit_gives_the_others() {
+        let texts = |lengths: Lengths| {
+            [lengths.ldu, lengths.mm, lengths.studs, lengths.inches].map(|length| length.stripped().to_string())
+        };
+        assert_eq!(texts(Lengths::from_ldu(Decimal::new(64, 0))), ["64", "25.6", "3.2", "1"]);
+        assert_eq!(
+            texts(Lengths::from_mm(Decimal::new(-8, 0))),
+            ["-20", "-8", "-1", "-.31496062992125984251968503937008"]
+        );
+        assert_eq!(texts(Lengths::from_studs(Decimal::new(225, 2))), ["45", "18", "2.25", ".703125"]);
+        assert_eq!(texts(Lengths::from_inches(Decimal::new(5, 1))), ["32", "12.8", "1.6", ".5"]);
+        assert_eq!(texts(Lengths::from_ldu(Decimal::new(17, 0)))[2], ".9", "studs have one place: .85 goes up");
+    }
 }

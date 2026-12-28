@@ -30,6 +30,7 @@ impl Status {
     ) -> Self {
         let mut notes = Vec::new();
         notes.extend(adding(viewing));
+        notes.extend(adding_keys(viewing));
         if viewing.measuring.is_some() {
             notes.push("Draw or select a line on the picture whose real length you know".to_owned());
         }
@@ -78,13 +79,15 @@ pub fn kind_name(meaning: &Meaning) -> &'static str {
             ShapeKind::Distance => "Distance",
             ShapeKind::Protractor => "Angle",
         },
+        _ if Drawn::of(meaning).is_some() => "Solid",
         _ => "Text",
     }
 }
 
 /// The lines of a part by what they are, those with the most work in them first. Lines that draw nothing are left out.
 pub fn overview(document: &Document) -> Vec<(&'static str, BTreeSet<LineId>)> {
-    const ORDER: [&str; 8] = ["Quad", "Triangle", "Line", "Conditional line", "Subpart", "Point", "Distance", "Angle"];
+    const ORDER: [&str; 9] =
+        ["Quad", "Triangle", "Line", "Conditional line", "Subpart", "Solid", "Point", "Distance", "Angle"];
     let mut found = ORDER.map(|name| (name, BTreeSet::new()));
     for line in document.lines().filter(|line| Drawn::of(line.meaning()).is_some()) {
         let name = kind_name(line.meaning());
@@ -155,6 +158,13 @@ const fn filter(viewing: &Viewing) -> Option<&'static str> {
         (Aim::Edges, _, _, false, true) => Some("Only conditional lines can be selected. Escape allows lines too"),
         _ => None,
     }
+}
+
+/// Which keys help while something is added, except for what needs only one place.
+fn adding_keys(viewing: &Viewing) -> Option<String> {
+    let adding = viewing.adding.as_ref()?;
+    let is_single = matches!(adding.what, Addition::Point | Addition::Subpart(_));
+    (!is_single).then(|| "Shift starts at the nearest edge, Ctrl keeps the start".to_owned())
 }
 
 /// How long the line is that is being added.

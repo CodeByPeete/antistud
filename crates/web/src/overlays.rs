@@ -1,9 +1,11 @@
 use dioxus::prelude::*;
 use editor::Command;
 use ldraw::FileKey;
+use wasm_bindgen::JsCast;
 
 use crate::app::use_app;
 use crate::controls::Icon;
+use crate::panels::Fields;
 
 /// The last message, for a moment.
 #[component]
@@ -45,11 +47,11 @@ pub fn Search() -> Element {
     };
     let editor = app.editor.read();
     let files = editor.library().files().filter(|file| !wanted.is_empty() && file.path.contains(&*wanted));
-    let found: Vec<Found> = editor::commands()
-        .filter(is_wanted)
-        .map(Found::Command)
-        .chain(files.take(MOST_FILES).cloned().map(Found::File))
-        .collect();
+    let mut commands: Vec<_> = editor::commands().filter(is_wanted).collect();
+    // What begins with the wanted words is meant more often than what only has them somewhere.
+    commands.sort_by_key(|command| !command.title.to_lowercase().starts_with(&wanted));
+    let found: Vec<Found> =
+        commands.into_iter().map(Found::Command).chain(files.take(MOST_FILES).cloned().map(Found::File)).collect();
     let mut run = move |found: &Found| {
         app.overlay.set(None);
         match found {
@@ -111,5 +113,65 @@ pub fn Search() -> Element {
                 }
             }
         }
+    }
+}
+
+/// Asks for what a command wants to know, starting with what is usual.
+#[component]
+pub fn Ask(id: String) -> Element {
+    let mut app = use_app();
+    let command = editor::commands().find(|command| command.id == id);
+    let mut setup = use_signal(|| {
+        let command = command.as_ref();
+        command.map(|command| command.usual_setup(&app.editor.peek(), &app.viewing.peek())).unwrap_or_default()
+    });
+    let Some(command) = command else { return rsx! {} };
+    let mut run = move || {
+        app.overlay.set(None);
+        app.run_with(command.id, &setup.read());
+    };
+    let press = move |event: KeyboardEvent| {
+        event.stop_propagation();
+        if event.key() == Key::Escape {
+            app.overlay.set(None);
+        }
+    };
+    rsx! {
+        div { class: "palette on", onclick: move |_| app.overlay.set(None),
+            div {
+                class: "palette-box ask",
+                role: "dialog",
+                aria_label: command.title,
+                onclick: |event| event.stop_propagation(),
+                onkeydown: press,
+                onmounted: |event| focus_first(&event),
+                tabindex: -1,
+                form {
+                    onsubmit: move |event| {
+                        event.prevent_default();
+                        run();
+                    },
+                    h3 { class: "title", "{command.title}" }
+                    Fields {
+                        fields: command.fields(),
+                        setup: setup.read().clone(),
+                        onchange: move |(field, value): (&str, String)| drop(setup.write().insert(field.to_owned(), value)),
+                    }
+                    div { class: "field",
+                        button { class: "apply", r#type: "submit", "{command.title}" }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Lets the keys go to the first field, and to the dialog itself if it has none.
+fn focus_first(event: &Event<MountedData>) {
+    let Some(dialog) = event.downcast::<web_sys::Element>() else { return };
+    let first = dialog.query_selector("input, select").ok().flatten();
+    if let Ok(element) = first.unwrap_or_else(|| dialog.clone()).dyn_into::<web_sys::HtmlElement>() {
+        // Without it, one has to press Tab first.
+        let _ = element.focus();
     }
 }

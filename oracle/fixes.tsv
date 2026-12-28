@@ -732,3 +732,380 @@ mirror.some.catmull	only theirs: 4 16 -1.510833 20.893333 17.5475 -1.315 22.225 
 symsplitter.some.catmull	only theirs: 2 24 -30 -28.425 43.875 -26.9375 -28.425 44.6956	of two lines at the same edge only one was divided
 symsplitter.some.catmull	only theirs: 2 24 -26.9375 -28.425 44.6956 -24.6956 -28.425 46.9375	of two lines at the same edge only one was divided
 symsplitter.some.catmull	only theirs: 2 24 -24.6956 -28.425 46.9375 -23.875 -28.425 50	of two lines at the same edge only one was divided
+3001.line2.hand	only theirs: 2 24 1 2 3 1 2 3	an edge between two equal points is nothing
+3001.line2-colour.hand	only theirs: 2 2 1 2 3 1 2 3	an edge between two equal points is nothing
+cw.triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.quad.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+4070.like-point.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+4070.like-edge.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+4070.like-face.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+4070.chosen-like-face.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+surface_intersection.like-point.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+2654a.like-point.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+2654a.like-edge.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+2654a.like-face.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+cw.like-point.hand	fronts	the handles point to the back of the surface, in clockwise files as well
+cw.like-edge.hand	fronts	the handles point to the back of the surface, in clockwise files as well
+cw.like-face.hand	fronts	the handles point to the back of the surface, in clockwise files as well
+cw.press1-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.press2-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.press5-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.press7-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cyls.quarter.primitive	only ours:   3 16 .9239 0 .3827 1 0 0 .9239 .0761 .3827	two corners of the quad are the same, so it is a triangle
+cyls.quarter.primitive	only theirs: 4 16 0.9239 0 0.3827 1 0 0 1 0 0 0.9239 0.0761 0.3827	two corners of the quad are the same, so it is a triangle
+cyls.quarter.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.4142 0.9239 0 0.3827	a line without length
+cyls.whole.primitive	only ours:   3 16 .9239 0 .3827 1 0 0 .9239 .0761 .3827	two corners of the quad are the same, so it is a triangle
+cyls.whole.primitive	only ours:   3 16 1 0 0 .9239 0 -.3827 .9239 .0761 -.3827	two corners of the quad are the same, so it is a triangle
+cyls.whole.primitive	only theirs: 4 16 0.9239 0 0.3827 1 0 0 1 0 0 0.9239 0.0761 0.3827	two corners of the quad are the same, so it is a triangle
+cyls.whole.primitive	only theirs: 4 16 1 0 0 0.9239 0 -0.3827 0.9239 0.0761 -0.3827 1 0 0	two corners of the quad are the same, so it is a triangle
+cyls.whole.primitive	only theirs: 5 24 1 0 0 1 0 0 0.9239 0 -0.3827 0.9239 0 0.3827	a line without length
+cyls.48.primitive	only ours:   3 16 .9914 0 .1305 1 0 0 .9914 .0086 .1305	two corners of the quad are the same, so it is a triangle
+cyls.48.primitive	only theirs: 4 16 0.9914 0 0.1305 1 0 0 1 0 0 0.9914 0.0086 0.1305	two corners of the quad are the same, so it is a triangle
+cyls.48.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.1317 0.9914 0 0.1305	a line without length
+cyls.8.primitive	only ours:   3 16 .7071 0 .7071 1 0 0 .7071 .2929 .7071	two corners of the quad are the same, so it is a triangle
+cyls.8.primitive	only theirs: 4 16 0.7071 0 0.7071 1 0 0 1 0 0 0.7071 0.2929 0.7071	two corners of the quad are the same, so it is a triangle
+cyls.8.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -1 0.7071 0 0.7071	a line without length
+cyls.cw.primitive	only ours:   3 16 1 0 0 .9239 0 .3827 .9239 .0761 .3827	two corners of the quad are the same, so it is a triangle
+cyls.cw.primitive	only theirs: 4 16 0.9239 0.0761 0.3827 1 0 0 1 0 0 0.9239 0 0.3827	two corners of the quad are the same, so it is a triangle
+cyls.cw.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.4142 0.9239 0 0.3827	a line without length
+cyls2.quarter.primitive	only ours:   3 16 -.3827 0 .9239 0 0 1 -.3827 .3827 .9239	two corners of the quad are the same, so it is a triangle
+cyls2.quarter.primitive	only theirs: 4 16 0 0 1 -0.3827 0.3827 0.9239 -0.3827 0 0.9239 0 0 1	two corners of the quad are the same, so it is a triangle
+cyls2.quarter.primitive	only theirs: 5 24 0 0 1 0 0 1 -0.3827 0 0.9239 0.4142 0 1	a line without length
+cyls2.whole.primitive	only ours:   3 16 -.3827 0 .9239 0 0 1 -.3827 .3827 .9239	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only ours:   3 16 0 0 -1 -.3827 0 -.9239 -.3827 .3827 -.9239	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only ours:   3 16 0 0 1 .3827 0 .9239 .3827 -.3827 .9239	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only ours:   3 16 .3827 0 -.9239 0 0 -1 .3827 -.3827 -.9239	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only theirs: 4 16 0 0 1 -0.3827 0.3827 0.9239 -0.3827 0 0.9239 0 0 1	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only theirs: 4 16 -0.3827 0.3827 -0.9239 0 0 -1 0 0 -1 -0.3827 0 -0.9239	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only theirs: 4 16 0.3827 -0.3827 0.9239 0 0 1 0 0 1 0.3827 0 0.9239	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only theirs: 4 16 0 0 -1 0.3827 -0.3827 -0.9239 0.3827 0 -0.9239 0 0 -1	two corners of the quad are the same, so it is a triangle
+cyls2.whole.primitive	only theirs: 5 24 0 0 1 0 0 1 -0.3827 0 0.9239 0.3827 0 0.9239	a line without length
+cyls2.whole.primitive	only theirs: 5 24 0 0 -1 0 0 -1 0.3827 0 -0.9239 -0.3827 0 -0.9239	a line without length
+cyls2.8.primitive	only ours:   3 16 -.7071 0 .7071 0 0 1 -.7071 .7071 .7071	two corners of the quad are the same, so it is a triangle
+cyls2.8.primitive	only theirs: 4 16 0 0 1 -0.7071 0.7071 0.7071 -0.7071 0 0.7071 0 0 1	two corners of the quad are the same, so it is a triangle
+cyls2.8.primitive	only theirs: 5 24 0 0 1 0 0 1 -0.7071 0 0.7071 1 0 1	a line without length
+cyls2.cw.primitive	only ours:   3 16 0 0 1 -.3827 0 .9239 -.3827 .3827 .9239	two corners of the quad are the same, so it is a triangle
+cyls2.cw.primitive	only theirs: 4 16 0 0 1 -0.3827 0 0.9239 -0.3827 0.3827 0.9239 0 0 1	two corners of the quad are the same, so it is a triangle
+cyls2.cw.primitive	only theirs: 5 24 0 0 1 0 0 1 -0.3827 0 0.9239 0.4142 0 1	a line without length
+cylh.quarter.primitive	only ours:   3 16 .9239 0 .3827 1 0 0 .9239 .25 .3827	two corners of the quad are the same, so it is a triangle
+cylh.quarter.primitive	only theirs: 4 16 0.9239 0 0.3827 1 0 0 1 0 0 0.9239 0.25 0.3827	two corners of the quad are the same, so it is a triangle
+cylh.quarter.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.4142 0.9239 0 0.3827	a line without length
+cylh.whole.primitive	only ours:   3 16 .9239 0 .3827 1 0 0 .9239 .25 .3827	two corners of the quad are the same, so it is a triangle
+cylh.whole.primitive	only theirs: 4 16 0.9239 0 0.3827 1 0 0 1 0 0 0.9239 0.25 0.3827	two corners of the quad are the same, so it is a triangle
+cylh.whole.primitive	only theirs: 5 24 1 0 0 1 0 0 0.9239 0 -0.3827 0.9239 0 0.3827	a line without length
+cylh.48.primitive	only ours:   3 16 .9914 0 .1305 1 0 0 .9914 .0833 .1305	two corners of the quad are the same, so it is a triangle
+cylh.48.primitive	only theirs: 4 16 0.9914 0 0.1305 1 0 0 1 0 0 0.9914 0.0833 0.1305	two corners of the quad are the same, so it is a triangle
+cylh.48.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.1317 0.9914 0 0.1305	a line without length
+cylh.8.primitive	only ours:   3 16 .7071 0 .7071 1 0 0 .7071 .5 .7071	two corners of the quad are the same, so it is a triangle
+cylh.8.primitive	only theirs: 4 16 0.7071 0 0.7071 1 0 0 1 0 0 0.7071 0.5 0.7071	two corners of the quad are the same, so it is a triangle
+cylh.8.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -1 0.7071 0 0.7071	a line without length
+cylh.cw.primitive	only ours:   3 16 1 0 0 .9239 0 .3827 .9239 .25 .3827	two corners of the quad are the same, so it is a triangle
+cylh.cw.primitive	only theirs: 4 16 0.9239 0.25 0.3827 1 0 0 1 0 0 0.9239 0 0.3827	two corners of the quad are the same, so it is a triangle
+cylh.cw.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.4142 0.9239 0 0.3827	a line without length
+tndis.quarter.primitive	only ours:   0 Name: 1-4tndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.quarter.primitive	only theirs: 0 Name: 1-4ndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.48.primitive	only ours:   0 Name: 48\5-24tndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.48.primitive	only theirs: 0 Name: 48\5-24ndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.8.primitive	only ours:   0 Name: 8\1-4tndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.8.primitive	only theirs: 0 Name: 8\1-4ndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.cw.primitive	only ours:   0 Name: 1-4tndis.dat	a truncated disc had the name of the disc that isn't truncated
+tndis.cw.primitive	only theirs: 0 Name: 1-4ndis.dat	a truncated disc had the name of the disc that isn't truncated
+chrd.whole.primitive	only theirs: 3 16 1 0 0 0.9239 0 -0.3827 1 0 0	a triangle without surface
+sphe.48.primitive	only ours:   5 24 .8553072 .4249828 .2963767 .8553072 .2963767 .4249828 .9144792 .2861188 .2861188 .7835779 .4393209 .4393209	ends that differ only in the last place of 32-bit floats are written the other way around
+sphe.48.primitive	only theirs: 5 24 0.85530716 0.4249829 0.29637673 0.8553073 0.29637676 0.42498294 0.9144791 0.2861188 0.2861188 0.7835779 0.4393209 0.4393209	ends that differ only in the last place of 32-bit floats are written the other way around
+torus.99.primitive	only ours:   0 Name: t3-8o5000.dat	a part of the circle without a name of its own had the name t99, whatever its size
+torus.99.primitive	only theirs: 0 Name: t99o5000.dat	a part of the circle without a name of its own had the name t99, whatever its size
+torus.unit.primitive	only ours:   3 16 .0761 -.3827 0 .0703 -.3827 .0291 0 0 0	two corners of the quad are the same, so it is a triangle
+torus.unit.primitive	only ours:   3 16 0 0 0 .0703 .3827 .0291 .0761 .3827 0	two corners of the quad are the same, so it is a triangle
+torus.unit.primitive	only theirs: 4 16 0.0761 -0.3827 0 0.0703 -0.3827 0.0291 0 0 0 0 0 0	two corners of the quad are the same, so it is a triangle
+torus.unit.primitive	only theirs: 4 16 0 0 0 0 0 0 0.0703 0.3827 0.0291 0.0761 0.3827 0	two corners of the quad are the same, so it is a triangle
+torus.unit.primitive	only theirs: 5 24 0 0 0 0 0 0 0.0703 -0.3827 0.0291 0.0703 0.3827 0.0291	a line without length
+cone.surfaces.ringsandcones	fronts	the surfaces of a cone faced inwards, but those of the primitives it stands for face outwards
+cone.surfaces.part.ringsandcones	fronts	the surfaces of a cone faced inwards, but those of the primitives it stands for face outwards
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 6.5 0 0 6.4441 0 .84825	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 6.4441 0 .84825 6.27835 0 1.6822	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 6.27835 0 1.6822 6.00535 0 2.48755	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 6.00535 0 2.48755 5.629 0 3.25	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 5.629 0 3.25 5.1571 0 3.9572	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 5.1571 0 3.9572 4.59615 0 4.59615	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 4.59615 0 4.59615 3.9572 0 5.1571	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 3.9572 0 5.1571 3.25 0 5.629	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 3.25 0 5.629 2.48755 0 6.00535	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 2.48755 0 6.00535 1.6822 0 6.27835	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 1.6822 0 6.27835 .84825 0 6.4441	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only theirs: 1 16 0 0 0 6.5 0 0 0 1 0 0 0 6.5 48\11-48disc.dat	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.nothing.ringsandcones	only theirs: 1 16 0 0 0 6.5 0 0 0 1 0 0 0 6.5 48\11-48disc.dat	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   3 16 8 3 0 7.9312 3 1.044 0 0 0	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   3 16 7.9312 3 1.044 7.7272 3 2.0704 0 0 0	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   3 16 7.7272 3 2.0704 7.3912 3 3.0616 0 0 0	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   3 16 7.3912 3 3.0616 6.928 3 4 0 0 0	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   3 16 6.928 3 4 6.3472 3 4.8704 0 0 0	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   5 24 0 0 0 8 3 0 8 3 -1.0536 7.9312 3 1.044	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   5 24 0 0 0 7.9312 3 1.044 8 3 0 7.7272 3 2.0704	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   5 24 0 0 0 7.7272 3 2.0704 7.9312 3 1.044 7.3912 3 3.0616	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   5 24 0 0 0 7.3912 3 3.0616 7.7272 3 2.0704 6.928 3 4	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   5 24 0 0 0 6.928 3 4 7.3912 3 3.0616 6.3472 3 4.8704	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only ours:   5 24 0 0 0 6.3472 3 4.8704 6.928 3 4 5.7056 3 5.7056	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.full.missing.ringsandcones	only theirs: 1 16 0 3 0 8 0 0 0 -3 0 0 0 8 48\5-48con0.dat	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+cone.surfaces.ringsandcones	only ours:   5 24 -5 0 0 -5.01 4 0 -4.6195 0 1.9135 -4.6195 0 -1.9135	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 -4.6195 0 1.9135 -4.628739 4 1.917327 -3.5355 0 3.5355 -5 0 0	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 -4.6195 0 -1.9135 -4.628739 4 -1.917327 -5 0 0 -3.5355 0 -3.5355	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 -3.5355 0 3.5355 -3.542571 4 3.542571 -1.9135 0 4.6195 -4.6195 0 1.9135	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 -3.5355 0 -3.5355 -3.542571 4 -3.542571 -4.6195 0 -1.9135 -1.9135 0 -4.6195	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 -1.9135 0 4.6195 -1.917327 4 4.628739 0 0 5 -3.5355 0 3.5355	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 -1.9135 0 -4.6195 -1.917327 4 -4.628739 -3.5355 0 -3.5355 0 0 -5	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 0 0 5 0 4 5.01 1.9135 0 4.6195 -1.9135 0 4.6195	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 0 0 -5 0 4 -5.01 -1.9135 0 -4.6195 1.9135 0 -4.6195	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 1.9135 0 4.6195 1.917327 4 4.628739 3.5355 0 3.5355 0 0 5	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 1.9135 0 -4.6195 1.917327 4 -4.628739 0 0 -5 3.5355 0 -3.5355	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 3.5355 0 3.5355 3.542571 4 3.542571 4.6195 0 1.9135 1.9135 0 4.6195	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 3.5355 0 -3.5355 3.542571 4 -3.542571 1.9135 0 -4.6195 4.6195 0 -1.9135	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 4.6195 0 1.9135 4.628739 4 1.917327 5 0 0 3.5355 0 3.5355	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 4.6195 0 -1.9135 4.628739 4 -1.917327 3.5355 0 -3.5355 5 0 0	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.ringsandcones	only ours:   5 24 5 0 0 5.01 4 0 4.6195 0 -1.9135 4.6195 0 1.9135	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.part.ringsandcones	only ours:   5 24 -3.5355 0 3.5355 -3.542571 4 3.542571 -1.9135 0 4.6195 -5 0 2.071	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+cone.surfaces.part.ringsandcones	only ours:   5 24 5 0 0 5.01 4 0 5 0 -2.071 4.6195 0 1.9135	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+low.first.txt2dat	height	the first letter alone got the chosen height, so a text that starts with a dot became huge; now the highest one does
+limit.txt2dat	stops early	the original leaves out all triangles after the first 4000 for each letter
+one.txt2dat	only ours: border 0x2191919 54.09 -13.044 56.201 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+one.txt2dat	only ours: border 0x2191919 56.201 -18.931 56.596 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+one.txt2dat	only ours: border 0x2F2F2E5 54.09 -13.044 56.201 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+one.txt2dat	only ours: border 0x2F2F2E5 56.201 -18.931 56.596 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+one.txt2dat	only theirs: border 0x2191919 54.09 -13.044 56.596 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+one.txt2dat	only theirs: border 0x2F2F2E5 54.09 -13.044 56.596 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+each.txt2dat	only ours: border 0x2191919 54.09 -13.044 56.201 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+each.txt2dat	only ours: border 0x2191919 56.201 -18.931 56.596 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+each.txt2dat	only ours: border 0x2F2F2E5 54.09 -13.044 56.201 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+each.txt2dat	only ours: border 0x2F2F2E5 56.201 -18.931 56.596 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+each.txt2dat	only theirs: border 0x2191919 54.09 -13.044 56.596 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+each.txt2dat	only theirs: border 0x2F2F2E5 54.09 -13.044 56.596 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+none.txt2dat	only ours: border 0x2191919 54.09 -13.044 56.201 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+none.txt2dat	only ours: border 0x2191919 56.201 -18.931 56.596 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+none.txt2dat	only theirs: border 0x2191919 54.09 -13.044 56.596 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2191919 106.313 -41.379 106.313 -41.698	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2191919 106.313 -41.379 110.729 -40.305	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2191919 146.353 -44.31 151.936 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2191919 151.936 -41.698 151.936 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2191919 171.3 -41.698 171.3 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2191919 171.3 -42.069 176.844 -44.31	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2191919 244.615 -20.531 259.95 -0.548	two letters overlap here, which the original can't divide: it leaves out a corner of one of them
+holes.txt2dat	only ours: border 0x2191919 259.95 -0.548 313.687 -79.31	two letters overlap here, which the original can't divide: it leaves out a corner of one of them
+holes.txt2dat	only ours: border 0x2191919 50.477 -48.886 51.936 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2191919 51.936 -46.154 52.149 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2F2F2E5 106.313 -41.379 106.313 -41.698	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2F2F2E5 106.313 -41.379 110.729 -40.305	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2F2F2E5 146.353 -44.31 151.936 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2F2F2E5 151.936 -41.698 151.936 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2F2F2E5 171.3 -41.698 171.3 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2F2F2E5 171.3 -42.069 176.844 -44.31	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2F2F2E5 244.615 -20.531 259.95 -0.548	two letters overlap here, which the original can't divide: it leaves out a corner of one of them
+holes.txt2dat	only ours: border 0x2F2F2E5 259.95 -0.548 313.687 -79.31	two letters overlap here, which the original can't divide: it leaves out a corner of one of them
+holes.txt2dat	only ours: border 0x2F2F2E5 50.477 -48.886 51.936 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only ours: border 0x2F2F2E5 51.936 -46.154 52.149 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only theirs: border 0x2191919 106.313 -41.698 110.729 -40.305	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only theirs: border 0x2191919 146.353 -44.31 151.936 -41.698	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only theirs: border 0x2191919 171.3 -41.698 176.844 -44.31	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only theirs: border 0x2191919 244.615 -20.531 259.576 0	two letters overlap here, which the original can't divide: it leaves out a corner of one of them
+holes.txt2dat	only theirs: border 0x2191919 259.576 0 273.103 -19.828	two letters overlap here, which the original can't divide: it leaves out a corner of one of them
+holes.txt2dat	only theirs: border 0x2191919 50.477 -48.886 52.149 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only theirs: border 0x2F2F2E5 106.313 -41.698 110.729 -40.305	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only theirs: border 0x2F2F2E5 146.353 -44.31 151.936 -41.698	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only theirs: border 0x2F2F2E5 171.3 -41.698 176.844 -44.31	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.txt2dat	only theirs: border 0x2F2F2E5 244.615 -20.531 259.576 0	two letters overlap here, which the original can't divide: it leaves out a corner of one of them
+holes.txt2dat	only theirs: border 0x2F2F2E5 259.576 0 273.103 -19.828	two letters overlap here, which the original can't divide: it leaves out a corner of one of them
+holes.txt2dat	only theirs: border 0x2F2F2E5 50.477 -48.886 52.149 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.none.txt2dat	only ours: border 0x2191919 106.313 -41.379 106.313 -41.698	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.none.txt2dat	only ours: border 0x2191919 106.313 -41.379 110.729 -40.305	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.none.txt2dat	only ours: border 0x2191919 146.353 -44.31 151.936 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.none.txt2dat	only ours: border 0x2191919 151.936 -41.698 151.936 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.none.txt2dat	only ours: border 0x2191919 171.3 -41.698 171.3 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.none.txt2dat	only ours: border 0x2191919 171.3 -42.069 176.844 -44.31	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.none.txt2dat	only ours: border 0x2191919 50.477 -48.886 51.936 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.none.txt2dat	only ours: border 0x2191919 51.936 -46.154 52.149 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.none.txt2dat	only theirs: border 0x2191919 106.313 -41.698 110.729 -40.305	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.none.txt2dat	only theirs: border 0x2191919 146.353 -44.31 151.936 -41.698	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.none.txt2dat	only theirs: border 0x2191919 171.3 -41.698 176.844 -44.31	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.none.txt2dat	only theirs: border 0x2191919 50.477 -48.886 52.149 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2191919 106.313 -41.379 106.313 -41.698	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2191919 106.313 -41.379 110.729 -40.305	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2191919 146.353 -44.31 151.936 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2191919 151.936 -41.698 151.936 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2191919 171.3 -41.698 171.3 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2191919 171.3 -42.069 176.844 -44.31	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2191919 50.477 -48.886 51.936 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2191919 51.936 -46.154 52.149 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2F2F2E5 106.313 -41.379 106.313 -41.698	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2F2F2E5 106.313 -41.379 110.729 -40.305	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2F2F2E5 146.353 -44.31 151.936 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2F2F2E5 151.936 -41.698 151.936 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2F2F2E5 171.3 -41.698 171.3 -42.069	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2F2F2E5 171.3 -42.069 176.844 -44.31	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2F2F2E5 50.477 -48.886 51.936 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only ours: border 0x2F2F2E5 51.936 -46.154 52.149 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only theirs: border 0x2191919 106.313 -41.698 110.729 -40.305	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only theirs: border 0x2191919 146.353 -44.31 151.936 -41.698	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only theirs: border 0x2191919 171.3 -41.698 176.844 -44.31	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only theirs: border 0x2191919 50.477 -48.886 52.149 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only theirs: border 0x2F2F2E5 106.313 -41.698 110.729 -40.305	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only theirs: border 0x2F2F2E5 146.353 -44.31 151.936 -41.698	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only theirs: border 0x2F2F2E5 171.3 -41.698 176.844 -44.31	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+holes.each.txt2dat	only theirs: border 0x2F2F2E5 50.477 -48.886 52.149 -46.154	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+spaces.txt2dat	only ours: border 0x2191919 208.675 -47.325 208.779 -47.325	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+spaces.txt2dat	only ours: border 0x2191919 208.779 -47.325 210.481 -52.39	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+spaces.txt2dat	only ours: border 0x2F2F2E5 208.675 -47.325 208.779 -47.325	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+spaces.txt2dat	only ours: border 0x2F2F2E5 208.779 -47.325 210.481 -52.39	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+spaces.txt2dat	only theirs: border 0x2191919 208.675 -47.325 210.481 -52.39	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+spaces.txt2dat	only theirs: border 0x2F2F2E5 208.675 -47.325 210.481 -52.39	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+coarse.txt2dat	only ours: border 0x2191919 50 -2.836 56.332 -14.182	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+coarse.txt2dat	only ours: border 0x2191919 56.332 -14.182 56.728 -14.182	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+coarse.txt2dat	only ours: border 0x2F2F2E5 50 -2.836 56.332 -14.182	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+coarse.txt2dat	only ours: border 0x2F2F2E5 56.332 -14.182 56.728 -14.182	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+coarse.txt2dat	only theirs: border 0x2191919 50 -2.836 56.728 -14.182	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+coarse.txt2dat	only theirs: border 0x2F2F2E5 50 -2.836 56.728 -14.182	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+size.txt2dat	only ours: border 0x2191919 226.344 -66.555 228.599 -60.077	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+size.txt2dat	only ours: border 0x2191919 228.599 -60.077 228.791 -60.077	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+size.txt2dat	only ours: border 0x2F2F2E5 226.344 -66.555 228.599 -60.077	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+size.txt2dat	only ours: border 0x2F2F2E5 228.599 -60.077 228.791 -60.077	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+size.txt2dat	only theirs: border 0x2191919 226.344 -66.555 228.791 -60.077	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+size.txt2dat	only theirs: border 0x2F2F2E5 226.344 -66.555 228.791 -60.077	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 1070.448 -46.338 1070.549 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 1070.549 -46.338 1072.075 -51.424	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 1278.891 -5.977 1280.468 -10.936	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 1280.468 -10.936 1280.773 -10.936	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 1626.907 -46.338 1627.009 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 1627.009 -46.338 1628.675 -51.297	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 219.837 -50.203 219.939 -50.203	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 219.939 -50.203 221.109 -53.573	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 2384.639 -50.203 2384.741 -50.203	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 2384.741 -50.203 2385.91 -53.573	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 2430.977 -10.936 2431.282 -10.936	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 2431.282 -10.936 2432.859 -5.977	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 266.175 -46.338 266.277 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 266.277 -46.338 267.943 -51.297	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 2987.843 -46.338 2987.945 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 2987.945 -46.338 2989.471 -51.424	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 3505.659 -51.297 3507.325 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 3507.325 -46.338 3507.426 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 3629.095 -10.058 3630.722 -14.598	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 3630.722 -14.598 3631.027 -14.598	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 4222.52 -42.485 4227.874 -40.336	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 4227.874 -39.98 4227.874 -40.336	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 4246.439 -39.98 4246.439 -40.336	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 4246.439 -40.336 4251.755 -42.485	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 474.936 -51.297 476.602 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2191919 476.602 -46.338 476.704 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 1070.448 -46.338 1070.549 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 1070.549 -46.338 1072.075 -51.424	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 1278.891 -5.977 1280.468 -10.936	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 1280.468 -10.936 1280.773 -10.936	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 1626.907 -46.338 1627.009 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 1627.009 -46.338 1628.675 -51.297	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 219.837 -50.203 219.939 -50.203	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 219.939 -50.203 221.109 -53.573	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 2384.639 -50.203 2384.741 -50.203	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 2384.741 -50.203 2385.91 -53.573	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 2430.977 -10.936 2431.282 -10.936	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 2431.282 -10.936 2432.859 -5.977	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 266.175 -46.338 266.277 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 266.277 -46.338 267.943 -51.297	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 2987.843 -46.338 2987.945 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 2987.945 -46.338 2989.471 -51.424	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 3505.659 -51.297 3507.325 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 3507.325 -46.338 3507.426 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 3629.095 -10.058 3630.722 -14.598	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 3630.722 -14.598 3631.027 -14.598	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 4222.52 -42.485 4227.874 -40.336	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 4227.874 -39.98 4227.874 -40.336	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 4246.439 -39.98 4246.439 -40.336	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 4246.439 -40.336 4251.755 -42.485	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 474.936 -51.297 476.602 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only ours: border 0x2F2F2E5 476.602 -46.338 476.704 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2191919 1070.448 -46.338 1072.075 -51.424	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2191919 1278.891 -5.977 1280.773 -10.936	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2191919 1626.908 -46.338 1628.675 -51.297	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2191919 219.837 -50.203 221.109 -53.573	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2191919 2384.639 -50.203 2385.911 -53.573	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2191919 2430.977 -10.936 2432.859 -5.977	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2191919 266.175 -46.338 267.943 -51.297	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2191919 2987.843 -46.338 2989.471 -51.424	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2191919 3505.659 -51.297 3507.426 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2191919 3629.095 -10.058 3631.028 -14.598	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2191919 4222.521 -42.485 4227.874 -39.98	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2191919 4246.44 -39.98 4251.755 -42.485	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2191919 474.936 -51.297 476.704 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2F2F2E5 1070.448 -46.338 1072.075 -51.424	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2F2F2E5 1278.891 -5.977 1280.773 -10.936	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2F2F2E5 1626.908 -46.338 1628.675 -51.297	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2F2F2E5 219.837 -50.203 221.109 -53.573	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2F2F2E5 2384.639 -50.203 2385.911 -53.573	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2F2F2E5 2430.977 -10.936 2432.859 -5.977	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2F2F2E5 266.175 -46.338 267.943 -51.297	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2F2F2E5 2987.843 -46.338 2989.471 -51.424	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2F2F2E5 3505.659 -51.297 3507.426 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2F2F2E5 3629.095 -10.058 3631.028 -14.598	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2F2F2E5 4222.521 -42.485 4227.874 -39.98	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2F2F2E5 4246.44 -39.98 4251.755 -42.485	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+long.txt2dat	only theirs: border 0x2F2F2E5 474.936 -51.297 476.704 -46.338	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for
+empty-subparts-more.select-pick	only theirs: line 17	a file that was picked once more is let go, though it has only one point
+fulltest.xz.solid-swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+csg_mesh_csg_extrude.solids	only theirs in colour 16	where two joined bodies touch, the original keeps the walls between them inside the result
+csg_mesh_csg_extrude.solids	only theirs in colour 42	where two joined bodies touch, the original keeps the walls between them inside the result
+csg_mesh_csg_extrude.reduced.solids	only theirs in colour 16	where two joined bodies touch, the original keeps the walls between them inside the result
+csg_mesh_csg_extrude.reduced.solids	only theirs in colour 42	where two joined bodies touch, the original keeps the walls between them inside the result
+solid.union-same.solids	only ours in colour 1	the original leaves holes where the fronts of two joined bodies lie on each other; two equal bodies leave nothing
+solid.union-flush.solids	only ours in colour 1	the original leaves holes where the fronts of two joined bodies lie on each other
+solid.union-touching.solids	only theirs in colour 1	where two joined bodies touch, the original keeps the walls between them inside the result
+solid.union-touching.solids	only theirs in colour 2	where two joined bodies touch, the original keeps the walls between them inside the result
+solid.union-inside.solids	only theirs in colour 2	the original ignores a body that is around the whole other one without touching it
+solid.union-around.solids	only theirs in colour 1	the original ignores a body that is around the whole other one without touching it
+solid.difference-around.solids	only theirs in colour 1	the original ignores a body that is around the whole other one without touching it
+solid.quality-7.solids	only ours in colour 2	an ellipsoid with a quality that four doesn't divide is torn open in the original
+solid.quality-7.solids	only theirs in colour 2	an ellipsoid with a quality that four doesn't divide is torn open in the original
+solid.quality-18.solids	only ours in colour 2	an ellipsoid with a quality that four doesn't divide is torn open in the original
+solid.quality-18.solids	only theirs in colour 2	an ellipsoid with a quality that four doesn't divide is torn open in the original
+solid.quality-2.solids	other lines	making a ringed ellipsoid with a quality of 2 or 3 stops the original with an error; ours is an empty body
+solid.quality-3.solids	other lines	making a ringed ellipsoid with a quality of 2 or 3 stops the original with an error; ours is an empty body
+solid.order.solids	only theirs in colour 2	a line that shows a body before it is made gets one that the original left over from calculating the file before
+solid.order.solids	other lines	a line that shows a body before it is made gets one that the original left over from calculating the file before
+sweep.ridge-before-end.sweep	only ours:   2 24 -3 3 0 -3 3 10	the original ignores the start of the last line of a shape when it looks for points that leave an edge
+sweep.ridge-before-end.sweep	only ours:   2 24 -3 3 10 -2.771639 8 21.14805	the original ignores the start of the last line of a shape when it looks for points that leave an edge
+sweep.ridge-before-end.sweep	only ours:   2 24 -2.771639 8 21.14805 7.87868 8 32.12132	the original ignores the start of the last line of a shape when it looks for points that leave an edge
+full-bodies.select-inverse	only ours: line 10	solid bodies that weren't selected are taken like everything else that wasn't
+full-bodies-lines.select-all	only theirs: line 10	solid bodies are only taken as well if everything is, like subparts
+full-bodies.select-inverse	only ours: line 11	solid bodies that weren't selected are taken like everything else that wasn't
+full-bodies-lines.select-all	only theirs: line 11	solid bodies are only taken as well if everything is, like subparts
+full-bodies.select-inverse	only ours: line 13	solid bodies that weren't selected are taken like everything else that wasn't
+full-bodies-lines.select-all	only theirs: line 13	solid bodies are only taken as well if everything is, like subparts
+full-bodies.select-inverse	only ours: line 14	solid bodies that weren't selected are taken like everything else that wasn't
+full-bodies-lines.select-all	only theirs: line 14	solid bodies are only taken as well if everything is, like subparts
+full-bodies.select-inverse	only ours: line 15	solid bodies that weren't selected are taken like everything else that wasn't
+full-bodies-lines.select-all	only theirs: line 15	solid bodies are only taken as well if everything is, like subparts
+fulltest.paste0.hand	only ours:   0 !LPE CSG_CUBOID    a  4 0 0 0 10 0 0 0 10 0 0 0 10	solid bodies that are selected are copied and deleted like everything else
+fulltest.paste0.hand	only ours:   0 !LPE CSG_ELLIPSOID b  1 0 0 0 13.5 0 0 0 13.5 0 0 0 13.5	solid bodies that are selected are copied and deleted like everything else
+fulltest.paste0.hand	only ours:   0 !LPE CSG_CYLINDER  c  2 0 -10 0 7 0 0 0 20 0 0 0 7	solid bodies that are selected are copied and deleted like everything else
+fulltest.paste0.hand	only ours:   0 !LPE CSG_CYLINDER  d  2 -10 0 0 0 20 0 7 0 0 0 0 7	solid bodies that are selected are copied and deleted like everything else
+fulltest.paste0.hand	only ours:   0 !LPE CSG_CYLINDER  e  2 0 0 -10 7 0 0 0 0 7 0 20 0	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0.hand	only theirs: 0 !LPE CSG_CUBOID    a  4 0 0 0 10 0 0 0 10 0 0 0 10	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0.hand	only theirs: 0 !LPE CSG_ELLIPSOID b  1 0 0 0 13.5 0 0 0 13.5 0 0 0 13.5	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0.hand	only theirs: 0 !LPE CSG_CYLINDER  c  2 0 -10 0 7 0 0 0 20 0 0 0 7	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0.hand	only theirs: 0 !LPE CSG_CYLINDER  d  2 -10 0 0 0 20 0 7 0 0 0 0 7	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0.hand	only theirs: 0 !LPE CSG_CYLINDER  e  2 0 0 -10 7 0 0 0 0 7 0 20 0	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0-adjacent.hand	only theirs: 0 !LPE CSG_CUBOID    a  4 0 0 0 10 0 0 0 10 0 0 0 10	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0-adjacent.hand	only theirs: 0 !LPE CSG_ELLIPSOID b  1 0 0 0 13.5 0 0 0 13.5 0 0 0 13.5	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0-adjacent.hand	only theirs: 0 !LPE CSG_CYLINDER  c  2 0 -10 0 7 0 0 0 20 0 0 0 7	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0-adjacent.hand	only theirs: 0 !LPE CSG_CYLINDER  d  2 -10 0 0 0 20 0 7 0 0 0 0 7	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0-adjacent.hand	only theirs: 0 !LPE CSG_CYLINDER  e  2 0 0 -10 7 0 0 0 0 7 0 20 0	solid bodies that are selected are copied and deleted like everything else
+full-points.select-pick	only theirs: point 10 10 26.3	a solid body that can be seen covers what is behind it, like every surface
+full-points-more.select-pick	only theirs: point 10 10 26.3	a solid body that can be seen covers what is behind it, like every surface
+full-points-toggled.select-pick	only theirs: point 10 10 26.3	a solid body that can be seen covers what is behind it, like every surface
+full-points-completed.select-pick	only theirs: line 30	a solid body that can be seen covers what is behind it, like every surface
+full-points-completed.select-pick	only theirs: line 38	a solid body that can be seen covers what is behind it, like every surface
+full-points-completed.select-pick	only theirs: line 44	a solid body that can be seen covers what is behind it, like every surface
+full-points-completed.select-pick	only theirs: point 10 10 26.3	a solid body that can be seen covers what is behind it, like every surface
+full-edges.select-pick	only theirs: line 30	a solid body that can be seen covers what is behind it, like every surface
+full-edges.select-pick	only theirs: line 38	a solid body that can be seen covers what is behind it, like every surface
+full-edges-more.select-pick	only theirs: line 38	a solid body that can be seen covers what is behind it, like every surface
+full-edges-toggled.select-pick	only ours: line 30	a solid body that can be seen covers what is behind it, like every surface
+full-edges-toggled.select-pick	only theirs: line 38	a solid body that can be seen covers what is behind it, like every surface
+full-faces.select-pick	only theirs: line 44	a solid body that can be seen covers what is behind it, like every surface
+full-faces-toggled.select-pick	only ours: line 44	a solid body that can be seen covers what is behind it, like every surface

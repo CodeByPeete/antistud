@@ -5,6 +5,8 @@
 
 #![allow(clippy::panic, reason = "only tests use it, and they may stop")]
 
+pub mod selection;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -29,8 +31,21 @@ pub struct Job {
     pub inside: BTreeSet<(usize, u32)>,
     /// The points that are selected as well.
     pub points: Vec<Point>,
-    /// Whether the result is what is selected afterwards, and not the text.
-    pub shows_selection: bool,
+    /// What the result is.
+    pub shows: Shows,
+}
+
+/// What a result is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shows {
+    /// The text of the part.
+    Part,
+    /// What is selected, but for solid bodies.
+    Selection,
+    /// Which solid bodies are selected. The original keeps them apart.
+    Bodies,
+    /// Where the handles are.
+    Handle,
 }
 
 impl Job {
@@ -110,8 +125,14 @@ pub fn jobs(tool: &str) -> Vec<Job> {
             Some(Point::new(numbers.next()?, numbers.next()?, numbers.next()?))
         });
         let points = points.collect();
-        let shows_selection = settings.remove("result").is_some();
-        Some(Job { name, input, tool, settings, lines, inside: inside.unwrap_or_default(), points, shows_selection })
+        let shows = match settings.remove("result").as_deref() {
+            None => Shows::Part,
+            Some("selection") => Shows::Selection,
+            Some("bodies") => Shows::Bodies,
+            Some("handle") => Shows::Handle,
+            Some(other) => panic!("{name}: result={other}"),
+        };
+        Some(Job { name, input, tool, settings, lines, inside: inside.unwrap_or_default(), points, shows })
     };
     let all = include_str!("../jobs.tsv").lines().filter(|line| !line.starts_with('#')).filter_map(line);
     all.filter(|job| job.tool == tool).collect()
@@ -219,6 +240,8 @@ impl<'a> Words<'a> {
         let start = match words.first() {
             Some(&"1" | &"2" | &"3" | &"4" | &"5") => 2,
             _ if normal.starts_with("0 !LPE VERTEX ") => 3,
+            // These have a colour, too.
+            _ if matches!(words[..], ["0", "!LPE", "DISTANCE" | "PROTRACTOR", ..]) => 4,
             _ => words.len(),
         };
         let end = if words.first() == Some(&"1") { 14.min(words.len()) } else { words.len() };

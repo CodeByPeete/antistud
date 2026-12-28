@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{LineId, Meaning, Placed, Point, flatten, flatten_lines};
+use ldraw::{Drawn, LineId, Placed, Point, flatten, flatten_lines};
 use mesh::{Matrix, Placement, Vector};
 use tools::{Grip, Kinds, Selection, pivot};
 
@@ -35,7 +35,9 @@ impl Editor {
         let pivot = self.pivot();
         let part = self.part_mut()?;
         let own_pivot = part.pivot;
-        part.drag = Some(Drag { grip, start: part.history.now().clone(), pivot, own_pivot, has_moved: false });
+        let start = part.history.now().clone();
+        let followers = grip.shapes().filter(|line| !start.selection.lines.contains(line)).collect();
+        part.drag = Some(Drag { grip, start, pivot, own_pivot, followers, has_moved: false });
         Ok(())
     }
 
@@ -161,19 +163,31 @@ impl Editor {
     pub fn set_pivot_on(&mut self, line: LineId, inside: Option<u32>, at: Vector) -> Result<(), Problem> {
         let part = self.part().ok_or(Problem::NoPart)?;
         let shapes = self.flattened(part, &[line].into());
-        let shape = shapes.iter().find(|placed| placed.inside == inside).map(|placed| &placed.shape);
-        let pivot = shape.and_then(|shape| pivot::on_surface(shape, at.to()));
+        let surface = shapes.iter().find(|placed| placed.inside == inside);
+        let pivot = surface.and_then(|surface| pivot::on_surface(surface, at.to()));
         self.set_pivot(Some(pivot.ok_or(Problem::NothingNear)?))
     }
 
-    /// The used files that are selected, in the order of the part.
+    /// Puts the pivot where the first used file is that is selected.
+    pub fn set_pivot_on_subpart(&mut self) -> Result<(), Problem> {
+        let references = self.selected_references();
+        let pivot = references.first().and_then(|(_, placement)| pivot::on_reference(placement));
+        self.set_pivot(Some(pivot.ok_or(Problem::NothingSelected)?))
+    }
+
+    /// The surface that is seen first along a line, and where that is.
+    pub(crate) fn first_surface(&self, through: Vector, along: Vector) -> Option<(LineId, Option<u32>, Vector)> {
+        let part = self.part()?;
+        let mut shapes = flatten(part.document(), part.file(), self.library()).shapes;
+        shapes.retain(|placed| !part.hidden().holds(placed));
+        pivot::first_surface(&shapes, through, along).map(|(placed, at)| (placed.line, placed.inside, at))
+    }
+
+    /// The used files and solid bodies that are selected, in the order of the part.
     pub(crate) fn selected_references(&self) -> Vec<(LineId, Placement<Decimal>)> {
         let Some(part) = self.part() else { return Vec::new() };
         let selected = part.selection().lines.iter().filter_map(|id| part.document().line(*id));
-        let references = selected.filter_map(|line| match line.meaning() {
-            Meaning::Reference(reference) => Some((line.id(), reference.placement)),
-            _ => None,
-        });
+        let references = selected.filter_map(|line| Some((line.id(), *Drawn::of(line.meaning())?.placement()?)));
         let mut references: Vec<_> = references.collect();
         references.sort_by_key(|(id, _)| part.document().position(*id));
         references
