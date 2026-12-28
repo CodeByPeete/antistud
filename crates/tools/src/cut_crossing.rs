@@ -1,8 +1,8 @@
 use std::collections::{BTreeSet, HashSet};
 
 use ldraw::{Colour, Drawn, Placed, Point, Shape, ShapeKind};
-use mesh::crossing::{distance_along, front, inner_point, meeting_lines, piercing, triangles};
-use mesh::{BoxTree, Join, Vector, VertexKey, divide};
+use mesh::crossing::{distance_along, inner_point, meeting_lines, piercing, triangles};
+use mesh::{Join, Near, Vector, VertexKey, divide};
 
 use crate::crossing::finished;
 use crate::settings::{Kind, settings};
@@ -34,17 +34,17 @@ pub(crate) const fn can_cut(kind: ShapeKind) -> bool {
 /// Surfaces that cut others.
 pub(crate) struct Knives {
     faces: Vec<Vec<Point>>,
-    tree: BoxTree,
+    tree: Near<usize>,
 }
 
 impl Knives {
     pub(crate) fn new(faces: Vec<Vec<Point>>) -> Self {
-        let tree = BoxTree::new(&faces, SAME);
+        let tree = Near::of(&faces);
         Self { faces, tree }
     }
 
     fn near(&self, points: &[Point]) -> impl Iterator<Item = &[Point]> {
-        self.tree.near(points).into_iter().map(|at| &self.faces[at][..])
+        self.tree.beside(points, SAME).into_iter().map(|at| &self.faces[at][..])
     }
 
     /// The pieces of a line or a surface. Nothing if no surface meets it.
@@ -81,7 +81,7 @@ impl Knives {
         if cuts.is_empty() {
             return None;
         }
-        let area = divide(front(triangles(corners).next()?).real(), corners, cuts, Join::InOrder)?;
+        let area = divide(Vector::normal(triangles(corners).next()?).real(), corners, cuts, Join::InOrder)?;
         Some(area.triangles().filter_map(|corners| finished(Shape::triangle(face.colour, corners))).collect())
     }
 }
@@ -104,7 +104,7 @@ fn is_inside(point: Vector, direction: Vector, faces: &[Vec<Vector>]) -> Option<
 fn colour(piece: &Shape, faces: &[Vec<Vector>]) -> Colour {
     let points: Vec<Vector> = piece.points().iter().map(|point| point.real()).collect();
     let (corners, direction, [inside, outside, unknown]) = match points[..] {
-        [a, b, c] => ([a, b, c], front([a, b, c]), [11, 14, 7]),
+        [a, b, c] => ([a, b, c], Vector::normal([a, b, c]), [11, 14, 7]),
         _ => ([points[0], points[1], points[1]], ASIDE, [1, 28, 0]),
     };
     let place = is_inside(inner_point(corners), direction, faces);

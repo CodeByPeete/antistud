@@ -2,8 +2,8 @@ mod fonts;
 
 use decimal::Decimal;
 use ldraw::{Colour, Shape};
-use mesh::Vector;
-use mesh::plane::{area, bounds, regions, winding};
+use mesh::plane::{area, regions, winding};
+use mesh::{Bounds, Vector};
 
 use crate::primitive::made;
 use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
@@ -66,14 +66,16 @@ impl MakeText {
     /// The triangles of some letters and what is behind them, with the letters so many times larger. Their corners
     /// count in the smallest steps between coordinates. Nothing if the letters cross each other too often.
     fn triangles(&self, letters: &[Letter], scale: f64) -> Option<Vec<(Colour, [Vector; 3])>> {
-        let [least, most] = bounds(letters.iter().flat_map(|letter| &letter.outlines).flatten());
+        let bounds = |outlines: &[Vec<Vector>]| Bounds::around(outlines.iter().flatten().copied());
+        let all = letters.iter().filter_map(|letter| bounds(&letter.outlines)).reduce(Bounds::joined);
+        let Bounds { low: least, high: most } = all.unwrap_or(Bounds::NOTHING);
         let placed = |corner: Vector| corner.map(|value| (value * scale * 10_f64.powi(PLACES)).round());
         let letters = letters.iter().map(|letter| -> Vec<Vec<Vector>> {
             let outlines = letter.outlines.iter().filter(|outline| area(outline).abs() >= LEAST_AREA);
             outlines.map(|outline| outline.iter().copied().map(placed).collect()).collect()
         });
-        let letters: Vec<_> = letters.map(|outlines| (bounds(outlines.iter().flatten()), outlines)).collect();
-        if letters.iter().all(|(_, outlines)| outlines.is_empty()) {
+        let letters: Vec<_> = letters.filter_map(|outlines| Some((bounds(&outlines)?, outlines))).collect();
+        if letters.is_empty() {
             return Some(Vec::new());
         }
         let margin = self.margin.to_f64() / 100.0;
@@ -86,8 +88,8 @@ impl MakeText {
             // Where outlines cross, only thin triangles can be on another side than they were before the crossing.
             let largest = region.iter().max_by(|a, b| area(&a[..]).total_cmp(&area(&b[..])));
             let middle = largest.map_or(Vector::ZERO, |[a, b, c]| (*a + *b + *c) * (1.0 / 3.0));
-            let is_in = |([least, most], outlines): &([Vector; 2], Vec<Vec<Vector>>)| {
-                (0..2).all(|axis| (least[axis]..=most[axis]).contains(&middle[axis]))
+            let is_in = |(around, outlines): &(Bounds, Vec<Vec<Vector>>)| {
+                around.touches(Bounds { low: middle, high: middle })
                     && outlines.iter().map(|outline| winding(outline, middle)).sum::<i32>() != 0
             };
             let colour = if letters.iter().any(is_in) { Some(self.colour) } else { behind };

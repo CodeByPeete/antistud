@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ldraw::{Audience, Colour, DEEPEST, Definition, Drawn, Found, Library, Placed, Point, Shape, ShapeKind};
 use mesh::crossing::{crossing, meeting_lines, piercing, triangles};
-use mesh::{BoxTree, VertexKey, united};
+use mesh::{Near, VertexKey, united};
 
 use crate::settings::{choice, settings};
 use crate::sound::{rounded_point, sound};
@@ -85,10 +85,10 @@ fn files_of(file: &Definition, library: &Library, own: Use, path: &mut Vec<Arc<s
 pub(crate) fn neighbours(faces: &[&[Point]], progress: &dyn Fn(f32)) -> impl Iterator<Item = (usize, usize)> {
     let keys = |face: &&[Point]| face.iter().map(|point| VertexKey::new(*point)).collect::<BTreeSet<_>>();
     let keys: Vec<_> = faces.iter().map(keys).collect();
-    let tree = BoxTree::new(faces, 2.0 * TOUCHING);
+    let tree = Near::of(faces);
     let pairs = faces.iter().enumerate().flat_map(move |(at, face)| {
         progress(at as f32 / faces.len() as f32);
-        tree.near(face).into_iter().filter(move |other| *other > at).map(move |other| (at, other))
+        tree.beside(face, 2.0 * TOUCHING).into_iter().filter(move |other| *other > at).map(move |other| (at, other))
     });
     pairs.filter(move |(a, b)| keys[*a].intersection(&keys[*b]).count() != 2)
 }
@@ -142,12 +142,12 @@ impl Operation for CrossingPoints {
         let keys: Vec<_> = lines.iter().map(|ends| ends.map(VertexKey::new)).collect();
         let faces = selected_or_all(input, &shapes, ShapeKind::is_face).flat_map(triangles);
         let faces: Vec<[Point; 3]> = if self.with == Meeting::Surfaces { faces.collect() } else { vec![] };
-        let tree = BoxTree::new(&faces, TOUCHING);
+        let tree = Near::of(&faces);
         let mut found = Vec::new();
         for (at, line) in lines.iter().enumerate() {
             (input.progress)(at as f32 / lines.len() as f32);
             if self.with == Meeting::Surfaces {
-                let near = tree.near(line).into_iter().map(|face| faces[face]);
+                let near = tree.beside(line, TOUCHING).into_iter().map(|face| faces[face]);
                 let near = near.filter(|face| all_differ(&[&keys[at][..], &face.map(VertexKey::new)].concat()));
                 found.extend(near.filter_map(|face| piercing(*line, face)));
             } else {

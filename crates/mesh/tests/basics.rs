@@ -3,7 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::panic, reason = "a test may stop")]
 
 use decimal::Decimal;
-use mesh::{Matrix, Near, Placement, Vector, VertexKey, ray_on_triangle};
+use mesh::crossing::line_on_triangle;
+use mesh::{Matrix, Near, Placement, Vector, VertexKey};
 
 fn point(x: &str, y: &str, z: &str) -> Vector<Decimal> {
     Vector([x, y, z].map(|text| text.parse().unwrap()))
@@ -56,12 +57,12 @@ fn angles_are_in_degrees() {
 fn rays_meet_triangles() {
     let [x, y, z] = Vector::<f64>::AXES;
     let triangle = [Vector::ZERO, x, y];
-    let from = |at: Vector| ray_on_triangle(at, z, triangle);
+    let from = |at: Vector| line_on_triangle(at, z, triangle);
     assert_eq!(from(Vector::new(0.25, 0.25, -3.0)), Some(3.0));
     assert_eq!(from(Vector::new(0.5, 0.5, -1.0)), Some(1.0), "its sides count");
     assert_eq!(from(Vector::new(0.6, 0.6, -1.0)), None, "beside it");
-    assert_eq!(from(Vector::new(0.25, 0.25, 1.0)), None, "behind it");
-    assert_eq!(ray_on_triangle(-x, x, triangle), None, "along it");
+    assert_eq!(from(Vector::new(0.25, 0.25, 1.0)), Some(-1.0), "behind it");
+    assert_eq!(line_on_triangle(-x, x, triangle), None, "along it");
 }
 
 #[test]
@@ -78,6 +79,12 @@ fn near_things_are_all_found() {
     });
     found.sort_unstable();
     assert_eq!(found, (0..300).filter(|at| (place(*at) - to).length() <= 6.0).collect::<Vec<_>>());
+    let beside = near.beside(&[to, to + Vector::new(2.0, 0.0, 0.0)], 3.0);
+    let is_beside = |at: &usize| {
+        let [x, y, z] = (place(*at) - to).0;
+        (-3.0..=5.0).contains(&x) && y.abs() <= 3.0 && z.abs() <= 3.0
+    };
+    assert_eq!(beside, (0..300).filter(is_beside).collect::<Vec<_>>(), "in their order");
     let far = |at: &usize| (place(*at) - to).length();
     let nearest = |reach: f64| near.nearest(to, reach, |at| (*at > 9).then(|| (far(at), *at)));
     assert_eq!(nearest(f64::INFINITY), (10..300).min_by(|a, b| far(a).total_cmp(&far(b))), "the first of the nearest");

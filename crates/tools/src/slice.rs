@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 
 use decimal::Decimal;
 use ldraw::{Colour, Point, Shape};
-use mesh::crossing::{front, triangles};
+use mesh::crossing::triangles;
 use mesh::drawing::{overlap, turn};
-use mesh::{BoxTree, Placement, Vector};
+use mesh::{Near, Placement, Vector};
 
 use crate::crossing::finished;
 use crate::draft::{Draft, Extent, Piece, ShapeId};
@@ -59,7 +59,7 @@ impl Slice {
         let [.., away] = self.view.matrix.columns();
         (2..corners.len()).filter_map(move |at| {
             let [a, b, c] = [0, at - 1, at].map(|at| corners[at]);
-            let faces_away = front([a, b, c]).dot(away).is_negative();
+            let faces_away = Vector::normal([a, b, c]).dot(away).is_negative();
             finished(Shape::triangle(colour, if faces_away { [a, c, b] } else { [a, b, c] }))
         })
     }
@@ -80,13 +80,13 @@ impl Operation for Slice {
         let is_target = |line| !input.selection.lines.contains(&line) && !input.hidden.lines.contains(&line);
         let others = draft.pieces().filter(|(_, piece)| piece.is_face() && piece.line().is_some_and(is_target));
         let targets: Vec<Seen> = others.flat_map(|(id, piece)| self.seen(id, &piece.shape)).collect();
-        let tree = BoxTree::new(targets.iter().map(|target| target.flat), 0.0);
+        let tree = Near::of(targets.iter().map(|target| target.flat));
         let mut cut: BTreeMap<_, Vec<_>> = BTreeMap::new();
         for (at, stencil) in stencils.iter().enumerate() {
             (input.progress)(at as f32 / stencils.len() as f32);
             let Some(Piece { shape, .. }) = draft.get(*stencil) else { continue };
             for stencil in self.seen(*stencil, shape) {
-                for target in tree.near(&stencil.flat).into_iter().map(|at| &targets[at]) {
+                for target in tree.beside(&stencil.flat, 0.0).into_iter().map(|at| &targets[at]) {
                     let mut pieces = self.pieces(shape.colour, &stencil, target).peekable();
                     if pieces.peek().is_some() {
                         cut.entry(target.shape).or_default().extend(pieces);

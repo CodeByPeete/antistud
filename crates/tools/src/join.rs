@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use decimal::Decimal;
 use ldraw::Point;
-use mesh::{Near, Vector, VertexKey, nearest_on_segment, nearest_on_triangle, ray_on_triangle};
+use mesh::crossing::{line_on_triangle, triangles};
+use mesh::{Near, Vector, VertexKey, nearest_on_segment, nearest_on_triangle};
 
 use crate::divide::{Cut, cut_edges};
 use crate::draft::{Corner, Draft, Extent, Piece, ShapeId};
@@ -145,9 +145,8 @@ impl JoinPoints {
             }
             Target::Face | Target::Ahead => {
                 let faces = draft.pieces().filter(|(id, piece)| piece.is_face() && !own.contains(id));
-                let halves: Vec<_> = faces.flat_map(|(_, piece)| halves_of(piece.shape.points())).collect();
-                let mut near = Near::default();
-                near.extend(halves.iter().enumerate().map(|(place, half)| (half.map(Vector::real), place)));
+                let halves: Vec<_> = faces.flat_map(|(_, piece)| triangles(piece.shape.points())).collect();
+                let near = Near::of(&halves);
                 let nearest = |from: Point| {
                     let real = from.real();
                     let far = |half: [Point; 3]| (nearest_on_triangle(real, half.map(Vector::real)) - real).length();
@@ -155,23 +154,14 @@ impl JoinPoints {
                     Some(nearest_on_triangle(from, halves[half]))
                 };
                 let ahead = |from: Point| {
-                    let ways = halves.iter().filter_map(|half| ray_on_triangle(from, self.direction, *half));
-                    let way = ways.min_by(Decimal::cmp).filter(|way| *way > Decimal::ZERO)?;
+                    let ways = halves.iter().filter_map(|half| line_on_triangle(from, self.direction, *half));
+                    let way = ways.filter(|way| !way.is_negative()).min().filter(|way| !way.is_zero())?;
                     Some(from + self.direction * way)
                 };
                 let target = |from| if self.to == Target::Face { nearest(from) } else { ahead(from) };
                 points.into_iter().filter_map(|corner| Some((corner, tidied(target(draft.point(corner))?)))).collect()
             }
         }
-    }
-}
-
-/// The triangles of a surface.
-fn halves_of(corners: &[Point]) -> Vec<[Point; 3]> {
-    match *corners {
-        [a, b, c] => vec![[a, b, c]],
-        [a, b, c, d] => vec![[a, b, c], [c, d, a]],
-        _ => Vec::new(),
     }
 }
 

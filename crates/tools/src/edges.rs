@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use decimal::Decimal;
 use ldraw::{Change, Colour, Edit, Placed, Point, Shape, ShapeKind};
-use mesh::VertexKey;
+use mesh::{Vector, VertexKey};
 
 use crate::Scope;
 use crate::settings::{Kind, Unit, choice, settings};
@@ -94,8 +94,8 @@ impl Beside<'_> {
 }
 
 /// The direction of the front of a surface with these corners. Without a known front, corners go clockwise.
-fn front(face: &Placed, [a, b, c]: [Point; 3]) -> Point {
-    let normal = (b - a).cross(c - a);
+fn front(face: &Placed, corners: [Point; 3]) -> Point {
+    let normal = Vector::normal(corners);
     if face.clockwise == Some(false) { normal } else { -normal }
 }
 

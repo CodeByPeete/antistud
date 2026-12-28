@@ -1,6 +1,6 @@
-use crate::{Bounds, Vector};
+use crate::{Bounds, Scalar, Vector};
 
-/// Finds which of many things are near a point, without a look at all of them. More things can be added at any time.
+/// Finds which of many things are near something, without a look at all of them. More things can be added at any time.
 ///
 /// It keeps trees of boxes, each more than twice as large as the next one, and joins them as new things arrive.
 #[derive(Default)]
@@ -16,9 +16,14 @@ struct Node<T> {
     all: Bounds,
 }
 
-/// How far a point is from a box.
-fn distance(Bounds { low, high }: Bounds, to: Vector) -> f64 {
-    (low - to).zip(to - high, |below, above| below.max(above).max(0.0)).length()
+impl Near<usize> {
+    /// Knows some shapes by their numbers from 0. Each is given by its points.
+    pub fn of<S: Scalar>(shapes: impl IntoIterator<Item: AsRef<[Vector<S>]>>) -> Self {
+        let mut near = Self::default();
+        let real = |shape: &[Vector<S>]| shape.iter().map(|point| point.real()).collect::<Vec<_>>();
+        near.extend(shapes.into_iter().enumerate().map(|(number, shape)| (real(shape.as_ref()), number)));
+        near
+    }
 }
 
 impl<T> Near<T> {
@@ -38,10 +43,29 @@ impl<T> Near<T> {
 
     /// Shows all things whose box is not farther away than `reach`, the likely nearest ones first. `visit` answers how
     /// far the search still has to reach.
-    pub fn search(&self, to: Vector, mut reach: f64, mut visit: impl FnMut(&T) -> f64) {
-        for tree in &self.trees {
-            search(tree, to, &mut reach, &mut visit);
-        }
+    pub fn search(&self, to: Vector, reach: f64, visit: impl FnMut(&T) -> f64) {
+        let distance =
+            |Bounds { low, high }: Bounds| (low - to).zip(to - high, |below, above| below.max(above).max(0.0)).length();
+        self.walk(&distance, reach, visit);
+    }
+
+    /// All things whose box is at most `reach` away along every axis from the box around some points, in their order.
+    pub fn beside<S: Scalar>(&self, points: &[Vector<S>], reach: f64) -> Vec<T>
+    where
+        T: Copy + Ord,
+    {
+        let around = Bounds::around(points.iter().map(|point| point.real())).unwrap_or(Bounds::NOTHING).widened(reach);
+        let mut found = Vec::new();
+        self.walk(&|bounds| if bounds.touches(around) { 0.0 } else { f64::INFINITY }, 0.0, |thing| {
+            found.push(*thing);
+            0.0
+        });
+        found.sort_unstable();
+        found
+    }
+
+    fn walk(&self, distance: &impl Fn(Bounds) -> f64, mut reach: f64, mut visit: impl FnMut(&T) -> f64) {
+        self.trees.iter().for_each(|tree| walk(tree, distance, &mut reach, &mut visit));
     }
 
     /// The nearest thing that is less than `reach` away. `measure` tells how far away a thing is, at most a millionth
@@ -78,16 +102,17 @@ fn arrange<T>(nodes: &mut [Node<T>]) {
     }
 }
 
-fn search<T>(nodes: &[Node<T>], to: Vector, reach: &mut f64, visit: &mut impl FnMut(&T) -> f64) {
+/// Goes to everything in a part of a tree that isn't farther away than `reach`, the nearer half first.
+fn walk<T>(nodes: &[Node<T>], distance: &impl Fn(Bounds) -> f64, reach: &mut f64, visit: &mut impl FnMut(&T) -> f64) {
     let (before, rest) = nodes.split_at(nodes.len() / 2);
     let [node, behind @ ..] = rest else { return };
-    if distance(node.all, to) > *reach {
+    if distance(node.all) > *reach {
         return;
     }
-    if distance(node.own, to) <= *reach {
+    if distance(node.own) <= *reach {
         *reach = visit(&node.thing);
     }
-    let nearest = |half: &[Node<T>]| half.get(half.len() / 2).map_or(f64::INFINITY, |node| distance(node.all, to));
+    let nearest = |half: &[Node<T>]| half.get(half.len() / 2).map_or(f64::INFINITY, |node| distance(node.all));
     let halves = if nearest(behind) < nearest(before) { [behind, before] } else { [before, behind] };
-    halves.into_iter().for_each(|half| search(half, to, reach, visit));
+    halves.into_iter().for_each(|half| walk(half, distance, reach, visit));
 }

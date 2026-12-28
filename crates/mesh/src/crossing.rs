@@ -26,11 +26,23 @@ fn meet<S: Scalar>(from: Vector<S>, direction: Vector<S>, [a, b, c]: [Vector<S>;
     Some([start.dot(across).over(size)?, direction.dot(turned).over(size)?, second.dot(turned).over(size)?])
 }
 
-/// How far from a point, in a direction of length 1, a straight line goes through a triangle; negative on the other side.
-pub fn distance_along(from: Vector, direction: Vector, corners: [Vector; 3]) -> Option<f64> {
+/// How many times its direction a line goes from a point to a triangle, if it meets it; negative on the other side. Its
+/// sides count, and what is outside of it by this part of them.
+fn through<S: Scalar>(from: Vector<S>, direction: Vector<S>, corners: [Vector<S>; 3], slack: S) -> Option<S> {
     let [u, v, distance] = meet(from, direction, corners)?;
-    let is_over = u >= -SLACK && v >= -SLACK && u + v <= 1.0 + SLACK;
-    (is_over && front(corners).dot(direction).abs() >= SLACK).then_some(distance)
+    (u >= -slack && v >= -slack && u + v <= S::ONE + slack).then_some(distance)
+}
+
+/// How many times its direction a line goes from a point to a triangle, if it meets it; negative on the other side. The
+/// sides of the triangle count.
+pub fn line_on_triangle<S: Scalar>(from: Vector<S>, direction: Vector<S>, corners: [Vector<S>; 3]) -> Option<S> {
+    through(from, direction, corners, S::ZERO)
+}
+
+/// How far from a point, in a direction of length 1, a straight line goes through a triangle, as [`line_on_triangle`]
+/// does, but with the limits for parts and not if it runs nearly along the triangle.
+pub fn distance_along(from: Vector, direction: Vector, corners: [Vector; 3]) -> Option<f64> {
+    through(from, direction, corners, SLACK).filter(|_| Vector::normal(corners).dot(direction).abs() >= SLACK)
 }
 
 /// Whether a line between two points goes through a triangle. It may also touch it.
@@ -61,11 +73,6 @@ pub fn crossing(line: [Exact; 2], other: [Exact; 2]) -> Option<Exact> {
 fn upright<S: Scalar>([from, to]: [Vector<S>; 2], [start, end]: [Vector<S>; 2]) -> [Vector<S>; 3] {
     let up = (to - from).cross(end - start);
     [from - up, to, from + up]
-}
-
-/// The direction of the front of a triangle, as long as twice its area.
-pub fn front<S: Scalar>([a, b, c]: [Vector<S>; 3]) -> Vector<S> {
-    (b - a).cross(c - a)
 }
 
 /// The triangles a surface with three or four corners consists of.
@@ -123,7 +130,7 @@ pub fn meets(surface: &[Vector], other: &[Vector]) -> bool {
     // upright on one of its sides.
     let enters = |surface: &[Vector], other: &[Vector]| {
         triangles(surface).any(|[a, b, c]| {
-            let front = front([a, b, c]);
+            let front = Vector::normal([a, b, c]);
             let planes = [
                 [a, front],
                 [a, -front],
@@ -151,7 +158,7 @@ pub fn meets(surface: &[Vector], other: &[Vector]) -> bool {
 
 /// How long the part of a line is that lies over a triangle, as seen from its front or back.
 pub fn length_over([from, to]: [Vector; 2], corners: [Vector; 3]) -> f64 {
-    let front = front(corners);
+    let front = Vector::normal(corners);
     let (mut start, mut end) = (0.0_f64, 1.0_f64);
     for [a, b] in sides(&corners) {
         // Positive on the inner side of this side.

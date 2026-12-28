@@ -45,6 +45,14 @@ impl<S: Scalar> Bounds<S> {
 }
 
 impl Bounds {
+    /// What is around no point at all. It touches nothing.
+    pub const NOTHING: Self = Self { low: Vector([f64::INFINITY; 3]), high: Vector([f64::NEG_INFINITY; 3]) };
+
+    /// The box that reaches so much farther to every side.
+    pub fn widened(self, by: f64) -> Self {
+        Self { low: self.low.map(|value| value - by), high: self.high.map(|value| value + by) }
+    }
+
     /// The point in the middle.
     pub fn middle(self) -> Vector {
         (self.low + self.high) * 0.5

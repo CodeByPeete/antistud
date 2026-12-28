@@ -1,5 +1,5 @@
 /// Sorts things, by their numbers from 0, into groups: whatever is linked with each other, also through others.
-pub(crate) fn groups<I: IntoIterator<Item = usize>>(count: usize, linked: impl Fn(usize) -> I) -> Vec<Vec<usize>> {
+pub fn groups<I: IntoIterator<Item = usize>>(count: usize, linked: impl Fn(usize) -> I) -> Vec<Vec<usize>> {
     let mut is_sorted = vec![false; count];
     let mut groups = Vec::new();
     for first in 0..count {

@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
 
-use mesh::Vector;
-use mesh::plane::{bends, bounds, straighten};
+use mesh::plane::{bends, straighten};
+use mesh::{Bounds, Vector};
 use serde::{Deserialize, Serialize};
 use skrifa::font::name::NameId;
 use skrifa::{DrawMemory, Font, PathSink, ScaleError, ScalerFont};
@@ -106,8 +106,8 @@ pub(super) fn letters(
         }
         // The original has whole steps between letters, as on a screen.
         from += f64::from(font.glyph_metrics().scaled_f32(size as f32).h_advance(glyph)).round();
-        let [highest, lowest] = bounds(pen.outlines.iter().flatten().chain(&pen.bends));
-        Ok(Letter { outlines: pen.outlines, height: (lowest[1] - highest[1]).max(0.0) })
+        let bounds = Bounds::around(pen.outlines.iter().flatten().chain(&pen.bends).copied());
+        Ok(Letter { outlines: pen.outlines, height: bounds.map_or(0.0, |bounds| bounds.size()[1]) })
     })
 }
 

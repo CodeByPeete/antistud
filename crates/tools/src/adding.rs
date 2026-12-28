@@ -4,12 +4,11 @@ use std::collections::BTreeSet;
 
 use decimal::Decimal;
 use ldraw::{Colour, Placed, Point, Shape, ShapeKind};
-use mesh::{Scalar, Vector, VertexKey};
+use mesh::{Cells, Scalar, Vector, VertexKey};
 use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
 use crate::sound::is_line;
-use crate::welding::Nearby;
 
 /// How new shapes are made.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -78,7 +77,7 @@ impl Rules {
             return refuse("There is one at these points already");
         }
         let is_seen = |corners: &[Point]| {
-            let front = (corners[1] - corners[0]).cross(corners[2] - corners[0]).real();
+            let front = Vector::normal([corners[0], corners[1], corners[2]]).real();
             (front.dot(toward) >= 0.0) != (self.turns_away ^ is_clockwise)
         };
         // Two corners change places to turn a surface to the viewer.
@@ -152,11 +151,14 @@ pub fn uncrossed(corners: [Point; 4]) -> [Point; 4] {
 
 /// The points without those that are less than a distance away from one before them, as `place` tells where they are.
 pub fn distinct<S: Scalar>(mut points: Vec<Point>, distance: S, place: impl Fn(Point) -> Vector<S>) -> Vec<Point> {
-    let mut before = Nearby::new(distance);
+    let mut cells = Cells::new(distance.real());
+    let mut before = Vec::with_capacity(points.len());
     points.retain(|point| {
         let place = place(*point);
-        let is_new = before.around(place).next().is_none();
-        before.put(0, place);
+        let square = |way: Vector<S>| way.dot(way);
+        let is_new = !cells.near(place.real()).any(|at: usize| square(before[at] - place) < distance * distance);
+        cells.add(place.real(), before.len());
+        before.push(place);
         is_new
     });
     points

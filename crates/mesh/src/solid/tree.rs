@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 
 use super::{Face, Plane};
-use crate::Vector;
+use crate::{Bounds, Vector};
 
 /// How much work is done for two bodies before giving up: some seconds, and less memory than a browser has.
 const MOST_WORK: u32 = 1_000_000_000;
@@ -133,11 +133,13 @@ pub(super) fn part<T: Copy>(
     sides: &[Side],
     knife: &mut Knife,
 ) -> Option<Vec<Face<T>>> {
-    let reach = knife.tolerance;
-    let [around_faces, around_body] = [faces, body].map(|faces| bounds(faces.iter().flat_map(|face| &face.corners)));
-    let is_apart = |face: &Face<T>, [least, most]: Sides<Vector>| {
-        let [low, high] = bounds(&face.corners);
-        (0..3).any(|axis| low[axis] > most[axis] + reach || high[axis] < least[axis] - reach)
+    let bounds = |faces: &[Face<T>]| {
+        let corners = faces.iter().flat_map(|face| &face.corners).copied();
+        Bounds::around(corners).map_or(Bounds::NOTHING, |bounds| bounds.widened(knife.tolerance))
+    };
+    let [around_faces, around_body] = [faces, body].map(bounds);
+    let is_apart = |face: &Face<T>, around: Bounds| {
+        !Bounds::around(face.corners.iter().copied()).is_some_and(|bounds| bounds.touches(around))
     };
     // Everything out there is outside, even if the body is open.
     let is_beyond = |face: &Face<T>| is_apart(face, around_body);
@@ -183,17 +185,11 @@ pub(super) fn part<T: Copy>(
 }
 
 /// The part of a surface within bounds.
-fn clipped(mut corners: Vec<Vector>, [least, most]: Sides<Vector>, knife: &mut Knife) -> Option<Vec<Vector>> {
+fn clipped(mut corners: Vec<Vector>, Bounds { low, high }: Bounds, knife: &mut Knife) -> Option<Vec<Vector>> {
     for (axis, direction) in Vector::AXES.into_iter().enumerate() {
-        for (normal, distance) in [(direction, most[axis]), (-direction, -least[axis])] {
-            let plane = Plane { normal, distance: distance + knife.tolerance };
-            [_, corners] = knife.split(corners, plane, Some(Side::Back))?;
+        for (normal, distance) in [(direction, high[axis]), (-direction, -low[axis])] {
+            [_, corners] = knife.split(corners, Plane { normal, distance }, Some(Side::Back))?;
         }
     }
     Some(corners)
-}
-
-fn bounds<'a>(points: impl IntoIterator<Item = &'a Vector>) -> Sides<Vector> {
-    let none = [Vector([f64::INFINITY; 3]), Vector([f64::NEG_INFINITY; 3])];
-    points.into_iter().fold(none, |[low, high], point| [low.zip(*point, f64::min), high.zip(*point, f64::max)])
 }

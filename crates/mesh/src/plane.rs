@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 
 use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 
-use crate::{Vector, nearest_on_segment};
+use crate::{Vector, crossing::sides, nearest_on_segment};
 
 /// How many crossings of outlines are possible.
 const CROSSINGS: usize = 200_000;
@@ -61,11 +61,6 @@ fn point(place: Point2<f64>) -> Vector {
     Vector([place.x, place.y, 0.0])
 }
 
-/// From every corner of a closed outline to the next one.
-fn sides<T: Copy>(outline: &[T]) -> impl Iterator<Item = [T; 2]> {
-    outline.iter().zip(outline.iter().cycle().skip(1)).map(|(from, to)| [*from, *to])
-}
-
 /// How often a closed outline goes counterclockwise around a point.
 pub fn winding(outline: &[Vector], point: Vector) -> i32 {
     let turn = |[a, b]: [Vector; 2]| {
@@ -82,15 +77,6 @@ pub fn winding(outline: &[Vector], point: Vector) -> i32 {
 /// The area inside of a closed outline, negative if it goes clockwise.
 pub fn area(outline: &[Vector]) -> f64 {
     sides(outline).map(|[a, b]| a.cross(b)[2]).sum::<f64>() / 2.0
-}
-
-/// The smallest and the largest coordinates of some points. Without points the smallest ones are the larger ones.
-pub fn bounds<'a>(points: impl IntoIterator<Item = &'a Vector>) -> [Vector; 2] {
-    points
-        .into_iter()
-        .fold([f64::INFINITY, f64::NEG_INFINITY].map(|value| Vector([value; 3])), |[least, most], point| {
-            [least.zip(*point, f64::min), most.zip(*point, f64::max)]
-        })
 }
 
 /// The two curves that a curve consists of if it is divided after a part of its way. Like all curves here it is given by

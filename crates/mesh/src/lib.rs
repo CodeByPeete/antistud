@@ -4,7 +4,6 @@
 //! write, 64-bit floats for calculating and 32-bit floats for drawing.
 
 mod bounds;
-mod box_tree;
 mod cells;
 pub mod crossing;
 mod division;
@@ -21,13 +20,14 @@ mod sweep;
 mod vector;
 
 pub use bounds::Bounds;
-pub use box_tree::BoxTree;
+pub use cells::Cells;
 pub use division::{Divided, Join, divide};
+pub use groups::groups;
 pub use key::VertexKey;
 pub use lines::united;
 pub use matrix::{Matrix, Placement};
 pub use near::Near;
-pub use nearest::{nearest_on_segment, nearest_on_triangle, ray_on_triangle};
+pub use nearest::{nearest_on_segment, nearest_on_surface, nearest_on_triangle};
 pub use solid::{Operation, Reduction, Solid, Triangle};
 pub use sweep::{Profile, Segment, Sweep, Swept};
 pub use vector::{Scalar, Vector};

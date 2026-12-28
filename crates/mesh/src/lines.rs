@@ -1,7 +1,7 @@
 //! Lines that lie on each other.
 
 use crate::groups::groups;
-use crate::{BoxTree, Exact, Vector};
+use crate::{Exact, Near, Vector};
 
 /// Lines that are this close to each other touch.
 const TOUCHING: f64 = 0.001;
@@ -26,10 +26,10 @@ fn continues([start, end]: [Vector; 2], other: [Vector; 2]) -> bool {
 
 /// Makes one line of all that lie on each other or continue each other.
 pub fn united(lines: &[[Exact; 2]]) -> Vec<[Exact; 2]> {
-    let tree = BoxTree::new(lines, 2.0 * TOUCHING);
+    let tree = Near::of(lines);
     let seen: Vec<[Vector; 2]> = lines.iter().map(|ends| ends.map(Vector::real)).collect();
     let touching = |line: usize| {
-        let near = tree.near(&seen[line]).into_iter();
+        let near = tree.beside(&seen[line], 2.0 * TOUCHING).into_iter();
         near.filter(|other| continues(seen[line], seen[*other])).collect::<Vec<_>>()
     };
     let united = groups(lines.len(), touching).into_iter().filter_map(|group| {
