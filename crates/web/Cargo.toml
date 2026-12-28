@@ -31,7 +31,7 @@ web-sys = { workspace = true, features = [
     "Blob", "CanvasRenderingContext2d", "Clipboard", "ClipboardEvent", "CssStyleDeclaration", "DataTransfer",
     "DataTransferItem", "DataTransferItemList", "DomRect", "DragEvent", "Element", "EventTarget", "File",
     "FileSystemDirectoryHandle", "FileSystemFileHandle", "FileSystemGetFileOptions", "FileSystemWritableFileStream",
-    "FocusEvent", "HtmlCanvasElement", "HtmlElement", "HtmlInputElement", "KeyboardEvent", "MediaQueryList",
-    "MessageEvent", "MouseEvent", "Navigator", "PointerEvent", "Response", "Storage", "Window", "Worker",
-    "WorkerOptions", "WorkerType", "console",
+    "FocusEvent", "HtmlCanvasElement", "HtmlElement", "HtmlInputElement", "ImageData", "KeyboardEvent",
+    "MediaQueryList", "MessageEvent", "MouseEvent", "Navigator", "PointerEvent", "Response", "Storage", "Window",
+    "Worker", "WorkerOptions", "WorkerType", "console",
 ] }

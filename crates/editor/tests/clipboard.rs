@@ -124,6 +124,10 @@ fn deleting_and_cutting_take_the_same() {
     bench.select(&[2]);
     bench.press("Delete");
     assert_eq!(bench.text(), "0 BFC INVERTNEXT\n2 24 0 0 0 1 0 0", "a line that belongs to nothing stays");
+    let mut bench = Bench::new("0 title\n0 !LPE PNG 0 0 0 0 0 0 1 1 a.png");
+    bench.select(&[1]);
+    bench.press("Delete");
+    assert_eq!(bench.text(), "0 title", "a background picture too");
     let file = "1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat";
     let mut bench = Bench::new(&format!("0 BFC INVERTNEXT\n\n{file}\n{file}"));
     bench.select(&[2]);

@@ -42,7 +42,7 @@ pub use cut_crossing::CutCrossing;
 pub use edges::{AddEdges, AngleRange, Open};
 pub use extrude::{Extrude, Toward};
 pub use flip::Flip;
-pub use grip::{Grip, drawn, reshaped};
+pub use grip::Grip;
 pub use halve::{Front, Half, Halve};
 pub use overlaps::{Compared, FindOverlaps};
 pub use pattern::Pattern;

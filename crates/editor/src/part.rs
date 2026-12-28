@@ -1,6 +1,6 @@
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, Ref, RefCell};
 use std::collections::BTreeSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use decimal::Decimal;
 use ldraw::{Checks, Document, FileKey, Layer, LineId, Point};
@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 use tools::{Grip, Output, Refusal, Select, Selection, Setup, Tool, pivot};
 
 use crate::Contents;
+use crate::carrying::{Carried, Carry};
 use crate::history::{History, Moment, Step};
+use crate::text::uses;
 
 /// Names an open part for as long as the program runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -34,7 +36,9 @@ pub struct Part {
     /// The middle of what is selected, and for which version of the part that was calculated.
     pub(crate) middle: Cell<Option<(u64, Point)>>,
     /// What it is made of, and the lines where that was found.
-    contents: RefCell<(Document, Rc<Contents>)>,
+    contents: RefCell<(Document, Contents)>,
+    /// What is selected in words, and for which version of the part.
+    selected: RefCell<(Option<u64>, Option<String>)>,
     /// The lines that commands for lines work on.
     pub(crate) marked: Vec<LineId>,
     /// The line with the text cursor, and the byte in it.
@@ -82,14 +86,33 @@ pub(crate) struct Drag {
     pub middle: Option<Point>,
     /// The lines that aren't selected and move along.
     pub followers: BTreeSet<LineId>,
+    /// What only changes its place.
+    pub carried: Arc<Carried>,
+    /// The version of the part when it was grabbed.
+    pub version: u64,
     /// Where it is now, seen from where it was.
     pub by: Placement<Decimal>,
+    /// Whether it was somewhere else since it was grabbed.
+    pub has_moved: bool,
 }
 
 impl Drag {
     /// Where the handles are now.
     pub fn pivot(&self) -> Placement<Decimal> {
         pivot::carried(&self.pivot, &self.by)
+    }
+
+    /// How that is drawn which only changes its place. Nothing before it moves, as then all is there already, and nothing
+    /// if it is mirrored or flat, as that changes the form.
+    pub fn carry(&self) -> Option<Carry<'_>> {
+        let by: Placement = self.by.to();
+        let is_form_kept = self.has_moved && by.matrix.determinant() > 0.0;
+        is_form_kept.then_some(Carry {
+            what: &self.carried,
+            start: &self.start.document,
+            selection: &self.start.selection,
+            by,
+        })
     }
 }
 
@@ -108,6 +131,7 @@ impl Part {
             pivot: None,
             middle: Cell::new(None),
             contents: RefCell::default(),
+            selected: RefCell::default(),
             marked: Vec::new(),
             cursor: None,
             together: Vec::new(),
@@ -202,23 +226,33 @@ impl Part {
     }
 
     /// What the shown part is made of.
-    pub fn contents(&self) -> Rc<Contents> {
-        let mut known = self.contents.borrow_mut();
-        if !known.0.is_same(self.shown()) {
-            *known = (self.shown().clone(), Contents::of(self.shown()).into());
+    pub fn contents(&self) -> Ref<'_, Contents> {
+        // Nothing that moves becomes something else.
+        let now = self.drag.as_ref().map_or_else(|| self.shown(), |drag| &drag.start.document);
+        if !self.contents.borrow().0.is_same(now) {
+            let (before, contents) = &mut *self.contents.borrow_mut();
+            contents.follow(before, now);
+            *before = now.clone();
         }
-        Rc::clone(&known.1)
+        Ref::map(self.contents.borrow(), |(_, contents)| contents)
     }
 
-    /// Whether it is on its way to another place, and more changes will follow at once.
-    pub fn is_moving(&self) -> bool {
-        self.drag.is_some()
+    /// What is selected in words, by kind.
+    pub fn selected(&self) -> Option<String> {
+        // Nothing that moves becomes something else.
+        let version = self.drag.as_ref().map_or(self.version, |drag| drag.version);
+        let mut known = self.selected.borrow_mut();
+        if known.0 != Some(version) {
+            *known = (Some(version), crate::status::selected(self));
+        }
+        known.1.clone()
     }
 
-    /// Whether so much of it is on its way that to write or check it again takes longer than a frame. That waits until
+    /// Whether so much of it is on its way to another place that writing and checking it can't keep up. Both wait until
     /// it is there.
-    pub fn is_moving_much(&self) -> bool {
-        self.drag.as_ref().is_some_and(|drag| drag.grip.len() > 2_000)
+    pub fn moves_many(&self) -> bool {
+        const AT_ONCE: usize = 2_000;
+        self.drag.as_ref().is_some_and(|drag| drag.grip.len() > AT_ONCE)
     }
 
     /// The lines that would be different if the user let go or accepted what a tool shows.
@@ -261,6 +295,16 @@ impl Part {
             self.history.remember(drag.start);
             self.check_tie();
         }
+    }
+
+    /// Lets commands for lines, and the text, work on what is selected now.
+    pub(crate) fn follow_selection(&mut self) {
+        let selection = self.selection();
+        let marked = selection.lines.iter().copied().collect();
+        // A single point can be changed in the text at once.
+        let alone = selection.lines.is_empty() && selection.inside.is_empty() && !self.is_read_only();
+        let point = selection.points.keys().next().filter(|_| alone && selection.points.len() == 1);
+        (self.together, self.marked) = (point.map(|point| uses(self.document(), *point)).unwrap_or_default(), marked);
     }
 
     /// Goes to another moment that was there before.

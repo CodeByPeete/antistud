@@ -117,8 +117,8 @@ struct Seen {
 }
 
 impl Checks {
-    /// What was wrong the last time.
-    pub fn known(&self) -> Arc<[Issue]> {
+    /// What was found the last time.
+    pub fn last(&self) -> Arc<[Issue]> {
         self.issues.clone()
     }
 

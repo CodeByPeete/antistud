@@ -104,8 +104,9 @@
   background: var(--fill);
 }
 
-.text .line-hidden {
-  opacity: 0.45;
+.text .line-hidden:not(.line-held),
+.text .line-hidden:not(.line-held) * {
+  color: color-mix(in srgb, var(--soft) 60%, var(--panel));
 }
 
 .text .line-held {

@@ -1,56 +1,75 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use ldraw::{Document, Drawn, LineId, Meaning, ShapeKind};
+use ldraw::{Document, Drawn, Line, LineId, Meaning, ShapeKind};
 
-/// What a part is made of, found in one pass through its lines. [`Part::contents`](crate::Part::contents) keeps it, so
-/// that everything that shows some of it goes through the lines of a large part only once after each change.
-#[derive(Debug, Default)]
+/// What a part is made of. [`Part::contents`](crate::Part::contents) keeps it up to date, so that everything that shows
+/// some of it doesn't go through the lines of a large part.
+#[derive(Clone, Debug, Default)]
 pub struct Contents {
-    /// The lines that draw something by what they are, those with the most work in them first.
-    pub kinds: Vec<(&'static str, Vec<LineId>)>,
+    /// How many lines there are of each of [`KINDS`].
+    kinds: [usize; KINDS.len()],
     /// How often other files are used, by the names in the lines.
     pub files: BTreeMap<String, usize>,
+    /// The lines that measure something.
+    pub(crate) measures: BTreeSet<LineId>,
 }
 
+/// What a line can draw, those with the most work in them first.
+const KINDS: [&str; 9] = [
+    shape_name(ShapeKind::Quad),
+    shape_name(ShapeKind::Triangle),
+    shape_name(ShapeKind::Line),
+    shape_name(ShapeKind::Conditional),
+    SUBPART,
+    SOLID,
+    shape_name(ShapeKind::Vertex),
+    shape_name(ShapeKind::Distance),
+    shape_name(ShapeKind::Protractor),
+];
+
 impl Contents {
-    pub(crate) fn of(document: &Document) -> Self {
-        use ShapeKind::{Conditional, Distance, Line, Protractor, Quad, Triangle, Vertex};
-        const SUBPARTS: usize = 4;
-        let kinds = [Quad, Triangle, Line, Conditional].map(shape_name).into_iter();
-        let kinds = kinds.chain([SUBPART, SOLID]).chain([Vertex, Distance, Protractor].map(shape_name));
-        let mut kinds: Vec<_> = kinds.map(|name| (name, Vec::new())).collect();
-        let mut files: BTreeMap<String, usize> = BTreeMap::new();
-        for line in document.lines() {
-            let at = match Drawn::of(line.meaning()) {
-                None => continue,
-                Some(Drawn::Reference(reference)) => {
-                    match files.get_mut(&*reference.name) {
-                        Some(count) => *count += 1,
-                        None => drop(files.insert(reference.name.clone(), 1)),
-                    }
-                    SUBPARTS
-                }
-                Some(Drawn::Solid { .. }) => SUBPARTS + 1,
-                Some(Drawn::Shape(shape)) => match shape.kind() {
-                    Quad => 0,
-                    Triangle => 1,
-                    Line => 2,
-                    Conditional => 3,
-                    Vertex => 6,
-                    Distance => 7,
-                    Protractor => 8,
-                },
-            };
-            kinds[at].1.push(line.id());
-        }
-        kinds.retain(|(_, lines)| !lines.is_empty());
-        Self { kinds, files }
+    /// The kinds that the part has, with how many lines there are of each.
+    pub fn kinds(&self) -> impl Iterator<Item = (&'static str, usize)> {
+        KINDS.into_iter().zip(self.kinds).filter(|(_, number)| *number > 0)
     }
 
-    /// The lines of a kind.
-    pub(crate) fn of_kind(&self, kind: ShapeKind) -> &[LineId] {
-        let found = self.kinds.iter().find(|(name, _)| *name == shape_name(kind));
-        found.map_or(&[], |(_, lines)| lines)
+    /// Follows a part from what it was to what it is now.
+    pub(crate) fn follow(&mut self, before: &Document, now: &Document) {
+        let (old, new) = now.changed_span(before);
+        for line in old.filter_map(|at| before.line_at(at)) {
+            self.count(line, false);
+        }
+        for line in new.filter_map(|at| now.line_at(at)) {
+            self.count(line, true);
+        }
+        self.files.retain(|_, number| *number > 0);
+    }
+
+    fn count(&mut self, line: &Line, comes: bool) {
+        let change = |number: &mut usize| if comes { *number += 1 } else { *number -= 1 };
+        let Some(drawn) = Drawn::of(line.meaning()) else { return };
+        let name = match drawn {
+            Drawn::Reference(reference) => {
+                match self.files.get_mut(&*reference.name) {
+                    Some(number) => change(number),
+                    None => change(self.files.entry(reference.name.clone()).or_default()),
+                }
+                SUBPART
+            }
+            Drawn::Solid { .. } => SOLID,
+            Drawn::Shape(shape) => {
+                if matches!(shape.kind(), ShapeKind::Distance | ShapeKind::Protractor) {
+                    if comes {
+                        self.measures.insert(line.id())
+                    } else {
+                        self.measures.remove(&line.id())
+                    };
+                }
+                shape_name(shape.kind())
+            }
+        };
+        let kinds = KINDS.iter().zip(&mut self.kinds);
+        kinds.filter(|(kind, _)| **kind == name).for_each(|(_, number)| change(number));
     }
 }
 
@@ -86,11 +105,25 @@ mod tests {
 
     #[test]
     fn lines_are_counted_by_what_they_draw_also_behind_pictures() {
+        let count = |texts: &[&str]| {
+            let mut contents = Contents::default();
+            let documents: Vec<_> = texts.iter().map(|text| Document::parse(text)).collect();
+            let mut before = Document::default();
+            for now in documents {
+                contents.follow(&before, &now);
+                before = now;
+            }
+            (
+                contents.kinds().collect::<Vec<_>>(),
+                contents.files.into_iter().collect::<Vec<_>>(),
+                contents.measures.len(),
+            )
+        };
         let text = "0 Name\n2 24 0 0 0 1 0 0\n0 !: 4 16 0 0 0 1 0 0 1 1 0 0 1 0\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n\
                     1 16 0 0 0 1 0 0 0 1 0 0 0 1 b.dat\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 a.dat\n1 7 0 0 0 1 0 0 0 1 0 0 0 1 b.dat";
-        let contents = Contents::of(&Document::parse(text));
-        let kinds: Vec<_> = contents.kinds.iter().map(|(name, lines)| (*name, lines.len())).collect();
-        assert_eq!(kinds, [("Quad", 2), ("Line", 1), ("Subpart", 3)]);
-        assert_eq!(contents.files.into_iter().collect::<Vec<_>>(), [("a.dat".to_owned(), 1), ("b.dat".to_owned(), 2)]);
+        let wanted =
+            (vec![("Quad", 2), ("Line", 1), ("Subpart", 3)], vec![("a.dat".into(), 1), ("b.dat".into(), 2)], 0);
+        assert_eq!(count(&[text]), wanted);
+        assert_eq!(count(&["1 16 0 0 0 1 0 0 0 1 0 0 0 1 c.dat\n0 !LPE DISTANCE 0 0 0 0 1 0 0", text]), wanted);
     }
 }

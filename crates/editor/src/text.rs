@@ -16,12 +16,12 @@ use crate::search::{Query, Span};
 
 impl Editor {
     /// What is wrong with the part. Only what changed since the last time is looked at, and nothing while
-    /// [much of it moves](Part::is_moving_much).
+    /// [many lines move](Part::moves_many).
     pub fn issues(&self) -> Arc<[Issue]> {
         // Nobody else holds the checks, as they don't ask for issues themselves.
         let part = self.part().and_then(|part| Some((part, part.checks.try_borrow_mut().ok()?)));
         part.map_or_else(Arc::default, |(part, mut checks)| {
-            if part.is_moving_much() { checks.known() } else { checks.follow(&self.subject(part)) }
+            if part.moves_many() { checks.last() } else { checks.follow(&self.subject(part)) }
         })
     }
 
@@ -67,12 +67,13 @@ impl Editor {
         lines.iter().map(line).collect()
     }
 
-    /// Notes where the text cursor is, and selects what is drawn there. Commands for lines work on these lines.
+    /// Notes where the text cursor is, and selects what the views show of it. Commands for lines work on these lines.
     pub fn put_cursor(&mut self, lines: Range<usize>, column: usize) -> Result<(), Problem> {
         let part = self.part_mut()?;
         let found: Vec<_> = part.document().lines().skip(lines.start).take(lines.len()).cloned().collect();
-        let drawn = found.iter().filter(|line| Drawn::of(line.meaning()).is_some()).map(|line| line.id());
-        let selection = Selection { lines: drawn.collect(), ..Selection::default() };
+        let is_shown = |meaning| Drawn::of(meaning).is_some() || matches!(meaning, Meaning::Backdrop(_));
+        let shown = found.iter().filter(|line| is_shown(line.meaning())).map(|line| line.id());
+        let selection = Selection { lines: shown.collect(), ..Selection::default() };
         let together = std::mem::take(&mut part.together);
         self.select(selection)?;
         let part = self.part_mut()?;

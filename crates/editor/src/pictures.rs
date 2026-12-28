@@ -2,7 +2,7 @@
 //! that is selected.
 
 use decimal::Decimal;
-use ldraw::{Backdrop, Change, LineId, Meaning, Place, Point, ShapeKind};
+use ldraw::{Backdrop, Change, FileKey, Layer, LineId, Meaning, Place, Point, ShapeKind};
 use mesh::{Matrix, Vector};
 use tools::{Kinds, Select, Selection, measure};
 use viewport::Camera;
@@ -45,13 +45,13 @@ impl Editor {
         };
         match next {
             Some(id) => self.select_line(*id),
-            None => self.add_picture(),
+            None => self.add_picture(".png"),
         }
     }
 
-    fn add_picture(&mut self) -> Result<(), Problem> {
+    fn add_picture(&mut self, path: &str) -> Result<(), Problem> {
         let picture =
-            Backdrop { origin: Vector::ZERO, angles: Vector::ZERO, scale: [Decimal::ONE; 2], path: ".png".to_owned() };
+            Backdrop { origin: Vector::ZERO, angles: Vector::ZERO, scale: [Decimal::ONE; 2], path: path.to_owned() };
         let edit = std::iter::once(Change::Insert(Place::End, vec![picture.to_string()])).collect();
         self.edit(&edit, Select::Added, Step::New)
     }
@@ -67,6 +67,16 @@ impl Editor {
         let mut picture = picture.clone();
         change(&mut picture);
         self.rewrite(id, &picture.to_string(), step)
+    }
+
+    /// Shows a picture file: in the picture that is worked on, or in a new one.
+    pub fn use_picture(&mut self, name: &str, content: &[u8]) -> Result<(), Problem> {
+        self.update_library(|library| library.fill(FileKey::new(Layer::Beside, name), content));
+        if self.picture().is_some() {
+            self.change_picture(Step::New, |picture| name.clone_into(&mut picture.path))
+        } else {
+            self.add_picture(name)
+        }
     }
 
     /// What shows the real size of a picture, once it is selected: a single line, conditional line or distance.
@@ -116,6 +126,7 @@ mod tests {
     use viewport::{Area, Frame};
 
     use super::*;
+    use crate::Request;
 
     fn text(editor: &Editor) -> String {
         editor.part().unwrap().document().lines().map(|line| line.text().to_owned()).collect::<Vec<_>>().join("\n")
@@ -137,7 +148,22 @@ mod tests {
             editor.run(&mut viewing, id).unwrap();
             paths.push(editor.picture().unwrap().1.path.clone());
         }
-        assert_eq!(paths, [".png", "c.png", ".png", "c.png"]);
+        assert_eq!(paths, ["c.png", ".png", "c.png", ".png"]);
+    }
+
+    /// proves: INT-100
+    #[test]
+    fn a_chosen_file_goes_into_the_picture_or_makes_one() {
+        let (mut editor, mut viewing) = (Editor::new(), Viewing::default());
+        editor.open("a.dat", None, Document::parse("0 A"));
+        assert_eq!(editor.run(&mut viewing, "choose-picture").unwrap().request, Some(Request::ChoosePicture));
+        editor.use_picture("Side view.png", &[]).unwrap();
+        assert_eq!(text(&editor), "0 A\n0 !LPE PNG 0 0 0 0 0 0 1 1 Side view.png");
+        editor.use_picture("Top.png", &[]).unwrap();
+        assert_eq!(editor.picture().unwrap().1.path, "Top.png");
+        editor.run(&mut viewing, "undo").unwrap();
+        assert_eq!(editor.picture().unwrap().1.path, "Side view.png");
+        assert_eq!(editor.library().pictures.files().count(), 2);
     }
 
     /// proves: INT-099
@@ -157,17 +183,18 @@ mod tests {
 
     /// proves: FMT-047a
     #[test]
-    fn writing_the_line_of_a_picture_selects_it() {
+    fn whoever_writes_the_line_of_a_picture_works_on_it() {
         let mut editor = Editor::new();
         editor.open(
             "a.dat",
             None,
             Document::parse("0 !LPE PNG 0 0 0 0 0 0 1 1 a.png\n0 !LPE PNG 0 0 0 0 0 0 1 1 b.png"),
         );
+        editor.put_cursor(1..2, 0).unwrap();
         editor.write(&[(1..2, vec!["0 !LPE PNG 0 0 0 0 0 0 1 1 c.png"])], Step::New).unwrap();
         assert_eq!(editor.picture().unwrap().1.path, "c.png");
-        editor.write(&[(0..1, vec!["0 !LPE PNG 0 0 0 0 0 x 1 1 a.png"])], Step::New).unwrap();
-        assert_eq!(editor.picture().unwrap().1.path, "c.png", "a wrong number is only a comment");
+        editor.write(&[(1..2, vec!["0 !LPE PNG 0 0 0 0 0 x 1 1 c.png"])], Step::New).unwrap();
+        assert_eq!(editor.picture(), None, "a wrong number is only a comment");
     }
 
     /// proves: RND-088e

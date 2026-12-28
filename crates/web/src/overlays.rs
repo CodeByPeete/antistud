@@ -129,7 +129,8 @@ pub fn Ask(id: String) -> Element {
         command.map(|command| command.usual_setup(&app.editor.peek(), &app.viewing.peek())).unwrap_or_default()
     });
     let Some(command) = command else { return rsx! {} };
-    let mut run = move || {
+    let run = move |event: FormEvent| {
+        event.prevent_default();
         app.overlay.set(None);
         app.run_with(command.id, &setup.read());
     };
@@ -141,28 +142,23 @@ pub fn Ask(id: String) -> Element {
     };
     rsx! {
         div { class: "palette on", onclick: move |_| app.overlay.set(None),
-            div {
+            form {
                 class: "palette-box ask",
                 role: "dialog",
                 aria_label: command.title,
                 onclick: |event| event.stop_propagation(),
                 onkeydown: press,
+                onsubmit: run,
                 onmounted: |event| focus_first(&event),
                 tabindex: -1,
-                form {
-                    onsubmit: move |event| {
-                        event.prevent_default();
-                        run();
-                    },
-                    h3 { class: "title", "{command.title}" }
-                    Fields {
-                        fields: command.fields(),
-                        setup: setup.read().clone(),
-                        onchange: move |(field, value): (&str, String)| drop(setup.write().insert(field.to_owned(), value)),
-                    }
-                    div { class: "field",
-                        button { class: "apply", r#type: "submit", "{command.title}" }
-                    }
+                h3 { class: "title", "{command.title}" }
+                Fields {
+                    fields: command.fields(),
+                    setup: setup.read().clone(),
+                    onchange: move |(field, value): (&str, String)| drop(setup.write().insert(field.to_owned(), value)),
+                }
+                div { class: "field",
+                    button { class: "apply", r#type: "submit", "{command.title}" }
                 }
             }
         }

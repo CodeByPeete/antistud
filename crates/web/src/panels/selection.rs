@@ -1,10 +1,10 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{Editor, Measured, Part, Problem, kind_name, selected};
+use editor::{Editor, Measured, NarrowPlace, Part, Problem, kind_name};
 use ldraw::{Backdrop, Colour, LineId, Meaning, Point, Reference, Shape, ShapeKind};
-use tools::{Selection, measure};
+use tools::measure;
 
-use crate::app::{use_app, use_viewing};
+use crate::app::{App, Shelf, use_app, use_viewing};
 use crate::controls::{Icon, IconButton, Row, Switch};
 use crate::inputs::{Given, Input, Number, number};
 use crate::panels::colours::described;
@@ -27,12 +27,12 @@ pub fn SelectionPanel() -> Element {
         return rsx! { Overview {} };
     }
     if part.selection().is_one_point() {
-        return rsx! { OnePoint {} AlsoSelect {} };
+        return rsx! { OnePoint {} Neighbours {} AlsoSelect {} };
     }
     let only = part.selection().single().and_then(|id| part.document().line(id));
     let Some(line) = only else {
         return rsx! {
-            h3 { {selected(part)} }
+            h3 { {part.selected()} }
             if part.selection().points.is_empty() {
                 ColourRow { colours: colours(part) }
             }
@@ -78,8 +78,9 @@ pub fn SelectionPanel() -> Element {
 fn Overview() -> Element {
     let app = use_app();
     let canvas = use_context::<Canvas>();
-    let kinds =
-        use_memo(move || app.editor.read().part().map(|part| part.contents().kinds.clone()).unwrap_or_default());
+    let kinds = use_memo(move || {
+        app.editor.read().part().map(|part| part.contents().kinds().collect::<Vec<_>>()).unwrap_or_default()
+    });
     let size = use_memo(move || canvas.size());
     let hidden = use_memo(move || app.editor.read().part().map_or(0, |part| part.hidden().len()));
     let studs = |size: f64, whole: f64, word: &str| {
@@ -90,25 +91,21 @@ fn Overview() -> Element {
     rsx! {
         h3 { "This part" }
         div { class: "shares",
-            for (name, lines) in kinds.iter() {
-                i { key: "{name}", style: "flex: {lines.len()}" }
+            for (name, number) in kinds.iter() {
+                i { key: "{name}", style: "flex: {number}" }
             }
         }
-        for (at, (name, lines)) in kinds.iter().enumerate() {
+        for (at, (name, number)) in kinds.iter().copied().enumerate() {
             button {
                 key: "{name}",
                 class: "row",
                 title: "Select them",
-                onclick: {
-                    let lines = lines.clone();
-                    move |_| {
-                        let lines = lines.iter().copied().collect();
-                        app.change(|editor| editor.select(Selection { lines, ..Selection::default() }));
-                    }
+                onclick: move |_| {
+                    app.change(|editor| editor.select_kind(name));
                 },
                 i { class: "dot o{at}" }
                 span { "{name}s" }
-                small { "{lines.len()}" }
+                small { "{number}" }
             }
         }
         if hidden() > 0 {
@@ -148,6 +145,11 @@ fn colours(part: &Part) -> Vec<Colour> {
     found
 }
 
+fn show_colours(mut app: App) {
+    app.shelf.set(Shelf::Colours);
+    app.viewing.with_mut(|viewing| (viewing.places.left, viewing.places.narrow) = (true, NarrowPlace::Library));
+}
+
 /// Which colour the selection has.
 #[component]
 fn ColourRow(colours: Vec<Colour>) -> Element {
@@ -158,12 +160,12 @@ fn ColourRow(colours: Vec<Colour>) -> Element {
         return if colours.is_empty() {
             rsx! {}
         } else {
-            rsx! { div { class: "row", span { "Several colours" } } }
+            rsx! { button { class: "row", title: "Show all colours", onclick: move |_| show_colours(app), span { "Several colours" } } }
         };
     };
     let (name, [red, green, blue]) = described(editor.palette(), main(), colour);
     rsx! {
-        div { class: "row",
+        button { class: "row", title: "Show all colours", onclick: move |_| show_colours(app),
             i { class: "chip", style: "background: rgb({red} {green} {blue})" }
             span { "{name}" }
             if let Colour::Code(code) = colour {
@@ -505,6 +507,7 @@ fn Picture(picture: Backdrop) -> Element {
                 }
             }
         }
+        Row { icon: "open", text: "Choose its file", onclick: move |()| app.run("choose-picture") }
         Row { icon: "eye", text: "Look straight at it", onclick: move |()| app.run("face-picture") }
         Row { icon: "distance", text: "Set its size by a length", onclick: move |()| app.run("measure-picture") }
         if count > 1 {

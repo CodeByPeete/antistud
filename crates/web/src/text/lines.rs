@@ -88,10 +88,11 @@ impl Writer {
             text.restore(&state);
         }
         let answer = part.and_then(|part| part.answer());
-        let document = part.filter(|part| !part.is_moving_much()).map(|part| part.shown());
+        let document = part.map(|part| part.shown());
+        let waits = part.is_some_and(|part| part.moves_many());
         let changes = Array::new();
         self.shown.with_mut(|shown| {
-            if let Some(document) = document.filter(|document| !document.is_same(&shown.document)) {
+            if let Some(document) = document.filter(|document| !waits && !document.is_same(&shown.document)) {
                 for (old, new) in document.changed_ranges(&shown.document) {
                     let texts: Vec<&str> =
                         document.lines().skip(new.start).take(new.len()).map(|line| line.text()).collect();

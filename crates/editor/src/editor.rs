@@ -2,12 +2,11 @@ use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
-use ldraw::{Author, Change, Document, Edit, FileKey, Layer, Library, Limits, LineId, Meaning, Palette};
+use ldraw::{Author, Change, Document, Edit, FileKey, Layer, Library, Limits, LineId, Palette};
 use tools::{Fonts, Kind, Refusal, Select, Selection, Setup, Tool, WrongSetting};
 
 use crate::history::{Moment, Step};
 use crate::part::{Answer, Part, PartId, Trial};
-use crate::text::uses;
 use crate::{Clip, Job, JobResult, Viewing, Work};
 
 /// All open parts and what they need: the whole app without a screen. Pages, the command line and agents only call it.
@@ -67,7 +66,7 @@ impl fmt::Display for Problem {
             Self::ReadOnly => out.write_str("Files of the library can't be changed. Save a copy first"),
             Self::NoPoint => out.write_str("Put the text cursor into the numbers of a point first"),
             Self::NothingSelected => out.write_str("Select something first"),
-            Self::NothingMoves => out.write_str("Nothing of the selection can be moved"),
+            Self::NothingMoves => out.write_str("Nothing of this can be moved alone. “Move neighbours too” helps"),
             Self::NothingCopied => out.write_str("Copy something first"),
             Self::NothingNear => out.write_str("There is nothing to go to"),
             Self::AlreadyOpen => out.write_str("This file is open already"),
@@ -229,21 +228,15 @@ impl Editor {
         part.let_go();
         let old = &part.selection().points;
         part.last_point = selection.points.keys().rfind(|point| !old.contains_key(point)).copied().or(part.last_point);
-        part.marked = selection.lines.iter().copied().collect();
-        // A single point can be changed in the text at once.
-        let alone = selection.lines.is_empty() && selection.inside.is_empty() && !part.is_read_only();
-        part.together = match selection.points.keys().next() {
-            Some(point) if alone && selection.points.len() == 1 => uses(part.document(), *point),
-            _ => Vec::new(),
-        };
         part.history.select(selection);
+        part.follow_selection();
         // A tool may look at the selection.
         part.version += 1;
         Ok(())
     }
 
     /// Puts other lines in the place of those at some positions, as when somebody types. All positions are those before
-    /// the change, and none is there twice. Writing the line of a picture selects it.
+    /// the change, and none is there twice.
     pub fn write(&mut self, changes: &[(Range<usize>, Vec<&str>)], step: Step) -> Result<(), Problem> {
         let part = self.part_mut()?;
         let before = part.document().clone();
@@ -252,19 +245,8 @@ impl Editor {
         // The other lines may have to wait for the next letter.
         let together = part.together.clone();
         self.edit(&edit, Select::Same, step)?;
-        let part = self.part_mut()?;
-        part.together = together;
-        // Whoever writes the line of a picture works on that picture.
-        let document = part.document();
-        let written = document.difference(&before).changed.into_iter().filter_map(|line| document.line(line));
-        let picture = written
-            .map(|line| (line.id(), line.meaning()))
-            .find(|(_, meaning)| matches!(meaning, Meaning::Backdrop(_)));
-        let picture = picture.map(|(line, _)| line);
-        match picture {
-            Some(line) => self.select_line(line),
-            None => Ok(()),
-        }
+        self.part_mut()?.together = together;
+        Ok(())
     }
 
     /// Lets a line say something else.
@@ -303,8 +285,8 @@ impl Editor {
         let inserts_at_cursor = self.inserts_at_cursor;
         let part = self.writable()?;
         let says = |line: LineId, text: &str| part.document().line(line).is_some_and(|line| line.text() == text);
-        let is_same = |change: &Change| matches!(change, Change::Replace(line, text) if says(*line, text));
-        if edit.is_empty() || edit.changes.iter().all(is_same) {
+        let is_known = |change: &Change| matches!(change, Change::Replace(line, text) if says(*line, text));
+        if edit.is_empty() || edit.changes.iter().all(is_known) {
             return Ok(());
         }
         // Edits are made from the part as it is now, so they always fit.

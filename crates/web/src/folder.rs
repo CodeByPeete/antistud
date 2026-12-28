@@ -32,6 +32,22 @@ pub async fn open(app: App) {
     }
 }
 
+/// Lets the user choose a picture and shows it behind the part.
+pub async fn choose_picture(app: App) {
+    let read = async {
+        let file = choose().await?.into_iter().next();
+        let file = file.ok_or_else(|| StoreError::Forbidden("Nothing was chosen".into()))?;
+        Ok((file.name(), content(&file).await?))
+    };
+    match read.await {
+        Ok((name, content)) => {
+            app.change(|editor| editor.use_picture(&name, &content));
+        }
+        Err(StoreError::Forbidden(_)) => {} // The user closed the window.
+        Err(error) => app.say(error.to_string()),
+    }
+}
+
 /// The first part among dropped files.
 pub fn part_in(dropped: &DataTransfer) -> Option<DataTransferItem> {
     let items = dropped.items();

@@ -263,8 +263,8 @@ fn library_files_can_only_be_looked_at() {
     assert_eq!(editor.replace(&query, Span::within(0, 2..4)), Err(Problem::ReadOnly));
     assert_eq!(editor.write(&[(0..1, vec!["0"])], Step::New), Err(Problem::ReadOnly));
     editor.put_cursor(0..1, 6).unwrap();
-    assert_eq!(editor.grab(&Viewing::default()), Err(Problem::ReadOnly));
     let mut viewing = Viewing::default();
+    assert_eq!(editor.grab(&viewing), Err(Problem::ReadOnly));
     let writes = ["toggle-comment", "insert-history", "tie-point", "fix-all", "delete"];
     writes.iter().for_each(|id| {
         let _ = editor.run(&mut viewing, id);
@@ -363,8 +363,8 @@ fn text_lines_are_selected_in_the_part_and_can_be_moved() {
     let mut editor = editor(&["0 a", EDGE, FACE, "0 !LPE VERTEX 5 5 5", BOX].join("\n"));
     editor.put_cursor(0..4, 0).unwrap();
     assert_eq!(editor.part().unwrap().selection().lines.len(), 3);
-    let mut viewing = Viewing::default();
-    viewing.handling.takes_neighbours = false;
+    let viewing = Viewing::default();
+    assert!(!viewing.handling.takes_neighbours);
     editor.put_cursor(1..2, 0).unwrap();
     let ten = Decimal::new(10, 0);
     editor.grab(&viewing).unwrap();

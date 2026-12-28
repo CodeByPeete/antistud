@@ -59,7 +59,11 @@ Arrows only point down.
   everything that belongs to them, so a new one is a row and can't be forgotten anywhere.
 - **Files of the official library can only be looked at**, as in the original; they change on `library.ldraw.org`.
 - **Drawing caches by chunk**: `Painter` cuts a part where the ids of its lines say so, so that a change draws one chunk
-  again, wherever it happens.
+  again, wherever it happens. What only changes its place while it is held (`Carried`) keeps the models it had when it
+  was grabbed and is drawn through the placement of their uses, so that a step sends nothing of it to the chip.
+- **Dragging starts over from where it was grabbed** at every step, so long drags gather no rounding. A `Grip` holds
+  each different point once. It also keeps the lines it moves and changes them in place once nobody shows the place
+  before anymore, as making new ones took a quarter of each step.
 - **Pointing reads the same scene that is drawn**: every `Model` makes one tree of its own when it is first asked, which
   all its uses share. So a change costs only the tree of its chunk, and nothing is found that can't be seen.
 - **What is hidden belongs to the history, not to the Document**, so undo brings it back and no file ever says it.

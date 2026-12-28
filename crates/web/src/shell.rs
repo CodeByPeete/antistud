@@ -4,9 +4,9 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::convert::FromWasmAbi;
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{ClipboardEvent, DragEvent as Drop, Event as Leave, HtmlElement, KeyboardEvent as Press};
+use web_sys::{ClipboardEvent, DragEvent as Drop, Event, HtmlElement, KeyboardEvent as Press, MouseEvent};
 
-use crate::app::{App, Overlay, use_viewing};
+use crate::app::{App, Overlay, Shelf, use_viewing};
 use crate::controls::{Icon, IconButton, Splitter, Tabs};
 use crate::overlays::{Ask, Notice, Search};
 use crate::panels::{Colours, Parts, SelectionPanel, Tools};
@@ -215,10 +215,10 @@ fn Narrow(place: NarrowPlace) -> Element {
 fn listen(app: App) {
     hear("keydown", move |event: Press| press(app, &event));
     hear("paste", move |event: ClipboardEvent| paste(app, &event));
-    hear("focusin", move |_: Leave| begin_writing(app));
+    hear("focusin", move |_: Event| begin_writing(app));
     // On Linux the middle button pastes what was selected last. That is meant for texts, not for turning a view.
     for name in ["mouseup", "auxclick"] {
-        hear(name, |event: web_sys::MouseEvent| {
+        hear(name, |event: MouseEvent| {
             if event.button() == 1 && !is_text(event.target()) {
                 event.prevent_default();
             }
@@ -238,7 +238,7 @@ fn listen(app: App) {
         }
     });
     // The browser asks whether to leave.
-    hear("beforeunload", move |event: Leave| {
+    hear("beforeunload", move |event: Event| {
         let editor = app.editor.peek();
         if editor.can_reopen() || editor.parts().iter().any(|part| part.is_changed()) {
             event.prevent_default();
@@ -254,17 +254,22 @@ fn hear<E: FromWasmAbi + 'static>(name: &str, heard: impl Fn(E) + 'static) {
     }
 }
 
-/// Keys that every place to type in has a use for.
-const KEYS_FOR_TYPING: [&str; 4] = ["Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X"];
+/// Commands that every place to type in does by itself.
+const FOR_TEXTS: [&str; 4] = ["select-all", "copy", "cut", "paste"];
 
 /// The name of the pressed keys, as [`editor::Command::keys`] has it.
 pub fn keys_of(event: &Press) -> String {
     let mut keys = String::new();
     let control = event.ctrl_key() || event.meta_key();
-    let key = key(event);
-    // A sign that needs Shift says so itself.
-    let shift = event.shift_key() && (key.chars().count() > 1 || key.chars().all(char::is_alphabetic));
-    for (is_held, name) in [(control, "Ctrl+"), (event.alt_key(), "Alt+"), (shift, "Shift+")] {
+    let key = event.key();
+    let key = match event.code() {
+        code if code.starts_with("Numpad") && code != "NumpadEnter" => code,
+        _ if key.chars().count() == 1 => key.to_uppercase(),
+        _ => key,
+    };
+    // A sign like + needs Shift on some keyboards and not on others.
+    let is_sign = key.chars().count() == 1 && !key.chars().all(char::is_alphanumeric);
+    for (is_held, name) in [(control, "Ctrl+"), (event.alt_key(), "Alt+"), (event.shift_key() && !is_sign, "Shift+")] {
         if is_held {
             keys.push_str(name);
         }
@@ -289,14 +294,14 @@ fn press(mut app: App, event: &Press) {
         app.overlay.set(Some(Overlay::Search));
         return;
     }
-    let field = typed_in();
-    if field.is_some() && (!keys.starts_with("Ctrl+") || KEYS_FOR_TYPING.contains(&&*keys)) {
+    let field = focused().filter(|element| element.matches(TEXTS).unwrap_or(false));
+    if field.is_some() && !keys.starts_with("Ctrl+") {
         return;
     }
     let command = app.settings.peek().command(&keys, &app.editor.peek());
     if let Some(command) = command {
         // What other programs copied only comes with its own event.
-        if keys == PASTE {
+        if keys == PASTE || field.is_some() && FOR_TEXTS.contains(&command.id) {
             return;
         }
         event.prevent_default();
@@ -311,7 +316,7 @@ fn press(mut app: App, event: &Press) {
 
 /// Ends adding shapes by hand as soon as somebody goes on in the text.
 fn begin_writing(mut app: App) {
-    if focused("[contenteditable=true]").is_some() && app.viewing.peek().adding.is_some() {
+    if is_in("[contenteditable=true]") && app.viewing.peek().adding.is_some() {
         app.viewing.write().adding = None;
     }
 }
@@ -336,34 +341,24 @@ fn paste(mut app: App, event: &ClipboardEvent) {
 /// Whether somebody can write in what an event happened to.
 fn is_text(target: Option<web_sys::EventTarget>) -> bool {
     let element = target.and_then(|target| target.dyn_into::<web_sys::Element>().ok());
-    element.is_some_and(|element| element.closest("input, [contenteditable=true]").is_ok_and(|text| text.is_some()))
+    element.is_some_and(|element| element.closest(TEXTS).is_ok_and(|text| text.is_some()))
 }
+
+/// Everything that keys go into.
+const TEXTS: &str = "input, textarea, select, [contenteditable=true]";
 
 /// Whether keys go into some text.
 pub fn is_typing() -> bool {
-    typed_in().is_some()
+    is_in(TEXTS)
 }
 
-/// Where the keys go, if that is some text.
-fn typed_in() -> Option<web_sys::Element> {
-    focused("input, textarea, select, [contenteditable=true]")
+/// Whether the focus is on something that a selector matches.
+fn is_in(selector: &str) -> bool {
+    focused().is_some_and(|element| element.matches(selector).unwrap_or(false))
 }
 
-/// What has the focus, if a selector matches it.
-fn focused(selector: &str) -> Option<web_sys::Element> {
-    let element = web_sys::window()?.document()?.active_element()?;
-    element.matches(selector).unwrap_or(false).then_some(element)
-}
-
-/// What a key is called in the keys of a command.
-fn key(event: &Press) -> String {
-    match event.code() {
-        code if code.starts_with("Numpad") && code != "NumpadEnter" => code,
-        _ => match event.key() {
-            key if key.chars().count() == 1 => key.to_uppercase(),
-            key => key,
-        },
-    }
+fn focused() -> Option<web_sys::Element> {
+    web_sys::window()?.document()?.active_element()
 }
 
 fn focus(selector: &str) {
@@ -447,13 +442,20 @@ fn OpenPart(id: PartId, name: String, is_shown: bool, is_changed: bool, held: Si
 
 #[component]
 fn LeftSide() -> Element {
-    let mut chosen = use_signal(|| 0);
+    let mut app = crate::app::use_app();
+    const SHELVES: [(Shelf, &str); 2] = [(Shelf::Parts, "Parts"), (Shelf::Colours, "Colours")];
+    let shown = *app.shelf.read();
     rsx! {
-        Tabs { label: "Take from", names: vec!["Parts".into(), "Colours".into()], chosen: chosen(), onchoose: move |at| chosen.set(at) }
+        Tabs {
+            label: "Take from",
+            names: SHELVES.map(|(_, name)| name.to_owned()).to_vec(),
+            chosen: SHELVES.iter().position(|(shelf, _)| *shelf == shown).unwrap_or_default(),
+            onchoose: move |at: usize| app.shelf.set(SHELVES[at].0),
+        }
         div { class: "panel",
-            match chosen() {
-                0 => rsx! { Parts {} },
-                _ => rsx! { Colours {} },
+            match shown {
+                Shelf::Parts => rsx! { Parts {} },
+                Shelf::Colours => rsx! { Colours {} },
             }
         }
     }

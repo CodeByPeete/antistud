@@ -21,7 +21,7 @@ const TINY: Decimal = Decimal::new(1, 3);
 
 impl Status {
     /// The status for the view under the pointer, or for the one that was used last. `pointer` is measured in it, and
-    /// `selected` is what [`selected`] tells, which only changes with the part.
+    /// `selected` is what [`Part::selected`] tells.
     pub fn new(
         editor: &Editor,
         viewing: &Viewing,
@@ -65,7 +65,7 @@ pub fn count(number: usize, word: &str) -> String {
 }
 
 /// What is selected, by kind. A single subpart comes with its name.
-pub fn selected(part: &Part) -> Option<String> {
+pub(crate) fn selected(part: &Part) -> Option<String> {
     let selection = part.selection();
     let mut names: Vec<(&str, usize)> = Vec::new();
     let mut file = None;
@@ -168,7 +168,7 @@ mod tests {
         let mut viewing = Viewing::default();
         viewing.eye_mut().look_from(Viewpoint::Front);
         change(&mut viewing);
-        Status::new(&editor, &viewing, selected(editor.part().unwrap()), Some(&FRAME), None).notes
+        Status::new(&editor, &viewing, editor.part().unwrap().selected(), Some(&FRAME), None).notes
     }
 
     fn points(points: &[[&str; 3]]) -> Selection {
@@ -201,7 +201,7 @@ mod tests {
         );
         let lines = editor.part().unwrap().document().lines().map(|line| line.id()).collect();
         editor.select(Selection { lines, ..Selection::default() }).unwrap();
-        assert_eq!(selected(editor.part().unwrap()).as_deref(), Some("stud.dat, 2 lines"));
+        assert_eq!(editor.part().unwrap().selected().as_deref(), Some("stud.dat, 2 lines"));
     }
 
     /// proves: INT-109a INT-109b

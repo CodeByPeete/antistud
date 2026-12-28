@@ -1,7 +1,7 @@
 // Search, the header and the problems of a part.
 async (page, url, pictures) => {
   const out = []; const shot = (name) => page.screenshot({ path: `${pictures}/problems-${name}.png` });
-  const is = (what, found, expected) => { const [a, b] = [found, expected].map((value) => JSON.stringify(value)); out.push(a === b ? `ok ${what}` : `WRONG ${what}: ${a} instead of ${b}`); };
+  const is = (what, found, expected) => { const [a, b] = [found, expected].map((value) => JSON.stringify(value)); out.push(a === b ? `ok ${what}` : `FAIL ${what}: ${a} instead of ${b}`); };
   page.on('pageerror', (e) => out.push('ERR ' + e.message)); page.on('console', (m) => m.type() === 'error' && out.push('ERR ' + m.text().slice(0, 300)));
   const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const press = async (keys) => { await page.keyboard.press(keys); await settle(); };

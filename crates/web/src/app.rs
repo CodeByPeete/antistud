@@ -22,6 +22,18 @@ pub struct App {
     pub overlay: Signal<Option<Overlay>>,
     /// How much of the work for a tool is done, from 0 to 1.
     pub progress: Signal<f64>,
+    /// What the left side shows.
+    pub shelf: Signal<Shelf>,
+}
+
+/// What can be taken from the left side.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Shelf {
+    /// Files.
+    #[default]
+    Parts,
+    /// Colours.
+    Colours,
 }
 
 /// Something to tell the user for a moment.
@@ -68,6 +80,7 @@ impl App {
                 message: Signal::new(None),
                 overlay: Signal::new(None),
                 progress: Signal::new(0.0),
+                shelf: Signal::new(Shelf::default()),
             }
         })
     }
@@ -113,6 +126,7 @@ impl App {
             Some(Request::Open) => spawn_local(folder::open(self)),
             Some(Request::Save(part)) => spawn_local(folder::save(self, part)),
             Some(Request::Copy(text)) => spawn_local(give(self, text)),
+            Some(Request::ChoosePicture) => spawn_local(folder::choose_picture(self)),
             Some(Request::ConvertUnits) => {
                 self.overlay.set(Popover::over(Menu::Units, ".status").map(Overlay::Popover));
             }

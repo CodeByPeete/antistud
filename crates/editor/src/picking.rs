@@ -7,6 +7,7 @@ use mesh::Vector;
 use tools::{Kinds, Selecting, Selection, keyed};
 use viewport::{Covering, Hit, HitKind, Layer, Scene, View};
 
+use crate::contents::kind_name;
 use crate::history::{Moment, Step};
 use crate::{Aim, Editor, Part, Problem, Stage, Viewing};
 
@@ -319,6 +320,13 @@ impl Editor {
         selection.inside.extend(shapes.filter_map(|placed| Some((placed.line, placed.inside?))));
     }
 
+    /// Selects all lines of a kind, see [`Contents::kinds`](crate::Contents::kinds).
+    pub fn select_kind(&mut self, name: &str) -> Result<(), Problem> {
+        let lines = self.part().ok_or(Problem::NoPart)?.document().lines();
+        let lines = lines.filter(|line| kind_name(line.meaning()) == name).map(|line| line.id()).collect();
+        self.select(Selection { lines, ..Selection::default() })
+    }
+
     /// Selects something else as a step for undo, unless something was undone that would be lost.
     pub(crate) fn select_as_step(&mut self, selection: Selection) -> Result<(), Problem> {
         let part = self.part_mut()?;
@@ -327,6 +335,7 @@ impl Editor {
         }
         if *part.selection() != selection {
             part.change(Moment { selection, ..part.history.now().clone() }, Step::New);
+            part.follow_selection();
         }
         Ok(())
     }

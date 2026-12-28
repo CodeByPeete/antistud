@@ -5,6 +5,7 @@
 //! [`Request`].
 
 mod adding;
+mod carrying;
 mod clipboard;
 mod command;
 mod completion;
@@ -63,10 +64,10 @@ pub use sketch::{Form, Role, Sketch};
 pub use snap::{Snap, SnapSize, SnapValue, Steps};
 pub use stage::Stage;
 pub use stages::{Shown, Stages};
-pub use status::{Status, count, selected};
+pub use status::{Status, count};
 pub use steering::{Held, Steering, SteeringKind, USUAL_SCALE, between, border, zoomed};
 pub use store::{Store, StoreError};
-pub use theme::{Theme, Tone};
+pub use theme::{Theme, Tone, ToneOf};
 pub use viewing::{
     Act, Aim, Eye, Keys, Mouse, NarrowPlace, Places, Shared, Show, Tab, TextSide, Unit, Viewing, Writing,
 };

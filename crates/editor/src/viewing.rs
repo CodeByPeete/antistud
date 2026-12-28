@@ -303,10 +303,10 @@ pub struct Places {
     pub text_share: f64,
     /// The same before one of both got nearly all of the room.
     pub text_share_before: f64,
-    /// Which place is open where there is only room for one, below the views.
-    pub narrow: NarrowPlace,
     /// How large the letters of the text are, up to [`Places::LARGEST_TEXT`].
     pub text_size: u8,
+    /// Which place is open where there is only room for one, below the views.
+    pub narrow: NarrowPlace,
 }
 
 /// A place of the page beside the views.
@@ -399,8 +399,8 @@ impl Default for Places {
             text_side: TextSide::Below,
             text_share: TextSide::Below.usual_share(),
             text_share_before: TextSide::Below.usual_share(),
-            narrow: NarrowPlace::Change,
             text_size: 0,
+            narrow: NarrowPlace::Change,
         }
     }
 }

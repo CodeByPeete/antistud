@@ -30,12 +30,9 @@ pub fn today() -> String {
 /// Keeps the settings whenever they change, and lets the editor work with them.
 pub fn use_kept(mut app: App) {
     use_effect(move || {
-        let (limits, author) = {
-            let settings = app.settings.read();
-            (settings.limits, settings.author.clone())
-        };
+        let settings = app.settings.read();
         let mut editor = app.editor.write();
-        (editor.limits, editor.author) = (limits, author);
+        (editor.limits, editor.author) = (settings.limits, settings.author.clone());
     });
     // Most changes only move a camera, which isn't stored. Then the text stays the same.
     let text = use_memo(move || {

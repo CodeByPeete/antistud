@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::meaning::{Meaning, Shape};
 use crate::parse::{Constants, names_constants, parse};
+use crate::positions::Positions;
 use crate::texture::TextureLine;
 
 /// Names one line for as long as it exists, wherever it moves and however its text changes.
@@ -28,7 +29,8 @@ impl LineId {
 }
 
 /// One line of a part file.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(from = "SentLine", into = "SentLine")]
 pub struct Line {
     id: LineId,
     /// Written when somebody asks for it, if the line was changed through its [`Shape`].
@@ -47,15 +49,20 @@ impl Line {
 
     /// Exactly what is written, without the line break.
     pub fn text(&self) -> &str {
-        self.text.get_or_init(|| match &self.meaning {
-            Meaning::Shape(shape) => shape.to_string().into(),
-            _ => Box::default(),
-        })
+        self.text.get_or_init(|| self.meaning.drawing().into())
     }
 
     /// What it says.
     pub const fn meaning(&self) -> &Meaning {
         &self.meaning
+    }
+
+    /// Its shape, to change it. From then on the line says the new one, with numbers in place of their names.
+    pub fn shape_mut(&mut self) -> Option<&mut Shape> {
+        let shape = self.meaning.shape_mut()?;
+        self.text = OnceLock::new();
+        self.names_constants = false;
+        Some(Arc::make_mut(shape))
     }
 
     /// Whether it only says something about the next line, which it can't be parted from.
@@ -65,6 +72,30 @@ impl Line {
             Meaning::Texture(command) => matches!(**command, TextureLine::Next(_)),
             _ => false,
         }
+    }
+}
+
+impl PartialEq for Line {
+    /// Whether both are the same line and say the same.
+    fn eq(&self, other: &Self) -> bool {
+        (self.id, self.ending, self.text()) == (other.id, other.ending, other.text())
+    }
+}
+
+impl Eq for Line {}
+
+/// A [`Line`] on its way to another program.
+type SentLine = (LineId, Box<str>, Ending);
+
+impl From<Line> for SentLine {
+    fn from(line: Line) -> Self {
+        (line.id, line.text().into(), line.ending)
+    }
+}
+
+impl From<SentLine> for Line {
+    fn from((id, text, ending): SentLine) -> Self {
+        Self::new(id, &text, ending, &mut Constants::default())
     }
 }
 
@@ -115,8 +146,9 @@ pub enum Place {
 pub enum Change {
     /// The line says something else now.
     Replace(LineId, String),
-    /// The line says this shape now. The same as writing it, but quick enough for thousands of lines in every picture.
-    Reshape(LineId, Arc<Shape>),
+    /// The line has another shape now, see [`Line::shape_mut`]. The same as writing it, but quick enough for thousands
+    /// of lines in every picture.
+    Reshape(Arc<Line>),
     /// The line is gone.
     Remove(LineId),
     /// New lines, in this order.
@@ -191,7 +223,7 @@ pub struct Difference {
 #[serde(from = "Sent", into = "Sent")]
 pub struct Document {
     lines: Shared<Arc<Line>>,
-    positions: Arc<OnceLock<HashMap<LineId, usize>>>,
+    positions: Arc<OnceLock<Positions>>,
     next: u64,
     encoding: Encoding,
 }
@@ -199,7 +231,7 @@ pub struct Document {
 /// A [`Document`] on its way to another program.
 #[derive(Serialize, Deserialize)]
 struct Sent {
-    lines: Vec<(LineId, Box<str>, Ending)>,
+    lines: Vec<SentLine>,
     next: u64,
     encoding: Encoding,
 }
@@ -319,9 +351,7 @@ impl Document {
 
     /// Where a line stands, counted from 0.
     pub fn position(&self, id: LineId) -> Option<usize> {
-        let positions =
-            self.positions.get_or_init(|| self.lines.iter().enumerate().map(|(at, line)| (line.id, at)).collect());
-        positions.get(&id).copied()
+        self.positions.get_or_init(|| self.lines.iter().map(|line| line.id.0).collect()).of(id.0)
     }
 
     /// The line with this name.
@@ -365,27 +395,27 @@ impl Document {
         let mut next = self.clone();
         let mut inserted = Vec::new();
         let mut constants_changed = false;
-        // What a line says or draws from now on.
-        let mut changed = |line: &Line, change: &Change| {
-            let new = match change {
-                Change::Replace(_, text) => line.saying(text),
-                Change::Reshape(_, shape) => line.drawing(shape),
-                Change::Remove(_) | Change::Insert(..) => line.saying(""),
-            };
-            constants_changed |= new.names_constants || line.names_constants;
-            Arc::new(new)
-        };
         if only_replaces {
             // Changing many lines of a tree one by one is slower than making a new one.
             let mut all = (edit.changes.len() > self.len() / 8).then(|| vec![None; self.len()]);
             let (mut following, mut near) = (0, self.lines.focus());
             for change in &edit.changes {
-                let (Change::Replace(id, _) | Change::Reshape(id, _)) = change else { continue };
+                let id = match change {
+                    Change::Replace(id, _) => id,
+                    Change::Reshape(line) => &line.id,
+                    _ => continue,
+                };
                 // Mostly it is the line behind the one before, which is quicker to see than to look up.
                 let is_following = near.get(following).is_some_and(|line| line.id == *id);
                 let at = if is_following { following } else { known(*id)? };
                 following = at + 1;
-                let line = changed(near.get(at).ok_or(Outdated(*id))?, change);
+                let Some(before) = near.get(at) else { return Err(Outdated(*id)) };
+                let line = match change {
+                    Change::Reshape(line) => line.clone(),
+                    Change::Replace(_, text) => Arc::new(before.saying(text)),
+                    _ => continue,
+                };
+                constants_changed |= line.names_constants || before.names_constants;
                 match &mut all {
                     Some(all) => all[at] = Some(line),
                     None => drop(next.lines.set(at, line)),
@@ -396,18 +426,24 @@ impl Document {
                 next.lines = lines.collect();
             }
         } else {
-            // The last word about a line counts, but what goes away stays away.
-            let mut fates: HashMap<usize, &Change> = HashMap::new();
+            // What becomes of lines; nothing is left of those that go. Otherwise the last change counts.
+            let mut fates: HashMap<usize, Option<Arc<Line>>> = HashMap::new();
+            let say = |fates: &mut HashMap<usize, Option<Arc<Line>>>, at: usize, line: Arc<Line>| {
+                if let fate @ Some(_) = fates.entry(at).or_insert_with(|| Some(line.clone())) {
+                    *fate = Some(line);
+                }
+            };
             let mut arrivals: HashMap<usize, Vec<&String>> = HashMap::new();
             for change in &edit.changes {
                 match change {
-                    Change::Replace(id, _) | Change::Reshape(id, _) => {
-                        let fate = fates.entry(known(*id)?).or_insert(change);
-                        if !matches!(fate, Change::Remove(_)) {
-                            *fate = change;
-                        }
+                    Change::Replace(id, text) => {
+                        let at = known(*id)?;
+                        say(&mut fates, at, Arc::new(self.lines[at].saying(text)));
                     }
-                    Change::Remove(id) => drop(fates.insert(known(*id)?, change)),
+                    Change::Reshape(line) => say(&mut fates, known(line.id)?, line.clone()),
+                    Change::Remove(id) => {
+                        fates.insert(known(*id)?, None);
+                    }
                     Change::Insert(place, texts) => {
                         let at = match place {
                             Place::Start => 0,
@@ -419,6 +455,7 @@ impl Document {
                 }
             }
             let ending = self.lines[0].ending;
+            constants_changed = arrivals.values().flatten().any(|text| names_constants(text));
             let mut create = |text: &str| {
                 let id = LineId(next.next);
                 next.next += 1;
@@ -429,17 +466,17 @@ impl Document {
             for at in 0..=self.lines.len() {
                 lines.extend(arrivals.get(&at).into_iter().flatten().map(|text| create(text)));
                 let Some(line) = self.lines.get(at) else { break };
-                match fates.get(&at) {
-                    None => lines.push(line.clone()),
-                    // Others may have used the name it gave.
-                    Some(change @ Change::Remove(_)) => drop(changed(line, change)),
-                    Some(change) => lines.push(changed(line, change)),
-                }
+                let Some(new) = fates.remove(&at) else {
+                    lines.push(line.clone());
+                    continue;
+                };
+                // Others may have used the name that a lost line gave.
+                constants_changed |= line.names_constants || new.as_ref().is_some_and(|new| new.names_constants);
+                lines.extend(new);
             }
             if lines.is_empty() {
                 lines.push(create(""));
             }
-            constants_changed |= arrivals.values().flatten().any(|text| names_constants(text));
             next.lines = lines.into();
             next.positions = Arc::default();
         }
@@ -536,6 +573,13 @@ impl Document {
         ranges
     }
 
+    /// From the first to the last line that is different: which positions they had in `before` and which they have now.
+    /// It costs much less than [`changed_ranges`](Self::changed_ranges).
+    pub fn changed_span(&self, before: &Self) -> (Range<usize>, Range<usize>) {
+        let (start, end) = self.same_ends(before);
+        (start..before.len() - end, start..self.len() - end)
+    }
+
     /// How many lines at the beginning and at the end are the same as in another Document.
     fn same_ends(&self, other: &Self) -> (usize, usize) {
         let same = |pair: &(&Arc<Line>, &Arc<Line>)| Arc::ptr_eq(pair.0, pair.1);
@@ -591,10 +635,5 @@ impl Line {
 
     fn saying(&self, text: &str) -> Self {
         Self::new(self.id, text, self.ending, &mut Constants::default())
-    }
-
-    fn drawing(&self, shape: &Arc<Shape>) -> Self {
-        let meaning = Meaning::Shape(shape.clone());
-        Self { id: self.id, text: OnceLock::new(), ending: self.ending, meaning, names_constants: false }
     }
 }

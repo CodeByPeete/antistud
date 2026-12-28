@@ -137,9 +137,7 @@ impl Output {
         let line = |id: &LineId| input.document.line(*id);
         edit.changes.retain(|change| match change {
             Change::Replace(id, text) => line(id).is_none_or(|line| line.text() != text),
-            Change::Reshape(id, new) => {
-                line(id).is_none_or(|line| !matches!(line.meaning(), Meaning::Shape(old) if old == new))
-            }
+            Change::Reshape(new) => line(&new.id()).is_none_or(|line| line.meaning() != new.meaning()),
             Change::Remove(_) | Change::Insert(..) => true,
         });
         let counts = vec![Count::new(edit.changes.len(), one, several)];

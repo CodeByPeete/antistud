@@ -1,4 +1,4 @@
-use super::{Action, Command, Done, Group, Request};
+use super::{Action, Command, Done, Group, Request, has_part, has_selection};
 use crate::{Editor, Problem, Viewing};
 
 pub(super) const COMMANDS: &[Command] = &[
@@ -8,7 +8,7 @@ pub(super) const COMMANDS: &[Command] = &[
         formerly: &[],
         group: Group::Edit,
         keys: &["Ctrl+C"],
-        ready: |editor| editor.part().is_some(),
+        ready: has_part,
         action: Action::Do(copy),
         on: None,
     },
@@ -18,7 +18,7 @@ pub(super) const COMMANDS: &[Command] = &[
         formerly: &[],
         group: Group::Edit,
         keys: &["Ctrl+X"],
-        ready: |editor| editor.part().is_some_and(|part| !part.selection().is_empty()),
+        ready: has_selection,
         action: Action::Do(|editor, viewing| {
             let done = copy(editor, viewing)?;
             editor.delete(viewing)?;
