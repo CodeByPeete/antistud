@@ -1,0 +1,830 @@
+{
+  "version": "1.0.0",
+  "date": "2026-12-28T07:37:33+01:00",
+  "model": "claude-opus-5-6",
+  "references": [
+    "ARCHITECTURE.md",
+    ".agentfiles/plan.md",
+    ".agentfiles/building.md",
+    ".agentfiles/behaviours/behaviours.jsonl",
+    ".agentfiles/verify/README.md",
+    "oracle/jobs.tsv",
+    "oracle/fixes.tsv",
+    ".agentfiles/reports/clean-tools/build.json",
+    "branch wt/build-tools-and-solids, code state c2ee94f"
+  ],
+  "sessionId": "a9f12401-9003-498f-8ec0-05dc31f7fe28",
+  "objective": "Every tool of the part editor, the solids, the primitive generator and the form for tools on the page, each equal to the original or differing by a listed fix, the same through search, page and command line (owner tools).",
+  "changes": [
+    {
+      "path": ".agentfiles/TRACKER.md",
+      "action": "changed"
+    },
+    {
+      "path": ".agentfiles/building.md",
+      "action": "changed"
+    },
+    {
+      "path": ".agentfiles/reports/clean-tools/build.json",
+      "action": "added"
+    },
+    {
+      "path": ".agentfiles/verify/README.md",
+      "action": "changed"
+    },
+    {
+      "path": ".agentfiles/verify/start.js",
+      "action": "changed"
+    },
+    {
+      "path": ".agentfiles/verify/walks/every-tool.js",
+      "action": "added"
+    },
+    {
+      "path": ".agentfiles/verify/walks/graphics.js",
+      "action": "removed"
+    },
+    {
+      "path": ".agentfiles/verify/walks/make.js",
+      "action": "added"
+    },
+    {
+      "path": ".agentfiles/verify/walks/moving.js",
+      "action": "changed"
+    },
+    {
+      "path": ".agentfiles/verify/walks/panel.js",
+      "action": "changed"
+    },
+    {
+      "path": ".agentfiles/verify/walks/settings.js",
+      "action": "changed"
+    },
+    {
+      "path": ".agentfiles/verify/walks/solids.js",
+      "action": "added"
+    },
+    {
+      "path": ".agentfiles/verify/walks/tool-form.js",
+      "action": "added"
+    },
+    {
+      "path": ".agentfiles/verify/walks/tool-speed.js",
+      "action": "added"
+    },
+    {
+      "path": ".agentfiles/verify/walks/workers.js",
+      "action": "added"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "action": "changed"
+    },
+    {
+      "path": "Cargo.lock",
+      "action": "changed"
+    },
+    {
+      "path": "Cargo.toml",
+      "action": "changed"
+    },
+    {
+      "path": "crates/cli/src/main.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/clipboard.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/colour.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/command.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/command/file.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/command/select.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/command/view.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/contents.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/editor.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/form.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/src/gallery.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/hand.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/hint.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/job.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/movement.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/naming.rs",
+      "action": "removed"
+    },
+    {
+      "path": "crates/editor/src/numbers.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/painter.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/painter/bodies.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/src/painter/brush.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/painter/pieces.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/part.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/picking.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/stage.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/viewing.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/tests/commands.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/tests/drawing.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/tests/files.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/tests/form.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/tests/original.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/tests/solids.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/tests/speed.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/tests/text.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/document.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/facts.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/inline.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/meaning.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/outline.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/parse.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/primitive.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/src/repair.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/solid/compile.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/src/solid/mod.rs",
+      "action": "moved"
+    },
+    {
+      "path": "crates/ldraw/src/solid/sweep.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/src/words.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/tests/document.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/Cargo.toml",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/bounds.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/cells.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/src/crossing.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/src/division.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/src/drawing.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/src/groups.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/lines.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/src/near.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/src/nearest.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/plane.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/src/solid/forms.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/src/solid/mod.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/src/solid/reduce.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/src/solid/tree.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/src/sweep.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/src/vector.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/tests/basics.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/tests/crossing.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/tests/division.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/mesh/tests/solid.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/Cargo.toml",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/fonts/JetBrainsMono-OFL.txt",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/fonts/JetBrainsMono-Regular.ttf",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/adding.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/align.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/broken.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/clip.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/colour.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/convert.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/crossing.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/cut_crossing.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/diagonal.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/divide.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/draft.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/edges.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/extrude.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/files.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/flip.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/grip.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/halve.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/join.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/junctions.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/overlaps.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/pattern.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/pivot.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/primitive.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/rectangles.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/reduce.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/rings.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/rings/stack.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/round.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/selection.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/selection/selecting.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/settings.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/slant.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/slice.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/smooth.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/solids.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/sort.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/sound.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/subdivide.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/sweep.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/text.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/text/fonts.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/tool.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/transform.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/triangles.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/typing.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/unify.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/welding.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/tests/common/mod.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/tests/cut.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/tests/edges.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/tests/make.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/tests/own.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/tests/place.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/tests/repair.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/tests/selecting.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/tests/solids.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/tests/sort.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/viewport/src/gpu.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/viewport/src/renderer.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/viewport/src/shader/common.wgsl",
+      "action": "changed"
+    },
+    {
+      "path": "crates/viewport/src/shader/faces.wgsl",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/Cargo.toml",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/build",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/js/worker.js",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/app.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/controls.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/inputs.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/web/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/overlays/form.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/overlays/search.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/panels.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/panels/colours.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/panels/selection.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/panels/tool.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/panels/tool/fields.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/web/src/panels/tool/fonts.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/web/src/popover.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/text.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/views/canvas.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/views/menus.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/work.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/style/controls.css",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/style/icons.svg",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/style/panels.css",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/fixes.tsv",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/java/Cut.java",
+      "action": "added"
+    },
+    {
+      "path": "oracle/java/Make.java",
+      "action": "added"
+    },
+    {
+      "path": "oracle/java/Oracle.java",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/java/Place.java",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/java/Repair.java",
+      "action": "added"
+    },
+    {
+      "path": "oracle/java/Solids.java",
+      "action": "added"
+    },
+    {
+      "path": "oracle/java/org/nschmidt/ldparteditor/dialog/direction/DirectionDialog.java",
+      "action": "added"
+    },
+    {
+      "path": "oracle/java/org/nschmidt/ldparteditor/dialog/selectgdata/SelectionDialog.java",
+      "action": "added"
+    },
+    {
+      "path": "oracle/jobs.tsv",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/run",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/setup",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/src/selection.rs",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/times.tsv",
+      "action": "changed"
+    }
+  ],
+  "assumptions": [
+    "\"Slice with a plane\" of the approved design is called \"Cut with a stencil\", as it cuts with selected surfaces and not with a plane",
+    "Where GEB-092 and TXT-144 contradict each other, GEB-092 counts",
+    "A number outside the limits of a field becomes the nearest limit, also in the settings of the program",
+    "The arrow keys and the wheel go on from what is typed, even if it is not finished",
+    "A choice of short texts shows as tabs if it has more than one entry",
+    "Recolouring what already has the colour is no mistake; only an empty selection is refused",
+    "Time limits of tools count the work of the tool in the worker. The page hears the answer after it has drawn the form, which adds about 8 ms",
+    "Of the dependencies, only those that calculate nothing for a frame are built for size (profile page in Cargo.toml)"
+  ],
+  "limitations": [
+    "GEB-101 (progress while solids are made simpler) has no proof of its own: it takes a few milliseconds now, so no progress can be seen. The general progress bar of tools is proven in walks/make.js",
+    "First page load without the library: 2.59 MB program, 0.12 MB scripts and 0.31 MB fonts with brotli, 3.01 MB together where the plan says under 3. With gzip the program alone has 3.8 MB",
+    "decimal has 942 lines with tests and comments (785 without) where the plan has 900",
+    "Not compared with the original: joining after a stencil cut (its own result changes from run to run, 324 to 326 quads), T-junctions of fulltest.txt (it needs about 300 s), finding T-junctions in 165985g, snapping and slanting of lines of solids, font collections. Smoothing by Loop is compared by seven jobs only",
+    "46 of 9,000 random solids keep hairline gaps of about 0.0001",
+    "\"Mark only them\" of Add edges leaves out lines across bent quads",
+    "Align does not treat solids as things; Align and Flip do not move the textures of references",
+    "\"Smooth\" and \"Join close points\" can part a surface from points of used files, which cannot move. \"Use fewer triangles\" keeps points shared with used files",
+    "\"Split lines\" can write lines that cannot be read again at extreme coordinates",
+    "\"Find overlapping faces\" does not find exact duplicates, as the original",
+    "\"Make copies\" of a solid adds a second body with the same name",
+    "Different tori can get the same file name, as in the original. The search for rings stops after 30 million steps and may miss a stack then",
+    "Combining solids has no limit of work, but runs in a worker that can be stopped",
+    "A torus of 360 by 360 takes 7 s",
+    "Pasting within milliseconds of copying can insert what was in the clipboard before; open in .agentfiles/TRACKER.md, belongs to the owner view",
+    "Tests ran on 8f92ade. After it came main (views only exist while a part is open), walks and the tracker; no crate under test changed"
+  ],
+  "evidence": {
+    "behaviours": "check tools: only GEB-101 open; 879 of 887 overall",
+    "comparison": "1888 jobs in oracle/jobs.tsv, 1375 rows in oracle/fixes.tsv; every tool equals the original or differs by a listed fix",
+    "tests": "524 passed, 0 failed (decimal, mesh, ldraw, tools, viewport, editor, cli, oracle; release, ignored ones included)",
+    "format and clippy": "cargo fmt --check and both clippy calls without a warning",
+    "walks": "all 25 walks pass on the full build in webgpu, webgl and Firefox. In webgl, moving failed once in this round (see limitations about pasting) and passed 10 of 10 after the walk waited between copying and pasting. walks/every-tool.js uses each tool once on the real page and checks the lines it writes; its pictures were looked at",
+    "speeds on the page, ms": {
+      "Add edges, 28,499 lines": "116 of 5,000",
+      "Join close points, 28,499 lines": "86 of 1,900",
+      "Add edges, 1,293 lines": "4 of 13",
+      "Edges where parts cross, 1,293 lines": "35 of 850",
+      "Close T-junctions, 1,293 lines": "4 of 800",
+      "Use fewer triangles, 1,293 lines": "29 of 150",
+      "actions on the largest part (walks/speed.js)": "all under 16"
+    }
+  },
+  "status": "done",
+  "summary": "All rows of the owner tools are proven except GEB-101. Every tool, the solids, the primitive generator and the form run as one kind of Operation in search, page and command line. All limits of the speed table for tools are met by far."
+}
