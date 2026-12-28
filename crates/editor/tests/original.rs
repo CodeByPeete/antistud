@@ -5,12 +5,12 @@ mod common;
 
 use common::Bench;
 use decimal::Decimal;
-use editor::{Act, Adding, Addition, Held, SnapSize, SnapValue, Step, Touch, Viewing};
+use editor::{Act, Adding, Addition, Step, Touch, Viewing};
 use ldraw::{Colour, Document, Drawn, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
 use oracle::Job;
-use tools::{Axes, Selection, keyed};
-use viewport::{Area, Camera, Frame};
+use tools::{Axes, Selection, SnapSize, SnapValue, keyed};
+use viewport::{Area, Camera, Frame, Held};
 
 /// Points that are written one after the other.
 fn points(text: &str) -> Vec<Point> {

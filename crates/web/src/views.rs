@@ -9,8 +9,8 @@ mod status;
 mod tones;
 
 use dioxus::prelude::*;
-use editor::{Layout, Viewing, Viewpoint};
-use viewport::Area;
+use editor::Viewing;
+use viewport::{Area, Layout, Viewpoint};
 
 use crate::app::{Overlay, use_app, use_viewing};
 use crate::controls::Splitter;
@@ -102,8 +102,8 @@ fn Frames() -> Element {
         }
         for divider in layout.dividers(room) {
             {
-                let editor::Divider { split, direction, share, room } = divider;
-                let upright = direction == editor::Direction::Across;
+                let viewport::Divider { split, direction, share, room } = divider;
+                let upright = direction == viewport::Direction::Across;
                 let (whole, line, style) = if upright {
                     let (at, line) = (room.x + (room.width * share).round(), format!("height: {}px; width: 1px", room.height));
                     let place = format!("left: {}px; top: {}px; height: {}px", at - 8.0, room.y, room.height);

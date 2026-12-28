@@ -1,6 +1,7 @@
 use mesh::{Matrix, Vector};
 use serde::{Deserialize, Serialize};
-use viewport::{Area, Camera};
+
+use crate::{Area, Camera};
 
 /// How many pixels of the page one unit has at the usual size, which the original calls 1 %.
 pub const USUAL_SCALE: f64 = 10.0;
@@ -117,9 +118,8 @@ pub fn between(from: &Camera, to: &Camera, part: f64) -> Camera {
 
 #[cfg(test)]
 mod tests {
-    use viewport::Frame;
-
     use super::*;
+    use crate::Frame;
 
     const AREA: Area = Area { x: 0.0, y: 0.0, width: 400.0, height: 200.0 };
 

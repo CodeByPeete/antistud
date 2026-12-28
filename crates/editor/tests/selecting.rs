@@ -4,11 +4,11 @@
 mod common;
 
 use common::{Bench, Table, at};
-use editor::{Aim, Editor, Hand, Held, Problem, Sight, Stage, Stages, Step, Viewing, Viewpoint};
+use editor::{Aim, Editor, Hand, Problem, Sight, Stage, Stages, Step, Viewing};
 use ldraw::{Colour, Document, Palette};
 use mesh::Vector;
 use tools::{Kinds, Selection, Setup};
-use viewport::{Area, Camera};
+use viewport::{Area, Camera, Held, Viewpoint};
 
 /// Seen from the front: a square with an edge and a conditional line on its left side, a triangle to the right of it,
 /// an angle in front of nothing, and a file with a line and a triangle below.

@@ -149,11 +149,10 @@ fn adding(viewing: &Viewing) -> Option<String> {
 #[allow(clippy::unwrap_used, reason = "a test may stop")]
 mod tests {
     use ldraw::Document;
-    use tools::{Kinds, Selection, keyed};
-    use viewport::Area;
+    use tools::{Kinds, Selection, SnapSize, keyed};
+    use viewport::{Area, USUAL_SCALE, Viewpoint};
 
     use super::*;
-    use crate::{SnapSize, USUAL_SCALE, Viewpoint};
 
     const FRAME: Frame = Frame {
         camera: viewport::Camera { scale: USUAL_SCALE, ..viewport::Camera::FRONT },

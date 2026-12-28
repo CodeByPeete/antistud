@@ -1,5 +1,6 @@
 use dioxus::prelude::*;
-use editor::{Act, Aim, Layout, TextSide, ViewCount, Viewing};
+use editor::{Act, Aim, TextSide, Viewing};
+use viewport::{Layout, ViewCount};
 
 use crate::app::{use_app, use_viewing};
 use crate::controls::Icon;

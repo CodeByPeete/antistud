@@ -3502,6 +3502,7 @@ dependencies = [
  "futures-channel",
  "mesh",
  "pollster",
+ "serde",
  "tracing",
  "wgpu",
 ]

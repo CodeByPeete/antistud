@@ -2,9 +2,8 @@ use decimal::{Decimal, Tidy};
 use ldraw::Point;
 use mesh::Vector;
 use serde::{Deserialize, Serialize};
-use tools::Axes;
 
-use crate::Motion;
+use crate::{Axes, Motion};
 
 /// How far one step goes when something is moved, turned or scaled by hand.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,12 +71,15 @@ pub struct Snap {
 
 impl Default for Snap {
     fn default() -> Self {
-        let sizes = [SnapSize::Fine, SnapSize::Medium, SnapSize::Coarse, SnapSize::Plate];
-        Self { size: SnapSize::Medium, steps: sizes.map(SnapSize::usual), length: None }
+        Self { size: SnapSize::Medium, steps: SnapSize::ALL.map(|(size, _)| size.usual()), length: None }
     }
 }
 
 impl SnapSize {
+    /// All, with what people read.
+    pub const ALL: [(Self, &str); 4] =
+        [(Self::Fine, "Fine"), (Self::Medium, "Medium"), (Self::Coarse, "Coarse"), (Self::Plate, "Plate")];
+
     /// The steps of this size as long as nobody changes them.
     pub const fn usual(self) -> Steps {
         let (shift, turn, scale) = match self {
@@ -126,14 +128,14 @@ impl Snap {
 
     /// The same with numbers that are allowed. For what comes from outside.
     #[must_use]
-    pub(crate) fn repaired(mut self) -> Self {
+    pub fn repaired(mut self) -> Self {
         let size = self.size;
-        for each in [SnapSize::Fine, SnapSize::Medium, SnapSize::Coarse, SnapSize::Plate] {
+        for (each, _) in SnapSize::ALL {
             self.size = each;
             let Steps { shift, turn, scale } = self.steps().clone();
-            [(SnapValue::Shift, shift), (SnapValue::Turn, turn), (SnapValue::Scale, scale)]
-                .into_iter()
-                .for_each(|(which, value)| self.set(which, value));
+            self.set(SnapValue::Shift, shift);
+            self.set(SnapValue::Turn, turn);
+            self.set(SnapValue::Scale, scale);
         }
         self.steps[SnapSize::Plate as usize].shift = SnapSize::Plate.usual().shift;
         Self { size, ..self }
@@ -145,7 +147,7 @@ impl Snap {
     }
 
     /// How many times as large something becomes by so many steps, or smaller if there are less than none.
-    pub(crate) fn factor(&self, steps: i64) -> Decimal {
+    pub fn factor(&self, steps: i64) -> Decimal {
         let Some(length) = self.length else {
             let power = power(self.steps().scale, steps.unsigned_abs());
             return if steps < 0 { Decimal::ONE.checked_div(power).unwrap_or(Decimal::ONE) } else { power };
@@ -159,7 +161,7 @@ impl Snap {
     }
 
     /// How many steps make something about so many times as large, but not larger.
-    pub(crate) fn steps_to(&self, ratio: f64) -> i64 {
+    pub fn steps_to(&self, ratio: f64) -> i64 {
         const SMALLEST: f64 = 0.01;
         let ratio = ratio.max(SMALLEST);
         match self.length {
@@ -179,19 +181,19 @@ impl Snap {
     }
 
     /// A place on the last step before it, seen from the origin.
-    pub(crate) fn place(&self, place: Vector) -> Point {
+    pub fn place(&self, place: Vector) -> Point {
         let shifts = self.shifts();
         Vector([0, 1, 2].map(|axis| whole(place[axis], shifts[axis])))
     }
 
     /// The step in each direction on some axes, and nothing on the others.
-    pub(crate) fn along(&self, axes: Axes, forward: bool) -> Point {
+    pub fn along(&self, axes: Axes, forward: bool) -> Point {
         axes.choose(self.shifts().map(|shift| if forward { shift } else { -shift }), Point::ZERO)
     }
 }
 
 /// The part of a value that whole steps can reach, counted from zero.
-pub(crate) fn whole(value: f64, step: Decimal) -> Decimal {
+pub fn whole(value: f64, step: Decimal) -> Decimal {
     Decimal::new(whole_steps(value / step.to_f64()).into(), 0) * step
 }
 

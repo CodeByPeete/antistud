@@ -1,16 +1,11 @@
-mod motion;
-
 use decimal::Decimal;
 use mesh::{Placement, Vector};
 use serde::{Deserialize, Serialize};
-use tools::Axes;
 use tools::measure::exact;
+use tools::{Axes, Motion, Snap, whole};
 use viewport::Frame;
 
-use crate::snap::whole;
-use crate::{Act, Editor, Form, Role, Sketch, Snap, Viewing};
-
-pub use motion::Motion;
+use crate::{Act, Editor, Form, Role, Sketch, Viewing};
 
 /// How things are moved by hand.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -82,6 +77,22 @@ impl HandleLook {
 impl Default for HandleLook {
     fn default() -> Self {
         Self { line: 1.0, head: 1.0, box_size: 1.0, middle: 1.0, outer: 1.0, ring: 1.0, all: 1.0 }
+    }
+}
+
+impl Act {
+    /// What one step forward or back along the axes does, as with the arrow keys. `toward` points to the viewer.
+    /// Nothing if there is nothing to do without an axis or while selecting.
+    pub fn step(self, axes: Axes, forward: bool, snap: &Snap, toward: Vector) -> Option<Motion> {
+        let turn = if forward { snap.steps().turn } else { -snap.steps().turn };
+        match self {
+            _ if axes == Axes::NONE => None,
+            Self::Select => None,
+            Self::Move | Self::All => Some(Motion::Move(snap.along(axes, forward))),
+            Self::Rotate if axes == Axes::ALL => Some(Motion::Roll(exact(toward.to()), turn)),
+            Self::Rotate => Some(Motion::Turn(axes, turn)),
+            Self::Scale => Some(Motion::Scale(axes, snap.factor(if forward { 1 } else { -1 }))),
+        }
     }
 }
 

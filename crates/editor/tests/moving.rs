@@ -5,10 +5,11 @@ mod common;
 
 use common::{Bench, at, number};
 use decimal::{Decimal, Tidy};
-use editor::{Act, Adding, Addition, Handle, Problem, Settings, SnapSize, SnapValue, Step, Viewpoint};
+use editor::{Act, Adding, Addition, Handle, Problem, Settings, Step};
 use ldraw::{Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
-use tools::Axes;
+use tools::{Axes, SnapSize, SnapValue};
+use viewport::Viewpoint;
 
 const LINE: &str = "2 24 1 0 0 3 0 0";
 const SQUARE: &str = "4 16 0 0 0 10 0 0 10 10 0 0 10 0";

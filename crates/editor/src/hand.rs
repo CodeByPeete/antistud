@@ -1,17 +1,14 @@
 use std::collections::BTreeMap;
+use viewport::{Area, Camera, Frame, Held, Steering, SteeringKind, zoomed};
 
 use decimal::Decimal;
 use ldraw::LineId;
 use mesh::{Placement, Vector};
-use tools::{Selection, keyed};
-use viewport::{Area, Camera, Frame};
+use tools::{Motion, Selection, keyed};
 
 use crate::adding::{Pressed, Touch};
 use crate::stages::Shown;
-use crate::{
-    Act, Adding, Addition, Combine, Editor, Handle, Handles, Held, Motion, Part, PartId, Problem, Stages, Steering,
-    SteeringKind, Viewing, Zone, zoomed,
-};
+use crate::{Act, Adding, Addition, Combine, Editor, Handle, Handles, Part, PartId, Problem, Stages, Viewing, Zone};
 
 /// What the pointer does in the views: a state machine from presses, movements and releases to [`Deed`]s. It never
 /// changes anything itself, and it doesn't matter where its events come from.
@@ -487,9 +484,10 @@ fn pick(sight: &Sight<'_>, from: [f64; 2], to: Option<[f64; 2]>, held: Held) -> 
 mod tests {
     use ldraw::Document;
     use tools::Axes;
+    use viewport::USUAL_SCALE;
 
     use super::*;
-    use crate::{Act, USUAL_SCALE};
+    use crate::Act;
 
     /// A square of 20 units in the plane of the screen, seen from the front in the left one of two views.
     struct Table {

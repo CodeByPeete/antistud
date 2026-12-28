@@ -1,16 +1,12 @@
 use std::collections::BTreeMap;
+use viewport::{Area, Camera, Direction, Frame, Layout, SteeringKind, USUAL_SCALE, ViewCount, Viewpoint, zoomed};
 
 use ldraw::{Colour, DataLimit, LineId};
 use serde::{Deserialize, Serialize};
 use tools::adding::Rules;
-use tools::{Growth, Kinds};
-use viewport::{Area, Camera, Frame};
+use tools::{Growth, Kinds, Snap};
 
-use crate::steering::zoomed;
-use crate::{
-    Adding, Corner, Direction, Display, Editor, Handling, Layout, PartId, Snap, Span, SteeringKind, Theme, USUAL_SCALE,
-    ViewCount, Viewpoint,
-};
+use crate::{Adding, Display, Editor, Handling, PartId, Span, Theme};
 
 /// How the user looks at parts and works on them by hand: what is shown, from where, what the pointer does, and how the
 /// page is arranged. It says nothing about the parts themselves. What only counts for the open parts isn't stored.
@@ -99,15 +95,7 @@ pub struct Eye {
     fitted: Option<(Camera, Area)>,
     /// How it showed the other open parts.
     #[serde(skip)]
-    seen: BTreeMap<PartId, Seen>,
-}
-
-/// How an [`Eye`] showed a part.
-#[derive(Clone, Debug, PartialEq)]
-struct Seen {
-    camera: Camera,
-    display: Display,
-    is_locked: bool,
+    seen: BTreeMap<PartId, Self>,
 }
 
 /// What happens in all views of a part together.
@@ -147,31 +135,23 @@ pub enum Unit {
 }
 
 impl Unit {
+    /// All, with what people read and how many of them one LDU has.
+    const ALL: [(Self, &str, f64); 3] =
+        [(Self::Ldu, "LDU", 1.0), (Self::Studs, "studs", 0.05), (Self::Millimetres, "mm", 0.4)];
+
     /// What people read.
     pub const fn name(self) -> &'static str {
-        match self {
-            Self::Ldu => "LDU",
-            Self::Studs => "studs",
-            Self::Millimetres => "mm",
-        }
+        Self::ALL[self as usize].1
     }
 
     /// How many of these one LDU has.
     pub const fn per_ldu(self) -> f64 {
-        match self {
-            Self::Ldu => 1.0,
-            Self::Studs => 0.05,
-            Self::Millimetres => 0.4,
-        }
+        Self::ALL[self as usize].2
     }
 
     /// The one after it.
     pub const fn next(self) -> Self {
-        match self {
-            Self::Ldu => Self::Studs,
-            Self::Studs => Self::Millimetres,
-            Self::Millimetres => Self::Ldu,
-        }
+        Self::ALL[(self as usize + 1) % Self::ALL.len()].0
     }
 }
 
@@ -186,10 +166,10 @@ impl Mouse {
 mod direction {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-    use super::{Camera, Corner, USUAL_SCALE, Viewpoint};
+    use super::{Camera, USUAL_SCALE, Viewpoint};
 
     pub fn serialize<S: Serializer>(camera: &Camera, to: S) -> Result<S::Ok, S::Error> {
-        Viewpoint::of(camera).unwrap_or(Viewpoint::Corner(Corner::FrontTopRight)).serialize(to)
+        Viewpoint::of(camera).unwrap_or(Viewpoint::FrontTopRight).serialize(to)
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Camera, D::Error> {
@@ -366,7 +346,7 @@ impl Default for Viewing {
 
 impl Default for Eye {
     fn default() -> Self {
-        Self::from(Viewpoint::Corner(Corner::FrontTopRight))
+        Self::from(Viewpoint::FrontTopRight)
     }
 }
 
@@ -453,23 +433,19 @@ impl Eye {
         if self.part == part {
             return;
         }
-        if let Some(before) = self.part {
-            let Self { camera, display, is_locked, .. } = self.clone();
-            self.seen.insert(before, Seen { camera, display, is_locked });
+        let mut seen = std::mem::take(&mut self.seen);
+        let again = part.and_then(|part| seen.remove(&part));
+        let next = again.unwrap_or_else(|| Self { is_locked: false, needs_fit: true, ..self.clone() });
+        let before = std::mem::replace(self, Self { part, stays: self.stays, seen: BTreeMap::new(), ..next });
+        if let Some(id) = before.part {
+            seen.insert(id, Self { needs_fit: false, ..before });
         }
-        match part.and_then(|part| self.seen.remove(&part)) {
-            Some(Seen { camera, display, is_locked }) => {
-                (self.camera, self.display, self.is_locked, self.needs_fit) = (camera, display, is_locked, false);
-            }
-            None => (self.is_locked, self.needs_fit) = (false, true),
-        }
-        self.part = part;
+        self.seen = seen;
     }
 }
 
 /// From where the views of an even layout show a part.
-const DIRECTIONS: [Viewpoint; 4] =
-    [Viewpoint::Corner(Corner::FrontTopRight), Viewpoint::Front, Viewpoint::Top, Viewpoint::Left];
+const DIRECTIONS: [Viewpoint; 4] = [Viewpoint::FrontTopRight, Viewpoint::Front, Viewpoint::Top, Viewpoint::Left];
 /// More views than this don't fit on any screen.
 const MOST_EYES: usize = 16;
 
@@ -722,7 +698,7 @@ mod tests {
         assert_eq!(again.viewing.eyes[0].display, viewing.eyes[0].display);
         assert!(again.viewing.shared.zoom && !again.viewing.eyes[0].is_locked);
         let from = |at: usize| Viewpoint::of(&again.viewing.eyes[at].camera);
-        assert_eq!(from(1), Some(Viewpoint::Corner(Corner::FrontTopRight)), "a free direction becomes a corner");
+        assert_eq!(from(1), Some(Viewpoint::FrontTopRight), "a free direction becomes a corner");
         assert_eq!([from(2), from(3)], [Some(Viewpoint::Top), Some(Viewpoint::Left)]);
         assert_eq!(again.layouts[1].name, "My layout 2");
 

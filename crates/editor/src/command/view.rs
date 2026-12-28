@@ -1,8 +1,9 @@
 use mesh::Vector;
+use viewport::{Direction, USUAL_SCALE, ViewCount, Viewpoint};
 
 use super::Action::{Choose, Do, Look};
 use super::{Command, Done, Group, Request, always};
-use crate::{Direction, FaceStyle, LineStyle, TextSide, USUAL_SCALE, ViewCount, Viewing, Viewpoint};
+use crate::{FaceStyle, LineStyle, TextSide, Viewing};
 
 /// How far a key moves the picture, in pixels.
 const PAN: f64 = 100.0;

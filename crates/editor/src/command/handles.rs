@@ -1,10 +1,10 @@
 use mesh::{Matrix, Placement, Vector};
-use tools::Axes;
 use tools::pivot::Spot;
+use tools::{Axes, SnapSize};
 
 use super::Action::{Choose, Edit, Look};
 use super::{Command, Group, always, has_part, has_selection};
-use crate::{Act, Editor, Handle, Motion, Problem, SnapSize, Viewing};
+use crate::{Act, Editor, Handle, Problem, Viewing};
 
 /// Chooses what dragging does.
 macro_rules! acts {
@@ -163,7 +163,7 @@ fn limit(viewing: &mut Viewing, axes: Axes) {
 /// Moves what is selected, or copies of it, by one step on the axes of the arrow keys.
 fn step(editor: &mut Editor, viewing: &mut Viewing, forward: bool, copies: bool) -> Result<(), Problem> {
     let toward = -viewing.eye().camera.orientation[2];
-    let motion = Motion::step(viewing.act, viewing.handling.working_axes(), forward, &viewing.snap, toward);
+    let motion = viewing.act.step(viewing.handling.working_axes(), forward, &viewing.snap, toward);
     let Some(motion) = motion.filter(|motion| !motion.is_nothing()) else { return Ok(()) };
     let by = motion.placement(&viewing.handling.pivot(editor.pivot()));
     if copies {

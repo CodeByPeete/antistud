@@ -1,9 +1,9 @@
 use std::cell::RefCell;
 use std::rc::Rc;
+use viewport::{Area, Camera, Frame, Picture, Renderer, Screen, Shot, SurfaceTarget, View, Viewpoint, between, border};
 
 use dioxus::prelude::*;
-use editor::{Hint, Stage, Stages, Theme, Viewing, Viewpoint, between, border};
-use viewport::{Area, Camera, Frame, Picture, Renderer, Screen, Shot, SurfaceTarget, View};
+use editor::{Hint, Stage, Stages, Theme, Viewing};
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{Clamped, JsCast, JsValue};
 use wasm_bindgen_futures::spawn_local;

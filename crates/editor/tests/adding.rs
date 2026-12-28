@@ -5,10 +5,11 @@ mod common;
 
 use common::{Bench, at, number};
 use decimal::Decimal;
-use editor::{Adding, Addition, Held, SnapSize, SnapValue, Status, Touch};
+use editor::{Adding, Addition, Status, Touch};
 use ldraw::{Point, ShapeKind};
 use mesh::Vector;
-use viewport::{Area, Camera, Frame};
+use tools::{SnapSize, SnapValue};
+use viewport::{Area, Camera, Frame, Held};
 
 /// Seen from the front, ten pixels for one unit, with the origin at 500, 500.
 const FRAME: Frame = Frame {

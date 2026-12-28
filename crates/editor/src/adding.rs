@@ -2,9 +2,9 @@ use ldraw::{Change, Outline, Placed, Point, Reference, Shape, ShapeKind, flatten
 use mesh::{Placement, Vector, VertexKey};
 use tools::adding::{Rules, distinct, uncrossed};
 use tools::{Refusal, Select, Selection, keyed};
-use viewport::Frame;
+use viewport::{Frame, Held};
 
-use crate::{Editor, FaceStyle, Held, Problem, Step, Viewing};
+use crate::{Editor, FaceStyle, Problem, Step, Viewing};
 
 /// What is added by pressing points.
 #[derive(Clone, Debug, PartialEq, Eq)]

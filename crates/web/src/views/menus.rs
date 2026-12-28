@@ -1,8 +1,10 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{Command, Editor, Group, Layout, SnapSize, SnapValue, TextSide, ViewCount, Viewpoint};
+use editor::{Command, Editor, Group, TextSide};
 use tools::adding::Rules;
 use tools::measure::Lengths;
+use tools::{SnapSize, SnapValue};
+use viewport::{Layout, ViewCount, Viewpoint};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlCanvasElement;
 
@@ -55,11 +57,11 @@ pub fn ViewMenu(eye: usize) -> Element {
     });
     let now = use_viewing(|viewing| Viewpoint::of(&viewing.eye().camera).map(Viewpoint::name));
     rsx! {
-        for viewpoint in Viewpoint::NAMED {
+        for (viewpoint, name) in Viewpoint::NAMED {
             Row {
-                key: "{viewpoint.name()}",
-                text: viewpoint.name(),
-                on: now() == Some(viewpoint.name()),
+                key: "{name}",
+                text: name,
+                on: now() == Some(name),
                 onclick: move |()| {
                     app.overlay.set(None);
                     app.viewing.with_mut(|viewing| viewing.eye_mut().look_from(viewpoint));
@@ -434,12 +436,6 @@ const MOST_LENGTH: Decimal = Decimal::new(999_999_999_999, 8);
 pub fn SnapMenu() -> Element {
     let mut app = use_app();
     let snap = use_viewing(|viewing| viewing.snap.clone());
-    let sizes = [
-        (SnapSize::Fine, "Fine"),
-        (SnapSize::Medium, "Medium"),
-        (SnapSize::Coarse, "Coarse"),
-        (SnapSize::Plate, "Plate"),
-    ];
     let shown = snap.read();
     let steps = shown.steps().clone();
     let values = [
@@ -449,7 +445,7 @@ pub fn SnapMenu() -> Element {
         (SnapValue::Length, "Scale this length step by step, 0 for none", shown.length.unwrap_or_default()),
     ];
     rsx! {
-        for (size, name) in sizes {
+        for (size, name) in SnapSize::ALL {
             Row {
                 key: "{name}",
                 text: name,

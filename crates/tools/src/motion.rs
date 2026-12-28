@@ -2,11 +2,9 @@ use std::fmt;
 
 use decimal::Decimal;
 use ldraw::Point;
-use mesh::{Matrix, Placement, Vector};
-use tools::measure::exact;
-use tools::{Axes, turn};
+use mesh::{Matrix, Placement};
 
-use crate::{Act, Snap};
+use crate::{Axes, turn};
 
 /// A movement in whole steps, seen from the handles.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -24,21 +22,6 @@ pub enum Motion {
 }
 
 impl Motion {
-    /// One step forward or back along the axes, as the arrow keys do it. `toward` points to the viewer. Nothing if there
-    /// is nothing to do without an axis or while selecting.
-    pub fn step(act: Act, axes: Axes, forward: bool, snap: &Snap, toward: Vector) -> Option<Self> {
-        let signed = |value: Decimal| if forward { value } else { -value };
-        let turn = signed(snap.steps().turn);
-        match act {
-            _ if axes == Axes::NONE => None,
-            Act::Select => None,
-            Act::Move | Act::All => Some(Self::Move(snap.along(axes, forward))),
-            Act::Rotate if axes == Axes::ALL => Some(Self::Roll(exact(toward.to()), turn)),
-            Act::Rotate => Some(Self::Turn(axes, turn)),
-            Act::Scale => Some(Self::Scale(axes, snap.factor(if forward { 1 } else { -1 }))),
-        }
-    }
-
     /// Whether nothing moves.
     pub fn is_nothing(&self) -> bool {
         match self {

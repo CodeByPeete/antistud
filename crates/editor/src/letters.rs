@@ -3,9 +3,9 @@
 use decimal::Decimal;
 use ldraw::{Layer, Meaning, Point, ShapeKind};
 use mesh::Vector;
-use viewport::{Area, Frame};
+use viewport::{Area, Frame, Viewpoint};
 
-use crate::{Editor, FaceStyle, Form, LineStyle, Role, Sketch, Unit, Viewing, Viewpoint};
+use crate::{Editor, FaceStyle, Form, LineStyle, Role, Sketch, Unit, Viewing};
 
 /// How far lines of words are apart, in pixels.
 const LINE_HEIGHT: f64 = 15.0;
@@ -159,7 +159,7 @@ fn small_axes(frame: Frame, [x, y]: [f64; 2]) -> Vec<Sketch> {
 fn rulers(frame: Frame, unit: Unit, pointer: Option<[f64; 2]>) -> Vec<Sketch> {
     let Area { width, height, .. } = frame.area;
     let mut sketches = Vec::new();
-    let is_straight = Viewpoint::of(&frame.camera).is_some_and(|viewpoint| !matches!(viewpoint, Viewpoint::Corner(_)));
+    let is_straight = Viewpoint::of(&frame.camera).is_some_and(|viewpoint| !viewpoint.is_corner());
     if is_straight {
         sketches.push(words([RULER, RULER / 2.0], unit.name().to_owned(), Role::Quiet));
         for (is_level, length) in [(true, width), (false, height)] {

@@ -1,10 +1,11 @@
 use serde::{Deserialize, Serialize};
-use viewport::Area;
+
+use crate::Area;
 
 /// How the views share the room they have.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Layout {
-    /// One view: its place in [`Viewing::eyes`](crate::Viewing::eyes).
+    /// One view, by its number.
     One(usize),
     /// Two halves with a divider between them.
     Split(Box<Split>),
@@ -73,7 +74,7 @@ impl Layout {
         }
     }
 
-    /// Where every view is in some room, by its place in [`Viewing::eyes`](crate::Viewing::eyes).
+    /// Where every view is in some room, by its number.
     pub fn areas(&self, room: Area) -> Vec<(usize, Area)> {
         match self {
             Self::One(eye) => vec![(*eye, room)],

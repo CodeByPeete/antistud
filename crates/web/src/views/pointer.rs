@@ -1,9 +1,10 @@
 use std::cell::RefCell;
 use std::rc::Rc;
+use viewport::Held;
 
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
-use editor::{Button, Deed, EditDeed, Hand, Held, Hint, Part, Press, Sight};
+use editor::{Button, Deed, EditDeed, Hand, Hint, Part, Press, Sight};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 

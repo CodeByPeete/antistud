@@ -5,10 +5,10 @@ mod common;
 
 use common::{at, number};
 use decimal::Decimal;
-use editor::{Act, Form, Handle, HandleLook, Handles, Handling, Motion, Role, Sketch, Snap, SnapValue};
+use editor::{Act, Form, Handle, HandleLook, Handles, Handling, Role, Sketch};
 use ldraw::Point;
 use mesh::{Matrix, Placement, Vector};
-use tools::Axes;
+use tools::{Axes, Motion, Snap, SnapValue};
 use viewport::{Area, Camera, Frame};
 
 const AREA: Area = Area { x: 0.0, y: 0.0, width: 600.0, height: 600.0 };

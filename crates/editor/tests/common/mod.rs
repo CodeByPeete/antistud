@@ -2,11 +2,11 @@
 #![allow(clippy::unwrap_used, dead_code, reason = "a test may stop, and not every test needs everything")]
 
 use decimal::Decimal;
-use editor::{Button, Deed, Done, Editor, Hand, Held, Press, Settings, Sight, Stages, Viewing};
+use editor::{Button, Deed, Done, Editor, Hand, Press, Settings, Sight, Stages, Viewing};
 use ldraw::{Document, FileKey, Layer, LineId, Point};
 use mesh::Vector;
 use tools::{Selection, keyed};
-use viewport::Area;
+use viewport::{Area, Held};
 
 pub struct Bench {
     pub editor: Editor,
