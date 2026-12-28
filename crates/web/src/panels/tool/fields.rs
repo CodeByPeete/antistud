@@ -93,17 +93,21 @@ pub fn Setting(
         Kind::Switch => rsx! {
             Switch { label, help, on: value == "true", onchange: move |on: bool| set(on.to_string()) }
         },
-        Kind::Choice(choices) if choices.iter().map(|choice| choice.label.len()).sum::<usize>() <= 24 => rsx! {
-            div { class: "field", title: help,
-                label { "{label}" }
-                Tabs {
-                    label,
-                    names: choices.iter().map(|choice| choice.label.to_owned()).collect::<Vec<_>>(),
-                    chosen: choices.iter().position(|choice| choice.id == value),
-                    onchoose: move |at: usize| set(choices[at].id.to_owned()),
+        Kind::Choice(choices)
+            if choices.len() > 1 && choices.iter().map(|choice| choice.label.len()).sum::<usize>() <= 24 =>
+        {
+            rsx! {
+                div { class: "field", title: help,
+                    label { "{label}" }
+                    Tabs {
+                        label,
+                        names: choices.iter().map(|choice| choice.label.to_owned()).collect::<Vec<_>>(),
+                        chosen: choices.iter().position(|choice| choice.id == value),
+                        onchoose: move |at: usize| set(choices[at].id.to_owned()),
+                    }
                 }
             }
-        },
+        }
         Kind::Choice(choices) => rsx! {
             Select {
                 label,

@@ -31,7 +31,7 @@ async (page, url, pictures, start) => {
   await field('Y of point 3').focus(); await page.keyboard.press('ArrowUp'); await soon(); check('an arrow key goes one step', (await line(4)) !== table.cube[4]); await run('Undo');
   // What is typed counts for the arrow keys before it is finished, and what is no number doesn't stay.
   await field('Y of point 3').fill('30'); await page.keyboard.press('ArrowUp'); await soon(); check('from what is typed', /^3[01]/.test(await field('Y of point 3').inputValue()), await field('Y of point 3').inputValue()); await run('Undo');
-  await type('Y of point 3', '1+'); same('what is no number goes', await field('Y of point 3').inputValue(), '24'); same('and changes nothing', await line(4), table.cube[4]);
+  await type('Y of point 3', '1+'); same('what is no number is marked', await field('Y of point 3').getAttribute('aria-invalid'), 'true'); await page.keyboard.press('Tab'); same('and goes', await field('Y of point 3').inputValue(), '24'); same('and changes nothing', await line(4), table.cube[4]);
   await page.getByTitle('Show all colours').click(); await soon(); same('the colour leads to all colours', await page.getByRole('tab', { name: 'Colours' }).getAttribute('aria-selected'), 'true'); await page.getByRole('tab', { name: 'Parts' }).click();
   await page.locator('.cm-line').nth(6).click(); await soon(300); await type('Length', '50'); same('a length', await line(6), '0 !LPE DISTANCE 24 0 0 0 50 0 0'); await run('Undo');
   await page.locator('.cm-line').nth(5).click(); await soon(300); await shot('subpart'); await type('Position X', '5'); same('a subpart', await line(5), '1 16 5 0 0 1 0 0 0 1 0 0 0 1 stud.dat'); await run('Undo');

@@ -32,14 +32,14 @@ async (page, url, pictures, start) => {
   await dialog.getByLabel('Colours', { exact: true }).selectOption('dark'); const dark = await background();
   await dialog.getByLabel('Colours', { exact: true }).selectOption('dracula'); const dracula = await background();
   check(`three looks: ${light} ${dark} ${dracula}`, new Set([light, dark, dracula]).size === 3); await shot('settings-dracula');
-  await dialog.getByLabel('Size of pictures on buttons').selectOption('24');
+  await dialog.getByLabel('Size of pictures on buttons').getByRole('tab', { name: '24' }).click();
   await until('larger pictures', () => page.locator('.top .icon').first().evaluate((icon) => icon.clientWidth), 24);
   const canvas = () => page.getByLabel('The part in 3D').evaluate((canvas) => canvas.width / canvas.clientWidth);
   const usual = await canvas();
   await dialog.getByLabel('Sharpness of the drawing').fill('2'); await page.keyboard.press('Enter');
   await until('twice as fine', async () => Math.round(await canvas() / usual * 10), 20);
   await dialog.getByLabel('Sharpness of the drawing').fill('0'); await page.keyboard.press('Tab');
-  await until('0 is no sharpness', () => dialog.getByLabel('Sharpness of the drawing').inputValue(), '2');
+  await until('0 is no sharpness, so it is the least one', () => dialog.getByLabel('Sharpness of the drawing').inputValue(), '0.1');
   for (const name of ['Pasted shapes don\'t move their neighbours', 'Neither does pasted text', 'Changed blocks of subfiles go to their files at once', 'Keep the files of a review']) {
     const field = dialog.getByRole('switch', { name }), was = await field.getAttribute('aria-checked');
     await field.click(); check(name, await field.getAttribute('aria-checked') !== was);

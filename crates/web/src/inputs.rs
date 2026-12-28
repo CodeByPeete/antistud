@@ -136,7 +136,9 @@ pub fn Input(
         let value = value.clone();
         move |steps: i32, held: Modifiers, same: Step| {
             let steps = if held.shift() { 10 * steps } else { steps };
-            if let Some(text) = step.and_then(|step| stepped(&value, &kind, steps, step)) {
+            // It goes on from what stands there, even if nobody finished that.
+            let from = draft.peek().as_deref().and_then(|text| read(text, true)).unwrap_or_else(|| value.clone());
+            if let Some(text) = step.and_then(|step| stepped(&from, &kind, steps, step)) {
                 draft.set(None);
                 is_wrong.set(false);
                 give(text, same);
