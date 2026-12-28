@@ -24,7 +24,7 @@ pub fn Menu() -> Element {
         Modal { class: "popover menu", label: "Menu", role: "menu", is_fleeting: true,
             for (at , items) in ITEMS.into_iter().enumerate() {
                 if at > 0 {
-                    div { class: "gap", role: "separator" }
+                    hr {}
                 }
                 for item in items.iter().map(now) {
                     button {

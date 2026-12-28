@@ -52,21 +52,11 @@
   border-radius: 8px;
   display: flex;
   align-items: center;
-  color: var(--soft);
   white-space: nowrap;
-  transition:
-    background 0.12s,
-    color 0.12s;
-}
-
-.open-part:hover {
-  color: var(--ink);
-  background: var(--fill);
 }
 
 .open-part.on {
   background: var(--fill2);
-  color: var(--ink);
 }
 
 .open-part [role="tab"] {
@@ -102,15 +92,6 @@
   align-items: center;
   gap: 8px;
   padding: 0 8px;
-  color: var(--soft);
-  transition:
-    background 0.12s,
-    color 0.12s;
-}
-
-.search-button:hover {
-  background: var(--fill);
-  color: var(--ink);
 }
 
 .search-button span {

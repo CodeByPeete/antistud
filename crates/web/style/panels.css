@@ -6,26 +6,8 @@
 }
 
 .thumbnails button {
-  border-radius: 8px;
   padding: 4px 2px 6px;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--soft);
-  text-align: center;
-  transition: 0.12s;
   align-self: start;
-}
-
-.thumbnails button:hover {
-  background: var(--fill);
-  color: var(--ink);
-}
-
-.thumbnails canvas {
-  width: 100%;
-  aspect-ratio: 1.15;
-  display: block;
-  object-fit: cover;
 }
 
 .swatches {
@@ -38,7 +20,6 @@
 .swatches button {
   aspect-ratio: 1;
   border-radius: 6px;
-  box-shadow: inset 0 0 0 1px light-dark(#0000001f, #ffffff24);
   transition: transform 0.16s var(--out);
 }
 
@@ -83,11 +64,6 @@
   padding-left: 8px;
 }
 
-.taken small {
-  color: var(--soft);
-  font-size: 12px;
-}
-
 /* The picture of the button stands for the field of the browser. */
 .icon-button input[type="file"] {
   position: absolute;
@@ -99,9 +75,6 @@
 
 .taken code {
   flex: 1;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   font-size: 12px;
 }
 
@@ -116,8 +89,6 @@
 
 .source {
   padding: 6px 10px 0;
-  color: var(--soft);
-  font-size: 12px;
   overflow-wrap: anywhere;
   user-select: text;
 }
@@ -134,11 +105,6 @@
   font-size: 12px;
 }
 
-.coordinates small {
-  color: var(--soft);
-  font-size: 12px;
-}
-
 .actions {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -149,17 +115,6 @@
   justify-items: center;
   gap: 4px;
   padding: 8px 0 6px;
-  border-radius: 8px;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--soft);
-  text-align: center;
-  transition: 0.12s;
-}
-
-.actions button:hover {
-  background: var(--fill);
-  color: var(--ink);
 }
 
 .shares {
@@ -216,16 +171,4 @@
 
 .dot.o3 {
   opacity: 0.22;
-}
-
-.hinge {
-  color: var(--soft);
-  background: var(--fill);
-  border-radius: 9px;
-  padding: 8px 10px 4px;
-}
-
-.hinge svg {
-  max-width: 240px;
-  display: block;
 }

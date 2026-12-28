@@ -45,7 +45,6 @@
 
 .place,
 .finder small {
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -58,6 +57,8 @@
 .lines {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /* Behind a panel it keeps its size, and so the place it shows. */
@@ -66,13 +67,6 @@
   visibility: hidden;
   position: absolute;
   inset: 36px 0 0;
-}
-
-.text .lines {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .text .cm-editor {
@@ -325,12 +319,6 @@
   flex: 1;
   gap: 9px;
   min-width: 0;
-}
-
-.problem-go span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .problem small {

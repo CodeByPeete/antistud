@@ -82,8 +82,6 @@ button {
 
 kbd {
   font: inherit;
-  font-size: 12px;
-  color: var(--soft);
 }
 
 h3 {
@@ -102,4 +100,90 @@ h3.title {
   letter-spacing: -0.014em;
   color: var(--ink);
   margin: 8px 0 10px;
+}
+
+/* Buttons that are quiet until the pointer is on them. */
+:where(.tabs, .dock, .modes, .thumbnails, .actions, .view-tools, .status) button,
+.icon-button,
+.search-button,
+.open-part,
+.view-name {
+  color: var(--soft);
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+
+:where(.thumbnails, .actions, .view-tools) button:hover,
+.view-tools button.on,
+.icon-button:hover,
+.search-button:hover,
+.open-part:hover,
+.view-name:hover {
+  background: var(--fill);
+}
+
+:where(.tabs, .dock, .modes, .thumbnails, .actions, .view-tools, .status) button:is(:hover, .on),
+.icon-button:hover,
+.search-button:hover,
+:is(.open-part, .view-name):is(:hover, .on) {
+  color: var(--ink);
+}
+
+/* Which one of several is chosen. */
+:where(.tabs, .dock) button {
+  position: relative;
+  white-space: nowrap;
+  z-index: 0;
+}
+
+:where(.tabs, .dock) button.on::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--fill2);
+  z-index: -1;
+}
+
+/* A picture above its name. */
+:where(.modes, .thumbnails, .actions) button {
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* Text on one line that ends where there is no more room. */
+.row > span,
+.problem-go span,
+.taken code,
+.tree .file > small,
+.thumbnails button > span,
+.below .note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What only explains something else. */
+kbd,
+:is(.row, .taken, .coordinates) small,
+.source,
+.soft,
+.status,
+.guide {
+  color: var(--soft);
+  font-size: 12px;
+}
+
+/* Numbers that change, or stand below each other. */
+.row small,
+.finder small,
+.place,
+.number,
+.motion,
+:is(.field, .status) b,
+.input :is(input, select) {
+  font-variant-numeric: tabular-nums;
 }

@@ -18,20 +18,9 @@
 
 .view-name {
   position: absolute;
-  color: var(--soft);
   padding: 4px 8px;
   margin: 7px;
   border-radius: 7px;
-  transition: 0.12s;
-}
-
-.view-name.on,
-.view-name:hover {
-  color: var(--ink);
-}
-
-.view-name:hover {
-  background: var(--fill);
 }
 
 .view-divider {
@@ -55,17 +44,9 @@
   height: 28px;
   padding: 0 9px;
   border-radius: 7px;
-  color: var(--soft);
   display: flex;
   align-items: center;
   gap: 7px;
-  transition: 0.12s;
-}
-
-.view-tools button:hover,
-.view-tools button.on {
-  color: var(--ink);
-  background: var(--fill);
 }
 
 .dock {
@@ -96,25 +77,6 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  color: var(--soft);
-  position: relative;
-  white-space: nowrap;
-  transition: color 0.12s;
-  z-index: 0;
-}
-
-.dock button:hover,
-.dock button.on {
-  color: var(--ink);
-}
-
-.dock button.on::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 8px;
-  background: var(--fill2);
-  z-index: -1;
 }
 
 .dock .separator {
@@ -132,8 +94,6 @@
   /* What doesn't fit beside the place stands above it. */
   flex-wrap: wrap-reverse;
   gap: 2px 12px;
-  font-size: 12px;
-  color: var(--soft);
   pointer-events: none;
   align-items: end;
   white-space: nowrap;
@@ -152,7 +112,6 @@
 .status b {
   font-weight: 450;
   color: var(--ink);
-  font-variant-numeric: tabular-nums;
 }
 
 .status i {
@@ -175,11 +134,6 @@
 
 .status button {
   pointer-events: auto;
-  color: var(--soft);
-}
-
-.status button:hover {
-  color: var(--ink);
 }
 
 .guide {
@@ -187,8 +141,6 @@
   left: 50%;
   transform: translateX(-50%);
   bottom: 60px;
-  font-size: 12px;
-  color: var(--soft);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -281,7 +233,6 @@
   box-shadow: var(--shadow);
   font-size: 12px;
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;
 }

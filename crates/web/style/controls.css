@@ -17,16 +17,7 @@
   display: grid;
   place-items: center;
   border-radius: 7px;
-  color: var(--soft);
   flex: none;
-  transition:
-    background 0.12s,
-    color 0.12s;
-}
-
-.icon-button:hover {
-  color: var(--ink);
-  background: var(--fill);
 }
 
 .icon-button:active {
@@ -51,28 +42,6 @@
   height: 26px;
   padding: 0 9px;
   border-radius: 7px;
-  color: var(--soft);
-  position: relative;
-  white-space: nowrap;
-  transition: color 0.12s;
-  z-index: 0;
-}
-
-.tabs button:hover {
-  color: var(--ink);
-}
-
-.tabs button.on {
-  color: var(--ink);
-}
-
-.tabs button.on::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 7px;
-  background: var(--fill2);
-  z-index: -1;
 }
 
 .row {
@@ -102,15 +71,6 @@
 
 .row > span {
   flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.row small {
-  color: var(--soft);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 
 .row.on,
@@ -145,7 +105,6 @@
 .field b {
   font-weight: 500;
   color: var(--ink);
-  font-variant-numeric: tabular-nums;
 }
 
 .xyz {
@@ -186,7 +145,6 @@
   background: none;
   outline: 0;
   color: var(--ink);
-  font-variant-numeric: tabular-nums;
   height: 28px;
   text-overflow: ellipsis;
   user-select: text;
@@ -475,14 +433,8 @@ input[type="range"]::-moz-range-thumb {
   min-height: 20px;
 }
 
-.soft {
-  color: var(--soft);
-  font-size: 12px;
-}
-
 .number {
   font-weight: 450;
-  font-variant-numeric: tabular-nums;
   min-width: 20px;
   text-align: right;
 }
