@@ -45,8 +45,7 @@ async (page, url, pictures, table) => {
   await click(at(30, 10)); same('from the nearest end', (await added())[10], '2 24 40 0 0 30 10 0');
 
   // What the pointer selects ends adding, by key as by button.
-  await page.keyboard.press('8'); await soon(); await page.keyboard.press('F3'); await soon(); same('a key for selecting ends adding', await page.locator('.dock button.on').allTextContents().then((all) => all.length), 1);
-  same('and its button says so', await page.getByRole('button', { name: 'Select faces', exact: true }).getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('8'); await soon(); await page.keyboard.press('F3'); await soon(); same('a key for selecting ends adding', await page.locator('.dock button.on').getAttribute('aria-label'), 'Select faces');
   // After the views were closed and opened again, a key still adds one point and not two.
   await run('Close the view'); await page.getByRole('button', { name: 'Show the part' }).click(); await soon(600);
   await page.keyboard.press('5'); await page.mouse.move(700, 200); await soon(); const before = (await added()).length; await page.keyboard.press('k'); await soon();

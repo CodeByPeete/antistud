@@ -91,6 +91,15 @@ fn adding_starts_begins_anew_and_ends() {
     assert!(bench.viewing.mouse.cancels_adding);
 }
 
+#[test]
+fn choosing_what_the_pointer_selects_ends_adding() {
+    for id in ["aim-points", "aim-edges", "aim-faces", "aim-subparts"] {
+        let mut bench = bench("", "add-line");
+        bench.run(id);
+        assert_eq!(bench.viewing.adding, None, "{id}");
+    }
+}
+
 /// proves: GEA-050 GEA-012
 #[test]
 fn a_place_is_on_the_steps_or_a_point_that_is_there() {

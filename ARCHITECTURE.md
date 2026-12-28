@@ -55,12 +55,15 @@ Arrows only point down.
 - **One selection.** The lines of the text cursor are the selection of the part. Commands for lines work on the same
   lines whether they were chosen in the text or in the picture. If a change takes the line of the cursor away, the part
   itself moves the cursor to where the text shows it.
-- **One row for each kind.** Kinds of issues, statements of the header and commands for the text are rows of a table with
-  everything that belongs to them, so a new one is a row and can't be forgotten anywhere.
+- **One row for each kind.** Kinds of issues, statements of the header and commands are rows of a table with everything
+  that belongs to them, so a new one is a row and can't be forgotten anywhere. A menu says only which rows it has.
 - **Files of the official library can only be looked at**, as in the original; they change on `library.ldraw.org`.
 - **Drawing caches by chunk**: `Painter` cuts a part where the ids of its lines say so, so that a change draws one chunk
   again, wherever it happens. What only changes its place while it is held (`Carried`) keeps the models it had when it
   was grabbed and is drawn through the placement of their uses, so that a step sends nothing of it to the chip.
+- **What is begun by hand ends with what it was begun in.** The `Hand` changes nothing itself but answers with deeds, and
+  drops what it does once the views lie differently. A part lets go of what is held before anything else changes it, and
+  a shape that is added loses its points in another part. So no half-done gesture can reach the wrong place.
 - **Dragging starts over from where it was grabbed** at every step, so long drags gather no rounding. A `Grip` holds
   each different point once. It also keeps the lines it moves and changes them in place once nobody shows the place
   before anymore, as making new ones took a quarter of each step.
