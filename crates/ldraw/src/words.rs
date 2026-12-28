@@ -47,6 +47,11 @@ pub(crate) fn without_exponents(line: &str) -> String {
 }
 
 impl Line {
+    /// Which of its words are numbers, counted from 0. The one in front of them is the colour, if there is one.
+    pub fn numbers(&self) -> RangeInclusive<usize> {
+        numbers(self.text())
+    }
+
     /// Which point of its shape is written at a byte of the line.
     pub fn point_at(&self, column: usize) -> Option<usize> {
         let Meaning::Shape(shape) = self.meaning() else { return None };

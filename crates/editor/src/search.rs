@@ -27,6 +27,12 @@ impl Span {
         Self { start: place, end: place }
     }
 
+    /// The lines with some of it. One that it only touches doesn't count.
+    pub const fn lines(&self) -> Range<usize> {
+        let Self { start, end } = *self;
+        start.line..if end.column > 0 || start.line == end.line { end.line + 1 } else { end.line }
+    }
+
     /// A piece of one line.
     pub const fn within(line: usize, columns: Range<usize>) -> Self {
         Self { start: Mark { line, column: columns.start }, end: Mark { line, column: columns.end } }

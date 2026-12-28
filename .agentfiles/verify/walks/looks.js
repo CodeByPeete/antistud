@@ -18,7 +18,7 @@ async (page, url, pictures) => {
   const words = (n, look) => line(n).locator(`.token-${look}`).allTextContents();
   const painted = (selector, property = 'color') => page.evaluate(([selector, property]) => getComputedStyle(document.querySelector(selector))[property], [selector, property]);
   const named = (name) => page.evaluate((name) => { const probe = document.body.appendChild(document.createElement('i')); probe.style.color = `var(--${name})`; const { color } = getComputedStyle(probe); probe.remove(); return color; }, name);
-  const chips = (n) => line(n).locator('.chip').evaluateAll((all) => all.map((chip) => getComputedStyle(chip).backgroundColor));
+  const chips = (n) => line(n).locator('.chip').evaluateAll((all) => all.map((chip) => getComputedStyle(chip, '::before').backgroundColor));
 
   // proves: TXT-155 TXT-159 TXT-160 TXT-161 TXT-162
   is('comment', await words(2, 'comment'), ['0 // A comment']); is('words with a meaning', await words(3, 'word'), ['BFC', 'CERTIFY', 'CCW']);
@@ -45,6 +45,7 @@ async (page, url, pictures) => {
     is(`${colorScheme}: words`, await painted('.token-word'), await named('word')); is(`${colorScheme}: files`, await painted('.token-file'), await named('ref'));
     is(`${colorScheme}: selected line`, await painted('.line-held', 'backgroundColor'), await named('heldrow'));
     is(`${colorScheme}: the points differ`, (await painted('.token-point')) !== (await painted('.token-other-point')), true);
+    await line(5).click({ clickCount: 3 }); await settle(); is(`${colorScheme}: selected letters`, await painted('.cm-selectionBackground', 'backgroundColor'), { light: 'rgb(215, 212, 240)', dark: 'rgb(61, 65, 99)' }[colorScheme]); is(`${colorScheme}: cursor`, await painted('.cm-cursor', 'borderLeftColor'), await named('ink')); await line(5).click(); await settle();
     // The letters can be read: at least 4.5 to 1, comments too.
     const contrast = await page.evaluate(() => {
       const parse = (css) => css.match(/[\d.]+/g).map(Number); const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });

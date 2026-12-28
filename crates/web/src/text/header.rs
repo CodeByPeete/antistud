@@ -1,8 +1,10 @@
+use std::sync::Arc;
+
 use dioxus::prelude::*;
 use editor::KINDS;
-use ldraw::{Detail, Header, HeaderField, LICENCES, categories};
+use js_sys::Reflect;
+use ldraw::{Detail, Header, HeaderField, Issue, LICENCES, categories};
 
-use super::Issues;
 use crate::app::use_app;
 
 /// The words for the licences, in the order of [`LICENCES`].
@@ -42,7 +44,7 @@ fn choices(field: HeaderField) -> Vec<[&'static str; 2]> {
 
 /// What the first lines tell about the part, as a form.
 #[component]
-pub fn HeaderForm(issues: Issues) -> Element {
+pub fn HeaderForm(issues: Arc<[Issue]>) -> Element {
     let app = use_app();
     let editor = app.editor.read();
     let Some(part) = editor.part() else { return rsx! { p { class: "note", "Open a part to begin." } } };
@@ -57,7 +59,7 @@ pub fn HeaderForm(issues: Issues) -> Element {
                         label,
                         value: header.values(field).collect::<Vec<_>>().join("\n"),
                         problem: {
-                            let own = issues.0.iter().find(|issue| issue.detail == Detail::Field(field));
+                            let own = issues.iter().find(|issue| issue.detail == Detail::Field(field));
                             own.map(|issue| issue.words(part.document())).unwrap_or_default()
                         },
                     }
@@ -70,9 +72,15 @@ pub fn HeaderForm(issues: Issues) -> Element {
 #[component]
 fn FieldForm(field: HeaderField, label: &'static str, value: String, problem: String) -> Element {
     let app = use_app();
+    let shown = value.clone();
     let change = move |event: FormEvent| {
         let values: Vec<String> =
             event.value().lines().map(str::trim).filter(|line| !line.is_empty()).map(str::to_owned).collect();
+        // The part says what is shown from now on, also if that is what was shown before.
+        if let Some(field) = event.downcast::<web_sys::Event>().and_then(|event| event.target()) {
+            // It only fails for things that are no objects.
+            let _ = Reflect::set(&field, &"value".into(), &(&*shown).into());
+        }
         app.change(|editor| editor.set_header(field, &values));
     };
     let choices = choices(field);

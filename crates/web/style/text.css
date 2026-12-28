@@ -1,5 +1,6 @@
 /* The text of the part and the panels in its place. */
 .text {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -8,10 +9,15 @@
   border-top: 1px solid var(--line);
 }
 
-.text .tabs-line {
+.text .tabs-line,
+.finder,
+.problem-counts,
+.problem-go {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+}
+
+.text .tabs-line {
   padding-right: 8px;
 }
 
@@ -41,22 +47,41 @@
   min-height: 0;
 }
 
+/* Behind a panel it keeps its size, and so the place it shows. */
+.lines[hidden] {
+  display: block;
+  visibility: hidden;
+  position: absolute;
+  inset: 36px 0 0;
+}
+
 .text .cm-editor {
   height: 100%;
-  font: calc(12px * var(--size)) / calc(20px * var(--size)) "JetBrains Mono Variable", monospace;
-  letter-spacing: 0;
   outline: 0;
 }
 
-.text .cm-scroller {
-  font: inherit;
+.text .cm-scroller,
+.text .cm-tooltip.cm-tooltip-autocomplete > ul {
+  font: calc(12px * var(--size)) / calc(20px * var(--size)) "JetBrains Mono Variable", monospace;
+  letter-spacing: 0;
+}
+
+.text .cm-scroller,
+.text-panel {
   scrollbar-width: thin;
   scrollbar-color: var(--fill2) transparent;
 }
 
 .text .cm-content {
   padding: 0 0 8px;
-  caret-color: var(--ink);
+}
+
+.text .cm-cursor {
+  border-color: var(--ink);
+}
+
+.text .cm-selectionBackground {
+  background: light-dark(#d7d4f0, #3d4163) !important;
 }
 
 .text .cm-line {
@@ -73,7 +98,6 @@
 .text .cm-lineNumbers .cm-gutterElement {
   min-width: 36px;
   padding: 0 14px 0 0;
-  text-align: right;
   cursor: default;
 }
 
@@ -98,23 +122,34 @@
   color: light-dark(#7a5f00, #fac80a);
 }
 
-.token-hint,
-.token-warning,
-.token-error {
+.token-error,
+.level-error {
   --level: var(--bad);
-  text-decoration: underline wavy 1px var(--level);
-  text-underline-offset: 3px;
+}
+
+.token-warning,
+.level-warning {
+  --level: light-dark(#9a7400, #fac80a);
 }
 
 .token-hint {
   --level: var(--word);
 }
 
-.token-warning {
-  --level: light-dark(#9a7400, #fac80a);
+.level-hint {
+  --level: var(--soft);
 }
 
-.text .cm-gutterElement:is(.token-hint, .token-warning, .token-error) {
+.token-error,
+.token-warning,
+.token-hint {
+  text-decoration: underline wavy 1px var(--level);
+  text-underline-offset: 3px;
+}
+
+.problem .icon,
+.problem:hover .icon,
+.text .cm-gutterElement:is(.token-error, .token-warning, .token-hint) {
   color: var(--level);
 }
 
@@ -122,7 +157,8 @@
   color: var(--soft);
 }
 
-.token-type {
+.token-type,
+.token-quad {
   font-weight: 600;
 }
 
@@ -140,10 +176,6 @@
   color: var(--word);
 }
 
-.token-quad {
-  font-weight: 600;
-}
-
 .token-file {
   color: var(--ref);
 }
@@ -151,6 +183,18 @@
 .follows .token-file {
   text-decoration: underline;
   cursor: pointer;
+}
+
+.chip::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1px light-dark(#0002, #fff3);
 }
 
 .text .cm-tooltip {
@@ -166,14 +210,6 @@
   max-width: 420px;
   padding: 6px 10px;
   white-space: pre-line;
-  font:
-    13px/18px "Inter Variable",
-    sans-serif;
-}
-
-.text .cm-tooltip.cm-tooltip-autocomplete > ul {
-  font: inherit;
-  max-width: 640px;
 }
 
 .text .cm-tooltip.cm-tooltip-autocomplete > ul > li {
@@ -192,15 +228,13 @@
 }
 
 .finder {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 6px;
   padding: 0 8px 8px 16px;
 }
 
 .finder .input {
-  flex: 1 1 180px;
+  flex: 1 1 160px;
   max-width: 320px;
   padding-right: 8px;
 }
@@ -210,48 +244,19 @@
   white-space: nowrap;
 }
 
-.finder-buttons {
-  display: flex;
+.finder .tabs {
   flex-wrap: wrap;
-  gap: 2px;
+  height: auto;
+  padding: 0;
 }
 
-.finder-buttons button {
-  height: 26px;
-  padding: 0 8px;
-  border-radius: 7px;
-  color: var(--soft);
-  white-space: nowrap;
-}
-
-.finder-buttons button:hover {
-  color: var(--ink);
-}
-
-.finder-buttons button:disabled {
+.finder button:disabled {
   opacity: 0.4;
-}
-
-.finder-buttons button[aria-pressed="true"] {
-  background: var(--fill2);
-  color: var(--ink);
-}
-
-.chip {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 3px;
-  margin-right: 5px;
-  vertical-align: -1px;
-  box-shadow: inset 0 0 0 1px light-dark(#0002, #fff3);
 }
 
 .text-panel {
   flex: 1;
   overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--fill2) transparent;
   padding: 0 8px 8px;
 }
 
@@ -298,21 +303,20 @@
   field-sizing: content;
 }
 
-.problem-counts {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.problem-counts,
+.problem {
   min-height: 32px;
+}
+
+.problem-counts {
+  gap: 8px;
   padding: 0 8px;
   color: var(--soft);
 }
 
-.problem-counts span {
+.problem-counts span,
+.problem-go {
   flex: 1;
-}
-
-.problem {
-  min-height: 32px;
 }
 
 .problem-group {
@@ -320,9 +324,6 @@
 }
 
 .problem-go {
-  display: flex;
-  flex: 1;
-  align-items: center;
   gap: 9px;
   min-width: 0;
 }
@@ -333,34 +334,19 @@
   text-overflow: ellipsis;
 }
 
-.problem .icon,
-.problem:hover .icon {
-  color: var(--bad);
-}
-
-.problem.level-warning .icon {
-  color: light-dark(#9a7400, #fac80a);
-}
-
-.problem.level-hint .icon {
-  color: var(--soft);
-}
-
 .problem small {
   min-width: 16px;
   text-align: right;
 }
 
-.problem-counts button,
-.problem > button:not(.problem-go) {
+.text-action {
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--fill2);
   font-size: 12px;
 }
 
-.problem-counts button:hover,
-.problem > button:not(.problem-go):hover {
+.text-action:hover {
   background: var(--ink);
   color: var(--panel);
 }

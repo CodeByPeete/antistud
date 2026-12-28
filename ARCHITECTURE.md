@@ -51,8 +51,12 @@ Arrows only point down.
   a text; `fix` answers with an Edit like any tool, so repairs are undone and previewed like everything else.
 - **The text editor owns nothing.** `js/text.js` tells whole changed lines, `editor` turns them into one Edit, and the
   page shows what came of it. So several cursors, tied points and tools that are tried out need no second way to write.
+  For each line on the screen it asks how it looks; only `ldraw` knows what the words of a line are.
 - **One selection.** The lines of the text cursor are the selection of the part. Commands for lines work on the same
-  lines whether they were chosen in the text or in the picture.
+  lines whether they were chosen in the text or in the picture. If a change takes the line of the cursor away, the part
+  itself moves the cursor to where the text shows it.
+- **One row for each kind.** Kinds of issues, statements of the header and commands for the text are rows of a table with
+  everything that belongs to them, so a new one is a row and can't be forgotten anywhere.
 - **Files of the official library can only be looked at**, as in the original; they change on `library.ldraw.org`.
 - **Drawing caches by chunk**: `Painter` cuts a part where the ids of its lines say so, so that a change draws one chunk
   again, wherever it happens.

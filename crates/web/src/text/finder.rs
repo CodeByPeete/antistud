@@ -1,8 +1,9 @@
 use dioxus::prelude::*;
-use editor::{Editor, Keys, Query, Show, Span};
+use editor::{Keys, Query, Span};
 use ldraw::Document;
 
 use super::lines::Writer;
+use super::show;
 use crate::app::{App, use_app};
 use crate::controls::IconButton;
 
@@ -12,55 +13,39 @@ pub fn Finder() -> Element {
     let mut app = use_app();
     let writer: Writer = use_context();
     let mut query = use_signal(|| {
-        let selected = writer.selection();
-        let is_part_of_line = selected.start.line == selected.end.line;
+        let Span { start, end } = writer.selection();
         let editor = app.editor.peek();
-        let line = editor.part().and_then(|part| part.document().line_at(selected.start.line));
-        let text = line.filter(|_| is_part_of_line).map(|line| line.text());
-        let text = text.and_then(|text| text.get(selected.start.column..selected.end.column));
-        Query { find: text.unwrap_or_default().to_owned(), ..Query::default() }
+        let line =
+            editor.part().and_then(|part| part.document().line_at(start.line)).filter(|_| start.line == end.line);
+        let text = line.and_then(|line| line.text().get(start.column..end.column)).unwrap_or_default();
+        Query { find: text.to_owned(), ..Query::default() }
     });
     let count = use_memo(move || {
         let editor = app.editor.read();
         editor.part().map_or(0, |part| query.read().count(part.document()))
     });
-    let selection = {
-        let writer = writer.clone();
-        use_callback(move |()| writer.selection())
-    };
     let mut go = move |backward: bool| {
         query.write().backward = backward;
-        next(app, &query.peek(), selection.call(()));
+        next(app, &query.peek(), writer.selection());
     };
     let replace = move |goes_on: bool| {
         let query = Query { backward: false, ..query.peek().clone() };
-        let from = selection.call(());
+        let from = writer.selection();
         match app.change(|editor| editor.replace(&query, from)) {
             Some(Some(new)) if goes_on => next(app, &query, new),
-            Some(Some(new)) => show(app, new),
+            Some(Some(new)) => show(app, new, Keys::Stay),
             Some(None) => next(app, &query, from),
             None => {}
         }
     };
     let replace_all = move |_| {
-        if let Some(count) = app.change(|editor: &mut Editor| editor.replace_all(&query.peek())) {
+        if let Some(count) = app.change(|editor| editor.replace_all(&query.peek())) {
             app.say_done(format!("{count} replaced"));
         }
     };
-    let close = {
-        let writer = writer.clone();
-        move || {
-            app.viewing.write().writing.search = None;
-            writer.focus();
-        }
-    };
-    let press = {
-        let mut close = close.clone();
-        move |event: KeyboardEvent| {
-            if event.key() == Key::Escape {
-                close();
-            }
-        }
+    let mut close = move || {
+        app.viewing.write().writing.search = None;
+        writer.focus();
     };
     let found = match count() {
         _ if query.read().find.is_empty() => String::new(),
@@ -69,7 +54,7 @@ pub fn Finder() -> Element {
     };
     let is_empty = count() == 0;
     rsx! {
-        div { class: "finder", role: "search", onkeydown: press,
+        div { class: "finder", role: "search", onkeydown: move |event| if event.key() == Key::Escape { close() },
             label { class: "input",
                 input {
                     r#type: "text",
@@ -79,7 +64,8 @@ pub fn Finder() -> Element {
                     onmounted: move |event| async move { drop(event.set_focus(true).await) },
                     oninput: move |event| {
                         query.with_mut(|query| (query.find, query.backward) = (event.value(), false));
-                        next(app, &query.peek(), Span { end: selection.call(()).start, ..selection.call(()) });
+                        let start = writer.selection().start;
+                        next(app, &query.peek(), Span { start, end: start });
                     },
                     onkeydown: move |event| if event.key() == Key::Enter { go(event.modifiers().shift()) },
                 }
@@ -94,15 +80,15 @@ pub fn Finder() -> Element {
                     onkeydown: move |event| if event.key() == Key::Enter { replace(true) },
                 }
             }
-            div { class: "finder-buttons",
-                button { aria_pressed: query.read().exact_case, title: "Capital and small letters are different",
+            div { class: "tabs",
+                button { class: if query.read().exact_case { "on" }, aria_pressed: query.read().exact_case, title: "Capital and small letters are different",
                     onclick: move |_| query.with_mut(|query| query.exact_case = !query.exact_case), "Aa" }
-                button { aria_pressed: query.read().within.is_some(), title: "Only in the lines that are selected now",
+                button { class: if query.read().within.is_some() { "on" }, aria_pressed: query.read().within.is_some(), title: "Only in the lines that are selected now",
                     onclick: move |_| {
-                        let lines = selection.call(());
+                        let lines = writer.selection().lines();
                         query.with_mut(|query| query.within = match query.within {
                             Some(_) => None,
-                            None => Some(lines.start.line..lines.end.line + 1),
+                            None => Some(lines),
                         });
                     }, "In selection" }
                 button { disabled: is_empty, title: "Shift+Enter", onclick: move |_| go(true), "Previous" }
@@ -111,7 +97,7 @@ pub fn Finder() -> Element {
                 button { disabled: is_empty, title: "Enter in \"Replace with\"", onclick: move |_| replace(true), "Replace and next" }
                 button { disabled: is_empty, onclick: replace_all, "Replace all" }
             }
-            IconButton { icon: "close", label: "Close the search", keys: "Escape", onclick: { let mut close = close.clone(); move |()| close() } }
+            IconButton { icon: "close", label: "Close the search", keys: "Escape", onclick: move |()| close() }
         }
     }
 }
@@ -122,11 +108,6 @@ fn next(app: App, query: &Query, from: Span) {
         |document: &Document| query.next(document, from).or_else(|| query.next(document, query.restart(document)));
     let found = app.editor.peek().part().and_then(|part| find(part.document()));
     if let Some(found) = found {
-        show(app, found);
+        show(app, found, Keys::Stay);
     }
-}
-
-fn show(mut app: App, span: Span) {
-    app.change(|editor| editor.put_cursor(span.start.line..span.start.line + 1, span.end.column));
-    app.viewing.write().writing.show = Some(Show { span, keys: Keys::Stay });
 }

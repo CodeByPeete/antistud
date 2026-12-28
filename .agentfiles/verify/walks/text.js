@@ -76,6 +76,12 @@ async (page, url, pictures) => {
   is('calculated', (await lines())[1], '2 24 0 0 0 1 0 1.25'); is('no new line', (await lines()).length, 6); is('cursor behind it', await place(), '2 : 20');
   await press('Enter'); is('new line', (await lines()).length, 7); await press('Control+z');
 
+  // After undo the cursor is where the change was, and commands work there.
+  await go(6); await press('Enter'); await press('Control+z'); is('cursor back behind the line', await place(), '6 : 6');
+  await press('Control+/'); is('a command after undo', (await lines())[5], '0 // 0 end'); await press('Control+z');
+  await click(6, 2); await press('Enter'); await press('Control+z'); is('cursor back in the line', await place(), '6 : 3');
+  await type(' 7'); await press('Control+z'); is('cursor back at the word', [await place(), (await lines())[5]], ['6 : 3', '0 end']);
+
   // Completion. proves: TXT-035
   await go(6); await press('Enter'); await type('1 16 0 0 0 1 0 0 0 1 0 0 0 1 3024'); await page.locator('.cm-tooltip-autocomplete').waitFor(); await shot('files');
   is('files are offered', await page.locator('.cm-tooltip-autocomplete li').first().innerText(), '3024.dat');
@@ -109,18 +115,32 @@ async (page, url, pictures) => {
   await page.locator('.open-part').nth(1).dragTo(page.locator('.open-part').nth(0)); await settle(); is('tabs in another order', await names(), ['3001.dat', 'lines.dat']);
   await page.getByRole('button', { name: 'Close 3001.dat' }).click(); await settle(); is('closed', await names(), ['lines.dat']);
 
+  // Long texts stay where they are, whatever is shown meanwhile. Only the middle button closes a tab.
+  const top = () => page.evaluate(() => Math.round(document.querySelector('.cm-scroller').scrollTop));
+  await open('long.dat', Array.from({ length: 400 }, (_, at) => `0 // ${at + 1}`).join('\n')); await go(1); await type('x\n');
+  await page.evaluate(() => { document.querySelector('.cm-scroller').scrollTop = 4000; }); await settle();
+  await page.locator('.cm-line', { hasText: /^0 \/\/ 205$/ }).click(); await settle(); const [seen, there] = [await top(), await place()];
+  await press('Control+z'); is('undo above keeps the cursor', [there, await place()], ['206 : 9', '205 : 9']); is('and the view', Math.abs(seen - (await top())) < 40, true); const kept = await top();
+  await page.getByRole('tab', { name: 'Header' }).click(); await settle(); await page.getByRole('tab', { name: 'lines.dat' }).click(); await settle(); await page.getByRole('tab', { name: 'long.dat' }).click(); await settle();
+  await page.getByRole('tab', { name: 'Text' }).click(); await settle(); is('back at the same place', await top(), kept);
+  await page.locator('.open-part').nth(0).click({ button: 'right' }); await settle(); is('the right button closes nothing', await names(), ['lines.dat', 'long.dat']);
+  await page.locator('.open-part').nth(0).click(); await page.getByRole('button', { name: 'Close long.dat' }).click(); await settle(); is('the shown part stays', [await names(), (await lines())[0]], [['lines.dat'], '0 Lines']);
+  is('asks for a closed part with changes', await asks(), true);
+
   // A file of the list is dropped on the text. proves: TXT-031
   await page.locator('.left .row', { hasText: '3001.dat' }).dragTo(line(1)); await settle();
   is('dropped above the line', (await lines())[0], '1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat'); await press('Control+z');
   // Files of the system are dropped on the page. proves: TXT-082
   const drop = () => page.evaluate(() => { const data = new DataTransfer(); for (const [name, text] of [['notes.txt', 'x'], ['Dropped.DAT', '0 Dropped'], ['b.dat', '0 b']]) data.items.add(new File([text], name)); document.querySelector('.cm-content').dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true })); });
   await drop(); await page.getByRole('tab', { name: 'Dropped.DAT' }).waitFor(); await settle(); is('dropped file is open', await lines(), ['0 Dropped']); is('only the first one', await names(), ['lines.dat', 'Dropped.DAT']);
+  is('other files are refused', await page.evaluate(() => { const data = new DataTransfer(); data.items.add(new File(['x'], 'notes.txt')); const event = new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }); document.querySelector('.left').dispatchEvent(event); return event.defaultPrevented; }), true);
+  await settle(); is('and it says which can be opened', await page.locator('.toast').innerText(), 'Only .dat files can be opened');
   // A file that can't be read. proves: TXT-036
   await page.evaluate(() => { window.showOpenFilePicker = async () => [{ name: 'gone.dat', getFile: async () => { throw new DOMException('It is gone', 'NotFoundError'); } }]; });
   await press('Control+o'); await page.waitForTimeout(200); is('says that it is gone', /gone/.test(await page.locator('.toast').innerText()), true); is('and opens nothing', (await names()).length, 2);
 
   // Leaving with changes. proves: TXT-084
   await go(1); await type('!'); is('asks before leaving', await asks(), true);
-  await press('Control+z');
+  await page.locator('.open-part').nth(1).click({ button: 'middle' }); await settle(); is('the middle button closes', await names(), ['lines.dat']);
   return out;
 }

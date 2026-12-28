@@ -1,11 +1,13 @@
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use dioxus::prelude::*;
-use editor::{Keys, Mark, Show, Span, Tab};
+use editor::{Keys, Span};
 use ldraw::{Issue, IssueKind, Repair, Severity};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
-use super::Issues;
+use super::looks::level;
+use super::show;
 use crate::app::{App, use_app};
 use crate::controls::Icon;
 
@@ -17,27 +19,22 @@ const FEW: usize = 8;
 
 /// What is wrong with the part, with a way to repair it.
 #[component]
-pub fn Problems(issues: Issues) -> Element {
+pub fn Problems(issues: Arc<[Issue]>) -> Element {
     let app = use_app();
     if app.editor.read().part().is_none() {
         return rsx! { p { class: "note", "Open a part to begin." } };
     }
-    let count = |severity: Severity, one: &str, several: &str| {
-        let count = issues.0.iter().filter(|issue| issue.kind.severity() == severity).count();
-        (count > 0).then(|| format!("{count} {}", if count == 1 { one } else { several }))
+    let count = |severity: Severity| {
+        let count = issues.iter().filter(|issue| issue.kind.severity() == severity).count();
+        (count > 0).then(|| format!("{count} {}{}", level(severity), if count == 1 { "" } else { "s" }))
     };
-    let counts = [
-        count(Severity::Error, "error", "errors"),
-        count(Severity::Warning, "warning", "warnings"),
-        count(Severity::Hint, "hint", "hints"),
-    ];
-    let counts = counts.into_iter().flatten().collect::<Vec<_>>().join(", ");
-    let mut kinds: Vec<IssueKind> =
-        issues.0.iter().map(|issue| issue.kind).collect::<BTreeSet<_>>().into_iter().collect();
-    kinds.sort_by_key(|kind| kind.severity());
+    let counts = [Severity::Error, Severity::Warning, Severity::Hint].into_iter().filter_map(count);
+    let counts = counts.collect::<Vec<_>>().join(", ");
+    let kinds: BTreeSet<(Severity, IssueKind)> =
+        issues.iter().map(|issue| (issue.kind.severity(), issue.kind)).collect();
     rsx! {
         div { class: "text-panel",
-            if issues.0.is_empty() {
+            if issues.is_empty() {
                 div { class: "row",
                     Icon { name: "ok" }
                     span { "No problems" }
@@ -45,13 +42,13 @@ pub fn Problems(issues: Issues) -> Element {
             } else {
                 div { class: "problem-counts",
                     span { role: "status", "{counts}" }
-                    button { title: "Everything that can be repaired without a loss", onclick: move |_| app.run("fix-all"), "Fix all" }
-                    button {
+                    button { class: "text-action", title: "Everything that can be repaired without a loss", onclick: move |_| app.run("fix-all"), "Fix all" }
+                    button { class: "text-action",
                         title: "The list as text, for other programs",
                         onclick: {
                             let issues = issues.clone();
                             move |_| {
-                                let text = app.editor.peek().describe(&issues.0);
+                                let text = app.editor.peek().describe(&issues);
                                 spawn_local(copy(app, text));
                             }
                         },
@@ -59,7 +56,7 @@ pub fn Problems(issues: Issues) -> Element {
                     }
                 }
             }
-            for kind in kinds {
+            for (_, kind) in kinds {
                 Kind { key: "{kind:?}", kind, issues: issues.clone() }
             }
         }
@@ -68,9 +65,9 @@ pub fn Problems(issues: Issues) -> Element {
 
 /// All problems of one kind. If there are several, a line above them stands for all.
 #[component]
-fn Kind(kind: IssueKind, issues: Issues) -> Element {
+fn Kind(kind: IssueKind, issues: Arc<[Issue]>) -> Element {
     let app = use_app();
-    let own: Vec<Issue> = issues.0.iter().filter(|issue| issue.kind == kind).cloned().collect();
+    let own: Vec<Issue> = issues.iter().filter(|issue| issue.kind == kind).cloned().collect();
     let mut is_open = use_signal(|| own.len() <= FEW);
     let mut most = use_signal(|| MOST);
     if let [only] = &own[..] {
@@ -78,20 +75,18 @@ fn Kind(kind: IssueKind, issues: Issues) -> Element {
     }
     let shown = if is_open() { own.len().min(most()) } else { 0 };
     let rest = own.len() - shown;
-    let inspect = {
-        let own = own.clone();
-        move |_| {
-            app.change(|editor| editor.inspect(&own));
-        }
+    let lines = own.clone();
+    let inspect = move |_| {
+        app.change(|editor| editor.inspect(&lines));
     };
     rsx! {
-        div { class: "row problem {level(kind)}",
+        div { class: "row problem level-{level(kind.severity())}",
             button { class: "problem-go", aria_expanded: is_open(), onclick: move |_| is_open.toggle(),
                 Icon { name: "problem" }
                 small { "{own.len()} ×" }
                 span { {kind.words().replace("{}", "…")} }
             }
-            button { title: "Select all lines with it", onclick: inspect, "Select" }
+            button { class: "text-action", title: "Select all lines with it", onclick: inspect, "Select" }
             FixButton { issues: own.clone() }
         }
         div { class: "problem-group", hidden: !is_open(),
@@ -110,14 +105,18 @@ fn Problem(issue: Issue) -> Element {
     let app = use_app();
     let editor = app.editor.read();
     let Some(part) = editor.part() else { return rsx! {} };
-    let position = issue.line.and_then(|line| part.document().position(line));
-    let line = position.map(|position| (position + 1).to_string()).unwrap_or_default();
+    let document = part.document();
+    let position = issue.line.and_then(|line| document.position(line));
+    let number = position.map(|position| (position + 1).to_string()).unwrap_or_default();
+    // Without a line it is about the beginning.
+    let position = position.unwrap_or_default();
+    let end = issue.line.and_then(|line| document.line(line)).map_or(0, |line| line.text().len());
     rsx! {
-        div { class: "row problem {level(issue.kind)}",
-            button { class: "problem-go", title: "Go to the line", onclick: move |_| go_to(app, position),
+        div { class: "row problem level-{level(issue.kind.severity())}",
+            button { class: "problem-go", title: "Go to the line", onclick: move |_| show(app, Span::within(position, 0..end), Keys::Text),
                 Icon { name: "problem" }
-                small { "{line}" }
-                span { "{issue.words(part.document())}" }
+                small { "{number}" }
+                span { "{issue.words(document)}" }
             }
             FixButton { issues: vec![issue.clone()] }
         }
@@ -133,35 +132,13 @@ fn FixButton(issues: Vec<Issue>) -> Element {
     let count = issues.len();
     let label = if count == 1 { words.to_owned() } else { format!("{words}, all {count}") };
     let hint = if matches!(repair, Repair::Loses(_)) { "Something of the part is gone then" } else { "" };
-    let done = if count == 1 { "Problem fixed".to_owned() } else { format!("{count} problems fixed") };
-    let fix = move |_| {
-        if app.change(|editor| editor.fix(&issues)).is_some() {
-            app.say_done(&*done);
-        }
+    let fix = move |_| match app.change(|editor| editor.fix(&issues)) {
+        Some(1) => app.say_done("Problem fixed"),
+        Some(count) => app.say_done(format!("{count} problems fixed")),
+        None => {}
     };
     rsx! {
-        button { title: hint, onclick: fix, "{label}" }
-    }
-}
-
-/// Selects a line in the text, or shows the beginning of the part.
-fn go_to(mut app: App, line: Option<usize>) {
-    let position = line.unwrap_or_default();
-    app.change(|editor| editor.put_cursor(position..position + 1, 0));
-    let end = app.editor.peek().part().and_then(|part| Some(part.document().line_at(line?)?.text().len()));
-    let span =
-        Span { start: Mark { line: position, column: 0 }, end: Mark { line: position, column: end.unwrap_or(0) } };
-    app.viewing.with_mut(|viewing| {
-        viewing.writing.tab = Tab::Text;
-        viewing.writing.show = Some(Show { span, keys: Keys::Text });
-    });
-}
-
-const fn level(kind: IssueKind) -> &'static str {
-    match kind.severity() {
-        Severity::Error => "level-error",
-        Severity::Warning => "level-warning",
-        Severity::Hint => "level-hint",
+        button { class: "text-action", title: hint, onclick: fix, "{label}" }
     }
 }
 

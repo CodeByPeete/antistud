@@ -497,32 +497,37 @@ impl Document {
     }
 
     /// The positions of lines in `before` that say something else now, each with the positions of the lines that are
-    /// there instead. Both are in order and none touches another.
+    /// there instead. Both are in order and none touches another. `before` is another Document of the same part.
     pub fn changed_ranges(&self, before: &Self) -> Vec<(Range<usize>, Range<usize>)> {
-        let same = |pair: &(&Arc<Line>, &Arc<Line>)| Arc::ptr_eq(pair.0, pair.1) || pair.0.text == pair.1.text;
-        if self.len() != before.len() {
-            let start = self.lines.iter().zip(&before.lines).take_while(same).count();
-            let longest = self.len().min(before.len()) - start;
-            let end = self.lines.iter().rev().zip(before.lines.iter().rev()).take(longest).take_while(same).count();
-            return vec![(start..before.len() - end, start..self.len() - end)];
-        }
-        let mut ranges: Vec<Range<usize>> = Vec::new();
-        let pairs = self.lines.iter().zip(&before.lines).enumerate();
-        for (at, _) in pairs.filter(|(_, pair)| !same(pair)) {
-            match ranges.last_mut() {
-                Some(last) if last.end == at => last.end += 1,
-                _ => ranges.push(at..at + 1),
+        let (start, end) = self.same_ends(before);
+        let (last, last_before) = (self.len() - end, before.len() - end);
+        let mut ranges = Vec::new();
+        let (mut old, mut new) = (start, start);
+        for now in start..=last {
+            // Lines never change their order, so what is between two that are in both belongs together.
+            let same = |line: &Arc<Line>| before.position(line.id).filter(|at| before.lines[*at].text == line.text);
+            let at = if now == last { Some(last_before) } else { same(&self.lines[now]) };
+            let Some(at) = at.filter(|at| *at >= old) else { continue };
+            if (old, new) != (at, now) {
+                ranges.push((old..at, new..now));
             }
+            (old, new) = (at + 1, now + 1);
         }
-        ranges.into_iter().map(|range| (range.clone(), range)).collect()
+        ranges
     }
 
-    /// What is different in `self` compared with an earlier or later Document of the same part.
-    pub fn difference(&self, other: &Self) -> Difference {
+    /// How many lines at the beginning and at the end are the same as in another Document.
+    fn same_ends(&self, other: &Self) -> (usize, usize) {
         let same = |pair: &(&Arc<Line>, &Arc<Line>)| Arc::ptr_eq(pair.0, pair.1);
         let start = self.lines.iter().zip(&other.lines).take_while(same).count();
         let longest = self.len().min(other.len()) - start;
         let end = self.lines.iter().rev().zip(other.lines.iter().rev()).take(longest).take_while(same).count();
+        (start, end)
+    }
+
+    /// What is different in `self` compared with an earlier or later Document of the same part.
+    pub fn difference(&self, other: &Self) -> Difference {
+        let (start, end) = self.same_ends(other);
         let mut before: HashMap<LineId, (usize, &Arc<Line>)> = (start..other.len() - end)
             .zip(other.lines.iter().skip(start))
             .map(|(at, line)| (line.id, (at, line)))

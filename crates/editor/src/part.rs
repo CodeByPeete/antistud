@@ -173,17 +173,37 @@ impl Part {
         let Moment { document, selection } = &mut next;
         selection.lines.retain(|id| document.position(*id).is_some());
         selection.inside.retain(|(id, _)| document.position(*id).is_some());
+        let before = self.document().clone();
         self.history.change(next, step);
-        self.check_tie();
-        self.version += 1;
+        self.settle(&before);
     }
 
     /// Goes to another moment that was there before.
     pub(crate) fn travel(&mut self, go: impl FnOnce(&mut History) -> bool) -> bool {
         self.drag = None;
+        let before = self.document().clone();
         let went = go(&mut self.history);
-        self.check_tie();
-        self.version += u64::from(went);
+        if went {
+            self.settle(&before);
+        }
         went
+    }
+
+    /// Lets everything that belongs to lines fit the part as it is now.
+    fn settle(&mut self, before: &Document) {
+        let now = &self.history.now().document;
+        self.marked.retain(|line| now.position(*line).is_some());
+        // Without its line, the text cursor goes to what is there instead, or else to the line before, as in the text.
+        let lost = self.cursor.filter(|(line, _)| now.position(*line).is_none());
+        if let Some(at) = lost.and_then(|(line, _)| before.position(line)) {
+            let instead = now.changed_ranges(before).into_iter().find(|(old, _)| old.contains(&at));
+            let at = instead.map_or(0, |(_, new)| new.start.saturating_sub(usize::from(new.is_empty())));
+            self.cursor = now.line_at(at).map(|line| (line.id(), 0));
+            if self.marked.is_empty() {
+                self.marked.extend(self.cursor.map(|(line, _)| line));
+            }
+        }
+        self.check_tie();
+        self.version += 1;
     }
 }

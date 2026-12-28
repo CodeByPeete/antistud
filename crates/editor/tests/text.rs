@@ -39,6 +39,25 @@ fn after(before: &str, lines: std::ops::Range<usize>, commands: &[&str]) -> Stri
     text(&editor)
 }
 
+/// The line of the cursor may be gone after a change. The text shows the cursor elsewhere then, and commands work there.
+#[test]
+fn commands_work_where_the_cursor_is_after_undo() {
+    let mut editor = editor("0 a\n0 b\n0 c");
+    editor.put_cursor(1..2, 3).unwrap();
+    // Enter behind `0 b`, which goes back again.
+    editor.write(&[(1..2, vec!["0 b", ""])], Step::New).unwrap();
+    editor.put_cursor(2..3, 0).unwrap();
+    for id in ["undo", "toggle-comment"] {
+        editor.run(&mut Viewing::default(), id).unwrap();
+    }
+    assert_eq!(text(&editor), "0 a\n0 // 0 b\n0 c");
+
+    // What a file is replaced with, and that all lines are gone.
+    let content = "0 // 3 16 0 0 0 1 0 0 0 1 0";
+    assert_eq!(after(&format!("0 a\n{BOX}"), 1..2, &["inline-plain", "toggle-comment"]), format!("0 a\n{content}"));
+    assert_eq!(after(EDGE, 0..1, &["delete", "toggle-comment"]), "0 // ");
+}
+
 /// proves: GEA-179 GEA-180 INT-377 FMT-093 FMT-093b TXT-065 TXT-066 GEB-058
 #[test]
 fn commands_change_whole_lines() {

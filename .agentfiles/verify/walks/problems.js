@@ -32,7 +32,20 @@ async (page, url, pictures) => {
   await press('Enter'); await page.getByLabel('Replace with').fill('20 0'); await button('Replace and next'); is('one replaced', (await lines())[3], '4 16 0 0 0 20 0 0 0 10 0 10 10 0'); is('and on', await place(), '4 : 25');
   await button('Replace all'); is('all replaced', (await lines()).filter((line) => line.includes('10 0')), []); await button('Undo', page.locator('.toast')); is('all are one step', (await lines())[3], '4 16 0 0 0 20 0 0 0 10 0 10 10 0');
   await press('Control+z'); await page.getByLabel('Find', { exact: true }).fill('FAULTY'); await settle(); is('any case', await page.locator('.finder small').innerText(), '1 found'); await button('Aa'); is('the same case', await page.locator('.finder small').innerText(), 'Nothing found');
+  await button('Aa'); await page.getByLabel('Find', { exact: true }).fill('10 0'); await settle();
+  await page.locator('.cm-line').nth(4).click(); await press('Home'); await press('Shift+ArrowDown'); await press('Shift+End'); await button('In selection'); is('only in the selected lines', await page.locator('.finder small').innerText(), '2 found');
   await page.getByLabel('Find', { exact: true }).focus(); await press('Escape'); is('closed', await page.locator('.finder').count(), 0); is('the text has the keys', await page.evaluate(() => document.activeElement.className.includes('cm-content')), true);
+
+  // A tool shows what it would do: its lines aren't checked yet, and nothing can be typed.
+  const waved = () => page.locator('.cm-line:has(.token-error)').allTextContents().then((all) => all.map((text) => text[0]));
+  const before = [await lines(), await waved()]; await button('Sort'); await page.locator('.line-new').first().waitFor(); const tried = await lines();
+  is('sorted lines are shown', tried.slice(3, 8).map((text) => text[0]).join(''), '11224'); is('without the marks of the old ones', await waved(), ['3']);
+  await page.locator('.cm-line').nth(1).click(); await page.waitForTimeout(500); await page.keyboard.type('x'); await press('Enter'); is('nothing is typed', await lines(), tried); is('and it says why', await page.locator('.toast').innerText(), 'Apply the tool or leave it first');
+  await button('All tools'); is('the marks are back', [await lines(), await waved()], before);
+  await page.locator('.cm-line').nth(1).click(); await page.evaluate(() => document.activeElement.blur()); await press('i');
+  await button('Add edges'); await page.locator('.line-new').first().waitFor(); await shot('tried'); is('new lines are shown at the cursor', (await lines())[2], '2 24 0 10 0 10 0 0');
+  await tab(/^Problems/); await page.locator('.problem', { hasText: 'Its edges cross' }).locator('.problem-go').click(); await page.waitForTimeout(500); is('goes to the line of the problem', await place(), '4 : 33');
+  await button('All tools'); await page.evaluate(() => document.activeElement.blur()); await press('i');
 
   // The list. proves: TXT-033 TXT-055 TXT-091 TXT-092
   await tab(/^Problems/); await shot('list');
@@ -53,6 +66,9 @@ async (page, url, pictures) => {
   is('says what the file says', [await field('Description').inputValue(), await field('File name').inputValue(), await field('Kind').inputValue(), await field('Corner direction').inputValue()], ['Faulty', 'other.dat', 'Unofficial_Part', 'CERTIFY CCW']); await shot('header');
   await field('Description').fill('Brick  1 x  1'); await press('Enter'); await field('Licence').selectOption({ label: 'CC0 1.0' }); await field('Category').selectOption('Brick'); await field('Keywords').fill('one, two\nthree'); await press('Tab'); await settle();
   await field('Author').fill(''); await press('Tab'); is('says what is missing', await page.locator('.form em').allInnerTexts(), ['There is no author']); await field('Author').fill('Ann [ann1]'); await press('Tab'); await shot('header-filled');
+  // What is typed counts for the commands by keys, even before the field is left.
+  await field('Description').fill('Plate'); await press('Control+z'); is('undo takes back what is typed', await field('Description').inputValue(), 'Brick  1 x  1');
+  await field('Author').fill(' Ann [ann1] '); await press('Tab'); is('shown as it is written', await field('Author').inputValue(), 'Ann [ann1]');
   await tab('Text'); is('written into the part', (await lines()).slice(0, 13), ['0 Brick  1 x  1', '0 Name: other.dat', '0 Author: Ann [ann1]', '0 !LDRAW_ORG Unofficial_Part', '0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt', '', '0 BFC CERTIFY CCW', '', '0 !CATEGORY Brick', '0 !KEYWORDS one, two', '0 !KEYWORDS three', '', '4 16 10 0 0 0 0 0 0 10 0 10 10 0']);
   is('still no problems', await page.locator('.tabs sup').count(), 0);
   return out;

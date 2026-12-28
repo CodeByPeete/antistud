@@ -1,13 +1,11 @@
 mod finder;
 mod header;
 mod lines;
+mod looks;
 mod problems;
 
-use std::sync::Arc;
-
 use dioxus::prelude::*;
-use editor::Tab;
-use ldraw::Issue;
+use editor::{Keys, Show, Span, Tab};
 
 use crate::app::{App, use_app, use_viewing};
 use crate::controls::{IconButton, Tabs};
@@ -16,16 +14,6 @@ use header::HeaderForm;
 use lines::Writer;
 use problems::Problems;
 
-/// What is wrong with a part, for components.
-#[derive(Clone)]
-struct Issues(Arc<[Issue]>);
-
-impl PartialEq for Issues {
-    fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
-    }
-}
-
 const TABS: [(Tab, &str); 3] = [(Tab::Text, "Text"), (Tab::Header, "Header"), (Tab::Problems, "Problems")];
 
 /// What is written in the part: its lines, its header and what is wrong.
@@ -33,37 +21,31 @@ const TABS: [(Tab, &str); 3] = [(Tab::Text, "Text"), (Tab::Header, "Header"), (T
 pub fn TextPlace() -> Element {
     let mut app = use_app();
     let writer = use_context_provider(|| Writer::new(app));
-    let issues = use_memo(move || Issues(app.editor.read().issues()));
+    let issues = use_memo(move || app.editor.read().issues());
     let writing = use_viewing(|viewing| viewing.writing);
     let size = use_viewing(|viewing| viewing.places.text_size);
-    use_effect({
-        let writer = writer.clone();
-        move || {
-            writer.follow(&app.editor.read(), &issues.read().0);
-            if let Some(show) = writing.read().show {
-                writer.show(show);
-                app.viewing.write().writing.show = None;
-            }
-        }
-    });
-    use_effect({
-        let writer = writer.clone();
-        move || {
-            size.read();
-            writer.measure();
+    let main = use_viewing(|viewing| viewing.display.main);
+    use_effect(move || {
+        // Both change how the lines look.
+        size.read();
+        main.read();
+        writer.follow(&app.editor.read(), &issues.read());
+        if let Some(show) = writing.read().show {
+            writer.show(show);
+            app.viewing.write().writing.show = None;
         }
     });
     let mount = move |event: Event<MountedData>| {
         if let Some(parent) = event.downcast::<web_sys::Element>() {
             writer.mount(parent);
-            writer.follow(&app.editor.peek(), &issues.peek().0);
+            writer.follow(&app.editor.peek(), &issues.peek());
         }
     };
     let choose = move |at: usize| {
         app.viewing.with_mut(|viewing| (viewing.writing.tab, viewing.places.text) = (TABS[at].0, true));
     };
     let tab = writing.read().tab;
-    let count = issues.read().0.len();
+    let count = issues.read().len();
     rsx! {
         section { class: "text",
             div { class: "tabs-line",
@@ -97,6 +79,15 @@ pub fn TextPlace() -> Element {
             }
         }
     }
+}
+
+/// Selects some text and shows it. Commands for lines work on its lines then.
+fn show(mut app: App, span: Span, keys: Keys) {
+    app.change(|editor| editor.put_cursor(span.lines(), span.end.column));
+    app.viewing.with_mut(|viewing| {
+        viewing.writing.tab = Tab::Text;
+        viewing.writing.show = Some(Show { span, keys });
+    });
 }
 
 /// The commands beside the text and what is on their buttons.
