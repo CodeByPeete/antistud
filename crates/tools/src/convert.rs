@@ -2,7 +2,7 @@ use ldraw::{Shape, ShapeKind};
 
 use crate::draft::{Draft, Extent, Piece, ShapeId};
 use crate::settings::{choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 choice! {
     /// What lines become.
@@ -44,18 +44,14 @@ impl Operation for ConvertLines {
             LineKind::Plain => (ShapeKind::Conditional, plain),
         };
         let lines = Extent::Selection.shapes(&draft, |piece| piece.shape.kind() == from);
-        if lines.is_empty() {
-            let what = if self.to == LineKind::Plain { "conditional lines" } else { "lines" };
-            return Err(Refusal::NeedsSelection(what.into()));
-        }
+        let what = if self.to == LineKind::Plain { "conditional lines" } else { "lines" };
+        Refusal::unless_selected(!lines.is_empty(), what)?;
         let new: Vec<_> = lines.into_iter().filter_map(|id| Some((id, convert(&draft, draft.get(id)?)?))).collect();
-        if new.is_empty() {
-            return Err(Refusal::Impossible("None of the lines is where exactly two surfaces meet".into()));
-        }
-        let counts = vec![Count::new(new.len(), "line converted", "lines converted")];
+        Refusal::unless(!new.is_empty(), "None of the lines is where exactly two surfaces meet")?;
+        let count = new.len();
         for (id, shape) in new {
             draft.swap(id, [shape]);
         }
-        Ok(Output { edit: draft.finish(), select: Select::Added, counts, ..Output::default() })
+        Ok(draft.finish(Select::Added).count(count, "line converted", "lines converted"))
     }
 }

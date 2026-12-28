@@ -6,7 +6,7 @@ use mesh::{Vector, VertexKey};
 
 use crate::draft::{Corner, Draft, Extent, Piece, ShapeId};
 use crate::settings::{choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 use crate::triangles::split_quads;
 
 /// How many places the new points have.
@@ -132,10 +132,10 @@ impl Operation for Subdivide {
             draft.move_corners(&rounder);
         }
         draft.round_corners(corners(&draft, &new), PLACES);
-        let mut counts = vec![Count::new(new.len(), "surface", "surfaces")];
-        if !conditional.is_empty() {
-            counts.push(Count::new(conditional.len(), "conditional line removed", "conditional lines removed"));
-        }
-        Ok(Output { edit: draft.finish(), select: Select::Added, counts, ..Output::default() })
+        Ok(draft.finish(Select::Added).count(new.len(), "surface", "surfaces").count(
+            conditional.len(),
+            "conditional line removed",
+            "conditional lines removed",
+        ))
     }
 }

@@ -92,9 +92,7 @@ impl MakeText {
 impl Operation for MakeText {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let text = self.text.trim();
-        if text.is_empty() {
-            return Err(Refusal::Impossible("There is no text yet".into()));
-        }
+        Refusal::unless(!text.is_empty(), "There is no text yet")?;
         if text.chars().count() > CHARACTERS {
             return Err(WrongSetting { id: "text".into() }.into());
         }
@@ -111,9 +109,7 @@ impl Operation for MakeText {
             letters.push(letter);
         }
         let highest = letters.iter().map(|letter| letter.height).fold(0.0, f64::max);
-        if highest <= 0.0 {
-            return Err(Refusal::Impossible("The font has nothing to draw for this text".into()));
-        }
+        Refusal::unless(highest > 0.0, "The font has nothing to draw for this text")?;
         let groups = letters.chunks(if self.background == Background::One { letters.len() } else { 1 });
         let scale = self.height.to_f64() / highest;
         let groups: Option<Vec<_>> = groups.map(|group| self.triangles(group, scale)).collect();
@@ -122,9 +118,7 @@ impl Operation for MakeText {
             Shape::triangle(colour, corners.map(|corner| corner.to() * Decimal::new(1, PLACES))).flipped()
         });
         let shapes: Vec<Shape> = shapes.collect();
-        if shapes.is_empty() {
-            return Err(Refusal::Impossible("The text is too small, make it higher".into()));
-        }
+        Refusal::unless(!shapes.is_empty(), "The text is too small, make it higher")?;
         let about = vec![
             format!("0 !LPE Font         : {}", self.font),
             format!("0 !LPE Font size    : {}", self.size),

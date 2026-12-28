@@ -9,7 +9,7 @@ use crate::draft::{Corner, Draft, Extent, Piece, ShapeId};
 use crate::rectangles::join_triangles;
 use crate::settings::{Kind, Meant, Start, choice, settings};
 use crate::sound::tidied;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 choice! {
     /// Where points go.
@@ -161,12 +161,9 @@ impl Operation for JoinPoints {
         let mut draft = Draft::new(input);
         let points = Extent::Selection.corners(&draft)?;
         let moves = self.moves(&mut draft, points);
-        if moves.is_empty() {
-            return Err(Refusal::Impossible("There is nothing that the points could be moved to".into()));
-        }
+        Refusal::unless(!moves.is_empty(), "There is nothing that the points could be moved to")?;
         draft.move_corners(&moves);
         draft.clean_all();
-        let counts = vec![Count::new(moves.len(), "point moved", "points moved")];
-        Ok(Output { edit: draft.finish(), select: Select::These(<_>::default()), counts, ..Output::default() })
+        Ok(draft.finish(Select::These(<_>::default())).count(moves.len(), "point moved", "points moved"))
     }
 }

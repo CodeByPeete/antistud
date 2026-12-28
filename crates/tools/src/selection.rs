@@ -45,6 +45,11 @@ pub fn keyed(points: impl IntoIterator<Item = Point>) -> BTreeMap<VertexKey, Poi
 }
 
 impl Selection {
+    /// Points alone.
+    pub(crate) fn of_points(points: impl IntoIterator<Item = Point>) -> Self {
+        Self { points: keyed(points), ..Self::default() }
+    }
+
     /// Whether nothing is selected.
     pub fn is_empty(&self) -> bool {
         self.lines.is_empty() && self.inside.is_empty() && self.points.is_empty()

@@ -5,7 +5,7 @@ use ldraw::{Change, Compiled, Edit, LineId, Meaning, Place, Shape, Solid, SolidD
 use mesh::Vector;
 
 use crate::settings::{choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 choice! {
     /// Which bodies are written as triangles.
@@ -28,9 +28,7 @@ impl Operation for CombineSolids {
         let is_shown =
             |meaning: &Meaning| matches!(meaning, Meaning::Solid(solid) if matches!(**solid, Solid::Compile(_)));
         let mut shown: Vec<_> = input.document.lines().filter(|line| is_shown(line.meaning())).collect();
-        if shown.is_empty() {
-            return Err(Refusal::Impossible("The part has no line that shows a solid body".into()));
-        }
+        Refusal::unless(!shown.is_empty(), "The part has no line that shows a solid body")?;
         let bodies = compile(input.document, SolidDetail::Full);
         let bodies: HashMap<LineId, Compiled> = bodies.into_iter().map(|body| (body.line, body)).collect();
         if self.bodies == Bodies::Selected {
@@ -39,9 +37,7 @@ impl Operation for CombineSolids {
                 let mut body = bodies.get(&line.id()).into_iter().flat_map(Compiled::triangles);
                 is_selected(line.id()) || body.any(|(_, origin)| is_selected(origin.line))
             });
-            if shown.is_empty() {
-                return Err(Refusal::NeedsSelection("a solid body".into()));
-            }
+            Refusal::unless_selected(!shown.is_empty(), "a solid body")?;
         }
         let (mut changes, mut triangles, mut unknown) = (Vec::new(), 0, 0);
         for line in shown {
@@ -59,11 +55,8 @@ impl Operation for CombineSolids {
             changes.push(Change::Replace(line.id(), format!("0 // Inlined: {}", line.text())));
             changes.push(Change::Insert(Place::After(line.id()), texts));
         }
-        let counts = vec![
-            Count::new(triangles, "triangle", "triangles"),
-            Count::new(unknown, "line without a body", "lines without a body"),
-        ];
-        Ok(Output { edit: Edit { changes }, select: Select::Added, counts, ..Output::default() })
+        let output = Output::new(Edit { changes }, Select::Added).count(triangles, "triangle", "triangles");
+        Ok(output.count(unknown, "line without a body", "lines without a body"))
     }
 }
 

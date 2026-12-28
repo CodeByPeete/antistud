@@ -1,11 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use ldraw::{Change, Edit, LineId, Place, Point, Shape, ShapeKind};
+use ldraw::{Change, LineId, Place, Point, Shape, ShapeKind};
 use mesh::VertexKey;
 
 use crate::settings::choice;
 use crate::sound::{rounded_point, sound};
-use crate::tool::{Input, Refusal};
+use crate::tool::{Input, Output, Refusal, Select};
 
 /// The number of a point. Points with the same [`VertexKey`] have the same one.
 pub(crate) type Corner = usize;
@@ -29,7 +29,7 @@ impl Extent {
 
     /// The part's own surfaces it means.
     pub(crate) fn faces(self, draft: &Draft) -> Result<Vec<ShapeId>, Refusal> {
-        self.unless_empty(self.shapes(draft, Piece::is_face), "surfaces")
+        self.needed(self.shapes(draft, Piece::is_face), "surfaces")
     }
 
     /// The points it means, by x, y and z: also those of selected shapes, whether the part or a file has them.
@@ -39,12 +39,11 @@ impl Extent {
             Self::Part => draft.corners().collect(),
             Self::Selection => draft.sorted(draft.selected_points.iter().chain(selected).copied()),
         };
-        self.unless_empty(corners, "points")
+        self.needed(corners, "points")
     }
 
-    fn unless_empty<T>(self, found: Vec<T>, what: &'static str) -> Result<Vec<T>, Refusal> {
-        let is_missing = self == Self::Selection && found.is_empty();
-        if is_missing { Err(Refusal::NeedsSelection(what.into())) } else { Ok(found) }
+    fn needed<T>(self, found: Vec<T>, what: &'static str) -> Result<Vec<T>, Refusal> {
+        Refusal::unless_selected(self == Self::Part || !found.is_empty(), what).map(|()| found)
     }
 }
 
@@ -371,8 +370,8 @@ impl Draft {
         (twice.len() == faces).then(|| self.sorted(twice))
     }
 
-    /// What has to change in the part.
-    pub fn finish(self) -> Edit {
+    /// What has to change in the part, and what is selected afterwards.
+    pub fn finish(self, select: Select) -> Output {
         let shapes = self.pieces.into_iter().filter_map(|piece| match piece.source {
             Source::Line(line) if piece.gone => Some(Change::Remove(line)),
             Source::Line(line) if piece.changed => Some(Change::Replace(line, piece.shape.to_string())),
@@ -381,6 +380,6 @@ impl Draft {
             }
             _ => None,
         });
-        shapes.chain(self.others).collect()
+        Output::new(shapes.chain(self.others).collect(), select)
     }
 }

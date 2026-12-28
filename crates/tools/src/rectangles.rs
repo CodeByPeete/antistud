@@ -8,7 +8,7 @@ use crate::adding::turned;
 use crate::draft::{Draft, Extent, Pair, ShapeId};
 use crate::settings::{Kind, Unit, settings};
 use crate::sound::{is_line, tidied};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 /// Joined triangles and what became of them while showing the result.
 const JOINED: Colour = Colour::Code(14);
@@ -199,12 +199,11 @@ impl Operation for JoinRectangles {
                 lines.into_iter().for_each(|line| _ = draft.remove(line));
             }
         }
-        let counts = vec![
-            Count::new(quads, "pair of triangles joined", "pairs of triangles joined"),
-            Count::new(rectangles, "rect primitive", "rect primitives"),
-            Count::new(conditional, "conditional line removed", "conditional lines removed"),
-            Count::new(edges, "line removed", "lines removed"),
-        ];
-        Ok(Output { edit: draft.finish(), select: Select::These(<_>::default()), counts, ..Output::default() })
+        Ok(draft
+            .finish(Select::These(<_>::default()))
+            .count(quads, "pair of triangles joined", "pairs of triangles joined")
+            .count(rectangles, "rect primitive", "rect primitives")
+            .count(conditional, "conditional line removed", "conditional lines removed")
+            .count(edges, "line removed", "lines removed"))
     }
 }

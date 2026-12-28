@@ -6,7 +6,7 @@ use mesh::{Join, Near, Vector, VertexKey, divide};
 
 use crate::crossing::finished;
 use crate::settings::{Kind, settings};
-use crate::tool::{Count, Hidden, Input, Operation, Output, Refusal};
+use crate::tool::{Hidden, Input, Operation, Output, Refusal};
 
 /// Shorter cuts don't count.
 const SAME: f64 = 1e-4;
@@ -111,9 +111,7 @@ fn colour(piece: &Shape, faces: &[Vec<Vector>]) -> Colour {
 impl Operation for CutCrossing {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let selected: Vec<_> = input.selected_shapes().filter(|(_, shape)| can_cut(shape.kind())).collect();
-        if selected.is_empty() {
-            return Err(Refusal::NeedsSelection("surfaces or lines".into()));
-        }
+        Refusal::unless_selected(!selected.is_empty(), "surfaces or lines")?;
         let mut faces = input.flattened().shapes;
         faces.retain(|placed| placed.shape.kind().is_face());
         let selected_faces = selected.iter().filter(|(_, shape)| shape.kind().is_face());
@@ -142,11 +140,6 @@ impl Operation for CutCrossing {
         }
         pieces.sort_by_key(|piece| !piece.kind().is_face());
         let count = |kind| pieces.iter().filter(|piece| piece.kind() == kind).count();
-        let counts = vec![
-            Count::new(count(ShapeKind::Triangle), "triangle", "triangles"),
-            Count::new(count(ShapeKind::Line), "line", "lines"),
-            Count::new(count(ShapeKind::Conditional), "conditional line", "conditional lines"),
-        ];
         let hide = self.alone.then(|| {
             let is_rest = |drawn| match drawn {
                 Drawn::Shape(shape) => shape.kind().is_face(),
@@ -156,6 +149,9 @@ impl Operation for CutCrossing {
             let rest = rest.map(|line| line.id()).filter(|line| !removed.contains(line));
             Hidden { lines: rest.chain(input.hidden.lines.iter().copied()).collect(), ..Hidden::default() }
         });
-        Ok(Output { hide, counts, ..Output::replacing(removed, input.place, &pieces) })
+        Ok(Output { hide, ..Output::replacing(removed, input.place, &pieces) }
+            .count(count(ShapeKind::Triangle), "triangle", "triangles")
+            .count(count(ShapeKind::Line), "line", "lines")
+            .count(count(ShapeKind::Conditional), "conditional line", "conditional lines"))
     }
 }

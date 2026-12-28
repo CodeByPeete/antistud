@@ -176,9 +176,7 @@ impl Operation for Halve {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let head = input.document.lines().take_while(|line| is_head(line)).count();
         let body: Vec<_> = input.document.lines().skip(head).collect();
-        if body.is_empty() {
-            return Err(Refusal::Impossible("The part draws nothing".into()));
-        }
+        Refusal::unless(!body.is_empty(), "The part draws nothing")?;
         let knife = self.knife();
         // Everything with its side, together with the lines before it that only count for the next one.
         let mut sorted: Vec<(Half, Vec<String>)> = Vec::new();

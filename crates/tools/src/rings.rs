@@ -5,7 +5,7 @@ use ldraw::primitive::{Band, Form, Primitive};
 use ldraw::{Colour, Document, Found, Meaning, Reference, Shape};
 use mesh::{Matrix, Placement, Vector};
 
-use crate::primitive::{Part, added, made};
+use crate::primitive::{Part, made};
 use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
 use crate::tool::{Count, Input, Operation, Output, Refusal};
 use stack::{PLACES, Stack, stack};
@@ -131,22 +131,17 @@ impl Operation for RingsAndCones {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let [a, b] = [self.radius1, self.radius2].map(|radius| radius.round_places(PLACES));
         let (from, to) = (a.min(b), a.max(b));
-        if from == to {
-            return Err(Refusal::Impossible("Both radii are the same".into()));
-        }
+        Refusal::unless(from != to, "Both radii are the same")?;
         let Some((lines, deviation)) = self.primitives(input, from, to)? else {
-            return match self.otherwise {
-                Otherwise::Surfaces => Ok(made(input.place, Vec::new(), &self.surfaces(from, to)?)),
-                Otherwise::Nothing => {
-                    Err(Refusal::Impossible("Found no primitives that fit between these radii".into()))
-                }
-            };
+            let why = "Found no primitives that fit between these radii";
+            Refusal::unless(self.otherwise == Otherwise::Surfaces, why)?;
+            return Ok(made(input.place, Vec::new(), &self.surfaces(from, to)?));
         };
         let words = ["primitive", "primitives"].map(|word| match format!("{deviation:.4}") {
             deviation if deviation == "0.0000" => word.into(),
             deviation => format!("{word} with {deviation} deviation").into(),
         });
-        let count = Count { number: lines.len(), words };
-        Ok(added(input.place, lines, vec![count]))
+        let counts = vec![Count { number: lines.len(), words }];
+        Ok(Output { counts, ..Output::adding(input.place, lines) })
     }
 }

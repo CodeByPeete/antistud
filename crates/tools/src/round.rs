@@ -22,9 +22,7 @@ settings! {
 impl Operation for Round {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut grip = input.grip(self.neighbours, Tidy::Usual);
-        if grip.is_empty() {
-            return Err(Refusal::NeedsSelection("what you want to round".into()));
-        }
+        Refusal::unless_selected(!grip.is_empty(), "what you want to round")?;
         let point = |point: Point| self.axes.choose(rounded_point(point, self.coordinates as i32), point);
         let edit = grip.changed(false, point, |whole| Placement {
             matrix: whole.placement.matrix.map(|value| rounded(value, self.matrices as i32)),

@@ -6,7 +6,7 @@ use mesh::{Join, Vector, divide};
 
 use crate::crossing::finished;
 use crate::settings::settings;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal};
 
 /// How far a point of the outline may be from the plane of the others.
 const FLAT: f64 = 1e-3;
@@ -32,13 +32,9 @@ impl Operation for Pattern {
                 _ => {}
             }
         }
-        if outline.is_empty() {
-            return Err(Refusal::NeedsSelection("the edges of an outline".into()));
-        }
+        Refusal::unless_selected(!outline.is_empty(), "the edges of an outline")?;
         let divided = divide(plane(&outline)?, &[], outline, Join::Nearest).ok_or(NO_AREA)?;
-        if divided.has_open_end() {
-            return Err(Refusal::Impossible("The outline has an open end".into()));
-        }
+        Refusal::unless(!divided.has_open_end(), "The outline has an open end")?;
         let triangles = divided.areas().into_iter().flat_map(|area| {
             let colour = colour(&area, &colours);
             area.into_iter().filter_map(move |corners| finished(Shape::triangle(colour, corners)))
@@ -47,8 +43,7 @@ impl Operation for Pattern {
         if triangles.is_empty() {
             return Err(NO_AREA);
         }
-        let counts = vec![Count::new(triangles.len(), "triangle", "triangles")];
-        Ok(Output { select: Select::Added, counts, ..Output::replacing([], input.place, &triangles) })
+        Ok(Output::adding(input.place, &triangles).count(triangles.len(), "triangle", "triangles"))
     }
 }
 
@@ -71,10 +66,8 @@ fn plane(outline: &[[Point; 2]]) -> Result<Vector, Refusal> {
     let across = across.iter().max_by(longer).ok_or(NO_AREA)?;
     let side = fronts(&ways[0]).first().map_or(0.0, |front| front.dot(*across));
     let front = (*across * side).unit().ok_or(NO_AREA)?;
-    match points.iter().all(|point| (*point - first).dot(front).abs() <= FLAT) {
-        true => Ok(front),
-        false => Err(Refusal::Impossible("The outline isn't flat".into())),
-    }
+    let is_flat = points.iter().all(|point| (*point - first).dot(front).abs() <= FLAT);
+    Refusal::unless(is_flat, "The outline isn't flat").map(|()| front)
 }
 
 /// The colour of the lines that run through an area; the one with the longest lines if there are several.

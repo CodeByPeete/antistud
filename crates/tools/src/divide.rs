@@ -7,7 +7,7 @@ use mesh::{Vector, VertexKey};
 use crate::draft::{Corner, Draft, Extent, Piece, ShapeId};
 use crate::rectangles::join_triangles;
 use crate::settings::{Kind, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 settings! {
     /// Cuts edges into equal parts, together with everything that shares them.
@@ -128,16 +128,11 @@ impl Operation for SplitLines {
         let at_points = points.iter().flat_map(|corner| draft.at(*corner)).flat_map(|(_, piece)| piece.edges());
         let between = at_points.filter(|edge| edge.iter().all(|corner| points.contains(corner)));
         let edges: HashSet<_> = of_shapes.chain(between).filter(|[a, b]| a != b).collect();
-        if edges.is_empty() {
-            return Err(Refusal::NeedsSelection("lines, surfaces or both ends of an edge".into()));
-        }
+        Refusal::unless_selected(!edges.is_empty(), "lines, surfaces or both ends of an edge")?;
         let first = draft.next();
         let shapes = cut_edges(&mut draft, &edges, &Cut::into_equal(self.parts));
         join_triangles(&mut draft, first);
-        let counts = vec![
-            Count::new(edges.len(), "edge split", "edges split"),
-            Count::new(shapes, "shape divided", "shapes divided"),
-        ];
-        Ok(Output { edit: draft.finish(), select: Select::These(<_>::default()), counts, ..Output::default() })
+        let output = draft.finish(Select::These(<_>::default())).count(edges.len(), "edge split", "edges split");
+        Ok(output.count(shapes, "shape divided", "shapes divided"))
     }
 }

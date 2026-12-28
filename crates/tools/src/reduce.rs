@@ -5,7 +5,7 @@ use mesh::Vector;
 
 use crate::draft::{Corner, Draft, Extent, Piece};
 use crate::settings::{Kind, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 use crate::triangles::split_quads;
 
 /// How many degrees a surface may turn.
@@ -69,10 +69,7 @@ impl Operation for Reduce {
             }
             draft.clean_all();
         }
-        if count == 0 {
-            return Err(Refusal::Impossible("The form of the part needs all its points".into()));
-        }
-        let counts = vec![Count::new(count, "point left out", "points left out")];
-        Ok(Output { edit: draft.finish(), counts, ..Output::default() })
+        Refusal::unless(count > 0, "The form of the part needs all its points")?;
+        Ok(draft.finish(Select::Same).count(count, "point left out", "points left out"))
     }
 }

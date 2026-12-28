@@ -5,7 +5,7 @@ use crate::draft::{Draft, Extent, ShapeId};
 use crate::rectangles::RECTANGLES;
 use crate::settings::{Kind, settings};
 use crate::sound::is_line;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 settings! {
     /// Splits every quad into two triangles.
@@ -53,13 +53,9 @@ impl Operation for SplitTriangles {
         let faces = self.scope.shapes(&draft, |piece| self.quads && piece.is_face());
         let before = faces.len();
         let quads = split_quads(&mut draft, faces).len() - before;
-        if quads + primitives == 0 && self.scope == Extent::Selection {
-            return Err(Refusal::NeedsSelection(if self.quads { "quads" } else { "rect primitives" }.into()));
-        }
-        let counts = vec![
-            Count::new(quads, "quad split", "quads split"),
-            Count::new(primitives, "rect primitive taken apart", "rect primitives taken apart"),
-        ];
-        Ok(Output { edit: draft.finish(), select: Select::Added, counts, ..Output::default() })
+        let is_enough = quads + primitives > 0 || self.scope == Extent::Part;
+        Refusal::unless_selected(is_enough, if self.quads { "quads" } else { "rect primitives" })?;
+        let output = draft.finish(Select::Added).count(quads, "quad split", "quads split");
+        Ok(output.count(primitives, "rect primitive taken apart", "rect primitives taken apart"))
     }
 }

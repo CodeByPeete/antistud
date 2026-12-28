@@ -6,7 +6,7 @@ use ldraw::{Change, Colour, Document, Drawn, Edit, LineId};
 
 use crate::Selection;
 use crate::settings::{Kind, choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 choice! {
     /// What decides the order of lines.
@@ -105,8 +105,8 @@ impl Operation for Sort {
         }
         let order: Vec<usize> = blocks.into_iter().flat_map(|block| block.positions).collect();
         let (edit, selection) = reorder(document, start, &order, input.selection);
-        let count = Count::new(edit.changes.len(), "line moved", "lines moved");
-        Ok(Output { edit, select: Select::These(selection), counts: vec![count], ..Output::default() })
+        let count = edit.changes.len();
+        Ok(Output::new(edit, Select::These(selection)).count(count, "line moved", "lines moved"))
     }
 }
 

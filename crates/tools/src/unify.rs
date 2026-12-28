@@ -4,10 +4,10 @@ use decimal::Decimal;
 use ldraw::Point;
 use mesh::{Near, Vector};
 
+use crate::Selection;
 use crate::draft::{Corner, Draft, Extent, Piece};
 use crate::settings::{Kind, Unit, choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
-use crate::{Selection, keyed};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 choice! {
     /// What points are joined with.
@@ -108,8 +108,7 @@ impl Operation for JoinClosePoints {
         }
         let points = draft.round_corners(joined, 6);
         draft.clean_all();
-        let counts = vec![Count::new(count, "point joined", "points joined")];
-        let select = Select::These(Selection { points: keyed(points), ..Selection::default() });
-        Ok(Output { edit: draft.finish(), select, counts, ..Output::default() })
+        let select = Select::These(Selection::of_points(points));
+        Ok(draft.finish(select).count(count, "point joined", "points joined"))
     }
 }

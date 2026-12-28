@@ -4,7 +4,7 @@ use ldraw::{Colour, Shape, ShapeKind};
 
 use crate::draft::{Draft, Extent, Pair, Piece, ShapeId};
 use crate::settings::settings;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 settings! {
     /// Turns the common side of two triangles, so that it joins their other corners.
@@ -45,9 +45,7 @@ impl Operation for TurnDiagonal {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let selected = Extent::Selection.shapes(&draft, |_| true);
-        if selected.is_empty() {
-            return Err(Refusal::NeedsSelection("two triangles with a common side".into()));
-        }
+        Refusal::unless_selected(!selected.is_empty(), "two triangles with a common side")?;
         let triangles = Extent::Selection.shapes(&draft, |piece| piece.shape.kind() == ShapeKind::Triangle);
         let colour = |id: ShapeId| draft.get(id).map(|piece| piece.shape.colour);
         // Among more than two triangles their colour tells which ones belong together.
@@ -80,10 +78,7 @@ impl Operation for TurnDiagonal {
             draft.swap(id, [shape]);
             turned += 1;
         }
-        let counts = vec![
-            Count::new(pairs.len(), "diagonal turned", "diagonals turned"),
-            Count::new(turned, "other shape begins at its next corner", "other shapes begin at their next corner"),
-        ];
-        Ok(Output { edit: draft.finish(), select: Select::Added, counts, ..Output::default() })
+        let output = draft.finish(Select::Added).count(pairs.len(), "diagonal turned", "diagonals turned");
+        Ok(output.count(turned, "other shape begins at its next corner", "other shapes begin at their next corner"))
     }
 }

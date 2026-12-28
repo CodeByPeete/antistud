@@ -2,10 +2,10 @@ use std::collections::HashSet;
 
 use decimal::Decimal;
 use ldraw::primitive::{Band, Form, Primitive, Side, Torus};
-use ldraw::{Change, Document, Drawn, Edit, Place, Shape, ShapeKind};
+use ldraw::{Document, Drawn, Place, Shape, ShapeKind};
 
 use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
-use crate::tool::{Count, Input, NewFile, Operation, Output, Refusal, Select};
+use crate::tool::{Input, NewFile, Operation, Output, Refusal};
 
 choice! {
     /// What a primitive looks like.
@@ -161,11 +161,8 @@ impl MakePrimitive {
 
 impl Operation for MakePrimitive {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        if self.look == Look::Torus && self.side == TorusSide::Inside && self.major <= self.minor {
-            return Err(Refusal::Impossible(
-                "The inside of a torus needs a radius larger than that of its tube".into(),
-            ));
-        }
+        let is_closed = self.look == Look::Torus && self.side == TorusSide::Inside && self.major <= self.minor;
+        Refusal::unless(!is_closed, "The inside of a torus needs a radius larger than that of its tube")?;
         let primitive = self.primitive()?;
         let file = NewFile {
             path: format!("p/{}", primitive.name().replace('\\', "/")),
@@ -176,29 +173,13 @@ impl Operation for MakePrimitive {
     }
 }
 
-/// What a tool answers that adds these lines.
-pub(crate) fn added(place: Place, lines: Vec<String>, counts: Vec<Count>) -> Output {
-    Output {
-        edit: Edit { changes: vec![Change::Insert(place, lines)] },
-        select: Select::Added,
-        counts,
-        ..Output::default()
-    }
-}
-
 /// What a tool answers that adds these shapes, below lines that say something about them.
-pub(crate) fn made(place: Place, mut lines: Vec<String>, shapes: &[Shape]) -> Output {
-    let count = |wanted: &[ShapeKind], one, several| {
-        Count::new(shapes.iter().filter(|shape| wanted.contains(&shape.kind())).count(), one, several)
-    };
-    let mut counts = vec![
-        count(&[ShapeKind::Triangle, ShapeKind::Quad], "surface", "surfaces"),
-        count(&[ShapeKind::Line], "edge", "edges"),
-        count(&[ShapeKind::Conditional], "conditional line", "conditional lines"),
-    ];
-    counts.retain(|count| count.number > 0);
-    lines.extend(shapes.iter().map(ToString::to_string));
-    added(place, lines, counts)
+pub(crate) fn made(place: Place, about: Vec<String>, shapes: &[Shape]) -> Output {
+    let count = |kinds: &[ShapeKind]| shapes.iter().filter(|shape| kinds.contains(&shape.kind())).count();
+    Output::adding(place, about.into_iter().chain(shapes.iter().map(ToString::to_string)))
+        .count(count(&[ShapeKind::Triangle, ShapeKind::Quad]), "surface", "surfaces")
+        .count(count(&[ShapeKind::Line]), "edge", "edges")
+        .count(count(&[ShapeKind::Conditional]), "conditional line", "conditional lines")
 }
 
 /// How much of a sample a text has.

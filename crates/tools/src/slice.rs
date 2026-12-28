@@ -10,7 +10,7 @@ use crate::crossing::finished;
 use crate::draft::{Draft, Extent, Piece, ShapeId};
 use crate::rectangles::join_triangles;
 use crate::settings::{Kind, Start, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 settings! {
     /// Cuts the selected surfaces out of all others that are shown behind or in front of them, like a stencil. The pieces lie on the
@@ -68,9 +68,7 @@ impl Operation for Slice {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let stencils = Extent::Selection.shapes(&draft, Piece::is_face);
-        if stencils.is_empty() {
-            return Err(Refusal::NeedsSelection("the surfaces to cut out".into()));
-        }
+        Refusal::unless_selected(!stencils.is_empty(), "the surfaces to cut out")?;
         let is_target = |line| !input.selection.lines.contains(&line) && !input.hidden.lines.contains(&line);
         let others = draft.pieces().filter(|(_, piece)| piece.is_face() && piece.line().is_some_and(is_target));
         let targets: Vec<Seen> = others.flat_map(|(id, piece)| self.seen(id, &piece.shape)).collect();
@@ -94,7 +92,7 @@ impl Operation for Slice {
             join_triangles(&mut draft, first);
         }
         let pieces = draft.pieces().filter(|(id, _)| *id >= first).count();
-        let counts = vec![Count::new(pieces, "piece", "pieces"), Count::new(surfaces, "cut surface", "cut surfaces")];
-        Ok(Output { edit: draft.finish(), select: Select::These(<_>::default()), counts, ..Output::default() })
+        let output = draft.finish(Select::These(<_>::default())).count(pieces, "piece", "pieces");
+        Ok(output.count(surfaces, "cut surface", "cut surfaces"))
     }
 }

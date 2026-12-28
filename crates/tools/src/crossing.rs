@@ -7,7 +7,7 @@ use mesh::{Near, VertexKey, united};
 
 use crate::settings::{choice, settings};
 use crate::sound::{rounded_point, sound};
-use crate::tool::{Count, Input, Operation, Output, Refusal};
+use crate::tool::{Input, Operation, Output, Refusal};
 use crate::{Scope, keyed};
 
 /// Shorter lines are left out.
@@ -33,16 +33,13 @@ impl Operation for CrossingEdges {
         let faces = shapes.iter().filter(|placed| placed.shape.kind().is_face()).zip(files);
         let faces = faces.filter(|(placed, _)| input.is_in(self.scope, placed));
         let (faces, files): (Vec<&[Point]>, Vec<_>) = faces.map(|(placed, file)| (placed.shape.points(), file)).unzip();
-        if faces.is_empty() && self.scope == Scope::Selection {
-            return Err(Refusal::NeedsSelection("surfaces".into()));
-        }
+        Refusal::unless_selected(!faces.is_empty() || self.scope != Scope::Selection, "surfaces")?;
         // What a used file does within itself is right as it is.
         let pairs = neighbours(&faces, input.progress).filter(|(a, b)| files[*a].is_none() || files[*a] != files[*b]);
         let lines: Vec<[Point; 2]> = pairs.flat_map(|(a, b)| meeting_lines(faces[a], faces[b], SHORT)).collect();
         let lines = united(&lines).into_iter().filter_map(|ends| finished(Shape::line(Colour::EDGE, ends)));
         let lines: Vec<Shape> = lines.collect();
-        let counts = vec![Count::new(lines.len(), "edge", "edges")];
-        Ok(Output { counts, ..Output::replacing([], input.place, &lines) })
+        Ok(Output::replacing([], input.place, &lines).count(lines.len(), "edge", "edges"))
     }
 }
 
@@ -138,10 +135,8 @@ impl Operation for CrossingPoints {
             }
         }
         let points = keyed(found.into_iter().map(|point| point.map(|value| value.round_places(PLACES))));
-        let points = points.values().filter_map(|point| Shape::new(ShapeKind::Vertex, Colour::MAIN, &[*point]));
-        let points: Vec<Shape> = points.collect();
-        let counts = vec![Count::new(points.len(), "point", "points")];
-        Ok(Output { counts, ..Output::replacing([], input.place, &points) })
+        let new = points.values().filter_map(|point| Shape::new(ShapeKind::Vertex, Colour::MAIN, &[*point]));
+        Ok(Output::replacing([], input.place, new).count(points.len(), "point", "points"))
     }
 }
 

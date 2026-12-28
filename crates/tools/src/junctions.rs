@@ -1,10 +1,10 @@
 use decimal::Decimal;
 
+use crate::Selection;
 use crate::draft::{Draft, Extent, Piece};
 use crate::join::Edges;
 use crate::settings::{Kind, Unit, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
-use crate::{Selection, keyed};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 /// Farther than anything can be from anything else.
 const ANYWHERE: Decimal = Decimal::new(1_000_000, 0);
@@ -42,8 +42,7 @@ impl Operation for CloseTJunctions {
         if !self.only_find && !found.is_empty() {
             draft.clean_all();
         }
-        let counts = vec![Count::new(found.len(), "T-junction", "T-junctions")];
-        let select = Select::These(Selection { points: keyed(found), ..Selection::default() });
-        Ok(Output { edit: draft.finish(), select, counts, ..Output::default() })
+        let count = found.len();
+        Ok(draft.finish(Select::These(Selection::of_points(found))).count(count, "T-junction", "T-junctions"))
     }
 }

@@ -43,9 +43,7 @@ fn told(input: &Input<'_>, edit: Edit) -> Output {
 
 fn of_selection(input: &Input<'_>, choose: impl Fn(usize, bool) -> Colour) -> Result<Output, Refusal> {
     let edit = recoloured(input, |line| input.selection.lines.contains(&line), choose);
-    if edit.is_empty() {
-        return Err(Refusal::NeedsSelection("what you want to colour".into()));
-    }
+    Refusal::unless_selected(!edit.is_empty(), "what you want to colour")?;
     Ok(told(input, edit))
 }
 

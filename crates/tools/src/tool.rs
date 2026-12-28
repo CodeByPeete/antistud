@@ -133,6 +133,17 @@ pub struct Output {
 }
 
 impl Output {
+    /// These changes, and what is selected afterwards.
+    pub(crate) fn new(edit: Edit, select: Select) -> Self {
+        Self { edit, select, ..Self::default() }
+    }
+
+    /// The same with so many of something made or found, with the words for one and for several.
+    pub(crate) fn count(mut self, number: usize, one: &'static str, several: &'static str) -> Self {
+        self.counts.push(Count::new(number, one, several));
+        self
+    }
+
     /// Of a tool that only changes lines, with the words for one and for several of them. What says the same as before
     /// isn't a change.
     pub(crate) fn changing(input: &Input<'_>, mut edit: Edit, one: &'static str, several: &'static str) -> Self {
@@ -142,8 +153,13 @@ impl Output {
             Change::Reshape(new) => line(&new.id()).is_none_or(|line| line.meaning() != new.meaning()),
             Change::Remove(_) | Change::Insert(..) => true,
         });
-        let counts = vec![Count::new(edit.changes.len(), one, several)];
-        Self { edit, counts, ..Self::default() }
+        let count = edit.changes.len();
+        Self::new(edit, Select::Same).count(count, one, several)
+    }
+
+    /// New lines at a place, which are selected afterwards.
+    pub(crate) fn adding<T: ToString>(place: Place, new: impl IntoIterator<Item = T>) -> Self {
+        Self { select: Select::Added, ..Self::replacing([], place, new) }
     }
 
     /// New lines at a place instead of some others. Nothing is selected afterwards.
@@ -155,7 +171,7 @@ impl Output {
         let new: Vec<String> = new.into_iter().map(|line| line.to_string()).collect();
         let new = (!new.is_empty()).then_some(Change::Insert(place, new));
         let edit = others.into_iter().map(Change::Remove).chain(new).collect();
-        Self { edit, select: Select::These(Selection::default()), ..Self::default() }
+        Self::new(edit, Select::These(Selection::default()))
     }
 }
 
@@ -179,6 +195,18 @@ pub enum Refusal {
     Setting(WrongSetting),
     /// It can't be done with this part; this says why, as a sentence without its full stop.
     Impossible(Cow<'static, str>),
+}
+
+impl Refusal {
+    /// Refuses unless enough is selected; `what` has to be selected otherwise.
+    pub(crate) fn unless_selected(is_selected: bool, what: &'static str) -> Result<(), Self> {
+        if is_selected { Ok(()) } else { Err(Self::NeedsSelection(what.into())) }
+    }
+
+    /// Refuses unless it can be done; `why` says why not, as a sentence without its full stop.
+    pub(crate) fn unless(is_possible: bool, why: &'static str) -> Result<(), Self> {
+        if is_possible { Ok(()) } else { Err(Self::Impossible(why.into())) }
+    }
 }
 
 impl fmt::Display for Refusal {
