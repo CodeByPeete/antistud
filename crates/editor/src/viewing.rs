@@ -238,6 +238,8 @@ pub struct Writing {
     pub search: Option<u32>,
     /// What the page has to show next. It forgets this once it is done.
     pub show: Option<Show>,
+    /// A line that the page has to scroll to, if it isn't seen already. It forgets this too.
+    pub reveal: Option<usize>,
 }
 
 /// The sides of what is written.

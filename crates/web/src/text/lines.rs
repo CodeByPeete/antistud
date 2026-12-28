@@ -32,6 +32,8 @@ extern "C" {
     #[wasm_bindgen(method)]
     fn select(this: &Text, from_line: usize, from_column: usize, to_line: usize, to_column: usize);
     #[wasm_bindgen(method)]
+    fn reveal(this: &Text, line: usize);
+    #[wasm_bindgen(method)]
     fn focus(this: &Text, suggests: bool);
 }
 
@@ -119,16 +121,27 @@ impl Writer {
     pub fn show(self, show: Show) {
         let Some(text) = self.text.cloned() else { return };
         let [start, end] = [show.span.start, show.span.end].map(|mark| {
-            let shown = self.shown.read();
-            let line = self.app.editor.peek().part().and_then(|part| part.document().line_at(mark.line)?.id().into());
-            let position = line.and_then(|line| shown.document.position(line)).unwrap_or(mark.line);
-            let column = shown.document.line_at(position).map_or(0, |line| units(line.text(), mark.column));
+            let position = self.shown_at(mark.line);
+            let column = self.line(position as u32).map_or(0, |line| units(line.text(), mark.column));
             (position, column)
         });
         text.select(start.0, start.1, end.0, end.1);
         if show.keys != Keys::Stay {
             text.focus(show.keys == Keys::Suggestions);
         }
+    }
+
+    /// Scrolls to a line if it isn't seen. The cursor stays where it is.
+    pub fn reveal(self, line: usize) {
+        if let Some(text) = self.text.cloned() {
+            text.reveal(self.shown_at(line));
+        }
+    }
+
+    /// Where a line of the part is shown.
+    fn shown_at(self, position: usize) -> usize {
+        let line = self.app.editor.peek().part().and_then(|part| part.document().line_at(position)?.id().into());
+        line.and_then(|line| self.shown.read().document.position(line)).unwrap_or(position)
     }
 
     /// Lets the keys go to the text.
