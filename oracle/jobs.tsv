@@ -287,6 +287,9 @@ cw.local.rotate	cw.dat	rotate	x=33.3	axes=X	local=true	handle=1.5 0 -2 .6 .8 0 -
 cw.local.scale	cw.dat	scale	x=.5	z=0	local=true	handle=1.5 0 -2 .6 .8 0 -.8 .6 0 0 0 1	px=1.5	pz=-2
 cw.local.swap	cw.dat	swap	pair=YZ	local=true	handle=1 2 3 0 1 0 -1 0 0 0 0 1
 cw.thrice.rotate	cw.dat	rotate	y=40	axes=Y	times=3
+cw.five.round	cw.dat	round	coordinates=5	matrices=5
+fulltest.five.round	fulltest.txt	round	coordinates=5	matrices=5
+3001.five.round	library/parts/3001.dat	round	coordinates=5	matrices=5
 cw.x-only.round	cw.dat	round	coordinates=0	axes=X
 cw.copies.translate	cw.dat	translate	y=24	copy=true	times=3
 cw.copy.swap	cw.dat	swap	pair=XY	copy=true

@@ -69,6 +69,7 @@
 3001.distance1.hand	ok	1	
 3001.edger2-full	ok	78	
 3001.edger2	ok	63	
+3001.five.round	ok	14	
 3001.flatten	ok	1	
 3001.isecalc	ok	6060	
 3001.length.hand	ok	1	
@@ -509,6 +510,7 @@ cw.few.translate	ok	5
 cw.few-with-neighbours.round	ok	74	
 cw.few-with-neighbours.set	ok	5	
 cw.few-with-neighbours.translate	ok	5	
+cw.five.round	ok	212	
 cw.flatten	ok	0	
 cw.free.colour	ok	1	
 cw.like-edge.hand	ok	1	
@@ -733,6 +735,7 @@ fulltest.few.translate	ok	25
 fulltest.few-with-neighbours.round	ok	5	
 fulltest.few-with-neighbours.set	ok	15	
 fulltest.few-with-neighbours.translate	ok	11	
+fulltest.five.round	ok	5452	
 fulltest.flatten	ok	178	
 fulltest.free.solid-colour	ok	698	
 fulltest.intersector	ok	6451	

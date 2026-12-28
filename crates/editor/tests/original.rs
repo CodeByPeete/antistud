@@ -300,3 +300,41 @@ fn typed_numbers_change_lines_in_the_same_way() {
         job.differences(&bench.text(), if job.settings.contains_key("angle") { 5e-5 } else { 1e-9 })
     });
 }
+
+/// Lets a tool work on the lines that are marked in the text, or on the point that is selected alone.
+fn apply_to_text(bench: &mut Bench, job: &Job, tool: &str, settings: &[(&str, &str)]) {
+    if let Some(lines) = job.lines.as_ref().filter(|lines| !lines.is_empty()) {
+        let [first, last] = [lines.first(), lines.last()].map(|number| *number.unwrap());
+        bench.editor.put_cursor(first - 1..last, 0).unwrap();
+    } else if job.points.is_empty() {
+        let all = bench.editor.part().unwrap().document().len();
+        bench.editor.put_cursor(0..all, 0).unwrap();
+    }
+    let tool = tools::TOOLS.iter().find(|own| own.id == tool).unwrap();
+    let mut setup = tool.usual_setup();
+    let given = settings.iter().filter_map(|(name, own)| Some(((*own).to_owned(), job.settings.get(*name)?.clone())));
+    setup.extend(given);
+    bench.editor.apply_now(tool, setup).unwrap();
+}
+
+/// proves: GEA-173 GEA-174 GEA-176
+#[test]
+#[ignore = "needs oracle/setup"]
+fn marked_lines_of_the_text_are_rounded_and_turned_around() {
+    // Marked lines are neighbours of each other.
+    let is_marked = |job: &Job| {
+        let lines = job.lines.iter().flatten().collect::<Vec<_>>();
+        lines.windows(2).all(|pair| pair[0] + 1 == *pair[1])
+    };
+    let names =
+        [("coordinates", "coordinates"), ("matrices", "matrices"), ("axes", "axes"), ("adjacent", "neighbours")];
+    for (theirs, tool, settings) in [("round", "round", &names[..]), ("winding", "flip", &[])] {
+        compare(theirs, |bench, job| {
+            if !is_marked(job) {
+                return Vec::new();
+            }
+            apply_to_text(bench, job, tool, settings);
+            job.differences(&bench.text(), 0.0)
+        });
+    }
+}
