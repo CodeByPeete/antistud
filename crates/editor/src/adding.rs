@@ -2,9 +2,9 @@ use ldraw::{Change, Outline, Point, Reference, Shape, ShapeKind, flatten};
 use mesh::{Placement, Vector, VertexKey};
 use tools::adding::{Rules, distinct, uncrossed};
 use tools::{Refusal, Select, Selection, keyed};
-use viewport::{Frame, Held};
+use viewport::{FaceMode, Frame, Held};
 
-use crate::{Editor, FaceStyle, Problem, Step, Viewing};
+use crate::{Editor, Problem, Step, Viewing};
 
 /// What is added by pressing points.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -196,7 +196,7 @@ impl Adding {
         let is_clockwise = touch.editor.adds_clockwise();
         let rules = Rules {
             // Who looks for bends must be able to make them.
-            allows_invalid: rules.allows_invalid || touch.viewing.eye().display.faces == FaceStyle::Flatness,
+            allows_invalid: rules.allows_invalid || touch.viewing.eye().display.faces == FaceMode::Flatness,
             ..rules.clone()
         };
         // Those that are hidden are there as well.

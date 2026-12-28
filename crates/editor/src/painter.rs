@@ -1,5 +1,4 @@
 mod brush;
-mod bulges;
 mod folds;
 mod images;
 mod pieces;
@@ -9,17 +8,16 @@ use std::sync::Arc;
 
 use ldraw::{
     Audience, Backdrop, Colour, DataLimit, Document, Drawn, FileKey, Item, Library, Line, LineId, Meaning, Outline,
-    Palette, Point, Shape, flatten,
+    Palette, Placed, Point, Shape, flatten,
 };
-use mesh::{Bounds, Matrix, Placement, Vector, VertexKey};
+use mesh::{Bounds, Facet, Fold, Folds, Matrix, Placement, Vector, VertexKey, bulges};
 use tools::Selection;
 use viewport::{Decal, Face, Ink, Instance, Layer, Mark, Model, Occasion, Projection, Scene, Side, Tag};
 
 use crate::carrying::{Carried, Carry};
 
 use brush::{Manner, Tones, UNKNOWN, border, dot, line, marked, turned};
-use bulges::bulges;
-use folds::{Fold, Folds};
+use folds::folds_in;
 use images::{Images, Print};
 use pieces::{Brushes, Maker, Piece, Pieces, Singles, Use, is_drawn, mark_edges, occasion};
 
@@ -189,7 +187,7 @@ impl Painter {
             }
             let beside = carried.iter().filter(|item| what.beside.contains(&item.line));
             let beside = beside.filter_map(|item| Some(subject.document.line_at(item.position)?.meaning()));
-            self.still.paint(&mut maker, subject, still, Fold::all(beside).collect(), &self.carried);
+            self.still.paint(&mut maker, subject, still, folds_in(beside).collect(), &self.carried);
         } else {
             self.still.paint(&mut maker, subject, still, Vec::new(), &self.carried);
             (self.carried, self.carries) = (Group::default(), None);
@@ -307,7 +305,7 @@ fn by_name(chunks: &[Arc<Chunk>]) -> HashMap<LineId, &Arc<Chunk>> {
 }
 
 fn folds_of(entries: &[Entry]) -> impl Iterator<Item = Fold> {
-    Fold::all(entries.iter().map(|entry| entry.line.0.meaning()))
+    folds_in(entries.iter().map(|entry| entry.line.0.meaning()))
 }
 
 fn mark(subject: &Subject<'_>, line: LineId) -> Mark {
@@ -463,13 +461,16 @@ fn empty_box(placement: Placement<f32>, place: &Use) -> Instance {
 /// Bulges depend on the neighbours in other files, so that uses of a file only share a model if theirs are the same.
 /// Answers with the models that are used now, for the next time.
 fn show_bulges(subject: &Subject<'_>, scene: &mut Scene, before: &Bulged) -> Bulged {
-    let shapes = flatten(subject.document, subject.file, &subject.setup.library).shapes;
-    let faces = shapes.iter().zip(bulges(&shapes)).filter(|(placed, _)| placed.shape.kind().is_face());
-    let values: HashMap<_, _> = faces
-        .map(|(placed, bulges)| {
-            ((placed.line.number(), placed.inside.map(u64::from)), (placed.clockwise == Some(true), bulges))
-        })
-        .collect();
+    let mut faces = flatten(subject.document, subject.file, &subject.setup.library).shapes;
+    faces.retain(|placed| placed.shape.kind().is_face());
+    let facets = faces.iter().map(|Placed { shape, clockwise, .. }| Facet {
+        corners: shape.points(),
+        is_clockwise: *clockwise == Some(true),
+    });
+    let facets: Vec<_> = facets.collect();
+    let names = faces.iter().map(|placed| (placed.line.number(), placed.inside.map(u64::from)));
+    let values = facets.iter().map(|facet| facet.is_clockwise).zip(bulges(&facets));
+    let values: HashMap<_, _> = names.zip(values).collect();
     let mut models = Bulged::new();
     for instance in scene.instances.iter_mut().filter(|instance| !instance.model.faces.is_empty()) {
         let bulges = instance.model.faces.iter().map(|face| {

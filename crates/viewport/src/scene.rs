@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use mesh::{Placement, Vector};
+use serde::{Deserialize, Serialize};
 
 use crate::{Decal, Finish, Frame, Trees};
 
@@ -250,7 +251,7 @@ pub struct Scene {
 }
 
 /// How surfaces are coloured.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FaceMode {
     /// In their own colour, seen from both sides.
     #[default]
@@ -318,7 +319,7 @@ pub struct StrokeStyle {
 }
 
 /// Something flat and endless with a pattern, like the ground or a grid.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Pattern {
     /// A point of it, where lines cross.
     pub origin: Vector<f64>,

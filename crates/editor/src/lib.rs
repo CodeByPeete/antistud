@@ -41,7 +41,7 @@ pub use clipboard::Clip;
 pub use command::{Command, Done, Group, Request, commands, counted};
 pub use completion::{Completion, KINDS, Suggestion};
 pub use contents::{Contents, kind_name};
-pub use display::{Display, FaceStyle, LineStyle};
+pub use display::{Display, LineStyle};
 pub use editor::{Editor, Problem};
 pub use hand::{Button, Deed, EditDeed, Hand, Press, Sight, ViewDeed};
 pub use handles::{Handle, HandleLook, Handles, Handling};

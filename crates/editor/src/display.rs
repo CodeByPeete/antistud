@@ -1,32 +1,7 @@
 use serde::{Deserialize, Serialize};
+use viewport::FaceMode;
 
 use crate::settings::known;
-
-/// How surfaces are shown. The commands `faces-…` choose it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum FaceStyle {
-    /// In their own colours.
-    #[default]
-    Own,
-    /// Every shape in a colour of its own.
-    RandomShapes,
-    /// Every subpart in a colour of its own.
-    RandomSubparts,
-    /// Front and back in two colours.
-    Sides,
-    /// Backs in red.
-    MarkedBack,
-    /// Only fronts.
-    FrontOnly,
-    /// How far quads are from flat.
-    Flatness,
-    /// How much the surface bulges.
-    Bulges,
-    /// As the standard says: with materials and pictures.
-    Real,
-    /// Not at all, with their borders instead.
-    Wireframe,
-}
 
 /// Which edges are shown. The commands `lines-…` choose it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,9 +25,9 @@ pub enum LineStyle {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Display {
-    /// How surfaces are shown.
+    /// How surfaces are shown. The commands `faces-…` choose it. Hidden ones have their borders instead.
     #[serde(deserialize_with = "known")]
-    pub faces: FaceStyle,
+    pub faces: FaceMode,
     /// Which edges are shown.
     #[serde(deserialize_with = "known")]
     pub lines: LineStyle,
@@ -101,7 +76,7 @@ pub struct Display {
 impl Default for Display {
     fn default() -> Self {
         Self {
-            faces: FaceStyle::Own,
+            faces: FaceMode::Own,
             lines: LineStyle::AsSeen,
             lit: true,
             smooth: true,

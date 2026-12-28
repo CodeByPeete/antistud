@@ -1,9 +1,9 @@
 use mesh::Vector;
-use viewport::{Direction, USUAL_SCALE, ViewCount, Viewpoint};
+use viewport::{Direction, FaceMode, USUAL_SCALE, ViewCount, Viewpoint};
 
 use super::Action::{Choose, Do, Look};
 use super::{Command, Done, Group, Request, always};
-use crate::{FaceStyle, LineStyle, TextSide, Viewing};
+use crate::{LineStyle, TextSide, Viewing};
 
 /// How far a key moves the picture, in pixels.
 const PAN: f64 = 100.0;
@@ -72,19 +72,19 @@ table! {
         Look(|viewing| viewing.places.share_text(0.5));
     "save-layout" "Save this layout" [] [] always, Do(|_, _| Ok(Done::asked(Request::SaveLayout)));
     "convert-units" "Unit converter" ["Unit Converter"] [] always, Do(|_, _| Ok(Done::asked(Request::ConvertUnits)));
-    "faces-own" "Faces: own colours" ["No Backface Culling"] [] always, display!(faces FaceStyle::Own);
-    "faces-random" "Faces: random colours" ["Random Colours"] [] always, display!(faces FaceStyle::RandomShapes);
+    "faces-own" "Faces: own colours" ["No Backface Culling"] [] always, display!(faces FaceMode::Own);
+    "faces-random" "Faces: random colours" ["Random Colours"] [] always, display!(faces FaceMode::RandomShapes);
     "faces-sides" "Faces: front and back" ["Green Frontfaces / Red Backfaces"] [] always,
-        display!(faces FaceStyle::Sides);
-    "faces-marked-back" "Faces: back in red" ["Red Backfaces"] [] always, display!(faces FaceStyle::MarkedBack);
-    "faces-fronts" "Faces: fronts only" ["Real Backface Culling"] [] always, display!(faces FaceStyle::FrontOnly);
-    "faces-flatness" "Faces: flatness" ["Coplanarity Heatmap"] [] always, display!(faces FaceStyle::Flatness);
-    "faces-bulges" "Faces: bends" ["Convexity Heatmap"] [] always, display!(faces FaceStyle::Bulges);
-    "faces-wireframe" "Faces: wireframe" ["Wireframe"] [] always, display!(faces FaceStyle::Wireframe);
+        display!(faces FaceMode::Sides);
+    "faces-marked-back" "Faces: back in red" ["Red Backfaces"] [] always, display!(faces FaceMode::MarkedBack);
+    "faces-fronts" "Faces: fronts only" ["Real Backface Culling"] [] always, display!(faces FaceMode::FrontOnly);
+    "faces-flatness" "Faces: flatness" ["Coplanarity Heatmap"] [] always, display!(faces FaceMode::Flatness);
+    "faces-bulges" "Faces: bends" ["Convexity Heatmap"] [] always, display!(faces FaceMode::Bulges);
+    "faces-wireframe" "Faces: wireframe" ["Wireframe"] [] always, display!(faces FaceMode::Hidden);
     "faces-random-subparts" "Faces: random colours for subparts" ["Random Colours"] [] always,
-        display!(faces FaceStyle::RandomSubparts);
+        display!(faces FaceMode::RandomInstances);
     "faces-real" "Faces: as in reality" ["BFC + TEXMAP / Materials (LDraw Standard)", "Real Preview"] [] always,
-        display!(faces FaceStyle::Real);
+        display!(faces FaceMode::Real);
     "lines-as-seen" "Lines: as seen" ["Show Lines [Type 2]"] [] always, display!(lines LineStyle::AsSeen);
     "lines-all" "Lines: all" ["Show All"] [] always, display!(lines LineStyle::All);
     "lines-edges" "Lines: no conditional lines" ["Show Lines [Type 2]"] [] always, display!(lines LineStyle::Edges);

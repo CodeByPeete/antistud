@@ -11,7 +11,7 @@ use viewport::{
 
 use super::Stage;
 use crate::theme::Tone;
-use crate::{Adding, Addition, Display, FaceStyle, LineStyle, Theme, Viewing};
+use crate::{Adding, Addition, Display, LineStyle, Theme, Viewing};
 
 /// Black lines are not quite black.
 const BLACK: Tone = [0.02, 0.03, 0.04];
@@ -42,22 +42,10 @@ impl Stage {
     /// How a view looks. `eye` is its place in [`Viewing::eyes`].
     pub fn view(&self, frame: Frame, eye: usize, viewing: &Viewing, theme: &Theme) -> View {
         let display = &viewing.eyes[eye].display;
-        let is_real = display.faces == FaceStyle::Real;
+        let is_real = display.faces == FaceMode::Real;
         let [held, on_held] = if self.is_yellow { ON_YELLOW } else { [theme.held, theme.on_held] };
-        let faces = match display.faces {
-            FaceStyle::Own => FaceMode::Own,
-            FaceStyle::RandomShapes => FaceMode::RandomShapes,
-            FaceStyle::RandomSubparts => FaceMode::RandomInstances,
-            FaceStyle::Sides => FaceMode::Sides,
-            FaceStyle::MarkedBack => FaceMode::MarkedBack,
-            FaceStyle::FrontOnly => FaceMode::FrontOnly,
-            FaceStyle::Flatness => FaceMode::Flatness,
-            FaceStyle::Bulges => FaceMode::Bulges,
-            FaceStyle::Real => FaceMode::Real,
-            FaceStyle::Wireframe => FaceMode::Hidden,
-        };
         let look = Look {
-            faces,
+            faces: display.faces,
             lit: display.lit,
             smooth: display.smooth || is_real,
             strokes: strokes(display, viewing, theme, [held, on_held]),
@@ -108,7 +96,6 @@ impl Stage {
                 origin,
                 axes: [Vector::AXES[0], Vector::AXES[2]],
                 step: STUDS,
-                strong: 0,
                 circles: STUD,
                 colour: colour(0.24),
                 fade: Some((reach * 1.7).max(75.0)),
@@ -118,23 +105,14 @@ impl Stage {
                     strength: if is_dark { 0.6 } else { 0.2 },
                 }),
                 is_before: away[1] < 0.0,
+                ..Pattern::default()
             });
         }
         if display.grid && !display.space_grid {
             let [right, up, _] = frame.camera.orientation.0;
             // Lines are 8 to 80 pixels apart, whatever the size of the part.
             let step = 10_f64.powf((8.0 / frame.camera.scale).log10().ceil()) * display.grid_scale.max(0.01);
-            patterns.push(Pattern {
-                origin: Vector::ZERO,
-                axes: [right, up],
-                step,
-                strong: 10,
-                circles: 0.0,
-                colour: colour(0.18),
-                fade: None,
-                shadow: None,
-                is_before: false,
-            });
+            patterns.push(Pattern { axes: [right, up], step, strong: 10, colour: colour(0.18), ..Pattern::default() });
         }
         patterns
     }
@@ -168,76 +146,61 @@ impl Stage {
 /// All layers from the lowest to the highest.
 fn strokes(display: &Display, viewing: &Viewing, theme: &Theme, [held, on_held]: [Tone; 2]) -> Vec<StrokeStyle> {
     let fixed = |[red, green, blue]: Tone, opacity| StrokeColour::Fixed([red, green, blue, opacity]);
-    let style = |layer, width, colour| StrokeStyle { layer, width, colour, rule: StrokeRule::Always, covered: 0.0 };
-    let above = |layer, width, colour, covered| StrokeStyle { covered, ..style(layer, width, colour) };
-    let is_real = display.faces == FaceStyle::Real;
-    let shows_conditionals = shows_conditionals(display, viewing);
-    let mut strokes = Vec::new();
-    let is_wireframe = display.faces == FaceStyle::Wireframe;
-    if is_wireframe || (display.borders && !is_real) {
-        if is_wireframe || display.inner_borders {
-            strokes.push(style(Layer::InnerBorder, 1.0, fixed(theme.border, 0.7)));
-        }
-        strokes.push(style(Layer::Border, 1.0, fixed(theme.border, 1.0)));
-    }
-    if display.logos {
-        strokes.push(style(Layer::Logo, 1.5, fixed(theme.ink, 0.75)));
-    }
-    let width = viewing.line_width;
+    let [ink, border, held, on_held] = [theme.ink, theme.border, held, on_held].map(|tone| fixed(tone, 1.0));
+    let [control, second_control] = [theme.control, theme.control.map(|part| part / 2.0)].map(|tone| fixed(tone, 1.0));
+    let memory = StrokeColour::Memory([theme.ink, theme.was_seen, theme.never_seen]);
     let colour = match (display.lines, display.faces) {
         (LineStyle::Black, _) => fixed(BLACK, 1.0),
-        (_, FaceStyle::RandomShapes) => StrokeColour::RandomShapes,
-        (_, FaceStyle::RandomSubparts) => StrokeColour::RandomInstances,
-        (_, FaceStyle::Wireframe) => fixed(theme.ink, 1.0),
+        (_, FaceMode::RandomShapes) => StrokeColour::RandomShapes,
+        (_, FaceMode::RandomInstances) => StrokeColour::RandomInstances,
+        (_, FaceMode::Hidden) => ink,
         _ => StrokeColour::Own,
     };
-    let edges = style(Layer::Edge, width, colour);
-    let conditionals = style(Layer::Conditional, width, colour);
-    if shows_conditionals {
-        let memory = StrokeColour::Memory([theme.ink, theme.was_seen, theme.never_seen]);
-        strokes.push(style(Layer::Edge, width.min(1.0), fixed(theme.ink, 0.3)));
-        strokes.push(style(Layer::Conditional, width.max(2.0), memory));
-    } else if width > 0.0 {
-        match display.lines {
-            LineStyle::AsSeen | LineStyle::Black | LineStyle::Conditional => {
-                strokes.extend([StrokeStyle { rule: StrokeRule::Controls, ..conditionals }, edges]);
-            }
-            LineStyle::All => strokes.extend([conditionals, edges]),
-            LineStyle::Edges => strokes.push(edges),
-            LineStyle::Hidden => {}
-        }
-    }
-    if is_real {
-        return strokes;
-    }
-    if display.empty_subparts {
-        strokes.push(style(Layer::Empty, 1.0, fixed(theme.ink, 1.0)));
-    }
-    strokes.push(style(Layer::Guide, 1.5, StrokeColour::Own));
-    if display.lines != LineStyle::Hidden && width > 0.0 {
-        strokes.push(style(Layer::Distance, 2.0, StrokeColour::Own));
-    }
-    if width > 0.0 {
-        strokes.push(style(Layer::Angle, 2.0, StrokeColour::Own));
-    }
-    if display.points {
-        let covered = if display.covered_points { 0.5 } else { 0.0 };
-        strokes.push(above(Layer::Point, 5.0, fixed(theme.point, 1.0), covered));
-    }
-    let [red, green, blue] = theme.control;
-    strokes.push(above(Layer::HeldControl, 3.0, fixed(theme.control, 1.0), 1.0));
-    strokes.push(above(Layer::HeldSecondControl, 3.0, fixed([red / 2.0, green / 2.0, blue / 2.0], 1.0), 1.0));
-    strokes.push(above(Layer::HeldBorder, 2.5, fixed(on_held, 1.0), 0.35));
-    for layer in [Layer::Held, Layer::Preview] {
-        strokes.push(above(layer, 7.0, fixed(on_held, 1.0), 1.0));
-        strokes.push(above(layer, 4.0, fixed(held, 1.0), 1.0));
-    }
-    if display.control_points || shows_conditionals {
-        strokes.push(above(Layer::Control, 5.0, fixed(theme.control, 1.0), 0.5));
-    }
-    strokes.push(above(Layer::HeldPoint, 10.0, fixed(on_held, 1.0), 1.0));
-    strokes.push(above(Layer::HeldPoint, 7.0, fixed(held, 1.0), 1.0));
-    strokes
+    let (width, own) = (viewing.line_width, StrokeColour::Own);
+    let covered_points = if display.covered_points { 0.5 } else { 0.0 };
+
+    // Notes and marks are for those who work on the part.
+    let is_working = display.faces != FaceMode::Real;
+    let is_wireframe = display.faces == FaceMode::Hidden;
+    let has_borders = is_wireframe || display.borders && is_working;
+    let has_inner_borders = is_wireframe || display.inner_borders && has_borders;
+    let has_lines = display.lines != LineStyle::Hidden && width > 0.0;
+    let tells_seen = shows_conditionals(display, viewing);
+    let has_edges = has_lines && !tells_seen;
+    let has_conditionals = has_edges && display.lines != LineStyle::Edges;
+    let has_controls = is_working && (display.control_points || tells_seen);
+    // Whether it is shown, how wide it is, and how much of it is seen behind surfaces.
+    let all = [
+        (has_inner_borders, Layer::InnerBorder, 1.0, fixed(theme.border, 0.7), 0.0),
+        (has_borders, Layer::Border, 1.0, border, 0.0),
+        (display.logos, Layer::Logo, 1.5, fixed(theme.ink, 0.75), 0.0),
+        (tells_seen, Layer::Edge, width.min(1.0), fixed(theme.ink, 0.3), 0.0),
+        (tells_seen, Layer::Conditional, width.max(2.0), memory, 0.0),
+        (has_conditionals, Layer::Conditional, width, colour, 0.0),
+        (has_edges, Layer::Edge, width, colour, 0.0),
+        (is_working && display.empty_subparts, Layer::Empty, 1.0, ink, 0.0),
+        (is_working, Layer::Guide, 1.5, own, 0.0),
+        (is_working && has_lines, Layer::Distance, 2.0, own, 0.0),
+        (is_working && width > 0.0, Layer::Angle, 2.0, own, 0.0),
+        (is_working && display.points, Layer::Point, 5.0, fixed(theme.point, 1.0), covered_points),
+        (is_working, Layer::HeldControl, 3.0, control, 1.0),
+        (is_working, Layer::HeldSecondControl, 3.0, second_control, 1.0),
+        (is_working, Layer::HeldBorder, 2.5, on_held, 0.35),
+        (is_working, Layer::Held, 7.0, on_held, 1.0),
+        (is_working, Layer::Held, 4.0, held, 1.0),
+        (is_working, Layer::Preview, 7.0, on_held, 1.0),
+        (is_working, Layer::Preview, 4.0, held, 1.0),
+        (has_controls, Layer::Control, 5.0, control, 0.5),
+        (is_working, Layer::HeldPoint, 10.0, on_held, 1.0),
+        (is_working, Layer::HeldPoint, 7.0, held, 1.0),
+    ];
+    let shown = all.into_iter().filter(|(is_shown, ..)| *is_shown);
+    let style = |(_, layer, width, colour, covered)| {
+        let is_hinted = layer == Layer::Conditional && !tells_seen && display.lines != LineStyle::All;
+        let rule = if is_hinted { StrokeRule::Controls } else { StrokeRule::Always };
+        StrokeStyle { layer, width, colour, rule, covered }
+    };
+    shown.map(style).collect()
 }
 
 /// Draws what is there of a shape that is on its way into the part, as if the next point was pressed here.

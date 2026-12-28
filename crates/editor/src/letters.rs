@@ -3,9 +3,9 @@
 use decimal::Decimal;
 use ldraw::{Layer, Meaning, Point, ShapeKind};
 use mesh::Vector;
-use viewport::{Area, Frame, Viewpoint};
+use viewport::{Area, FaceMode, Frame, Viewpoint};
 
-use crate::{Editor, FaceStyle, Form, LineStyle, Role, Sketch, Unit, Viewing};
+use crate::{Editor, Form, LineStyle, Role, Sketch, Unit, Viewing};
 
 /// How far lines of words are apart, in pixels.
 const LINE_HEIGHT: f64 = 15.0;
@@ -45,7 +45,7 @@ impl Viewing {
             sketches.push(line(vec![[0.0, y], [frame.area.width, y]], 1.5, Role::Quiet));
             sketches.push(line(vec![[x, 0.0], [x, frame.area.height]], 1.5, Role::Quiet));
         }
-        if display.faces != FaceStyle::Real && self.line_width > 0.0 {
+        if display.faces != FaceMode::Real && self.line_width > 0.0 {
             let hidden = |line| part.hidden().lines.contains(&line);
             let axes = self.handling.pivot(editor.pivot_of(part)).matrix.columns();
             for line in part.contents().measures.iter().copied().filter(|line| !hidden(*line)) {

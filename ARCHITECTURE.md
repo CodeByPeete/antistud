@@ -23,7 +23,7 @@ Arrows only point down.
 | Crate | Owns | Knows nothing of |
 |---|---|---|
 | `decimal` | exact numbers with the original's rules, formulas | everything else |
-| `mesh` | points, planes, placements, `VertexKey`, geometry | LDraw |
+| `mesh` | points, planes, placements, `VertexKey`, geometry, how faces fold and bulge beside each other | LDraw |
 | `ldraw` | the file language, colours, the library, drawing context, `flatten`, inlining, checks and repairs | screens |
 | `tools` | Operations, `Selection`, moving what is selected and in which steps | screens |
 | `viewport` | drawing models, finding what is under a point, how views share the screen and are steered | LDraw, this app |

@@ -7,11 +7,11 @@ use decimal::Decimal;
 use ldraw::{FileKey, LineId, Shape};
 use mesh::{Bounds, Placement, Vector};
 use tools::Axes;
-use viewport::{Camera, Layer, Look, Scene};
+use viewport::{Camera, FaceMode, Layer, Look, Scene};
 
 use crate::painter::{Needs, Painter, Setup, Subject};
 use crate::part::Drag;
-use crate::{Editor, FaceStyle, Handle, Part, PartId, Viewing};
+use crate::{Editor, Handle, Part, PartId, Viewing};
 
 /// The pictures of a part, and what is where in them.
 #[derive(Default)]
@@ -60,9 +60,9 @@ impl Stage {
             limit: viewing.data_limit,
             dims: viewing.sees_through,
             needs: Needs {
-                borders: shows(&|display| display.borders || display.faces == FaceStyle::Wireframe),
+                borders: shows(&|display| display.borders || display.faces == FaceMode::Hidden),
                 logos: shows(&|display| display.logos),
-                bulges: shows(&|display| display.faces == FaceStyle::Bulges),
+                bulges: shows(&|display| display.faces == FaceMode::Bulges),
             },
         };
         let painting = self.painter.paint(&Subject {
