@@ -1,0 +1,366 @@
+{
+  "version": "1.0.0",
+  "date": "2026-12-28T04:30:57+01:00",
+  "model": "claude-opus-5-6",
+  "references": [
+    "ARCHITECTURE.md",
+    ".agentfiles/plan.md",
+    "oracle/fixes.tsv",
+    "branch wt/build-tools-and-solids, dda7562..ba912ba"
+  ],
+  "sessionId": "e9496d83-788d-4d2e-a424-2aad63a91dff",
+  "objective": "Clean pass over the tools side of the part editor: drastically less production code with the same behaviour, and a fix with a test for every bug found",
+  "changes": [
+    {
+      "path": ".agentfiles/building.md",
+      "action": "changed"
+    },
+    {
+      "path": ".agentfiles/verify/walks/tool-form.js",
+      "action": "changed"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/form.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/tests/form.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/meaning.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/outline.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/parse.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/repair.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/solid/compile.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/solid/mod.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/words.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/bounds.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/box_tree.rs",
+      "action": "removed"
+    },
+    {
+      "path": "crates/mesh/src/cells.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/crossing.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/division.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/groups.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/lines.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/near.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/nearest.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/plane.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/solid/tree.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/sweep.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/tests/basics.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/adding.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/align.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/broken.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/colour.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/convert.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/crossing.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/cut_crossing.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/diagonal.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/divide.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/draft.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/edges.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/extrude.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/flip.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/grip.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/halve.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/join.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/junctions.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/overlaps.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/pattern.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/pivot.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/primitive.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/rectangles.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/reduce.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/rings.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/round.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/selection.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/selection/selecting.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/settings.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/slant.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/slice.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/smooth.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/solids.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/sort.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/sound.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/subdivide.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/sweep.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/text.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/text/fonts.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/tool.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/transform.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/triangles.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/typing.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/unify.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/welding.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/tests/cut.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/tests/own.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/tests/repair.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/tests/selecting.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/tests/solids.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/tests/sort.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/inputs.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/panels/tool/fields.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/panels/tool/fonts.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/work.rs",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/fixes.tsv",
+      "action": "changed"
+    }
+  ],
+  "assumptions": [
+    "Lines of code are counted without inline tests, in the scope of the task only.",
+    "A surface with four corners is dented or crossed whichever corner the file names first; the original measures only some corners, so 90 differences to it are wanted and listed in oracle/fixes.tsv.",
+    "Files without any shape, such as missing ones, have no kind; 2 more rows in oracle/fixes.tsv.",
+    "Dividing and copying refuse more than 200,000 results instead of using up the memory."
+  ],
+  "limitations": [
+    "Production code shrank by 5 % (12,145 to 11,518 lines), not drastically: tools 7,817 to 7,237, mesh 2,292 to 2,261, page 1,097 to 1,060; ldraw solid and words grew from 624 to 642 and editor form and job from 315 to 318 because of fixes.",
+    "Two fixes have no automated test: only the font chosen last is applied, and progress starts at 0 with new work.",
+    "The limit of 13 ms for Add edges with 1,293 lines is tight: 9 to 17 ms in the browser while others used the machine, 10 to 20 ms before this pass. One of twelve runs was over it.",
+    "Left as in the original: 'Mark only them' ignores lines across bent quads; solid bodies are no things for Align.",
+    "Left: Align doesn't move references written for textures (0 !:), and Flip doesn't turn them, as Outline doesn't know INVERTNEXT behind 0 !:.",
+    "Left: the limit of work for solids is for one combination, so that very many bodies with very many triangles still take long; a shared limit would change which bodies appear.",
+    "Left: the page writes the whole job for each change of a setting, and searches for shapes with the same plane or direction grow with the number of different planes.",
+    "Left: mesh primitive coverage is used by no command, but its behaviour ADD-015 is listed as proven.",
+    "Left: crates/viewport has a box tree of its own, outside of the scope."
+  ],
+  "status": "done",
+  "summary": "One search by boxes (Near), one grid of points (Cells) and one calculation of where a line meets a triangle in mesh. Names of tools are rows of TOOLS, a setting's label is its documentation, and Operation only runs. Output, Refusal and Draft::finish are the one way to say what a tool adds, changes, counts and refuses; sound alone finishes shapes. Kind::limits and one number field on the page. Fixed: dented quads by any first corner, fronts in clockwise files, lines for textures, slicing and halving that lost fronts or snapped too late, lines ending on a surface, statements that went missing with a line, subfiles that became flat, gaps of Space evenly, sorting a range, kinds of empty files, fonts that are gone, drags that forgot what was typed, and unlimited memory or work in grouping, dividing, copying, sweeping and reading bodies. When merging wt/build-view-and-interaction: remove ID, TITLE and FORMERLY from its placing! macro, as names are in TOOLS, and keep the limit of copies in Placing::run. Checked: formatting, both lints, all tests of tools, mesh, ldraw and editor with the ignored ones, the walks every-tool, make, solids, tool-form, workers and tool-speed on the full build, and check tools, which lists nothing new."
+}
