@@ -14,7 +14,9 @@ After every answer the busy worker becomes the spare one, and the spare one that
 
 ## Some modules are over their line budget
 
-`cli` has 892 lines of 600, `editor` 6,632 of 6,000, and styles, scripts and shaders 3,039 of 2,000.
+Without empty lines, comments and tests `cli` has 826 lines of 600, `editor` 9,541 of 6,000 (with the files side and the
+views merged), and styles, scripts and shaders 3,108 of 2,000. Drawing a part (`painter`, `stage`) is the largest piece of
+`editor` and needs nothing of its commands or files, so it could be a crate of its own.
 
 - **Tags:** debt
 - **Priority:** medium
@@ -81,7 +83,9 @@ Undo took 16 to 25 ms and moving everything 25 to 30 ms, where a frame has 16 ms
 - **Opened:** 2026-12-28 at dd37e9a
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, rows "undo" and "move everything"
 - **Cause:** the safety copy was written for every step of a movement, and the list of used files went through all lines
-- **Fix:** what is held is copied once it is let go, and the list takes the counts that the editor has; 10 to 14 ms now.
+- **Fix:** what is held is copied once it is let go, the list takes the counts that the editor has, and
+  the painter compares lines without copying them. Undo now takes 13.6 ms, typing 13.1 and moving everything 14.0 (medians;
+  12 to 16.4 depending on which core of the processor the browser gets).
   A second window still hears every step, so it is slower while everything of such a part moves.
 
 ## Two cursors in one line tell the editor two overlapping changes
