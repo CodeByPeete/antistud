@@ -1,7 +1,12 @@
+use std::future::{Future, poll_fn};
+use std::pin::Pin;
+use std::task::Poll;
+
 use viewport::{Area, Camera, Frame, Picture, Renderer, Screen, Shot, SurfaceTarget, View, Viewpoint, between, border};
 
 use dioxus::prelude::*;
 use editor::{Appearance, Display, Hand, Hint, Stage, Stages, Theme, Viewing};
+use futures_channel::oneshot;
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{Clamped, JsCast, JsValue};
 use wasm_bindgen_futures::spawn_local;
@@ -134,13 +139,22 @@ pub fn small_view(app: App, frame: Frame) -> View {
 
 /// Gets the graphics chip ready, and again whenever it went away, for example because the machine slept.
 pub fn keep_graphics(mut app: App, element: HtmlCanvasElement, take: impl Fn(Option<(Renderer, Screen)>) + 'static) {
+    // The browser gives WebGL back only to pages that want it.
+    let want = Closure::<dyn Fn(web_sys::Event)>::new(|event: web_sys::Event| event.prevent_default()).into_js_value();
+    // It only fails for things that are no functions.
+    let _ = element.add_event_listener_with_callback("webglcontextlost", want.unchecked_ref());
     // It ends with the canvas.
     spawn(async move {
         for _ in 0..MOST_LOSSES {
+            let mut returned = webgl_returned(&element);
             match Renderer::for_screen(SurfaceTarget::Canvas(element.clone())).await {
-                Ok((renderer, screen, lost)) => {
+                Ok((renderer, screen, mut lost)) => {
                     take(Some((renderer, screen)));
-                    if lost.await.is_err() {
+                    let either = poll_fn(|context| match Pin::new(&mut lost).poll(context) {
+                        Poll::Pending => Pin::new(&mut returned).poll(context),
+                        ready => ready,
+                    });
+                    if either.await.is_err() {
                         return;
                     }
                     take(None);
@@ -153,6 +167,24 @@ pub fn keep_graphics(mut app: App, element: HtmlCanvasElement, take: impl Fn(Opt
         }
         app.fail("The graphics chip keeps failing. Reload the page to try again.");
     });
+}
+
+/// Answers when the browser gives a canvas the WebGL context back that it took away. Only the canvas tells that; with
+/// WebGPU the chip does, see [`Renderer::for_screen`].
+fn webgl_returned(element: &HtmlCanvasElement) -> oneshot::Receiver<()> {
+    let (tell, told) = oneshot::channel();
+    let hear = Closure::once_into_js(move || {
+        // Nobody may be waiting for it.
+        let _ = tell.send(());
+    });
+    let once = web_sys::AddEventListenerOptions::new();
+    once.set_once(true);
+    let _ = element.add_event_listener_with_callback_and_add_event_listener_options(
+        "webglcontextrestored",
+        hear.unchecked_ref(),
+        &once,
+    );
+    told
 }
 
 /// Does something right before the browser draws the page the next time. It gets the time in milliseconds.

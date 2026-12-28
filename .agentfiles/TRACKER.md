@@ -58,6 +58,46 @@ A repair can bring up the next problem, for example a copy that only became one,
 - **Opened:** 2026-12-28 at d0376f7
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, row "open"
 
+## Two builds with tests at once can use up the memory
+
+The system ended a builder at 05:15, as two full builds, two browsers and other programs ran together.
+
+- **Tags:** challenge
+- **Priority:** low
+- **Status:** open
+- **Area:** `crates/web/build`, how builders work together
+- **Opened:** 2026-12-28 at 388af60
+- **Fix:** builders take turns with full builds
+
+## The picture stayed blank after the browser took WebGL away
+
+Browsers without WebGPU take the graphics chip away when they need it, most often on phones. Nothing was drawn anymore until the page was loaded again.
+
+- **Tags:** bug
+- **Class:** an outside resource is taken for granted
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/web/src/views/canvas.rs`
+- **Opened:** 2026-12-28 at db72678
+- **Evidence:** `.agentfiles/verify/walks/graphics.js`
+- **Cause:** `wgpu` tells a lost chip only with WebGPU; with WebGL only the canvas does, and it stays lost unless the page asks for it back
+- **Fix:** the page asks for it back and sets the graphics up again. The walk proves the same for WebGPU.
+- **Related:** The page stopped when the graphics chip went away
+
+## The search preferred other commands to one with exactly the old name
+
+"Top" gave the options for selecting instead of the view from above, although everything should be found by its name in the original.
+
+- **Tags:** bug
+- **Class:** the same rule applied to only some of the names
+- **Priority:** medium
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/editor/src/naming.rs`, `crates/web/src/overlays/search.rs`
+- **Opened:** 2026-12-28 at db72678
+- **Evidence:** test `commands_are_found_by_their_new_and_their_old_names`
+- **Cause:** only the title could match exactly or at the beginning
+- **Fix:** one rule ranks all names of commands and settings
+
 ## Finding what is under the pointer took longer than a frame on big parts
 
 Every shape was compared with the pointer: 55 ms for a press on the largest part, where a frame has 16 ms.
@@ -125,7 +165,7 @@ Sending new shapes to a lost chip ended the whole program; it should set the gra
 - **Opened:** 2026-12-27 at 6362c3d
 - **Evidence:** `createBuffer failed … mappedAtCreation == true`
 - **Cause:** buffers were filled through mapped memory, which fails on a lost chip, and nobody waited for the loss
-- **Fix:** content goes through the queue; `keep_graphics` waits for `Lost` and starts again, ten times at most. The restart itself has no test yet.
+- **Fix:** content goes through the queue; `keep_graphics` waits for `Lost` and starts again, ten times at most. `walks/graphics.js` proves it.
 
 ## The small build used features that browsers don't have
 
