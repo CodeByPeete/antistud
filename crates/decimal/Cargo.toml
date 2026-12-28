@@ -12,3 +12,4 @@ workspace = true
 [dependencies]
 ethnum.workspace = true
 serde.workspace = true
+thiserror.workspace = true

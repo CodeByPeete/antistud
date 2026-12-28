@@ -23,7 +23,7 @@ fn within(value: Decimal, kind: &Kind) -> Decimal {
 pub fn typed(text: &str, kind: &Kind, is_finished: bool) -> Option<String> {
     let text = text.trim();
     // Whole numbers are counts, nobody calculates them.
-    let is_formula = text.replacen(',', ".", 1).parse::<Decimal>().is_err();
+    let is_formula = decimal::typed_number(text).is_none();
     if is_formula && (!is_finished || matches!(kind, Kind::Whole { .. })) {
         return None;
     }

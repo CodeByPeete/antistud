@@ -282,7 +282,7 @@ fn reshaped(line: &Line, issue: &Issue, subject: &Subject<'_>) -> Vec<String> {
     let Meaning::Shape(shape) = line.meaning() else { return vec![line.text().to_owned()] };
     let Some(all @ [a, b, ..]) = shape.points().first_chunk::<4>().copied() else { return Vec::new() };
     let colour = shape.colour;
-    let quad = Quad::new(&all.map(Vector::real));
+    let quad = Quad::new(&all);
     let shapes: Vec<Shape> = match (issue.kind, &issue.detail) {
         (IssueKind::SameControls, _) => vec![Shape::line(colour, [a, b])],
         (IssueKind::Crossed, Detail::Swap(first)) => {

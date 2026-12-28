@@ -35,7 +35,9 @@ serde_json = "1"
 harfrust = { version = "0.16", default-features = false, features = ["std"] }
 unicode-bidi = { version = "0.3", default-features = false, features = ["hardcoded-data"] }
 skrifa = { version = "0.50", default-features = false, features = ["std"] }
+smart-default = "0.7"
 spade = "2.15"
+thiserror = "2"
 tracing = "0.1"
 tracing-wasm = "0.2"
 wasm-bindgen = "0.2"

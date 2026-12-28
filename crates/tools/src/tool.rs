@@ -7,6 +7,7 @@ use ldraw::{
     Change, Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Point, Shape, flatten,
 };
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 use crate::settings::{Field, Settings, Setup, WrongSetting};
 use crate::sound::mending;
@@ -215,15 +216,19 @@ pub struct NewFile {
 }
 
 /// Why a tool can't do anything.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Error)]
 pub enum Refusal {
     /// Something has to be selected first; this says what.
+    #[error("Select {0} first")]
     NeedsSelection(Cow<'static, str>),
     /// All that is selected belongs to used files, which only those files can change.
+    #[error("This belongs to a subpart. Open the subpart to change it")]
     InSubpart,
     /// A setting is wrong.
-    Setting(WrongSetting),
+    #[error(transparent)]
+    Setting(#[from] WrongSetting),
     /// It can't be done with this part; this says why, as a sentence without its full stop.
+    #[error("{0}")]
     Impossible(Cow<'static, str>),
 }
 
@@ -236,25 +241,6 @@ impl Refusal {
     /// Refuses unless it can be done; `why` says why not, as a sentence without its full stop.
     pub(crate) fn unless(is_possible: bool, why: &'static str) -> Result<(), Self> {
         if is_possible { Ok(()) } else { Err(Self::Impossible(why.into())) }
-    }
-}
-
-impl fmt::Display for Refusal {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NeedsSelection(what) => write!(out, "Select {what} first"),
-            Self::InSubpart => out.write_str("This belongs to a subpart. Open the subpart to change it"),
-            Self::Setting(wrong) => wrong.fmt(out),
-            Self::Impossible(why) => out.write_str(why),
-        }
-    }
-}
-
-impl std::error::Error for Refusal {}
-
-impl From<WrongSetting> for Refusal {
-    fn from(wrong: WrongSetting) -> Self {
-        Self::Setting(wrong)
     }
 }
 

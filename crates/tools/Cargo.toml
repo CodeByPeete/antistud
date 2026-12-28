@@ -16,6 +16,7 @@ ldraw.workspace = true
 mesh.workspace = true
 serde.workspace = true
 skrifa.workspace = true
+thiserror.workspace = true
 unicode-bidi.workspace = true
 
 [dev-dependencies]

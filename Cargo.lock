@@ -575,6 +575,7 @@ version = "0.1.0"
 dependencies = [
  "ethnum",
  "serde",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -1084,7 +1085,9 @@ dependencies = [
  "pollster",
  "serde",
  "serde_json",
+ "smart-default",
  "store",
+ "thiserror 2.0.24",
  "tools",
  "tracing",
  "viewport",
@@ -1904,6 +1907,7 @@ dependencies = [
  "oracle",
  "png",
  "serde",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -3046,6 +3050,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
+name = "smart-default"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0eb01866308440fc64d6c44d9e86c5cc17adfe33c4d6eed55da9145044d0ffc1"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "socket2"
 version = "0.6.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3104,6 +3119,7 @@ dependencies = [
  "miniz_oxide 0.8.9",
  "pollster",
  "serde",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -3367,6 +3383,7 @@ dependencies = [
  "oracle",
  "serde",
  "skrifa",
+ "thiserror 2.0.24",
  "unicode-bidi",
 ]
 
@@ -3611,6 +3628,7 @@ dependencies = [
  "mesh",
  "pollster",
  "serde",
+ "thiserror 2.0.24",
  "tracing",
  "wgpu",
 ]

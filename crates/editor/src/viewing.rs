@@ -6,6 +6,7 @@ use viewport::{
 use ldraw::primitive::Quality;
 use ldraw::{Colour, LineId};
 use serde::{Deserialize, Serialize};
+use smart_default::SmartDefault;
 use tools::adding::Rules;
 use tools::{Growth, Kinds, Setup, Snap};
 
@@ -14,18 +15,22 @@ use crate::{Adding, Display, Editor, Handling, LineStyle, PartId, Span, Theme};
 
 /// How the user looks at parts and works on them by hand: what is shown, from where, what the pointer does, and how the
 /// page is arranged. It says nothing about the parts themselves. What only counts for the open parts isn't stored.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, SmartDefault, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Viewing {
     /// The views, named by their place in this list.
+    #[default(vec![Eye::default()])]
     pub eyes: Vec<Eye>,
     /// How they share the room.
+    #[default(Layout::One(0))]
     pub layout: Layout,
     /// The view that was used last.
     pub active: usize,
     /// What the main colour looks like.
+    #[default(Colour::Code(7))]
     pub main: Colour,
     /// How wide edges are, in pixels. 0 hides them.
+    #[default = 1.5]
     pub line_width: f32,
     /// Whether round primitives are drawn with finer curves than their files have.
     pub is_finer: bool,
@@ -53,6 +58,7 @@ pub struct Viewing {
     /// How new shapes are made.
     pub rules: Rules,
     /// Points that are nearer to each other on the screen than this many pixels count as one while something is added.
+    #[default(Some(7))]
     pub merge_distance: Option<u16>,
     /// The shape that is being added.
     #[serde(skip)]
@@ -70,6 +76,7 @@ pub struct Viewing {
     #[serde(deserialize_with = "known")]
     pub unit: Unit,
     /// Colours that differ from the usual ones, for a bright and for a dark page.
+    #[default([Theme::LIGHT, Theme::DARK])]
     pub themes: [Theme; 2],
     /// What the place of the text shows.
     #[serde(skip)]
@@ -276,29 +283,37 @@ impl Show {
 }
 
 /// Which places of the page are open, and how large they are in pixels.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, SmartDefault, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Places {
     /// The left side, with what can be taken from.
+    #[default = true]
     pub left: bool,
     /// The right side, with what can be changed.
+    #[default = true]
     pub right: bool,
     /// The views. Without them, the text has all the room.
+    #[default = true]
     pub views: bool,
     /// The text.
+    #[default = true]
     pub text: bool,
     /// Whether the right side shows the tools and not the selection.
     pub tools: bool,
     /// The width of the left side.
+    #[default = 224.0]
     pub left_width: f64,
     /// The width of the right side.
+    #[default = 248.0]
     pub right_width: f64,
     /// Where the text is.
     #[serde(deserialize_with = "known")]
     pub text_side: TextSide,
     /// How much of the room of the views and the text the text has, from 0 to 1.
+    #[default(TextSide::Below.usual_share())]
     pub text_share: f64,
     /// The same before one of both got nearly all of the room.
+    #[default(TextSide::Below.usual_share())]
     pub text_share_before: f64,
     /// How large the letters of the text are, up to [`Places::LARGEST_TEXT`].
     pub text_size: u8,
@@ -333,39 +348,6 @@ pub enum TextSide {
     Right,
 }
 
-impl Default for Viewing {
-    fn default() -> Self {
-        Self {
-            eyes: vec![Eye::default()],
-            layout: Layout::One(0),
-            active: 0,
-            main: Colour::Code(7),
-            line_width: 1.5,
-            is_finer: false,
-            quality: Quality::default(),
-            aim: Aim::default(),
-            kinds: Kinds::default(),
-            sees_through: false,
-            growth: Growth::default(),
-            act: Act::Select,
-            snap: Snap::default(),
-            handling: Handling::default(),
-            tools: BTreeMap::new(),
-            rules: Rules::default(),
-            merge_distance: Some(7),
-            adding: None,
-            measuring: None,
-            places: Places::default(),
-            shared: Shared::default(),
-            mouse: Mouse::default(),
-            unit: Unit::default(),
-            themes: [Theme::LIGHT, Theme::DARK],
-            writing: Writing::default(),
-            told: None,
-        }
-    }
-}
-
 impl Default for Eye {
     fn default() -> Self {
         Self::from(Viewpoint::FrontTopRight)
@@ -383,25 +365,6 @@ impl From<Viewpoint> for Eye {
             needs_fit: true,
             fitted: None,
             seen: BTreeMap::new(),
-        }
-    }
-}
-
-impl Default for Places {
-    fn default() -> Self {
-        Self {
-            left: true,
-            right: true,
-            views: true,
-            text: true,
-            tools: false,
-            left_width: 224.0,
-            right_width: 248.0,
-            text_side: TextSide::Below,
-            text_share: TextSide::Below.usual_share(),
-            text_share_before: TextSide::Below.usual_share(),
-            text_size: 0,
-            narrow: NarrowPlace::Change,
         }
     }
 }

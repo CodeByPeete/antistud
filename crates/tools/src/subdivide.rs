@@ -1,10 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use decimal::Decimal;
-use ldraw::{Colour, Point, Shape, ShapeKind};
+use ldraw::{Colour, Point, Quad, Shape, ShapeKind};
 use mesh::{Vector, VertexKey};
 
-use crate::adding::dent;
 use crate::draft::{Corner, Draft, Extent, Piece, ShapeId};
 use crate::settings::{choice, settings};
 use crate::sound::{PLACES, rounded_point};
@@ -56,11 +55,9 @@ fn corners(draft: &Draft, faces: &BTreeSet<ShapeId>) -> BTreeSet<Corner> {
 /// Whether a surface can keep its front after some of its corners have moved a bit: a quad with a dent can, but not one
 /// that lies on itself.
 fn keeps_front(before: &Shape, after: &Shape) -> bool {
-    let front = |corners: [Point; 3]| (corners[1] - corners[0]).cross(corners[2] - corners[0]);
-    let halves = |points: &[Point], first: usize| match points {
-        [a, b, c, d] if first == 0 => [front([*a, *b, *c]), front([*c, *d, *a])],
-        [a, b, c, d] => [front([*b, *c, *d]), front([*d, *a, *b])],
-        _ => [front([points[0], points[1], points[2]]), Point::ZERO],
+    let halves = |points: &[Point], first: usize| {
+        let half = |begin: usize| Vector::normal([0, 1, 2].map(|at| points[(begin + at) % points.len()]));
+        [half(first), if points.len() == 4 { half(first + 2) } else { Point::ZERO }]
     };
     let [one, other] = halves(before.points(), 0);
     let fronts = |first| halves(after.points(), first).map(|half| half.dot(one + other));
@@ -177,7 +174,7 @@ impl Operation for Subdivide {
         settle(&mut draft, &new, moved);
         let is_dented = |id: &ShapeId| {
             let face = draft.get(*id).and_then(|face| <[Point; 4]>::try_from(face.shape.points()).ok());
-            face.is_some_and(|corners| dent(&corners).is_some())
+            face.is_some_and(|corners| Quad::new(&corners).inward_corner().is_some())
         };
         let (dented, mut new): (Vec<_>, Vec<_>) = new.into_iter().partition(is_dented);
         new.extend(split_quads(&mut draft, dented));

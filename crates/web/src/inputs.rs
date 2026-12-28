@@ -1,6 +1,6 @@
 //! Values that somebody types, drags or turns.
 
-use decimal::Decimal;
+use decimal::{Decimal, typed_number};
 use dioxus::prelude::*;
 use editor::Step;
 use tools::{Kind, Meant, stepped, typed};
@@ -166,10 +166,8 @@ pub fn Input(
             Key::Enter if draft.peek().is_some() => {
                 // If what was typed counts already and just so, Enter may do more. Otherwise it is seen first.
                 let is_same = |text: &str| {
-                    let number = |text: &str| text.trim().replacen(',', ".", 1).parse::<Decimal>().ok();
-                    step.is_none()
-                        || number(text)
-                            .is_some_and(|typed| read(text, false).and_then(|text| number(&text)) == Some(typed))
+                    let stored = || typed_number(&read(text, false)?);
+                    step.is_none() || typed_number(text).is_some_and(|typed| stored() == Some(typed))
                 };
                 let is_known = live && draft.peek().as_deref().is_some_and(is_same);
                 if !is_known {

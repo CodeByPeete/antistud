@@ -3,12 +3,11 @@
 use std::collections::BTreeSet;
 
 use decimal::Decimal;
-use ldraw::{Colour, Placed, Point, Shape, ShapeKind};
+use ldraw::{Colour, Placed, Point, Quad, Shape, ShapeKind, is_line};
 use mesh::{Cells, Scalar, Vector, VertexKey};
 use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
-use crate::sound::is_line;
 
 /// How new shapes are made.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -89,7 +88,8 @@ impl Rules {
             (ShapeKind::Triangle, _) => vec![facing(points)],
             (ShapeKind::Quad, &[a, b, c, d]) => {
                 let corners = uncrossed([a, b, c, d]);
-                match dent(&corners) {
+                let quad = Quad::new(&corners);
+                match quad.inward_corner() {
                     Some(at) if corners == [a, b, c, d] => {
                         // The line from the dent to the opposite corner is inside.
                         let [a, b, c, d] = [0, 1, 2, 3].map(|step| corners[(at + step) % 4]);
@@ -99,7 +99,7 @@ impl Rules {
                     _ if self.allows_invalid => vec![facing(&corners)],
                     Some(_) => return refuse("This quad would have a dent"),
                     None if is_line(&corners) => return refuse("Three of these points lie on one line"),
-                    None if bend(&corners) > self.flatness => return refuse("This quad would be bent too much"),
+                    None if quad.bend() > self.flatness => return refuse("This quad would be bent too much"),
                     None => vec![facing(&corners)],
                 }
             }
@@ -109,37 +109,10 @@ impl Rules {
     }
 }
 
-/// The directions of a quad at its corners, beginning with the second one.
-fn normals([a, b, c, d]: &[Point; 4]) -> [Vector; 4] {
-    let sides = [*b - *a, *c - *b, *d - *c, *a - *d].map(Vector::real);
-    [0, 1, 2, 3].map(|at| sides[at].cross(sides[(at + 1) % 4]))
-}
-
-/// Which corners of a quad point the other way than the second one, beginning with that, and how many there are.
-pub(crate) fn turned(corners: &[Point; 4]) -> ([bool; 4], usize) {
-    let normals = normals(corners);
-    let turned = normals.map(|normal| normals[0].dot(normal) < 0.0);
-    (turned, turned.iter().filter(|is_turned| **is_turned).count())
-}
-
-/// The corner of a quad at which it has a dent: the only one that points another way than the others.
-pub(crate) fn dent(corners: &[Point; 4]) -> Option<usize> {
-    let (turned, count) = turned(corners);
-    let other = turned.iter().position(|is_turned| *is_turned == (count == 1)).filter(|_| count % 2 == 1);
-    other.map(|at| (at + 1) % 4)
-}
-
-/// How far the halves of a quad are bent, in degrees.
-fn bend(corners: &[Point; 4]) -> f64 {
-    let [first, _, third, _] = normals(corners);
-    first.angle(third)
-}
-
 /// The corners in an order in which the sides of a quad don't cross. The last one stays the last.
 pub fn uncrossed(corners: [Point; 4]) -> [Point; 4] {
     let [a, b, c, d] = corners;
-    // Two corners of a crossed quad point the other way than the others.
-    [corners, [b, a, c, d]].into_iter().find(|corners| turned(corners).1 != 2).unwrap_or([a, c, b, d])
+    [corners, [b, a, c, d]].into_iter().find(|corners| !Quad::new(corners).is_crossed()).unwrap_or([a, c, b, d])
 }
 
 /// The points without those that are less than a distance away from one before them, as `place` tells where they are.

@@ -123,7 +123,8 @@ impl<'a> Brush<'a> {
             self.face([*a, *b, *c, *c], manner, *colour, tag);
         }
         if mark != Mark::None {
-            rim(&mut self.model, first, tag);
+            let rim = rim(&self.model.faces[first..], tag);
+            rim.for_each(|side| self.model.draw(Layer::HeldBorder, side));
         }
     }
 
@@ -206,17 +207,17 @@ pub fn hold(model: &mut Model, stroke: Stroke) {
 
 /// Draws around a surface.
 pub fn border(model: &mut Model, layer: Layer, face: &Face) {
-    let Face { corners: [a, b, c, d], tag, .. } = *face;
-    for ends in [[a, b], [b, c], [c, d], [d, a]] {
-        if ends[0] != ends[1] {
-            model.draw(layer, line(ends, tag));
-        }
-    }
+    sides(face).for_each(|ends| model.draw(layer, line(ends, face.tag)));
 }
 
-/// Outlines the surfaces of a model from the `first` one on as one body, without the sides where they go on in the same
-/// plane.
-pub fn rim(model: &mut Model, first: usize, tag: Tag) {
+/// The sides of a surface. A triangle has its last corner twice.
+fn sides(face: &Face) -> impl Iterator<Item = [Vector<f32>; 2]> + use<> {
+    let [a, b, c, d] = face.corners;
+    [[a, b], [b, c], [c, d], [d, a]].into_iter().filter(|[from, to]| from != to)
+}
+
+/// The outline of surfaces as one body, without the sides where they go on in the same plane.
+pub fn rim(faces: &[Face], tag: Tag) -> impl Iterator<Item = Stroke> + use<> {
     /// Between surfaces whose directions have at least this cosine there is no edge.
     const FLAT: f32 = 0.9;
     struct Side {
@@ -225,23 +226,21 @@ pub fn rim(model: &mut Model, first: usize, tag: Tag) {
         normal: Vector<f32>,
         is_edge: bool,
     }
-    let mut sides: BTreeMap<[VertexKey; 2], Side> = BTreeMap::new();
-    for face in &model.faces[first..] {
+    let mut known: BTreeMap<[VertexKey; 2], Side> = BTreeMap::new();
+    for face in faces {
         let normal = face.normal().unit().unwrap_or_default();
-        let [a, b, c, d] = face.corners;
-        for ends in [[a, b], [b, c], [c, d], [d, a]].into_iter().filter(|[from, to]| from != to) {
+        for ends in sides(face) {
             let mut names = ends.map(VertexKey::from_floats);
             names.sort_unstable();
-            let known = sides.entry(names);
-            known.and_modify(|side| side.is_edge = normal.dot(side.normal).abs() < FLAT).or_insert(Side {
+            let side = known.entry(names);
+            side.and_modify(|side| side.is_edge = normal.dot(side.normal).abs() < FLAT).or_insert(Side {
                 ends,
                 normal,
                 is_edge: true,
             });
         }
     }
-    let edges = sides.into_values().filter(|side| side.is_edge);
-    edges.for_each(|side| model.draw(Layer::HeldBorder, line(side.ends, tag)));
+    known.into_values().filter(|side| side.is_edge).map(move |side| line(side.ends, tag))
 }
 
 /// The same corners the other way around, with the same first one. A triangle still has its last one twice.

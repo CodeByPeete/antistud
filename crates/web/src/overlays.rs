@@ -23,21 +23,17 @@ pub use open::{Overlay, Overlays, Question, Reply};
 pub use recent::RecentFiles;
 pub use settings::Choose;
 
-/// The last message, as long as nothing lies over the page that would hide it.
+/// The last message, for a moment, unless something lies over this place that would hide it.
 #[component]
 pub fn Notice() -> Element {
-    let app = use_app();
-    if app.overlays.read().is_covering() {
-        rsx! {}
-    } else {
-        rsx! { LastMessage {} }
-    }
-}
-
-/// The last message, for a moment.
-#[component]
-fn LastMessage() -> Element {
     let mut app = use_app();
+    let is_hidden = match use_hook(try_consume_context::<Height>) {
+        Some(Height(at)) => app.overlays.read().all().len() > at + 1,
+        None => app.overlays.read().is_covering(),
+    };
+    if is_hidden {
+        return rsx! {};
+    }
     let message = app.message.read();
     let Some(message) = message.as_ref() else { return rsx! {} };
     rsx! {

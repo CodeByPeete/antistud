@@ -8,12 +8,17 @@ use crate::check::{Quad, is_never_seen, is_same_point};
 use crate::{Colour, IssueKind, Limits, Point, STRAIGHT, Shape, ShapeKind};
 
 /// The corners of a surface at which its outline goes straight on or straight back.
-pub fn straight_corners(corners: &[Point]) -> impl Iterator<Item = usize> {
+fn straight_corners(corners: &[Point]) -> impl Iterator<Item = usize> {
     let count = corners.len();
     (0..count).filter(move |at| {
         let [before, here, after] = [at + count - 1, *at, at + 1].map(|at| corners[at % count]);
         !STRAIGHT.contains(&(before - here).angle(after - here))
     })
+}
+
+/// Whether two sides of a surface lie on one line.
+pub fn is_line(corners: &[Point]) -> bool {
+    straight_corners(corners).next().is_some()
 }
 
 impl Shape {
@@ -28,7 +33,7 @@ impl Shape {
         match (self.kind(), &points[..]) {
             (ShapeKind::Quad, [a, b, c]) => Self::triangle(self.colour, [*a, *b, *c]).mended(is_shared),
             _ if !is_whole => Vec::new(),
-            (ShapeKind::Triangle, _) if straight_corners(&points).next().is_some() => Vec::new(),
+            (ShapeKind::Triangle, _) if is_line(&points) => Vec::new(),
             (ShapeKind::Quad, _) => match straight_corners(&points).next() {
                 Some(corner) => {
                     let pieces = self.without_corner(corner, is_shared(points[corner]));
@@ -79,7 +84,7 @@ impl Shape {
         let Some(corners) = self.points().first_chunk::<4>().filter(|_| self.kind() == ShapeKind::Quad) else {
             return vec![self];
         };
-        let (quad, limits) = (Quad::new(&corners.map(|corner| corner.real())), Limits::default());
+        let (quad, limits) = (Quad::new(corners), Limits::default());
         match quad.fault(limits) {
             Some((IssueKind::Concave, _)) => self.halves(quad.inward_corner().unwrap_or_default()),
             Some((IssueKind::Bent, _)) => self.halves(quad.bent_corner(limits)),

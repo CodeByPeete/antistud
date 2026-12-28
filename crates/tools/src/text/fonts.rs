@@ -9,6 +9,7 @@ use mesh::{Bounds, Vector};
 use serde::{Deserialize, Serialize};
 use skrifa::font::name::NameId;
 use skrifa::{DrawMemory, Font, PathSink, ScaleError, ScalerFont};
+use thiserror::Error;
 use unicode_bidi::ParagraphBidiInfo;
 
 /// The contents of font files (TrueType or OpenType) by the names that people choose them by. [`Fonts::BUILT_IN`] is
@@ -23,16 +24,9 @@ impl fmt::Debug for Fonts {
 }
 
 /// A file that isn't a font that can be read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
+#[error("this is no font that can be read")]
 pub struct Unreadable;
-
-impl fmt::Display for Unreadable {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        out.write_str("this is no font that can be read")
-    }
-}
-
-impl std::error::Error for Unreadable {}
 
 impl Fonts {
     /// The font that needs no file.

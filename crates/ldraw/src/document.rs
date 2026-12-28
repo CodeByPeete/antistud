@@ -1,11 +1,12 @@
 use std::borrow::Cow;
+use std::cell::LazyCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::fmt;
 use std::ops::{Range, RangeInclusive};
 use std::sync::{Arc, OnceLock};
 
 use imbl::Vector as Shared;
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 use crate::meaning::{Meaning, Shape};
 use crate::outline::Drawn;
@@ -168,16 +169,9 @@ impl From<Change> for Edit {
 }
 
 /// The Edit was made for a Document that has a line this one doesn't have.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
+#[error("the part was changed in the meantime")]
 pub struct Outdated(pub LineId);
-
-impl fmt::Display for Outdated {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the part was changed in the meantime")
-    }
-}
-
-impl std::error::Error for Outdated {}
 
 /// What an [`Edit`] led to.
 #[derive(Clone, Debug)]
@@ -369,18 +363,22 @@ impl Document {
         before.filter(|line| line.meaning().is_for_next())
     }
 
-    /// Whether a position is between the lines that begin and end a picture for several surfaces.
-    fn is_in_picture_block(&self, position: usize) -> bool {
-        let commands = (0..position).rev().filter_map(|at| match self.line_at(at)?.meaning() {
-            Meaning::Texture(command) => match **command {
-                TextureLine::Start(_) | TextureLine::Fallback => Some(true),
-                TextureLine::End => Some(false),
-                TextureLine::Next(_) => None,
-            },
-            Meaning::Step => Some(false),
-            _ => None,
-        });
-        commands.into_iter().next().unwrap_or_default()
+    /// The lines from the beginning to the end of each picture for several surfaces.
+    pub fn picture_blocks(&self) -> Vec<RangeInclusive<usize>> {
+        let (mut blocks, mut open) = (Vec::new(), None);
+        for (at, line) in self.lines().enumerate() {
+            match line.meaning() {
+                Meaning::Step => blocks.extend(open.take().map(|start| start..=at - 1)),
+                Meaning::Texture(command) => match **command {
+                    TextureLine::Start(_) => open = open.or(Some(at)),
+                    TextureLine::End => blocks.extend(open.take().map(|start| start..=at)),
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+        blocks.extend(open.map(|start| start..=self.len() - 1));
+        blocks
     }
 
     /// Positions with those of the lines around them that belong together with one of these: what is said only for the
@@ -458,6 +456,7 @@ impl Document {
             // What stands in the place of lines, and whether it is a block with a picture that has to end.
             let mut instead: BTreeMap<usize, (&[String], bool)> = BTreeMap::new();
             let mut arrivals: BTreeMap<usize, Vec<&String>> = BTreeMap::new();
+            let blocks = LazyCell::new(|| self.picture_blocks());
             for change in &edit.changes {
                 match change {
                     Change::Replace(id, text) => {
@@ -475,7 +474,7 @@ impl Document {
                         for statement in self.statements_for(*id) {
                             let is_picture = matches!(statement.meaning(), Meaning::Texture(_));
                             let before = known(statement.id)?;
-                            if is_picture && texts.len() > 1 && !self.is_in_picture_block(before) {
+                            if is_picture && texts.len() > 1 && !blocks.iter().any(|block| block.contains(&before)) {
                                 is_block = true;
                                 say(&mut fates, before, Arc::new(statement.saying(&beginning_block(statement.text()))));
                             } else if !is_picture || texts.is_empty() {

@@ -1,7 +1,6 @@
-use std::fmt;
-
 use ldraw::{FileKey, Kind, Layer};
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 /// Where the file of a part is.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -61,24 +60,15 @@ impl Home {
 }
 
 /// Why a file or a project can't have this name.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum WrongName {
     /// It is empty.
+    #[error("Type a name")]
     Empty,
     /// Some system can't have files with this name.
+    #[error("“{0}” can't be a name on every computer")]
     NotAllowed(String),
 }
-
-impl fmt::Display for WrongName {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Empty => out.write_str("Type a name"),
-            Self::NotAllowed(name) => write!(out, "“{name}” can't be a name on every computer"),
-        }
-    }
-}
-
-impl std::error::Error for WrongName {}
 
 /// Checks that a file or folder with this name can be made on every system.
 pub fn check_name(name: &str) -> Result<(), WrongName> {

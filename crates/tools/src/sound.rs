@@ -51,11 +51,6 @@ pub fn mending(document: &Document, mut edit: Edit) -> (Edit, usize) {
     (edit, lost)
 }
 
-/// Whether two sides of a surface lie on one line.
-pub(crate) fn is_line(corners: &[Point]) -> bool {
-    ldraw::straight_corners(corners).next().is_some()
-}
-
 /// A point without the traces of calculation in its coordinates.
 pub(crate) fn tidied(point: Point) -> Point {
     point.map(|value| value.tidy(Tidy::Usual))

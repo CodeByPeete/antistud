@@ -51,7 +51,7 @@ impl Part {
                 Told { text: answer.output.text.clone(), file: answer.output.file.clone(), ..told }
             }
             Err(Refusal::NeedsSelection(_)) if self.selection().is_all_inside() => {
-                nothing(format!("{}.", Problem::InSubpart))
+                nothing(format!("{}.", Refusal::InSubpart))
             }
             Err(refusal) => nothing(format!("{refusal}.")),
         })

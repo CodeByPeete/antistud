@@ -6,7 +6,7 @@ use std::path::Path;
 use std::task::{Context, Poll, Waker};
 
 use editor::{
-    Command, Editor, Group, Home, News, OwnColours, Owner, Part, Preference, Problem, Recent, Request, Settings,
+    Command, Editor, Group, Home, KeyInUse, News, OwnColours, Part, Preference, Problem, Recent, Request, Settings,
     Shelves, Step, Viewing, WrongName, WrongStl, commands, extract, file_content, needed_files, read_stl,
     shortcut_target, users,
 };
@@ -580,7 +580,7 @@ fn a_key_does_only_one_thing() -> Outcome {
     settings.reset_keys(&open);
     assert_eq!([&open, &save, &close].map(|command| settings.keys(command)), [["Ctrl+O"], ["Ctrl+S"], ["Alt+W"]]);
     let refused = settings.set_keys(&save, vec!["Ctrl+W".into()]);
-    assert!(refused.is_err_and(|error| error.by == Owner::Browser), "it would never be heard");
+    assert!(matches!(refused, Err(KeyInUse::ByBrowser(_))), "it would never be heard");
 
     // Stored keys that collide go back to the usual ones, and unknown commands are forgotten.
     settings.keys.insert("save".into(), vec!["Ctrl+Z".into()]);

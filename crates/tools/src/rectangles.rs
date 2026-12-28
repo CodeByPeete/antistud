@@ -1,13 +1,12 @@
 use std::collections::BTreeSet;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Colour, Point, Reference, Shape, ShapeKind, is_flat};
+use ldraw::{Colour, Point, Quad, Reference, Shape, ShapeKind, is_flat, is_line};
 use mesh::{Matrix, Placement, Vector, VertexKey};
 
-use crate::adding::turned;
 use crate::draft::{Draft, Extent, Pair, ShapeId};
 use crate::settings::{Kind, Unit, settings};
-use crate::sound::{is_line, tidied};
+use crate::sound::tidied;
 use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 /// Joined triangles and what became of them while showing the result.
@@ -63,7 +62,7 @@ fn unevenness(draft: &Draft, pair: &Pair, angle: Decimal) -> Option<Decimal> {
         || one.clockwise != other.clockwise
         || bends([a, b, d], [b, c, d], true)
         || bends([a, b, c], [c, d, a], false)
-        || turned(&pair.points).1 % 2 == 1
+        || Quad::new(&pair.points).inward_corner().is_some()
         || is_line(&pair.points)
     {
         return None;

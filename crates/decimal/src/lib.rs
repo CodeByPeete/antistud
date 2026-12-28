@@ -9,6 +9,6 @@ mod number;
 mod tidy;
 mod trigonometry;
 
-pub use formula::{FormulaError, calculate, evaluate};
+pub use formula::{FormulaError, calculate, evaluate, typed_number};
 pub use number::{Decimal, ParseError};
 pub use tidy::Tidy;

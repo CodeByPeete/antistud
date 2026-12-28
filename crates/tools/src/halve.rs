@@ -61,21 +61,16 @@ settings! {
     }
 }
 
-/// The three parts, and what they are called.
-const PARTS: [(Half, &str); 3] = [(Half::Front, "in front"), (Half::Between, "between"), (Half::Behind, "behind")];
-
-/// The comment before what is there, in the words of the original.
-fn heading(part: Half) -> &'static str {
-    match part {
-        Half::Behind => "0 !LPE TODO SymSplitter: Section behind the plane.",
-        Half::Between => "0 !LPE TODO SymSplitter: Section between the plane.",
-        _ => "0 !LPE TODO SymSplitter: Section in front of the plane.",
-    }
-}
+/// The three parts, what they are called, and the comment before what is there, in the words of the original.
+const PARTS: [(Half, &str, &str); 3] = [
+    (Half::Front, "in front", "0 !LPE TODO SymSplitter: Section in front of the plane."),
+    (Half::Between, "between", "0 !LPE TODO SymSplitter: Section between the plane."),
+    (Half::Behind, "behind", "0 !LPE TODO SymSplitter: Section behind the plane."),
+];
 
 /// Whether a line is a comment that this tool has written before.
 fn is_heading(line: &Line) -> bool {
-    PARTS.iter().any(|(part, _)| line.text().trim() == heading(*part))
+    PARTS.iter().any(|(.., heading)| line.text().trim() == *heading)
 }
 
 /// Studs belong to both halves.
@@ -206,8 +201,8 @@ impl Operation for Halve {
         }
         sorted.push((Half::All, before));
         let (mut texts, mut added, mut counts) = (Vec::new(), BTreeSet::new(), Vec::new());
-        for (part, words) in PARTS {
-            texts.push(heading(part).to_owned());
+        for (part, words, heading) in PARTS {
+            texts.push(heading.to_owned());
             for (side, own) in sorted.iter().filter(|(side, _)| [Half::All, part].contains(side)) {
                 if *side == part && ![Half::All, part].contains(&self.show) {
                     added.extend(texts.len()..texts.len() + own.len());

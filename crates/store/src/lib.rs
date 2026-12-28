@@ -6,8 +6,9 @@ mod pack;
 mod packs;
 mod zip;
 
-use std::fmt;
 use std::sync::Arc;
+
+use thiserror::Error;
 
 pub use all::all;
 pub use memory::Memory;
@@ -76,30 +77,21 @@ macro_rules! stores {
 }
 
 /// Why a [`Store`] couldn't do something.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum StoreError {
     /// There is no such file.
+    #[error("{0} doesn't exist")]
     Missing(String),
     /// The user or the system doesn't allow it.
+    #[error("{0} may not be used")]
     Forbidden(String),
     /// It isn't what its name says.
+    #[error("{0} is damaged")]
     Damaged(String),
     /// Something else went wrong; this is what the system says.
+    #[error("{0}")]
     Failed(String),
 }
-
-impl fmt::Display for StoreError {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Missing(path) => write!(out, "{path} doesn't exist"),
-            Self::Forbidden(path) => write!(out, "{path} may not be used"),
-            Self::Damaged(path) => write!(out, "{path} is damaged"),
-            Self::Failed(why) => out.write_str(why),
-        }
-    }
-}
-
-impl std::error::Error for StoreError {}
 
 /// Whether a path stays inside of a [`Store`].
 pub fn is_inside(path: &str) -> bool {

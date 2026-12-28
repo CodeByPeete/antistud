@@ -12,19 +12,20 @@ use std::collections::BTreeMap;
 use ldraw::{Author, DataLimit, Limits};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
+use smart_default::SmartDefault;
 use tools::WrongSetting;
 
 use crate::{Home, Request, Viewing, check_name};
 
 pub use appearance::Appearance;
-pub use keys::{KeyInUse, Owner};
+pub use keys::KeyInUse;
 pub use palette::OwnColours;
 pub(crate) use preference::whole;
 pub use preference::{PREFERENCES, Preference, Section};
 
 /// What the user has chosen and what is still there the next time. Whatever a stored version doesn't know gets its
 /// usual value. [`PREFERENCES`] lists everything in it that can be set by its name.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, SmartDefault, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     /// The keys of commands by their id, where they differ from the usual ones.
@@ -45,32 +46,42 @@ pub struct Settings {
     /// Whether the first questions were answered.
     pub is_set_up: bool,
     /// The language of all texts.
+    #[default("en".into())]
     pub language: String,
     /// Light, dark or something else.
     pub appearance: Appearance,
     /// How large pictures on buttons are, in points of the screen.
+    #[default = 16]
     pub icon_size: u8,
     /// How many points of a drawing there are for each of the screen.
+    #[default = 1.0]
     pub sharpness: f64,
     /// After how many minutes changed parts are saved by themselves. Never if it is 0.
     pub autosave: u8,
     /// Whether pasted shapes in a view are free of the points they touch.
+    #[default = true]
     pub pasted_is_free: bool,
     /// The same for pasted text.
+    #[default = true]
     pub pasted_text_is_free: bool,
     /// Whether changed blocks of subfiles go to their files at once.
     pub compiles_subfiles: bool,
     /// Whether the files of a review are kept.
+    #[default = true]
     pub keeps_reviews: bool,
     /// How many views a review opens.
+    #[default = 4]
     pub review_views: u8,
     /// The own colours.
     pub palette: OwnColours,
     /// How large the pictures of the basic forms are: 3 to 20.
+    #[default = 7]
     pub thumbnail_zoom: u8,
     /// How far these pictures are turned: to the side and up, in degrees.
+    #[default([30.0, 25.0])]
     pub thumbnail_turn: [f64; 2],
     /// The project that was open last.
+    #[default(FIRST_PROJECT.into())]
     pub project: String,
     /// What was open last, the newest first.
     pub recent: Vec<Recent>,
@@ -89,36 +100,6 @@ pub enum Recent {
 const FIRST_PROJECT: &str = "My parts";
 /// How much of what was open is kept.
 const MOST_RECENT: usize = 21;
-
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            keys: BTreeMap::new(),
-            viewing: Viewing::default(),
-            layouts: Vec::new(),
-            knows_standard: false,
-            author: Author::default(),
-            limits: Limits::default(),
-            picture_limit: DataLimit::default(),
-            is_set_up: false,
-            language: "en".into(),
-            appearance: Appearance::System,
-            icon_size: 16,
-            sharpness: 1.0,
-            autosave: 0,
-            pasted_is_free: true,
-            pasted_text_is_free: true,
-            compiles_subfiles: false,
-            keeps_reviews: true,
-            review_views: 4,
-            palette: OwnColours::default(),
-            thumbnail_zoom: 7,
-            thumbnail_turn: [30.0, 25.0],
-            project: FIRST_PROJECT.into(),
-            recent: Vec::new(),
-        }
-    }
-}
 
 /// An arrangement of the page that was kept.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

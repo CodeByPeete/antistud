@@ -6,6 +6,7 @@ use std::str::FromStr;
 
 use ethnum::{I256, U256};
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 /// Significant digits kept by arithmetic.
 const DIGITS: u32 = 32;
@@ -28,16 +29,9 @@ pub struct Decimal {
 }
 
 /// The text is not a number.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
+#[error("not a number")]
 pub struct ParseError;
-
-impl fmt::Display for ParseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("not a number")
-    }
-}
-
-impl std::error::Error for ParseError {}
 
 impl Decimal {
     /// 0

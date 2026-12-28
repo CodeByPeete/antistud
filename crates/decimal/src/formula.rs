@@ -1,4 +1,4 @@
-use std::fmt;
+use thiserror::Error;
 
 use crate::{Decimal, Tidy};
 
@@ -6,36 +6,28 @@ use crate::{Decimal, Tidy};
 const DEEPEST: u32 = 64;
 
 /// Why a formula has no result.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
 pub enum FormulaError {
     /// It breaks off or continues with something unexpected at this byte.
+    #[error("can't be read from character {}", .0 + 1)]
     Unexpected(usize),
     /// The name at this byte is neither a constant nor a function.
+    #[error("unknown name at character {}", .0 + 1)]
     UnknownName(usize),
     /// The result is infinite or undefined, such as a division by zero.
+    #[error("has no result")]
     NoNumber,
 }
-
-impl fmt::Display for FormulaError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Unexpected(at) => write!(f, "can't be read from character {}", at + 1),
-            Self::UnknownName(at) => write!(f, "unknown name at character {}", at + 1),
-            Self::NoNumber => f.write_str("has no result"),
-        }
-    }
-}
-
-impl std::error::Error for FormulaError {}
 
 /// Works out what somebody types, such as `10,5` or `-1/3 * cos(rad(30))`: like [`evaluate`], but nothing is lost when
 /// whole numbers are divided, and a comma is a decimal point, except between the two numbers for `atan2`.
 pub fn calculate(formula: &str) -> Result<Decimal, FormulaError> {
-    let formula = formula.trim();
-    let number = |text: &str| text.parse().ok();
-    // Nothing is calculated, so all digits are meant.
-    let plain = number(formula).or_else(|| number(&formula.replacen(',', ".", 1)));
-    plain.map_or_else(|| worked_out(formula, &|_| None, Arithmetic::Usual), Ok)
+    typed_number(formula).map_or_else(|| worked_out(formula, &|_| None, Arithmetic::Usual), Ok)
+}
+
+/// The number that somebody types with a point or a comma. Nothing is calculated, so all digits are meant.
+pub fn typed_number(text: &str) -> Option<Decimal> {
+    text.trim().replacen(',', ".", 1).parse().ok()
 }
 
 /// Works out a formula in a file, such as `(3 + 1) / 8.0` or `10 * cos(rad(30))`.

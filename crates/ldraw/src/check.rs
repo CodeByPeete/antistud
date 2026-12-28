@@ -3,7 +3,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use decimal::Decimal;
-use mesh::{Vector, VertexKey};
+use mesh::{Scalar, Vector, VertexKey};
 use serde::{Deserialize, Serialize};
 
 use crate::facts::{Facts, KnownFiles};
@@ -503,7 +503,9 @@ impl Findings {
             ShapeKind::Quad => {
                 if (0..4).any(|at| is_same(at, (at + 1) % 4)) {
                     self.add(IssueKind::SameCorners, Detail::None);
-                } else if let Some((kind, detail)) = Quad::new(&points).fault(limits) {
+                } else if let Some(corners) = points.first_chunk()
+                    && let Some((kind, detail)) = Quad::new(corners).fault(limits)
+                {
                     self.add(kind, detail);
                 }
             }
@@ -545,21 +547,28 @@ pub(crate) fn is_never_seen(points: &[Vector]) -> bool {
 }
 
 /// The shape of a surface with four corners.
-pub(crate) struct Quad {
+pub struct Quad {
+    corners: [Vector; 4],
     /// Where the front points to at each corner. The first belongs to the second corner.
     normals: [Vector; 4],
-    angles: Vec<f64>,
 }
 
 impl Quad {
-    pub fn new(points: &[Vector]) -> Self {
-        let edge = |at: usize| points[(at + 1) % 4] - points[at % 4];
-        Self { normals: std::array::from_fn(|at| edge(at).cross(edge(at + 1))), angles: corner_angles(points) }
+    /// With these corners, one after the other around it.
+    pub fn new<S: Scalar>(corners: &[Vector<S>; 4]) -> Self {
+        let edge = |at: usize| (corners[(at + 1) % 4] - corners[at % 4]).real();
+        let normals = std::array::from_fn(|at| edge(at).cross(edge(at + 1)));
+        Self { corners: corners.map(Vector::real), normals }
     }
 
     /// The corners that point the other way than the second one, by their place in `normals`.
     fn opposed(&self) -> Vec<usize> {
         (1..4).filter(|at| self.normals[0].dot(self.normals[*at]) < 0.0).collect()
+    }
+
+    /// Whether two of its sides cross.
+    pub fn is_crossed(&self) -> bool {
+        self.opposed().len() == 2
     }
 
     /// The corner that points inwards, if one does.
@@ -572,8 +581,9 @@ impl Quad {
     }
 
     /// Corners that lie on the line between their neighbours.
-    pub fn straight_corners(&self) -> Vec<usize> {
-        (0..4).filter(|at| !STRAIGHT.contains(&self.angles[*at])).collect()
+    pub(crate) fn straight_corners(&self) -> Vec<usize> {
+        let angles = corner_angles(&self.corners);
+        (0..4).filter(|at| !STRAIGHT.contains(&angles[*at])).collect()
     }
 
     /// How much it is bent along the line from the first to the third corner.
@@ -582,12 +592,12 @@ impl Quad {
     }
 
     /// A corner at which the line begins that it should be divided along if it is bent too much.
-    pub fn bent_corner(&self, limits: Limits) -> usize {
+    pub(crate) fn bent_corner(&self, limits: Limits) -> usize {
         let bend = self.bend();
         usize::from(bend.min(180.0 - bend) <= limits.error)
     }
 
-    pub fn fault(&self, limits: Limits) -> Option<(IssueKind, Detail)> {
+    pub(crate) fn fault(&self, limits: Limits) -> Option<(IssueKind, Detail)> {
         match self.opposed()[..] {
             [first, _] => return Some((IssueKind::Crossed, Detail::Swap(if first == 1 { 0 } else { 1 }))),
             [_] | [_, _, _] => return Some((IssueKind::Concave, Detail::None)),

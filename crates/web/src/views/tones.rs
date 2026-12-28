@@ -23,7 +23,7 @@ pub fn TonesMenu() -> Element {
         }
         for (title, tones) in Theme::TONES {
             h3 { key: "{title}", "{title}" }
-            for (label, tone) in tones.iter().copied() {
+            for &(label, tone) in *tones {
                 ColourInput {
                     key: "{label}",
                     label,
@@ -35,11 +35,11 @@ pub fn TonesMenu() -> Element {
             }
         }
         h3 { "Text" }
-        for (label, name, ink) in TextTheme::INKS {
+        for &(label, field, ink) in TextTheme::INKS {
             ColourInput {
                 key: "{label}",
                 label,
-                value: ink(&mut viewing.themes[which].text.clone()).map_or_else(|| usual(name), bytes),
+                value: ink(&mut viewing.themes[which].text.clone()).map_or_else(|| usual(field), bytes),
                 onchange: move |value| {
                     app.viewing.with_mut(|viewing| *ink(&mut viewing.themes[which].text) = Some(tone_of(value)));
                 },
@@ -62,12 +62,21 @@ fn tone_of(bytes: [u8; 3]) -> Tone {
 }
 
 /// A colour of the text as the page has it.
-fn usual(name: &str) -> [u8; 3] {
-    device::seen_colour(&format!("usual-{name}")).try_into().unwrap_or_default()
+fn usual(field: &str) -> [u8; 3] {
+    device::seen_colour(&format!("usual-{}", name_in_styles(field))).try_into().unwrap_or_default()
+}
+
+fn name_in_styles(field: &str) -> String {
+    format!("text-{}", field.replace('_', "-"))
 }
 
 fn bytes(tone: Tone) -> [u8; 3] {
     tone.map(|part| (part * 255.0).round() as u8)
+}
+
+fn style_of(tone: Tone) -> String {
+    let [red, green, blue] = bytes(tone);
+    format!("rgb({red} {green} {blue})")
 }
 
 /// A colour that the browser lets somebody choose.
@@ -97,10 +106,7 @@ fn ColourInput(label: String, value: [u8; 3], onchange: EventHandler<[u8; 3]>) -
 /// The colours of the views for the styles of what lies over them, on a bright and on a dark page.
 pub fn style([light, dark]: &[Theme; 2]) -> String {
     let pair = |name: &str, tone: fn(&Theme) -> Tone| {
-        let [light, dark] = [light, dark].map(|theme| {
-            let [red, green, blue] = bytes(tone(theme));
-            format!("rgb({red} {green} {blue})")
-        });
+        let [light, dark] = [light, dark].map(|theme| style_of(tone(theme)));
         format!("--{name}: light-dark({light}, {dark});")
     };
     [
@@ -124,15 +130,11 @@ pub fn style([light, dark]: &[Theme; 2]) -> String {
 
 /// The colours of the text for its styles: those that somebody chose, and the usual ones of the page for the rest.
 pub fn text_style(themes: &[Theme; 2]) -> String {
-    let inks = TextTheme::INKS.map(|(_, name, ink)| {
-        let [light, dark] = themes.map(|mut theme| {
-            let chosen = ink(&mut theme.text).map(bytes);
-            chosen.map_or_else(
-                || format!("var(--usual-{name})"),
-                |[red, green, blue]| format!("rgb({red} {green} {blue})"),
-            )
-        });
+    let inks = TextTheme::INKS.iter().map(|(_, field, ink)| {
+        let name = name_in_styles(field);
+        let [light, dark] =
+            themes.map(|mut theme| ink(&mut theme.text).map_or_else(|| format!("var(--usual-{name})"), style_of));
         format!("--{name}: light-dark({light}, {dark});")
     });
-    inks.concat()
+    inks.collect()
 }

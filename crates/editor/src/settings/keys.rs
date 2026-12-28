@@ -1,49 +1,31 @@
-use std::fmt;
+use thiserror::Error;
 
 use super::Settings;
 use crate::{Command, Editor, Group, commands};
 
 /// These keys already do something else.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct KeyInUse {
-    /// The keys.
-    pub keys: String,
-    /// What has them.
-    pub by: Owner,
+#[derive(Clone, Debug, PartialEq, Eq, Error)]
+pub enum KeyInUse {
+    /// The command with this title has them.
+    #[error("{0} already does “{1}”")]
+    ByCommand(String, &'static str),
+    /// This program always does something with them.
+    #[error("{0} always does the same and can't be used")]
+    ByProgram(String),
+    /// The browser never gives them to a page.
+    #[error("The browser keeps {0} for itself")]
+    ByBrowser(String),
 }
-
-/// What keys can belong to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Owner {
-    /// The command with this title.
-    Command(&'static str),
-    /// Something that this program always does with them.
-    Program,
-    /// The browser, which never gives them to a page.
-    Browser,
-}
-
-impl fmt::Display for KeyInUse {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.by {
-            Owner::Command(title) => write!(out, "{} already does “{title}”", self.keys),
-            Owner::Program => write!(out, "{} always does the same and can't be used", self.keys),
-            Owner::Browser => write!(out, "The browser keeps {} for itself", self.keys),
-        }
-    }
-}
-
-impl std::error::Error for KeyInUse {}
 
 /// Keys for windows and tabs, which browsers give to no page.
 const OF_BROWSERS: [&str; 6] = ["Ctrl+N", "Ctrl+T", "Ctrl+W", "Ctrl+Shift+N", "Ctrl+Shift+T", "Ctrl+Shift+W"];
 
 /// Who has these keys, but for commands.
-fn owner(group: Group, keys: &str) -> Option<Owner> {
+fn owner(group: Group, keys: &str) -> Option<KeyInUse> {
     if OF_BROWSERS.contains(&keys) {
-        return Some(Owner::Browser);
+        return Some(KeyInUse::ByBrowser(keys.to_owned()));
     }
-    is_reserved(group, keys).then_some(Owner::Program)
+    is_reserved(group, keys).then(|| KeyInUse::ByProgram(keys.to_owned()))
 }
 
 /// Whether these keys always do the same: they move what is selected, type a colour number or leave a place. While
@@ -105,9 +87,9 @@ impl Settings {
     pub fn set_keys(&mut self, command: &Command, keys: Vec<String>) -> Result<(), KeyInUse> {
         for key in &keys {
             let other = self.commands(key).find(|other| compete(command, other));
-            let other = other.map(|other| Owner::Command(other.title));
-            if let Some(by) = other.or_else(|| owner(command.group, key)) {
-                return Err(KeyInUse { keys: key.clone(), by });
+            let other = other.map(|other| KeyInUse::ByCommand(key.clone(), other.title));
+            if let Some(owner) = other.or_else(|| owner(command.group, key)) {
+                return Err(owner);
             }
         }
         if keys == command.keys {

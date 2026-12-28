@@ -1,10 +1,9 @@
-use ldraw::{Meaning, Outline, Shape, ShapeKind};
+use ldraw::{Meaning, Outline, Quad, Shape, ShapeKind, is_line};
 
-use crate::adding::{dent, uncrossed};
+use crate::adding::uncrossed;
 use crate::draft::{Draft, Extent, ShapeId};
 use crate::rectangles::RECTANGLES;
 use crate::settings::{Kind, settings};
-use crate::sound::is_line;
 use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 settings! {
@@ -22,7 +21,7 @@ fn halves(quad: &Shape) -> Option<[Shape; 2]> {
     let corners = <[_; 4]>::try_from(quad.points()).ok().filter(|_| quad.kind() == ShapeKind::Quad)?;
     let mut outline = uncrossed(corners);
     // The line from the dent to the opposite corner is inside.
-    let dent = dent(&outline).unwrap_or_default();
+    let dent = Quad::new(&outline).inward_corner().unwrap_or_default();
     outline.rotate_left(dent % 2);
     let [a, b, c, d] = outline;
     (!is_line(&corners)).then(|| [[a, b, c], [c, d, a]].map(|corners| Shape::triangle(quad.colour, corners)))

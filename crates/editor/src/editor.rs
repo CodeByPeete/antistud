@@ -1,4 +1,3 @@
-use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -8,7 +7,9 @@ use ldraw::{
     Palette, Reference,
 };
 use mesh::{Placement, Vector};
+use smart_default::SmartDefault;
 use store::StoreError;
+use thiserror::Error;
 use tools::{Clip, Fonts, Kind, Refusal, Select, Selection, Setup, Tool, WrongSetting};
 
 use crate::history::{History, Moment, Step, When};
@@ -16,7 +17,7 @@ use crate::part::{Answer, Part, PartId, Trial};
 use crate::{Home, Job, JobResult, Viewing, Work, WrongName};
 
 /// All open parts and what they need: the whole app without a screen. Pages, the command line and agents only call it.
-#[derive(Debug)]
+#[derive(Debug, SmartDefault)]
 pub struct Editor {
     pub(crate) parts: Vec<Part>,
     /// Parts that were closed with changes, the last one at the end.
@@ -37,115 +38,93 @@ pub struct Editor {
     /// Who works on the parts.
     pub author: Author,
     /// Tells the date of today as `2024-12-31`.
+    #[default(String::new)]
     pub today: fn() -> String,
     /// The colour that was used last, for what is added next.
     pub colour: Colour,
     /// Whether shapes that are pasted don't pull on what they touch.
+    #[default = true]
     pub pasted_is_free: bool,
     /// The project whose files are at hand.
     pub project: String,
 }
 
 /// Why something can't be done.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum Problem {
     /// No part is open.
+    #[error("Open a part first")]
     NoPart,
     /// The part can only be looked at.
+    #[error("Files of the library can't be changed. Save a copy first")]
     ReadOnly,
     /// There is no point at the text cursor.
+    #[error("Put the text cursor into the numbers of a point first")]
     NoPoint,
     /// A command that has to do with what is selected, while nothing is.
+    #[error("Select something first")]
     NothingSelected,
     /// Lines that should go together into a file, while only some of them are on a picture that others are on too.
+    #[error("Only some of these lines are on a picture. Select all lines with it, or none")]
     PartlyPictured,
     /// What is selected can't be moved, for example a corner of a used file.
+    #[error("Nothing of this has a place that could be changed")]
     NothingMoves,
-    /// All that is selected are shapes inside of used files, which only those files can change.
-    InSubpart,
     /// All that is selected are points, but no shape with all of its points.
+    #[error("Points go with their shapes. Select the shapes")]
     OnlyPoints,
     /// Nothing was copied that could be pasted.
+    #[error("Copy something first")]
     NothingCopied,
     /// There is no point, edge or surface to go to.
+    #[error("There is nothing to go to")]
     NothingNear,
     /// There is no such command.
+    #[error("There is no command {0}")]
     UnknownCommand(String),
     /// A file isn't a font.
+    #[error("This is no font that can be read")]
     NoFont,
     /// The header needs an author, and nobody said who that is.
+    #[error("Enter your name in the settings first")]
     NoName,
     /// The tool refused.
-    Tool(Refusal),
+    #[error(transparent)]
+    Tool(#[from] Refusal),
     /// A file or a project can't have this name.
-    Name(WrongName),
+    #[error(transparent)]
+    Name(#[from] WrongName),
     /// Neither the project nor a library has this file.
+    #[error("{0} is neither in the project nor in the library")]
     NoFile(String),
     /// This file is still on its way.
+    #[error("{0} is still being fetched. Try again in a moment")]
     NotLoaded(String),
     /// This file is a part of itself.
+    #[error("{0} uses itself, so it has no end")]
     UsesItself(String),
     /// The part can't use this file, which is the part itself or uses it.
+    #[error("With {0} in it, the part would use itself")]
     WouldUseItself(String),
     /// There is a file with this name already.
+    #[error("There is a file with the name {0} already")]
     NameTaken(String),
     /// Only the capitals of the name would be others.
+    #[error("Many computers take names that differ only in capitals for the same. Choose another one")]
     OnlyCapitals,
     /// A file is empty, or larger than a picture in a part may be.
+    #[error("This picture is empty or larger than {} KB, which the settings can change", .0.kilobytes())]
     PictureSize(DataLimit),
     /// A picture to draw over needs a file.
+    #[error("A picture needs a file. Delete it if you don't want it any more")]
     NoPictureName,
     /// What a part has as a picture is none, or it is larger than this.
+    #[error("This is no simple PNG of up to {} KB, which the settings can change", .0.kilobytes())]
     NoPicture(DataLimit),
     /// The part has nothing of what the command needs. This says what.
+    #[error("There is no {0} here")]
     Nothing(&'static str),
 }
-
-impl fmt::Display for Problem {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoPart => out.write_str("Open a part first"),
-            Self::ReadOnly => out.write_str("Files of the library can't be changed. Save a copy first"),
-            Self::NoPoint => out.write_str("Put the text cursor into the numbers of a point first"),
-            Self::NothingSelected => out.write_str("Select something first"),
-            Self::PartlyPictured => {
-                out.write_str("Only some of these lines are on a picture. Select all lines with it, or none")
-            }
-            Self::NothingMoves => out.write_str("Nothing of this has a place that could be changed"),
-            Self::InSubpart => Refusal::InSubpart.fmt(out),
-            Self::OnlyPoints => out.write_str("Points go with their shapes. Select the shapes"),
-            Self::NothingCopied => out.write_str("Copy something first"),
-            Self::NothingNear => out.write_str("There is nothing to go to"),
-            Self::NoFont => out.write_str("This is no font that can be read"),
-            Self::UnknownCommand(id) => write!(out, "There is no command {id}"),
-            Self::NoName => out.write_str("Enter your name in the settings first"),
-            Self::Tool(refusal) => refusal.fmt(out),
-            Self::Name(wrong) => wrong.fmt(out),
-            Self::NoFile(name) => write!(out, "{name} is neither in the project nor in the library"),
-            Self::NotLoaded(name) => write!(out, "{name} is still being fetched. Try again in a moment"),
-            Self::UsesItself(name) => write!(out, "{name} uses itself, so it has no end"),
-            Self::WouldUseItself(name) => write!(out, "With {name} in it, the part would use itself"),
-            Self::NameTaken(name) => write!(out, "There is a file with the name {name} already"),
-            Self::OnlyCapitals => {
-                out.write_str("Many computers take names that differ only in capitals for the same. Choose another one")
-            }
-            Self::PictureSize(limit) => {
-                write!(
-                    out,
-                    "This picture is empty or larger than {} KB, which the settings can change",
-                    limit.kilobytes()
-                )
-            }
-            Self::NoPictureName => out.write_str("A picture needs a file. Delete it if you don't want it any more"),
-            Self::NoPicture(limit) => {
-                write!(out, "This is no simple PNG of up to {} KB, which the settings can change", limit.kilobytes())
-            }
-            Self::Nothing(what) => write!(out, "There is no {what} here"),
-        }
-    }
-}
-
-impl std::error::Error for Problem {}
 
 impl From<Problem> for StoreError {
     fn from(problem: Problem) -> Self {
@@ -153,44 +132,9 @@ impl From<Problem> for StoreError {
     }
 }
 
-impl From<Refusal> for Problem {
-    fn from(refusal: Refusal) -> Self {
-        Self::Tool(refusal)
-    }
-}
-
-impl From<WrongName> for Problem {
-    fn from(wrong: WrongName) -> Self {
-        Self::Name(wrong)
-    }
-}
-
 impl From<WrongSetting> for Problem {
     fn from(wrong: WrongSetting) -> Self {
         Self::Tool(wrong.into())
-    }
-}
-
-impl Default for Editor {
-    fn default() -> Self {
-        Self {
-            parts: Vec::new(),
-            closed: Vec::new(),
-            active: 0,
-            opened: 0,
-            library: Arc::default(),
-            palette: Arc::default(),
-            clip: Clip::default(),
-            fonts: Fonts::default(),
-            inserts_at_cursor: false,
-            limits: Limits::default(),
-            picture_limit: DataLimit::default(),
-            author: Author::default(),
-            today: String::new,
-            colour: Colour::MAIN,
-            pasted_is_free: true,
-            project: String::new(),
-        }
     }
 }
 

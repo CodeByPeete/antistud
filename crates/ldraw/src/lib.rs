@@ -22,7 +22,7 @@ mod table;
 mod texture;
 mod words;
 
-pub use check::{Author, Checks, Limits, STRAIGHT, Subject};
+pub use check::{Author, Checks, Limits, Quad, STRAIGHT, Subject};
 pub use colour::{Colour, Finish, Grain, Paint, Palette, Rgb};
 pub use document::{Applied, Change, Difference, Document, Edit, Line, LineId, Outdated, Place};
 pub use flatten::{DEEPEST, Flattened, Placed, flatten, flatten_lines};
@@ -37,7 +37,7 @@ pub use linked::{Spread, restore, spread};
 pub use meaning::{
     Backdrop, Constant, Facing, Fault, Meaning, Point, REACH, Reference, Shape, ShapeKind, is_in_reach, with_all_axes,
 };
-pub use mend::straight_corners;
+pub use mend::is_line;
 pub use outline::{Audience, Drawn, Item, Outline};
 pub use parse::is_flat;
 pub use repair::fix;

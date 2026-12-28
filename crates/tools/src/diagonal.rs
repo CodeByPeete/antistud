@@ -1,12 +1,11 @@
 use std::collections::BTreeSet;
 
 use decimal::Decimal;
-use ldraw::{Colour, Point, Shape, ShapeKind};
-use mesh::pair;
+use ldraw::{Colour, Shape, ShapeKind, is_line};
+use mesh::{Vector, pair};
 
 use crate::draft::{Draft, Extent, Pair, Piece, ShapeId};
 use crate::settings::settings;
-use crate::sound::is_line;
 use crate::tool::{Input, Operation, Output, Refusal};
 
 settings! {
@@ -17,9 +16,9 @@ settings! {
 /// Whether the other diagonal covers the same surface. In a dented one it runs outside.
 fn can_turn(pair: &Pair) -> bool {
     let [a, b, c, d] = pair.points;
-    let front = |[a, b, c]: [Point; 3]| (b - a).cross(c - a);
-    let before = front([a, b, d]) + front([b, c, d]);
-    [[a, b, c], [c, d, a]].into_iter().all(|corners| !is_line(&corners) && front(corners).dot(before) > Decimal::ZERO)
+    let before = Vector::normal([a, b, d]) + Vector::normal([b, c, d]);
+    let keeps_front = |corners: [_; 3]| !is_line(&corners) && Vector::normal(corners).dot(before) > Decimal::ZERO;
+    [[a, b, c], [c, d, a]].into_iter().all(keeps_front)
 }
 
 /// Turns the common side of two triangles. Conditional lines get the controls that belong to the new triangles. Tells

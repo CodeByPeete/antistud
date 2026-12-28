@@ -49,10 +49,8 @@ pub fn keep() {
         let trail = Rc::clone(&trail);
         page::next_frame(move |_| mend(&trail));
     });
-    let Ok(observer) = MutationObserver::new(changed.into_js_value().unchecked_ref()) else { return };
-    let Some(page) = web_sys::window().and_then(|window| window.document()).and_then(|page| page.body()) else {
-        return;
-    };
+    let observer = MutationObserver::new(changed.into_js_value().unchecked_ref());
+    let (Ok(observer), Some(page)) = (observer, page::find::<Node>("body")) else { return };
     let wanted = MutationObserverInit::new();
     wanted.set_child_list(true);
     wanted.set_subtree(true);
@@ -84,28 +82,21 @@ fn mend(trail: &Trail) {
     if is_kept {
         return;
     }
-    let mut goal = None;
-    {
-        let mut trail = trail.borrow_mut();
-        let Some(last) = trail.last_mut() else { return };
-        if is_there(&last.element) {
-            // Somebody wants the focus nowhere. In something that lies over the page, that is there.
-            let layer = last.layer.clone().and_then(|layer| layer.dyn_into().ok());
-            match layer.filter(|layer| *layer != last.element) {
-                Some(layer) => (last.element, last.places) = (layer, Vec::new()),
-                None if last.layer.is_none() => trail.clear(),
-                None => {}
-            }
-            return;
+    let mut used = trail.borrow_mut();
+    let Some(last) = used.last_mut() else { return };
+    if is_there(&last.element) {
+        // Somebody wants the focus nowhere. In something that lies over the page, that is there.
+        match last.layer.clone().and_then(|layer| layer.dyn_into().ok()) {
+            Some(layer) => (last.element, last.places) = (layer, Vec::new()),
+            None => used.clear(),
         }
-        while let Some(Used { element, places, .. }) = trail.pop() {
-            goal =
-                Some(element).filter(is_there).or_else(|| places.into_iter().find(is_there).map(|place| heart(&place)));
-            if goal.is_some() {
-                break;
-            }
-        }
+        return;
     }
+    let goal = std::iter::from_fn(|| used.pop()).find_map(|Used { element, places, .. }| {
+        Some(element).filter(is_there).or_else(|| places.iter().find(|place| is_there(place)).map(heart))
+    });
+    // To focus something is heard at once.
+    drop(used);
     if let Some(goal) = goal {
         let quietly = Object::new();
         // It only fails for things that are no objects.
@@ -116,9 +107,9 @@ fn mend(trail: &Trail) {
 
 /// What stands for a place: the chosen one of several, or the place itself, which reads out its name.
 fn heart(place: &HtmlElement) -> HtmlElement {
-    let chosen = place.query_selector(":scope [role=tab][aria-selected=true]").ok().flatten();
-    let chosen = chosen.filter(|_| place.matches("[role=tablist]").unwrap_or(false));
-    if let Some(chosen) = chosen.and_then(|chosen| chosen.dyn_into().ok()) {
+    if place.matches("[role=tablist]").unwrap_or(false)
+        && let Some(chosen) = page::all(place, "[role=tab][aria-selected=true]").pop()
+    {
         return chosen;
     }
     if !place.has_attribute("tabindex") {

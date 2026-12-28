@@ -6,7 +6,7 @@ use std::sync::Arc;
 use decimal::{Decimal, Tidy};
 use ldraw::{Drawn, LineId, Placed, Point, flatten, flatten_lines};
 use mesh::{Placement, Vector};
-use tools::{Carried, Grip, Kinds, Select, Selection, pivot};
+use tools::{Carried, Grip, Kinds, Refusal, Select, Selection, pivot};
 
 use crate::history::Step;
 use crate::part::{Drag, Part};
@@ -28,7 +28,7 @@ impl Editor {
         };
         if grip.is_empty() {
             // Points of the part itself can always be moved.
-            return Err(if selection.lines.is_empty() { Problem::InSubpart } else { Problem::NothingMoves });
+            return Err(if selection.lines.is_empty() { Refusal::InSubpart.into() } else { Problem::NothingMoves });
         }
         let pivot = self.pivot();
         let part = self.part_mut()?;

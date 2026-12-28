@@ -405,9 +405,7 @@ pub fn mark_edges(instances: &mut Vec<Instance>) {
                 }
             }
             Mark::Held if !has_edges => {
-                model.faces.clone_from(&instance.model.faces);
-                rim(&mut model, 0, Tag::default());
-                model.faces.clear();
+                rim(&instance.model.faces, Tag::default()).for_each(|side| model.draw(Layer::HeldBorder, side));
             }
             _ => return None,
         }

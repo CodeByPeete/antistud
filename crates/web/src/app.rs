@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 use std::fmt;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use dioxus::html::input_data::MouseButton;
@@ -33,7 +32,7 @@ impl<T> PartialEq for Same<T> {
 }
 
 /// What all parts of the page share.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct App {
     /// The open parts and all that can be done with them.
     pub editor: Signal<Editor>,
@@ -116,21 +115,11 @@ impl App {
                 editor: Signal::new(editor),
                 viewing: Signal::new(settings.viewing.clone()),
                 settings: Signal::new(settings),
-                message: Signal::new(None),
                 failures: Signal::new(settings::load_failures()),
-                overlays: Signal::new(Overlays::default()),
-                progress: Signal::new(0.0),
-                shelf: Signal::new(Shelf::default()),
-                shelves: Signal::new(Shelves::default()),
                 starting: Signal::new(Some(Vec::new())),
-                asked: Signal::new(BTreeSet::new()),
-                review: Signal::new(None),
-                carried: Signal::new(None),
-                keeper: Signal::new(Rc::default()),
                 is_second: first.is_some(),
                 session: Signal::new(first.unwrap_or_else(safety::new_session)),
-                is_blind: Signal::new(false),
-                link: Signal::new(Rc::default()),
+                ..Self::default()
             }
         })
     }

@@ -6,7 +6,7 @@ mod common;
 use common::{Bench, at};
 use editor::{Handling, Problem, Request, Settings};
 use mesh::{Matrix, Placement};
-use tools::{Clip, Selection, Unusable};
+use tools::{Clip, Refusal, Selection, Unusable};
 
 const TEXT: &str =
     "0 title\n0 BFC INVERTNEXT\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat\n2 24 0 0 0 10 0 0\n3 16 0 0 0 10 0 0 0 10 0";
@@ -82,7 +82,7 @@ fn what_cannot_be_deleted_or_moved_says_why() {
     bench.editor.select(selection).unwrap();
     for command in ["delete", "cut", "move-now"] {
         let refused = bench.editor.run(&mut bench.viewing, command);
-        assert_eq!(refused, Err(Problem::InSubpart), "{command}");
+        assert_eq!(refused, Err(Refusal::InSubpart.into()), "{command}");
     }
     bench.run("subdivide");
     bench.editor.answer(bench.editor.job().unwrap().run(&|_| {})).unwrap();

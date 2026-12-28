@@ -2,7 +2,7 @@
 
 use ldraw::{Change, Drawn, Edit, Line};
 use mesh::Matrix;
-use tools::{Clip, Kinds, Select, Selection};
+use tools::{Clip, Kinds, Refusal, Select, Selection};
 
 use crate::{Editor, Problem, Step, Viewing};
 
@@ -39,7 +39,7 @@ impl Editor {
         let lines = document.lines().filter(|line| is_deleted(line)).map(|line| line.id());
         let edit: Edit = document.with_statements(lines).into_iter().map(Change::Remove).collect();
         if edit.is_empty() {
-            return Err(if selection.is_all_inside() { Problem::InSubpart } else { Problem::OnlyPoints });
+            return Err(if selection.is_all_inside() { Refusal::InSubpart.into() } else { Problem::OnlyPoints });
         }
         self.edit(&edit, Select::These(Selection::default()), Step::New)
     }

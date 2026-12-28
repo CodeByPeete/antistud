@@ -16,6 +16,7 @@ imbl.workspace = true
 mesh.workspace = true
 png.workspace = true
 serde.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 decimal.workspace = true

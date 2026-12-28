@@ -2,6 +2,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use futures_channel::oneshot;
+use thiserror::Error;
 use wgpu::{BufferUsages, CurrentSurfaceTexture, TextureFormat, TextureUsages};
 
 use crate::gpu::Chip;
@@ -9,27 +10,18 @@ use crate::painting::Drawing;
 use crate::{Scene, View};
 
 /// Why no graphics are available.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum SetupError {
     /// The browser or machine offers no graphics chip that can be used.
+    #[error("no graphics chip can be used: {0}")]
     NoAdapter(String),
     /// There is one, but it refused to work.
+    #[error("the graphics chip refused to work: {0}")]
     NoDevice(String),
     /// It can't draw into this place of the screen.
+    #[error("can't draw into this place of the screen: {0}")]
     NoSurface(String),
 }
-
-impl fmt::Display for SetupError {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoAdapter(why) => write!(out, "no graphics chip can be used: {why}"),
-            Self::NoDevice(why) => write!(out, "the graphics chip refused to work: {why}"),
-            Self::NoSurface(why) => write!(out, "can't draw into this place of the screen: {why}"),
-        }
-    }
-}
-
-impl std::error::Error for SetupError {}
 
 /// A place on the screen to draw into.
 pub struct Screen {

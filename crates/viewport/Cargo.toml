@@ -14,6 +14,7 @@ bytemuck.workspace = true
 futures-channel.workspace = true
 mesh.workspace = true
 serde.workspace = true
+thiserror.workspace = true
 tracing.workspace = true
 wgpu.workspace = true
 

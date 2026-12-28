@@ -1,7 +1,7 @@
 use dioxus::prelude::*;
 use web_sys::HtmlDialogElement;
 
-use super::{Height, LastMessage, Question};
+use super::{Notice, Question};
 use crate::app::use_app;
 use crate::controls::IconButton;
 use crate::page;
@@ -17,7 +17,6 @@ pub fn Modal(
     children: Element,
 ) -> Element {
     let app = use_app();
-    let Height(at) = use_context();
     let show = move |event: Event<MountedData>| {
         if let Some(dialog) = page::mounted::<HtmlDialogElement>(&event).filter(|dialog| !dialog.open()) {
             // It only fails for one that isn't on the page.
@@ -48,9 +47,7 @@ pub fn Modal(
                 app.dismiss();
             },
             {children}
-            if app.overlays.read().all().len() == at + 1 {
-                LastMessage {}
-            }
+            Notice {}
         }
     }
 }

@@ -1,9 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 
-use ldraw::{
-    Author, Change, Colour, Document, Drawn, Edit, Item, Kind, LineId, Meaning, Outline, Place, Reference, TextureLine,
-};
+use ldraw::{Author, Change, Colour, Document, Drawn, Edit, Item, Kind, LineId, Meaning, Outline, Place, Reference};
 use mesh::Placement;
 
 use super::header::header;
@@ -35,11 +33,10 @@ pub fn extract(
     let (Some((first, head)), Some((_, tail))) = (chosen.first_key_value(), chosen.last_key_value()) else {
         return Err(Problem::NothingSelected);
     };
-    let blocks = picture_blocks(part);
     let is_whole = |block: &RangeInclusive<usize>| {
         outline.items.iter().filter(|item| block.contains(&item.position)).all(|item| lines.contains(&item.line))
     };
-    let (whole, cut): (Vec<_>, Vec<_>) = blocks.into_iter().partition(is_whole);
+    let (whole, cut): (Vec<_>, Vec<_>) = part.picture_blocks().into_iter().partition(is_whole);
     let around =
         |item: &Item| cut.iter().position(|block| block.contains(&item.position)).map(|at| (at, item.audience));
     if chosen.values().any(|item| around(item) != around(head)) {
@@ -100,24 +97,4 @@ pub fn extract(
         start.checked_sub(1).and_then(|at| part.line_at(at)).map_or(Place::Start, |line| Place::After(line.id()));
     edit.changes.push(Change::Insert(before, vec![reference.to_string()]));
     Ok(Extracted { document: Document::parse(&text.join("\r\n")), edit })
-}
-
-/// The lines from the beginning to the end of each picture for several surfaces.
-fn picture_blocks(part: &Document) -> Vec<RangeInclusive<usize>> {
-    let (mut blocks, mut open) = (Vec::new(), None);
-    for (at, line) in part.lines().enumerate() {
-        let Meaning::Texture(command) = line.meaning() else {
-            if *line.meaning() == Meaning::Step {
-                blocks.extend(open.take().map(|start| start..=at.saturating_sub(1)));
-            }
-            continue;
-        };
-        match **command {
-            TextureLine::Start(_) if open.is_none() => open = Some(at),
-            TextureLine::End => blocks.extend(open.take().map(|start| start..=at)),
-            _ => {}
-        }
-    }
-    blocks.extend(open.map(|start| start..=part.len() - 1));
-    blocks
 }

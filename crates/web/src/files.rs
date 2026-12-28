@@ -327,17 +327,10 @@ impl App {
                     None => false,
                 }
             } else {
-                match self.save_one(*part).await {
-                    Ok(text) => {
-                        let is_saved = text.is_some();
-                        texts.extend(text);
-                        is_saved
-                    }
-                    Err(error) => {
-                        self.fail(format!("{} isn't saved: {error}", self.name(*part)));
-                        false
-                    }
-                }
+                let saved = self.save_one(*part).await;
+                let text = self.report_as(&format!("{} isn't saved", self.name(*part)), saved).flatten();
+                texts.extend(text.clone());
+                text.is_some()
             };
             if !is_saved {
                 left.push(self.name(*part));

@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
-use std::fmt;
+use std::str::FromStr;
 
 use decimal::Decimal;
 use ldraw::{Colour, DataLimit, Point};
 use mesh::{Matrix, Placement, Vector};
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 /// The settings of a tool as text, by the id of their [`Field`]. Forms, stored settings and the command line use them;
 /// what is missing has its usual value.
@@ -212,7 +213,8 @@ pub trait Settings: Default {
 }
 
 /// A setting that doesn't exist or can't have this value.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Error)]
+#[error("{why}")]
 pub struct WrongSetting {
     /// The name that was used.
     pub id: String,
@@ -231,14 +233,6 @@ impl WrongSetting {
     }
 }
 
-impl fmt::Display for WrongSetting {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        out.write_str(&self.why)
-    }
-}
-
-impl std::error::Error for WrongSetting {}
-
 /// A type that a setting can have.
 pub trait SettingValue: Sized {
     /// Its text.
@@ -247,108 +241,63 @@ pub trait SettingValue: Sized {
     fn read(text: &str, kind: &Kind) -> Option<Self>;
 }
 
-impl SettingValue for Decimal {
-    fn write(&self) -> String {
-        self.stripped().to_string()
-    }
+/// How values are written, and how they are read for a kind of setting.
+macro_rules! values {
+    ($($type:ty: |$value:ident| $write:expr, |$text:pat_param, $kind:pat_param| $read:expr;)*) => {
+        $(impl SettingValue for $type {
+            fn write(&self) -> String {
+                let $value = self;
+                $write
+            }
 
-    fn read(text: &str, kind: &Kind) -> Option<Self> {
+            fn read($text: &str, $kind: &Kind) -> Option<Self> {
+                $read
+            }
+        })*
+    };
+}
+
+values! {
+    Decimal: |value| value.stripped().to_string(), |text, kind| {
         let value = decimal::calculate(text).ok()?;
         kind.limits().is_some_and(|[least, most]| (least..=most).contains(&value)).then_some(value)
-    }
-}
-
-impl SettingValue for bool {
-    fn write(&self) -> String {
-        self.to_string()
-    }
-
-    fn read(text: &str, _: &Kind) -> Option<Self> {
-        text.parse().ok()
-    }
-}
-
-impl SettingValue for u32 {
-    fn write(&self) -> String {
-        self.to_string()
-    }
-
-    fn read(text: &str, kind: &Kind) -> Option<Self> {
-        <Decimal as SettingValue>::read(text, kind)?.stripped().to_string().parse().ok()
-    }
-}
-
-impl SettingValue for DataLimit {
-    fn write(&self) -> String {
-        self.kilobytes().to_string()
-    }
-
-    fn read(text: &str, kind: &Kind) -> Option<Self> {
-        <u32 as SettingValue>::read(text, kind).map(Self::from)
-    }
-}
-
-impl SettingValue for String {
-    fn write(&self) -> String {
-        self.clone()
-    }
-
-    fn read(text: &str, _: &Kind) -> Option<Self> {
-        // It may become a part of a line, which a break would cut in two.
-        (!text.contains(char::is_control)).then(|| text.to_owned())
-    }
-}
-
-impl SettingValue for Colour {
-    fn write(&self) -> String {
-        self.to_string()
-    }
-
-    fn read(text: &str, _: &Kind) -> Option<Self> {
-        Self::parse(text)
-    }
-}
-
-impl SettingValue for Point {
-    fn write(&self) -> String {
-        self.0.map(|value| value.stripped().to_string()).join(" ")
-    }
-
-    fn read(text: &str, _: &Kind) -> Option<Self> {
-        let [point] = points(text)?;
-        Some(point)
-    }
-}
-
-impl SettingValue for Placement<Decimal> {
-    fn write(&self) -> String {
-        let [x, y, z] = self.matrix.columns();
-        [self.offset, x, y, z].map(|point| point.write()).join(" ")
-    }
-
-    fn read(text: &str, _: &Kind) -> Option<Self> {
+    };
+    bool: |value| value.to_string(), |text, _| text.parse().ok();
+    u8: |value| value.to_string(), |text, kind| rough(text, kind);
+    u32: |value| value.to_string(), |text, kind| rough(text, kind);
+    f64: |value| value.to_string(), |text, kind| rough(text, kind);
+    DataLimit: |value| value.kilobytes().to_string(), |text, kind| rough::<u32>(text, kind).map(Self::from);
+    // It may become a part of a line, which a break would cut in two.
+    String: |value| value.clone(), |text, _| (!text.contains(char::is_control)).then(|| text.to_owned());
+    Colour: |value| value.to_string(), |text, _| Self::parse(text);
+    Point: |value| value.0.map(|value| value.stripped().to_string()).join(" "), |text, _| {
+        points(text).map(|[point]| point)
+    };
+    Placement<Decimal>: |value| {
+        let [x, y, z] = value.matrix.columns();
+        [value.offset, x, y, z].map(|point| point.write()).join(" ")
+    }, |text, _| {
         let [offset, axes @ ..] = points::<4>(text)?;
         Some(Self { matrix: Matrix::from_columns(axes), offset }).filter(|frame| !frame.matrix.determinant().is_zero())
-    }
-}
-
-impl SettingValue for Matrix<Decimal> {
-    fn write(&self) -> String {
-        self.columns().map(|point| point.write()).join(" ")
-    }
-
-    fn read(text: &str, _: &Kind) -> Option<Self> {
+    };
+    Matrix<Decimal>: |value| value.columns().map(|point| point.write()).join(" "), |text, _| {
         points(text).map(Self::from_columns).filter(|matrix| !matrix.determinant().is_zero())
-    }
+    };
+    Option<[Point; 2]>: |value| value.map(|ends| ends.map(|end| end.write()).join(" ")).unwrap_or_default(), |text, _| {
+        if text.trim().is_empty() { Some(None) } else { points(text).map(Some) }
+    };
+    Axes: |value| "XYZ".chars().zip(value.0).filter_map(|(axis, is_on)| is_on.then_some(axis)).collect(), |text, _| {
+        let text = text.to_ascii_uppercase();
+        text.chars().all(|axis| "XYZ".contains(axis)).then(|| Self(['X', 'Y', 'Z'].map(|axis| text.contains(axis))))
+    };
 }
 
-impl SettingValue for Option<[Point; 2]> {
-    fn write(&self) -> String {
-        self.map(|ends| ends.map(|end| end.write()).join(" ")).unwrap_or_default()
-    }
-
-    fn read(text: &str, _: &Kind) -> Option<Self> {
-        if text.trim().is_empty() { Some(None) } else { points(text).map(Some) }
+/// A number that needs no exactness.
+fn rough<T: FromStr>(text: &str, kind: &Kind) -> Option<T> {
+    match kind {
+        Kind::Choice(choices) if !choices.iter().any(|choice| choice.id == text) => None,
+        Kind::Choice(_) => text.parse().ok(),
+        _ => Decimal::read(text, kind)?.write().parse().ok(),
     }
 }
 
@@ -395,37 +344,6 @@ impl Axes {
         Vector([0, 1, 2].map(|axis| if self.0[axis] { chosen[axis] } else { other[axis] }))
     }
 }
-
-impl SettingValue for Axes {
-    fn write(&self) -> String {
-        "XYZ".chars().zip(self.0).filter_map(|(axis, is_on)| is_on.then_some(axis)).collect()
-    }
-
-    fn read(text: &str, _: &Kind) -> Option<Self> {
-        let text = text.to_ascii_uppercase();
-        text.chars().all(|axis| "XYZ".contains(axis)).then(|| Self(['X', 'Y', 'Z'].map(|axis| text.contains(axis))))
-    }
-}
-
-/// Numbers that need no exactness.
-macro_rules! rough {
-    ($($number:ty),*) => {
-        $(impl SettingValue for $number {
-            fn write(&self) -> String {
-                self.to_string()
-            }
-
-            fn read(text: &str, kind: &Kind) -> Option<Self> {
-                match kind {
-                    Kind::Choice(choices) if !choices.iter().any(|choice| choice.id == text) => None,
-                    Kind::Choice(_) => text.parse().ok(),
-                    _ => <Decimal as SettingValue>::read(text, kind)?.to_string().parse().ok(),
-                }
-            }
-        })*
-    };
-}
-rough!(u8, f64);
 
 /// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`. The label documents them too,
 /// so only what it can't say needs a comment. Behind the help there may be

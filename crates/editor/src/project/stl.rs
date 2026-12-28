@@ -1,6 +1,7 @@
-use std::fmt::{self, Display};
+use std::fmt::Display;
 
 use ldraw::{Author, Document, Kind};
+use thiserror::Error;
 use tools::counted;
 
 use super::header::header;
@@ -25,11 +26,13 @@ impl Imported {
 }
 
 /// Why a file can't be taken as an STL file.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
 pub enum WrongStl {
     /// It has no triangle that can be read.
+    #[error("There is no surface in this file")]
     Empty,
     /// It holds less than it says itself: it is cut off, or something else.
+    #[error("This is no STL file, or it is cut off: only {there} of its {said} triangles are there")]
     CutOff {
         /// How many triangles it says it has.
         said: u32,
@@ -37,19 +40,6 @@ pub enum WrongStl {
         there: usize,
     },
 }
-
-impl fmt::Display for WrongStl {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Empty => out.write_str("There is no surface in this file"),
-            Self::CutOff { said, there } => {
-                write!(out, "This is no STL file, or it is cut off: only {there} of its {said} triangles are there")
-            }
-        }
-    }
-}
-
-impl std::error::Error for WrongStl {}
 
 /// How many bytes an STL file with numbers has before its first facet, and for each one.
 const HEAD: usize = 84;
