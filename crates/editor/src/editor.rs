@@ -46,7 +46,7 @@ impl fmt::Display for Problem {
         match self {
             Self::NoPart => out.write_str("Open a part first"),
             Self::NothingSelected => out.write_str("Select something first"),
-            Self::NothingMoves => out.write_str("Nothing of the selection can be moved"),
+            Self::NothingMoves => out.write_str("Nothing of this can be moved alone. “Move neighbours too” helps"),
             Self::NothingCopied => out.write_str("Copy something first"),
             Self::NothingNear => out.write_str("There is nothing to go to"),
             Self::UnknownCommand(id) => write!(out, "There is no command {id}"),

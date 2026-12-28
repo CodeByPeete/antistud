@@ -9,7 +9,7 @@ use std::sync::{LazyLock, Mutex};
 use common::{Bench, at};
 use editor::{Adding, Addition, Display, Handle, Stage, Theme, Tone};
 use ldraw::{Colour, Document, FileKey, Layer, Palette, Shape, ShapeKind};
-use mesh::{Placement, Vector};
+use mesh::{Bounds, Placement, Vector};
 use tools::Selection;
 use viewport::{Area, Camera, Frame, Picture, Renderer};
 
@@ -378,6 +378,27 @@ fn what_is_moved_is_shown_at_its_new_place_with_its_neighbours() {
     assert_eq!(alone, [0, 0, 255, 255]);
     easel.bench.editor.release();
     easel.draw().is(-5.0, 0.0, BLUE);
+}
+
+/// The original puts the origin in the middle and leaves out the depth, so it cuts off parts that are seen from
+/// elsewhere. Here the part itself is in the middle, and all of it can be seen.
+///
+/// proves: RND-054
+#[test]
+fn a_part_fits_into_its_view_from_every_side() {
+    let corners = [at(100, 0, -300), at(140, 0, -300), at(140, 24, 500), at(100, 24, 500)];
+    let mut easel = Easel::new("4 16 100 0 -300 140 0 -300 140 24 500 100 24 500");
+    easel.draw();
+    let area = Area { x: 0.0, y: 0.0, width: 200.0, height: 100.0 };
+    for [yaw, pitch] in [[0.0, 0.0], [90.0, 0.0], [0.0, 90.0], [-35.0, 25.0], [160.0, -70.0]] {
+        let camera = easel.stage.fitting(Camera::turned(yaw, pitch), area.width, area.height);
+        let frame = Frame { camera, area };
+        let seen = Bounds::around(corners.map(|corner| frame.project(corner.real()))).unwrap();
+        let ([x, y, _], [width, height, _]) = (seen.middle().0, seen.size().0);
+        assert!((x - 100.0).abs() < 1e-6 && (y - 50.0).abs() < 1e-6, "in the middle: {x} {y}");
+        let share = (width / area.width).max(height / area.height);
+        assert!((share - 0.72).abs() < 1e-6, "{yaw} {pitch}: {share}");
+    }
 }
 
 /// proves: RND-072

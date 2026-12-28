@@ -129,27 +129,26 @@ pub fn Ask(id: String) -> Element {
         command.map(|command| command.usual_setup(&app.editor.peek(), &app.viewing.peek())).unwrap_or_default()
     });
     let Some(command) = command else { return rsx! {} };
-    let mut run = move || {
+    let run = move |event: FormEvent| {
+        event.prevent_default();
         app.overlay.set(None);
         app.run_with(command.id, &setup.read());
     };
     let press = move |event: KeyboardEvent| {
         event.stop_propagation();
-        match event.key() {
-            Key::Escape => app.overlay.set(None),
-            // The field that is being typed in tells its value first.
-            Key::Enter => drop(spawn(async move { run() })),
-            _ => {}
+        if event.key() == Key::Escape {
+            app.overlay.set(None);
         }
     };
     rsx! {
         div { class: "palette on", onclick: move |_| app.overlay.set(None),
-            div {
+            form {
                 class: "palette-box ask",
                 role: "dialog",
                 aria_label: command.title,
                 onclick: |event| event.stop_propagation(),
                 onkeydown: press,
+                onsubmit: run,
                 onmounted: |event| focus_first(&event),
                 tabindex: -1,
                 h3 { class: "title", "{command.title}" }
@@ -162,7 +161,7 @@ pub fn Ask(id: String) -> Element {
                     }
                 }
                 div { class: "field",
-                    button { class: "apply", onclick: move |_| run(), "{command.title}" }
+                    button { class: "apply", r#type: "submit", "{command.title}" }
                 }
             }
         }

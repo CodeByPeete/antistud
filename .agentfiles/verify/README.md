@@ -14,10 +14,14 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
 | Compare with the original | add a row to `oracle/jobs.tsv`, run `oracle/record`, then a test with `oracle::Job` |
 | Which behaviours have no proof | `.agentfiles/behaviours/check [area or owner …]` |
 
-- A walk is a function `async (page, url, pictures)` in `walks/`. Look at the pictures it makes.
-- Files are opened in a walk through the browser's own storage, see `walks/first-steps.js`; a file window can't be used.
+- A walk is a function `async (page, url, pictures, table)` in `walks/`. It answers with lines that begin with `ok`, `FAIL`
+  or, for errors of the page, `ERR`. Look at the pictures it makes too. `table.js` has what walks need: opening a part,
+  running a command by its name, finding a place of the part on the page, checks and colours of pixels.
+- Files are opened in a walk through the browser's own storage, see `open` in `table.js`; a file window can't be used.
+- What the hand does: `views` (arrangements), `selecting`, `moving`, `adding`, `panel` (typed values of what is selected),
+  `choices` (looks, colours, mouse, units). `first-steps` goes from opening a file to saving it.
 - `walks/drawing.js` shows all that a view can draw. Do it with `webgpu` and with `webgl`: tests only draw with Vulkan.
 - Samples of our own for the original are in `oracle/samples/`; `oracle/java/Views.java` reports what views calculate.
-- `walks/speed.js` measures the largest part (28,499 lines). An action must stay below 16 ms.
+- `walks/speed.js` measures the largest part (28,499 lines) with a full build. An action must stay below 16 ms.
 - Only one graphics device may open at a time in a test program: NVIDIA's driver hangs otherwise. Share one `Renderer`.
 - Chrome without a window draws on the processor and loses the graphics chip after each picture; `browser` avoids that.

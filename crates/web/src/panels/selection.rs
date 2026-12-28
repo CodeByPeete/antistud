@@ -25,7 +25,7 @@ pub fn SelectionPanel() -> Element {
         return rsx! { Overview {} };
     }
     if part.selection().is_one_point() {
-        return rsx! { OnePoint {} AlsoSelect {} };
+        return rsx! { OnePoint {} Neighbours {} AlsoSelect {} };
     }
     let only = part.selection().single().and_then(|id| part.document().line(id));
     let Some(line) = only else {
