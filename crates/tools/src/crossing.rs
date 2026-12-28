@@ -6,7 +6,7 @@ use mesh::crossing::{crossing, meeting_lines, piercing, triangles};
 use mesh::{Near, VertexKey, united};
 
 use crate::settings::{choice, settings};
-use crate::sound::{rounded_point, sound};
+use crate::sound::{PLACES, finished};
 use crate::tool::{Input, Operation, Output, Refusal};
 use crate::{Scope, keyed};
 
@@ -14,8 +14,6 @@ use crate::{Scope, keyed};
 const SHORT: f64 = 0.01;
 /// Shapes that are this close to each other may touch.
 const TOUCHING: f64 = 0.001;
-/// Places of new coordinates.
-const PLACES: i32 = 6;
 
 settings! {
     /// Adds edges where surfaces go through each other.
@@ -41,11 +39,6 @@ impl Operation for CrossingEdges {
         let lines: Vec<Shape> = lines.collect();
         Ok(Output::replacing([], input.place, &lines).count(lines.len(), "edge", "edges"))
     }
-}
-
-/// A new shape as it may stand in a part, if anything is left of it.
-pub(crate) fn finished(shape: Shape) -> Option<Shape> {
-    sound(shape.map(|point| rounded_point(point, PLACES)))
 }
 
 /// Which use of a file a surface comes with: how many surfaces there were before it, and how deep it is. Nothing for
@@ -114,11 +107,14 @@ impl Operation for CrossingPoints {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let shapes = input.flattened().shapes;
         let lines = selected_or_all(input, &shapes, |kind| kind == ShapeKind::Line);
-        let mut lines: Vec<[Point; 2]> = lines.filter_map(|ends| ends.try_into().ok()).collect();
+        let has_length = |[a, b]: &[Point; 2]| VertexKey::new(*a) != VertexKey::new(*b);
+        let mut lines: Vec<[Point; 2]> = lines.filter_map(|ends| ends.try_into().ok()).filter(has_length).collect();
         if self.on == Reference::First {
             lines.reverse();
         }
         let keys: Vec<_> = lines.iter().map(|ends| ends.map(VertexKey::new)).collect();
+        // What shares a point meets there, and nowhere else.
+        let is_apart = |at: usize, points: &[VertexKey]| !points.iter().any(|key| keys[at].contains(key));
         let faces = selected_or_all(input, &shapes, ShapeKind::is_face).flat_map(triangles);
         let faces: Vec<[Point; 3]> = if self.with == Meeting::Surfaces { faces.collect() } else { vec![] };
         let tree = Near::of(&faces);
@@ -127,10 +123,10 @@ impl Operation for CrossingPoints {
             (input.progress)(at as f32 / lines.len() as f32);
             if self.with == Meeting::Surfaces {
                 let near = tree.beside(line, TOUCHING).into_iter().map(|face| faces[face]);
-                let near = near.filter(|face| all_differ(&[&keys[at][..], &face.map(VertexKey::new)].concat()));
+                let near = near.filter(|face| is_apart(at, &face.map(VertexKey::new)));
                 found.extend(near.filter_map(|face| piercing(*line, face)));
             } else {
-                let others = (at + 1..lines.len()).filter(|other| all_differ(&[keys[at], keys[*other]].concat()));
+                let others = (at + 1..lines.len()).filter(|other| is_apart(at, &keys[*other]));
                 found.extend(others.filter_map(|other| crossing(*line, lines[other])));
             }
         }
@@ -150,9 +146,4 @@ fn selected_or_all<'a>(
     let (selected, others): (Vec<_>, Vec<_>) = all.partition(|placed| input.is_in(Scope::Selection, placed));
     let chosen = if selected.is_empty() { others } else { selected };
     chosen.into_iter().map(|placed| placed.shape.points())
-}
-
-/// Whether no two of these points are the same.
-fn all_differ(points: &[VertexKey]) -> bool {
-    points.iter().enumerate().all(|(at, point)| !points[at + 1..].contains(point))
 }

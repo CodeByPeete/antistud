@@ -2,7 +2,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use crate::crossing::{crossing, sides};
 use crate::drawing::turn;
-use crate::groups::groups;
+use crate::groups::{groups, pair};
 use crate::{Exact, Vector};
 
 /// Points closer than this are one point, and a given line this close to a point goes through it.
@@ -89,10 +89,6 @@ pub fn divide(
         }
     }
     Some(Divided { triangles: plan.triangles(&edges), points: plan.points, lines })
-}
-
-fn pair(a: usize, b: usize) -> [usize; 2] {
-    [a.min(b), a.max(b)]
 }
 
 /// The points of an area, by their numbers.

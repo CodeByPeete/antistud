@@ -7,6 +7,7 @@ use mesh::{Near, Vector};
 use crate::Selection;
 use crate::draft::{Corner, Draft, Extent, Piece};
 use crate::settings::{Kind, Unit, choice, settings};
+use crate::sound::PLACES;
 use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 choice! {
@@ -106,7 +107,7 @@ impl Operation for JoinClosePoints {
             let moves = groups.into_iter().flat_map(to).map(|(own, one)| (own, draft.point(one))).collect();
             join(&mut draft, &moves);
         }
-        let points = draft.round_corners(joined, 6);
+        let points = draft.round_corners(joined, PLACES);
         draft.clean_all();
         let select = Select::These(Selection::of_points(points));
         Ok(draft.finish(select).count(count, "point joined", "points joined"))

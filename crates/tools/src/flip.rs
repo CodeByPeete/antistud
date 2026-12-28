@@ -5,7 +5,7 @@ use mesh::{Matrix, Placement};
 
 use crate::files::Flatness;
 use crate::settings::settings;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 settings! {
     /// Turns what is selected inside out: its fronts become its backs.
@@ -53,10 +53,7 @@ impl Operation for Flip {
             }
             count += 1;
         }
-        if count == 0 {
-            return Err(Refusal::NeedsSelection("what you want to flip".into()));
-        }
-        let counts = vec![Count::new(count, "flipped line", "flipped lines")];
-        Ok(Output { edit: Edit { changes }, select: Select::Same, counts, ..Output::default() })
+        Refusal::unless_selected(count > 0, "what you want to flip")?;
+        Ok(Output::new(Edit { changes }, Select::Same).count(count, "flipped line", "flipped lines"))
     }
 }

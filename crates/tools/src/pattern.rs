@@ -4,8 +4,8 @@ use ldraw::{Colour, Point, Shape, ShapeKind};
 use mesh::crossing::{length_over, sides};
 use mesh::{Join, Vector, divide};
 
-use crate::crossing::finished;
 use crate::settings::settings;
+use crate::sound::finished;
 use crate::tool::{Input, Operation, Output, Refusal};
 
 /// How far a point of the outline may be from the plane of the others.

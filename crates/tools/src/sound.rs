@@ -21,6 +21,14 @@ pub(crate) fn sound(shape: Shape) -> Option<Shape> {
     }
 }
 
+/// Places of coordinates that are calculated.
+pub(crate) const PLACES: i32 = 6;
+
+/// A new shape as it may stand in a part, if anything is left of it.
+pub(crate) fn finished(shape: Shape) -> Option<Shape> {
+    sound(shape.map(|point| rounded_point(point, PLACES)))
+}
+
 /// Whether two sides of a surface lie on one line.
 pub(crate) fn is_line(corners: &[Point]) -> bool {
     let count = corners.len();

@@ -22,7 +22,7 @@ mod vector;
 pub use bounds::Bounds;
 pub use cells::Cells;
 pub use division::{Divided, Join, divide};
-pub use groups::groups;
+pub use groups::{groups, pair};
 pub use key::VertexKey;
 pub use lines::united;
 pub use matrix::{Matrix, Placement};

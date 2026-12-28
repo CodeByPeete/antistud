@@ -65,9 +65,8 @@ impl Slant {
 impl Operation for Slant {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let frame = self.frame().filter(|frame| !frame.matrix.determinant().is_zero());
-        let Some(frame) = frame else {
-            return Err(Refusal::NeedsSelection("a red, a green or a blue line for two or three axes".into()));
-        };
+        let what = "a red, a green or a blue line for two or three axes";
+        let frame = frame.ok_or(Refusal::NeedsSelection(what.into()))?;
         // The lines that show the axes stay, or the tool couldn't be used again.
         let axes: Vec<[Point; 2]> = [self.x, self.y, self.z].into_iter().flatten().collect();
         let mut selection = input.selection.clone();

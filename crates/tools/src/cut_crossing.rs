@@ -4,8 +4,8 @@ use ldraw::{Colour, Drawn, Placed, Point, Shape, ShapeKind};
 use mesh::crossing::{distance_along, inner_point, meeting_lines, piercing, triangles};
 use mesh::{Join, Near, Vector, VertexKey, divide};
 
-use crate::crossing::finished;
 use crate::settings::{Kind, settings};
+use crate::sound::finished;
 use crate::tool::{Hidden, Input, Operation, Output, Refusal};
 
 /// Shorter cuts don't count.

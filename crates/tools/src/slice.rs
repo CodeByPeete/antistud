@@ -6,10 +6,10 @@ use mesh::crossing::triangles;
 use mesh::drawing::{overlap, turn};
 use mesh::{Near, Placement, Vector};
 
-use crate::crossing::finished;
 use crate::draft::{Draft, Extent, Piece, ShapeId};
 use crate::rectangles::join_triangles;
 use crate::settings::{Kind, Start, settings};
+use crate::sound::finished;
 use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 settings! {

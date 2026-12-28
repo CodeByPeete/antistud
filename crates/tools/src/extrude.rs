@@ -1,13 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use decimal::Decimal;
-use ldraw::{Change, Colour, Edit, Placed, Point, Shape, ShapeKind};
+use ldraw::{Colour, Placed, Point, Shape, ShapeKind};
 use mesh::VertexKey;
 
 use crate::Scope;
 use crate::settings::{Kind, Unit, choice, settings};
-use crate::sound::sound;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::sound::{PLACES, sound};
+use crate::tool::{Input, Operation, Output, Refusal};
 use crate::transform::Axis;
 
 /// A wall bent by more than this, in degrees, is divided into two triangles.
@@ -39,7 +39,7 @@ settings! {
 
 /// A point without traces of calculation. Its digits stay as they are otherwise, or walls would not meet their lines.
 fn rounded(point: Point) -> Point {
-    point.map(|value| value.round_places(6))
+    point.map(|value| value.round_places(PLACES))
 }
 
 /// Lines that follow each other: at least two points. A closed one ends where it begins.
@@ -111,18 +111,16 @@ impl Extrude {
     fn wall(&self, [a, b]: [Point; 2], shapes: &mut Vec<Shape>) {
         let [d, c] = [self.far(a), self.far(b)];
         let bend = (b - a).cross(c - a).angle((c - a).cross(d - a));
-        let is_flat = [a, b].map(VertexKey::new) == [d, c].map(VertexKey::new);
-        if is_flat {
-            return;
-        }
-        if VertexKey::new(a) == VertexKey::new(d) || VertexKey::new(b) == VertexKey::new(c) || bend <= BENT {
+        match [(a, d), (b, c)].map(|(near, far)| VertexKey::new(near) == VertexKey::new(far)) {
+            [true, true] => {}
+            [false, false] if bend > BENT => shapes.extend([
+                Shape::triangle(Colour::MAIN, [a, b, c]),
+                Shape::triangle(Colour::MAIN, [a, c, d]),
+                self.seam([a, c], [d, b]),
+            ]),
             // Two corners at the same place leave a triangle.
-            shapes.push(Shape::quad(Colour::MAIN, [a, b, c, d]));
-            return;
+            _ => shapes.push(Shape::quad(Colour::MAIN, [a, b, c, d])),
         }
-        shapes.push(Shape::triangle(Colour::MAIN, [a, b, c]));
-        shapes.push(Shape::triangle(Colour::MAIN, [a, c, d]));
-        shapes.push(self.seam([a, c], [d, b]));
     }
 }
 
@@ -133,9 +131,7 @@ impl Operation for Extrude {
             |placed: &&Placed| placed.shape.kind() == ShapeKind::Line && input.is_in(Scope::Selection, placed);
         let lines = shapes.iter().filter(is_line).map(|placed| placed.shape.points());
         let lines: Vec<[Point; 2]> = lines.map(|ends| [ends[0], ends[1]]).collect();
-        if lines.is_empty() {
-            return Err(Refusal::NeedsSelection("lines".into()));
-        }
+        Refusal::unless_selected(!lines.is_empty(), "lines")?;
         let mut shapes = Vec::new();
         for chain in chains(&lines) {
             chain.array_windows().for_each(|line| self.wall(*line, &mut shapes));
@@ -155,9 +151,7 @@ impl Operation for Extrude {
         let sound = shapes.into_iter().filter_map(|shape| sound(shape.map(rounded)));
         let shapes: Vec<Shape> = sound.collect();
         let faces = shapes.iter().filter(|shape| shape.kind().is_face()).count();
-        let counts = vec![Count::new(faces, "surface", "surfaces"), Count::new(shapes.len() - faces, "edge", "edges")];
-        let texts: Vec<String> = shapes.iter().map(ToString::to_string).collect();
-        let changes = if texts.is_empty() { vec![] } else { vec![Change::Insert(input.place, texts)] };
-        Ok(Output { edit: Edit { changes }, select: Select::Added, counts, ..Output::default() })
+        let output = Output::adding(input.place, &shapes).count(faces, "surface", "surfaces");
+        Ok(output.count(shapes.len() - faces, "edge", "edges"))
     }
 }

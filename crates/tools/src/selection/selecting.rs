@@ -4,7 +4,7 @@ use std::ops::Range;
 use ldraw::{
     Audience, Colour, Document, Drawn, FileKey, Library, LineId, Outline, Placed, Point, ShapeKind, Solid, flatten,
 };
-use mesh::{Vector, VertexKey};
+use mesh::{Vector, VertexKey, pair};
 
 use super::{Growth, Kinds, Selection, keyed};
 use crate::welding::Welding;
@@ -500,7 +500,7 @@ impl Net {
     fn open_edges(&self, at: usize) -> Vec<[usize; 2]> {
         let corners = self.ends(at);
         let around = corners.iter().zip(corners.iter().cycle().skip(1)).filter(|(a, b)| a != b);
-        around.map(|(a, b)| [*a.min(b), *a.max(b)]).filter(|edge| !self.lines.contains(edge)).collect()
+        around.map(|(a, b)| pair(*a, *b)).filter(|edge| !self.lines.contains(edge)).collect()
     }
 
     /// The shapes that share an edge with one.
@@ -514,7 +514,7 @@ impl Net {
 fn edges(points: &[usize]) -> Vec<[usize; 2]> {
     let from = |at: usize| points[at + 1..].iter().map(move |other| (points[at], *other));
     let pairs = (0..points.len()).flat_map(from).filter(|(a, b)| a != b);
-    pairs.map(|(a, b)| [a.min(b), a.max(b)]).collect()
+    pairs.map(|(a, b)| pair(a, b)).collect()
 }
 
 fn keys<'b>(items: impl IntoIterator<Item = &'b Item>) -> impl Iterator<Item = VertexKey> {

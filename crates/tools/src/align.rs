@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, Edit, LineId, Meaning, Point, Reference};
+use ldraw::{Change, LineId, Meaning, Point, Reference};
 use mesh::{Placement, VertexKey};
 
 use crate::settings::{Axes, Kind, Start, Unit, choice, settings};
 use crate::sound::sound;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 const VIEW_HELP: &str = "Left, right, top and bottom are meant as seen from here.";
 const TOGETHER_HELP: &str = "Selected shapes that share a point move as one, and others that share a point follow.";
@@ -159,37 +159,28 @@ impl Things {
     /// Moves every thing as far as it says.
     fn moved(&self, input: &Input<'_>, direction: Point) -> Output {
         let by = |thing: usize| direction * self.all[thing].by;
-        let is_still = |thing: &usize| self.all[*thing].by.is_zero();
         let changes = input.document.lines().filter_map(|line| {
             let own = self.lines.get(&line.id());
             match line.meaning() {
                 Meaning::Shape(shape) => {
-                    let mut shape = (**shape).clone();
-                    let mut moves = false;
-                    for point in shape.points_mut() {
-                        let thing = own.or_else(|| self.points.get(&VertexKey::new(*point)));
-                        if let Some(thing) = thing.filter(|thing| !is_still(thing)) {
-                            *point = *point + by(*thing);
-                            moves = true;
-                        }
-                    }
+                    let new = (**shape).clone().map(|point| {
+                        let thing = own.or_else(|| self.points.get(&VertexKey::new(point)));
+                        thing.map_or(point, |thing| point + by(*thing))
+                    });
                     let change = |shape: ldraw::Shape| Change::Replace(line.id(), shape.to_string());
-                    moves.then(|| sound(shape).map_or(Change::Remove(line.id()), change))
+                    (new != **shape).then(|| sound(new).map_or(Change::Remove(line.id()), change))
                 }
                 Meaning::Reference(reference) => {
-                    let thing = own.filter(|thing| !is_still(thing))?;
-                    let offset = reference.placement.offset + by(*thing);
+                    let offset = reference.placement.offset + by(*own?);
                     let placement = Placement { offset, ..reference.placement };
-                    let reference = Reference { placement, ..(**reference).clone() };
-                    Some(Change::Replace(line.id(), reference.to_string()))
+                    let new = Reference { placement, ..(**reference).clone() };
+                    (new != **reference).then(|| Change::Replace(line.id(), new.to_string()))
                 }
                 _ => None,
             }
         });
-        let edit: Edit = changes.collect();
         let count = self.all.iter().filter(|thing| !thing.by.is_zero()).count();
-        let counts = vec![Count::new(count, "moved thing", "moved things")];
-        Output { edit, select: Select::Same, counts, ..Output::default() }
+        Output::new(changes.collect(), Select::Same).count(count, "moved thing", "moved things")
     }
 
     /// The numbers of the things, sorted by one of their places.
@@ -225,9 +216,8 @@ impl Operation for Align {
                 sum.checked_div(whole(things.all.len()))
             }
         };
-        let Some(goal) = goal.filter(|_| things.all.len() > 1) else {
-            return Err(Refusal::NeedsSelection("two or more things".into()));
-        };
+        let goal = goal.filter(|_| things.all.len() > 1);
+        let goal = goal.ok_or(Refusal::NeedsSelection("two or more things".into()))?;
         for thing in &mut things.all {
             thing.by = goal - thing.at(edge);
         }
@@ -283,9 +273,7 @@ impl Operation for SpaceEvenly {
 impl Operation for SnapToGrid {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut grip = input.grip(self.neighbours, Tidy::Usual);
-        if grip.is_empty() {
-            return Err(Refusal::NeedsSelection("what you want to snap".into()));
-        }
+        Refusal::unless_selected(!grip.is_empty(), "what you want to snap")?;
         let snapped = |point: Point| self.axes.choose(point.map(|value| self.nearest(value)), point);
         let edit = grip
             .changed(false, snapped, |whole| Placement { offset: snapped(whole.placement.offset), ..whole.placement });

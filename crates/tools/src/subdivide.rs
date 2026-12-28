@@ -6,11 +6,9 @@ use mesh::{Vector, VertexKey};
 
 use crate::draft::{Corner, Draft, Extent, Piece, ShapeId};
 use crate::settings::{choice, settings};
+use crate::sound::PLACES;
 use crate::tool::{Input, Operation, Output, Refusal, Select};
 use crate::triangles::split_quads;
-
-/// How many places the new points have.
-const PLACES: i32 = 6;
 
 choice! {
     /// What surfaces are divided into.

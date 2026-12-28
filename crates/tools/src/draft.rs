@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use ldraw::{Change, LineId, Place, Point, Shape, ShapeKind};
-use mesh::VertexKey;
+use mesh::{VertexKey, pair};
 
 use crate::settings::choice;
 use crate::sound::{rounded_point, sound};
@@ -92,10 +92,7 @@ impl Piece {
             ShapeKind::Line | ShapeKind::Conditional => 1,
             _ => 0,
         };
-        (0..edges).map(move |at| {
-            let (a, b) = (corners[at], corners[(at + 1) % count]);
-            [a.min(b), a.max(b)]
-        })
+        (0..edges).map(move |at| pair(corners[at], corners[(at + 1) % count]))
     }
 
     /// Whether it is a surface.
@@ -250,7 +247,7 @@ impl Draft {
     /// The part's own lines of a kind with both ends there.
     pub fn lines_between(&self, [a, b]: [Corner; 2], kind: ShapeKind) -> Vec<ShapeId> {
         let is_there = |piece: &Piece| {
-            piece.shape.kind() == kind && piece.is_own() && piece.edges().any(|edge| edge == [a.min(b), a.max(b)])
+            piece.shape.kind() == kind && piece.is_own() && piece.edges().any(|edge| edge == pair(a, b))
         };
         self.between([a, b]).filter(|(_, piece)| a != b && is_there(piece)).map(|(id, _)| id).collect()
     }
