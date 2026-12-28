@@ -24,6 +24,17 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
 
+## One run of "Fix all" can leave problems that a repair uncovered
+
+A repair can bring up the next problem, for example a copy that only became one, and that waits for a second run. Of 240 parts damaged at random, 156 came to rest after one run, 71 after two and 13 after three or four; none loops and none crashes.
+
+- **Tags:** challenge
+- **Priority:** low
+- **Status:** open
+- **Area:** `crates/ldraw/src/repair.rs`
+- **Opened:** 2026-12-28 at 109f2f4
+- **Fix:** "Fix all" repeats until nothing is left that needs no decision, as one undo step
+
 ## The first opening of the largest part is just over its limit
 
 254 ms in a new browser where 250 ms are allowed; later openings take 216 to 238 ms.
