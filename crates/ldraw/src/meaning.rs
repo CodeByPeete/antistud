@@ -43,6 +43,34 @@ pub enum Meaning {
     Faulty(Fault),
 }
 
+impl Meaning {
+    /// The shape that is drawn, also by a `0 !:` line.
+    pub fn shape(&self) -> Option<&Arc<Shape>> {
+        match self {
+            Self::Shape(shape) => Some(shape),
+            Self::Textured(inner) => inner.shape(),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn shape_mut(&mut self) -> Option<&mut Arc<Shape>> {
+        match self {
+            Self::Shape(shape) => Some(shape),
+            Self::Textured(inner) => inner.shape_mut(),
+            _ => None,
+        }
+    }
+
+    /// What a line with this [`shape`](Self::shape) says.
+    pub(crate) fn drawing(&self) -> String {
+        match self {
+            Self::Shape(shape) => shape.to_string(),
+            Self::Textured(inner) => format!("0 !: {}", inner.drawing()),
+            _ => String::new(),
+        }
+    }
+}
+
 /// Why a line can't be used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {

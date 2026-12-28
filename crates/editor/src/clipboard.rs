@@ -6,7 +6,7 @@ use std::sync::Arc;
 use decimal::{Decimal, Tidy};
 use ldraw::{Change, Document, Drawn, Line, LineId, Meaning, Outline, Placed, Point, Shape, ShapeKind, flatten};
 use mesh::{Matrix, Placement, VertexKey};
-use tools::{Grip, Kinds, Select, Selection, drawn, measure};
+use tools::{Grip, Kinds, Select, Selection, measure};
 
 use crate::{Editor, Problem, Step, Viewing};
 
@@ -65,11 +65,9 @@ impl Clip {
 
     /// Its lines without the kinds that can't be selected, for a part whose surfaces go this way around their fronts.
     fn lines(&self, kinds: Kinds, clockwise: bool) -> Vec<String> {
-        let shown = |line: &Arc<Line>| match drawn(line.meaning()) {
-            Some((shape, _)) if !kinds.has(shape.kind()) => None,
-            Some((shape, is_textured)) if clockwise && shape.kind().is_face() => {
-                Some(written(&shape.flipped(), is_textured))
-            }
+        let shown = |line: &Arc<Line>| match line.meaning().shape() {
+            Some(shape) if !kinds.has(shape.kind()) => None,
+            Some(shape) if clockwise && shape.kind().is_face() => Some(restated(line, true)),
             _ => Some(line.text().to_owned()),
         };
         self.0.lines().filter_map(shown).collect()
@@ -84,9 +82,13 @@ impl Clip {
     }
 }
 
-/// The line for a shape. `is_textured` tells whether it is a `0 !:` line.
-fn written(shape: &Shape, is_textured: bool) -> String {
-    if is_textured { format!("0 !: {shape}") } else { shape.to_string() }
+/// What a line with a shape says without names for numbers, and seen from the other side if it `turns`.
+fn restated(line: &Line, turns: bool) -> String {
+    let mut line = line.clone();
+    if let Some(shape) = line.shape_mut().filter(|_| turns) {
+        shape.flip();
+    }
+    line.text().to_owned()
 }
 
 impl Editor {
@@ -105,9 +107,9 @@ impl Editor {
         for item in Outline::new(document).items {
             let Some(line) = document.line(item.line) else { continue };
             let within = inside.get(&item.line).map_or(&[][..], Vec::as_slice);
-            let own = drawn(line.meaning());
-            let is_whole = selection.lines.contains(&item.line)
-                || own.is_some_and(|(shape, _)| selection.has_points(shape.ends()));
+            let own = line.meaning().shape();
+            let is_whole =
+                selection.lines.contains(&item.line) || own.is_some_and(|shape| selection.has_points(shape.ends()));
             if !is_whole {
                 let chosen = within.iter().filter(|it| selection.holds(it) || selection.has_points(it.shape.ends()));
                 for Placed { shape, clockwise, .. } in chosen {
@@ -120,16 +122,14 @@ impl Editor {
             if item.inverted.is_some() {
                 lines.push("0 BFC INVERTNEXT".to_owned());
             }
+            let turns = item.clockwise == Some(true);
             // Names of numbers mean nothing in other parts.
             lines.push(match (own, line.meaning()) {
-                (Some((shape, is_textured)), _) if item.clockwise == Some(true) => {
-                    written(&shape.flipped(), is_textured)
-                }
-                (Some((shape, is_textured)), _) if line.names_constants() => written(shape, is_textured),
+                (Some(_), _) if turns || line.names_constants() => restated(line, turns),
                 (_, Meaning::Reference(reference)) if line.names_constants() => reference.to_string(),
                 _ => line.text().to_owned(),
             });
-            own.into_iter().for_each(|(shape, _)| cover(shape));
+            own.into_iter().for_each(|shape| cover(shape));
             within.iter().for_each(|placed| cover(&placed.shape));
         }
         let alone = selection.points.iter().filter(|(key, _)| !covered.contains(key));
@@ -154,7 +154,7 @@ impl Editor {
             return Err(Problem::NothingSelected);
         }
         let is_deleted = |line: &Line| {
-            let points = drawn(line.meaning()).map(|(shape, _)| shape.points());
+            let points = line.meaning().shape().map(|shape| shape.points());
             selection.lines.contains(&line.id())
                 || points.is_some_and(|points| match viewing.handling.takes_neighbours {
                     true => points.iter().any(|point| selection.has_points(&[*point])),

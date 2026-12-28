@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, Document, Edit, FileKey, Library, LineId, Meaning, Point, Reference, Shape, flatten_lines};
+use ldraw::{Change, Document, Edit, FileKey, Library, Line, LineId, Meaning, Point, Reference, Shape, flatten_lines};
 use mesh::{Matrix, Placement, VertexKey};
 
 use crate::sound::sound;
@@ -23,12 +23,9 @@ pub struct Grip {
 /// A line with a shape that moves, at least with one of its points.
 #[derive(Clone, Debug)]
 struct Held {
-    line: LineId,
     /// As it was put the last time. Moving writes all its corners that move anew, and into the same memory if nobody
     /// uses the last place anymore.
-    shape: Arc<Shape>,
-    /// Whether it is a `0 !:` line.
-    is_textured: bool,
+    line: Arc<Line>,
     /// Which of the points in [`Grip::points`] each corner is, if it moves.
     corners: [Option<usize>; 4],
 }
@@ -57,7 +54,7 @@ impl Grip {
             held.extend(inner.flat_map(|placed| placed.shape.points()).map(|point| VertexKey::new(*point)));
         }
         for line in selection.lines.iter().filter_map(|id| document.line(*id)) {
-            if let Some((shape, _)) = drawn(line.meaning()) {
+            if let Some(shape) = line.meaning().shape() {
                 held.extend(shape.ends().iter().map(|point| VertexKey::new(*point)));
             }
         }
@@ -82,14 +79,14 @@ impl Grip {
         };
         for line in document.lines() {
             let is_selected = selection.lines.contains(&line.id());
-            if let Some((shape, is_textured)) = drawn(line.meaning()) {
+            if let Some(shape) = line.meaning().shape() {
                 let moves = if is_selected { [true; 4] } else { along(shape) };
                 let mut corners = [None; 4];
                 for ((point, corner), _) in shape.points().iter().zip(&mut corners).zip(moves).filter(|(_, m)| *m) {
                     *corner = Some(place(point));
                 }
                 if corners != [None; 4] {
-                    grip.shapes.push(Held { line: line.id(), shape: shape.clone(), is_textured, corners });
+                    grip.shapes.push(Held { line: line.clone(), corners });
                 }
             } else if let (Meaning::Reference(reference), true) = (line.meaning(), is_selected) {
                 grip.references.push((line.id(), (**reference).clone()));
@@ -101,7 +98,7 @@ impl Grip {
 
     /// The lines of all shapes that move, at least with one of their points.
     pub fn shapes(&self) -> impl Iterator<Item = LineId> {
-        self.shapes.iter().map(|held| held.line)
+        self.shapes.iter().map(|held| held.line.id())
     }
 
     /// Whether nothing would move.
@@ -150,8 +147,8 @@ impl Grip {
         flattens: bool,
         placement: impl Fn(Placement<Decimal>) -> Placement<Decimal>,
     ) -> Edit {
-        let shapes = self.shapes.iter_mut().map(|held| {
-            let new = Arc::make_mut(&mut held.shape);
+        let shapes = self.shapes.iter_mut().filter_map(|held| {
+            let new = Arc::make_mut(&mut held.line).shape_mut()?;
             for (point, corner) in new.points_mut().iter_mut().zip(held.corners) {
                 *point = corner.map_or(*point, |at| points[at]);
             }
@@ -159,11 +156,13 @@ impl Grip {
             if mirrors && is_whole {
                 new.flip();
             }
-            let (shape, stays) = (held.shape.clone(), is_whole && !flattens);
-            match if stays { Some(shape) } else { sound(Arc::unwrap_or_clone(shape)).map(Arc::new) } {
-                None => Change::Remove(held.line),
-                Some(shape) => reshaped(held.line, shape, held.is_textured),
+            if is_whole && !flattens {
+                return Some(Change::Reshape(held.line.clone()));
             }
+            let Some(sound) = sound(new.clone()) else { return Some(Change::Remove(held.line.id())) };
+            let mut line = held.line.clone();
+            *Arc::make_mut(&mut line).shape_mut()? = sound;
+            Some(Change::Reshape(line))
         });
         let references = self.references.iter().map(|(line, reference)| {
             let reference = Reference { placement: placement(reference.placement), ..reference.clone() };
@@ -190,19 +189,4 @@ fn moved(by: &Placement<Decimal>, points: &[Point]) -> Vec<Point> {
         result
     };
     points.iter().map(moved).collect()
-}
-
-/// The change that gives a line another shape. `is_textured` tells whether it is a `0 !:` line, see [`drawn`].
-pub fn reshaped(line: LineId, shape: impl Into<Arc<Shape>>, is_textured: bool) -> Change {
-    let shape = shape.into();
-    if is_textured { Change::Replace(line, format!("0 !: {shape}")) } else { Change::Reshape(line, shape) }
-}
-
-/// The shape of a line, and whether it is a `0 !:` line: one only for programs that show pictures on surfaces.
-pub fn drawn(meaning: &Meaning) -> Option<(&Arc<Shape>, bool)> {
-    match meaning {
-        Meaning::Shape(shape) => Some((shape, false)),
-        Meaning::Textured(inner) => drawn(inner).map(|(shape, _)| (shape, true)),
-        _ => None,
-    }
 }

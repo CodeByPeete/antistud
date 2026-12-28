@@ -5,7 +5,7 @@ use std::sync::Arc;
 use decimal::{Decimal, Tidy};
 use ldraw::{Change, LineId, Meaning, Point, Reference, Shape, flatten};
 use mesh::{Placement, VertexKey};
-use tools::{Grip, Refusal, Select, Selection, drawn, keyed, measure, reshaped};
+use tools::{Grip, Refusal, Select, Selection, keyed, measure};
 
 use crate::{Editor, Problem, Step, Viewing};
 
@@ -28,15 +28,14 @@ impl Editor {
         let old = self.shape(line)?.points().get(at).copied().ok_or(Problem::NothingMoves)?;
         let (from, mut selection) = (VertexKey::new(old), part.selection().clone());
         let changes = part.document().lines().filter_map(|other| {
-            let (shape, is_textured) = drawn(other.meaning())?;
-            let mut moved = shape.clone();
-            for (corner, place) in shape.points().iter().enumerate() {
+            let mut moved = other.clone();
+            for (corner, place) in other.meaning().shape()?.points().iter().enumerate() {
                 let is_held = other.id() == line && corner == at;
                 if is_held || takes_neighbours && VertexKey::new(*place) == from {
-                    Arc::make_mut(&mut moved).points_mut()[corner] = point;
+                    Arc::make_mut(&mut moved).shape_mut()?.points_mut()[corner] = point;
                 }
             }
-            (!Arc::ptr_eq(shape, &moved)).then(|| reshaped(other.id(), moved, is_textured))
+            (!Arc::ptr_eq(other, &moved)).then_some(Change::Reshape(moved))
         });
         let edit = changes.collect();
         if takes_neighbours && selection.points.remove(&from).is_some() {
@@ -116,6 +115,6 @@ impl Editor {
 
     fn shape(&self, line: LineId) -> Result<&Shape, Problem> {
         let line = self.part().ok_or(Problem::NoPart)?.document().line(line);
-        line.and_then(|line| drawn(line.meaning())).map(|(shape, _)| &**shape).ok_or(Problem::NothingMoves)
+        line.and_then(|line| line.meaning().shape()).map(|shape| &**shape).ok_or(Problem::NothingMoves)
     }
 }

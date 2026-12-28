@@ -175,7 +175,7 @@ fn copied(input: &Input<'_>, edit: Edit) -> Vec<String> {
     let inverted: BTreeSet<_> = items.iter().filter(|item| item.inverted.is_some()).map(|item| item.line).collect();
     let lines = edit.changes.into_iter().filter_map(|change| match change {
         Change::Replace(line, text) => Some((inverted.contains(&line).then(|| "0 BFC INVERTNEXT".to_owned()), text)),
-        Change::Reshape(_, shape) => Some((None, shape.to_string())),
+        Change::Reshape(line) => Some((None, line.text().to_owned())),
         _ => None,
     });
     lines.flat_map(|(invert, text)| invert.into_iter().chain([text])).collect()
