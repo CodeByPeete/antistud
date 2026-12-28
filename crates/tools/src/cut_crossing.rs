@@ -5,7 +5,7 @@ use mesh::crossing::{distance_along, front, inner_point, meeting_lines, piercing
 use mesh::{BoxTree, Join, Vector, VertexKey, divide};
 
 use crate::crossing::finished;
-use crate::settings::{Kind, Lines, Start, settings};
+use crate::settings::{Kind, settings};
 use crate::tool::{Count, Hidden, Input, Operation, Output, Refusal, Section};
 
 /// Shorter cuts don't count.
@@ -14,7 +14,7 @@ const SAME: f64 = 1e-4;
 const ASIDE: Vector = Vector([1.34, -0.77, 2.0]);
 
 settings! {
-    /// Cuts selected surfaces and lines where other surfaces go through them.
+    /// Cuts selected surfaces and lines where other surfaces that are shown go through them.
     pub struct CutCrossing {
         /// Whether the shapes of used files cut too.
         subfiles: bool = true, "Subfiles cut too", Kind::Switch, "";
@@ -23,8 +23,6 @@ settings! {
             "Surfaces: 11 inside of a body, 14 outside, 7 not known. Lines: 1, 28 and 0.";
         /// Whether only the result is shown afterwards.
         alone: bool = false, "Hide the rest", Kind::Switch, "Hides all other surfaces and subfiles.";
-        /// Lines that cut nothing.
-        hidden: Lines = Lines::default(), "Hidden lines", Kind::Text, "What isn't shown doesn't cut.", start Start::Hidden;
     }
 }
 
@@ -130,7 +128,7 @@ impl Operation for CutCrossing {
         let corners: HashSet<VertexKey> = selected_faces.flat_map(|(_, shape)| keys(shape)).collect();
         // Surfaces that share a point with the selection are its surroundings and don't cut it.
         let is_knife = |placed: &&Placed| {
-            !self.hidden.0.contains(&placed.line)
+            !input.hidden.lines.contains(&placed.line)
                 && (self.subfiles || placed.inside.is_none())
                 && !keys(&placed.shape).any(|key| corners.contains(&key))
         };
@@ -164,7 +162,7 @@ impl Operation for CutCrossing {
             };
             let rest = input.document.lines().filter(|line| Drawn::of(line.meaning()).is_some_and(is_rest));
             let rest = rest.map(|line| line.id()).filter(|line| !removed.contains(line));
-            Hidden { lines: rest.chain(self.hidden.0.iter().copied()).collect(), ..Hidden::default() }
+            Hidden { lines: rest.chain(input.hidden.lines.iter().copied()).collect(), ..Hidden::default() }
         });
         Ok(Output { hide, counts, ..Output::replacing(removed, input.place, &pieces) })
     }

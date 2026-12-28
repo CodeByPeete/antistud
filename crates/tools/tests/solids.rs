@@ -38,6 +38,7 @@ fn made(tool: &str, document: &Document, setup: &Setup, is_selected: impl Fn(&Me
         library: &Library::default(),
         palette: &oracle::palette(),
         selection: &selection,
+        hidden: &Selection::default(),
         place: Place::End,
         fonts: &Fonts::default(),
         progress: &|_| {},

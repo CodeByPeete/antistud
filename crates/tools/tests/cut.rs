@@ -95,6 +95,7 @@ fn changed(tool: &str, part: &str, files: &[(&str, &str)], selected: usize, word
         library: &library,
         palette: &Palette::default(),
         selection: &Selection { lines, ..Selection::default() },
+        hidden: &Selection::default(),
         place: Place::End,
         fonts: &Fonts::default(),
         progress: &|_| {},
@@ -153,15 +154,6 @@ fn halving_keeps_statements_with_their_lines() {
     assert_eq!((count("0 BFC INVERTNEXT\n0 // done"), count("INVERTNEXT")), (3, 8), "{after}");
 }
 
-/// The numbers of lines in our words.
-fn line_numbers(ranges: &str) -> String {
-    let range = |range: &str| {
-        let (first, last) = range.split_once('-').unwrap_or((range, range));
-        first.parse::<u32>().unwrap()..=last.parse().unwrap()
-    };
-    ranges.split(',').flat_map(range).map(|number| (number - 1).to_string()).collect::<Vec<_>>().join(" ")
-}
-
 fn setup(words: Vec<(&'static str, String)>) -> tools::Setup {
     words.into_iter().map(|(name, value)| (name.to_owned(), value)).collect()
 }
@@ -214,10 +206,9 @@ fn cut_crossing() {
         let words = |(name, value): (&String, &String)| match name.as_str() {
             "hidingOther" => ("alone", value.clone()),
             "ignoreSubfileContent" => ("subfiles", (value == "false").to_string()),
-            "hidden" => ("hidden", line_numbers(value)),
             other => panic!("{other}"),
         };
-        given.iter().map(words).collect()
+        given.iter().filter(|(name, _)| *name != "hidden").map(words).collect()
     });
 }
 
@@ -550,7 +541,7 @@ fn halve_sections() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// The view and the hidden lines of a job, in our words.
+/// The view of a job, in our words.
 fn slicing(given: &common::Given) -> Vec<(&'static str, String)> {
     let words = |(name, value): (&String, &String)| match name.as_str() {
         "view" => {
@@ -558,11 +549,10 @@ fn slicing(given: &common::Given) -> Vec<(&'static str, String)> {
             let rows = [0, 3, 6].map(|at| Vector([rows[at], rows[at + 1], rows[at + 2]]));
             ("view", Placement { matrix: Matrix::from_columns(rows), offset: Vector::ZERO }.write())
         }
-        "hidden" => ("hidden", line_numbers(value)),
         "useRectifier" => ("join", value.clone()),
         other => panic!("{other}"),
     };
-    given.iter().map(words).collect()
+    given.iter().filter(|(name, _)| *name != "hidden").map(words).collect()
 }
 
 /// The original looks along a direction in 32-bit floats, which moves points on surfaces that are seen almost from the

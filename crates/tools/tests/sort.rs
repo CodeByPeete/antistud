@@ -15,6 +15,7 @@ fn sorted(text: &str, selected: &[usize], setup: &[(&str, &str)]) -> Result<(Str
         library: &Library::default(),
         palette: &Palette::default(),
         selection: &selection,
+        hidden: &Selection::default(),
         place: Place::End,
         fonts: &Fonts::default(),
         progress: &|_| {},

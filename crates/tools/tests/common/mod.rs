@@ -28,12 +28,15 @@ pub fn run(tool: &str, job: &Job, library: &mut Library, setup: &Setup) -> (Docu
     oracle::load(library, &document);
     let palette = oracle::palette();
     let selection = selection(job, &document);
+    let hidden = job.settings.get("hidden").map(|lines| oracle::marked(lines).0).unwrap_or_default();
+    let hidden = hidden.into_iter().filter_map(|number| Some(document.line_at(number - 1)?.id())).collect();
     let input = Input {
         document: &document,
         file: None,
         library,
         palette: &palette,
         selection: &selection,
+        hidden: &Selection { lines: hidden, ..Selection::default() },
         place: Place::End,
         fonts: &Fonts::default(),
         progress: &|_| {},
@@ -95,6 +98,7 @@ pub fn change(tool: &str, part: &str, setup: &[(&str, &str)]) -> Result<(String,
         library: &Library::default(),
         palette: &Palette::default(),
         selection: &selection,
+        hidden: &Selection::default(),
         place: Place::End,
         fonts: &Fonts::default(),
         progress: &|_| {},

@@ -50,7 +50,7 @@ pub use primitive::{Coverage, Detail, Look, MakePrimitive, Part, TorusSide, cove
 pub use rings::{Allowed, Otherwise, RingsAndCones, Slope};
 pub use round::Round;
 pub use selection::{Growth, Kinds, Reach, Scope, Selecting, Selection, keyed};
-pub use settings::{Axes, Choice, Field, Kind, Lines, Meant, SettingValue, Settings, Setup, Start, Unit, WrongSetting};
+pub use settings::{Axes, Choice, Field, Kind, Meant, SettingValue, Settings, Setup, Start, Unit, WrongSetting};
 pub use slant::Slant;
 pub use slice::Slice;
 pub use solids::{Bodies, CombineSolids};

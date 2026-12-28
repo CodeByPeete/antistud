@@ -1,8 +1,8 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 
 use decimal::Decimal;
-use ldraw::{Colour, LineId, Point};
+use ldraw::{Colour, Point};
 use mesh::{Matrix, Placement, Vector};
 use serde::{Deserialize, Serialize};
 
@@ -108,8 +108,6 @@ pub enum Start {
     LastPoint,
     /// Whether neighbours move too.
     Neighbours,
-    /// The lines that aren't shown.
-    Hidden,
 }
 
 /// What there is to know about a setting in order to show and change it.
@@ -263,20 +261,6 @@ fn points<const N: usize>(text: &str) -> Option<[Point; N]> {
     let numbers = numbers.collect::<Option<Vec<_>>>()?;
     let (points, rest) = numbers.as_chunks::<3>();
     if rest.is_empty() { <[_; N]>::try_from(points).ok().map(|points| points.map(Vector)) } else { None }
-}
-
-/// Lines of a part. As text they are their lasting numbers with spaces between them.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Lines(pub BTreeSet<LineId>);
-
-impl SettingValue for Lines {
-    fn write(&self) -> String {
-        self.0.iter().map(|line| line.number().to_string()).collect::<Vec<_>>().join(" ")
-    }
-
-    fn read(text: &str, _: &Kind) -> Option<Self> {
-        text.split_whitespace().map(|word| word.parse().ok().map(LineId::from_number)).collect::<Option<_>>().map(Self)
-    }
 }
 
 /// Some of the axes.

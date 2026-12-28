@@ -22,6 +22,7 @@ pub struct Job {
     pub(crate) setup: Setup,
     pub(crate) document: Document,
     pub(crate) selection: Selection,
+    pub(crate) hidden: Selection,
     pub(crate) file: Option<FileKey>,
     /// The files that the part uses, and which primitives exist.
     pub(crate) library: Arc<Library>,
@@ -47,6 +48,7 @@ impl Job {
             library: &self.library,
             palette: &self.palette,
             selection: &self.selection,
+            hidden: &self.hidden,
             place: self.place,
             fonts: &self.fonts,
             progress,

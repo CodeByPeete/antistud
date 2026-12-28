@@ -336,6 +336,7 @@ impl Editor {
             setup: trial.setup.clone(),
             document: part.document().clone(),
             selection: part.selection().clone(),
+            hidden: part.hidden().clone(),
             file: part.file().cloned(),
             library: Arc::new(library),
             fonts: font.map(|name| self.fonts.only(name)).unwrap_or_default(),

@@ -7,11 +7,11 @@ use mesh::drawing::{overlap, turn};
 use mesh::{BoxTree, Placement, Vector};
 
 use crate::crossing::finished;
-use crate::settings::{Kind, Lines, Start, settings};
+use crate::settings::{Kind, Start, settings};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section};
 
 settings! {
-    /// Cuts the selected surfaces out of all others behind or in front of them, like a stencil. The pieces lie on the
+    /// Cuts the selected surfaces out of all others that are shown behind or in front of them, like a stencil. The pieces lie on the
     /// others and get the colours of the stencil.
     pub struct Slice {
         /// From where somebody looks through the stencil. Only the directions of its axes count: to the right, down
@@ -20,8 +20,6 @@ settings! {
             "The selection is laid over the rest as it is seen from there.", start Start::View;
         /// Whether triangles are joined to quads afterwards.
         join: bool = true, "Join triangles", Kind::Switch, "Makes quads where two of the pieces form one.";
-        /// Lines that stay as they are.
-        hidden: Lines = Lines::default(), "Hidden lines", Kind::Text, "What isn't shown stays whole.", start Start::Hidden;
     }
 }
 
@@ -83,7 +81,7 @@ impl Operation for Slice {
         if stencils.is_empty() {
             return Err(Refusal::NeedsSelection("the surfaces to cut out".into()));
         }
-        let is_target = |line| !input.selection.lines.contains(&line) && !self.hidden.0.contains(&line);
+        let is_target = |line| !input.selection.lines.contains(&line) && !input.hidden.lines.contains(&line);
         let others = input.own_shapes().filter(|(line, shape)| shape.kind().is_face() && is_target(*line));
         let targets: Vec<Seen> = others.flat_map(|(line, shape)| self.seen(line, shape)).collect();
         let tree = BoxTree::new(targets.iter().map(|target| target.flat), 0.0);

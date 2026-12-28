@@ -24,6 +24,8 @@ pub struct Input<'a> {
     pub palette: &'a Palette,
     /// What is selected.
     pub selection: &'a Selection,
+    /// What isn't shown. Without the word for it, a tool takes it like everything else.
+    pub hidden: &'a Selection,
     /// Where new lines go.
     pub place: Place,
     /// The fonts for texts, besides the one that is always there.
