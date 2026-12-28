@@ -8,7 +8,7 @@ use ldraw::{Document, Drawn, Line, LineId, Meaning, ShapeKind};
 pub struct Contents {
     /// How many lines there are of each of [`KINDS`].
     kinds: [usize; KINDS.len()],
-    /// How often other files are used, by the names in the lines.
+    /// How often other files are used, by the names in the lines. Capital letters make no difference.
     pub files: BTreeMap<String, usize>,
     /// The lines that measure something.
     pub(crate) measures: BTreeSet<LineId>,
@@ -50,10 +50,7 @@ impl Contents {
         let Some(drawn) = Drawn::of(line.meaning()) else { return };
         let name = match drawn {
             Drawn::Reference(reference) => {
-                match self.files.get_mut(&*reference.name) {
-                    Some(number) => change(number),
-                    None => change(self.files.entry(reference.name.clone()).or_default()),
-                }
+                change(self.files.entry(reference.name.to_lowercase()).or_default());
                 SUBPART
             }
             Drawn::Solid { .. } => SOLID,
@@ -120,7 +117,7 @@ mod tests {
             )
         };
         let text = "0 Name\n2 24 0 0 0 1 0 0\n0 !: 4 16 0 0 0 1 0 0 1 1 0 0 1 0\n4 16 0 0 0 1 0 0 1 1 0 0 1 0\n\
-                    1 16 0 0 0 1 0 0 0 1 0 0 0 1 b.dat\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 a.dat\n1 7 0 0 0 1 0 0 0 1 0 0 0 1 b.dat";
+                    1 16 0 0 0 1 0 0 0 1 0 0 0 1 b.dat\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 a.dat\n1 7 0 0 0 1 0 0 0 1 0 0 0 1 B.dat";
         let wanted =
             (vec![("Quad", 2), ("Line", 1), ("Subpart", 3)], vec![("a.dat".into(), 1), ("b.dat".into(), 2)], 0);
         assert_eq!(count(&[text]), wanted);

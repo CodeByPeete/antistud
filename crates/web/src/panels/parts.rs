@@ -2,11 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use dioxus::prelude::*;
-use ldraw::{Drawn, FileKey, Kind, Layer, Library, LineId, reference_name};
-use tools::Selection;
+use ldraw::{FileKey, Kind, Layer, Library, reference_name};
 use wasm_bindgen_futures::spawn_local;
 
-use crate::app::{App, Same, use_app};
+use crate::app::{Same, use_app};
 use crate::controls::{Icon, IconButton, SearchField, walk_rows};
 
 /// How high every line of the tree is, in pixels.
@@ -24,8 +23,8 @@ enum Entry {
     Heading(&'static str),
     Group(Group, usize),
     File(FileKey),
-    /// A file that the part uses, and the lines that do.
-    Used(String, Vec<LineId>),
+    /// A file that the part uses, and how often.
+    Used(String, usize),
 }
 
 /// The files of the project, those that the part uses, and all of the library.
@@ -34,7 +33,7 @@ pub fn Parts() -> Element {
     let app = use_app();
     let library = use_memo(move || Same(Arc::clone(app.editor.read().library())));
     let project = use_memo(move || app.editor.read().project.clone());
-    let used = use_memo(move || used(app));
+    let used = use_memo(move || app.editor.read().part().map(|part| part.contents().files.clone()).unwrap_or_default());
     let words = use_signal(String::new);
     let unfolded = use_signal(BTreeSet::<Group>::new);
     let mut seen = use_signal(|| (0.0, 900.0));
@@ -82,19 +81,7 @@ pub fn Parts() -> Element {
     }
 }
 
-/// The files that the part uses, and the lines that do.
-fn used(app: App) -> Vec<(String, Vec<LineId>)> {
-    let editor = app.editor.read();
-    let mut used: BTreeMap<String, Vec<LineId>> = BTreeMap::new();
-    for line in editor.part().iter().flat_map(|part| part.document().lines()) {
-        if let Some(Drawn::Reference(reference)) = Drawn::of(line.meaning()) {
-            used.entry(reference.name.to_lowercase()).or_default().push(line.id());
-        }
-    }
-    used.into_iter().collect()
-}
-
-fn tree(library: &Library, project: &str, used: &[(String, Vec<LineId>)], unfolded: &BTreeSet<Group>) -> Vec<Entry> {
+fn tree(library: &Library, project: &str, used: &BTreeMap<String, usize>, unfolded: &BTreeSet<Group>) -> Vec<Entry> {
     let mut files: BTreeMap<Group, Vec<&FileKey>> = BTreeMap::new();
     let mut counts: BTreeMap<Layer, usize> = BTreeMap::new();
     for file in library.files().filter(|file| file.path.ends_with(".dat")) {
@@ -111,7 +98,7 @@ fn tree(library: &Library, project: &str, used: &[(String, Vec<LineId>)], unfold
     }
     if !used.is_empty() {
         entries.push(Entry::Heading("Used in this part"));
-        entries.extend(used.iter().map(|(name, lines)| Entry::Used(name.clone(), lines.clone())));
+        entries.extend(used.iter().map(|(name, count)| Entry::Used(name.clone(), *count)));
     }
     entries.push(Entry::Heading("Library"));
     for layer in [Layer::Unofficial, Layer::Official] {
@@ -156,20 +143,17 @@ fn Line(entry: Entry, unfolded: Signal<BTreeSet<Group>>) -> Element {
             }
         }
         Entry::File(file) => rsx! { FileLine { file } },
-        Entry::Used(name, lines) => {
-            let count = lines.len();
-            let (carried, added) = (name.clone(), name.clone());
-            let select = move |_| {
-                let selection = Selection { lines: lines.iter().copied().collect(), ..Selection::default() };
-                app.change(|editor| editor.select(selection));
-            };
+        Entry::Used(name, count) => {
+            let (carried, chosen, added) = (name.clone(), name.clone(), name.clone());
             rsx! {
                 div { class: "with-button",
                     button {
                         class: "row",
                         title: "Select it",
                         onpointerdown: move |event| app.pick_up(carried.clone(), &event),
-                        onclick: select,
+                        onclick: move |_| {
+                            app.change(|editor| editor.select_uses(&chosen));
+                        },
                         Icon { name: "subpart" }
                         span { translate: "no", "{name}" }
                         if count > 1 {

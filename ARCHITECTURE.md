@@ -106,7 +106,8 @@ Arrows only point down.
   unasked. No clock or date is trusted.
 - **Every change has a copy at once** (`Safety`): all of a part, then each change as a file of its own. Files are only
   added, and removed in an order in which whatever is left fits together, so an end at any moment loses nothing. A copy
-  knows its project, as a part can only come back where its file is.
+  knows its project, as a part can only come back where its file is. What is held isn't a change yet: it is copied once
+  it is let go, so that moving a large part doesn't write all of it at every step.
 - **Every window has its own project**: the Editor holds it, the stored settings only say which one to begin with. So
   windows don't change the project of each other.
 - **The library is a pack**: an index with titles and references, and compressed blocks, which never change under their

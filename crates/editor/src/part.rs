@@ -255,6 +255,11 @@ impl Part {
         &self.history.now().document
     }
 
+    /// The part without what is held right now, as nobody knows yet where that ends up.
+    pub(crate) fn settled(&self) -> &Document {
+        self.drag.as_ref().map_or_else(|| self.document(), |drag| &drag.start.document)
+    }
+
     /// What is selected.
     pub const fn selection(&self) -> &Selection {
         &self.history.now().selection

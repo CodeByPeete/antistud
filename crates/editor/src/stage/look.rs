@@ -79,10 +79,9 @@ impl Stage {
             [red, green, blue, opacity]
         };
         let away = frame.away();
-        if display.floor
-            && let Some(Bounds { low, high }) = self.range
-            && away[1].abs() > 0.05
-        {
+        if display.floor && away[1].abs() > 0.05 {
+            // Without anything on it, it shows where the origin is.
+            let Bounds { low, high } = self.range.unwrap_or(Bounds { low: Vector([0.0; 3]), high: Vector([0.0; 3]) });
             let is_dark = theme.ink.iter().sum::<f32>() > 1.5;
             // The studs of the baseplate are where the part would be put onto them: its sides are between them.
             let side = |axis: usize| {
@@ -99,7 +98,7 @@ impl Stage {
                 circles: STUD,
                 colour: colour(0.24),
                 fade: Some((reach * 1.7).max(75.0)),
-                shadow: (away[1] > 0.0).then_some(Shadow {
+                shadow: (self.range.is_some() && away[1] > 0.0).then_some(Shadow {
                     range: [0, 2].map(|axis| [low[axis] - origin[axis] + 2.0, high[axis] - origin[axis] - 2.0]),
                     softness: 42_f64.sqrt(),
                     strength: if is_dark { 0.6 } else { 0.2 },

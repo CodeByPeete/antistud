@@ -35,6 +35,8 @@ async (page, url, pictures, start) => {
   await page.getByTitle('Show all colours').click(); await soon(); same('the colour leads to all colours', await page.getByRole('tab', { name: 'Colours' }).getAttribute('aria-selected'), 'true'); await page.getByRole('tab', { name: 'Parts' }).click();
   await page.locator('.cm-line').nth(6).click(); await soon(300); await type('Length', '50'); same('a length', await line(6), '0 !LPE DISTANCE 24 0 0 0 50 0 0'); await run('Undo');
   await page.locator('.cm-line').nth(5).click(); await soon(300); await shot('subpart'); await type('Position X', '5'); same('a subpart', await line(5), '1 16 5 0 0 1 0 0 0 1 0 0 0 1 stud.dat'); await run('Undo');
+  await page.keyboard.press('Escape'); await page.locator('.tree .row', { hasText: 'stud.dat' }).getByText('stud.dat', { exact: true }).click(); await soon();
+  same('a used file selects the lines that use it', await table.notes().then((notes) => notes.split(' · ')[0]), 'stud.dat');
   // proves: INT-100: a picture file is chosen and shown
   await page.evaluate(async () => {
     const canvas = document.createElement('canvas'); [canvas.width, canvas.height] = [40, 30]; const draw = canvas.getContext('2d');

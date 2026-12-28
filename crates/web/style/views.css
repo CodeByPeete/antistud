@@ -1,5 +1,6 @@
 /* The part in 3D and what lies over it. */
 .views {
+  container: views / inline-size;
   position: relative;
   overflow: hidden;
   min-height: 0;
@@ -70,10 +71,13 @@
 .dock {
   position: absolute;
   bottom: 14px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 2px;
   padding: 4px;
   border-radius: 12px;

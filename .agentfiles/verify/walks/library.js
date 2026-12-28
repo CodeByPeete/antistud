@@ -82,8 +82,11 @@ async (page, url, pictures, start) => {
   await page.mouse.wheel(0, -100000); await until('and back', () => scroll.evaluate((box) => box.scrollTop), 0);
   await page.waitForTimeout(600);
   const tile = await forms.first().boundingBox(), seen = await picture(tile);
+  // On Linux the middle button also pastes what was selected last.
+  await page.locator('.cm-line').first().click(); await page.keyboard.press('Shift+End'); await page.waitForTimeout(200); const written = await text();
   await page.mouse.move(panel.x + 60, panel.y + 200); await page.mouse.down({ button: 'middle' }); await page.mouse.move(panel.x + 100, panel.y + 220, { steps: 4 }); await page.mouse.up({ button: 'middle' });
   await page.waitForTimeout(200); await shot('library-turned');
+  same('nothing is pasted', await text(), written);
   const turned = await picture(tile); check('the pictures are turned', turned !== seen);
   await forms.first().focus(); await page.keyboard.press('Shift+ArrowLeft'); await page.waitForTimeout(200); check('also by keys', await picture(tile) !== turned);
 

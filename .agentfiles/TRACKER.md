@@ -1,29 +1,5 @@
 # Tracker
 
-## Finding what is under the pointer takes longer than a frame on big parts
-
-Every shape is compared with the pointer: 55 ms for a press on the largest part, where a frame has 16 ms.
-
-- **Tags:** bottleneck
-- **Class:** work follows the size of the file instead of what is asked
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/viewport/src/pick.rs`
-- **Opened:** 2026-12-27 at 608ac96
-- **Evidence:** `.agentfiles/verify/walks/speed.js`, row "press"
-- **Fix:** look up in a tree of the shapes; given to the owner `view`
-
-## Undo takes longer than a frame on the largest part
-
-Measured 16 to 25 ms, where a frame has 16 ms.
-
-- **Tags:** bottleneck
-- **Priority:** medium
-- **Status:** open
-- **Area:** `crates/editor`
-- **Opened:** 2026-12-28 at dd37e9a
-- **Evidence:** `.agentfiles/verify/walks/speed.js`, row "undo"
-
 ## Some modules are over their line budget
 
 `cli` has 892 lines of 600, `editor` 6,632 of 6,000, and styles, scripts and shaders 3,039 of 2,000.
@@ -81,6 +57,34 @@ After every answer the busy worker became the spare one, and the spare one that 
 - **Evidence:** `.agentfiles/verify/walks/workers.js`: 12 workers before, never more than two now
 - **Cause:** `own.spare = own.busy.take()` replaced a live worker; nobody listened to `onerror`, which doesn't hear rejected promises either
 - **Fix:** 19a616c: a worker ends when nobody holds it any more; one that fails ends its tool with a sentence and is replaced
+
+## Finding what is under the pointer took longer than a frame on big parts
+
+Every shape was compared with the pointer: 55 ms for a press on the largest part, where a frame has 16 ms.
+
+- **Tags:** bottleneck
+- **Class:** work follows the size of the file instead of what is asked
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/viewport/src/pick.rs`
+- **Opened:** 2026-12-27 at 608ac96
+- **Evidence:** `.agentfiles/verify/walks/speed.js`, row "press"
+- **Fix:** every model has a tree of its shapes (`pick/tree.rs`), made with the first question; a press takes 6 to 10 ms
+
+## Every change of the largest part cost more than a frame
+
+Undo took 16 to 25 ms and moving everything 25 to 30 ms, where a frame has 16 ms.
+
+- **Tags:** bottleneck
+- **Class:** work follows the size of the file instead of what changed
+- **Priority:** medium
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/editor/src/project/rescue.rs`, `crates/web/src/panels/parts.rs`
+- **Opened:** 2026-12-28 at dd37e9a
+- **Evidence:** `.agentfiles/verify/walks/speed.js`, rows "undo" and "move everything"
+- **Cause:** the safety copy was written for every step of a movement, and the list of used files went through all lines
+- **Fix:** what is held is copied once it is let go, and the list takes the counts that the editor has; 10 to 14 ms now.
+  A second window still hears every step, so it is slower while everything of such a part moves.
 
 ## Two cursors in one line tell the editor two overlapping changes
 

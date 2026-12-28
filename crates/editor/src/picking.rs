@@ -311,8 +311,20 @@ impl Editor {
 
     /// Selects all lines of a kind, see [`Contents::kinds`](crate::Contents::kinds).
     pub fn select_kind(&mut self, name: &str) -> Result<(), Problem> {
+        self.select_where(|meaning| kind_name(meaning) == name)
+    }
+
+    /// Selects all lines that use a file, see [`Contents::files`](crate::Contents::files).
+    pub fn select_uses(&mut self, name: &str) -> Result<(), Problem> {
+        self.select_where(|meaning| match Drawn::of(meaning) {
+            Some(Drawn::Reference(reference)) => reference.name.to_lowercase() == name,
+            _ => false,
+        })
+    }
+
+    fn select_where(&mut self, is_wanted: impl Fn(&Meaning) -> bool) -> Result<(), Problem> {
         let lines = self.part().ok_or(Problem::NoPart)?.document().lines();
-        let lines = lines.filter(|line| kind_name(line.meaning()) == name).map(|line| line.id()).collect();
+        let lines = lines.filter(|line| is_wanted(line.meaning())).map(|line| line.id()).collect();
         self.select(Selection { lines, ..Selection::default() })
     }
 

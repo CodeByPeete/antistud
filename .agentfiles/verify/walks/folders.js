@@ -6,7 +6,8 @@ async (page, url, pictures, start) => {
   const answer = (name) => page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
   const says = (words) => page.getByRole('status').getByText(words).waitFor();
   const tabs = () => page.locator('.open-part button[role=tab]').allInnerTexts();
-  const fill = async (fields) => { for (const [label, value] of Object.entries(fields)) await page.getByRole('dialog').getByLabel(label).fill(value); await page.keyboard.press('Enter'); await page.getByRole('dialog').waitFor({ state: 'detached' }); };
+  // A question may follow at once.
+  const fill = async (fields) => { for (const [label, value] of Object.entries(fields)) await page.getByRole('dialog').getByLabel(label).fill(value); await page.keyboard.press('Enter'); await page.getByRole('dialog').getByLabel(Object.keys(fields)[0]).waitFor({ state: 'detached' }); };
   const type = async (line) => { await page.locator('.cm-content').click(); await page.keyboard.press('Control+End'); await page.keyboard.type(line); };
   // Another program writes files.
   const put = (files) => page.evaluate(async (files) => {

@@ -12,7 +12,7 @@ use editor::{Adding, Addition, Display, Stage, Theme, Tone};
 use ldraw::{Colour, Document, FileKey, Layer, Palette, ShapeKind};
 use mesh::{Bounds, Matrix, Placement, Vector};
 use tools::Selection;
-use viewport::{Area, Camera, Frame, Model, Picture, Renderer};
+use viewport::{Area, Camera, Frame, Model, Picture, Renderer, Viewpoint};
 
 const THEME: Theme = Theme::LIGHT;
 const RED: [u8; 3] = [255, 0, 0];
@@ -118,6 +118,17 @@ fn square(colour: &str, x: i32, y: i32, z: i32) -> String {
 fn back(colour: &str, x: i32, y: i32, z: i32) -> String {
     let (left, right, top, bottom) = (x - 8, x + 8, y - 8, y + 8);
     format!("4 {colour} {left} {top} {z} {right} {top} {z} {right} {bottom} {z} {left} {bottom} {z}")
+}
+
+#[test]
+fn an_empty_part_stands_on_its_baseplate() {
+    let mut easel = Easel::new("0 Nothing yet");
+    easel.bench.viewing.eye_mut().display.floor = true;
+    easel.camera = Viewpoint::Top.camera(SCALE);
+    let shot = easel.draw();
+    // Two lines cross at the origin, with a stud beside each.
+    let seen = [(0.0, 3.0), (3.0, 0.0), (4.0, 10.0), (10.0, 10.0)].map(|(x, z)| shot.has(x, z));
+    assert_eq!(seen, [true, true, true, false]);
 }
 
 /// proves: RND-001 RND-004 RND-005 RND-006 RND-011
