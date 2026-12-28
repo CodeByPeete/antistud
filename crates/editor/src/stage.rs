@@ -45,7 +45,6 @@ impl Stage {
 
     /// The same for one of the open parts.
     pub fn refresh_part(&mut self, editor: &Editor, part: &Part, viewing: &Viewing) -> BTreeSet<FileKey> {
-        let answer = part.answer();
         let nothing = BTreeSet::new();
         // Views that show no part yet will show the one that is worked on.
         let eyes = || viewing.eyes.iter().filter(|eye| eye.part.is_none_or(|shown| shown == part.id()));
@@ -63,7 +62,7 @@ impl Stage {
             },
         };
         let painting = self.painter.paint(&Subject {
-            document: answer.map_or(part.document(), |answer| &answer.document),
+            document: part.shown(),
             file: part.file(),
             selection: part.selection(),
             hidden: part.hidden(),

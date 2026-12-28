@@ -1,5 +1,6 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use decimal::Decimal;
 use ldraw::{Document, FileKey, LineId, Point};
@@ -7,6 +8,7 @@ use mesh::Placement;
 use serde::{Deserialize, Serialize};
 use tools::{Grip, Output, Selection, Setup, Tool, pivot};
 
+use crate::Contents;
 use crate::history::{History, Moment, Step};
 
 /// Names an open part for as long as the program runs.
@@ -29,6 +31,8 @@ pub struct Part {
     pub(crate) pivot: Option<Placement<Decimal>>,
     /// The middle of what is selected, and for which version of the part that was calculated.
     pub(crate) middle: Cell<Option<(u64, Point)>>,
+    /// What it is made of, and the lines where that was found.
+    contents: RefCell<(Document, Rc<Contents>)>,
 }
 
 /// A tool that shows what it would do.
@@ -92,6 +96,7 @@ impl Part {
             drag: None,
             pivot: None,
             middle: Cell::new(None),
+            contents: RefCell::default(),
         }
     }
 
@@ -143,6 +148,25 @@ impl Part {
     /// The answer of that tool, if it fits the part as it is now.
     pub fn answer(&self) -> Option<&Answer> {
         self.trial.as_ref()?.answer.as_ref().filter(|answer| answer.version == self.version)
+    }
+
+    /// The part as the user sees it: as it is now, or as the tool would make it.
+    pub fn shown(&self) -> &Document {
+        self.answer().map_or(self.document(), |answer| &answer.document)
+    }
+
+    /// What the shown part is made of.
+    pub fn contents(&self) -> Rc<Contents> {
+        let mut known = self.contents.borrow_mut();
+        if !known.0.is_same(self.shown()) {
+            *known = (self.shown().clone(), Contents::of(self.shown()).into());
+        }
+        Rc::clone(&known.1)
+    }
+
+    /// Whether it is on its way to another place, and more changes will follow at once.
+    pub fn is_moving(&self) -> bool {
+        self.drag.is_some()
     }
 
     /// The lines that would be different if the user let go or accepted what a tool shows.

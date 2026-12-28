@@ -1,9 +1,8 @@
-use std::collections::BTreeSet;
-
 use decimal::Decimal;
-use ldraw::{Document, Drawn, LineId, Meaning, Point, ShapeKind};
+use ldraw::{Meaning, Point, ShapeKind};
 use viewport::Frame;
 
+use crate::contents::kind_name;
 use crate::{Addition, Aim, Editor, Part, Unit, Viewing};
 
 /// What a line below the views tells: where the pointer is, and what else is worth to know right now.
@@ -63,37 +62,6 @@ fn rounded(value: f64, places: i32) -> String {
 /// How many there are of something.
 pub fn count(number: usize, word: &str) -> String {
     if number == 1 { format!("1 {word}") } else { format!("{number} {word}s") }
-}
-
-/// What a line of a part is called.
-pub fn kind_name(meaning: &Meaning) -> &'static str {
-    match meaning {
-        Meaning::Reference(_) => "Subpart",
-        Meaning::Backdrop(_) => "Picture",
-        Meaning::Shape(shape) => match shape.kind() {
-            ShapeKind::Line => "Line",
-            ShapeKind::Triangle => "Triangle",
-            ShapeKind::Quad => "Quad",
-            ShapeKind::Conditional => "Conditional line",
-            ShapeKind::Vertex => "Point",
-            ShapeKind::Distance => "Distance",
-            ShapeKind::Protractor => "Angle",
-        },
-        _ => "Text",
-    }
-}
-
-/// The lines of a part by what they are, those with the most work in them first. Lines that draw nothing are left out.
-pub fn overview(document: &Document) -> Vec<(&'static str, BTreeSet<LineId>)> {
-    const ORDER: [&str; 8] = ["Quad", "Triangle", "Line", "Conditional line", "Subpart", "Point", "Distance", "Angle"];
-    let mut found = ORDER.map(|name| (name, BTreeSet::new()));
-    for line in document.lines().filter(|line| Drawn::of(line.meaning()).is_some()) {
-        let name = kind_name(line.meaning());
-        if let Some((_, lines)) = found.iter_mut().find(|(other, _)| *other == name) {
-            lines.insert(line.id());
-        }
-    }
-    found.into_iter().filter(|(_, lines)| !lines.is_empty()).collect()
 }
 
 /// What is selected, by kind. A single subpart comes with its name.
@@ -180,6 +148,7 @@ fn adding(viewing: &Viewing) -> Option<String> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, reason = "a test may stop")]
 mod tests {
+    use ldraw::Document;
     use tools::{Kinds, Selection, keyed};
     use viewport::Area;
 

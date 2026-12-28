@@ -1,6 +1,6 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{Editor, Measured, Part, Problem, kind_name, overview, selected};
+use editor::{Editor, Measured, Part, Problem, kind_name, selected};
 use ldraw::{Backdrop, Colour, LineId, Meaning, Point, Reference, Shape, ShapeKind};
 use tools::{Selection, measure};
 
@@ -76,7 +76,8 @@ pub fn SelectionPanel() -> Element {
 fn Overview() -> Element {
     let app = use_app();
     let canvas = use_context::<Canvas>();
-    let kinds = use_memo(move || app.editor.read().part().map(|part| overview(part.document())).unwrap_or_default());
+    let kinds =
+        use_memo(move || app.editor.read().part().map(|part| part.contents().kinds.clone()).unwrap_or_default());
     let size = use_memo(move || canvas.size());
     let hidden = use_memo(move || app.editor.read().part().map_or(0, |part| part.hidden().len()));
     let studs = |size: f64, whole: f64, word: &str| {
@@ -97,9 +98,10 @@ fn Overview() -> Element {
                 class: "row",
                 title: "Select them",
                 onclick: {
-                    let selection = Selection { lines: lines.clone(), ..Selection::default() };
+                    let lines = lines.clone();
                     move |_| {
-                        app.change(|editor| editor.select(selection.clone()));
+                        let lines = lines.iter().copied().collect();
+                        app.change(|editor| editor.select(Selection { lines, ..Selection::default() }));
                     }
                 },
                 i { class: "dot o{at}" }
