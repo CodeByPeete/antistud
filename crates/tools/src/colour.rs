@@ -45,6 +45,11 @@ fn recoloured(input: &Input<'_>, is_chosen: impl Fn(LineId) -> bool, choose: imp
                     reference.colour = choose(at, false);
                     reference.to_string()
                 }
+                Meaning::Solid(solid) => {
+                    let mut solid = (**solid).clone();
+                    *solid.colour_mut()? = choose(at, false);
+                    solid.to_string()
+                }
                 _ => return None,
             };
             Some(Change::Replace(line.id(), text))

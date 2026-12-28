@@ -2,13 +2,14 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use ldraw::{
-    Audience, Colour, DEEPEST, DataLimit, Definition, Drawn, FileKey, Found, Item, Library, LineId, Reference,
+    Audience, Colour, DEEPEST, DataLimit, Definition, Detail, Drawn, FileKey, Found, Item, Library, LineId, Reference,
 };
 use mesh::{Placement, Vector, VertexKey};
 use tools::Selection;
 use viewport::{Instance, Layer, Mark, Model, Occasion, Tag};
 
 use super::Needs;
+use super::bodies::bodies;
 use super::brush::{Brush, Manner, Tones, border, hold, line};
 use super::folds::{Fold, Folds};
 use super::images::{Images, Print};
@@ -108,6 +109,9 @@ pub const fn occasion(audience: Audience) -> Occasion {
     }
 }
 
+/// What isn't one of the shapes of a file has a number that none of them has.
+const NO_SHAPE: Tag = Tag(1 << 32);
+
 /// Whether a line is drawn at all. Shapes for programs with pictures are nothing without a picture.
 pub fn is_drawn(item: &Item) -> bool {
     item.audience != Audience::WithTextures || item.texture.is_some()
@@ -188,8 +192,9 @@ impl Maker<'_> {
         let mut folds = Folds::default();
         folds.extend(outline.items.iter().filter_map(|item| match drawn(item)? {
             Drawn::Shape(shape) => Fold::of(shape),
-            Drawn::Reference(_) => None,
+            Drawn::Reference(_) | Drawn::Solid { .. } => None,
         }));
+        let bodies = bodies(document, Detail::Full);
         let mut brushes = Brushes::new(self.tones, &folds, self.needs.borders.then_some(Layer::InnerBorder));
         for item in outline.items.iter().filter(|item| is_drawn(item)) {
             let print = item.texture.and_then(|at| prints[at].as_ref());
@@ -199,6 +204,10 @@ impl Maker<'_> {
                     let manner = Manner { clockwise: item.clockwise, clipped: item.clipped, mark: Mark::None };
                     brushes.pick(item.audience, print).shape(shape, manner, Tag(piece.count));
                     piece.count += u64::from(item.audience != Audience::WithTextures);
+                }
+                Some(Drawn::Solid { .. }) => {
+                    let body = bodies.get(&item.line).into_iter().flat_map(|body| body.iter());
+                    brushes.pick(item.audience, None).body(body, Mark::None, NO_SHAPE);
                 }
                 Some(Drawn::Reference(reference)) => match self.named(&reference.name, path) {
                     Ok((child, child_is_whole)) => {
@@ -240,7 +249,7 @@ impl Maker<'_> {
                 let mut model = Model::default();
                 for fold in definition.document().lines().filter_map(|line| match Drawn::of(line.meaning())? {
                     Drawn::Shape(shape) => Fold::of(shape),
-                    Drawn::Reference(_) => None,
+                    Drawn::Reference(_) | Drawn::Solid { .. } => None,
                 }) {
                     let ends = fold.ends.map(|end| end * size + Vector([0.0, height, 0.0]));
                     model.draw(Layer::Logo, line(ends, Tag::default()));

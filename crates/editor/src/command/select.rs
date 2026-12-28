@@ -7,7 +7,7 @@ use tools::{Growth, Kind, Kinds, Reach, Selecting, Selection, Settings, Unit, se
 
 use super::view::{switches, view};
 use super::{Action, Command, Done, Form, Group, always, has_part, has_selection};
-use crate::picking::is_file;
+use crate::picking::is_whole;
 use crate::{Aim, Editor, Problem, Viewing};
 
 /// A command that does something with the selection.
@@ -376,7 +376,7 @@ fn deselect(editor: &mut Editor, aim: Aim, Dropping { keeps_subparts }: &Droppin
     let selection = if aim == Aim::Subparts && !keeps_subparts {
         let part = editor.part().ok_or(Problem::NoPart)?;
         let mut selection = part.selection().clone();
-        selection.lines.retain(|line| !is_file(part, line));
+        selection.lines.retain(|line| !is_whole(part, line));
         selection
     } else {
         editor.selecting()?.without(kinds, *keeps_subparts)
@@ -402,9 +402,6 @@ impl Editor {
             let shapes = flatten_lines(document, part.file(), self.library(), &|line| line == first).shapes;
             return shapes.iter().find(|placed| placed.inside == Some(place.1)).map(|placed| placed.shape.colour);
         }
-        match Drawn::of(document.line(first)?.meaning())? {
-            Drawn::Shape(shape) => Some(shape.colour),
-            Drawn::Reference(reference) => Some(reference.colour),
-        }
+        Drawn::of(document.line(first)?.meaning()).map(Drawn::colour)
     }
 }

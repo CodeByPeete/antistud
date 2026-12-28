@@ -413,3 +413,42 @@ solid.order.solids	other lines	a line that shows a body before it is made gets o
 sweep.ridge-before-end.sweep	only ours:   2 24 -3 3 0 -3 3 10	the original ignores the start of the last line of a shape when it looks for points that leave an edge
 sweep.ridge-before-end.sweep	only ours:   2 24 -3 3 10 -2.771639 8 21.14805	the original ignores the start of the last line of a shape when it looks for points that leave an edge
 sweep.ridge-before-end.sweep	only ours:   2 24 -2.771639 8 21.14805 7.87868 8 32.12132	the original ignores the start of the last line of a shape when it looks for points that leave an edge
+full-bodies.select-inverse	only ours: line 10	solid bodies that weren't selected are taken like everything else that wasn't
+full-bodies-lines.select-all	only theirs: line 10	solid bodies are only taken as well if everything is, like subparts
+full-bodies.select-inverse	only ours: line 11	solid bodies that weren't selected are taken like everything else that wasn't
+full-bodies-lines.select-all	only theirs: line 11	solid bodies are only taken as well if everything is, like subparts
+full-bodies.select-inverse	only ours: line 13	solid bodies that weren't selected are taken like everything else that wasn't
+full-bodies-lines.select-all	only theirs: line 13	solid bodies are only taken as well if everything is, like subparts
+full-bodies.select-inverse	only ours: line 14	solid bodies that weren't selected are taken like everything else that wasn't
+full-bodies-lines.select-all	only theirs: line 14	solid bodies are only taken as well if everything is, like subparts
+full-bodies.select-inverse	only ours: line 15	solid bodies that weren't selected are taken like everything else that wasn't
+full-bodies-lines.select-all	only theirs: line 15	solid bodies are only taken as well if everything is, like subparts
+fulltest.paste0.hand	only ours:   0 !LPE CSG_CUBOID    a  4 0 0 0 10 0 0 0 10 0 0 0 10	solid bodies that are selected are copied and deleted like everything else
+fulltest.paste0.hand	only ours:   0 !LPE CSG_ELLIPSOID b  1 0 0 0 13.5 0 0 0 13.5 0 0 0 13.5	solid bodies that are selected are copied and deleted like everything else
+fulltest.paste0.hand	only ours:   0 !LPE CSG_CYLINDER  c  2 0 -10 0 7 0 0 0 20 0 0 0 7	solid bodies that are selected are copied and deleted like everything else
+fulltest.paste0.hand	only ours:   0 !LPE CSG_CYLINDER  d  2 -10 0 0 0 20 0 7 0 0 0 0 7	solid bodies that are selected are copied and deleted like everything else
+fulltest.paste0.hand	only ours:   0 !LPE CSG_CYLINDER  e  2 0 0 -10 7 0 0 0 0 7 0 20 0	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0.hand	only theirs: 0 !LPE CSG_CUBOID    a  4 0 0 0 10 0 0 0 10 0 0 0 10	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0.hand	only theirs: 0 !LPE CSG_ELLIPSOID b  1 0 0 0 13.5 0 0 0 13.5 0 0 0 13.5	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0.hand	only theirs: 0 !LPE CSG_CYLINDER  c  2 0 -10 0 7 0 0 0 20 0 0 0 7	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0.hand	only theirs: 0 !LPE CSG_CYLINDER  d  2 -10 0 0 0 20 0 7 0 0 0 0 7	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0.hand	only theirs: 0 !LPE CSG_CYLINDER  e  2 0 0 -10 7 0 0 0 0 7 0 20 0	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0-adjacent.hand	only theirs: 0 !LPE CSG_CUBOID    a  4 0 0 0 10 0 0 0 10 0 0 0 10	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0-adjacent.hand	only theirs: 0 !LPE CSG_ELLIPSOID b  1 0 0 0 13.5 0 0 0 13.5 0 0 0 13.5	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0-adjacent.hand	only theirs: 0 !LPE CSG_CYLINDER  c  2 0 -10 0 7 0 0 0 20 0 0 0 7	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0-adjacent.hand	only theirs: 0 !LPE CSG_CYLINDER  d  2 -10 0 0 0 20 0 7 0 0 0 0 7	solid bodies that are selected are copied and deleted like everything else
+fulltest.delete0-adjacent.hand	only theirs: 0 !LPE CSG_CYLINDER  e  2 0 0 -10 7 0 0 0 0 7 0 20 0	solid bodies that are selected are copied and deleted like everything else
+full-points.select-pick	only theirs: point 10 10 26.3	a solid body that can be seen covers what is behind it, like every surface
+full-points-more.select-pick	only theirs: point 10 10 26.3	a solid body that can be seen covers what is behind it, like every surface
+full-points-toggled.select-pick	only theirs: point 10 10 26.3	a solid body that can be seen covers what is behind it, like every surface
+full-points-completed.select-pick	only theirs: line 30	a solid body that can be seen covers what is behind it, like every surface
+full-points-completed.select-pick	only theirs: line 38	a solid body that can be seen covers what is behind it, like every surface
+full-points-completed.select-pick	only theirs: line 44	a solid body that can be seen covers what is behind it, like every surface
+full-points-completed.select-pick	only theirs: point 10 10 26.3	a solid body that can be seen covers what is behind it, like every surface
+full-edges.select-pick	only theirs: line 30	a solid body that can be seen covers what is behind it, like every surface
+full-edges.select-pick	only theirs: line 38	a solid body that can be seen covers what is behind it, like every surface
+full-edges-more.select-pick	only theirs: line 38	a solid body that can be seen covers what is behind it, like every surface
+full-edges-toggled.select-pick	only ours: line 30	a solid body that can be seen covers what is behind it, like every surface
+full-edges-toggled.select-pick	only theirs: line 38	a solid body that can be seen covers what is behind it, like every surface
+full-faces.select-pick	only theirs: line 44	a solid body that can be seen covers what is behind it, like every surface
+full-faces-toggled.select-pick	only ours: line 44	a solid body that can be seen covers what is behind it, like every surface

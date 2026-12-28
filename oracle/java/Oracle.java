@@ -31,7 +31,7 @@ import org.nschmidt.ldparteditor.workbench.*;
  * <li>{@code points}: points to select as well, such as {@code 1 0 0;0 2 0}, the last one last;
  * <li>{@code view}: from where the part is seen, as the nine numbers of the view's rotation;
  * <li>{@code handle}: where the manipulator is, as three numbers and its three axes;
- * <li>{@code result}: what to write instead of the text: {@code selection}, or {@code handle} for the manipulator as a
+ * <li>{@code result}: what to write instead of the text: {@code selection}, {@code bodies} for the selected solids only, or {@code handle} for the manipulator as a
  * line of type 1.
  * </ul>
  * The tools are in the classes named in {@link #GROUPS}; a class that isn't there is left out.
@@ -218,6 +218,15 @@ public final class Oracle {
         return String.join("\n", out) + "\n";
     }
 
+    /** Every selected solid body. The original keeps them apart from everything else that is selected. */
+    private static String bodies(DatFile d) {
+        StringBuilder out = new StringBuilder();
+        Set<GDataCSG> selected = GDataCSG.getSelection(d);
+        for (int n = 1; d.getDrawPerLineNoClone().containsKey(n); n++)
+            if (d.getDrawPerLineNoClone().getValue(n) instanceof GDataCSG g && selected.contains(g)) out.append("line ").append(n).append('\n');
+        return out.toString();
+    }
+
     private static String handle(DatFile d) {
         var m = d.getLastSelectedComposite().getManipulator();
         BigDecimal[] p = m.getAccuratePosition(), x = m.getAccurateXaxis(), y = m.getAccurateYaxis(), z = m.getAccurateZaxis();
@@ -346,6 +355,7 @@ public final class Oracle {
             catch (Exception e) { failure = e.toString(); }
             long ms = (System.nanoTime() - t) / 1_000_000;
             if ("selection".equals(keys.get("result"))) result = selection(d);
+            if ("bodies".equals(keys.get("result"))) result = bodies(d);
             if ("handle".equals(keys.get("result"))) result = handle(d);
             d.getVertexManager().setModifiedNoSync();
             Path out = Path.of(job[1]);

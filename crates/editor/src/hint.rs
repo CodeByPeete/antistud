@@ -37,11 +37,8 @@ impl Hint {
                 }
             }
             for (line, points) in boxes {
-                let placement = part.document().line(line).and_then(|line| match Drawn::of(line.meaning())? {
-                    Drawn::Reference(reference) => Some(reference.placement.to::<f64>()),
-                    Drawn::Shape(_) => None,
-                });
-                outlines.extend(around(&placement.unwrap_or(Placement::IDENTITY), &points));
+                let placement = part.document().line(line).and_then(|line| Drawn::of(line.meaning())?.placement());
+                outlines.extend(around(&placement.map_or(Placement::IDENTITY, |placement| placement.to()), &points));
             }
         }
         outlines.truncate(MOST);

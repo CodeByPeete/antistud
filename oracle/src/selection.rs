@@ -8,7 +8,7 @@ use ldraw::{Document, Drawn, Library, LineId, Placed, ShapeKind, flatten};
 use mesh::{Vector, VertexKey};
 use tools::{Growth, Kinds, Reach, Selection};
 
-use crate::Job;
+use crate::{Job, Shows};
 
 /// Something that is selected: a line of the part itself, a shape of a file in it, or a point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -158,7 +158,16 @@ impl Case {
 
     /// How a selection differs from what the original had selected at the end, apart from what `fixes.tsv` lists.
     pub fn differences(&self, job: &Job, selection: &Selection) -> Vec<String> {
-        let (ours, theirs) = (self.ours(selection), self.theirs(&job.result()));
+        let is_body = |line: &LineId| {
+            let drawn = self.document.line(*line).and_then(|line| Drawn::of(line.meaning()));
+            matches!(drawn, Some(Drawn::Solid { .. }))
+        };
+        let mut selection = selection.clone();
+        if job.shows == Shows::Bodies {
+            selection = Selection { lines: selection.lines, ..Selection::default() };
+        }
+        selection.lines.retain(|line| is_body(line) == (job.shows == Shows::Bodies));
+        let (ours, theirs) = (self.ours(&selection), self.theirs(&job.result()));
         let only = |who: &str, a: &BTreeSet<Thing>, b| {
             a.difference(b).map(|thing| format!("only {who}: {}", self.name(thing))).collect::<Vec<_>>()
         };

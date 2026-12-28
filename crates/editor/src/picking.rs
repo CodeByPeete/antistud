@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use ldraw::{LineId, Meaning, Placed, Point, Shape, ShapeKind, flatten_lines};
+use ldraw::{Drawn, LineId, Meaning, Placed, Point, Shape, ShapeKind, flatten_lines};
 use mesh::Vector;
 use tools::{Kinds, Selecting, Selection, keyed};
 use viewport::{Covering, Hit, HitKind, Layer, Scene, View};
@@ -61,6 +61,13 @@ impl Stage {
             Aim::Faces => (kinds.triangles || kinds.quads).then(|| search.shapes(zone, true)),
             Aim::Subparts => Some(search.subparts(zone)),
         }
+    }
+
+    /// Where a solid body is under the pointer, if it is in front of everything else. No line has its surfaces.
+    pub(crate) fn body_at(&self, part: &Part, view: &View, [x, y]: [f64; 2]) -> Option<Vector> {
+        let hit = self.scene().face_at(view, x, y, Covering::Every)?;
+        let (line, place) = of(&hit);
+        (place.is_none() && !matches!(meaning(part, &line)?, Meaning::Shape(_))).then_some(hit.at)
     }
 
     /// The points in a place of a view, whatever the pointer looks for.
@@ -173,7 +180,7 @@ impl Search<'_> {
     fn subparts(&self, zone: Zone) -> Selection {
         let kinds = [HitKind::Face, EDGE, CONDITIONAL, POINT];
         let files = |hits: Vec<Hit>| -> BTreeSet<LineId> {
-            hits.iter().map(|hit| of(hit).0).filter(|line| is_file(self.part, line)).collect()
+            hits.iter().map(|hit| of(hit).0).filter(|line| is_whole(self.part, line)).collect()
         };
         let lines = match zone {
             Zone::At(x, y) => {
@@ -227,9 +234,10 @@ fn meaning<'a>(part: &'a Part, line: &LineId) -> Option<&'a Meaning> {
     part.document().line(*line).map(|line| line.meaning())
 }
 
-/// Whether a line uses a file.
-pub(crate) fn is_file(part: &Part, line: &LineId) -> bool {
-    matches!(meaning(part, line), Some(Meaning::Reference(_)))
+/// Whether a line puts something somewhere as a whole: a file or a solid body.
+pub(crate) fn is_whole(part: &Part, line: &LineId) -> bool {
+    let drawn = meaning(part, line).and_then(Drawn::of);
+    drawn.is_some_and(|drawn| drawn.placement().is_some())
 }
 
 impl Editor {
@@ -244,7 +252,7 @@ impl Editor {
         }
         let mut gone = if combine == Combine::Replace { Selection::default() } else { before.common(&picked) };
         if combine == Combine::Add {
-            gone.lines.retain(|line| is_file(part, line));
+            gone.lines.retain(|line| is_whole(part, line));
             gone = Selection { lines: gone.lines, ..Selection::default() };
         }
         let has_points = !picked.points.is_empty();

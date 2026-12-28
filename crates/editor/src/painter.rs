@@ -1,20 +1,22 @@
+mod bodies;
 mod brush;
 mod bulges;
 mod folds;
 mod images;
 mod pieces;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use ldraw::{
-    Audience, Backdrop, Colour, DataLimit, Document, Drawn, FileKey, Library, Line, LineId, Meaning, Outline, Palette,
-    Shape, flatten,
+    Audience, Backdrop, Colour, DataLimit, Detail, Document, Drawn, FileKey, Library, Line, LineId, Meaning, Outline,
+    Palette, flatten,
 };
 use mesh::{Matrix, Placement, Vector, VertexKey};
 use tools::Selection;
 use viewport::{Decal, Face, Ink, Instance, Layer, Mark, Model, Occasion, Projection, Scene, Side, Tag};
 
+use bodies::Bodies;
 use brush::{Manner, Tones, UNKNOWN, border, dot, line, turned};
 use bulges::bulges;
 use folds::{Fold, Folds};
@@ -40,8 +42,8 @@ pub struct Subject<'a> {
     pub hidden: &'a Selection,
     /// Lines that a tool would add or change.
     pub preview: &'a BTreeSet<LineId>,
-    /// Surfaces that belong to a line without being written there, as those of solid bodies.
-    pub bodies: &'a BTreeMap<LineId, Arc<[Shape]>>,
+    /// How exactly its solid bodies are calculated.
+    pub detail: Detail,
     /// How large pictures inside of files may be.
     pub limit: DataLimit,
     /// Whether what comes from other files is dark and can be seen through.
@@ -72,6 +74,7 @@ pub struct Painter {
     pieces: Pieces,
     chunks: HashMap<LineId, Chunk>,
     folds: Folds,
+    bodies: Bodies,
 }
 
 /// What all pieces depend on.
@@ -116,14 +119,14 @@ struct Entry {
     print: Option<Arc<Print>>,
     /// Shapes of its file that differ from the others.
     singles: Singles,
-    /// Surfaces that belong to it.
-    body: Option<Shapes>,
+    /// Its surfaces, if it is a solid body.
+    body: Option<BodyOf>,
 }
 
 /// Something that is shared and never changes, so that equal means the same one.
 struct Same<T: ?Sized>(Arc<T>);
 type LineOf = Same<Line>;
-type Shapes = Same<[Shape]>;
+type BodyOf = Same<[(Colour, [Vector<f32>; 3])]>;
 
 impl<T: ?Sized> PartialEq for Same<T> {
     fn eq(&self, other: &Self) -> bool {
@@ -163,7 +166,8 @@ impl Painter {
         let mut painting = Painting::default();
         let outline = Outline::new(subject.document);
         let prints = self.images.prints(&outline, subject.library, subject.limit, &mut painting.not_loaded);
-        let chunks: Vec<_> = chunks(entries(subject, &outline, &prints)).collect();
+        self.bodies.refresh(subject.document, subject.detail);
+        let chunks: Vec<_> = chunks(entries(subject, &outline, &prints, &self.bodies)).collect();
 
         // A chunk can stay if its lines and the folds around its points are the same.
         let mut old = std::mem::take(&mut self.chunks);
@@ -222,7 +226,7 @@ fn joined(a: Option<[Vector; 2]>, b: Option<[Vector; 2]>) -> Option<[Vector; 2]>
 fn folds_of(entries: &[Entry]) -> impl Iterator<Item = Fold> {
     entries.iter().filter_map(|entry| match Drawn::of(entry.line.0.meaning())? {
         Drawn::Shape(shape) => Fold::of(shape),
-        Drawn::Reference(_) => None,
+        Drawn::Reference(_) | Drawn::Solid { .. } => None,
     })
 }
 
@@ -237,14 +241,15 @@ fn mark(subject: &Subject<'_>, line: LineId) -> Mark {
     }
 }
 
-/// Everything that is visible, line by line, and then what belongs to lines that draw nothing themselves.
+/// Everything that is visible, line by line.
 fn entries<'a>(
     subject: &'a Subject<'_>,
     outline: &'a Outline,
     prints: &'a [Option<Arc<Print>>],
+    bodies: &'a Bodies,
 ) -> impl Iterator<Item = Entry> + 'a {
     let items = outline.items.iter().filter(|item| is_drawn(item) && !subject.hidden.lines.contains(&item.line));
-    let lines = items.filter_map(move |item| {
+    items.filter_map(move |item| {
         Some(Entry {
             line: Same(Arc::clone(subject.document.line_at(item.position)?)),
             manner: Manner { clockwise: item.clockwise, clipped: item.clipped, mark: mark(subject, item.line) },
@@ -252,23 +257,10 @@ fn entries<'a>(
             audience: item.audience,
             print: item.texture.and_then(|at| prints[at].clone()),
             singles: Singles::of(item.line, subject.selection, subject.hidden),
-            body: None,
+            body: bodies.by_line.get(&item.line).map(|body| Same(Arc::clone(body))),
         })
-    });
-    let bodies = subject.bodies.iter().filter(|(line, _)| !subject.hidden.lines.contains(line));
-    lines.chain(bodies.filter_map(|(id, shapes)| {
-        Some(Entry {
-            line: Same(Arc::clone(subject.document.line(*id)?)),
-            manner: Manner { clockwise: Some(false), clipped: true, mark: mark(subject, *id) },
-            inverted: false,
-            audience: Audience::Everyone,
-            print: None,
-            singles: Singles::default(),
-            body: Some(Same(Arc::clone(shapes))),
-        })
-    }))
+    })
 }
-
 /// Cuts lines into groups. Where a group begins depends only on the lines themselves, so that a new line changes only
 /// the group it is in.
 fn chunks(mut entries: impl Iterator<Item = Entry>) -> impl Iterator<Item = (LineId, Vec<Entry>)> {
@@ -306,14 +298,14 @@ fn chunk(maker: &mut Maker<'_>, subject: &Subject<'_>, folds: &Folds, entries: V
     let (mut instances, mut missing) = (Vec::new(), BTreeSet::new());
     for Entry { line, manner, inverted, audience, print, singles, body } in &entries {
         let id = line.0.id();
-        if let Some(body) = body {
-            let brush = brushes.pick(*audience, None);
-            body.0.iter().for_each(|shape| brush.shape(shape, *manner, Tag(id.number())));
-            continue;
-        }
         let reference = match Drawn::of(line.0.meaning()) {
             Some(Drawn::Shape(shape)) => {
                 brushes.pick(*audience, print.as_ref()).shape(shape, *manner, Tag(id.number()));
+                continue;
+            }
+            Some(Drawn::Solid { .. }) => {
+                let body = body.iter().flat_map(|body| body.0.iter());
+                brushes.pick(*audience, None).body(body, manner.mark, Tag(id.number()));
                 continue;
             }
             Some(Drawn::Reference(reference)) => reference,

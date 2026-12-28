@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{LineId, Meaning, Placed, Point, flatten, flatten_lines};
+use ldraw::{Drawn, LineId, Placed, Point, flatten, flatten_lines};
 use mesh::{Matrix, Placement, Vector};
 use tools::{Grip, Kinds, Selection, pivot};
 
@@ -183,14 +183,11 @@ impl Editor {
         pivot::first_surface(&shapes, through, along).map(|(placed, at)| (placed.line, placed.inside, at))
     }
 
-    /// The used files that are selected, in the order of the part.
+    /// The used files and solid bodies that are selected, in the order of the part.
     pub(crate) fn selected_references(&self) -> Vec<(LineId, Placement<Decimal>)> {
         let Some(part) = self.part() else { return Vec::new() };
         let selected = part.selection().lines.iter().filter_map(|id| part.document().line(*id));
-        let references = selected.filter_map(|line| match line.meaning() {
-            Meaning::Reference(reference) => Some((line.id(), reference.placement)),
-            _ => None,
-        });
+        let references = selected.filter_map(|line| Some((line.id(), *Drawn::of(line.meaning())?.placement()?)));
         let mut references: Vec<_> = references.collect();
         references.sort_by_key(|(id, _)| part.document().position(*id));
         references

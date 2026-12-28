@@ -51,7 +51,7 @@ fn ours(tool: &str, job: &Job, library: &mut Library, setup: &Setup) -> String {
         Err(_) => Output::default(),
     };
     let applied = before.apply(&output.edit).unwrap();
-    if !job.shows_selection {
+    if job.shows == oracle::Shows::Part {
         return applied.document.text();
     }
     let selection = match output.select {

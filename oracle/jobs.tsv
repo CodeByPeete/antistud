@@ -1153,3 +1153,8 @@ sweep.no-second-path.sweep	complex_csg.txt	sweep-lines	text=2 1 0 0 0 0 0 10|2 1
 sweep.two-directions.sweep	complex_csg.txt	sweep-lines	text=2 1 0 0 0 0 0 10|2 1 0 5 20 0 0 10|2 1 0 5 20 10 5 30|2 2 0 -10 0 0 -10 10|2 2 0 -5 20 0 -10 10|2 2 0 -5 20 10 -5 30|2 4 0 0 0 0 -10 0|2 5 -3 0 0 -3 3 0|2 5 -3 3 0 3 3 0|2 5 3 3 0 3 0 0|2 4 0 0 0 0 -10 0
 sweep.uneven-paths.sweep	complex_csg.txt	sweep-lines	text=2 1 0 0 0 0 0 10|2 1 0 5 20 0 0 10|2 1 0 5 20 10 5 30|2 2 0 -10 0 0 -10 10|2 2 0 -5 20 0 -10 10|2 4 0 0 0 0 -10 0|2 5 -3 0 0 -3 3 0|2 5 -3 3 0 3 3 0|2 5 3 3 0 3 0 0
 sweep.uneven-shapes.sweep	complex_csg.txt	sweep-lines	text=2 1 0 0 0 0 0 10|2 1 0 5 20 0 0 10|2 1 0 5 20 10 5 30|2 2 0 -10 0 0 -10 10|2 2 0 -5 20 0 -10 10|2 2 0 -5 20 10 -5 30|2 4 0 0 0 0 -10 0|2 5 -3 0 0 -3 3 0|2 5 -3 3 0 3 3 0|2 5 3 3 0 3 0 0|2 12 0 0 0 0 -10 0|2 13 -2 0 0 -2 4 0|2 13 -2 4 0 2 5 0
+full-bodies.select-all	fulltest.txt	select-all	select=none	result=bodies
+full-bodies-lines.select-all	fulltest.txt	select-all	lines=false	select=none	result=bodies
+full-bodies.select-colours	fulltest.txt	select-colours	select=1-40	result=bodies
+full-bodies.select-inverse	fulltest.txt	select-inverse	select=none	result=bodies
+complex-bodies.select-all	complex_csg.txt	select-all	select=none	result=bodies

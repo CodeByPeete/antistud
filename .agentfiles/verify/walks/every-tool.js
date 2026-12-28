@@ -18,6 +18,9 @@ async (page, url, pictures) => {
     ['Random colours', [square, wall], [1, 2], {}, '4 0x2E4C21E -20 0 -20 -20 0 20 20 0 20 20 0 -20 | 4 0x20BA499 -20 0 -20 20 0 -20 20 20 -20 -20 20 -20'],
     ['Remove colours', ['3 4 0 0 0 1 0 0 0 1 0'], [1, 1], {}, '3 16 0 0 0 1 0 0 0 1 0'],
     ['Flip direction', [square], [1, 1], {}, '4 16 -20 0 -20 20 0 -20 20 0 20 -20 0 20'],
+    ['Sweep along paths', ['2 1 0 0 0 0 0 40', '2 2 0 10 0 0 10 40', '2 4 0 0 0 0 1 0', '2 5 -5 0 0 5 0 0'], [1, 4], {}, '2 1 0 0 0 0 0 40 | 2 2 0 10 0 0 10 40 | 2 4 0 0 0 0 1 0 | 2 5 -5 0 0 5 0 0 | 4 16 50 0 0 -50 0 0 -50 0 40 50 0 40'],
+    ['Combine solids', ['0 !LPE CSG_QUALITY 3', '0 !LPE CSG_CIRCLE disc 4 0 0 0 10 0 0 0 1 0 0 0 10', '0 !LPE CSG_COMPILE disc'], [2, 2], {},
+      '0 !LPE CSG_QUALITY 3 | 0 !LPE CSG_CIRCLE disc 4 0 0 0 10 0 0 0 1 0 0 0 10 | 0 // Inlined: 0 !LPE CSG_COMPILE disc | 3 4 8.6602545 .001 -5 -8.6602545 .001 -5 0 .001 10 | 3 4 0 0 10 -8.6602545 0 -5 8.6602545 0 -5 | 3 4 0 0 10 8.6602545 .001 -5 0 .001 10 | 3 4 0 0 10 8.6602545 0 -5 8.6602545 .001 -5 | 3 4 8.6602545 0 -5 -8.6602545 .001 -5 8.6602545 .001 -5 | 3 4 8.6602545 0 -5 -8.6602545 0 -5 -8.6602545 .001 -5 | 3 4 -8.6602545 0 -5 0 .001 10 -8.6602545 .001 -5 | 3 4 -8.6602545 0 -5 0 0 10 0 .001 10 | 0 // Inlined end: 0 !LPE CSG_COMPILE disc'],
     ['Extrude', ['2 24 0 0 0 10 0 0'], [1, 1], { 'Distance or position': '8' }, '2 24 0 0 0 10 0 0 | 4 16 0 0 0 10 0 0 10 8 0 0 8 0 | 2 24 0 0 0 0 8 0 | 2 24 10 0 0 10 8 0'],
   ];
   const out = [];
@@ -34,7 +37,7 @@ async (page, url, pictures) => {
   const right = page.locator('.right'); const line = (n) => page.locator('.cm-line').nth(n);
   for (const [tool, part, [first, last], settings, wanted] of rows) {
     await line(0).click(); await page.keyboard.press('Control+a'); await page.keyboard.insertText(['0 Tools', ...part].join('\n')); await page.waitForTimeout(150);
-    await line(first).click(); await line(last).click({ modifiers: ['Shift'] }); await page.waitForTimeout(150);
+    await line(first).click(); for (let n = first; n < last; n++) await page.keyboard.press('Shift+ArrowDown'); await page.waitForTimeout(150);
     const back = page.getByRole('button', { name: 'All tools' }); if (await back.count()) await back.click();
     await right.getByRole('button', { name: tool, exact: true }).click(); await page.waitForTimeout(150);
     for (const [name, value] of Object.entries(settings)) {

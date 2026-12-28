@@ -79,13 +79,15 @@ pub fn kind_name(meaning: &Meaning) -> &'static str {
             ShapeKind::Distance => "Distance",
             ShapeKind::Protractor => "Angle",
         },
+        _ if Drawn::of(meaning).is_some() => "Solid",
         _ => "Text",
     }
 }
 
 /// The lines of a part by what they are, those with the most work in them first. Lines that draw nothing are left out.
 pub fn overview(document: &Document) -> Vec<(&'static str, BTreeSet<LineId>)> {
-    const ORDER: [&str; 8] = ["Quad", "Triangle", "Line", "Conditional line", "Subpart", "Point", "Distance", "Angle"];
+    const ORDER: [&str; 9] =
+        ["Quad", "Triangle", "Line", "Conditional line", "Subpart", "Solid", "Point", "Distance", "Angle"];
     let mut found = ORDER.map(|name| (name, BTreeSet::new()));
     for line in document.lines().filter(|line| Drawn::of(line.meaning()).is_some()) {
         let name = kind_name(line.meaning());

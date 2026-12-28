@@ -228,6 +228,7 @@ pub fn coverage(text: &Document, sample: &Document) -> Option<Coverage> {
             Drawn::Shape(shape) if shape.kind() == ShapeKind::Conditional => None,
             Drawn::Shape(shape) => Some((at, shape.to_string())),
             Drawn::Reference(reference) => Some((at, reference.to_string())),
+            Drawn::Solid { solid, .. } => Some((at, solid.to_string())),
         })
     }
     let wanted: HashSet<String> = drawn(sample).map(|(_, line)| line).collect();

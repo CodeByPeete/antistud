@@ -12,7 +12,7 @@ choice! {
     pub enum Bodies {
         /// All that the part shows.
         All = "all", "All";
-        /// Those of the selected lines.
+        /// Those that something selected is a part of.
         Selected = "selected", "Selected";
     }
 }
@@ -38,14 +38,18 @@ impl Operation for CombineSolids {
         if shown.is_empty() {
             return Err(Refusal::Impossible("The part has no line that shows a solid body".into()));
         }
-        if self.bodies == Bodies::Selected {
-            shown.retain(|line| input.selection.lines.contains(&line.id()));
-            if shown.is_empty() {
-                return Err(Refusal::NeedsSelection("lines that show a solid body".into()));
-            }
-        }
         let bodies = compile(input.document, Detail::Full);
         let bodies: HashMap<LineId, Compiled> = bodies.into_iter().map(|body| (body.line, body)).collect();
+        if self.bodies == Bodies::Selected {
+            let is_selected = |line| input.selection.lines.contains(&line);
+            shown.retain(|line| {
+                let mut body = bodies.get(&line.id()).into_iter().flat_map(Compiled::triangles);
+                is_selected(line.id()) || body.any(|(_, origin)| is_selected(origin.line))
+            });
+            if shown.is_empty() {
+                return Err(Refusal::NeedsSelection("a solid body".into()));
+            }
+        }
         let (mut changes, mut triangles, mut unknown) = (Vec::new(), 0, 0);
         for line in shown {
             let Some(body) = bodies.get(&line.id()) else {

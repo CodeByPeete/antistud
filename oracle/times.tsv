@@ -406,6 +406,7 @@ circle.8.primitive	ok	1326
 circle.quarter.primitive	ok	86	
 circle.whole.primitive	ok	1	
 coarse.txt2dat	ok	59	
+complex-bodies.select-all	ok	0	
 complex_csg.by.solid-translate	ok	69	
 complex_csg.flatten	ok	0	
 complex_csg.free.solid-colour	ok	2	
@@ -625,6 +626,10 @@ flipper.problems	ok	0
 flip-turned179-connected.select-grown	ok	0	
 flip-turned1-connected.select-grown	ok	1	
 flip-turned-back-connected.select-grown	ok	1	
+full-bodies-lines.select-all	ok	21	
+full-bodies.select-all	ok	71	
+full-bodies.select-colours	ok	26	
+full-bodies.select-inverse	ok	25	
 full-both-alike.select-grown	ok	15	
 full-colour-alike.select-grown	ok	34	
 full-connected.select-grown	ok	5511	

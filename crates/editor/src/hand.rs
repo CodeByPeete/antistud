@@ -394,7 +394,8 @@ impl Hand {
         let [x, y] = inside(view.frame.area, at);
         let there = view.frame.unproject(x, y);
         let surface = sight.editor.first_surface(there, view.frame.away());
-        let centre = surface.map_or(there, |(_, _, at)| at);
+        let body = sight.editor.part().and_then(|part| shown.stage.body_at(part, &view, [x, y]));
+        let centre = body.or(surface.map(|(_, _, at)| at)).unwrap_or(there);
         let camera = Camera { centre, ..sight.viewing.eyes[eye].camera };
         let place = match sight.editor.selected_references().len() {
             1 => Some(EditDeed::PlaceOnSubpart),

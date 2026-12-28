@@ -1,9 +1,12 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use decimal::Decimal;
+use mesh::Placement;
+
 use crate::meaning::{Facing, Meaning, Reference, Shape};
 use crate::texture::{Projection, TextureLine};
-use crate::{Document, LineId};
+use crate::{Colour, Document, LineId, Solid};
 
 /// What the lines of one file draw, each with what the lines before it say about it.
 ///
@@ -56,6 +59,15 @@ pub enum Drawn<'a> {
     Shape(&'a Shape),
     /// Another file.
     Reference(&'a Reference),
+    /// A solid body, in the line that puts it somewhere. It is seen if a later line shows it.
+    Solid {
+        /// The line.
+        solid: &'a Solid,
+        /// The colour it gives the body.
+        colour: Colour,
+        /// Where it puts it.
+        placement: &'a Placement<Decimal>,
+    },
 }
 
 impl<'a> Drawn<'a> {
@@ -64,8 +76,32 @@ impl<'a> Drawn<'a> {
         match meaning {
             Meaning::Shape(shape) => Some(Self::Shape(shape)),
             Meaning::Reference(reference) => Some(Self::Reference(reference)),
+            Meaning::Solid(solid) => match &**solid {
+                Solid::Body { colour, placement, .. } | Solid::Copy { colour, placement, .. } => {
+                    Some(Self::Solid { solid, colour: *colour, placement })
+                }
+                _ => None,
+            },
             Meaning::Textured(inner) => Self::of(inner),
             _ => None,
+        }
+    }
+
+    /// The colour that the line says.
+    pub fn colour(self) -> Colour {
+        match self {
+            Self::Shape(shape) => shape.colour,
+            Self::Reference(reference) => reference.colour,
+            Self::Solid { colour, .. } => colour,
+        }
+    }
+
+    /// Where the line puts something that has a place as a whole.
+    pub const fn placement(self) -> Option<&'a Placement<Decimal>> {
+        match self {
+            Self::Shape(_) => None,
+            Self::Reference(reference) => Some(&reference.placement),
+            Self::Solid { placement, .. } => Some(placement),
         }
     }
 }
