@@ -14,7 +14,7 @@ mod settings;
 use dioxus::prelude::*;
 use editor::Screen;
 
-use crate::app::use_app;
+use crate::app::{Message, use_app};
 use crate::popover::OpenPopover;
 
 use dialog::{Dialog, Modal};
@@ -26,23 +26,30 @@ pub use settings::Choose;
 /// The last message, for a moment, unless something lies over this place that would hide it.
 #[component]
 pub fn Notice() -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let is_hidden = match use_hook(try_consume_context::<Height>) {
         Some(Height(at)) => app.overlays.read().all().len() > at + 1,
         None => app.overlays.read().is_covering(),
     };
-    if is_hidden {
-        return rsx! {};
+    rsx! {
+        // Each message is an element of its own, so the next one doesn't go on where the last one was.
+        for message in app.message.read().iter().filter(|_| !is_hidden).cloned() {
+            Toast { key: "{message.at}", message }
+        }
     }
-    let message = app.message.read();
-    let Some(message) = message.as_ref() else { return rsx! {} };
+}
+
+/// A message that ends by itself.
+#[component]
+fn Toast(message: Message) -> Element {
+    let mut app = use_app();
+    // It goes on where it was when something comes over the page or goes, and nothing else changes when it ends.
+    let start = use_hook(|| message.at - js_sys::Date::now());
     rsx! {
         // The browser ends it by itself: a message that nobody touches fades and is taken away.
         div {
-            key: "{message.at}",
             class: "toast",
-            // It goes on where it was when something comes over the page or goes.
-            style: "animation-delay: {message.at - js_sys::Date::now()}ms",
+            style: "animation-delay: {start}ms",
             role: "status",
             onanimationend: move |event| {
                 if event.animation_name() == "stay" {

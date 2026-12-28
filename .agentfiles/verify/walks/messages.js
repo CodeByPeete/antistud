@@ -25,6 +25,13 @@ async (page, url, pictures, start) => {
   await put('2 24 0 0 0 1 0 0\nnot a line'); await says('names the line', 'line 2 of what was copied'); same('adds nothing', (await lines()).length, 5);
   await run('Keys'); await page.locator('dialog').waitFor(); await put('2 24 0 0 0 1 0 0'); same('nothing gets behind a dialog', (await lines()).length, 5); await page.keyboard.press('Escape');
 
+  // A message lasts by its own time: neither a menu nor a change that takes away what it offers ends it earlier.
+  const end = () => page.locator('.toast').evaluate((element) => { const [stay] = element.getAnimations(); return stay.ready.then(() => Math.round(stay.startTime + stay.effect.getComputedTiming().endTime)); });
+  await put('not a line'); await says('is told', 'Copy something first'); const wanted = await end(); await soon(400);
+  await page.getByRole('button', { name: 'Layout' }).click(); await page.locator('.popover').waitFor(); same('ends when it would', await end(), wanted); await page.keyboard.press('Escape');
+  await write('0 Flip', '4 4 -5 -20 -5 -5 -20 5 5 -20 5 5 -20 -5'); await line(1).click(); await tab('Tools'); await press('Flip direction', right); await right.locator('.apply').click();
+  const undo = page.locator('.toast button'); await undo.waitFor(); const later = await end(); await soon(400); await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+z'); await until('offers nothing more', () => undo.count(), 0); same('and ends when it would', await end(), later);
+
   // Names and explanations of tools.
   await page.keyboard.press('Control+k'); await page.getByRole('combobox', { name: 'Search' }).fill('rotate'); await soon();
   const rows = await page.locator('.commands .row').evaluateAll((all) => all.map((row) => row.querySelector('span')?.innerText)); same('no name is there twice', rows.length, new Set(rows).size); await page.keyboard.press('Escape');
