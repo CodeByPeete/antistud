@@ -99,6 +99,23 @@ fn tools_begin_with_the_last_settings_and_with_what_is_selected() {
     assert_eq!([setting(&editor, "centre"), setting(&editor, "x")], ["false", ""]);
 }
 
+/// A font from a file is gone when the page is opened again.
+///
+/// proves: GEB-135
+#[test]
+fn a_text_begins_with_a_font_that_is_there() {
+    let (mut one, mut viewing) = (editor(""), Viewing::default());
+    one.add_font("My font", include_bytes!("../../tools/fonts/JetBrainsMono-Regular.ttf").to_vec()).unwrap();
+    one.run(&mut viewing, "text").unwrap();
+    one.set(&mut viewing, "font", "My font").unwrap();
+    one.drop_tool();
+    one.run(&mut viewing, "text").unwrap();
+    assert_eq!(setting(&one, "font"), "My font");
+    let mut next = editor("");
+    next.run(&mut viewing, "text").unwrap();
+    assert_eq!(setting(&next, "font"), tools::Fonts::BUILT_IN);
+}
+
 #[test]
 fn a_tool_can_work_at_once() {
     let mut editor = editor("2 24 0 0 0 1 0 0");

@@ -34,27 +34,31 @@ pub fn Grab(
     onchange: EventHandler<Given>,
     children: Element,
 ) -> Element {
-    /// Where the pointer was and what the value was when the drag began, and how many steps it went.
+    /// Where the pointer was pressed, and since it moved what the value was before and how many steps it went.
     #[derive(Clone)]
     struct Drag {
         pointer: f64,
-        value: String,
-        steps: Option<i32>,
+        begun: Option<(String, i32)>,
     }
     let mut drag = use_signal(|| None::<Drag>);
     let press = move |event: PointerEvent| {
         event.prevent_default();
         capture(&event);
-        drag.set(Some(Drag { pointer: event.client_coordinates().x, value: value.clone(), steps: None }));
+        // What is being typed counts first, and the drag goes on from there.
+        let typing = web_sys::window().and_then(|window| window.document()?.active_element());
+        let _ = typing.and_then(|typing| typing.dyn_into::<web_sys::HtmlElement>().ok()?.blur().ok());
+        drag.set(Some(Drag { pointer: event.client_coordinates().x, begun: None }));
     };
     let moved = move |event: PointerEvent| {
-        let Some(Drag { pointer, value, steps }) = drag() else { return };
+        let Some(Drag { pointer, begun }) = drag() else { return };
         let now = ((event.client_coordinates().x - pointer) / PIXELS_PER_STEP) as i32;
-        if steps.unwrap_or_default() != now {
-            if let Some(text) = stepped(&value, &kind, now, step) {
-                onchange.call(Given { text, step: if steps.is_none() { Step::New } else { Step::Same } });
+        let same = if begun.is_none() { Step::New } else { Step::Same };
+        let (from, steps) = begun.unwrap_or_else(|| (value.clone(), 0));
+        if steps != now {
+            if let Some(text) = stepped(&from, &kind, now, step) {
+                onchange.call(Given { text, step: same });
             }
-            drag.set(Some(Drag { pointer, value, steps: Some(now) }));
+            drag.set(Some(Drag { pointer, begun: Some((from, now)) }));
         }
     };
     rsx! {
@@ -96,9 +100,10 @@ pub fn Input(
     let mut is_wrong = use_signal(|| false);
     let mut has_focus = use_signal(|| false);
     let mut is_turning = use_signal(|| false);
-    let give = {
+    let mut give = {
         let value = value.clone();
         move |text: String, step| {
+            is_turning.set(false);
             if text != value {
                 onchange.call(Given { text, step });
             }
@@ -108,7 +113,7 @@ pub fn Input(
         if step.is_some() { typed(text, &kind, is_finished) } else { Some(text.to_owned()) }
     };
     let finish = use_callback({
-        let give = give.clone();
+        let mut give = give.clone();
         move |()| {
             let Some(text) = draft.peek().clone() else { return };
             let Some(text) = read(&text, true) else { return is_wrong.set(true) };
@@ -117,7 +122,7 @@ pub fn Input(
         }
     });
     let type_in = {
-        let give = give.clone();
+        let mut give = give.clone();
         move |event: FormEvent| {
             let text = event.value();
             if let Some(text) = read(&text, false).filter(|_| live) {

@@ -50,6 +50,9 @@ async (page, url, pictures) => {
   const letter = await page.locator('.xyz .axis.y').first().boundingBox();
   await page.mouse.move(letter.x + 4, letter.y + 8); await page.mouse.down(); await page.mouse.move(letter.x + 26, letter.y + 8, { steps: 6 }); await page.mouse.up();
   await page.waitForTimeout(200); out.push('dragged to ' + await value('To Y'));
+  await field('To Y').click(); await page.keyboard.press('Control+a'); await page.keyboard.type('10*10');
+  await page.mouse.move(letter.x + 4, letter.y + 8); await page.mouse.down(); await page.mouse.move(letter.x + 26, letter.y + 8, { steps: 6 }); await page.mouse.up();
+  await page.waitForTimeout(200); const dragged = await value('To Y'); is(`a drag goes on from what was typed: ${dragged}`, dragged > 100 && dragged < 101, true);
   const lines = await page.locator('.cm-content').innerText();
   await page.getByRole('button', { name: 'Take from' }).first().click(); await page.waitForTimeout(200); await shot('offers');
   await page.getByRole('button', { name: 'Put the handles here' }).click(); await page.waitForTimeout(300); await shot('handles');
@@ -66,5 +69,12 @@ async (page, url, pictures) => {
   await page.getByRole('button', { name: 'All tools' }).click(); await page.getByRole('tab', { name: 'Colours' }).click(); await shot('panel');
   await page.locator('.left .swatches button').nth(4).click(); await page.waitForTimeout(200);
   is('the panel colours the selection', (await page.locator('.cm-line').nth(3).innerText()).startsWith('4 4 '), true);
+
+  // turning the wheel is one step for undo, and another one after something was typed
+  await page.getByRole('tab', { name: 'Selection' }).click(); await page.waitForTimeout(200);
+  const x = field('X of point 1'), wheel = async () => { await page.mouse.wheel(0, -100); await page.waitForTimeout(100); };
+  await x.click(); await x.hover(); await wheel(); await wheel(); await page.keyboard.press('Control+a'); await page.keyboard.type('7'); await page.keyboard.press('Enter');
+  await wheel(); await wheel(); is('turned', Number(await x.inputValue()) > 7, true);
+  await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press('Control+z'); await page.waitForTimeout(200); is('undo brings back what was typed', await x.inputValue(), '7');
   return out;
 }

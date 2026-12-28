@@ -95,7 +95,10 @@ impl Editor {
     pub(crate) fn begin(&self, viewing: &Viewing, tool: &Tool) -> Setup {
         let mut setup = tool.usual_setup();
         for field in tool.fields {
-            let kept = || viewing.tools.get(tool.id)?.get(field.id).cloned();
+            // Fonts from files are gone when the program begins anew.
+            let is_there =
+                |value: &&String| field.kind != Kind::Font || self.fonts().names().any(|name| name == *value);
+            let kept = || viewing.tools.get(tool.id)?.get(field.id).filter(is_there).cloned();
             let value = field.start.map_or_else(kept, |start| self.start(viewing, start));
             let usual = value.and_then(|value| setup.insert(field.id.to_owned(), value));
             // What was kept by another version may not fit any more.

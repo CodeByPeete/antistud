@@ -24,7 +24,7 @@ pub fn do_packed(job: &str, progress: &js_sys::Function) -> serde_json::Result<S
 
 /// Hands work to a worker whenever a tool needs it, so that the page never waits. If something newer comes or nobody
 /// wants the result any more, the old work is dropped, however long it would have taken.
-pub fn use_worker(app: App) {
+pub fn use_worker(mut app: App) {
     let bench = use_hook(|| CopyValue::new(Bench::default()));
     let ears = use_hook(|| Rc::new(Ears::new(app, bench)));
     use_effect(move || {
@@ -33,6 +33,7 @@ pub fn use_worker(app: App) {
         if bench.read().busy.as_ref().map(|(work, _)| *work) == wanted {
             return;
         }
+        app.progress.set(0.0);
         let begun = bench.clone().write().turn_to(wanted.zip(editor.job()), &ears);
         drop(editor);
         if let Some(work) = wanted.filter(|_| !begun) {

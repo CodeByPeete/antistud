@@ -20,16 +20,20 @@ struct Installed {
 pub fn FontField(label: String, help: String, value: String, onchange: EventHandler<String>) -> Element {
     let app = use_app();
     let mut installed = use_signal(Vec::<Installed>::new);
+    // Reading a font takes a while, and only the last one that was chosen counts.
+    let mut chosen = use_signal(String::new);
     let take = move |name: &str, file: Vec<u8>| {
         let mut app = app;
         let added = app.editor.write().add_font(name, file);
         match added {
-            Ok(()) => onchange.call(name.to_owned()),
+            Ok(()) if chosen() == name => onchange.call(name.to_owned()),
+            Ok(()) => {}
             Err(problem) => app.say(problem.to_string()),
         }
     };
     let choose = move |event: FormEvent| async move {
         let name = event.value();
+        chosen.set(name.clone());
         let font = installed.peek().iter().find(|font| font.name == name).cloned();
         let is_known = app.editor.peek().fonts().names().any(|known| known == name);
         match font.filter(|_| !is_known) {
@@ -52,6 +56,7 @@ pub fn FontField(label: String, help: String, value: String, onchange: EventHand
         let Some(file): Option<FileData> = event.files().into_iter().next() else { return };
         let name = file.name();
         let name = name.rsplit_once('.').map_or(name.as_str(), |(name, _)| name);
+        chosen.set(name.to_owned());
         match file.read_bytes().await {
             Ok(bytes) => take(name, bytes.to_vec()),
             Err(_) => app.say("This file can't be read"),
