@@ -43,8 +43,9 @@ const SPECKLE = 7u;
 struct FacePoint {
     @builtin(position) position: vec4f,
     @location(0) normal: vec3f,
-    // Whether light uses other directions than the surface itself has.
-    @location(1) light_normal: vec3f,
+    // Whether light uses other directions than the surface itself has. Taken inside the face: a pixel that the face
+    // covers only partly would otherwise get a direction from beyond its edge, which shines on chrome.
+    @location(1) @interpolate(perspective, centroid) light_normal: vec3f,
     @location(2) @interpolate(flat) colour: vec4f,
     @location(3) @interpolate(flat) flags: u32,
     // Where it is in the scene, with its depth in w.
