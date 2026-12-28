@@ -1,9 +1,12 @@
 use std::collections::{BTreeSet, HashSet};
 
-use crate::draft::{Corner, Draft};
+use ldraw::ShapeKind;
+use mesh::Vector;
+
+use crate::draft::{Corner, Draft, Extent, Piece};
 use crate::settings::{Kind, settings};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section};
-use crate::triangles::split_quad;
+use crate::triangles::split_quads;
 
 /// How many degrees a surface may turn.
 const TURN: f64 = 3.0;
@@ -20,28 +23,22 @@ settings! {
 /// them in common, and all others at the point stay as they face and don't become a line.
 fn target(draft: &Draft, corner: Corner, keep_colours: bool) -> Option<Corner> {
     let faces: Vec<_> = draft.faces_at(corner).map(|(_, face)| face).collect();
-    let beside: BTreeSet<_> =
-        faces.iter().flat_map(|face| face.corners()).copied().filter(|other| *other != corner).collect();
-    if faces.is_empty() || beside.len() != faces.iter().map(|face| face.corners().len() - 2).sum() {
-        return None;
-    }
-    let ring = draft.sorted(beside);
-    if !faces.iter().all(|face| face.is_own()) {
-        return None;
-    }
-    if keep_colours && faces.iter().any(|face| face.shape.colour != faces[0].shape.colour) {
-        return None;
-    }
-    let normal = |corners: [Corner; 3]| {
-        let [a, b, c] = corners.map(|corner| draft.point(corner));
-        (b - a).cross(c - a)
+    let colour = faces.first()?.shape.colour;
+    let is_free = |face: &&Piece| {
+        let is_triangle = face.shape.kind() == ShapeKind::Triangle;
+        is_triangle && face.is_own() && (face.shape.colour == colour || !keep_colours)
     };
+    let beside: BTreeSet<_> = faces.iter().flat_map(|face| face.corners()).copied().collect();
+    // One of them is the point itself.
+    if beside.len() != faces.len() + 1 || !faces.iter().all(is_free) {
+        return None;
+    }
+    let ring = draft.sorted(beside.into_iter().filter(|other| *other != corner));
     let stays = |to: Corner| {
         faces.iter().filter(|face| !face.corners().contains(&to)).all(|face| {
-            let corners = face.corners();
-            let at = corners.iter().position(|other| *other == corner).unwrap_or(0);
-            let [b, c] = [1, 2].map(|step| corners[(at + step) % corners.len()]);
-            let facing = |at| normal([at, b, c]).unit();
+            let [a, b, c] = *face.corners() else { return false };
+            let at = |place| [a, b, c].map(|own| draft.point(if own == corner { place } else { own }));
+            let facing = |place| Vector::normal(at(place)).unit();
             facing(corner).zip(facing(to)).is_some_and(|(before, after)| before.angle(after) <= TURN)
         })
     };
@@ -61,11 +58,8 @@ impl Operation for Reduce {
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
-        for id in draft.own_faces() {
-            if let Some(halves) = draft.get(id).and_then(|piece| split_quad(&piece.shape)) {
-                draft.swap(id, halves);
-            }
-        }
+        let faces = Extent::Part.faces(&draft)?;
+        split_quads(&mut draft, faces);
         let mut count = 0;
         loop {
             let before = count;

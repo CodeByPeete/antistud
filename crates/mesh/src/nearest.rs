@@ -15,7 +15,7 @@ pub fn nearest_on_segment<S: Scalar>(to: Vector<S>, [a, b]: [Vector<S>; 2]) -> V
 
 /// The point of a triangle that is nearest to another one.
 pub fn nearest_on_triangle<S: Scalar>(to: Vector<S>, [a, b, c]: [Vector<S>; 3]) -> Vector<S> {
-    let normal = (b - a).cross(c - a);
+    let normal = Vector::normal([a, b, c]);
     let sides = [[a, b], [b, c], [c, a]];
     let above = |[from, to_corner]: [Vector<S>; 2]| (to_corner - from).cross(to - from).dot(normal) >= S::ZERO;
     if sides.into_iter().all(above)

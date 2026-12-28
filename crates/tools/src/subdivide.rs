@@ -1,14 +1,13 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use decimal::Decimal;
 use ldraw::{Colour, Point, Shape, ShapeKind};
 use mesh::{Vector, VertexKey};
 
-use crate::divide::pair;
-use crate::draft::{Corner, Draft, Piece, ShapeId};
+use crate::draft::{Corner, Draft, Extent, Piece, ShapeId};
 use crate::settings::{choice, settings};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
-use crate::triangles::split_quad;
+use crate::triangles::split_quads;
 
 /// How many places the new points have.
 const PLACES: i32 = 6;
@@ -32,30 +31,34 @@ settings! {
     }
 }
 
-/// The other ends of the edges at a point, once for each surface.
-fn beside(draft: &Draft, corner: Corner) -> Vec<Point> {
-    let around = |corners: &[Corner]| {
-        let at = corners.iter().position(|other| *other == corner).unwrap_or(0);
-        [1, corners.len() - 1].map(|step| draft.point(corners[(at + step) % corners.len()]))
+/// Where the corners of surfaces go, by the points beside them. A corner of something else stays, or it would tear a gap.
+fn moves(draft: &Draft, faces: &BTreeSet<ShapeId>, to: fn(Point, &[Point]) -> Point) -> BTreeMap<Corner, Point> {
+    let holds = |(id, piece): (ShapeId, &Piece)| {
+        piece.shape.kind() == ShapeKind::Line || piece.is_face() && !faces.contains(&id)
     };
-    draft.faces_at(corner).flat_map(|(_, face)| around(face.corners())).collect()
+    // The other ends of the edges at a corner, once for each surface.
+    let beside = |corner: Corner| {
+        let edges = draft.faces_at(corner).flat_map(|(_, face)| face.edges());
+        let others = edges.filter(|edge| edge.contains(&corner)).map(|[a, b]| if a == corner { b } else { a });
+        others.map(|other| draft.point(other)).collect::<Vec<_>>()
+    };
+    let free = corners(draft, faces).into_iter().filter(|corner| !draft.at(*corner).any(holds));
+    free.map(|corner| (corner, to(draft.point(corner), &beside(corner)))).collect()
 }
 
-/// Whether a point stays where it is: beside something that isn't divided it would tear a gap.
-fn stays(draft: &Draft, corner: Corner, divided: &HashSet<ShapeId>) -> bool {
-    let holds = |id, piece: &Piece| piece.shape.kind() == ShapeKind::Line || piece.is_face() && !divided.contains(&id);
-    draft.at(corner).any(|(id, piece)| holds(id, piece))
+fn corners(draft: &Draft, faces: &BTreeSet<ShapeId>) -> BTreeSet<Corner> {
+    faces.iter().filter_map(|id| draft.get(*id)).flat_map(|face| face.corners()).copied().collect()
 }
 
-/// The smaller surfaces of one with these corners: at every corner with the middles of its edges beside it. `moved`
-/// tells where the corner is afterwards.
-fn pieces(shape: &Shape, into: Division, moved: impl Fn(Point) -> Point) -> Vec<Shape> {
+/// The smaller surfaces of one: at every corner with the middles of its edges beside it. `tips` tells where its corners
+/// are afterwards.
+fn pieces(shape: &Shape, tips: &[Point], into: Division) -> Vec<Shape> {
     let points = shape.points();
     let count = points.len();
     let middles: Vec<_> = (0..count).map(|at| middle(points[at], points[(at + 1) % count])).collect();
     let centre = Vector::mean(points.iter().copied()).unwrap_or_default();
-    let corner = |at: usize| (moved(points[at]), middles[at], middles[(at + count - 1) % count]);
-    let at_corners = (0..count).map(corner).filter_map(|(tip, next, last)| match into {
+    let at_corner = |at: usize| (tips[at], middles[at], middles[(at + count - 1) % count]);
+    let at_corners = (0..count).map(at_corner).filter_map(|(tip, next, last)| match into {
         Division::Quads => Shape::new(ShapeKind::Quad, shape.colour, &[tip, next, centre, last]),
         Division::Triangles => Shape::new(ShapeKind::Triangle, shape.colour, &[tip, next, last]),
     });
@@ -89,63 +92,50 @@ impl Operation for Subdivide {
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
-        let mut faces = draft.selected_faces()?;
-        let is_conditional = |piece: &Piece| piece.is_own() && piece.shape.kind() == ShapeKind::Conditional;
-        let conditional: Vec<_> = draft.pieces().filter(|(_, piece)| is_conditional(piece)).map(|(id, _)| id).collect();
+        let mut faces = Extent::Selection.faces(&draft)?;
+        let conditional = Extent::Part.shapes(&draft, |piece| piece.shape.kind() == ShapeKind::Conditional);
         conditional.iter().for_each(|id| draft.remove(*id));
         if self.into == Division::Triangles {
-            let split = |id| match draft.get(id).and_then(|piece| split_quad(&piece.shape)) {
-                Some(halves) => draft.swap(id, halves),
-                None => vec![id],
-            };
-            faces = faces.into_iter().flat_map(split).collect();
+            faces = split_quads(&mut draft, faces);
         }
-        let divided: HashSet<_> = faces.iter().copied().collect();
-        let old: Vec<_> = faces.iter().filter_map(|id| draft.get(*id)).collect();
-        let corners = draft.sorted(old.iter().flat_map(|piece| piece.corners().iter().copied()));
-        let edges: BTreeSet<_> = old.iter().flat_map(|piece| piece.edges()).map(|[a, b]| pair(a, b)).collect();
-        let is_border = |edge: &[Corner; 2]| draft.faces_between(*edge).iter().any(|id| !divided.contains(id));
-        let halved = |[a, b]: [Corner; 2]| middle(draft.point(a), draft.point(b));
-        let border: HashSet<_> =
-            edges.iter().filter(|edge| is_border(edge)).map(|edge| VertexKey::new(halved(*edge))).collect();
-        let mut moved = HashMap::new();
-        if self.into == Division::Quads {
-            for corner in corners.into_iter().filter(|corner| !stays(&draft, *corner, &divided)) {
-                let point = draft.point(corner);
-                moved.insert(VertexKey::new(point), by_quads(point, &beside(&draft, corner)));
-            }
-        }
-        for [a, b] in edges {
-            let (from, to) = (draft.point(a), draft.point(b));
+        let divided: BTreeSet<_> = faces.into_iter().collect();
+        let moved = match self.into {
+            Division::Quads => moves(&draft, &divided, by_quads),
+            Division::Triangles => BTreeMap::new(),
+        };
+        // The middles of edges beside surfaces that aren't divided.
+        let mut border = HashSet::new();
+        let edges: BTreeSet<_> = divided.iter().filter_map(|id| draft.get(*id)).flat_map(Piece::edges).collect();
+        for edge in edges {
+            let [from, to] = edge.map(|corner| draft.point(corner));
             let half = middle(from, to);
-            for line in draft.lines_between([a, b], ShapeKind::Line) {
-                let ends = [from, to].into_iter().filter(|end| {
-                    let ends = [*end, half].map(|point| draft.corner(point));
-                    !matches!(ends, [Some(a), Some(b)] if !draft.lines_between([a, b], ShapeKind::Line).is_empty())
-                });
-                let halves: Vec<_> =
-                    ends.filter_map(|end| Shape::new(ShapeKind::Line, Colour::EDGE, &[end, half])).collect();
+            if draft.faces_between(edge).iter().any(|id| !divided.contains(id)) {
+                border.insert(VertexKey::new(half));
+            }
+            for line in draft.lines_between(edge, ShapeKind::Line) {
+                let is_there = |end: Corner| {
+                    draft.corner(half).is_some_and(|half| !draft.lines_between([end, half], ShapeKind::Line).is_empty())
+                };
+                let ends = edge.into_iter().filter(|end| !is_there(*end)).map(|end| draft.point(end));
+                let halves: Vec<_> = ends.map(|end| Shape::line(Colour::EDGE, [end, half])).collect();
                 draft.swap(line, halves);
             }
         }
-        let place = |point: Point| moved.get(&VertexKey::new(point)).copied().unwrap_or(point);
-        let mut new = HashSet::new();
-        for id in faces {
-            let Some(piece) = draft.get(id) else { continue };
-            let pieces = pieces(&piece.shape, self.into, place);
+        let mut new = BTreeSet::new();
+        for id in divided {
+            let Some(face) = draft.get(id) else { continue };
+            let tips = face.corners().iter().zip(face.shape.points());
+            let tips: Vec<_> = tips.map(|(corner, point)| *moved.get(corner).unwrap_or(point)).collect();
+            let pieces = pieces(&face.shape, &tips, self.into);
             new.extend(draft.swap(id, pieces));
         }
-        let corners = |draft: &Draft| -> BTreeSet<_> {
-            new.iter().filter_map(|id| draft.get(*id)).flat_map(|piece| piece.corners().to_vec()).collect()
-        };
-        draft.round_corners(corners(&draft), PLACES);
         if self.into == Division::Triangles {
-            let stays = |corner| border.contains(&VertexKey::new(draft.point(corner))) || stays(&draft, corner, &new);
-            let smoothed = |corner| (corner, by_triangles(draft.point(corner), &beside(&draft, corner)));
-            let moves = corners(&draft).into_iter().filter(|corner| !stays(*corner)).map(smoothed).collect();
-            draft.move_corners(&moves);
-            draft.round_corners(corners(&draft), PLACES);
+            draft.round_corners(corners(&draft, &new), PLACES);
+            let mut moved = moves(&draft, &new, by_triangles);
+            moved.retain(|corner, _| !border.contains(&VertexKey::new(draft.point(*corner))));
+            draft.move_corners(&moved);
         }
+        draft.round_corners(corners(&draft, &new), PLACES);
         let mut counts = vec![Count::new(new.len(), "surface", "surfaces")];
         if !conditional.is_empty() {
             counts.push(Count::new(conditional.len(), "conditional line removed", "conditional lines removed"));

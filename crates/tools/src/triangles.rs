@@ -1,15 +1,12 @@
 use std::collections::HashMap;
 
-use ldraw::{Change, LineId, Meaning, Outline, Place, Shape, ShapeKind};
+use ldraw::{Meaning, Outline, Placed, Shape, ShapeKind};
 
-use crate::draft::Extent;
-use crate::rectangles::turns;
+use crate::draft::{Draft, Extent, ShapeId};
+use crate::rectangles::{RECTANGLES, turns};
 use crate::settings::{Kind, settings};
 use crate::sound::is_line;
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
-
-/// Primitives that are only a rectangle with some edge lines.
-const RECTANGLES: [&str; 5] = ["rect.dat", "rect1.dat", "rect2a.dat", "rect2p.dat", "rect3.dat"];
 
 settings! {
     /// Splits every quad into two triangles.
@@ -25,7 +22,7 @@ settings! {
 }
 
 /// The two triangles of a quad. If it is crossed they share the side where it isn't. A quad that is only a line has none.
-pub(crate) fn split_quad(quad: &Shape) -> Option<[Shape; 2]> {
+fn halves(quad: &Shape) -> Option<[Shape; 2]> {
     let corners @ [a, b, c, d] = <[_; 4]>::try_from(quad.points()).ok().filter(|_| quad.kind() == ShapeKind::Quad)?;
     if is_line(&corners) {
         return None;
@@ -39,6 +36,15 @@ pub(crate) fn split_quad(quad: &Shape) -> Option<[Shape; 2]> {
     Some(triangles.map(|corners| Shape::triangle(quad.colour, corners)))
 }
 
+/// Splits those of these surfaces that are quads. Tells what there is then.
+pub(crate) fn split_quads(draft: &mut Draft, faces: Vec<ShapeId>) -> Vec<ShapeId> {
+    let split = |id| match draft.get(id).and_then(|piece| halves(&piece.shape)) {
+        Some(halves) => draft.swap(id, halves),
+        None => vec![id],
+    };
+    faces.into_iter().flat_map(split).collect()
+}
+
 impl Operation for SplitTriangles {
     const ID: &'static str = "split-triangles";
     const TITLE: &'static str = "Split into triangles";
@@ -46,51 +52,41 @@ impl Operation for SplitTriangles {
     const FORMERLY: &'static [&'static str] = &["Unrectifier", "Split quads"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let is_wanted = |line: LineId| self.scope == Extent::Part || input.selection.lines.contains(&line);
-        let is_rectangle = |name: &str| RECTANGLES.iter().any(|other| name.trim().eq_ignore_ascii_case(other));
-        let outline = Outline::new(input.document);
-        let facing: HashMap<_, _> = outline.items.iter().map(|item| (item.line, item.clockwise)).collect();
-        let mut inside: HashMap<LineId, Vec<Shape>> = HashMap::new();
+        let mut draft = Draft::new(input);
+        let mut primitives = 0;
         if self.primitives {
-            for placed in input.flattened().shapes.into_iter().filter(|placed| placed.inside.is_some()) {
-                // The part may count its corners the other way round than the primitive.
-                let turns = placed.clockwise.zip(facing[&placed.line]).is_some_and(|(there, here)| there != here);
-                let shape = if turns { placed.shape.flipped() } else { placed.shape };
-                inside.entry(placed.line).or_default().push(shape);
-            }
-        }
-        let split = |shape: &Shape| split_quad(shape).filter(|_| self.quads);
-        let (mut quads, mut primitives, mut changes) = (0, 0, Vec::new());
-        for line in input.document.lines().filter(|line| is_wanted(line.id())) {
-            let mut shapes = match line.meaning() {
-                Meaning::Shape(shape) if self.quads && shape.kind() == ShapeKind::Quad => vec![(**shape).clone()],
-                Meaning::Reference(reference) if is_rectangle(&reference.name) => {
-                    let Some(shapes) = inside.remove(&line.id()) else { continue };
-                    primitives += 1;
-                    shapes
+            let is_wanted = |line| self.scope == Extent::Part || input.selection.lines.contains(&line);
+            let is_rectangle = |line| match input.document.line(line).map(|line| line.meaning()) {
+                Some(Meaning::Reference(reference)) => {
+                    RECTANGLES.iter().any(|(name, _)| reference.name.trim().eq_ignore_ascii_case(name))
                 }
-                _ => continue,
+                _ => false,
             };
-            let before = quads;
-            let texts = shapes.drain(..).flat_map(|shape| match split(&shape) {
-                Some(triangles) => {
-                    quads += 1;
-                    triangles.map(|triangle| triangle.to_string()).to_vec()
-                }
-                None => vec![shape.to_string()],
-            });
-            let texts: Vec<_> = texts.collect();
-            if quads > before || matches!(line.meaning(), Meaning::Reference(_)) {
-                changes.extend([Change::Remove(line.id()), Change::Insert(Place::After(line.id()), texts)]);
+            let items = Outline::new(input.document).items.into_iter();
+            let wanted = items.filter(|item| is_wanted(item.line) && is_rectangle(item.line));
+            let facing: HashMap<_, _> = wanted.map(|item| (item.line, item.clockwise)).collect();
+            for inside in input.flattened().shapes.chunk_by(|a, b| a.line == b.line) {
+                let Some(here) = facing.get(&inside[0].line) else { continue };
+                // The part may count its corners the other way round than the primitive.
+                let turns = |placed: &Placed| placed.clockwise.zip(*here).is_some_and(|(there, here)| there != here);
+                let shape = |placed: &Placed| {
+                    let shape = placed.shape.clone();
+                    if turns(placed) { shape.flipped() } else { shape }
+                };
+                draft.swap_line(inside[0].line, inside.iter().map(shape));
+                primitives += 1;
             }
         }
-        if changes.is_empty() && self.scope == Extent::Selection {
+        let faces = self.scope.shapes(&draft, |piece| self.quads && piece.is_face());
+        let before = faces.len();
+        let quads = split_quads(&mut draft, faces).len() - before;
+        if quads + primitives == 0 && self.scope == Extent::Selection {
             return Err(Refusal::NeedsSelection(if self.quads { "quads" } else { "rect primitives" }.into()));
         }
         let counts = vec![
             Count::new(quads, "quad split", "quads split"),
             Count::new(primitives, "rect primitive taken apart", "rect primitives taken apart"),
         ];
-        Ok(Output { edit: changes.into_iter().collect(), select: Select::Added, counts, ..Output::default() })
+        Ok(Output { edit: draft.finish(), select: Select::Added, counts, ..Output::default() })
     }
 }

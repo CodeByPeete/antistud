@@ -67,7 +67,8 @@ fn rays_meet_triangles() {
 #[test]
 fn near_things_are_all_found() {
     let place = |at: usize| Vector::new((at * 7 % 31) as f64, (at * 5 % 17) as f64, (at * 3 % 11) as f64);
-    let mut near = Near::new((0..100).map(|at| ([place(at)], at)));
+    let mut near = Near::default();
+    near.extend((0..100).map(|at| ([place(at)], at)));
     (100..300).for_each(|at| near.extend([([place(at)], at)]));
     let to = Vector::new(12.0, 8.0, 5.0);
     let mut found = Vec::new();
@@ -77,10 +78,8 @@ fn near_things_are_all_found() {
     });
     found.sort_unstable();
     assert_eq!(found, (0..300).filter(|at| (place(*at) - to).length() <= 6.0).collect::<Vec<_>>());
-    let mut best = f64::INFINITY;
-    near.search(to, best, |at| {
-        best = best.min((place(*at) - to).length());
-        best
-    });
-    assert_eq!(best, (0..300).map(|at| (place(at) - to).length()).fold(f64::INFINITY, f64::min));
+    let far = |at: &usize| (place(*at) - to).length();
+    let nearest = |reach: f64| near.nearest(to, reach, |at| (*at > 9).then(|| (far(at), *at)));
+    assert_eq!(nearest(f64::INFINITY), (10..300).min_by(|a, b| far(a).total_cmp(&far(b))), "the first of the nearest");
+    assert_eq!(nearest(0.0), None);
 }

@@ -38,7 +38,7 @@ impl Operation for Smooth {
         if rings.is_empty() {
             return Err(Refusal::Impossible("No point has surfaces all around it".into()));
         }
-        let mut points: Vec<_> = (0..draft.corner_count()).map(|corner| draft.point(corner)).collect();
+        let mut points = draft.points().to_vec();
         for step in 0..self.times {
             let smoothed = rings.iter().filter_map(|(corner, ring)| {
                 let middle = Vector::mean(ring.iter().map(|other| points[*other]))?;

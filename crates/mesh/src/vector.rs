@@ -104,6 +104,11 @@ impl<S: Scalar> Vector<S> {
         Self([b * f - c * e, c * d - a * f, a * e - b * d])
     }
 
+    /// The direction at right angles to a triangle, as long as twice its area.
+    pub fn normal([a, b, c]: [Self; 3]) -> Self {
+        (b - a).cross(c - a)
+    }
+
     /// The length.
     pub fn length(self) -> S {
         self.dot(self).root()

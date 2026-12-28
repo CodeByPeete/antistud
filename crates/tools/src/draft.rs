@@ -24,20 +24,30 @@ choice! {
 }
 
 impl Extent {
-    /// The part's own surfaces it means.
-    pub(crate) fn faces(self, draft: &Draft) -> Result<Vec<ShapeId>, Refusal> {
-        match self {
-            Self::Part => Ok(draft.own_faces()),
-            Self::Selection => draft.selected_faces(),
-        }
+    /// The part's own shapes it means, as far as they are `wanted`.
+    pub(crate) fn shapes(self, draft: &Draft, wanted: impl Fn(&Piece) -> bool) -> Vec<ShapeId> {
+        let is_meant = |piece: &Piece| piece.is_own() && (self == Self::Part || piece.selected) && wanted(piece);
+        draft.pieces().filter(|(_, piece)| is_meant(piece)).map(|(id, _)| id).collect()
     }
 
-    /// The points it means, by x, y and z.
+    /// The part's own surfaces it means.
+    pub(crate) fn faces(self, draft: &Draft) -> Result<Vec<ShapeId>, Refusal> {
+        self.unless_empty(self.shapes(draft, Piece::is_face), "surfaces")
+    }
+
+    /// The points it means, by x, y and z: also those of selected shapes, whether the part or a file has them.
     pub(crate) fn corners(self, draft: &Draft) -> Result<Vec<Corner>, Refusal> {
-        match self {
-            Self::Part => Ok(draft.corners().collect()),
-            Self::Selection => draft.selected_corners(),
-        }
+        let selected = draft.pieces().filter(|(_, piece)| piece.selected).flat_map(|(_, piece)| piece.corners());
+        let corners = match self {
+            Self::Part => draft.corners().collect(),
+            Self::Selection => draft.sorted(draft.selected_points.iter().chain(selected).copied()),
+        };
+        self.unless_empty(corners, "points")
+    }
+
+    fn unless_empty<T>(self, found: Vec<T>, what: &'static str) -> Result<Vec<T>, Refusal> {
+        let is_missing = self == Self::Selection && found.is_empty();
+        if is_missing { Err(Refusal::NeedsSelection(what.into())) } else { Ok(found) }
     }
 }
 
@@ -58,7 +68,9 @@ pub(crate) struct Piece {
     pub shape: Shape,
     corners: [Corner; 4],
     source: Source,
+    /// Whether it was selected when the tool began, by itself or with the file it is in.
     selected: bool,
+    /// Whether it says something else than its line.
     changed: bool,
     gone: bool,
 }
@@ -74,7 +86,7 @@ impl Piece {
         if self.shape.kind() == ShapeKind::Conditional { &self.corners[..2] } else { self.corners() }
     }
 
-    /// The numbers of both ends of its edges, or of the line itself. Measuring lines have none.
+    /// The numbers of both ends of its edges, or of the line itself, always the lower one first. Measuring lines have none.
     pub fn edges(&self) -> impl Iterator<Item = [Corner; 2]> + use<> {
         let (corners, count) = (self.corners, self.ends().len());
         let edges = match self.shape.kind() {
@@ -82,7 +94,10 @@ impl Piece {
             ShapeKind::Line | ShapeKind::Conditional => 1,
             _ => 0,
         };
-        (0..edges).map(move |at| [corners[at], corners[(at + 1) % count]])
+        (0..edges).map(move |at| {
+            let (a, b) = (corners[at], corners[(at + 1) % count]);
+            [a.min(b), a.max(b)]
+        })
     }
 
     /// Whether it is a surface.
@@ -90,20 +105,19 @@ impl Piece {
         self.shape.kind().is_face()
     }
 
-    /// Whether it says something else than in the part the tool was given.
-    pub fn is_changed(&self) -> bool {
-        self.changed
-    }
-
-    /// Whether it was selected when the tool began, by itself or with the file it is in.
-    pub fn is_selected(&self) -> bool {
-        self.selected
-    }
-
     /// Whether the part itself has it, so that it can change.
     pub fn is_own(&self) -> bool {
         self.source != Source::File
     }
+}
+
+/// Two triangles with a common side.
+pub(crate) struct Pair {
+    pub triangles: [ShapeId; 2],
+    /// The outline of both, beginning at the corner that only the first one has.
+    pub corners: [Corner; 4],
+    /// Where these corners are.
+    pub points: [Point; 4],
 }
 
 /// A part while a tool works on it: all shapes, those of its files too, and which of them use a point. The tool changes
@@ -114,8 +128,10 @@ pub(crate) struct Draft {
     numbers: BTreeMap<VertexKey, Corner>,
     points: Vec<Point>,
     uses: Vec<Vec<ShapeId>>,
-    selected_points: Vec<Corner>,
-    texts: Vec<(LineId, String)>,
+    /// The points that are selected by themselves.
+    pub selected_points: Vec<Corner>,
+    /// Changes of lines that aren't shapes.
+    others: Vec<Change>,
 }
 
 impl Draft {
@@ -176,33 +192,9 @@ impl Draft {
         self.pieces.iter().enumerate().filter(|(_, piece)| !piece.gone)
     }
 
-    /// The part's own shapes that are selected.
-    pub fn selected(&self) -> Vec<ShapeId> {
-        self.pieces().filter(|(_, piece)| piece.is_own() && piece.is_selected()).map(|(id, _)| id).collect()
-    }
-
-    /// The part's own surfaces.
-    pub fn own_faces(&self) -> Vec<ShapeId> {
-        self.pieces().filter(|(_, piece)| piece.is_own() && piece.is_face()).map(|(id, _)| id).collect()
-    }
-
-    /// The part's own surfaces that are selected, if there are any.
-    pub fn selected_faces(&self) -> Result<Vec<ShapeId>, Refusal> {
-        let mut faces = self.selected();
-        faces.retain(|id| self.pieces[*id].is_face());
-        if faces.is_empty() { Err(Refusal::NeedsSelection("surfaces".into())) } else { Ok(faces) }
-    }
-
-    /// The points that are selected by themselves.
-    pub fn selected_points(&self) -> &[Corner] {
-        &self.selected_points
-    }
-
-    /// The selected points and those of all selected shapes, by x, y and z, if there are any.
-    pub fn selected_corners(&self) -> Result<Vec<Corner>, Refusal> {
-        let shapes = self.pieces().filter(|(_, piece)| piece.is_selected()).flat_map(|(_, piece)| piece.corners());
-        let corners = self.sorted(self.selected_points.iter().chain(shapes).copied());
-        if corners.is_empty() { Err(Refusal::NeedsSelection("points".into())) } else { Ok(corners) }
+    /// The number that the next new shape will have.
+    pub fn next(&self) -> ShapeId {
+        self.pieces.len()
     }
 
     /// Corners by x, y and z, each once.
@@ -227,9 +219,9 @@ impl Draft {
         self.points[corner]
     }
 
-    /// How many numbers for points there are.
-    pub fn corner_count(&self) -> usize {
-        self.points.len()
+    /// Where all points are, by their numbers.
+    pub fn points(&self) -> &[Point] {
+        &self.points
     }
 
     /// The shapes that use a point, each once.
@@ -255,10 +247,17 @@ impl Draft {
         self.at(a).filter(|(_, piece)| a != b && is_there(piece)).map(|(id, _)| id).collect()
     }
 
-    /// Puts new shapes behind the line of another one.
-    pub fn add(&mut self, beside: ShapeId, shapes: impl IntoIterator<Item = Shape>) -> Vec<ShapeId> {
-        let (Source::Line(line) | Source::Tool(line)) = self.pieces[beside].source else { return Vec::new() };
-        shapes.into_iter().map(|shape| self.put(shape, Source::Tool(line), false)).collect()
+    /// Two triangles, if they have exactly one side in common.
+    pub fn pair(&self, triangles: [ShapeId; 2]) -> Option<Pair> {
+        let [one, other] = [self.get(triangles[0])?, self.get(triangles[1])?];
+        let alone = |of: &Piece, than: &Piece| {
+            let mut alone = (0..3).filter(|at| !than.corners().contains(&of.corners[*at]));
+            alone.next().filter(|_| of.corners().len() == 3 && alone.next().is_none())
+        };
+        let (first, third) = (alone(one, other)?, alone(other, one)?);
+        let outline = [(one, first), (one, (first + 1) % 3), (other, third), (one, (first + 2) % 3)];
+        let points = outline.map(|(piece, at)| piece.shape.points()[at]);
+        Some(Pair { triangles, corners: outline.map(|(piece, at)| piece.corners[at]), points })
     }
 
     /// Takes a shape away.
@@ -271,17 +270,23 @@ impl Draft {
 
     /// Puts other shapes in the place of one.
     pub fn swap(&mut self, id: ShapeId, shapes: impl IntoIterator<Item = Shape>) -> Vec<ShapeId> {
-        let new = self.add(id, shapes);
+        let (Source::Line(line) | Source::Tool(line)) = self.pieces[id].source else { return Vec::new() };
         self.remove(id);
-        new
+        shapes.into_iter().map(|shape| self.put(shape, Source::Tool(line), false)).collect()
     }
 
     /// Puts a line of text in the place of a shape.
     pub fn swap_for_text(&mut self, id: ShapeId, text: String) {
         if let Source::Line(line) | Source::Tool(line) = self.pieces[id].source {
-            self.texts.push((line, text));
+            self.others.push(Change::Insert(Place::After(line), vec![text]));
             self.remove(id);
         }
+    }
+
+    /// Puts shapes in the place of a line that isn't a shape. They count as selected.
+    pub fn swap_line(&mut self, line: LineId, shapes: impl IntoIterator<Item = Shape>) {
+        self.others.push(Change::Remove(line));
+        shapes.into_iter().for_each(|shape| _ = self.put(shape, Source::Tool(line), true));
     }
 
     /// Changes a shape. It keeps its line.
@@ -351,7 +356,6 @@ impl Draft {
 
     /// What has to change in the part.
     pub fn finish(self) -> Edit {
-        let texts = self.texts.into_iter().map(|(line, text)| Change::Insert(Place::After(line), vec![text]));
         let shapes = self.pieces.into_iter().filter_map(|piece| match piece.source {
             Source::Line(line) if piece.gone => Some(Change::Remove(line)),
             Source::Line(line) if piece.changed => Some(reshaped(line, piece.shape, false)),
@@ -360,6 +364,6 @@ impl Draft {
             }
             _ => None,
         });
-        shapes.chain(texts).collect()
+        shapes.chain(self.others).collect()
     }
 }

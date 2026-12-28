@@ -23,16 +23,6 @@ pub(crate) fn sound(shape: Shape) -> Option<Shape> {
 
 /// Whether two sides of a surface lie on one line.
 pub(crate) fn is_line(corners: &[Point]) -> bool {
-    corner_angles(corners).any(is_flat_corner)
-}
-
-/// Whether the two sides at a corner with this angle lie on one line.
-pub(crate) fn is_flat_corner(angle: f64) -> bool {
-    !CORNER.contains(&angle)
-}
-
-/// The angles at the corners of a surface.
-pub(crate) fn corner_angles(corners: &[Point]) -> impl Iterator<Item = f64> + use<> {
     let count = corners.len();
     let angle = |at: usize| {
         let [before, here, after] = [at + count - 1, at, at + 1].map(|at| corners[at % count]);
@@ -41,7 +31,7 @@ pub(crate) fn corner_angles(corners: &[Point]) -> impl Iterator<Item = f64> + us
     // As in the original the last angle follows from the others, which matters for quads that are dented or bent.
     let known: Vec<f64> = (0..count - 1).map(angle).collect();
     let last = 180.0 * (count - 2) as f64 - known.iter().sum::<f64>();
-    known.into_iter().chain([last])
+    known.into_iter().chain([last]).any(|angle| !CORNER.contains(&angle))
 }
 
 /// A point without the traces of calculation in its coordinates.

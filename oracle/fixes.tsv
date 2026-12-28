@@ -92,10 +92,6 @@ symsplitter.find.tjunction	only theirs: 152.8284 -42.631533635069 -12.8284	in 32
 symsplitter.find.tjunction	only theirs: 152.8284 -42.631533635069 -7.1716	in 32-bit floats the same point of two shapes in a file became two points
 subdivision.split3.merge	only theirs: 3 16 -7.84 .74 -11.54 -7.70059716796875 .7071536865234375 -11.585001953125 -2.52 -.19 -14.1	a surface that got a corner on its own side was folded, so that two triangles lay on each other
 subdivision.split3.merge	only theirs: 3 16 -7.70059716796875 .7071536865234375 -11.585001953125 -7.84 .74 -11.54 -2.52 -.19 -14.1	a surface that got a corner on its own side was folded, so that two triangles lay on each other
-tjunctionfinder.split3.merge	only ours:   4 16 5.3258426966292134831460674157303 -2 -25.578651685393258426966292134831 2 -2 -23.5 2 -2 -28 6 -2 -28	a surface that got a corner on its own side was folded, so that two triangles lay on each other
-tjunctionfinder.split3.merge	only ours:   3 16 4 -2 -23.5 2 -2 -23.5 5.3258426966292134831460674157303 -2 -25.578651685393258426966292134831	a surface that got a corner on its own side was folded, so that two triangles lay on each other
-tjunctionfinder.split3.merge	only theirs: 3 16 2 -2 -23.5 2 -2 -28 6 -2 -28	a surface that got a corner on its own side was folded, so that two triangles lay on each other
-tjunctionfinder.split3.merge	only theirs: 4 16 4 -2 -23.5 2 -2 -23.5 6 -2 -28 5.3258427734375 -2 -25.57865234375	a surface that got a corner on its own side was folded, so that two triangles lay on each other
 tjunctionfinder.split3.merge	only theirs: 3 16 6 -2 -26 5.3258427734375 -2 -25.57865234375 4 -2 -23.5	a surface that got a corner on its own side was folded, so that two triangles lay on each other
 tjunctionfinder.split3.merge	only theirs: 3 16 5.3258427734375 -2 -25.57865234375 6 -2 -26 4 -2 -23.5	a surface that got a corner on its own side was folded, so that two triangles lay on each other
 symsplitter.split0.merge	only theirs: 3 16 -2.5 -24 57.5 -2.5 -22.25696484375 55.86590625 -2.5 -8 45.2201	a surface that got a corner on its own side was folded, so that two triangles lay on each other

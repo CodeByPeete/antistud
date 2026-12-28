@@ -4,9 +4,9 @@ use decimal::{Decimal, Tidy};
 use ldraw::{Colour, Point, Reference, Shape, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
 
-use crate::draft::{Draft, Extent, ShapeId};
+use crate::draft::{Draft, Extent, Pair, ShapeId};
 use crate::settings::{Kind, Unit, settings};
-use crate::sound::{corner_angles, is_flat_corner};
+use crate::sound::is_line;
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
 
 /// Joined triangles and what became of them while showing the result.
@@ -16,25 +16,13 @@ const RECTANGLE: Colour = Colour::Code(1);
 /// The largest angle between triangles that other tools join.
 const FLAT: Decimal = Decimal::new(95, 2);
 
-/// Which rect primitive has lines at these edges, and how often its corners go round until they fit. Bit 0 is the edge
-/// from the first to the second corner.
-const PRIMITIVES: [(&str, usize); 16] = [
-    ("", 0),
-    ("rect1", 3),
-    ("rect1", 0),
-    ("rect2a", 3),
-    ("rect1", 1),
-    ("rect2p", 0),
-    ("rect2a", 0),
-    ("rect3", 3),
-    ("rect1", 2),
-    ("rect2a", 2),
-    ("rect2p", 1),
-    ("rect3", 2),
-    ("rect2a", 1),
-    ("rect3", 1),
-    ("rect3", 0),
-    ("rect", 0),
+/// The rect primitives, and which of their edges have a line. The first edge goes from the first to the second corner.
+pub(crate) const RECTANGLES: [(&str, [bool; 4]); 5] = [
+    ("rect.dat", [true, true, true, true]),
+    ("rect1.dat", [false, true, false, false]),
+    ("rect2a.dat", [false, true, true, false]),
+    ("rect2p.dat", [true, false, true, false]),
+    ("rect3.dat", [false, true, true, true]),
 ];
 
 settings! {
@@ -63,62 +51,37 @@ settings! {
     }
 }
 
-/// Which sides of a quad turn against its first corner. One or three do if it is dented, two if it is crossed.
+/// Which corners of a quad turn against its first one. One or three do if it is dented, two if it is crossed.
 pub(crate) fn turns(corners: [Point; 4]) -> [bool; 4] {
-    let side = |at: usize| corners[(at + 1) % 4] - corners[at % 4];
-    let normal = |at: usize| side(at).cross(side(at + 1));
+    let normal = |at: usize| Vector::normal([0, 1, 2].map(|step| corners[(at + step) % 4]));
     let first = normal(0);
     [0, 1, 2, 3].map(|at| first.dot(normal(at)).is_negative())
 }
 
-/// The angle between two planes, exact enough to tell that they are parallel.
-fn fold(a: Point, b: Point) -> f64 {
-    let angle = a.angle(b);
-    // The original can't tell angles below this from zero.
-    if angle < 1e-6 { 0.0 } else { angle }
-}
-
-fn normal(shape: &Shape) -> Point {
-    let points = shape.points();
-    (points[1] - points[0]).cross(points[2] - points[0])
-}
-
-/// Two triangles that can become a quad.
-struct Pair {
-    triangles: [ShapeId; 2],
-    corners: [Point; 4],
-    /// How much longer one diagonal is than the other. The most regular quad has 1.
-    ratio: Decimal,
-}
-
-/// The quad that the triangles at an edge can become, if they are its only surfaces.
-fn pair(draft: &Draft, edge: [usize; 2], angle: Decimal) -> Option<Pair> {
-    let [one, other] = draft.faces_between(edge)[..] else { return None };
-    let (a, b) = (draft.get(one)?, draft.get(other)?);
-    if ![a, b].iter().all(|piece| piece.is_own() && piece.shape.kind() == ShapeKind::Triangle)
-        || a.shape.colour != b.shape.colour
-    {
-        return None;
-    }
-    let first = (0..3).find(|at| !b.corners().contains(&a.corners()[*at]))?;
-    let third = (0..3).find(|at| !a.corners().contains(&b.corners()[*at]))?;
-    let bend = fold(normal(&a.shape), normal(&b.shape));
-    let of_a = |step: usize| a.shape.points()[(first + step) % 3];
-    let corners = [of_a(0), of_a(1), b.shape.points()[third], of_a(2)];
-    let angle = angle.to_f64();
-    let against = turns(corners).into_iter().filter(|is_against| *is_against).count();
-    let [p, q, r, s] = corners;
-    if bend.min(180.0 - bend) > angle
-        || against % 2 == 1
-        || fold((q - p).cross(r - q), (s - r).cross(p - s)) > angle
-        || corner_angles(&corners).any(is_flat_corner)
+/// How much longer one diagonal is than the other one in the quad that two triangles can become. The most regular quad
+/// has 1.
+fn unevenness(draft: &Draft, pair: &Pair, angle: Decimal) -> Option<Decimal> {
+    let [one, other] = [draft.get(pair.triangles[0])?, draft.get(pair.triangles[1])?];
+    let [a, b, c, d] = pair.points;
+    let bends = |one: [Point; 3], other: [Point; 3], either_side: bool| {
+        let bend = Vector::normal(one).angle(Vector::normal(other));
+        let bend = if either_side { bend.min(180.0 - bend) } else { bend };
+        // The original can't tell angles below this from zero.
+        bend >= 1e-6 && bend > angle.to_f64()
+    };
+    if !one.is_own()
+        || !other.is_own()
+        || one.shape.colour != other.shape.colour
+        || bends([a, b, d], [b, c, d], true)
+        || bends([a, b, c], [c, d, a], false)
+        || turns(pair.points).into_iter().filter(|is_against| *is_against).count() % 2 == 1
+        || is_line(&pair.points)
     {
         return None;
     }
     let diagonal = |a: Point, b: Point| (a - b).dot(a - b) + Decimal::ONE;
-    let (one_way, other_way) = (diagonal(p, r), diagonal(q, s));
-    let ratio = one_way.max(other_way).checked_div(one_way.min(other_way))?;
-    Some(Pair { triangles: [one, other], corners, ratio })
+    let (one_way, other_way) = (diagonal(a, c), diagonal(b, d));
+    one_way.max(other_way).checked_div(one_way.min(other_way))
 }
 
 /// Joins a triangle with the neighbour that gives the most regular quad. Neighbours that were `chosen` go first. Tells
@@ -127,28 +90,30 @@ fn join(
     draft: &mut Draft,
     triangle: ShapeId,
     angle: Decimal,
-    chosen: &BTreeSet<ShapeId>,
+    is_chosen: impl Fn(&ShapeId) -> bool,
     colour: Option<Colour>,
 ) -> Option<(ShapeId, usize)> {
     let [a, b, c] = *draft.get(triangle)?.corners() else { return None };
-    let pairs = [[a, b], [a, c], [b, c]].into_iter().filter_map(|edge| pair(draft, edge, angle));
-    let is_other = |pair: &Pair| !pair.triangles.iter().all(|id| chosen.contains(id));
-    let best = pairs.min_by_key(|pair| (is_other(pair), pair.ratio))?;
-    let [first, second] = best.triangles;
-    let quad = Shape::quad(colour.unwrap_or(draft.get(first)?.shape.colour), best.corners);
-    let quad = *draft.swap(second, [quad]).first()?;
+    let pairs = [[a, b], [a, c], [b, c]].into_iter().filter_map(|side| {
+        let pair = draft.pair(draft.faces_between(side).try_into().ok()?)?;
+        Some(((!pair.triangles.iter().all(&is_chosen), unevenness(draft, &pair, angle)?), pair))
+    });
+    let (_, pair) = pairs.min_by_key(|(order, _)| *order)?;
+    let [first, second] = pair.triangles;
+    let quad = Shape::quad(colour.unwrap_or(draft.get(first)?.shape.colour), pair.points);
     draft.remove(first);
-    let [p, q, r, s] = *draft.get(quad)?.corners() else { return None };
-    let across = [[p, r], [q, s]].map(|diagonal| draft.lines_between(diagonal, ShapeKind::Conditional)).concat();
+    let quad = *draft.swap(second, [quad]).first()?;
+    let [a, b, c, d] = pair.corners;
+    let across = [[a, c], [b, d]].map(|diagonal| draft.lines_between(diagonal, ShapeKind::Conditional)).concat();
     across.iter().for_each(|line| draft.remove(*line));
     Some((quad, across.len()))
 }
 
-/// Joins flat pairs of these triangles, or of one of them and a neighbour, to quads.
-pub(crate) fn join_triangles(draft: &mut Draft, triangles: &[ShapeId]) {
-    let chosen = triangles.iter().copied().collect();
-    for triangle in triangles {
-        join(draft, *triangle, FLAT, &chosen, None);
+/// Joins flat pairs of triangles to quads that are new since the `first` one, or of one of them and a neighbour.
+pub(crate) fn join_triangles(draft: &mut Draft, first: ShapeId) {
+    let new = first..draft.next();
+    for triangle in new.clone() {
+        join(draft, triangle, FLAT, |id| new.contains(id), None);
     }
 }
 
@@ -161,17 +126,15 @@ impl JoinRectangles {
         if a + c != b + d {
             return None;
         }
-        let edges: Vec<_> = piece.edges().collect();
-        let has = |kind| edges.iter().map(move |edge| draft.lines_between(*edge, kind).first().copied());
-        if !self.beside_conditional && has(ShapeKind::Conditional).flatten().next().is_some() {
+        let between = |kind| piece.edges().map(move |edge| draft.lines_between(edge, kind).first().copied());
+        if !self.beside_conditional && between(ShapeKind::Conditional).any(|line| line.is_some()) {
             return None;
         }
-        let lines: Vec<_> = has(ShapeKind::Line).collect();
-        let flags = lines.iter().enumerate().map(|(at, line)| usize::from(line.is_some()) << at).sum::<usize>();
-        let (name, first) = PRIMITIVES[flags];
-        if name.is_empty() {
-            return None;
-        }
+        let lines: Vec<_> = between(ShapeKind::Line).collect();
+        // The first corner of the primitive may be any corner of the quad.
+        let fits = |edges: &[bool; 4], first: usize| (0..4).all(|at| edges[at] == lines[(first + at) % 4].is_some());
+        let first = |(name, edges)| Some((name, (0..4).find(|first| fits(&edges, *first))?));
+        let (name, first) = RECTANGLES.into_iter().find_map(first)?;
         let half = Decimal::new(5, 1);
         let [a, b, d] = [0, 1, 3].map(|step| corners[(first + step) % 4]);
         let (x, z) = (b - a, d - a);
@@ -181,7 +144,7 @@ impl JoinRectangles {
         }
         let placement = Placement { matrix, offset: (corners[0] + corners[2]) * half };
         let colour = if self.coloured { RECTANGLE } else { piece.shape.colour };
-        Some((Reference { colour, placement, name: format!("{name}.dat") }, lines.into_iter().flatten().collect()))
+        Some((Reference { colour, placement, name: name.into() }, lines.into_iter().flatten().collect()))
     }
 }
 
@@ -232,7 +195,9 @@ impl Operation for JoinRectangles {
                     continue;
                 }
                 let colour = self.coloured.then_some(JOINED);
-                let Some((joined, between)) = join(&mut draft, face, self.angle, &chosen, colour) else { continue };
+                let is_chosen = |id: &ShapeId| chosen.contains(id);
+                let joined = join(&mut draft, face, self.angle, is_chosen, colour);
+                let Some((joined, between)) = joined else { continue };
                 quad = joined;
                 quads += 1;
                 conditional += between;
