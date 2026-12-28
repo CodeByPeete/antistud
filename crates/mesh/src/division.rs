@@ -83,8 +83,22 @@ pub fn divide(
     let corners = plan.points.len();
     let lines = plan.split(lines);
     let mut edges: Vec<[usize; 2]> = lines.iter().copied().collect();
+    let is_free = |pair, edges: &[[usize; 2]]| !edges.iter().any(|edge| *edge == pair || plan.cross(pair, *edge));
+    // Lines that hardly miss a point make narrow triangles, so they only get the place that is left. Without them there
+    // would be gaps.
+    let mut late = Vec::new();
     for pair in plan.pairs(corners, join) {
-        if !edges.iter().any(|edge| *edge == pair || plan.cross(pair, *edge)) {
+        if !is_free(pair, &edges) {
+            continue;
+        }
+        if plan.on(pair, APART).next().is_none() {
+            edges.push(pair);
+        } else if plan.on(pair, ON_IT).next().is_none() {
+            late.push(pair);
+        }
+    }
+    for pair in late {
+        if is_free(pair, &edges) {
             edges.push(pair);
         }
     }
@@ -161,22 +175,18 @@ impl Plan {
         pieces
     }
 
-    /// All pairs of points that no other point is between, the ones to join first in front.
-    fn pairs(&self, corners: usize, join: Join) -> impl Iterator<Item = [usize; 2]> {
+    /// All pairs of points, the ones to join first in front.
+    fn pairs(&self, corners: usize, join: Join) -> Vec<[usize; 2]> {
         let mut order: Vec<usize> = (0..self.points.len()).collect();
         // Points in a row count as in a row although they were calculated.
         let place = |point: &usize| self.points[*point].real().map(|value| (value / APART * 100.0).round() as i64).0;
         order[corners..].sort_by_cached_key(place);
         let pairs = order.iter().enumerate().flat_map(|(at, a)| order[at + 1..].iter().map(|b| pair(*a, *b)));
-        // Lines that hardly miss a point make narrow triangles, so they only get the place that is left. Without them
-        // there would be gaps.
-        let is_late = |pair| self.on(pair, APART).next().is_some();
-        let length = |pair| if join == Join::Nearest { self.length(pair) } else { 0.0 };
-        let pairs = pairs.map(|pair| (is_late(pair), length(pair), pair));
-        let mut pairs: Vec<_> =
-            pairs.filter(|(late, _, pair)| !late || self.on(*pair, ON_IT).next().is_none()).collect();
-        pairs.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
-        pairs.into_iter().map(|(.., pair)| pair)
+        let mut pairs: Vec<_> = pairs.collect();
+        if join == Join::Nearest {
+            pairs.sort_by(|a, b| self.length(*a).total_cmp(&self.length(*b)));
+        }
+        pairs
     }
 
     /// The triangles that edges enclose without any point in them.

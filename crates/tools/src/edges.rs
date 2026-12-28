@@ -126,7 +126,6 @@ impl Operation for AddEdges {
         // All surfaces at an edge, and quads that have it as a diagonal.
         let mut beside: HashMap<Pair, Vec<Beside<'_>>> = HashMap::new();
         let mut across: HashSet<Pair> = HashSet::new();
-        let mut counted: HashMap<Pair, usize> = HashMap::new();
         for shape in &shapes {
             let corners = welding.corners(shape);
             if matches!(shape.shape.kind(), ShapeKind::Line | ShapeKind::Conditional) {
@@ -135,11 +134,9 @@ impl Operation for AddEdges {
             if !shape.shape.kind().is_face() {
                 continue;
             }
-            let counts = self.scope != Scope::OwnLines || shape.inside.is_none();
             for at in 0..corners.len() {
                 let edge = pair(corners[at], corners[(at + 1) % corners.len()]);
                 beside.entry(edge).or_default().push(Beside { face: shape, at });
-                *counted.entry(edge).or_default() += usize::from(counts);
             }
             if let [a, b, c, d] = corners[..] {
                 across.extend([pair(a, c), pair(b, d)]);
@@ -164,7 +161,8 @@ impl Operation for AddEdges {
                     continue;
                 }
                 let ends = edge.map(|number| welding.point(number));
-                if counted[&edge] == 1 {
+                let counts = |beside: &&Beside<'_>| self.scope != Scope::OwnLines || beside.face.inside.is_none();
+                if beside[&edge].iter().filter(counts).count() == 1 {
                     if self.open != Open::Exclude {
                         let own = [face.shape.points()[at], face.shape.points()[(at + 1) % corners.len()]];
                         lines.push(Shape::line(OPEN, own));

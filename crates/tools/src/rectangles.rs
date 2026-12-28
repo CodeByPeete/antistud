@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, Colour, Place, Point, Reference, Shape, ShapeKind};
+use ldraw::{Change, Colour, Place, Point, Reference, Shape, ShapeKind, is_flat};
 use mesh::{Matrix, Placement, Vector, VertexKey};
 
 use crate::adding::turned;
@@ -157,8 +157,7 @@ fn with_thickness(columns: [Point; 3]) -> Option<Matrix<Decimal>> {
         let is_negative = y[axis].tidy(Tidy::Usual).is_negative();
         Matrix::from_columns([x, Vector::AXES[axis] * if is_negative { -Decimal::ONE } else { Decimal::ONE }, z])
     };
-    let is_solid = |matrix: &Matrix<Decimal>| matrix.determinant().abs() >= Decimal::new(1, 6);
-    [1, 0, 2].map(along).into_iter().find(is_solid)
+    [1, 0, 2].map(along).into_iter().find(|matrix| !is_flat(matrix))
 }
 
 fn has_decimals(matrix: &Matrix<Decimal>) -> bool {

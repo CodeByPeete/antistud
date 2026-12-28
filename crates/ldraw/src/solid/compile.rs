@@ -1,11 +1,12 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use decimal::Decimal;
 use mesh::crossing::triangles;
 use mesh::{Matrix, Placement, Reduction, Sweep, Triangle, Vector};
 
 use super::{Form, Setting, Solid, swept};
-use crate::{Colour, Document, LineId, Meaning, Shape, ShapeKind};
+use crate::{Colour, Document, Line, LineId, Meaning, Shape, ShapeKind};
 
 /// Bodies are calculated in thousandths of a unit, which is what the tolerances in files refer to.
 const FINE: f64 = 1000.0;
@@ -71,6 +72,8 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
     let mut bodies: HashMap<&str, mesh::Solid<Origin>> = HashMap::new();
     let mut shown = Vec::new();
     let (mut size, mut clockwise) = (0, None);
+    // Where the lines begin that a body may be made of. Commands for other bodies may come before them.
+    let mut behind = 0;
     let (mut segments, mut tolerance, mut sweep) = (16, 1e-3, Sweep::default());
     // How triangles are reduced is settled for the whole file, also for the lines before.
     let (mut reduction, mut is_raw) = (Reduction { join: 0.1, gap: 0.1, straightness: 0.9999 }, false);
@@ -110,7 +113,11 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
                     }
                     Form::Cone => mesh::Solid::turned(segments, Vector::AXES[2], &[[0.0, 0.0], [1.0, 1.0]], own),
                     Form::Mesh | Form::Extrusion => {
-                        let shapes: Vec<_> = following(lines[at + 1..].iter().map(|line| line.meaning()), *form)
+                        if behind <= at {
+                            let is_command = |line: &&&Arc<Line>| matches!(line.meaning(), Meaning::Solid(_));
+                            behind = at + lines[at..].iter().take_while(is_command).count();
+                        }
+                        let shapes: Vec<_> = following(lines[behind..].iter().map(|line| line.meaning()), *form)
                             .take(MOST_FACES - size + 1)
                             .collect();
                         let surfaces = shapes.iter().filter(|shape| shape.kind().is_face()).map(|shape| {
@@ -173,10 +180,9 @@ fn fine(placement: &Placement<Decimal>, times: f64) -> Placement {
     Placement { matrix: matrix * Matrix::scale(Vector([times; 3])), offset: offset * FINE }
 }
 
-/// The shapes that belong to a body made of the lines after it. Commands for bodies may come first; between shapes
-/// only lines without a meaning for the part may stand.
+/// The shapes that belong to a body made of these lines. Between them only lines without a meaning for the part may
+/// stand.
 fn following<'a>(lines: impl Iterator<Item = &'a Meaning>, form: Form) -> impl Iterator<Item = &'a Shape> {
-    let lines = lines.skip_while(|meaning| matches!(meaning, Meaning::Solid(_)));
     let shapes = lines.map_while(move |meaning| {
         let (shape, is_textured) = match meaning {
             Meaning::Shape(shape) => (shape, false),
