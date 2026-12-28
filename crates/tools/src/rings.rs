@@ -8,7 +8,7 @@ use mesh::{Matrix, Placement, Vector};
 use crate::primitive::{Part, added, made};
 use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section};
-use stack::{Stack, stack};
+use stack::{PLACES, Stack, stack};
 
 choice! {
     /// What fills the space between two radii.
@@ -68,9 +68,6 @@ settings! {
         otherwise: Otherwise = Otherwise::Surfaces, "If nothing fits", Otherwise::KIND, "";
     }
 }
-
-/// Places of the numbers in references.
-const PLACES: i32 = 8;
 
 impl RingsAndCones {
     fn primitive(&self, size: Decimal, width: Decimal) -> Result<Primitive, WrongSetting> {
@@ -152,7 +149,8 @@ impl Operation for RingsAndCones {
     const FORMERLY: &'static [&'static str] = &[];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let (from, to) = (self.radius1.min(self.radius2), self.radius1.max(self.radius2));
+        let [a, b] = [self.radius1, self.radius2].map(|radius| radius.round_places(PLACES));
+        let (from, to) = (a.min(b), a.max(b));
         if from == to {
             return Err(Refusal::Impossible("Both radii are the same".into()));
         }

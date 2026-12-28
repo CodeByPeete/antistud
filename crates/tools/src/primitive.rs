@@ -113,7 +113,7 @@ settings! {
         /// Edges of a full circle, if it is another number.
         divisions: u32 = 16, "Number of edges", EDGES, "", when "detail" = ["own"];
         /// How much of the circle.
-        part: Part = Part::Quarter, "Part of the circle", Part::KIND, "";
+        part: Part = Part::Quarter, "Part of the circle", Part::KIND, "", when "look" != ["sphere"];
         /// How many of the edges.
         segments: u32 = 4, "Edges of this part", Kind::Whole { least: 1, most: 360 }, "", when "part" = ["own"];
         /// The inner radius.
