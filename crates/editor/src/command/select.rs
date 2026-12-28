@@ -59,7 +59,7 @@ table! {
         Edit(|editor, viewing| editor.select_as_step(editor.selecting()?.same_colours(viewing.kinds, true)));
     "select-isolated" "Select points that nothing uses" ["Isolated Vertices"] [] has_part,
         Edit(|editor, _| editor.select_as_step(editor.selecting()?.isolated()));
-    "select-options" "Options for selecting what touches, is connected or alike"
+    "select-options" "What counts as connected or alike"
         ["with Same Orientation", "with Specified Accuracy", "with Edge Adjacency", "Stop Selection at Edges"] [] always,
         Ask(form!(Growth, |viewing| viewing.growth, |_, viewing, growth| {
             viewing.growth = growth;

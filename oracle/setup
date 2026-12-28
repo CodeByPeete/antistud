@@ -3,9 +3,10 @@
 # Run it again at any time; it only does what is missing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-ref=$PWD/.reference
 commit=58369f1fa5dea835db98a3a1115680b7930a1535
-mkdir -p "$ref"
+mkdir -p .reference
+# Checkouts can share it through a link, and it has to outlive each of them.
+ref=$(realpath .reference)
 
 [ -d "$ref/original" ] || {
   git clone --quiet https://github.com/nilsschmidt1337/ldparteditor "$ref/original.part"
