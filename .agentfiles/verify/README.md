@@ -15,7 +15,7 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
 | Make a library pack | `cargo run --release -p cli -- pack dist/packs --library .reference/library` (`browser start` does it once) |
 | The relay for reviews | `node --test crates/web/relay` |
 | Compare with the original | add a row to `oracle/jobs.tsv`, run `oracle/record`, then a test with `oracle::Job` |
-| Which behaviours have no proof | `.agentfiles/behaviours/check [area or owner …]` |
+| Which behaviours of the original have no proof | `.agentfiles/behaviours/check [area …]` |
 
 - A walk is a function `async (page, url, pictures, start)` in `walks/`. Look at the pictures it makes.
 - A walk begins with `start.js`: an empty browser, helpers for commands, waiting and checks, and for the hand: places of
