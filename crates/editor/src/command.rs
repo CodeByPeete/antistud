@@ -4,6 +4,7 @@ mod select;
 mod text;
 mod view;
 
+pub use text::counted;
 use tools::{TOOLS, Tool};
 
 use crate::{Editor, PartId, Problem, Viewing};

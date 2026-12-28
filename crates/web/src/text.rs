@@ -5,7 +5,7 @@ mod looks;
 mod problems;
 
 use dioxus::prelude::*;
-use editor::{Keys, Show, Span, Tab};
+use editor::{Keys, Show, Span, Tab, counted};
 
 use crate::app::{App, use_app, use_viewing};
 use crate::controls::{IconButton, Tabs};
@@ -104,12 +104,12 @@ fn Place() -> Element {
         match part.tied_points().len() {
             _ if part.is_read_only() => Some("Read only".to_owned()),
             0 => None,
-            count => Some(format!("Same point in {count} line{}", if count == 1 { "" } else { "s" })),
+            count => Some(format!("Same point in {}", counted(count, "line", "lines"))),
         }
     });
     let (line, column) = (writer.cursor)();
     rsx! {
-        span { class: "place", role: "status",
+        span { class: "place soft", role: "status",
             if let Some(note) = note() {
                 b { "{note}" }
             }

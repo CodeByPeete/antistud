@@ -18,7 +18,7 @@ mod store;
 mod text;
 mod viewing;
 
-pub use command::{Command, Done, Group, Request, commands};
+pub use command::{Command, Done, Group, Request, commands, counted};
 pub use completion::{Completion, KINDS, Suggestion};
 pub use editor::{Editor, Problem};
 pub use history::Step;

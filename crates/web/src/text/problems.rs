@@ -1,8 +1,8 @@
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use dioxus::prelude::*;
-use editor::{Keys, Span};
+use editor::{Keys, Span, counted};
 use ldraw::{Issue, IssueKind, Repair, Severity};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
@@ -24,14 +24,15 @@ pub fn Problems(issues: Arc<[Issue]>) -> Element {
     if app.editor.read().part().is_none() {
         return rsx! { p { class: "note", "Open a part to begin." } };
     }
-    let count = |severity: Severity| {
-        let count = issues.iter().filter(|issue| issue.kind.severity() == severity).count();
-        (count > 0).then(|| format!("{count} {}{}", level(severity), if count == 1 { "" } else { "s" }))
-    };
-    let counts = [Severity::Error, Severity::Warning, Severity::Hint].into_iter().filter_map(count);
-    let counts = counts.collect::<Vec<_>>().join(", ");
-    let kinds: BTreeSet<(Severity, IssueKind)> =
-        issues.iter().map(|issue| (issue.kind.severity(), issue.kind)).collect();
+    let mut counts: BTreeMap<Severity, usize> = BTreeMap::new();
+    let mut kinds: BTreeMap<(Severity, IssueKind), Vec<Issue>> = BTreeMap::new();
+    for issue in issues.iter() {
+        *counts.entry(issue.kind.severity()).or_default() += 1;
+        kinds.entry((issue.kind.severity(), issue.kind)).or_default().push(issue.clone());
+    }
+    let count =
+        |(severity, count): (&Severity, &usize)| counted(*count, level(*severity), &format!("{}s", level(*severity)));
+    let counts = counts.iter().map(count).collect::<Vec<_>>().join(", ");
     rsx! {
         div { class: "text-panel",
             if issues.is_empty() {
@@ -40,7 +41,7 @@ pub fn Problems(issues: Arc<[Issue]>) -> Element {
                     span { "No problems" }
                 }
             } else {
-                div { class: "problem-counts",
+                div { class: "row problem-counts",
                     span { role: "status", "{counts}" }
                     button { class: "text-action", title: "Everything that can be repaired without a loss", onclick: move |_| app.run("fix-all"), "Fix all" }
                     button { class: "text-action",
@@ -56,8 +57,8 @@ pub fn Problems(issues: Arc<[Issue]>) -> Element {
                     }
                 }
             }
-            for (_, kind) in kinds {
-                Kind { key: "{kind:?}", kind, issues: issues.clone() }
+            for ((_, kind), issues) in kinds {
+                Kind { key: "{kind:?}", kind, issues }
             }
         }
     }
@@ -65,17 +66,16 @@ pub fn Problems(issues: Arc<[Issue]>) -> Element {
 
 /// All problems of one kind. If there are several, a line above them stands for all.
 #[component]
-fn Kind(kind: IssueKind, issues: Arc<[Issue]>) -> Element {
+fn Kind(kind: IssueKind, issues: Vec<Issue>) -> Element {
     let app = use_app();
-    let own: Vec<Issue> = issues.iter().filter(|issue| issue.kind == kind).cloned().collect();
-    let mut is_open = use_signal(|| own.len() <= FEW);
+    let mut is_open = use_signal(|| issues.len() <= FEW);
     let mut most = use_signal(|| MOST);
-    if let [only] = &own[..] {
+    if let [only] = &issues[..] {
         return rsx! { Problem { issue: only.clone() } };
     }
-    let shown = if is_open() { own.len().min(most()) } else { 0 };
-    let rest = own.len() - shown;
-    let lines = own.clone();
+    let shown = if is_open() { issues.len().min(most()) } else { 0 };
+    let rest = issues.len() - shown;
+    let lines = issues.clone();
     let inspect = move |_| {
         app.change(|editor| editor.inspect(&lines));
     };
@@ -83,14 +83,14 @@ fn Kind(kind: IssueKind, issues: Arc<[Issue]>) -> Element {
         div { class: "row problem level-{level(kind.severity())}",
             button { class: "problem-go", aria_expanded: is_open(), onclick: move |_| is_open.toggle(),
                 Icon { name: "problem" }
-                small { "{own.len()} ×" }
+                small { "{issues.len()} ×" }
                 span { {kind.words().replace("{}", "…")} }
             }
             button { class: "text-action", title: "Select all lines with it", onclick: inspect, "Select" }
-            FixButton { issues: own.clone() }
+            FixButton { issues: issues.clone() }
         }
         div { class: "problem-group", hidden: !is_open(),
-            for issue in own.iter().take(shown) {
+            for issue in issues.iter().take(shown) {
                 Problem { key: "{issue.line:?} {issue.detail:?}", issue: issue.clone() }
             }
             if rest > 0 {
@@ -132,10 +132,10 @@ fn FixButton(issues: Vec<Issue>) -> Element {
     let count = issues.len();
     let label = if count == 1 { words.to_owned() } else { format!("{words}, all {count}") };
     let hint = if matches!(repair, Repair::Loses(_)) { "Something of the part is gone then" } else { "" };
-    let fix = move |_| match app.change(|editor| editor.fix(&issues)) {
-        Some(1) => app.say_done("Problem fixed"),
-        Some(count) => app.say_done(format!("{count} problems fixed")),
-        None => {}
+    let fix = move |_| {
+        if let Some(count) = app.change(|editor| editor.fix(&issues)) {
+            app.say_done(counted(count, "problem fixed", "problems fixed"));
+        }
     };
     rsx! {
         button { class: "text-action", title: hint, onclick: fix, "{label}" }

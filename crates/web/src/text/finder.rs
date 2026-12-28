@@ -69,7 +69,7 @@ pub fn Finder() -> Element {
                     },
                     onkeydown: move |event| if event.key() == Key::Enter { go(event.modifiers().shift()) },
                 }
-                small { role: "status", "{found}" }
+                small { class: "soft", role: "status", "{found}" }
             }
             label { class: "input",
                 input {

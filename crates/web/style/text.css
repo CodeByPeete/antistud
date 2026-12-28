@@ -11,7 +11,6 @@
 
 .text .tabs-line,
 .finder,
-.problem-counts,
 .problem-go {
   display: flex;
   align-items: center;
@@ -29,9 +28,8 @@
   margin-right: auto;
 }
 
-.place {
-  color: var(--soft);
-  font-size: 12px;
+.place,
+.finder small {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -122,11 +120,6 @@
   color: light-dark(#7a5f00, #fac80a);
 }
 
-.token-error,
-.level-error {
-  --level: var(--bad);
-}
-
 .token-warning,
 .level-warning {
   --level: light-dark(#9a7400, #fac80a);
@@ -143,14 +136,14 @@
 .token-error,
 .token-warning,
 .token-hint {
-  text-decoration: underline wavy 1px var(--level);
+  text-decoration: underline wavy 1px var(--level, var(--bad));
   text-underline-offset: 3px;
 }
 
 .problem .icon,
 .problem:hover .icon,
 .text .cm-gutterElement:is(.token-error, .token-warning, .token-hint) {
-  color: var(--level);
+  color: var(--level, var(--bad));
 }
 
 .token-comment {
@@ -239,11 +232,6 @@
   padding-right: 8px;
 }
 
-.finder small {
-  font-size: 12px;
-  white-space: nowrap;
-}
-
 .finder .tabs {
   flex-wrap: wrap;
   height: auto;
@@ -265,13 +253,8 @@
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px 12px;
-  padding: 4px 8px;
-}
-
-.form .field {
+  align-items: start;
   padding: 0;
-  align-content: start;
 }
 
 .form label {
@@ -303,20 +286,12 @@
   field-sizing: content;
 }
 
-.problem-counts,
 .problem {
   min-height: 32px;
 }
 
 .problem-counts {
-  gap: 8px;
-  padding: 0 8px;
   color: var(--soft);
-}
-
-.problem-counts span,
-.problem-go {
-  flex: 1;
 }
 
 .problem-group {
@@ -324,6 +299,7 @@
 }
 
 .problem-go {
+  flex: 1;
   gap: 9px;
   min-width: 0;
 }

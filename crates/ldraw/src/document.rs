@@ -354,71 +354,59 @@ impl Document {
     /// Makes the next Document.
     pub fn apply(&self, edit: &Edit) -> Result<Applied, Outdated> {
         let known = |id: LineId| self.position(id).ok_or(Outdated(id));
-        let only_replaces = edit.changes.iter().all(|change| matches!(change, Change::Replace(..)));
+        // What the lines say from now on, or nothing if they go away.
+        let mut fates: HashMap<usize, Option<&str>> = HashMap::new();
+        let mut arrivals: HashMap<usize, Vec<&str>> = HashMap::new();
+        for change in &edit.changes {
+            match change {
+                Change::Replace(id, text) => {
+                    let fate = fates.entry(known(*id)?).or_insert(Some(text));
+                    *fate = fate.and(Some(text));
+                }
+                Change::Remove(id) => drop(fates.insert(known(*id)?, None)),
+                Change::Insert(place, texts) => {
+                    let at = match place {
+                        Place::Start => 0,
+                        Place::After(id) => known(*id)? + 1,
+                        Place::End => self.content_end(),
+                    };
+                    arrivals.entry(at).or_default().extend(texts.iter().map(String::as_str));
+                }
+            }
+        }
         let mut next = self.clone();
         let mut inserted = Vec::new();
-        let mut constants_changed = false;
-        if only_replaces {
-            for change in &edit.changes {
-                let Change::Replace(id, text) = change else { continue };
-                let at = known(*id)?;
-                let line = Arc::new(self.lines[at].saying(text));
-                constants_changed |= line.names_constants || self.lines[at].names_constants;
-                next.lines.set(at, line);
+        let mut constants_changed = arrivals.values().flatten().any(|text| names_constants(text));
+        let mut say = |line: &Line, text: &str| {
+            let new = line.saying(text);
+            constants_changed |= new.names_constants || line.names_constants;
+            Arc::new(new)
+        };
+        if arrivals.is_empty() && fates.values().all(Option::is_some) {
+            for (at, text) in fates {
+                next.lines.set(at, say(&self.lines[at], text.unwrap_or_default()));
             }
         } else {
-            enum Fate<'a> {
-                Replaced(&'a str),
-                Removed,
-            }
-            let mut fates = HashMap::new();
-            let mut arrivals: HashMap<usize, Vec<&String>> = HashMap::new();
-            for change in &edit.changes {
-                match change {
-                    Change::Replace(id, text) => {
-                        fates.entry(known(*id)?).or_insert(Fate::Replaced(text));
-                    }
-                    Change::Remove(id) => {
-                        fates.insert(known(*id)?, Fate::Removed);
-                    }
-                    Change::Insert(place, texts) => {
-                        let at = match place {
-                            Place::Start => 0,
-                            Place::After(id) => known(*id)? + 1,
-                            Place::End => self.content_end(),
-                        };
-                        arrivals.entry(at).or_default().extend(texts);
-                    }
-                }
-            }
-            let mut lines = Vec::with_capacity(self.lines.len() + arrivals.len());
             let ending = self.lines[0].ending;
-            constants_changed = arrivals.values().flatten().any(|text| names_constants(text));
-            let mut insert = |lines: &mut Vec<Arc<Line>>, at: usize| {
-                for text in arrivals.get(&at).into_iter().flatten() {
-                    let id = LineId(next.next);
-                    next.next += 1;
-                    inserted.push(id);
-                    lines.push(Arc::new(Line::new(id, text, ending, &mut Constants::default())));
-                }
-            };
-            for (at, line) in self.lines.iter().enumerate() {
-                insert(&mut lines, at);
-                match fates.get(&at) {
-                    None => lines.push(line.clone()),
-                    Some(Fate::Removed) => constants_changed |= line.names_constants,
-                    Some(Fate::Replaced(text)) => {
-                        let new = line.saying(text);
-                        constants_changed |= new.names_constants || line.names_constants;
-                        lines.push(Arc::new(new));
-                    }
-                }
-            }
-            insert(&mut lines, self.lines.len());
-            if lines.is_empty() {
+            let mut create = |text: &str| {
                 let id = LineId(next.next);
                 next.next += 1;
-                lines.push(Arc::new(Line::new(id, "", ending, &mut Constants::default())));
+                inserted.push(id);
+                Arc::new(Line::new(id, text, ending, &mut Constants::default()))
+            };
+            let mut lines = Vec::with_capacity(self.lines.len() + arrivals.len());
+            for at in 0..=self.lines.len() {
+                lines.extend(arrivals.get(&at).into_iter().flatten().map(|text| create(text)));
+                let Some(line) = self.lines.get(at) else { break };
+                match fates.get(&at) {
+                    None => lines.push(line.clone()),
+                    Some(Some(text)) => lines.push(say(line, text)),
+                    // Others may have used the name it gave.
+                    Some(None) => drop(say(line, "")),
+                }
+            }
+            if lines.is_empty() {
+                lines.push(create(""));
             }
             next.lines = lines.into();
             next.positions = Arc::default();

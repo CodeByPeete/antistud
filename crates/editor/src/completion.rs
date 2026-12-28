@@ -11,6 +11,12 @@ pub struct Suggestion {
     pub about: String,
 }
 
+impl Suggestion {
+    fn new(text: impl Into<String>, about: impl Into<String>) -> Self {
+        Self { text: text.into(), about: about.into() }
+    }
+}
+
 /// What can be written at a place in a line.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Completion {
@@ -91,13 +97,11 @@ impl Editor {
 
     /// Every line that can be begun, with all its known values.
     fn lines_to_write(&self) -> Vec<Suggestion> {
-        let line = |field: HeaderField, value: &str, about: &str| Suggestion {
-            text: format!("{} {value}", field.start()),
-            about: about.to_owned(),
-        };
+        let line =
+            |field: HeaderField, value: &str, about: &str| Suggestion::new(format!("{} {value}", field.start()), about);
         let name = self.part().map(|part| part.name()).unwrap_or_default();
         let mut lines = vec![
-            Suggestion { text: self.history_line(), about: "History, today".to_owned() },
+            Suggestion::new(self.history_line(), "History, today"),
             line(HeaderField::Name, name, "File name"),
             line(HeaderField::Author, &self.author.to_string(), "Author"),
             line(HeaderField::Keywords, "", "Words to find the part by"),
@@ -107,7 +111,7 @@ impl Editor {
         ];
         lines.extend(KINDS.map(|(kind, about)| line(HeaderField::Kind, kind, about)));
         lines.extend(LICENCES.map(|licence| line(HeaderField::Licence, licence, "Licence")));
-        lines.extend(LINES.iter().map(|(text, about)| Suggestion { text: (*text).into(), about: (*about).into() }));
+        lines.extend(LINES.iter().map(|(text, about)| Suggestion::new(*text, *about)));
         lines.extend(categories().map(|category| line(HeaderField::Category, category, "Category")));
         lines
     }
@@ -123,13 +127,10 @@ impl Editor {
         let mut suggestions: Vec<Suggestion> = match (first, count) {
             (Some("1"), 14) => self.files(&word),
             (Some("1" | "2" | "3" | "4" | "5"), 1) => {
-                let paint = |(code, paint): (u32, &ldraw::Paint)| Suggestion {
-                    text: code.to_string(),
-                    about: paint.name.replace('_', " "),
-                };
-                let mut colours: Vec<_> = self.palette().iter().map(paint).collect();
-                colours.retain(|colour| colour.text.starts_with(&word) || is_wanted(&colour.about));
-                colours
+                let colours = self.palette().iter();
+                let colours =
+                    colours.map(|(code, paint)| Suggestion::new(code.to_string(), paint.name.replace('_', " ")));
+                colours.filter(|colour| colour.text.starts_with(&word) || is_wanted(&colour.about)).collect()
             }
             (Some(kind @ ("1" | "2" | "3" | "4" | "5")), _) if !word.is_empty() && (kind != "1" || count < 14) => {
                 let mut constants: Vec<Suggestion> = Vec::new();
@@ -139,7 +140,7 @@ impl Editor {
                     {
                         // The last value counts.
                         constants.retain(|known| known.text != constant.name);
-                        constants.push(Suggestion { text: constant.name.clone(), about: constant.value.clone() });
+                        constants.push(Suggestion::new(&*constant.name, &*constant.value));
                     }
                 }
                 constants
@@ -166,19 +167,12 @@ impl Editor {
     /// Files whose name contains a text, those that begin with it first.
     fn files(&self, word: &str) -> Vec<Suggestion> {
         let word = word.replace('/', "\\");
-        let mut found: Vec<Suggestion> = Vec::new();
-        for file in self.library().files() {
-            let path = &*file.path;
-            let (folder, name) = ["parts/", "p/"]
-                .iter()
-                .find_map(|folder| Some((*folder, path.strip_prefix(folder)?)))
-                .unwrap_or(("", path));
-            let name = name.replace('/', "\\");
-            if name.contains(&word) {
-                let about = if folder == "p/" { "Primitive" } else { "" };
-                found.push(Suggestion { text: name, about: about.to_owned() });
-            }
-        }
+        let names = self.library().files().map(|file| match file.path.strip_prefix("p/") {
+            Some(name) => (name.replace('/', "\\"), "Primitive"),
+            None => (file.path.strip_prefix("parts/").unwrap_or(&file.path).replace('/', "\\"), ""),
+        });
+        let mut found: Vec<Suggestion> =
+            names.filter(|(name, _)| name.contains(&word)).map(|(name, about)| Suggestion::new(name, about)).collect();
         found.sort_by_cached_key(|file| (!file.text.starts_with(&word), file.text.len(), file.text.clone()));
         found.dedup();
         found.truncate(MOST);

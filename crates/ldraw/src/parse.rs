@@ -79,8 +79,11 @@ pub(crate) fn names_constants(line: &str) -> bool {
     numbers && words.any(is_name)
 }
 
+/// Whether a word can be the name of a constant, which never begins with a digit.
 fn is_name(word: &str) -> bool {
-    word.bytes().any(|byte| byte.is_ascii_alphabetic()) && word.parse::<Decimal>().is_err()
+    !word.trim_start_matches('-').starts_with(|c: char| c.is_ascii_digit())
+        && word.bytes().any(|byte| byte.is_ascii_alphabetic())
+        && word.parse::<Decimal>().is_err()
 }
 
 /// Reads offset and matrix of a type 1 line.

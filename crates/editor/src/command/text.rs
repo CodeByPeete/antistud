@@ -151,7 +151,8 @@ fn show(viewing: &mut Viewing, tab: Tab) -> Result<Done, Problem> {
     Ok(Done::default())
 }
 
-fn counted(count: usize, one: &str, several: &str) -> String {
+/// A number with its word.
+pub fn counted(count: usize, one: &str, several: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { several })
 }
 
