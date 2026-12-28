@@ -4,6 +4,7 @@ use decimal::Decimal;
 use ldraw::{Change, Colour, Drawn, Meaning, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
 use tools::{Axes, Field, Kind, Meant, NewFile, Refusal, Select, Selection, SettingValue, Setup, Start, Tool, counted};
+use viewport::{Camera, Viewpoint};
 
 use crate::{Answer, Editor, Part, Problem, Viewing};
 
@@ -51,11 +52,6 @@ impl Part {
             }
             Err(Refusal::NeedsSelection(_)) if self.selection().is_all_inside() => {
                 nothing(format!("{}.", Problem::InSubpart))
-            }
-            Err(Refusal::Setting(wrong)) => {
-                let mut fields = self.trial()?.tool.fields.iter();
-                let label = fields.find(|field| field.id == wrong.id).map_or("A setting", |field| field.label);
-                nothing(format!("“{label}” can't have this value here."))
             }
             Err(refusal) => nothing(format!("{refusal}.")),
         })
@@ -127,7 +123,7 @@ impl Editor {
     fn start(&self, viewing: &Viewing, start: Start) -> Option<String> {
         match start {
             Start::Handle => Some(self.pivot().write()),
-            Start::View => Some(seen(viewing).write()),
+            Start::View => Some(seen(&viewing.eye().camera).write()),
             Start::Grid => Some(viewing.snap.steps().shift.write()),
             Start::Line(code) => self.line(Some(Colour::Code(code))).map(|ends| Some(ends).write()),
             Start::LastPoint => self.chosen_point().map(|point| point.write()),
@@ -164,7 +160,10 @@ impl Editor {
                 let [x, y, z] = pivot.matrix.columns().map(|axis| Some(axis.write()));
                 vec![offer("X of the handles", x), offer("Y of the handles", y), offer("Z of the handles", z)]
             }
-            Kind::Frame if field.start == Some(Start::View) => vec![offer("This view", Some(seen(viewing).write()))],
+            Kind::View => {
+                let sides = SIDES.map(|side| offer(side.name(), Some(seen(&side.camera(1.0)).write())));
+                [offer("This view", Some(seen(&viewing.eye().camera).write()))].into_iter().chain(sides).collect()
+            }
             Kind::Frame => {
                 vec![offer("Part", Some(Placement::<Decimal>::IDENTITY.write())), offer("Handles", Some(pivot.write()))]
             }
@@ -261,9 +260,24 @@ fn follow(tool: &Tool, changed: &str, old: Option<String>, setup: &mut Setup) {
 /// How many digits a place keeps when it is seen from other axes.
 const PLACES: i32 = 12;
 
-/// The axes of the part that point most to the right, down and away in the view that was used last.
-fn seen(viewing: &Viewing) -> Placement<Decimal> {
-    let [right, up, away] = viewing.eye().camera.orientation.0;
+/// The sides of a part, from which something can be seen.
+const SIDES: [Viewpoint; 6] =
+    [Viewpoint::Front, Viewpoint::Back, Viewpoint::Left, Viewpoint::Right, Viewpoint::Top, Viewpoint::Bottom];
+
+/// The value of a [`Kind::View`] in words: the side, and whether the view is turned there.
+pub fn seen_from(value: &str) -> String {
+    let Some(view) = Matrix::read(value, &Kind::View) else { return String::new() };
+    let away = |view: &Matrix<Decimal>| view.columns()[2].real();
+    let side = SIDES.map(|side| (side, seen(&side.camera(1.0)))).into_iter();
+    let near = side.max_by(|(_, a), (_, b)| away(&view).dot(away(a)).total_cmp(&away(&view).dot(away(b))));
+    near.map_or_else(String::new, |(side, known)| {
+        if known == view { side.name().to_owned() } else { format!("{}, turned", side.name()) }
+    })
+}
+
+/// The axes of the part that point most to the right, down and away.
+fn seen(camera: &Camera) -> Matrix<Decimal> {
+    let [right, up, away] = camera.orientation.0;
     let mut free = [true; 3];
     let axes = [right, -up, away].map(|direction| {
         let rank = |axis: &usize| if free[*axis] { direction[*axis].abs() } else { -1.0 };
@@ -271,5 +285,5 @@ fn seen(viewing: &Viewing) -> Placement<Decimal> {
         free[axis] = false;
         if direction[axis] < 0.0 { -Vector::AXES[axis] } else { Vector::AXES[axis] }
     });
-    Placement { matrix: Matrix::from_columns(axes), offset: Point::ZERO }
+    Matrix::from_columns(axes)
 }

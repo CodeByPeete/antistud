@@ -75,6 +75,9 @@ impl Editor {
         let (id, picture) = self.picture().ok_or(Problem::NothingSelected)?;
         let mut picture = picture.clone();
         change(&mut picture);
+        if picture.path.trim().is_empty() {
+            return Err(Problem::NoPictureName);
+        }
         self.rewrite(id, &picture.to_string(), step)
     }
 

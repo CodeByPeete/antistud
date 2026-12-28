@@ -172,7 +172,7 @@ fn settings_are_shown_changed_and_taken_over() -> Outcome {
     folder.ask("settings theme=dark autosave=5")?;
     let changed = folder.ask("settings")?;
     assert_eq!([value(&changed, "theme"), value(&changed, "autosave")], [Some("dark".into()), Some("5".into())]);
-    assert!(folder.refusal("settings autosave=11")?.contains("autosave"));
+    assert!(folder.refusal("settings autosave=11")?.contains("from 0 to 10"));
     assert_eq!(folder.refusal("run theme")?, "Only the page can do theme");
     let original = Path::new(env!("CARGO_MANIFEST_DIR")).join("../editor/tests/files/original/settings.gz");
     fs::copy(original, folder.0.join("settings.gz"))?;

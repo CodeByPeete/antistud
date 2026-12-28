@@ -4,7 +4,7 @@ use decimal::Decimal;
 use ldraw::{Colour, Point, Shape};
 use mesh::crossing::triangles;
 use mesh::drawing::{overlap, turn};
-use mesh::{Near, Placement, Vector};
+use mesh::{Matrix, Near, Vector};
 
 use crate::draft::{Draft, Extent, Piece, ShapeId};
 use crate::rectangles::join_triangles;
@@ -16,9 +16,8 @@ settings! {
     /// Cuts the selected surfaces out of all others that are shown behind or in front of them, like a stencil. The pieces lie on the
     /// others and get the colours of the stencil.
     pub struct Slice {
-        /// From where somebody looks through the stencil. Only the directions of its axes count: to the right, down
-        /// and away.
-        view: Placement<Decimal> = Placement::IDENTITY, "Seen from", Kind::Frame,
+        /// From where somebody looks through the stencil.
+        view: Matrix<Decimal> = Matrix::IDENTITY, "Seen from", Kind::View,
             "The selection is laid over the rest as it is seen from there.", start Start::View;
         join: bool = true, "Join triangles", Kind::Switch, "Makes quads where two of the pieces form one.";
     }
@@ -45,7 +44,7 @@ impl Seen {
 impl Slice {
     /// The triangles of a surface. What is seen from the side has no area to cut or to cover something with.
     fn seen<'a>(&self, id: ShapeId, shape: &'a Shape) -> impl Iterator<Item = Seen> + 'a {
-        let [right, down, _] = self.view.matrix.columns();
+        let [right, down, _] = self.view.columns();
         let flat = move |point: Point| Vector([right.dot(point), down.dot(point), Decimal::ZERO]);
         let seen = triangles(shape.points()).map(move |corners| Seen { shape: id, corners, flat: corners.map(flat) });
         seen.filter(|seen| !turn(seen.flat).is_zero())

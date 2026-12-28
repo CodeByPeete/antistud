@@ -16,8 +16,7 @@ settings! {
     /// [`swept`](ldraw::swept) says.
     pub struct Sweep {
         longest: Decimal = Decimal::new(100_000, 0), "Longest piece", number(Decimal::new(1, 4), 100_000, Unit::Length),
-            "Select lines in colour 1 and 2 (paths), 5 (shape) and 4 (its direction, from path 1 to path 2). A second \
-             shape needs 13 and 12; 7 marks corners that get an edge.";
+            "";
         changes: u32 = 1, "Changes of shape", Kind::Whole { least: 1, most: 1_000_000 },
             "How often the first shape turns into the second or back.";
         curve: Decimal = Decimal::new(10, 0), "Abruptness", number(Decimal::ONE, 100, Unit::None),

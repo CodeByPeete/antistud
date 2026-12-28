@@ -15,7 +15,7 @@ use desk::{Desk, read_settings, write};
 use editor::{PREFERENCES, Preference, Request as Asked, Stage, Theme, Viewing, commands};
 use ldraw::{Document, IssueKind, Kind, Layer, Library, LineId, flatten_lines};
 use serde_json::{Value, json};
-use tools::{Field, Selection, Setup};
+use tools::{Field, Selection, Setup, Tool};
 use viewport::{Area, Camera, Frame, Renderer, Shot};
 
 const HELP: &str = "\
@@ -160,7 +160,8 @@ fn list() -> Value {
         .map(|command| {
             let usual = command.usual_setup(&editor, &viewing);
             let fields: Vec<Value> = command.fields().iter().map(|field| describe(field, &usual[field.id])).collect();
-            json!({ "command": command.id, "title": command.title, "formerly": command.formerly,
+            let about = Tool::named(command.id).map_or("", |tool| tool.about);
+            json!({ "command": command.id, "title": command.title, "formerly": command.formerly, "about": about,
                 "keys": command.keys, "settings": fields })
         })
         .collect()
@@ -173,8 +174,10 @@ fn describe(field: &Field, usual: &str) -> Value {
         tools::Kind::Point(_) => json!("X Y Z"),
         tools::Kind::Axes => json!("some of XYZ"),
         tools::Kind::Frame => json!("where the origin is, then where x, y and z point to: 12 numbers"),
+        tools::Kind::View => json!("where right, down and away are: 9 numbers"),
         tools::Kind::Segment => json!("the two ends of a line: 6 numbers, or nothing"),
         tools::Kind::Colour => json!("a colour code or 0x2RRGGBB"),
+        tools::Kind::Colours => json!("colour codes or 0x2RRGGBB with spaces between them"),
         tools::Kind::Switch => json!(["false", "true"]),
         tools::Kind::Choice(choices) => choices.iter().map(|choice| choice.id).collect(),
         tools::Kind::Suggested(choices) => {

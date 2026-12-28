@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use decimal::Decimal;
 use ldraw::{Colour, Document, FileKey, Layer, Library, Meaning, Palette, Place, ShapeKind, flatten};
 use mesh::crossing::{crossing, inner_point, pierces, triangles};
-use mesh::{Matrix, Placement, Vector, VertexKey};
+use mesh::{Matrix, Vector, VertexKey};
 use oracle::Shows;
 use tools::{Fonts, Input, Select, Selection, SettingValue, Tool};
 
@@ -523,6 +523,20 @@ fn is_covered(shape: &ldraw::Shape, others: &[ldraw::Shape]) -> bool {
     })
 }
 
+/// Sorting again replaces the headings of the first time.
+#[test]
+fn halves_have_one_heading_each() {
+    let once = changed(
+        "halve",
+        "0 Part\n0 BFC CERTIFY CCW\n3 16 0 0 5 10 0 5 0 10 5\n3 16 0 0 -5 10 0 -5 0 10 -5",
+        &[],
+        0,
+        &[],
+    );
+    assert_eq!(once.matches("SymSplitter").count(), 3);
+    assert_eq!(changed("halve", &once, &[], 0, &[]), once);
+}
+
 /// Everything is in the same section as in the original. What it cuts, it also cuts where other surfaces meet it, so its
 /// pieces are smaller, but they make the same surfaces.
 ///
@@ -558,7 +572,7 @@ fn slicing(given: &common::Given) -> Vec<(&'static str, String)> {
         "view" => {
             let rows: Vec<Decimal> = value.split_whitespace().map(|number| number.parse().unwrap()).collect();
             let rows = [0, 3, 6].map(|at| Vector([rows[at], rows[at + 1], rows[at + 2]]));
-            ("view", Placement { matrix: Matrix::from_columns(rows), offset: Vector::ZERO }.write())
+            ("view", Matrix::from_columns(rows).write())
         }
         "useRectifier" => ("join", value.clone()),
         other => panic!("{other}"),

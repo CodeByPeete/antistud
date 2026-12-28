@@ -55,7 +55,7 @@ mod welding;
 pub use align::{Align, Side, SnapToGrid, SpaceEvenly, Spacing};
 pub use broken::RemoveBroken;
 pub use carried::Carried;
-pub use clip::Clip;
+pub use clip::{Clip, Unusable};
 pub use colour::{RandomColours, Recolour, RemoveColours};
 pub use convert::{ConvertLines, LineKind};
 pub use crossing::{CrossingEdges, CrossingPoints, Meeting, Reference};
@@ -157,19 +157,26 @@ pub const TOOLS: &[Tool] = &[
         Section::Clean,
         &["Overlapping surfaces finder"],
     ),
-    Tool::of::<CutCrossing>("cut-crossing", "Cut where faces cross", Section::Cut, &["Intersector"]),
-    Tool::of::<Slice>("slice", "Cut with a stencil", Section::Cut, &["SlicerPro"]),
-    Tool::of::<Halve>("halve", "Halve and mirror", Section::Cut, &["SymSplitter"]),
+    Tool::of::<CutCrossing>("cut-crossing", "Cut where faces cross", Section::Cut, &["Intersector"])
+        .about("Cuts the selected surfaces and lines where surfaces that aren't selected go through them."),
+    Tool::of::<Slice>("slice", "Cut with a stencil", Section::Cut, &["SlicerPro"]).about(
+        "Lays the selected surfaces over all others like a stencil and cuts these along it. The pieces get the colours of the stencil.",
+    ),
+    Tool::of::<Halve>("halve", "Sort into halves", Section::Cut, &["SymSplitter"]).about(
+        "Sorts the whole part under three headings: in front of a plane, between and behind it, so that one half can be made from the other. It mirrors nothing itself.",
+    ),
     Tool::of::<CombineSolids>("combine-solids", "Combine solids", Section::Cut, &["CSG", "Inline"]),
     Tool::of::<Extrude>("extrude", "Extrude", Section::Make, &["YTruder"]),
-    Tool::of::<Sweep>("sweep", "Sweep along paths", Section::Make, &["PathTruder"]),
+    Tool::of::<Sweep>("sweep", "Sweep along paths", Section::Make, &["PathTruder"]).about(
+        "Colour lines for it and select them: the paths 1 and 2, the shape 5, and 4 for how it lies between the paths, from 1 to 2. If it turns into a second shape, that is 13 and its line 12. Lines in 7 mark corners that get an edge.",
+    ),
     Tool::of::<Pattern>("pattern", "Pattern from lines", Section::Make, &["Lines2Pattern"]),
     Tool::of::<MakePrimitive>("primitive", "Primitive", Section::Make, &["PrimGen2"]),
     Tool::of::<RingsAndCones>("rings-and-cones", "Rings and cones", Section::Make, &[]),
-    Tool::of::<MakeText>("text", "Text", Section::Make, &["Txt2Dat"]),
-    Tool::of::<Move>("move", "Move", Section::Place, &["Translate Selection"]),
-    Tool::of::<Rotate>("rotate", "Rotate", Section::Place, &["Rotate Selection"]),
-    Tool::of::<Scale>("scale", "Scale", Section::Place, &["Scale Selection"]),
+    Tool::of::<MakeText>("text", "Text as surfaces", Section::Make, &["Txt2Dat"]),
+    Tool::of::<Move>("move", "Move by a distance", Section::Place, &["Translate Selection"]),
+    Tool::of::<Rotate>("rotate", "Rotate by an angle", Section::Place, &["Rotate Selection"]),
+    Tool::of::<Scale>("scale", "Scale by a factor", Section::Place, &["Scale Selection"]),
     Tool::of::<SetCoordinates>("set-coordinates", "Set X, Y, Z", Section::Place, &["Set X/Y/Z"]),
     Tool::of::<SwapAxes>("swap-axes", "Swap axes", Section::Place, &["Swap X/Y/Z"]),
     Tool::of::<Align>(

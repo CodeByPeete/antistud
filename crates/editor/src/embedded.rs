@@ -12,7 +12,7 @@ impl Editor {
         let limit = self.picture_limit;
         let lines = write_data(name, content, limit).ok_or(Problem::PictureSize(limit))?;
         let span = self.insert_text(lines.strip_suffix('\n').unwrap_or(&lines))?;
-        viewing.writing.show = Some(Show { span, keys: Keys::Text });
+        viewing.writing.show = Some(Show::new(span, Keys::Text));
         show(viewing, Tab::Text)?;
         let is_shown =
             Outline::new(&Document::parse(&lines)).pictures.values().all(|text| read_data(text, limit).is_some());

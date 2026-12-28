@@ -78,6 +78,9 @@ fn Trying(tool: &'static str) -> Element {
                 if app.editor.peek().wanted().is_some() { waits.set(true) } else { apply(app) }
             },
             h3 { class: "title", "{title}" }
+            if !tool.about.is_empty() {
+                p { class: "note", "{tool.about}" }
+            }
             Fields {
                 fields: tool.fields,
                 setup: setup.clone(),

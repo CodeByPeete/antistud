@@ -22,10 +22,14 @@ impl Operation for Flip {
         let mut count = 0;
         for line in input.document.lines().filter(|line| input.selection.lines.contains(&line.id())) {
             match (line.meaning().shape(), line.meaning()) {
-                (Some(shape), _) => {
-                    let mut shape = shape.flipped();
+                (Some(own), _) => {
+                    let mut shape = own.flipped();
                     if matches!(shape.kind(), ShapeKind::Line | ShapeKind::Conditional) {
                         shape.points_mut().swap(0, 1);
+                    }
+                    // A point has no other side.
+                    if shape == **own {
+                        continue;
                     }
                     changes.push(Change::Replace(line.id(), line.with_drawn(shape)));
                 }

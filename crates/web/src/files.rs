@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use dioxus::prelude::{ReadableExt, WritableExt};
 use editor::{
-    Copying, Editor, Errand, Home, News, Part, PartId, Problem, Recent, Saved, Saving, Shelves, command, file_content,
-    read_stl, shortcut_target, uses,
+    Copying, Editor, Errand, Home, News, Part, PartId, Problem, Recent, Renaming, Saved, Saving, Shelves, command,
+    file_content, read_stl, shortcut_target, uses,
 };
 use ldraw::{Document, FileKey, Found, Kind, Layer, Library};
 use store::{LARGEST, StoreError, entries};
@@ -203,6 +203,23 @@ impl App {
         let document = shelves.read(&file).await.and_then(|content| text(&content));
         if let Some(document) = self.report_as(name, document) {
             self.show_file(shelves.home(&file), document);
+        }
+    }
+
+    /// Lets all files that refer to a renamed one use its new name.
+    pub async fn refer(mut self, renaming: &Renaming) {
+        let shown = self.editor.peek().current();
+        for user in &renaming.users {
+            if self.editor.peek().find_open(user).is_none() {
+                self.open_file(user.clone()).await;
+            }
+            let open = self.editor.peek().find_open(user);
+            if let Some(open) = open {
+                self.change(|editor| editor.refer(open, renaming));
+            }
+        }
+        if let Some(shown) = shown {
+            self.editor.write().show(shown);
         }
     }
 

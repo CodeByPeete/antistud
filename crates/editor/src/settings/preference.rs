@@ -46,7 +46,7 @@ pub struct Preference {
 impl Preference {
     /// The one with this name.
     pub fn named(id: &str) -> Result<&'static Self, WrongSetting> {
-        PREFERENCES.iter().find(|known| known.field.id == id).ok_or_else(|| WrongSetting { id: id.to_owned() })
+        PREFERENCES.iter().find(|known| known.field.id == id).ok_or_else(|| WrongSetting::unknown(id))
     }
 
     /// Its value as text.
@@ -56,13 +56,12 @@ impl Preference {
 
     /// Gives it another value.
     pub fn write(&self, settings: &mut Settings, value: &str) -> Result<(), WrongSetting> {
-        let wrong = || WrongSetting { id: self.field.id.to_owned() };
-        (self.write)(settings, value, &self.field.kind).ok_or_else(wrong)
+        (self.write)(settings, value, &self.field.kind).ok_or_else(|| self.field.wrong())
     }
 }
 
-pub(crate) const fn whole(least: i128, most: i128) -> Kind {
-    Kind::Number { least: Decimal::new(least, 0), most: Decimal::new(most, 0), unit: Unit::None }
+pub(crate) const fn whole(least: u32, most: u32) -> Kind {
+    Kind::Whole { least, most }
 }
 
 /// `section, place in the settings, "name", "label", kind, "help", "name in the original";`
@@ -100,7 +99,7 @@ pub const PREFERENCES: &[Preference] = preferences! {
     Look, language, "language", "Language", LANGUAGES, "", "Locale";
     Look, icon_size, "icons", "Size of pictures on buttons", ICONS, "", "Set Icon Size";
     Look, sharpness, "sharpness", "Sharpness of the drawing", SHARPNESS, "More than 1 is finer and slower.", "Viewport scale factor";
-    Look, palette, "palette", "Own colours", Kind::Text, "Their numbers, or 0x2 and six digits for red, green and blue.", "Palette";
+    Look, palette, "palette", "Own colours", Kind::Colours, "Their numbers, or 0x2 and six digits for red, green and blue.", "Palette";
     Work, autosave, "autosave", "Save after so many minutes", whole(0, 10), "0 never saves by itself.", "Interval for auto-save";
     Work, pasted_is_free, "pasted-free", "Pasted shapes don't move their neighbours", Kind::Switch, "", "Disable Move Adjacent Data on paste (3D)";
     Work, pasted_text_is_free, "pasted-text-free", "Neither does pasted text", Kind::Switch, "", "Disable Move Adjacent Data on paste (text)";
@@ -116,7 +115,7 @@ const SHARPNESS: Kind = Kind::Number { least: Decimal::new(1, 1), most: Decimal:
 
 const BEND: Kind = Kind::Number { least: Decimal::new(1, 2), most: Decimal::new(1_799_999, 4), unit: Unit::Angle };
 
-const PICTURE: Kind = whole(DataLimit::RANGE[0] as i128, DataLimit::RANGE[1] as i128);
+const PICTURE: Kind = whole(DataLimit::RANGE[0], DataLimit::RANGE[1]);
 
 const ICONS: Kind = Kind::Choice(&[
     Choice { id: "12", label: "12" },

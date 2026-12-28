@@ -11,10 +11,7 @@ use decimal::Decimal;
 use ldraw::primitive::{Band, Form, Primitive, Quality, Side, Torus};
 use ldraw::{Change, Document, Edit, FileKey, Layer, Library, Meaning, Palette, Place, Point, flatten};
 use mesh::Vector;
-use tools::{
-    Coverage, Fonts, Input, MakePrimitive, Refusal, Selection, Settings, Setup, Tool, Unreadable, WrongSetting,
-    coverage,
-};
+use tools::{Coverage, Fonts, Input, MakePrimitive, Refusal, Selection, Settings, Setup, Tool, Unreadable, coverage};
 
 /// The settings of the dialog of the original in our words.
 fn primitive_settings(given: &Given) -> Setup {
@@ -351,7 +348,12 @@ fn sizes_of_primitives_have_4_places() {
     let ring = primitive(&[("look", "ring"), ("size", "3.00001"), ("width", "1.00004")]).unwrap();
     assert!(ring.name() == "1-4ring3.dat" && ring.is_official());
     let thin = [("look", "torus"), ("side", "tube"), ("major", "1000"), ("minor", "0.0001")];
-    assert_eq!(primitive(&thin).unwrap_err(), Refusal::Setting(WrongSetting { id: "minor".into() }));
+    let why = |setup: &[(&str, &str)]| primitive(setup).unwrap_err().to_string();
+    assert_eq!(why(&thin), "The tube is too thin for a torus with this radius");
+    let own = |look, divisions, part| [("look", look), ("detail", "own"), ("divisions", divisions), ("part", part)];
+    assert_eq!(why(&own("sphere", "6", "4-4")), "The number of edges of a sphere has to be a multiple of 4");
+    let many = [("part", "own"), ("segments", "17")];
+    assert_eq!(why(&many), "The whole circle has only 16 edges");
 }
 
 #[test]
@@ -559,7 +561,8 @@ fn rings_that_do_not_fit_are_refused() {
     let nothing = [("radius1", "0"), ("radius2", "5"), ("allowed", "any"), ("otherwise", "nothing")];
     assert!(refused(&nothing, &[]) && !refused(&nothing, &["4-4disc.dat"]));
     let part = [("part", "own"), ("segments", "17")];
-    assert!(matches!(added("rings-and-cones", &part, &[]), Err(Refusal::Setting(wrong)) if wrong.id == "segments"));
+    let why = added("rings-and-cones", &part, &[]).unwrap_err().to_string();
+    assert_eq!(why, "The whole circle has only 16 edges");
 }
 
 /// Goes through all stacks in any order with so many more pieces, and tells the smallest deviation.
@@ -773,12 +776,9 @@ fn a_text_needs_letters_and_a_font_that_is_there() {
     for nothing in [[("text", " "), ("height", "100")], [("text", "A"), ("height", "0.0001")]] {
         assert!(matches!(added("text", &nothing, &[]), Err(Refusal::Impossible(_))), "{nothing:?}");
     }
-    let wrong = |setup: &[(&str, &str)]| match added("text", setup, &[]) {
-        Err(Refusal::Setting(wrong)) => wrong.id,
-        other => panic!("{:?}", other.map(|_| ())),
-    };
-    assert_eq!(wrong(&[("text", "A"), ("font", "Nobody has this")]), "font");
-    assert_eq!(wrong(&[("text", &"A".repeat(1001))]), "text");
+    let why = |setup: &[(&str, &str)]| added("text", setup, &[]).unwrap_err().to_string();
+    assert_eq!(why(&[("text", "A"), ("font", "Nobody has this")]), "The font Nobody has this isn't there");
+    assert_eq!(why(&[("text", &"A".repeat(1001))]), "The text can't have more than 1000 characters");
 }
 
 /// What a font lacks was a box, which nobody wants on a part.

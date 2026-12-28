@@ -25,7 +25,7 @@ pub fn TextPlace() -> Element {
     let mut app = use_app();
     let writer = use_context_provider(|| Writer::new(app));
     let issues = use_memo(move || app.editor.read().issues());
-    let writing = use_viewing(|viewing| viewing.writing);
+    let writing = use_viewing(|viewing| viewing.writing.clone());
     let size = use_viewing(|viewing| viewing.places.text_size);
     let main = use_viewing(|viewing| viewing.main);
     use_effect(move || {
@@ -33,14 +33,15 @@ pub fn TextPlace() -> Element {
         size.read();
         main.read();
         writer.follow(&app.editor.read(), &issues.read());
-        let Writing { show, reveal, .. } = *writing.read();
+        let Writing { show, reveal, .. } = writing.read().clone();
+        let is_asked = show.is_some() || reveal.is_some();
         if let Some(show) = show {
             writer.show(show);
         }
         if let Some(line) = reveal {
             writer.reveal(line);
         }
-        if show.is_some() || reveal.is_some() {
+        if is_asked {
             app.viewing.with_mut(|viewing| (viewing.writing.show, viewing.writing.reveal) = (None, None));
         }
     });
@@ -118,7 +119,7 @@ fn show(mut app: App, span: Span, keys: Keys) {
     app.change(|editor| editor.put_cursor(span.lines(), span.end.column));
     app.viewing.with_mut(|viewing| {
         viewing.writing.tab = Tab::Text;
-        viewing.writing.show = Some(Show { span, keys });
+        viewing.writing.show = Some(Show::new(span, keys));
     });
 }
 

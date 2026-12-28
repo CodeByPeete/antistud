@@ -1,10 +1,11 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use decimal::Decimal;
 use ldraw::primitive::{Band, Form, Primitive, Side, Torus};
 use ldraw::{Document, Drawn, Place, Shape, ShapeKind};
 
-use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
+use crate::settings::{Kind, Unit, choice, settings};
 use crate::tool::{Input, NewFile, Operation, Output, Refusal};
 
 choice! {
@@ -154,14 +155,13 @@ impl MakePrimitive {
             Look::Tangent => Form::Tangent,
             Look::Sphere => Form::Sphere,
         };
-        let wrong = match self.look {
-            Look::Torus if (1..=divisions).contains(&segments) => "minor",
-            Look::Sphere => "divisions",
-            _ if self.part == Part::Own => "segments",
-            _ => "divisions",
-        };
-        Primitive::new(form, divisions, segments, self.clockwise)
-            .ok_or_else(|| WrongSetting { id: wrong.into() }.into())
+        Primitive::new(form, divisions, segments, self.clockwise).ok_or_else(|| {
+            Refusal::Impossible(match self.look {
+                _ if segments > divisions => too_many_edges(divisions),
+                Look::Sphere => "The number of edges of a sphere has to be a multiple of 4".into(),
+                _ => "The tube is too thin for a torus with this radius".into(),
+            })
+        })
     }
 }
 
@@ -177,6 +177,11 @@ impl Operation for MakePrimitive {
         };
         Ok(Output { file: Some(file), ..made(input.place, Vec::new(), &primitive.shapes()) })
     }
+}
+
+/// Why a part of a circle can't have more edges than the whole.
+pub(crate) fn too_many_edges(divisions: u32) -> Cow<'static, str> {
+    format!("The whole circle has only {divisions} edges").into()
 }
 
 /// What a tool answers that adds these shapes, below lines that say something about them.

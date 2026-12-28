@@ -59,7 +59,7 @@ table! {
     Slash "File names have \\ and not /", "E05", Error, Safe("Use \\");
     Circular "This file uses itself", "E01", Error, Loses("Remove");
     Flattened "The matrix leaves nothing of the subpart", "E02", Error, Safe("Restore the lost axis");
-    MissingFile "This file is neither in the project nor in the library", "E01", Error, Loses("Remove");
+    MissingFile "The file {} is neither in the project nor in the library", "E01", Error, Loses("Remove");
     MissingInside "It needs the file {}, which is neither in the project nor in the library", "", Error, Nothing;
     Moved "This file has moved", "E2A", Error, Safe("Use the new file");
     SamePoints "Two of its points are the same", "E0D", Error, Safe("Remove");

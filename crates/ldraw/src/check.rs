@@ -310,7 +310,9 @@ impl Checks {
                 if matches!(fault, Fault::Number | Fault::Slash | Fault::Flattened | Fault::TooFar) && words[0] == "1" {
                     let name = words[14..].join(" ");
                     found.note(*fault == Fault::Number && name.contains('/'), IssueKind::Slash);
-                    found.note(matches!(subject.library.find(&name), Found::Missing), IssueKind::MissingFile);
+                    if matches!(subject.library.find(&name), Found::Missing) {
+                        found.add(IssueKind::MissingFile, Detail::Text(name.clone()));
+                    }
                     found.name(&name, words.len());
                 }
             }
@@ -363,8 +365,10 @@ impl Checks {
 
     fn check_reference(&mut self, reference: &Reference, subject: &Subject<'_>, found: &mut Findings) {
         let Some(facts) = facts(&mut self.files, reference, subject) else {
-            let is_missing = matches!(subject.library.find(&reference.name), Found::Missing);
-            return found.note(is_missing, IssueKind::MissingFile);
+            if matches!(subject.library.find(&reference.name), Found::Missing) {
+                found.add(IssueKind::MissingFile, Detail::Text(reference.name.clone()));
+            }
+            return;
         };
         if facts.circular {
             return found.add(IssueKind::Circular, Detail::None);

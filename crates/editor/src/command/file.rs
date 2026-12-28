@@ -3,7 +3,7 @@ use tools::Kind::{Switch, Text};
 use tools::{SettingValue, Settings, choice, settings};
 
 use super::Action::{Ask, Do, Page};
-use super::{Command, Copying, Form, Group, Request, Screen, always, has_lines, has_part};
+use super::{Command, Copying, Done, Form, Group, Request, Screen, always, has_lines, has_part};
 use crate::project::{extract, new_part};
 use crate::settings::whole;
 use crate::{Editor, Home, OwnColours, Part, Problem, Step, Viewing, WrongName};
@@ -155,7 +155,7 @@ settings! {
 settings! {
     /// How many own colours there are.
     pub struct PaletteSize {
-        size: u8 = 17, "How many", whole(1, OwnColours::MOST as i128), "";
+        size: u8 = 17, "How many", whole(1, OwnColours::MOST as u32), "";
     }
 }
 
@@ -238,14 +238,14 @@ fn save_as(editor: &mut Editor, _: &mut Viewing, Place { kind, name }: Place) ->
     let id = if is_same && !part.is_read_only() {
         id
     } else if is_same || part.is_new() {
-        editor.rename(id, home).map(|()| id)?
+        editor.rename(id, home).map(|_| id)?
     } else {
         editor.copy_as(id, home)?
     };
     Ok(Request::Save(vec![id]))
 }
 
-fn rename(editor: &mut Editor, _: &mut Viewing, Place { kind, name }: Place) -> Result<&'static str, Problem> {
+fn rename(editor: &mut Editor, _: &mut Viewing, Place { kind, name }: Place) -> Result<Done, Problem> {
     let (part, mut home) = (editor.shown()?, home(kind, &name)?);
     let mut follows = "The file follows when you save";
     match part.home().layer {
@@ -256,7 +256,14 @@ fn rename(editor: &mut Editor, _: &mut Viewing, Place { kind, name }: Place) -> 
         Layer::Unofficial => home.layer = Layer::Unofficial,
         Layer::Project | Layer::Official => {}
     }
-    editor.rename(part.id(), home).map(|()| follows)
+    let renaming = editor.rename(part.id(), home)?;
+    if renaming.users.is_empty() {
+        return Ok(follows.into());
+    }
+    let users = renaming.users.iter().map(|user| user.path.rsplit('/').next().unwrap_or_default());
+    let message =
+        format!("{follows}. Save these too, as they use its new name now: {}", users.collect::<Vec<_>>().join(", "));
+    Ok(Done { message: Some(message), request: Some(Request::Refer(renaming)) })
 }
 
 fn step(editor: &mut Editor, by: usize) -> Result<(), Problem> {

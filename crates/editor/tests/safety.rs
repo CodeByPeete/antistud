@@ -193,7 +193,7 @@ fn whatever_was_written_is_there_after_a_crash() -> Outcome {
             &|editor| editor.run(&mut Viewing::default(), "undo").map(drop),
             &|editor| {
                 editor.show(first);
-                editor.rename(first, home("parts/s/c.dat"))
+                editor.rename(first, home("parts/s/c.dat")).map(drop)
             },
             &|editor| editor.write(&[(1..3, vec![])], Step::New),
             &|editor| editor.create(home("parts/new.dat"), Document::parse("0 empty")).map(drop),

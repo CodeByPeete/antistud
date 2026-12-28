@@ -88,7 +88,7 @@ async (page, url, pictures, start) => {
 
   // Saving by itself, after the user turned to something else.
   await page.evaluate(() => 0); await find('Save after so many minutes');
-  await page.getByRole('dialog').getByLabel('Save after so many minutes').fill('1'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Save after so many minutes' }).fill('1'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
   await type('0 // by itself'); await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await until('saved by itself', isChanged, 0);
   check('it is in the file', (await stored())[mine].includes('0 // by itself'));

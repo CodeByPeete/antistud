@@ -5,8 +5,8 @@ use ldraw::primitive::{Band, Form, Primitive};
 use ldraw::{Colour, Document, Found, Meaning, Reference, Shape};
 use mesh::{Matrix, Placement, Vector};
 
-use crate::primitive::{Part, made};
-use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
+use crate::primitive::{Part, made, too_many_edges};
+use crate::settings::{Kind, Unit, choice, settings};
 use crate::tool::{Count, Input, Operation, Output, Refusal};
 use stack::{PLACES, Stack, stack};
 
@@ -63,7 +63,7 @@ impl RingsAndCones {
         };
         let divisions = if self.fine { 48 } else { 16 };
         let segments = self.part.edges(divisions, self.segments)?;
-        Primitive::new(form, divisions, segments, false).ok_or_else(|| WrongSetting { id: "segments".into() }.into())
+        Primitive::new(form, divisions, segments, false).ok_or_else(|| Refusal::Impossible(too_many_edges(divisions)))
     }
 
     /// Where a primitive goes that reaches from one height to another. Cones are upside down, as they get narrower with

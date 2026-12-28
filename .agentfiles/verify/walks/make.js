@@ -33,14 +33,14 @@ async (page, url, pictures, start) => {
   await tool('Rings and cones'); is('rings', await said(), '4 primitives.'); await shot('rings');
   await type('First radius', '3'); is('other rings', await said(), '3 primitives.');
 
-  await tool('Text'); is('no text yet', await said(), 'There is no text yet.'); await type('Text', 'LEGO'); await page.waitForTimeout(300); is('text', await said(), '254 surfaces.'); await shot('text');
+  await tool('Text as surfaces'); is('no text yet', await said(), 'There is no text yet.'); await type('Text', 'LEGO'); await page.waitForTimeout(300); is('text', await said(), '254 surfaces.'); await shot('text');
   await page.locator('.right .apply').click(); await page.waitForTimeout(400); is('its lines', (await lines()).slice(0, 7), ['0 Test', '0 BFC CERTIFY CCW', '0 !LPE Font         : JetBrains Mono Regular', '0 !LPE Font size    : 32', '0 !LPE Height (LDU) : 100',
     '3 0x2191919 17.318 -97.331 0 17.318 0 0 29.362 -10.938 0', '3 0x2191919 29.362 -10.938 0 17.318 0 0 73.307 0 0']); await shot('written');
 
   // Work that takes long shows that, and ends as soon as nobody wants it any more.
-  const before = (await lines()).length; await tool('Text'); await type('Font size', '1000'); await type('Coarseness of curves', '0'); await type('Text', '8SOG&@'.repeat(60)); await page.waitForSelector('.busy');
+  const before = (await lines()).length; await tool('Text as surfaces'); await type('Font size', '1000'); await type('Coarseness of curves', '0'); await type('Text', '8SOG&@'.repeat(60)); await page.waitForSelector('.busy');
   is('it says that it works', await page.locator('.right .apply').getAttribute('aria-busy'), 'true'); await shot('busy'); await right.getByRole('button', { name: 'All tools' }).click(); is('stopped', await page.locator('.busy').count(), 0);
-  await tool('Text'); await type('Text', 'I'); await page.waitForFunction(() => /surface/.test(document.querySelector('.result')?.innerText)); is('ready for other work', await page.locator('.busy').count(), 0);
+  await tool('Text as surfaces'); await type('Text', 'I'); await page.waitForFunction(() => /surface/.test(document.querySelector('.result')?.innerText)); is('ready for other work', await page.locator('.busy').count(), 0);
   await page.getByRole('button', { name: 'All tools' }).click(); is('nothing was written', (await lines()).length, before);
   return done();
 }

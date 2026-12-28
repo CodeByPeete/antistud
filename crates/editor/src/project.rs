@@ -14,7 +14,7 @@ mod splice;
 mod stl;
 mod subfile;
 
-pub use export::{Needed, needed_files, users, uses};
+pub use export::{Needed, Renaming, needed_files, users, uses};
 pub use files::Filed;
 pub(crate) use files::is_draft;
 pub use gather::Archive;

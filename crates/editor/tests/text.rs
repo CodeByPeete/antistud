@@ -32,7 +32,7 @@ fn text(editor: &Editor) -> String {
 }
 
 /// Puts the cursor somewhere, does what commands say, and gives the text.
-fn after(before: &str, lines: std::ops::Range<usize>, commands: &[&str]) -> String {
+fn after(before: &str, lines: impl IntoIterator<Item = usize>, commands: &[&str]) -> String {
     let mut editor = editor(before);
     editor.put_cursor(lines, 0).unwrap();
     commands.iter().for_each(|id| drop(editor.run(&mut Viewing::default(), id).unwrap()));
@@ -74,6 +74,17 @@ fn commands_change_whole_lines() {
     assert_eq!(after("0 a\n0 b\n0 c\n0 d", 0..1, &["move-down", "move-down", "undo"]), "0 b\n0 a\n0 c\n0 d");
     assert_eq!(after("0 a\n0 b", 0..1, &["move-up"]), "0 a\n0 b");
     assert_eq!(after("0 a\n0 b", 1..2, &["move-down"]), "0 a\n0 b");
+
+    // Several cursors: every line with one, and none between them.
+    let letters = ["a", "b", "c", "d", "e"].map(|letter| format!("0 {letter}")).join("\n");
+    let moved = |lines: &[usize], commands: &[&str]| {
+        after(&letters, lines.iter().copied(), commands).replace("0 ", "").replace('\n', " ")
+    };
+    assert_eq!(moved(&[3, 1], &["toggle-comment"]), "a // b c // d e");
+    assert_eq!(moved(&[3, 1], &["move-up"]), "b a d c e");
+    assert_eq!(moved(&[3, 1], &["move-up", "move-up"]), "b d a c e", "the first one has arrived");
+    assert_eq!(moved(&[1, 3], &["move-up", "move-down", "toggle-comment"]), "a // b c // d e");
+    assert_eq!(moved(&[2, 4], &["move-down"]), "a b d c e");
 
     let content = "3 16 0 0 0 1 0 0 0 1 0";
     assert_eq!(after(BOX, 0..1, &["inline-plain"]), content);
@@ -154,8 +165,8 @@ fn lines_are_added_at_the_cursor() {
     let mut viewing = Viewing::default();
     editor.put_cursor(0..1, 0).unwrap();
     editor.run(&mut viewing, "insert-line").unwrap();
-    let show = viewing.writing.show.unwrap();
-    assert!(show.keys == Keys::Suggestions && show.span == Span::at(1, 0));
+    let show = viewing.writing.show.take().unwrap();
+    assert!(show.keys == Keys::Suggestions && show.spans == [Span::at(1, 0)]);
 
     // What other commands add goes to the end, or below the cursor, one after the other.
     let place = |editor: &Editor| editor.part().unwrap().document().clone().apply(&add(editor)).unwrap().document;
@@ -534,7 +545,7 @@ fn parts_and_their_lines_are_shown() {
     let mut shown = || {
         editor.run(&mut viewing, "show-in-text").unwrap();
         assert!(viewing.places.text && viewing.writing.tab == Tab::Text);
-        viewing.writing.show.take().unwrap().span.start.line
+        viewing.writing.show.take().unwrap().spans[0].start.line
     };
     assert_eq!([shown(), shown(), shown()], [0, 2, 0]);
 
@@ -594,4 +605,19 @@ fn lines_move_with_what_is_said_about_them() {
     assert_eq!(run(3, "move-up"), ["0 a", EDGE, &inside_out, FACE].join("\n"), "over both");
     assert_eq!(run(2, "move-down"), ["0 a", EDGE, FACE, &inside_out].join("\n"));
     assert_eq!(run(2, "move-down"), ["0 a", EDGE, &inside_out, FACE].join("\n"));
+}
+
+/// A line of the header brings an empty line around it if it needs one, and takes it along again.
+#[test]
+fn an_emptied_field_leaves_no_gap() {
+    let part = "0 Part\n0 !LICENSE x\n\n0 !HELP one\n0 !HELP two\n\n0 BFC CERTIFY CCW\n\n0 !KEYWORDS a\n0 !CMDLINE -c1";
+    let mut editor = editor(part);
+    editor.set_header(HeaderField::Help, &["one".into()]).unwrap();
+    assert_eq!(text(&editor), part.replace("0 !HELP two\n", ""));
+    editor.set_header(HeaderField::Help, &[]).unwrap();
+    assert_eq!(text(&editor), part.replace("0 !HELP one\n0 !HELP two\n\n", ""));
+    editor.set_header(HeaderField::Help, &["one".into(), "two".into()]).unwrap();
+    assert_eq!(text(&editor), part);
+    editor.set_header(HeaderField::Keywords, &[]).unwrap();
+    assert_eq!(text(&editor), part.replace("0 !KEYWORDS a\n", ""), "the others of its block stay where they are");
 }

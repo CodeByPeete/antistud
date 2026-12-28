@@ -75,6 +75,8 @@ fn textured_lines_are_handled_like_others() {
     let part = format!("3 16 0 0 0 1 0 0 0 1 0\n0 !: 3 16 5 0 0 6 0 0 5 1 0\n0 !: 1 16 9 0 0 {place}");
     let flipped = change("flip", &part, &[]).unwrap().0;
     assert_eq!(flipped, format!("3 16 1 0 0 0 0 0 0 1 0\n0 !: 3 16 6 0 0 5 0 0 5 1 0\n0 !: 1 16 9 0 0 {place}"));
+    let (_, output) = change("flip", "3 16 0 0 0 1 0 0 0 1 0\n0 !LPE VERTEX 5 5 5", &[]).unwrap();
+    assert_eq!(output.counts[0].number, 1, "a point has no other side");
     let aligned = change("align", &part, &[]).unwrap().0;
     assert_eq!(aligned.lines().nth(1), Some("0 !: 3 16 0 0 0 1 0 0 0 1 0"));
     let moved = change("move", &part, &[("by", "0 2 0")]).unwrap().0;

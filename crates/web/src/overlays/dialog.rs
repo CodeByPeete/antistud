@@ -1,12 +1,13 @@
 use dioxus::prelude::*;
 use web_sys::HtmlDialogElement;
 
+use super::LastMessage;
 use crate::app::{Question, use_app};
 use crate::controls::IconButton;
 use crate::page;
 
 /// Something over the page. As long as it is there, keys and pointer reach nothing else. Escape closes it, and where
-/// nothing has to be decided, also a press beside it.
+/// nothing has to be decided, also a press beside it. Messages are shown in it, as nothing can lie over it.
 #[component]
 pub fn Modal(
     class: String,
@@ -39,6 +40,7 @@ pub fn Modal(
                 app.overlay.set(None);
             },
             {children}
+            LastMessage {}
         }
     }
 }

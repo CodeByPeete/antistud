@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -33,7 +33,7 @@ extern "C" {
     #[wasm_bindgen(method)]
     fn selection(this: &Text) -> Vec<u32>;
     #[wasm_bindgen(method)]
-    fn select(this: &Text, from_line: usize, from_column: usize, to_line: usize, to_column: usize);
+    fn select(this: &Text, ends: Vec<u32>);
     #[wasm_bindgen(method)]
     fn reveal(this: &Text, line: usize);
     #[wasm_bindgen(method)]
@@ -122,12 +122,12 @@ impl Writer {
     /// Selects some text where it can be seen.
     pub fn show(self, show: Show) {
         let Some(text) = self.text.cloned() else { return };
-        let [start, end] = [show.span.start, show.span.end].map(|mark| {
+        let ends = show.spans.iter().flat_map(|span| [span.start, span.end]).flat_map(|mark| {
             let position = self.shown_at(mark.line);
             let column = self.line(position as u32).map_or(0, |line| units(line.text(), mark.column));
-            (position, column)
+            [position as u32, column as u32]
         });
-        text.select(start.0, start.1, end.0, end.1);
+        text.select(ends.collect());
         if show.keys != Keys::Stay {
             text.focus(show.keys == Keys::Suggestions);
         }
@@ -163,18 +163,18 @@ impl Writer {
         }
     }
 
-    /// The text that is selected.
+    /// The text that is selected, by the last cursor if there are several.
     pub fn selection(self) -> Span {
-        self.text.cloned().map(|text| self.span(&text.selection())).unwrap_or_default()
+        let ends = self.text.cloned().map(|text| text.selection());
+        ends.and_then(|ends| Some(self.span(*ends.last_chunk()?))).unwrap_or_default()
     }
 
     /// Some text by its first line and column and its last ones, as JavaScript counts them.
-    fn span(self, ends: &[u32]) -> Span {
+    fn span(self, [line, column, last, end]: [u32; 4]) -> Span {
         let mark = |line: u32, column: u32| {
             let column = self.line(line).map_or(0, |line| byte(line.text(), column));
             Mark { line: self.in_part(line).unwrap_or(line as usize), column }
         };
-        let [line, column, last, end] = *ends else { return Span::default() };
         Span { start: mark(line, column), end: mark(last, end) }
     }
 
@@ -216,21 +216,31 @@ impl Listener {
         self.0.app.change(|editor| editor.write(&changes, if joins { Step::Same } else { Step::New }));
     }
 
-    /// The cursor is somewhere else. `ends` is what is selected and `last` whether the cursor is at its end. `own` says
-    /// whether a person put it there.
+    /// The cursors are somewhere else. `ends` is what is selected, four numbers for each cursor and the main one last,
+    /// and `last` whether that is at the end of its text. `own` says whether a person put it there.
     pub fn placed(&mut self, ends: &[u32], last: bool, own: bool) {
-        let [from, start, to, end] = *ends else { return };
+        let Some(([from, start, to, end], others)) = ends.as_chunks::<4>().0.split_last() else { return };
+        let (from, start, to, end) = (*from, *start, *to, *end);
         let (line, column) = if last { (to, end) } else { (from, start) };
         let text = self.0.line(line);
         let text = text.as_ref().map_or("", |line| line.text());
         self.0.cursor.set((line as usize, text[..byte(text, column)].chars().count()));
+        if !own {
+            return;
+        }
         // A line that the selection only touches doesn't count.
-        let to = to + u32::from(end > 0 || from == to);
-        let mut lines = (from..to).filter_map(|line| self.0.in_part(line));
-        if let Some(first) = lines.next().filter(|_| own) {
-            let lines = first..lines.next_back().unwrap_or(first) + 1;
+        let lines = |[from, _, to, end]: [u32; 4]| {
+            let to = to + u32::from(end > 0 || from == to);
+            let mut lines = (from..to).filter_map(|line| self.0.in_part(line));
+            let first = lines.next();
+            first.map_or(0..0, |first| first..lines.next_back().unwrap_or(first) + 1)
+        };
+        let main = lines([from, start, to, end]);
+        if !main.is_empty() {
+            let others: BTreeSet<usize> = others.iter().flat_map(|ends| lines(*ends)).collect();
+            let others = others.into_iter().filter(|line| !main.contains(line));
             let column = if last { byte(text, column) } else { 0 };
-            self.0.app.change(|editor| editor.put_cursor(lines, column));
+            self.0.app.change(|editor| editor.put_cursor(others.chain(main.clone()), column));
         }
     }
 

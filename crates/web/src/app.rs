@@ -382,6 +382,7 @@ impl App {
             Request::CopyToUnofficial(part, with) => self.copy_to_unofficial(part, with).await,
             Request::NewProject(name) => self.new_project(name).await,
             Request::RenameProject(name) => self.rename_project(name).await,
+            Request::Refer(renaming) => self.refer(&renaming).await,
             Request::Synchronise => {
                 if let Some(found) = self.synchronise(true).await {
                     self.say(found);

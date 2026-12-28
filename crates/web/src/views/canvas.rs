@@ -93,8 +93,10 @@ pub struct Sample {
     pub viewing: Viewing,
 }
 
-/// How often the graphics chip may go away before the page gives up.
+/// How often in a row the graphics chip may go away at once before the page gives up.
 const MOST_LOSSES: usize = 10;
+/// A chip that worked for so many milliseconds hasn't gone away at once.
+const WORKED: f64 = 2_000.0;
 /// How long a turn to another direction takes, in milliseconds.
 const TURN: f64 = 220.0;
 /// How fast the picture moves while the pointer rests at a border, in pixels per millisecond.
@@ -130,7 +132,9 @@ pub fn keep_graphics(mut app: App, element: HtmlCanvasElement, take: impl Fn(Opt
     page::hear_at(&element, "webglcontextlost", |event: web_sys::Event| event.prevent_default());
     // It ends with the canvas.
     spawn(async move {
-        for _ in 0..MOST_LOSSES {
+        let mut losses = 0;
+        while losses < MOST_LOSSES {
+            let began = js_sys::Date::now();
             let mut returned = webgl_returned(&element);
             match Renderer::for_screen(SurfaceTarget::Canvas(element.clone())).await {
                 Ok((renderer, screen, mut lost)) => {
@@ -143,6 +147,7 @@ pub fn keep_graphics(mut app: App, element: HtmlCanvasElement, take: impl Fn(Opt
                         return;
                     }
                     take(None);
+                    losses = if js_sys::Date::now() - began > WORKED { 0 } else { losses + 1 };
                 }
                 Err(error) => {
                     app.is_blind.set(true);

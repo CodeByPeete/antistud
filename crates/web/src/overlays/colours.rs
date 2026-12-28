@@ -3,7 +3,7 @@ use ldraw::Colour;
 
 use super::Dialog;
 use crate::app::use_app;
-use crate::controls::{Row, SearchField};
+use crate::controls::{NothingFound, Row, SearchField};
 
 /// All colours by name. One press takes a colour.
 #[component]
@@ -16,9 +16,13 @@ pub fn ColourTable() -> Element {
     let found = table.into_iter().filter(|(code, paint)| {
         wanted.split_whitespace().all(|word| paint.name.to_lowercase().contains(word) || code.to_string() == word)
     });
+    let found: Vec<_> = found.collect();
     rsx! {
         Dialog { title: "All colours",
             SearchField { hint: "Name or number", words }
+            if found.is_empty() {
+                NothingFound {}
+            }
             div { class: "list",
                 for (code , paint) in found {
                     Row {

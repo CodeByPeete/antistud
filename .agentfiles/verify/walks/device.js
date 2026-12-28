@@ -79,7 +79,7 @@ async (page, url, pictures, start) => {
 
   // Saving by itself when the time has come, though nobody does anything.
   await page.getByRole('tab', { name: 'named.dat', exact: true }).click(); await find('Save after so many minutes');
-  await page.getByRole('dialog').getByLabel('Save after so many minutes').fill('1'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Save after so many minutes' }).fill('1'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
   // Time goes thirty times as fast from now on. The clock of playwright would stay in the browser for later walks.
   await page.evaluate(() => { const [wait, now] = [window.setTimeout, Date.now], since = now(); window.setTimeout = (act, time, ...rest) => wait(act, time / 30, ...rest); Date.now = () => since + (now() - since) * 30; });
   await type('0 // by the clock'); await page.waitForTimeout(500); same('not yet', await isChanged(), 1);

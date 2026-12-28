@@ -195,7 +195,7 @@ settings! {
         distance: Decimal = Decimal::new(1, 4), "Closer than",
             Kind::Number { least: Decimal::ZERO, most: Decimal::new(1000, 0), unit: Unit::Length }, "";
         by_edges: bool = false, "Share an edge", Kind::Switch, "One shared point is not enough.";
-        hidden: bool = false, "What is hidden", Kind::Switch, "Only hidden things, instead of only shown ones.";
+        hidden: bool = false, "Only what is hidden", Kind::Switch, "Instead of only what is shown.";
         without_subparts: bool = false, "Without subparts", Kind::Switch, "";
         whole_subparts: bool = false, "Whole subparts", Kind::Switch, "All of a subpart as soon as one shape of it fits.";
         /// Edges (type 2) are a border.

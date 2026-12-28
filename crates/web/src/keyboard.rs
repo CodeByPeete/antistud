@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use dioxus::prelude::*;
 use editor::{Done, Request, TypedColour, command};
 use ldraw::Colour;
-use tools::Clip;
+use tools::{Clip, Unusable};
 use web_sys::{ClipboardEvent, Event, HtmlElement, KeyboardEvent as Press, MouseEvent};
 
 use crate::app::{App, Overlay};
@@ -182,10 +182,11 @@ fn paste(mut app: App, event: &ClipboardEvent) {
         return;
     }
     let text = event.clipboard_data().and_then(|data| data.get_data("text/plain").ok());
-    match text.and_then(|text| Clip::read(&text)) {
-        Some(clip) => {
+    match text.map(|text| Clip::read(&text)) {
+        Some(Ok(clip)) => {
             app.change(|editor| editor.paste(&clip, &mut app.viewing.write()));
         }
-        None => app.run(command!("paste")),
+        Some(Err(wrong @ (Unusable::Line(_) | Unusable::TooLong))) => app.say(wrong.to_string()),
+        Some(Err(Unusable::Foreign)) | None => app.run(command!("paste")),
     }
 }

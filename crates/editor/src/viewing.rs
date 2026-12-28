@@ -219,7 +219,7 @@ pub enum Aim {
 }
 
 /// What the place of the text shows.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Writing {
     /// Which side of what is written.
     pub tab: Tab,
@@ -244,10 +244,10 @@ pub enum Tab {
 }
 
 /// Some text that is to be selected and seen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Show {
-    /// Where it is.
-    pub span: Span,
+    /// Where it is, with the place to look at last.
+    pub spans: Vec<Span>,
     /// Where the keys go then.
     pub keys: Keys,
 }
@@ -264,9 +264,14 @@ pub enum Keys {
 }
 
 impl Show {
+    /// Text at one place.
+    pub fn new(span: Span, keys: Keys) -> Self {
+        Self { spans: vec![span], keys }
+    }
+
     /// The start of a line.
-    pub const fn line(line: usize) -> Self {
-        Self { span: Span::at(line, 0), keys: Keys::Text }
+    pub fn line(line: usize) -> Self {
+        Self::new(Span::at(line, 0), Keys::Text)
     }
 }
 
@@ -467,7 +472,7 @@ impl Eye {
 /// From where the views of an even layout show a part.
 const DIRECTIONS: [Viewpoint; 4] = [Viewpoint::FrontTopRight, Viewpoint::Front, Viewpoint::Top, Viewpoint::Left];
 /// More views than this don't fit on any screen.
-const MOST_EYES: usize = 16;
+pub(crate) const MOST_EYES: usize = 16;
 
 impl Viewing {
     /// The view that was used last.
@@ -583,12 +588,15 @@ impl Viewing {
         Eye { part: self.eye().part, display: self.eye().display.clone(), ..Eye::from(viewpoint) }
     }
 
-    /// Splits the view that was used last in two. The new one shows the part from the front.
-    pub fn split(&mut self, direction: Direction) {
-        if self.eyes.len() < MOST_EYES {
+    /// Splits the view that was used last in two. The new one shows the part from the front. Says whether there may be
+    /// one more.
+    pub fn split(&mut self, direction: Direction) -> bool {
+        let has_room = self.eyes.len() < MOST_EYES;
+        if has_room {
             self.layout.split(self.active, direction, self.eyes.len());
             self.eyes.push(self.new_eye(Viewpoint::Front));
         }
+        has_room
     }
 
     /// The same with up to four new views that show a part in the ways that tell most about it.

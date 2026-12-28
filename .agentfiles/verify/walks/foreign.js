@@ -23,7 +23,7 @@ async (page, url, pictures, start) => {
 
   // A page can't look into the folder of a part, so somebody has to show it what lies there.
   await open('parent.dat', letters('0 Parent\r\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 child.dat')); await until('its tab', tabs, ['wide.dat', 'parent.dat']); await page.getByRole('tab', { name: /^Problems/ }).click();
-  const lost = page.locator('.problem', { hasText: 'This file is neither in the project nor in the library' }); await lost.waitFor(); await give('child.dat', letters('0 Child\r\n3 16 0 0 0 10 0 0 0 10 0'));
+  const lost = page.locator('.problem', { hasText: 'The file child.dat is neither in the project nor in the library' }); await lost.waitFor(); await give('child.dat', letters('0 Child\r\n3 16 0 0 0 10 0 0 0 10 0'));
   await lost.getByRole('button', { name: 'Choose it' }).click(); await until('the other part', tabs, ['wide.dat', 'parent.dat', 'child.dat']);
   await page.getByRole('tab', { name: 'parent.dat', exact: true }).click(); await until('nothing is missing', () => lost.count(), 0);
   for (const name of ['child.dat', 'parent.dat']) await page.getByRole('button', { name: `Close ${name}` }).click(); await until('closed', tabs, ['wide.dat']); await page.getByRole('tab', { name: 'Text', exact: true }).click();

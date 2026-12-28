@@ -93,6 +93,8 @@ pub enum Problem {
     OnlyCapitals,
     /// A file is empty, or larger than a picture in a part may be.
     PictureSize(DataLimit),
+    /// A picture to draw over needs a file.
+    NoPictureName,
     /// What a part has as a picture is none, or it is larger than this.
     NoPicture(DataLimit),
     /// The part has nothing of what the command needs. This says what.
@@ -134,6 +136,7 @@ impl fmt::Display for Problem {
                     limit.kilobytes()
                 )
             }
+            Self::NoPictureName => out.write_str("A picture needs a file. Delete it if you don't want it any more"),
             Self::NoPicture(limit) => {
                 write!(out, "This is no simple PNG of up to {} KB, which the settings can change", limit.kilobytes())
             }

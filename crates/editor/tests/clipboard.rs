@@ -5,8 +5,8 @@ mod common;
 
 use common::{Bench, at};
 use editor::{Handling, Problem, Request, Settings};
-use mesh::Placement;
-use tools::{Clip, Selection};
+use mesh::{Matrix, Placement};
+use tools::{Clip, Selection, Unusable};
 
 const TEXT: &str =
     "0 title\n0 BFC INVERTNEXT\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat\n2 24 0 0 0 10 0 0\n3 16 0 0 0 10 0 0 0 10 0";
@@ -204,9 +204,17 @@ fn copies_say_the_same_in_another_part() {
 
 #[test]
 fn only_lines_of_parts_can_be_pasted() {
-    assert!(Clip::read("0 a note\n\n2 24 0 0 0 1 0 0\n").is_some());
-    for text in ["Try this:\n2 24 0 0 0 1 0 0", "2 24 0 0 0 1 0 0\n4 16 nonsense", "0 only a note", ""] {
-        assert!(Clip::read(text).is_none(), "{text}");
+    assert!(Clip::read("0 a note\n\n2 24 0 0 0 1 0 0\n").is_ok());
+    for (text, wrong) in [
+        ("Try this:\n2 24 0 0 0 1 0 0", Unusable::Line(1)),
+        ("0 //~ a note about a measure\n2 24 0 0 0 1 0 0\n4 16 nonsense", Unusable::Line(3)),
+        ("4 16 nonsense", Unusable::Line(1)),
+        ("0 only a note", Unusable::Foreign),
+        ("Some text", Unusable::Foreign),
+        ("7 apples", Unusable::Foreign),
+        ("", Unusable::Foreign),
+    ] {
+        assert_eq!(Clip::read(text).map(|clip| clip.text(&Matrix::IDENTITY)), Err(wrong), "{text}");
     }
 }
 

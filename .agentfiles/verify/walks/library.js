@@ -20,7 +20,7 @@ async (page, url, pictures, start) => {
   await tree.getByRole('button', { name: /^Parts \d/ }).click(); await until('folded again', () => tree.evaluate((tree) => tree.scrollHeight < 2000), true);
   await search.fill('brick 2 x 4'); await tree.getByRole('button', { name: '3001.dat Brick 2 x 4', exact: true }).waitFor();
   await search.fill('\\d+p0\\d\\.dat'); await until('as an expression', async () => /^\d+p0\d\.dat/.test(await tree.getByRole('button').first().innerText()), true);
-  await search.fill('no such thing'); await page.getByText('Nothing has this number or name.').waitFor();
+  await search.fill('no such thing'); await page.getByText('Nothing found').waitFor();
   await search.fill('');
   // Keys go through the lines.
   await tree.getByRole('button', { name: /^Unofficial/ }).focus(); await page.keyboard.press('ArrowDown');

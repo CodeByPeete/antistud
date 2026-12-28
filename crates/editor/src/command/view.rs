@@ -1,9 +1,10 @@
 use mesh::Vector;
 use viewport::{Direction, FaceMode, USUAL_SCALE, ViewCount, Viewpoint};
 
-use super::Action::{Choose, Look, Page};
+use super::Action::{Choose, Do, Look, Page};
 use super::{Command, Group, Request, always};
-use crate::{LineStyle, TextSide, Viewing};
+use crate::viewing::MOST_EYES;
+use crate::{LineStyle, Problem, TextSide, Viewing};
 
 /// How far a key moves the picture, in pixels.
 const PAN: f64 = 100.0;
@@ -53,9 +54,9 @@ table! {
         viewing.places.put_text(TextSide::Right);
     });
     "split-below" "New view below" ["Split horizontally", "View Actions"] [] always,
-        Look(|viewing| viewing.split(Direction::Down));
+        does!(|_, viewing| split(viewing, Direction::Down));
     "split-beside" "New view beside" ["Split vertically", "View Actions"] [] always,
-        Look(|viewing| viewing.split(Direction::Across));
+        does!(|_, viewing| split(viewing, Direction::Across));
     "turn-split" "Turn this view and its neighbour" ["Rotate clockwise", "View Actions"] [] always,
         Look(|viewing| viewing.layout.turn(viewing.active));
     "close-view" "Close the view" ["Close View"] ["Q"] always, Look(Viewing::close);
@@ -131,6 +132,11 @@ table! {
     "show-axis-letters" "Letters at the axes" ["Axis Label"] [] always, display!(axis_letters);
     "show-rulers" "Rulers" ["Toggle Ruler"] ["Ctrl+L"] always, display!(rulers);
     "show-stereo" "For glasses in red and cyan" ["Anaglyph 3D"] [] always, display!(stereo);
+}
+
+/// Adds a view, or says why there is none.
+fn split(viewing: &mut Viewing, direction: Direction) -> Result<Option<String>, Problem> {
+    Ok((!viewing.split(direction)).then(|| format!("There can't be more than {MOST_EYES} views")))
 }
 
 fn pan(viewing: &mut Viewing, right: f64, down: f64) {

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use ldraw::{Document, Edit, FileKey, Kind, Layer, Spread};
 use tools::Select;
 
-use super::{Home, News, Saving, check_name, difference, file_content, renamed};
+use super::{Home, News, Renaming, Saving, check_name, difference, file_content, renamed};
 use crate::history::History;
 use crate::{Editor, Part, PartId, Problem, Step};
 
@@ -101,11 +101,11 @@ impl Editor {
     }
 
     /// Gives a part another name or place, as a step that can be undone. Its header follows, and its file as soon as it
-    /// is saved.
-    pub fn rename(&mut self, id: PartId, home: Home) -> Result<(), Problem> {
+    /// is saved. Open parts that refer to it follow at once; the others that do are in the answer, for [`Editor::refer`].
+    pub fn rename(&mut self, id: PartId, home: Home) -> Result<Renaming, Problem> {
         let part = self.get(id).ok_or(Problem::NoPart)?;
         if home == *part.home() {
-            return Ok(());
+            return Ok(Renaming::default());
         }
         // Some systems take names that differ only in capitals for the same file.
         if home.key() == part.home().key() {
@@ -116,7 +116,7 @@ impl Editor {
     }
 
     /// Changes a part together with where its file is, as one step.
-    fn place_at(&mut self, id: PartId, home: Home, edit: &Edit) -> Result<(), Problem> {
+    fn place_at(&mut self, id: PartId, home: Home, edit: &Edit) -> Result<Renaming, Problem> {
         let part = self.get(id).ok_or(Problem::NoPart)?;
         let old = part.home().key();
         // An own version of a library's file may have its name.
@@ -128,21 +128,38 @@ impl Editor {
         part.let_go();
         part.move_to(home);
         part.change(document, part.selection().clone(), Step::New);
-        self.note_moved(id, &old);
-        Ok(())
+        Ok(self.note_moved(id, &old))
     }
 
     /// Lets others find a part where it is now, and no longer where it was.
-    fn note_moved(&mut self, id: PartId, old: &FileKey) {
-        let Some(part) = self.get(id).filter(|part| part.file() != Some(old)) else { return };
+    fn note_moved(&mut self, id: PartId, old: &FileKey) -> Renaming {
+        // What is being written may refer to it, too.
+        if let Some(active) = self.current().filter(|active| *active != id) {
+            self.publish(active);
+        }
+        let Some(part) = self.get(id).filter(|part| part.file() != Some(old)) else { return Renaming::default() };
         // The file of another layer stays there and says what it said.
         let left = part.saved().filter(|saved| saved.key() == *old && saved.layer != part.home().layer);
         let left = left.and_then(|_| part.saved_document()).cloned();
+        let path = part.home().key().path;
+        let renaming = if left.is_none() { Renaming::new(self.library(), old, &path) } else { Renaming::default() };
         self.update_library(|library| match left {
             Some(document) => library.insert(old.clone(), document),
             None => library.remove(old),
         });
         self.publish(id);
+        let open: Vec<_> = renaming.users.iter().filter_map(|user| self.find_open(user)).collect();
+        for user in open {
+            // One that can't be changed says itself that the file is missing.
+            let _ = self.refer(user, &renaming);
+        }
+        renaming
+    }
+
+    /// Lets an open part refer to a file by its new name, as a step that can be undone.
+    pub fn refer(&mut self, user: PartId, renaming: &Renaming) -> Result<(), Problem> {
+        let edit = renaming.edit(self.get(user).ok_or(Problem::NoPart)?.document());
+        if edit.is_empty() { Ok(()) } else { self.edit_part(user, &edit, Step::New) }
     }
 
     /// Takes back the last step of the shown part, or makes it again. Says whether there was one.
@@ -163,7 +180,7 @@ impl Editor {
         let part = self.get(id).ok_or(Problem::NoPart)?;
         let saved = part.saved().cloned().zip(part.saved_document().cloned());
         let (home, document) = saved.ok_or(Problem::Nothing("saved version"))?;
-        self.place_at(id, home, &difference(part.document(), &document))
+        self.place_at(id, home, &difference(part.document(), &document)).map(drop)
     }
 
     /// Opens a copy of a part under another name. The part itself stays as it is.

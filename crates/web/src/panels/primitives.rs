@@ -8,11 +8,12 @@ use dioxus::prelude::*;
 use editor::{Cell, Gallery, command};
 use ldraw::{Category, Colour, FileKey, Pattern, primitive_categories, reference_name};
 use mesh::Vector;
+use tools::counted;
 use viewport::{Area, Camera, Frame, Renderer, Screen, Shot};
 use web_sys::{Element as Node, HtmlCanvasElement};
 
 use crate::app::{App, Same, use_app};
-use crate::controls::{Icon, IconButton, Row, SearchField, Slider};
+use crate::controls::{Icon, IconButton, NothingFound, Row, SearchField, Slider};
 use crate::views::{density, keep_graphics, theme};
 use crate::{library, page};
 
@@ -131,7 +132,7 @@ fn Browser(library: Memo<Same<ldraw::Library>>, onclose: EventHandler) -> Elemen
                     }
                 },
                 if tiles.read().is_empty() {
-                    p { class: "note", "Nothing has this number or name." }
+                    NothingFound {}
                 }
             }
         }
@@ -169,7 +170,7 @@ fn folded(library: &ldraw::Library, categories: &[Category], unfolded: &BTreeSet
                 category.picture.clone()
             },
             label: category.path.last().cloned().unwrap_or_else(|| "Everything else".into()),
-            title: format!("{} files", category.files.len()),
+            title: counted(category.files.len(), "file", "files"),
             unfolded: Some(is_unfolded),
             path: category.path.clone(),
         });
@@ -304,8 +305,10 @@ fn Pictures(
     let named = pointed.read().clone().or_else(|| marked.read().clone());
     let named = named.and_then(|name| tiles.iter().find(|tile| tile.name == name));
     let is_file = named.is_some_and(|tile| tile.unfolded.is_none());
-    let note =
-        named.map_or_else(|| "Drag one into the view".to_owned(), |tile| format!("{} - {}", tile.name, tile.title));
+    let note = named.map_or_else(
+        || "Drag one into the view".to_owned(),
+        |tile| format!("{} - {}", if is_file { &tile.name } else { &tile.label }, tile.title),
+    );
     let can_put = marked.read().is_some() && app.editor.read().part().is_some();
     rsx! {
         div {

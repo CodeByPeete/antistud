@@ -47,7 +47,7 @@ pub use completion::{Completion, KINDS, Suggestion};
 pub use contents::{Contents, kind_name};
 pub use display::{Display, LineStyle};
 pub use editor::{Editor, Problem};
-pub use form::{Offer, Told};
+pub use form::{Offer, Told, seen_from};
 pub use gallery::{Cell, Gallery};
 pub use hand::{Button, Deed, EditDeed, Hand, Press, Sight, ViewDeed};
 pub use handles::{Handle, HandleLook, Handles, Handling};
@@ -59,8 +59,8 @@ pub use part::{Answer, Part, PartId, Trial};
 pub use picking::{Combine, Zone};
 pub use pictures::Measured;
 pub use project::{
-    Archive, Errand, Extracted, Filed, Home, Imported, Mirror, Needed, News, Safety, Saved, Saving, Shelves, Splice,
-    Unsaved, Word, WrongName, WrongStl, check_name, extract, file_content, needed_files, new_part, read_stl,
+    Archive, Errand, Extracted, Filed, Home, Imported, Mirror, Needed, News, Renaming, Safety, Saved, Saving, Shelves,
+    Splice, Unsaved, Word, WrongName, WrongStl, check_name, extract, file_content, needed_files, new_part, read_stl,
     shortcut_target, spliced, splices, users, uses,
 };
 pub use search::{Mark, Query, Span};

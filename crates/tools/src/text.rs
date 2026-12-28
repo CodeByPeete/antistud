@@ -6,7 +6,7 @@ use mesh::plane::{area, regions, winding};
 use mesh::{Bounds, Vector};
 
 use crate::primitive::made;
-use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
+use crate::settings::{Kind, Unit, choice, settings};
 use crate::tool::{Input, Operation, Output, Refusal};
 use fonts::Letter;
 pub use fonts::{Fonts, Unreadable};
@@ -93,10 +93,9 @@ impl Operation for MakeText {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let text = self.text.trim();
         Refusal::unless(!text.is_empty(), "There is no text yet")?;
-        if text.chars().count() > CHARACTERS {
-            return Err(WrongSetting { id: "text".into() }.into());
-        }
-        let font = input.fonts.get(&self.font).ok_or_else(|| WrongSetting { id: "font".into() })?;
+        Refusal::unless(text.chars().count() <= CHARACTERS, "The text can't have more than 1000 characters")?;
+        let missing = || Refusal::Impossible(format!("The font {} isn't there", self.font).into());
+        let font = input.fonts.get(&self.font).ok_or_else(missing)?;
         let line = fonts::line(&font, text).map_err(|missing| {
             let missing: Vec<_> = missing.into_iter().map(String::from).collect();
             Refusal::Impossible(format!("The font doesn't have {}", missing.join(" ")).into())

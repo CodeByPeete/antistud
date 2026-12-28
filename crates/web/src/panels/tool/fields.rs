@@ -1,8 +1,8 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::read_colour;
+use editor::{read_colour, seen_from};
 use ldraw::{Colour, Point};
-use tools::{Axes, Field, Kind, Meant, SettingValue, Setup, Start, Unit, direction, spherical, typed};
+use tools::{Axes, Field, Kind, Meant, SettingValue, Setup, Unit, direction, spherical, typed};
 
 use crate::app::{App, use_app, use_viewing};
 use crate::controls::{IconButton, Range, Row, Select, Switch, Tabs};
@@ -127,7 +127,7 @@ pub fn Setting(
             }
         },
         Kind::Number { .. } | Kind::Whole { .. } => rsx! { OneNumber { field, value, live, onchange: set } },
-        Kind::Text => rsx! {
+        Kind::Text | Kind::Colours => rsx! {
             div { class: "field", title: help,
                 label { "{label}" }
                 Input { label, value, live, onchange: give }
@@ -149,6 +149,14 @@ pub fn Setting(
             }
         },
         Kind::Frame => rsx! { Origin { field, value, onchange: set } },
+        Kind::View => rsx! {
+            div { class: "field", title: help,
+                div { class: "beside",
+                    label { "{label}" }
+                    MenuButton { menu: Menu::Offers(field.id), text: seen_from(&value) }
+                }
+            }
+        },
         Kind::Segment => rsx! {
             div { class: "field", title: help,
                 div { class: "beside",
@@ -285,22 +293,14 @@ fn SomeAxes(label: String, help: String, value: String, onchange: EventHandler<S
 fn Origin(field: Field, value: String, onchange: EventHandler<String>) -> Element {
     let app = use_app();
     let offers = app.editor.read().offers(&app.viewing.read(), &field);
-    let is_of_view = field.start == Some(Start::View);
     rsx! {
         div { class: "field", title: field.help,
-            div { class: "beside",
-                label { "{field.label}" }
-                if is_of_view {
-                    Offers { field }
-                }
-            }
-            if !is_of_view {
-                Tabs {
-                    label: field.label,
-                    names: offers.iter().map(|offer| offer.from.to_owned()).collect::<Vec<_>>(),
-                    chosen: offers.iter().position(|offer| offer.value == value),
-                    onchoose: move |at: usize| onchange.call(offers[at].value.clone()),
-                }
+            label { "{field.label}" }
+            Tabs {
+                label: field.label,
+                names: offers.iter().map(|offer| offer.from.to_owned()).collect::<Vec<_>>(),
+                chosen: offers.iter().position(|offer| offer.value == value),
+                onchoose: move |at: usize| onchange.call(offers[at].value.clone()),
             }
             Three { label: field.label, value, onchange }
         }

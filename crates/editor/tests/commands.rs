@@ -3,8 +3,10 @@
 
 mod common;
 
+use std::collections::BTreeSet;
+
 use common::Bench;
-use editor::{Command, Editor, Fit, Problem, Viewing, commands, fit};
+use editor::{Command, Editor, Fit, Problem, Step, Viewing, commands, fit};
 use ldraw::Document;
 use tools::Setup;
 
@@ -64,6 +66,15 @@ fn commands_are_found_by_their_new_and_their_old_names() {
     assert_eq!(fit("above look", &["Look from above"]), Some((Fit::Words, 0)), "in any order");
 }
 
+/// Two rows of the search with the same name can't be told apart.
+#[test]
+fn every_command_has_its_own_name() {
+    let mut names = BTreeSet::new();
+    for command in commands() {
+        assert!(names.insert(command.title), "two commands are called {}", command.title);
+    }
+}
+
 /// The original did these at once with one key.
 #[test]
 fn some_tools_work_with_one_key() {
@@ -90,4 +101,22 @@ fn some_tools_work_with_one_key() {
     // Where nothing is selected, the message says what is missing.
     let mut bench = Bench::new(square);
     assert!(bench.editor.run(&mut bench.viewing, "flip-now").is_err());
+}
+
+#[test]
+fn a_view_too_many_is_refused_with_words() {
+    let mut bench = Bench::new("");
+    let messages: Vec<_> = (0..16).map(|_| bench.run("split-beside").message).collect();
+    assert!(messages[..15].iter().all(Option::is_none));
+    assert_eq!(messages[15].as_deref(), Some("There can't be more than 16 views"));
+    assert_eq!(bench.viewing.eyes.len(), 16);
+}
+
+#[test]
+fn a_picture_keeps_its_file() {
+    let line = "0 !LPE PNG 0 0 0 0 0 0 1 1 a.png";
+    let mut bench = Bench::new(line);
+    bench.select(&[0]);
+    let emptied = bench.editor.change_picture(Step::New, |picture| picture.path.clear());
+    assert_eq!((emptied, bench.text()), (Err(Problem::NoPictureName), line.to_owned()));
 }

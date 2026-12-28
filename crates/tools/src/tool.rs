@@ -305,6 +305,8 @@ pub struct Tool {
     pub id: &'static str,
     /// What people read.
     pub title: &'static str,
+    /// What it does and what it needs for that, if the title can't say it.
+    pub about: &'static str,
     /// What it is for.
     pub section: Section,
     /// What it was called in the original program, to find it by.
@@ -344,6 +346,7 @@ impl Tool {
         Self {
             id,
             title,
+            about: "",
             section,
             formerly,
             fields: O::FIELDS,
@@ -351,6 +354,11 @@ impl Tool {
             check: |setup| O::read(setup).map(drop),
             run: |input, setup| O::read(setup)?.run(input),
         }
+    }
+
+    /// The same with an explanation.
+    pub(crate) const fn about(self, about: &'static str) -> Self {
+        Self { about, ..self }
     }
 
     /// The usual value of every setting.

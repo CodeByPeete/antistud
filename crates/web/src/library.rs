@@ -6,6 +6,7 @@ use dioxus::prelude::{ReadableExt, WritableExt};
 use editor::Shelves;
 use ldraw::{FileKey, Layer, Palette};
 use store::{Packs, Shelf, Store, StoreError, all};
+use tools::counted;
 
 use crate::app::{App, soon};
 use crate::device;
@@ -95,7 +96,7 @@ impl App {
         let stored = async { Folder::own("").await?.write(COLOURS, &file.content).await };
         if self.report(stored.await).is_some() {
             use_colours(self).await;
-            self.say(format!("{count} colours of {} are in use", file.name));
+            self.say(format!("The file {} is used now, with {}", file.name, counted(count, "colour", "colours")));
         }
     }
 
@@ -107,7 +108,7 @@ impl App {
         }
         use_colours(self).await;
         let count = self.editor.peek().palette().iter().count();
-        self.say(format!("The {count} colours of the library are in use"));
+        self.say(format!("The library is used again, with {}", counted(count, "colour", "colours")));
     }
 
     /// Fetches everything of the library that isn't on the device yet. It can be stopped by closing the page, and goes

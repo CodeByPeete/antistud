@@ -22,7 +22,7 @@ impl SettingValue for OwnColours {
     }
 
     fn read(text: &str, _: &Kind) -> Option<Self> {
-        text.split_whitespace().map(Colour::parse).collect::<Option<_>>().map(Self)
+        text.split_whitespace().map(Colour::parse).collect::<Option<Vec<_>>>().map(Self::of)
     }
 }
 
@@ -37,13 +37,19 @@ impl OwnColours {
     }
 
     /// The colours of all references in such a file.
-    pub fn from_file(file: &[u8]) -> Self {
+    pub fn in_file(file: &[u8]) -> Vec<Colour> {
         let document = Document::read(file);
         let colours = document.lines().filter_map(|line| match line.meaning() {
             Meaning::Reference(reference) => Some(reference.colour),
             _ => None,
         });
-        Self(colours.collect())
+        colours.collect()
+    }
+
+    /// These colours, as far as there is room for them.
+    pub fn of(mut colours: Vec<Colour>) -> Self {
+        colours.truncate(Self::MOST.into());
+        Self(colours)
     }
 
     /// Sets how many there are. New places get what is usual there.

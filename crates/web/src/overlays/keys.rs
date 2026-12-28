@@ -4,7 +4,7 @@ use editor::{Command, commands};
 
 use super::Dialog;
 use crate::app::use_app;
-use crate::controls::{IconButton, SearchField};
+use crate::controls::{IconButton, NothingFound, SearchField};
 use crate::keyboard::keys_of;
 
 /// All commands with their keys. Press a command and then its new keys.
@@ -20,6 +20,7 @@ pub fn Keys() -> Element {
         let text = names.chain(settings.keys(command)).collect::<Vec<_>>().join(" ").to_lowercase();
         wanted.split_whitespace().all(|word| text.contains(word))
     };
+    let found: Vec<Command> = commands().filter(is_wanted).collect();
     let mut press = move |event: KeyboardEvent, command: Command| {
         if waiting() != Some(command.id) {
             return;
@@ -44,7 +45,10 @@ pub fn Keys() -> Element {
         Dialog { title: "Keys", is_wide: true,
             SearchField { hint: "What it does, or its keys", words }
             div { class: "list",
-                for command in commands().filter(is_wanted) {
+                if found.is_empty() {
+                    NothingFound {}
+                }
+                for command in found {
                     div { key: "{command.id}", class: "key-row",
                         button {
                             class: if waiting() == Some(command.id) { "row on" } else { "row" },

@@ -150,6 +150,16 @@
   z-index: 5;
 }
 
+/* In a dialog it stays at the lower end of what can be seen. */
+dialog > .toast {
+  position: sticky;
+  left: auto;
+  bottom: 8px;
+  transform: none;
+  margin: 8px auto 0;
+  background: var(--fill2);
+}
+
 .toast:hover,
 .toast:focus-within {
   animation-play-state: paused;

@@ -63,10 +63,14 @@ pub enum Kind {
     Axes,
     /// Where an origin is and where its three axes point to: four points.
     Frame,
+    /// From where somebody looks: the directions to the right, down and away, as three points.
+    View,
     /// A line between two points, or nothing.
     Segment,
     /// A colour of the palette or a free one.
     Colour,
+    /// Any number of colours with white space between them.
+    Colours,
     /// Any text.
     Text,
     /// The name of a font, one of [`Fonts::names`](crate::Fonts::names).
@@ -80,6 +84,27 @@ impl Kind {
             Self::Number { least, most, .. } => Some([least, most]),
             Self::Whole { least, most } => Some([least, most].map(|limit| Decimal::new(limit.into(), 0))),
             _ => None,
+        }
+    }
+
+    /// What a value has to be, for people.
+    fn wants(&self) -> String {
+        const COLOUR: &str = "0x2 and six digits for red, green and blue";
+        // The page only offers these, so whoever gets it wrong has typed an id.
+        let listed = |choices: &[Choice]| choices.iter().map(|choice| choice.id).collect::<Vec<_>>().join(", ");
+        match self {
+            Self::Number { least, most, .. } => format!("a number from {} to {}", least.stripped(), most.stripped()),
+            Self::Whole { least, most } => format!("a whole number from {least} to {most}"),
+            Self::Switch => "true or false".to_owned(),
+            Self::Choice(choices) => format!("one of these: {}", listed(choices)),
+            Self::Point(_) => "three numbers".to_owned(),
+            Self::Axes => "some of X, Y and Z".to_owned(),
+            Self::Frame => "a point and three directions that aren't in one plane".to_owned(),
+            Self::View => "three directions that aren't in one plane".to_owned(),
+            Self::Segment => "two points with three numbers each".to_owned(),
+            Self::Colour => format!("the number of a colour, or {COLOUR}"),
+            Self::Colours => format!("numbers of colours, or {COLOUR}, with spaces between them"),
+            Self::Text | Self::Suggested(_) | Self::Font => "text in one line".to_owned(),
         }
     }
 }
@@ -159,6 +184,11 @@ impl Field {
         Self { id, label, help, kind, when: None, start: None }
     }
 
+    /// What is wrong with a value that it can't have.
+    pub fn wrong(&self) -> WrongSetting {
+        WrongSetting { id: self.id.to_owned(), why: format!("“{}” has to be {}", self.label, self.kind.wants()) }
+    }
+
     /// Whether it counts with these settings. All `fields` that belong to it are needed, as the one it depends on may not
     /// count itself.
     pub fn counts(&self, fields: &[Self], setup: &Setup) -> bool {
@@ -186,11 +216,24 @@ pub trait Settings: Default {
 pub struct WrongSetting {
     /// The name that was used.
     pub id: String,
+    why: String,
+}
+
+impl WrongSetting {
+    /// There is no setting with this name.
+    pub fn unknown(id: &str) -> Self {
+        Self { id: id.to_owned(), why: format!("There is no setting “{id}”") }
+    }
+
+    /// A setting with this name, if one of `fields` is it, has a value that it can't have.
+    pub fn among(fields: &[Field], id: &str) -> Self {
+        fields.iter().find(|field| field.id == id).map_or_else(|| Self::unknown(id), Field::wrong)
+    }
 }
 
 impl fmt::Display for WrongSetting {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(out, "the setting {} doesn't exist or can't have this value", self.id)
+        out.write_str(&self.why)
     }
 }
 
@@ -286,6 +329,16 @@ impl SettingValue for Placement<Decimal> {
     fn read(text: &str, _: &Kind) -> Option<Self> {
         let [offset, axes @ ..] = points::<4>(text)?;
         Some(Self { matrix: Matrix::from_columns(axes), offset }).filter(|frame| !frame.matrix.determinant().is_zero())
+    }
+}
+
+impl SettingValue for Matrix<Decimal> {
+    fn write(&self) -> String {
+        self.columns().map(|point| point.write()).join(" ")
+    }
+
+    fn read(text: &str, _: &Kind) -> Option<Self> {
+        points(text).map(Self::from_columns).filter(|matrix| !matrix.determinant().is_zero())
     }
 }
 
@@ -423,7 +476,9 @@ macro_rules! settings {
                         })*
                         _ => None,
                     };
-                    read.map(|()| settings).ok_or_else(|| $crate::WrongSetting { id: id.clone() })
+                    read.map(|()| settings).ok_or_else(|| {
+                        $crate::WrongSetting::among(<Self as $crate::Settings>::FIELDS, id)
+                    })
                 })
             }
         }

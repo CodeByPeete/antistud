@@ -528,12 +528,9 @@ fn own_colours_go_to_a_file_and_back() -> Outcome {
     let mut own = OwnColours(vec![Colour::Code(4), Colour::Direct([1, 2, 255])]);
     let file = String::from_utf8(own.to_file())?;
     assert_eq!(file, "1 4 0 0 0 1 0 0 0 1 0 0 0 1 rect.dat\r\n1 0x20102FF 2 0 0 1 0 0 0 1 0 0 0 1 rect.dat\r\n");
-    assert_eq!(OwnColours::from_file(file.as_bytes()), own);
+    assert_eq!(OwnColours::of(OwnColours::in_file(file.as_bytes())), own);
     // Whatever else is in the file doesn't count.
-    assert_eq!(
-        OwnColours::from_file(b"0 title\n1 red 0 0 0 1 0 0 0 1 0 0 0 1 rect.dat\n2 24 0 0 0 1 0 0"),
-        OwnColours(Vec::new())
-    );
+    assert_eq!(OwnColours::in_file(b"0 title\n1 red 0 0 0 1 0 0 0 1 0 0 0 1 rect.dat\n2 24 0 0 0 1 0 0"), Vec::new());
     own.resize(19);
     assert_eq!(own.0[2..], [&usual.0[2..], &[Colour::MAIN; 2]].concat());
     own.resize(1);
@@ -882,6 +879,41 @@ fn a_name_goes_back_and_forward_with_the_text() -> Outcome {
     editor.show(part);
     editor.run(&mut viewing, "undo")?;
     assert_eq!(editor.part().map(Part::name), Some("b.dat"));
+    Ok(())
+}
+
+/// The files that use one refer to it by its new name, also when it goes back.
+#[test]
+fn a_renamed_file_is_followed_by_those_that_use_it() -> Outcome {
+    let (mut editor, mut viewing) = (Editor::new(), Viewing::default());
+    let place = "1 0 0 0 1 0 0 0 1";
+    let user = |name: &str| format!("0 User\n0 !: 1 4 0 0 0 {place} {name}\n1 16 5 0 0 {place} 3001.dat");
+    let project = |path: &str| FileKey::new(Layer::Project, path);
+    editor.update_library(|library| {
+        library.insert(project("parts/closed.dat"), Document::parse(&user("S\\Used.dat")));
+        library.insert(project("parts/other.dat"), Document::parse("0 Other"));
+    });
+    let open = editor.open_at(home(Layer::Project, "parts/open.dat"), Document::parse(&user("s\\used.dat")));
+    let used = editor.open_at(home(Layer::Project, "parts/s/used.dat"), Document::parse("0 Used"));
+    let text = |editor: &Editor, id| editor.get(id).map(|part| part.document().text());
+
+    let done = editor.run_with(&mut viewing, "rename", &setup([("kind", "subpart"), ("name", "New")]))?;
+    assert_eq!(text(&editor, open), Some(user("s\\new.dat")));
+    assert_eq!(editor.current(), Some(used), "the renamed one is still shown");
+    let message = done.message.unwrap_or_default();
+    assert!(message.contains("closed.dat, open.dat") && !message.contains("other"), "{message}");
+    // The page opens the others for it, as only it knows how their names are spelled.
+    let Some(Request::Refer(renaming)) = done.request else { return Err("nobody follows".into()) };
+    let closed = editor.open_at(home(Layer::Project, "parts/closed.dat"), Document::parse(&user("S\\Used.dat")));
+    editor.refer(closed, &renaming)?;
+    assert_eq!(text(&editor, closed), Some(user("s\\new.dat")));
+
+    editor.show(used);
+    editor.run(&mut viewing, "undo")?;
+    assert_eq!([open, closed].map(|id| text(&editor, id)), [(); 2].map(|()| Some(user("s\\used.dat"))));
+    let done = editor.run_with(&mut viewing, "rename", &setup([("kind", "part"), ("name", "used")]))?;
+    assert_eq!(text(&editor, open), Some(user("used.dat")), "it is a part now");
+    assert!(done.message.is_some());
     Ok(())
 }
 

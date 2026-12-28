@@ -1,5 +1,4 @@
 use std::collections::{BTreeSet, HashSet};
-use std::ops::Range;
 use std::sync::Arc;
 
 use ldraw::{
@@ -96,10 +95,11 @@ impl Editor {
         lines.iter().map(line).collect()
     }
 
-    /// Notes where the text cursor is, and selects what the views show of it. Commands for lines work on these lines.
-    pub fn put_cursor(&mut self, lines: Range<usize>, column: usize) -> Result<(), Problem> {
+    /// Notes on which lines the text cursors are, with the main one in a column of the last line, and selects what the
+    /// views show of them. Commands for lines work on these lines.
+    pub fn put_cursor(&mut self, lines: impl IntoIterator<Item = usize>, column: usize) -> Result<(), Problem> {
         let part = self.part_mut()?;
-        let found: Vec<_> = part.document().lines().skip(lines.start).take(lines.len()).cloned().collect();
+        let found: Vec<_> = lines.into_iter().map_while(|at| part.document().line_at(at).cloned()).collect();
         let is_shown = |meaning| Drawn::of(meaning).is_some() || matches!(meaning, Meaning::Backdrop(_));
         let shown = found.iter().filter(|line| is_shown(line.meaning())).map(|line| line.id());
         let selection = Selection::of_lines(shown);

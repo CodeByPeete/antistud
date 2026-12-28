@@ -4,7 +4,7 @@ use ldraw::{FileKey, Layer};
 
 use super::Modal;
 use crate::app::{App, Overlay, soon, use_app};
-use crate::controls::Row;
+use crate::controls::{NothingFound, Row};
 use crate::page;
 use crate::words::said;
 
@@ -117,7 +117,7 @@ pub fn Search() -> Element {
                 onkeydown: press,
             }
             if found.read().is_empty() {
-                p { role: "status", "Nothing found" }
+                NothingFound {}
             }
             div { class: "list",
                 for (at , found) in found().into_iter().enumerate() {

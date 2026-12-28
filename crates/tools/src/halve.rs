@@ -64,6 +64,20 @@ settings! {
 /// The three parts, and what they are called.
 const PARTS: [(Half, &str); 3] = [(Half::Front, "in front"), (Half::Between, "between"), (Half::Behind, "behind")];
 
+/// The comment before what is there, in the words of the original.
+fn heading(part: Half) -> &'static str {
+    match part {
+        Half::Behind => "0 !LPE TODO SymSplitter: Section behind the plane.",
+        Half::Between => "0 !LPE TODO SymSplitter: Section between the plane.",
+        _ => "0 !LPE TODO SymSplitter: Section in front of the plane.",
+    }
+}
+
+/// Whether a line is a comment that this tool has written before.
+fn is_heading(line: &Line) -> bool {
+    PARTS.iter().any(|(part, _)| line.text().trim() == heading(*part))
+}
+
 /// Studs belong to both halves.
 fn is_stud(reference: &Reference) -> bool {
     ["stug", "stud.dat", "stud2.dat"].iter().any(|name| reference.name.to_lowercase().contains(name))
@@ -173,14 +187,14 @@ impl Halve {
 
 impl Operation for Halve {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let head = input.document.lines().take_while(|line| is_head(line)).count();
+        let head = input.document.lines().take_while(|line| is_head(line) && !is_heading(line)).count();
         let body: Vec<_> = input.document.lines().skip(head).collect();
         Refusal::unless(!body.is_empty(), "The part draws nothing")?;
         let knife = self.knife();
         // Everything with its side, together with the lines before it that only count for the next one.
         let mut sorted: Vec<(Half, Vec<String>)> = Vec::new();
         let mut before: Vec<String> = Vec::new();
-        for (at, line) in body.iter().enumerate() {
+        for (at, line) in body.iter().enumerate().filter(|(_, line)| !is_heading(line)) {
             (input.progress)(at as f32 / body.len() as f32);
             if line.meaning().is_for_next() || !before.is_empty() && matches!(line.meaning(), Meaning::Blank) {
                 before.push(line.text().to_owned());
@@ -193,8 +207,7 @@ impl Operation for Halve {
         sorted.push((Half::All, before));
         let (mut texts, mut added, mut counts) = (Vec::new(), BTreeSet::new(), Vec::new());
         for (part, words) in PARTS {
-            let comment = if part == Half::Front { "in front of" } else { words };
-            texts.push(format!("0 !LPE TODO SymSplitter: Section {comment} the plane."));
+            texts.push(heading(part).to_owned());
             for (side, own) in sorted.iter().filter(|(side, _)| [Half::All, part].contains(side)) {
                 if *side == part && ![Half::All, part].contains(&self.show) {
                     added.extend(texts.len()..texts.len() + own.len());

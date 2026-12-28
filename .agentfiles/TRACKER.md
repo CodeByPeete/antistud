@@ -1,17 +1,5 @@
 # Tracker
 
-## Messages use names of the program or say nothing
-
-Refusals name settings as the program does, hide behind dialogs, or don't come at all; names appear twice for different things.
-
-- **Tags:** bug
-- **Class:** an action that ends without a word
-- **Priority:** medium
-- **Status:** open
-- **Area:** `crates/editor/src/form.rs`, `crates/web/src/app.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: make-18, tools-14, interface-10, shapes-9, shapes-10, files-5, files-6, files-8, files-11 to files-19, whole-7 to whole-9, whole-11, whole-13, tools-10, tools-11, tools-13, tools-15, make-21, make-22, make-24 to make-27, text-7, text-9, views-4, views-6, views-8
-
 ## The interface isn't ready for every user
 
 Focus gets lost after dialogs, forced colours and screen readers lack what they need, very small windows hide the picture, and Firefox shows see-through dialogs.
@@ -34,6 +22,18 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Area:** `.gitignore`, history
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
+
+## Messages use names of the program or say nothing
+
+Refusals name settings as the program does, hide behind dialogs, or don't come at all; names appear twice for different things.
+
+- **Tags:** bug
+- **Class:** an action that ends without a word
+- **Priority:** medium
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/editor/src/form.rs`, `crates/web/src/app.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: make-18, tools-14, interface-10, shapes-9, shapes-10, files-5, files-6, files-8, files-11 to files-19, whole-7 to whole-9, whole-11, whole-13, tools-10, tools-11, tools-13, tools-15, make-21, make-22, make-24 to make-27, text-7, text-9, views-4, views-6, views-8
 
 ## Placing by hand misses what the user means
 

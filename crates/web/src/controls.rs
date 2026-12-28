@@ -354,6 +354,12 @@ pub fn Splitter(
     }
 }
 
+/// What stands in a list in which nothing was found.
+#[component]
+pub fn NothingFound() -> Element {
+    rsx! { p { class: "note", role: "status", "Nothing found" } }
+}
+
 /// A field that finds something in a list.
 #[component]
 pub fn SearchField(

@@ -163,7 +163,7 @@ fn side(given: &Given, sides: [&str; 4]) -> Vec<(&'static str, String)> {
     };
     let neighbours = given.get("adjacent").cloned().unwrap_or_else(|| "false".into());
     let name = if sides[3].is_empty() { "side" } else { "spacing" };
-    vec![(name, side.into()), ("view", format!("0 0 0 {axes}")), ("neighbours", neighbours)]
+    vec![(name, side.into()), ("view", axes.into()), ("neighbours", neighbours)]
 }
 
 /// proves: INT-195 INT-196 INT-197 INT-198 INT-199 INT-200

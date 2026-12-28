@@ -28,7 +28,7 @@ async (page, url, pictures, start) => {
   await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
 
   // Another decimal sign, what is no number, and what is too large, which Enter shows before it applies anything.
-  await page.keyboard.press('Control+a'); await tool('Move'); const across = field('Distance X');
+  await page.keyboard.press('Control+a'); await tool('Move by a distance'); const across = field('Distance X');
   await across.click(); await page.keyboard.type('10,5'); await page.waitForTimeout(100); is('a comma counts at once', await across.inputValue(), '10,5');
   await page.keyboard.press('Tab'); is('and is a decimal point', await across.inputValue(), '10.5');
   await across.click(); await page.keyboard.type('1/2'); await page.keyboard.press('Enter'); await page.waitForTimeout(100); is('divided', await across.inputValue(), '.5');
@@ -69,7 +69,7 @@ async (page, url, pictures, start) => {
   await tool('Colour'); await shot('colour');
   await page.locator('.beside button').click(); await page.waitForTimeout(200); await shot('colours');
   await page.locator('.popover .swatches button').nth(4).click(); is('coloured', (await said())[1], 'Change 1 line');
-  await tool('Rotate'); await shot('rotate');
+  await tool('Rotate by an angle'); await shot('rotate');
   await tool('Align'); await shot('align');
   await tool('Snap to grid'); await shot('snap');
   await page.getByRole('button', { name: 'All tools' }).click(); await page.getByRole('tab', { name: 'Colours' }).click(); await shot('panel');

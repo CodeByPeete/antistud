@@ -142,11 +142,22 @@ impl Header {
     }
 
     /// The Edit that lets a field say something else. New lines go to their place in the header; without values, the
-    /// lines go away.
+    /// lines go away, with the empty line behind them if there is one before them too.
     pub fn set(&self, document: &Document, field: HeaderField, values: &[String]) -> Edit {
         let old: Vec<LineId> = self.entries(field).map(|entry| entry.line).collect();
         let replaced = old.iter().zip(values).map(|(line, value)| Change::Replace(*line, field.line(value)));
-        let removed = old.iter().skip(values.len()).map(|line| Change::Remove(*line));
+        let removed: Vec<LineId> = old.iter().skip(values.len()).copied().collect();
+        let is_blank = |at: usize| document.line_at(at).is_some_and(|line| *line.meaning() == Meaning::Blank);
+        let (mut spare, mut is_gap) = (Vec::new(), false);
+        for (at, line) in document.lines().enumerate() {
+            if removed.contains(&line.id()) {
+                is_gap |= at > 0 && is_blank(at - 1);
+            } else {
+                spare.extend((is_gap && is_blank(at)).then(|| line.id()));
+                is_gap = false;
+            }
+        }
+        let removed = removed.into_iter().chain(spare).map(Change::Remove);
         let mut changes: Vec<Change> = replaced.chain(removed).collect();
         if values.len() > old.len() {
             let mut texts: Vec<String> = values[old.len()..].iter().map(|value| field.line(value)).collect();

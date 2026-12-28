@@ -101,6 +101,7 @@ use ldraw::Layer;
 pub(crate) use text::show;
 use tools::{Field, Setup, TOOLS, Tool, WrongSetting};
 
+use crate::project::Renaming;
 use crate::{Editor, PartId, Problem, Viewing};
 
 /// Something the user can do. Menus, buttons, search, keys, the command line and agents all use this one list, see
@@ -225,6 +226,8 @@ pub enum Request {
     NewProject(String),
     /// Give the project another name.
     RenameProject(String),
+    /// Open the files that refer to a renamed one and give each to [`Editor::refer`]. The shown part stays the same.
+    Refer(Renaming),
     /// Look again what is in the folders.
     Synchronise,
     /// Take a part that waits for its release, with all its files, to look at it.
@@ -484,7 +487,7 @@ impl Editor {
         tracing::debug!(id, "command");
         let command = Command::named(id)?;
         if let Some(id) = values.keys().find(|id| !command.fields().iter().any(|field| field.id == *id)) {
-            return Err(WrongSetting { id: id.clone() }.into());
+            return Err(WrongSetting::unknown(id).into());
         }
         match command.action {
             Action::Do(run) => run(self, viewing),

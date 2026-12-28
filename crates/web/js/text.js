@@ -1,6 +1,6 @@
 // The text editor: shows the lines of a part and tells what somebody does there. The part itself lives in the editor;
 // this never changes anything by itself, and its own undo is off.
-import { Annotation, Compartment, EditorState, Prec } from "@codemirror/state";
+import { Annotation, Compartment, EditorSelection, EditorState, Prec } from "@codemirror/state";
 import { Decoration, EditorView, GutterMarker, ViewPlugin, drawSelection } from "@codemirror/view";
 import { gutter, hoverTooltip, keymap } from "@codemirror/view";
 import { acceptCompletion, autocompletion, completionStatus } from "@codemirror/autocomplete";
@@ -81,9 +81,9 @@ function looks(listener) {
   return [lines, numbers];
 }
 
-/** What is selected: the first line and column, then the last ones. */
-const selected = ({ doc, selection: { main } }) =>
-  [main.from, main.to].flatMap((at) => {
+/** What is selected: the first line and column, then the last ones, for every cursor with the main one last. */
+const selected = ({ doc, selection: { main, ranges } }) =>
+  [...ranges.filter((range) => range !== main), main].flatMap(({ from, to }) => [from, to]).flatMap((at) => {
     const line = doc.lineAt(at);
     return [line.number - 1, at - line.from];
   });
@@ -258,6 +258,8 @@ export class Text {
   /** Shows again what was kept, or an empty text. */
   restore(kept) {
     this.view.setState(kept?.state ?? this.empty);
+    // What wasn't shown before begins at its top.
+    this.view.scrollDOM.scrollTo(0, 0);
     this.#dispatch({ selection: this.view.state.selection, effects: kept?.scroll ?? [] });
   }
 
@@ -272,20 +274,24 @@ export class Text {
     this.view.requestMeasure();
   }
 
-  /** What is selected: the first line and column, then the last ones. */
+  /** What is selected, see `selected`. */
   selection() {
     return selected(this.view.state);
   }
 
-  /** Selects some text and shows it in the middle. */
-  select(...ends) {
+  /** Selects some text, given as `selected` tells it, and shows the last piece in the middle. */
+  select(ends) {
     const { doc } = this.view.state;
-    const [anchor, head] = [ends.slice(0, 2), ends.slice(2)].map(([number, column]) => {
-      const line = doc.line(Math.min(number + 1, doc.lines));
-      return Math.min(line.from + column, line.to);
-    });
-    const effects = EditorView.scrollIntoView(head, { y: "center" });
-    this.#dispatch({ selection: { anchor, head }, effects });
+    const at = (index) => {
+      const line = doc.line(Math.min(ends[index] + 1, doc.lines));
+      return Math.min(line.from + ends[index + 1], line.to);
+    };
+    const ranges = [];
+    for (let index = 0; index < ends.length; index += 4) {
+      ranges.push(EditorSelection.range(at(index), at(index + 2)));
+    }
+    const effects = EditorView.scrollIntoView(ranges.at(-1).head, { y: "center" });
+    this.#dispatch({ selection: EditorSelection.create(ranges, ranges.length - 1), effects });
   }
 
   /** Scrolls to a line if it isn't seen, with some lines around it. The cursor stays where it is. */

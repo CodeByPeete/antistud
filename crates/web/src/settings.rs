@@ -157,11 +157,15 @@ pub fn save_palette(app: App) {
 /// Takes own colours from a file.
 pub async fn load_palette(mut app: App) {
     let Some(file) = app.choose(".dat").await else { return };
-    let palette = OwnColours::from_file(&file.content);
-    if palette == OwnColours::from_file(&[]) {
-        return app.fail(format!("There are no colours in {}", file.name));
+    let colours = OwnColours::in_file(&file.content);
+    match colours.len() {
+        0 => return app.fail(format!("There are no colours in {}", file.name)),
+        count if count > OwnColours::MOST.into() => {
+            app.say(format!("There is room for the first {} of these {count} colours", OwnColours::MOST));
+        }
+        _ => {}
     }
-    app.settings.write().palette = palette;
+    app.settings.write().palette = OwnColours::of(colours);
 }
 
 /// Gives everything its usual value again, after asking. Parts and projects stay.

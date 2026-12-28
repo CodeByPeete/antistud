@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
 use ldraw::{Change, Line, LineId, Meaning, Point, Reference, Shape};
-use mesh::{Placement, VertexKey, groups};
+use mesh::{Matrix, Placement, VertexKey, groups};
 
 use crate::settings::{Axes, Kind, Start, Unit, choice, settings};
 use crate::tool::{Input, Operation, Output, Refusal, Select};
@@ -41,7 +41,7 @@ settings! {
     /// Moves things so that one side of them is on one line.
     pub struct Align {
         side: Side = Side::Left, "Line up", Side::KIND, "";
-        view: Placement<Decimal> = Placement::IDENTITY, "Seen from", Kind::Frame, VIEW_HELP, start Start::View;
+        view: Matrix<Decimal> = Matrix::IDENTITY, "Seen from", Kind::View, VIEW_HELP, start Start::View;
         neighbours: bool = false, "Keep connected shapes together", Kind::Switch, TOGETHER_HELP,
             start Start::Neighbours;
     }
@@ -51,7 +51,7 @@ settings! {
     /// Moves things so that they are the same distance apart. The outer two stay.
     pub struct SpaceEvenly {
         spacing: Spacing = Spacing::Across, "Same distance between", Spacing::KIND, "";
-        view: Placement<Decimal> = Placement::IDENTITY, "Seen from", Kind::Frame, VIEW_HELP, start Start::View;
+        view: Matrix<Decimal> = Matrix::IDENTITY, "Seen from", Kind::View, VIEW_HELP, start Start::View;
         neighbours: bool = false, "Keep connected shapes together", Kind::Switch, TOGETHER_HELP,
             start Start::Neighbours;
     }
@@ -182,7 +182,7 @@ fn whole(number: usize) -> Decimal {
 
 impl Operation for Align {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let [right, down, _] = self.view.matrix.columns();
+        let [right, down, _] = self.view.columns();
         let (direction, edge) = match self.side {
             Side::Left => (right, Edge::From),
             Side::Centre => (right, Edge::Middle),
@@ -212,7 +212,7 @@ impl Operation for Align {
 
 impl Operation for SpaceEvenly {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let [right, down, _] = self.view.matrix.columns();
+        let [right, down, _] = self.view.columns();
         let (direction, edge) = match self.spacing {
             Spacing::Left => (right, Some(Edge::From)),
             Spacing::Centre => (right, Some(Edge::Middle)),

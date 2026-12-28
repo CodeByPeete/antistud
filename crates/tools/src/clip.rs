@@ -1,10 +1,12 @@
 use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet};
+use std::fmt;
 use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
 use ldraw::{
-    Colour, Document, Drawn, FileKey, Library, Line, LineId, Meaning, Outline, Placed, Point, Shape, ShapeKind, flatten,
+    Colour, Document, Drawn, Fault, FileKey, Library, Line, LineId, Meaning, Outline, Placed, Point, Shape, ShapeKind,
+    flatten,
 };
 use mesh::{Matrix, Placement, VertexKey};
 
@@ -12,6 +14,29 @@ use crate::{Grip, Kinds, Selection, measure};
 
 /// Longer texts from outside are not pasted.
 const LONGEST: usize = 64 << 20;
+
+/// Why a text from outside can't be put into a part.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unusable {
+    /// Nothing in it is meant for a part.
+    Foreign,
+    /// This line, counted from 1, isn't a line of a part.
+    Line(usize),
+    /// It is longer than any part.
+    TooLong,
+}
+
+impl fmt::Display for Unusable {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Foreign => out.write_str("What was copied has no lines of a part"),
+            Self::Line(number) => write!(out, "Nothing is added, as line {number} of what was copied can't be read"),
+            Self::TooLong => out.write_str("What was copied is too long"),
+        }
+    }
+}
+
+impl std::error::Error for Unusable {}
 
 /// What was copied: a small part of its own, whose surfaces go counter-clockwise around their fronts.
 #[derive(Clone, Debug, Default)]
@@ -56,15 +81,23 @@ impl Clip {
         Self::of(&lines)
     }
 
-    /// Lines from outside, if all of them are lines of a part and something in them can be seen. Notes about measures
-    /// are left out, as they only tell what other lines say.
-    pub fn read(text: &str) -> Option<Self> {
+    /// Lines from outside. Notes about measures are left out, as they only tell what other lines say.
+    pub fn read(text: &str) -> Result<Self, Unusable> {
         if text.len() > LONGEST {
-            return None;
+            return Err(Unusable::TooLong);
         }
-        let clip = Self::of(&text.lines().filter(|line| !line.starts_with("0 //~")).collect::<Vec<_>>());
-        let is_valid = clip.0.lines().all(|line| !matches!(line.meaning(), Meaning::Faulty(_)));
-        (is_valid && clip.0.lines().any(|line| Drawn::of(line.meaning()).is_some())).then_some(clip)
+        let all = Self::of(&text.lines().collect::<Vec<_>>());
+        let is_meant = |line: &Arc<Line>| match line.meaning() {
+            Meaning::Faulty(fault) => !matches!(fault, Fault::NoType | Fault::UnknownType(_)),
+            meaning => Drawn::of(meaning).is_some(),
+        };
+        if !all.0.lines().any(is_meant) {
+            return Err(Unusable::Foreign);
+        }
+        match all.0.lines().position(|line| matches!(line.meaning(), Meaning::Faulty(_))) {
+            Some(at) => Err(Unusable::Line(at + 1)),
+            None => Ok(Self::of(&text.lines().filter(|line| !line.starts_with("0 //~")).collect::<Vec<_>>())),
+        }
     }
 
     fn of<S: Borrow<str>>(lines: &[S]) -> Self {

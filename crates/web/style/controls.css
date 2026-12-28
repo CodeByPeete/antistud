@@ -438,6 +438,10 @@ input[type="range"]::-moz-range-thumb {
   color: var(--soft);
 }
 
+.title + .note {
+  margin-bottom: 8px;
+}
+
 .result {
   min-height: 20px;
 }

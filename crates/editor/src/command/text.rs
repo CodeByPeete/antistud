@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::ops::RangeInclusive;
 
 use ldraw::{Change, Edit, Found, Inlining, LineId, Meaning, inline, restore};
 use tools::{Select, counted};
@@ -122,7 +123,7 @@ pub(crate) fn show(viewing: &mut Viewing, tab: Tab) -> Result<(), Problem> {
 }
 
 fn insert(editor: &mut Editor, viewing: &mut Viewing, line: &str) -> Result<(), Problem> {
-    viewing.writing.show = Some(Show { span: editor.insert_text(line)?, keys: Keys::Suggestions });
+    viewing.writing.show = Some(Show::new(editor.insert_text(line)?, Keys::Suggestions));
     show(viewing, Tab::Text)
 }
 
@@ -146,20 +147,22 @@ fn fix_all(editor: &mut Editor, _: &mut Viewing) -> Result<String, Problem> {
     })
 }
 
-/// The positions of the lines that commands work on, without gaps between them.
-fn block(part: &Part) -> Option<std::ops::RangeInclusive<usize>> {
-    let positions = || part.marked.iter().filter_map(|line| part.document().position(*line));
-    Some(positions().min()?..=positions().max()?)
-}
-
-/// Shows lines as the ones that are selected in the text.
-fn show_block(viewing: &mut Viewing, part: &Part) {
-    if let Some(block) = block(part) {
-        let end = part.document().line_at(*block.end()).map_or(0, |line| line.text().len());
-        let start = if block.start() == block.end() { end } else { 0 };
-        let span =
-            Span { start: Mark { line: *block.start(), column: start }, end: Mark { line: *block.end(), column: end } };
-        viewing.writing.show = Some(Show { span, keys: Keys::Text });
+/// Shows the lines that commands work on as the ones that are selected in the text.
+fn show_marked(viewing: &mut Viewing, part: &Part) {
+    let position = |line: &LineId| part.document().position(*line);
+    let marked: BTreeSet<usize> = part.marked.iter().filter_map(position).collect();
+    let marked: Vec<usize> = marked.into_iter().collect();
+    let cursor = part.cursor.as_ref().and_then(|(line, _)| position(line));
+    let mut blocks: Vec<&[usize]> = marked.chunk_by(|a, b| a + 1 == *b).collect();
+    blocks.sort_by_key(|block| cursor.is_some_and(|at| block.contains(&at)));
+    let span = |block: &[usize]| {
+        let (first, last) = (block[0], block[block.len() - 1]);
+        let end = part.document().line_at(last).map_or(0, |line| line.text().len());
+        let start = if first == last { end } else { 0 };
+        Span { start: Mark { line: first, column: start }, end: Mark { line: last, column: end } }
+    };
+    if !blocks.is_empty() {
+        viewing.writing.show = Some(Show { spans: blocks.into_iter().map(span).collect(), keys: Keys::Text });
     }
 }
 
@@ -173,29 +176,49 @@ fn toggle(editor: &mut Editor, viewing: &mut Viewing, words: &str) -> Result<(),
     };
     let edit: Edit = part.marked.iter().filter_map(changed).collect();
     editor.edit(&edit, Select::Same, Step::New)?;
-    show_block(viewing, editor.shown()?);
+    show_marked(viewing, editor.shown()?);
     Ok(())
 }
 
+/// Moves every marked line past the one beside it, or leaves it where the part begins or ends. Lines that belong
+/// together stay together.
 fn move_lines(editor: &mut Editor, viewing: &mut Viewing, up: bool) -> Result<(), Problem> {
     let part = editor.shown()?;
     let document = part.document();
-    let Some(block) = block(part).map(|block| document.whole(block)) else { return Ok(()) };
-    let beside = if up { block.start().checked_sub(1) } else { Some(block.end() + 1) };
-    let Some(beside) = beside.filter(|at| *at < document.len()).map(|at| document.whole(at..=at)) else {
+    let marked: BTreeSet<usize> = part.marked.iter().filter_map(|line| document.position(*line)).collect();
+    let (Some(first), Some(last)) = (marked.first(), marked.last()) else { return Ok(()) };
+    let (first, last) = (*document.whole(*first..=*first).start(), *document.whole(*last..=*last).end());
+    let start = first.checked_sub(1).map_or(first, |before| *document.whole(before..=before).start());
+    let end = document.line_at(last + 1).map_or(last, |_| *document.whole(last + 1..=last + 1).end());
+    let mut groups: Vec<RangeInclusive<usize>> = Vec::new();
+    let mut next = start;
+    while next <= end {
+        groups.push(next..=*document.whole(next..=next).end());
+        next = groups[groups.len() - 1].end() + 1;
+    }
+    let mut groups: Vec<_> =
+        groups.into_iter().map(|group| (marked.range(group.clone()).next().is_some(), group)).collect();
+    let pairs = 0..groups.len() - 1;
+    let pairs: Vec<usize> = if up { pairs.collect() } else { pairs.rev().collect() };
+    for pair in pairs {
+        let [(before, _), (after, _)] = [&groups[pair], &groups[pair + 1]];
+        if before != after && *after == up {
+            groups.swap(pair, pair + 1);
+        }
+    }
+    let order: Vec<usize> = groups.iter().flat_map(|(_, group)| group.clone()).collect();
+    if order.is_sorted() {
         return Ok(());
-    };
-    let count = block.clone().count();
-    let (start, order, to): (_, Vec<usize>, _) = if up {
-        (*beside.start(), block.chain(beside.clone()).collect(), *beside.start())
-    } else {
-        (*block.start(), beside.clone().chain(block.clone()).collect(), block.start() + beside.count())
-    };
+    }
+    let cursor = part.cursor.and_then(|(line, _)| document.position(line));
+    let moved = groups.iter().flat_map(|(is_marked, group)| group.clone().map(|_| *is_marked));
+    let moved: Vec<usize> = (start..).zip(moved).filter_map(|(at, is_marked)| is_marked.then_some(at)).collect();
     editor.arrange(start, &order)?;
     let part = editor.part_mut()?;
-    part.marked = part.document().lines().skip(to).take(count).map(|line| line.id()).collect();
-    part.cursor = part.marked.last().map(|line| (*line, 0));
-    show_block(viewing, part);
+    let line = |at: usize| part.document().line_at(at).map(|line| line.id());
+    let cursor = cursor.and_then(|cursor| order.iter().position(|at| *at == cursor)).and_then(|at| line(start + at));
+    (part.marked, part.cursor) = (moved.into_iter().filter_map(line).collect(), cursor.map(|line| (line, 0)));
+    show_marked(viewing, part);
     Ok(())
 }
 

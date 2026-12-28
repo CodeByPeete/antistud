@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, reason = "a test may stop")]
 
 use decimal::Decimal;
-use editor::{Editor, Problem, Step, Viewing};
+use editor::{Editor, Problem, Step, Viewing, seen_from};
 use ldraw::{Document, FileKey, Layer, Point};
 use mesh::{Matrix, Placement, Vector};
 use tools::{Field, Selection, Tool};
@@ -310,4 +310,31 @@ fn a_selected_point_is_changed_with_all_that_is_there() {
             assert_eq!(told, "This belongs to a subpart. Open the subpart to change it.", "{tool}");
         }
     }
+}
+
+/// Only the direction counts, so the form shows nothing else, and it says which side is seen.
+#[test]
+fn a_tool_says_from_where_it_looks() {
+    let mut editor = editor("4 4 -5 -5 -20 5 -5 -20 5 5 -20 -5 5 -20\n4 16 -20 -20 0 20 -20 0 20 20 0 -20 20 0");
+    select(&mut editor, &[0]);
+    let mut viewing = Viewing::default();
+    editor.run(&mut viewing, "view-top").unwrap();
+    editor.try_tool(&viewing, Tool::named("slice").unwrap()).unwrap();
+    let view = |editor: &Editor| editor.part().unwrap().trial().unwrap().setup["view"].clone();
+    assert_eq!(seen_from(&view(&editor)), "Top");
+    let field = editor.part().unwrap().trial().unwrap().tool.fields[0];
+    let offers = editor.offers(&viewing, &field);
+    let names: Vec<_> = offers.iter().map(|offer| offer.from).collect();
+    assert_eq!(names, ["This view", "Front", "Back", "Left", "Right", "Top", "Bottom"]);
+    for offer in &offers[1..] {
+        assert_eq!(seen_from(&offer.value), offer.from);
+    }
+    let mut cut_from = |side: usize| {
+        editor.set(&mut viewing, "view", offers[side].value.clone()).unwrap();
+        editor.answer(editor.job().unwrap().run(&|_| {})).unwrap();
+        editor.part().unwrap().told().unwrap().is_ready
+    };
+    assert_eq!([0, 1, 2, 3].map(&mut cut_from), [false, true, true, false]);
+    // The top of the picture is where the right side of the part is.
+    assert_eq!(seen_from("0 0 1 -1 0 0 0 1 0"), "Top, turned");
 }

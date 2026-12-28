@@ -6,7 +6,7 @@ use editor::command;
 use ldraw::{FileKey, Kind, Layer, Library, reference_name};
 
 use crate::app::{Same, soon, use_app};
-use crate::controls::{Icon, IconButton, SearchField, walk_rows};
+use crate::controls::{Icon, IconButton, NothingFound, SearchField, walk_rows};
 
 /// How high every line of the tree is, in pixels.
 const HEIGHT: f64 = 28.0;
@@ -66,7 +66,7 @@ pub fn Parts() -> Element {
                 },
                 onkeydown: walk_rows,
                 if entries.is_empty() {
-                    p { class: "note", "Nothing has this number or name." }
+                    NothingFound {}
                 }
                 div { style: "height: {entries.len() as f64 * HEIGHT}px",
                     div { style: "transform: translateY({first as f64 * HEIGHT}px)",

@@ -26,7 +26,8 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
 - Each walk gets a new page. A page that would ask before it closes blocks `playwright-cli`; test that question with an
   event, as `walks/text.js` does.
 - What the hand does: `views` (arrangements), `selecting`, `moving`, `adding`, `panel` (typed values of what is selected),
-  `choices` (looks, colours, mouse, units). `first-steps` goes from opening a file to saving it.
+  `choices` (looks, colours, mouse, units). `first-steps` goes from opening a file to saving it, `messages` meets what is
+  refused and reads what is said.
 - Tools: `every-tool` uses each one once, by a row with a part, settings and the lines that come out; a new tool only needs
   a row. `tool-form` tries every kind of field, `make` what is made from nothing, `solids` solid bodies.
 - `walks/drawing.js` shows all that a view can draw. Do it with `webgpu` and with `webgl`: tests only draw with Vulkan.

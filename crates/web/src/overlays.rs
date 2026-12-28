@@ -21,9 +21,21 @@ use dialog::{Dialog, Modal};
 pub use recent::RecentFiles;
 pub use settings::Choose;
 
-/// The last message, for a moment.
+/// The last message, as long as nothing lies over the page that would hide it.
 #[component]
 pub fn Notice() -> Element {
+    let app = use_app();
+    let is_hidden = app.overlay.read().as_ref().is_some_and(|overlay| overlay.menu().is_none());
+    if is_hidden {
+        rsx! {}
+    } else {
+        rsx! { LastMessage {} }
+    }
+}
+
+/// The last message, for a moment.
+#[component]
+fn LastMessage() -> Element {
     let mut app = use_app();
     let message = app.message.read();
     let Some(message) = message.as_ref() else { return rsx! {} };
