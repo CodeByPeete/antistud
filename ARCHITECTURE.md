@@ -132,7 +132,7 @@ Arrows only point down.
 - **A part follows its file even while that is away**, as many programs replace a file by taking the old one away first.
 - **Pictures behind a part are copied into its project**, so that they stay with it.
 - **Every setting is stored under its own name**, so a window writes only what it changed and never takes back what
-  another one chose.
+  another one chose. If the browser keeps nothing, people are told once.
 - **Every window has its own project**: the Editor holds it, the stored settings only say which one to begin with. So
   windows don't change the project of each other.
 - **The library is a pack**: an index with titles and references, and compressed blocks, which never change under their
@@ -146,7 +146,8 @@ Arrows only point down.
 - **The focus stays where somebody works** (`focus`): one observer gives it back when what had it goes away, so that no
   dialog, menu or tool has to think of it.
 - **What is open over the page is a stack** (`Overlays`). Whatever people open takes the place of the last; what the
-  program asks comes on top, so that a question never costs anybody what they were doing.
+  program asks comes on top, so that a question never costs anybody what they were doing. The
+  clipboard doesn't reach a part that is covered.
 - **A message lasts by its own time**, whatever opens over it, and what it offers is gone once the part has changed. Only
   news is told to screen readers; the place, the zoom and lengths are there to be read.
 - **Sizes follow the letters** of the browser (`rem`), and small windows have layouts of their own (`small.css`), so large
@@ -171,7 +172,7 @@ Arrows only point down.
 - **What is written before a line only for it goes with it** (`Document::with_statements`, `whole`), whoever removes, moves,
   copies or replaces it (`Change::Swap`).
 - **An inlined file comes back by comparison** (`linked`): what inlining would write now is held against what stands there,
-  so only lines that were really changed change the file.
+  so only lines that were really changed change the file. A block without an end is reported and takes no line.
 - **Solids are cut by planes with 64-bit floats** and written in the original's rounding. Every piece keeps the plane it
   was cut from, so cutting again doesn't let it drift. While something is dragged, curves are coarser (`SolidDetail`).
 - **Primitives, rings and texts are calculated, not stored.** `ldraw::primitive` is the one place that knows how a round
@@ -189,6 +190,7 @@ Arrows only point down.
 | `imbl` | persistent lists and tables behind Document, History and the library |
 | `ethnum` | 256-bit steps of exact numbers |
 | `serde`, `serde_json` | jobs, settings, command line answers |
+| `thiserror`, `smart-default` | what an error says, and the usual value of a setting, stand once where it is declared |
 | `miniz_oxide` | packs, archives and the original's settings, which are all Deflate |
 | `png` | pictures |
 | `spade` | dividing flat outlines into triangles |
