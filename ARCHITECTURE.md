@@ -13,7 +13,7 @@ LDPartEditor by Nils Schmidt (MIT). "The original" means that program, version 1
 - **Library file and instance**: a file is read once; every use of it is a placement, a colour and a winding.
 - **Operation**: a tool, a pure function from an `Input` (Document, library, what is selected and hidden) and typed
   settings to an Edit and a report. Its settings are declared once and give the form, the command line options and the
-  checks.
+  checks. What it is called and is for is its row in `TOOLS`.
 - **Solid**: a body with a volume, for joining and cutting (`mesh`). The `!LPE CSG_…` lines of a part build them (`ldraw`);
   what a body looks like belongs to the line that puts it somewhere, and is never stored.
 - **Command**: everything a user can do, in one list. Buttons, search, keys, command line and agents are made from it.
@@ -26,7 +26,7 @@ Arrows only point down.
 | Crate | Owns | Knows nothing of |
 |---|---|---|
 | `decimal` | exact numbers with the original's rules, formulas | everything else |
-| `mesh` | points, planes, placements, `VertexKey`, geometry | LDraw |
+| `mesh` | points, planes, placements, `VertexKey`, what is near (`Near` for shapes, `Cells` for points), geometry | LDraw |
 | `ldraw` | the file language, colours, the library, drawing context, `flatten`, inlining, checks and repairs | screens |
 | `tools` | Operations, `Selection`, moving what is selected | screens, who runs them |
 | `viewport` | drawing models and finding what is under a point | LDraw, this app |
@@ -58,8 +58,8 @@ Arrows only point down.
 - **One selection.** The lines of the text cursor are the selection of the part. Commands for lines work on the same
   lines whether they were chosen in the text or in the picture. If a change takes the line of the cursor away, the part
   itself moves the cursor to where the text shows it.
-- **One row for each kind.** Kinds of issues, statements of the header and commands for the text are rows of a table with
-  everything that belongs to them, so a new one is a row and can't be forgotten anywhere.
+- **One row for each kind.** Kinds of issues, statements of the header, commands for the text and tools are rows of a
+  table with everything that belongs to them, so a new one is a row and can't be forgotten anywhere.
 - **Files of the official library can only be looked at**, as in the original; they change on `library.ldraw.org`.
 - **Drawing caches by chunk**: `Painter` cuts a part where the ids of its lines say so, so that a change draws one chunk
   again, wherever it happens. What only changes its place while it is held (`Carried`) keeps the models it had when it
@@ -67,6 +67,9 @@ Arrows only point down.
 - **Dragging starts over from where it was grabbed** at every step, so long drags gather no rounding. A `Grip` holds
   each different point once. It also keeps the lines it moves and changes them in place once nobody shows the place
   before anymore, as making new ones took a quarter of each step.
+- **Tools hold a part in one of two ways.** A `Grip` moves points and whole files and is made to be asked again at every
+  step of a drag. A `Draft` changes shapes that share points, adds and removes them, and is used once. Both write a line
+  again only where it changes, and `sound` alone says what a shape that can be written is.
 - **A `Part` keeps what is known about it**, like what it consists of, and follows its changes line by line. While very
   much is dragged, the text and the checks wait until it is let go, so that the picture keeps up.
 - **Pointing reads the same scene that is drawn**: every `Model` makes one tree of its own when it is first asked, which
@@ -96,8 +99,8 @@ Arrows only point down.
   was cut from, so cutting again doesn't let it drift. While something is dragged, curves are coarser (`SolidDetail`).
 - **Primitives, rings and texts are calculated, not stored.** `ldraw::primitive` is the one place that knows how a round
   primitive looks and is called; showing finer curves, the generator and the search for rings all use it.
-- **Searches end by themselves.** Tools limit their steps, never their time, so that the same input gives the same result
-  on every machine.
+- **Searches end by themselves.** Tools limit their steps and how much they make, never their time, so that the same
+  input gives the same result on every machine.
 
 ## Dependencies
 
