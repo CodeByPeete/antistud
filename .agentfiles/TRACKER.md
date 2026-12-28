@@ -1,5 +1,238 @@
 # Tracker
 
+## Saving can lose work or claim to have saved what is gone
+
+After a restart, with quick saves on a slow drive, without storage or with a forgotten permission, a file ends up old or overwritten without a question.
+
+- **Tags:** bug
+- **Class:** a deed counts as done before it is
+- **Priority:** critical
+- **Status:** open
+- **Area:** `crates/web/src/{files,safety,projects}.rs`, `crates/editor/src/project/{rescue,saving}.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: files-1 to files-5, interface-1, interface-8, interface-12, interface-19, files-14
+- **Cause:** the safety copy doesn't keep what the file last said nor count as unsaved, saves of one file have no order, every reading error counts as a missing file, storage that doesn't last counts as saved
+- **Fix:** a part keeps where its file is and what it last said everywhere, also in the copy; one queue for each file; errors stay told apart; only lasting places count as saved
+
+## What a tool tries out looks like the part
+
+Text and views show the result of a tool that isn't applied, but saving stores the old part, says “Saved” and closes without a question; what is typed meanwhile is shown with other numbers.
+
+- **Tags:** bug
+- **Class:** one thing worked out in two places
+- **Priority:** critical
+- **Status:** open
+- **Area:** `crates/editor/src/part.rs` (`Trial`), `crates/web/src/panels/tool.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: whole-1, whole-2, shapes-8, make-17
+- **Cause:** the text gets the document of the trial, saving that of the part
+- **Fix:** the text always shows the part; only the views show the trial, marked as such; one rule for saving, closing, typing and Escape
+
+## Shapes disappear when points meet or move
+
+A quad with three usable corners is deleted instead of becoming a triangle by rounding, joining and mending, and a shape that is flat for a moment is deleted while a point moves.
+
+- **Tags:** bug
+- **Class:** something is removed without a word
+- **Priority:** critical
+- **Status:** open
+- **Area:** `crates/tools/src/{sound,grip,draft,align}.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: shapes-1, tools-1, tools-3, text-3
+- **Cause:** `sound` alone decides, without knowing why a shape lost a corner
+- **Fix:** moving keeps every shape; joining and rounding make a triangle if an area stays; what is removed is told
+
+## Lines that belong to a shape are lost or left behind
+
+Pictures on surfaces, picture blocks, steps and BFC INVERTNEXT get separated from the shapes they are for when tools replace or lines move.
+
+- **Tags:** bug
+- **Class:** something is removed without a word
+- **Priority:** high
+- **Status:** open
+- **Area:** `crates/tools/src/draft.rs`, `crates/editor/src/text.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: tools-2, tools-4; moving a reference leaves its INVERTNEXT
+- **Fix:** whatever replaces, joins or moves lines goes through one place that knows what a line belongs to
+
+## The way back from an inlined subfile isn't the way there
+
+Writing a block back turns the header of the subfile into remarks, and surfaces of clockwise or inverted subfiles inside out.
+
+- **Tags:** bug
+- **Class:** one thing worked out in two places
+- **Priority:** critical
+- **Status:** open
+- **Area:** `crates/editor/src/project/subfile.rs`, `crates/ldraw/src/inline.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: make-1, make-2, make-5
+- **Cause:** inlining writes remarks and turns surfaces, `spread` knows of neither
+- **Fix:** linked blocks keep all lines as they are; an unchanged block writes no file; a test goes there and back over the whole library
+
+## Replacing changes text that was not meant
+
+“In selection” keeps old line numbers, also in another part, and Enter replaces although nothing is searched.
+
+- **Tags:** bug
+- **Class:** a choice by order instead of by meaning
+- **Priority:** critical
+- **Status:** open
+- **Area:** `crates/web/src/text/finder.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: text-1, text-2, text-4
+- **Cause:** the range is made of line numbers, and the key goes round the check of the buttons
+- **Fix:** the range is made of the ids of lines of one part; an empty search matches nothing
+
+## “Undo” in a message takes back something else
+
+The button undoes the last step of whatever part is shown, not the step the message is about.
+
+- **Tags:** bug
+- **Class:** a choice by order instead of by meaning
+- **Priority:** high
+- **Status:** open
+- **Area:** `crates/web/src/app.rs` (`say_done`)
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: tools-7, tools-12, whole-12
+- **Cause:** it runs the command `undo`
+- **Fix:** the message names the part and the step, and goes as soon as that isn't the last one
+
+## Typed numbers are changed without a word
+
+`10,5` becomes 10, `1/2` becomes 0, values beyond a limit are replaced and applied at once.
+
+- **Tags:** bug
+- **Class:** an action that ends without a word
+- **Priority:** high
+- **Status:** open
+- **Area:** `crates/web/src/{inputs,controls}.rs`, `crates/decimal/src/formula.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: views-2, shapes-4, make-23, make-12, interface-14, interface-9
+- **Cause:** leaving a field drops what can't be read and keeps the last value that could
+- **Fix:** a comma is a decimal point, fields divide exactly, what can't be used stays and is marked
+
+## Keys depend on the keyboard and miss those of the original
+
+Letters fail on Greek, Russian, French and Mac keyboards, `Ctrl+N` belongs to the browser, `Ctrl+Shift+Z` is given twice, and the usual keys of tools and looks (F, J, Shift+E, Alt+Num1) are missing.
+
+- **Tags:** bug
+- **Priority:** high
+- **Status:** open
+- **Area:** `crates/web/src/keyboard.rs`, `crates/editor/src/settings/keys.rs`, `crates/tools/src/lib.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: interface-4, interface-5, interface-7, interface-15, interface-22, interface-23; `KeyStateManager.java`
+- **Cause:** only the sign that a key writes is looked at
+- **Fix:** keys are known by sign and place; two commands can't have the same usual keys, checked by a test
+
+## Many open parts cover the search and undo
+
+From 7 or 8 open parts the tabs run over the buttons, and tabbing to one of them moves the whole page sideways.
+
+- **Tags:** bug
+- **Class:** only seen by eye
+- **Priority:** high
+- **Status:** open
+- **Area:** `crates/web/src/shell.rs`, its styles
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: interface-2, interface-3; also seen by four other testers
+
+## Round shapes can't be shown finer
+
+The original draws round primitives with more edges than the library has; here only the calculation exists.
+
+- **Tags:** bug
+- **Class:** a test that proves a function and not what a user can do
+- **Priority:** high
+- **Status:** open
+- **Area:** `crates/ldraw/src/primitive.rs` (`finer`), `crates/painter`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** behaviour GEB-134; `finer` is only called by a test
+- **Cause:** the proof named a function that nothing uses
+- **Fix:** a switch and a quality among the settings, used by the painter; a proof counts only if the page can reach it
+
+## Texts and colours of the original's settings can't all be chosen
+
+15 of 52 colours of the views and none of the 14 of the text can be changed; header and suggestions leave out own licences and several `!LPE` lines.
+
+- **Tags:** bug
+- **Class:** a test that proves a function and not what a user can do
+- **Priority:** medium
+- **Status:** open
+- **Area:** `crates/editor/src/{theme,completion}.rs`, `crates/web/src/text/header.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** behaviours RND-101, WRK-039, TXT-129 to TXT-149
+- **Fix:** suggestions come from the parser's own list, so none can be forgotten
+
+## Files that aren't what they claim are taken
+
+Binary and UTF-16 text, any file as STL, broken pictures and a damaged library are accepted, shown as garbage or stay broken.
+
+- **Tags:** bug
+- **Class:** an outside resource is taken for granted
+- **Priority:** high
+- **Status:** open
+- **Area:** `crates/ldraw/src/document.rs`, `crates/editor/src/project/stl.rs`, `crates/web/src/library.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: files-9, files-10, make-4, make-6, make-20, whole-10, text-6
+
+## Checks miss or wrongly report problems
+
+A missing file inside a subpart, a wrong name, wrong solids and unclosed blocks aren't reported; the official `!DATA` is, and its repair destroys the picture.
+
+- **Tags:** bug
+- **Priority:** high
+- **Status:** open
+- **Area:** `crates/ldraw/src/check.rs`, `crates/cli/src/desk.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: text-5, text-8, whole-5, whole-6, make-19, files-7
+
+## Some tools make wrong shapes
+
+Extruding across a plane, T-shaped lines, turning dented pairs, subdividing small quads and some generated primitives give doubled, turned or differing shapes.
+
+- **Tags:** bug
+- **Priority:** high
+- **Status:** open
+- **Area:** `crates/tools/src/{extrude,diagonal,divide,primitive,rings,text}.rs`, `crates/ldraw/src/primitive.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: make-3, make-7 to make-16, tools-5, tools-6, tools-8, tools-9, tools-12, shapes-3
+
+## Placing by hand misses what the user means
+
+Points drawn on a face land in the middle of the part, a selected point can't be moved by tools or arrows, and what is shown under the pointer is a step off.
+
+- **Tags:** bug
+- **Class:** one thing worked out in two places
+- **Priority:** high
+- **Status:** open
+- **Area:** `crates/editor/src/{adding,status,movement}.rs`, `crates/tools/src/grip.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: whole-3, whole-4, shapes-2, shapes-5 to shapes-7, shapes-11, views-1, views-3, views-7
+
+## Messages use names of the program or say nothing
+
+Refusals name settings as the program does, hide behind dialogs, or don't come at all; names appear twice for different things.
+
+- **Tags:** bug
+- **Class:** an action that ends without a word
+- **Priority:** medium
+- **Status:** open
+- **Area:** `crates/editor/src/form.rs`, `crates/web/src/app.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: make-18, tools-14, interface-10, shapes-9, shapes-10, files-5, files-6, files-8, files-11 to files-19, whole-7 to whole-9, whole-11, whole-13, tools-10, tools-11, tools-13, tools-15, make-21, make-22, make-24 to make-27, text-7, text-9, views-4, views-6, views-8
+
+## The interface isn't ready for every user
+
+Focus gets lost after dialogs, forced colours and screen readers lack what they need, very small windows hide the picture, and Firefox shows see-through dialogs.
+
+- **Tags:** bug
+- **Class:** only seen by eye
+- **Priority:** high
+- **Status:** open
+- **Area:** `crates/web`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: interface-6, interface-11, interface-13, interface-16 to interface-18, interface-20, interface-21, interface-24 to interface-28, views-5, views-9 to views-14
+
 ## Downloaded packages were partly committed
 
 The ignore rule came after the first commit of `crates/web`, so 223 files of `node_modules` got in. They are still in the history and must leave it before the repository is published.
