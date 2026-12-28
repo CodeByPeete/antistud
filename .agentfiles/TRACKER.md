@@ -23,18 +23,7 @@ After every answer the busy worker becomes the spare one, and the spare one that
 - **Area:** `crates/web/src/work.rs`
 - **Opened:** 2026-12-28 at dd37e9a
 - **Cause:** `own.spare = own.busy.take()` replaces a live worker; no `onerror` is set
-- **Fix:** end what is replaced, and report and replace a worker that fails
-
-## "Fix all" from the command line can sign a part with a made-up author
-
-`cli fix` without a name in the settings writes "Your Name [your-name]" and then reports no problem.
-
-- **Tags:** bug
-- **Priority:** medium
-- **Status:** open
-- **Area:** `crates/ldraw/src/header.rs`, `HeaderField::Author`
-- **Opened:** 2026-12-28 at dd37e9a
-- **Fix:** leave the problem standing until a name is known
+- **Fix:** end what is replaced, and report and replace a worker that fails; given to the owner `tools`
 
 ## Undo takes longer than a frame on the largest part
 
@@ -101,6 +90,20 @@ A repair can bring up the next problem, for example a copy that only became one,
 - **Area:** `crates/web/js/text.js`
 - **Opened:** 2026-12-27 at 608ac96
 - **Fix:** whole changed lines are told as one change; proven in `walks/text.js`
+
+## "Fix all" signed a part with a made-up author
+
+Without a name in the settings it wrote "Your Name [your-name]" and then reported no problem.
+
+- **Tags:** bug
+- **Class:** a placeholder counts as an answer
+- **Priority:** medium
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/ldraw/src/header.rs`, `crates/editor/src/text.rs`
+- **Opened:** 2026-12-28 at dd37e9a
+- **Evidence:** test `signs_only_with_a_real_name`
+- **Cause:** the repair of a missing author always gave a text, also when there was no name
+- **Fix:** 0b98841: it changes nothing then, and says that a name is needed
 
 ## The page stopped when the graphics chip went away
 
