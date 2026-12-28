@@ -104,7 +104,7 @@ pub fn SelectionPanel() -> Element {
             IconButton { icon: "next", label: "Next line", onclick: move |()| app.run("select-next") }
         }
         {details}
-        p { class: "source", "{line.text()}" }
+        p { class: "source", translate: "no", "{line.text()}" }
         if !matches!(line.meaning(), Meaning::Backdrop(_)) {
             AlsoSelect {}
         }
@@ -288,7 +288,7 @@ fn PlaceOf(line: LineId, reference: Reference) -> Element {
         app.change(|editor| editor.set_placement(line, &placement, step));
     };
     rsx! {
-        div { class: "row", Icon { name: "subpart" } span { "{reference.name}" } }
+        div { class: "row", Icon { name: "subpart" } span { translate: "no", "{reference.name}" } }
         div { class: "field",
             Numbers {
                 title: "Position",

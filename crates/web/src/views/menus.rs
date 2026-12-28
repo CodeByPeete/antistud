@@ -118,6 +118,7 @@ pub fn LayoutMenu() -> Element {
         for (at, layout) in settings.layouts.iter().enumerate() {
             div { key: "{layout.name}", class: "row saved",
                 button {
+                    translate: "no",
                     onclick: move |_| {
                         let layout = app.settings.peek().layouts.get(at).cloned();
                         app.overlay.set(None);

@@ -141,6 +141,10 @@
   text-wrap: balance;
 }
 
+:is(.notes, .guide) span + span::before {
+  content: " · ";
+}
+
 .status b {
   font-weight: 450;
   color: var(--ink);

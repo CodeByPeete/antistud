@@ -31,10 +31,10 @@ pub fn Status() -> Element {
                 }
             }
             button { title: "Change the unit", onclick: move |_| app.run("next-unit"), "{unit().name()}" }
-            span { class: "notes", role: "status", {status.notes.join(" · ")} }
+            span { class: "notes", role: "status", for note in &status.notes { span { "{note}" } } }
         }
         if !status.guide.is_empty() {
-            p { class: "guide", role: "status", {status.guide.join(" · ")} }
+            p { class: "guide", role: "status", for sentence in &status.guide { span { "{sentence}" } } }
         }
     }
 }
