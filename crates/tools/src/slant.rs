@@ -2,6 +2,7 @@ use decimal::{Decimal, Tidy};
 use ldraw::{Colour, Edit, Point, Reference};
 use mesh::{Matrix, Placement, Vector};
 
+use crate::grip::Whole;
 use crate::settings::{Kind, Start, settings};
 use crate::tool::{Input, Operation, Output, Refusal, Section};
 
@@ -90,12 +91,12 @@ impl Operation for Slant {
         let edit = if grip.is_empty() {
             Edit::default()
         } else {
-            let turned = |file: &Reference| if self.reset { Matrix::IDENTITY } else { file.placement.matrix };
-            let start = |file: &Reference| if self.reset { Vector::ZERO } else { file.placement.offset };
+            let turned = |whole: &Whole| if self.reset { Matrix::IDENTITY } else { whole.placement.matrix };
+            let start = |whole: &Whole| if self.reset { Vector::ZERO } else { whole.placement.offset };
             grip.changed(
                 frame.matrix.determinant().is_negative(),
                 |point| frame * point,
-                |file| Placement { matrix: frame.matrix * turned(file), offset: frame * start(file) },
+                |whole| Placement { matrix: frame.matrix * turned(whole), offset: frame * start(whole) },
             )
         };
         let line = Reference { colour: Colour::MAIN, placement: frame, name: String::new() };

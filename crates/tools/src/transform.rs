@@ -160,10 +160,10 @@ impl Placing {
         let mut flatness = Flatness::new(input.library);
         let mut put = |by: &Frame, files: Matrix<Decimal>| {
             let flat: BTreeMap<_, _> = grip.files().filter_map(|name| Some((name, flatness.axis(name)?))).collect();
-            grip.flattened(by, files.determinant().is_negative(), |reference| {
-                let (old, mut columns) = (reference.placement.matrix.columns(), files * reference.placement.matrix);
+            grip.flattened(by, files.determinant().is_negative(), |whole| {
+                let (old, mut columns) = (whole.placement.matrix.columns(), files * whole.placement.matrix);
                 // Files without thickness are never stretched in that direction.
-                let Some(axis) = flat.get(&*reference.name) else { return columns };
+                let Some(axis) = whole.file().and_then(|name| flat.get(name)) else { return columns };
                 let mut now = columns.columns();
                 if let Some(factor) = old[*axis].length().over(now[*axis].length())
                     && factor != Decimal::ONE

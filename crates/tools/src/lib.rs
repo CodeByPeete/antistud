@@ -25,7 +25,9 @@ mod selection;
 mod settings;
 mod slant;
 mod slice;
+mod solids;
 mod sound;
+mod sweep;
 mod text;
 mod tool;
 mod transform;
@@ -50,6 +52,8 @@ pub use selection::{Growth, Kinds, Reach, Scope, Selecting, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, Lines, Meant, SettingValue, Settings, Setup, Start, Unit, WrongSetting};
 pub use slant::Slant;
 pub use slice::Slice;
+pub use solids::{Bodies, CombineSolids};
+pub use sweep::Sweep;
 pub use text::{Background, Fonts, MakeText, Unreadable};
 pub use tool::{Count, Hidden, Input, NewFile, Operation, Output, Refusal, Section, Select, Tool};
 pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes, turn};
@@ -65,10 +69,13 @@ pub const TOOLS: &[Tool] = &[
     Tool::of::<RandomColours>(),
     Tool::of::<RemoveColours>(),
     Tool::of::<Round>(),
+    Tool::of::<FindOverlaps>(),
     Tool::of::<CutCrossing>(),
     Tool::of::<Slice>(),
     Tool::of::<Halve>(),
+    Tool::of::<CombineSolids>(),
     Tool::of::<Extrude>(),
+    Tool::of::<Sweep>(),
     Tool::of::<Pattern>(),
     Tool::of::<MakePrimitive>(),
     Tool::of::<RingsAndCones>(),
@@ -82,5 +89,4 @@ pub const TOOLS: &[Tool] = &[
     Tool::of::<SpaceEvenly>(),
     Tool::of::<SnapToGrid>(),
     Tool::of::<Slant>(),
-    Tool::of::<FindOverlaps>(),
 ];

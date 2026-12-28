@@ -35,9 +35,9 @@ impl Operation for Round {
             return Err(Refusal::NeedsSelection("what you want to round".into()));
         }
         let point = |point: Point| self.axes.choose(rounded_point(point, self.coordinates as i32), point);
-        let edit = grip.changed(false, point, |reference| Placement {
-            matrix: reference.placement.matrix.map(|value| rounded(value, self.matrices as i32)),
-            offset: point(reference.placement.offset),
+        let edit = grip.changed(false, point, |whole| Placement {
+            matrix: whole.placement.matrix.map(|value| rounded(value, self.matrices as i32)),
+            offset: point(whole.placement.offset),
         });
         Ok(Output::changing(input, edit, "rounded line", "rounded lines"))
     }
