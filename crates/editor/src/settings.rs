@@ -36,6 +36,11 @@ pub struct SavedLayout {
     pub viewing: Viewing,
 }
 
+/// Reads a name, or takes what is usual if this version doesn't know it, so that all the rest is still there.
+pub(crate) fn known<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(from: D) -> Result<T, D::Error> {
+    Ok(T::deserialize(from).unwrap_or_default())
+}
+
 fn repaired<'de, D: Deserializer<'de>>(from: D) -> Result<Viewing, D::Error> {
     Viewing::deserialize(from).map(Viewing::repaired)
 }

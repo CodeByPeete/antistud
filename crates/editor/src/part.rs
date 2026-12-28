@@ -58,6 +58,8 @@ pub struct Trial {
     pub setup: Setup,
     /// Its answer, once it is there.
     pub answer: Option<Answer>,
+    /// The last version of the part for which it refused to give one.
+    pub(crate) refused: Option<u64>,
 }
 
 /// What a tool would do with the part as it is.

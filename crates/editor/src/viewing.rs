@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use tools::adding::Rules;
 use tools::{Growth, Kinds, Snap};
 
+use crate::settings::known;
 use crate::{Adding, Display, Editor, Handling, PartId, Span, Theme};
 
 /// How the user looks at parts and works on them by hand: what is shown, from where, what the pointer does, and how the
@@ -24,6 +25,7 @@ pub struct Viewing {
     /// How wide edges are, in pixels. 0 hides them.
     pub line_width: f32,
     /// What the pointer selects.
+    #[serde(deserialize_with = "known")]
     pub aim: Aim,
     /// Which kinds can be selected.
     pub kinds: Kinds,
@@ -33,6 +35,7 @@ pub struct Viewing {
     /// How a selection grows.
     pub growth: Growth,
     /// What dragging does.
+    #[serde(deserialize_with = "known")]
     pub act: Act,
     /// How far each step of a movement goes.
     pub snap: Snap,
@@ -55,6 +58,7 @@ pub struct Viewing {
     /// How the mouse is used.
     pub mouse: Mouse,
     /// The unit in which places are told.
+    #[serde(deserialize_with = "known")]
     pub unit: Unit,
     /// How large pictures inside of files may be.
     pub data_limit: DataLimit,
@@ -173,7 +177,7 @@ mod direction {
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Camera, D::Error> {
-        Ok(Viewpoint::deserialize(from)?.camera(USUAL_SCALE))
+        Ok(Viewpoint::deserialize(from).unwrap_or(Viewpoint::FrontTopRight).camera(USUAL_SCALE))
     }
 }
 
@@ -197,11 +201,11 @@ pub enum Act {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Aim {
     /// Points.
-    #[default]
     Points,
     /// Edges, conditional lines and distances.
     Edges,
     /// Surfaces and angles.
+    #[default]
     Faces,
     /// Used files.
     Subparts,
@@ -278,6 +282,7 @@ pub struct Places {
     /// The width of the right side.
     pub right_width: f64,
     /// Where the text is.
+    #[serde(deserialize_with = "known")]
     pub text_side: TextSide,
     /// How much of the room of the views and the text the text has, from 0 to 1.
     pub text_share: f64,
@@ -286,6 +291,7 @@ pub struct Places {
     /// How large the letters of the text are, up to [`Places::LARGEST_TEXT`].
     pub text_size: u8,
     /// Which place is open where there is only room for one, below the views.
+    #[serde(deserialize_with = "known")]
     pub narrow: NarrowPlace,
 }
 
@@ -321,7 +327,7 @@ impl Default for Viewing {
             active: 0,
             main: Colour::Code(7),
             line_width: 1.5,
-            aim: Aim::Faces,
+            aim: Aim::default(),
             kinds: Kinds::default(),
             sees_through: false,
             growth: Growth::default(),
@@ -396,6 +402,18 @@ impl TextSide {
 impl Places {
     /// The largest size of the letters.
     pub const LARGEST_TEXT: u8 = 2;
+    /// The smallest and the largest share of the room that the text can have.
+    const SHARES: [f64; 2] = [0.05, 0.95];
+
+    fn repaired(self) -> Self {
+        let [least, most] = Self::SHARES;
+        Self {
+            text_share: self.text_share.clamp(least, most),
+            text_share_before: self.text_share_before.clamp(least, most),
+            text_size: self.text_size.min(Self::LARGEST_TEXT),
+            ..self
+        }
+    }
 
     /// Puts the text somewhere else, with the usual size.
     pub fn put_text(&mut self, side: TextSide) {
@@ -579,7 +597,11 @@ impl Viewing {
         (self.layout, self.places, self.shared, self.active) = (other.layout.clone(), other.places, other.shared, 0);
     }
 
-    /// The same if every view has exactly one place, otherwise with a single view. For what comes from outside.
+    /// The widest lines, in pixels.
+    pub const WIDEST: f32 = 50.0;
+
+    /// The same with numbers that make sense, and with a single view unless each has exactly one place. For what comes
+    /// from outside.
     #[must_use]
     pub(crate) fn repaired(mut self) -> Self {
         let mut shown: Vec<_> = self.layout.areas(Area::default()).iter().map(|(eye, _)| *eye).collect();
@@ -590,6 +612,9 @@ impl Viewing {
         self.active = self.active.min(self.eyes.len() - 1);
         (self.snap, self.rules) = (self.snap.repaired(), self.rules.repaired());
         self.handling.look = self.handling.look.repaired();
+        self.line_width = self.line_width.clamp(0.0, Self::WIDEST);
+        self.eyes.iter_mut().for_each(|eye| eye.display.grid_scale = eye.display.grid_scale.clamp(0.01, 1000.0));
+        self.places = self.places.repaired();
         self
     }
 }
@@ -759,6 +784,22 @@ mod tests {
         let before = viewing.eye().camera.orientation;
         editor.run(&mut viewing, "face-picture").unwrap();
         assert_eq!(viewing.eye().camera.orientation, before);
+    }
+
+    #[test]
+    fn stored_values_that_make_no_sense_become_possible_ones() {
+        let stored = r#"{ "author": { "name": "Me" }, "viewing": {
+            "line_width": 1e30, "aim": "Rainbows", "unit": "Studs",
+            "layout": { "Split": { "direction": "Across", "share": 7.0, "halves": [{ "One": 0 }, { "One": 1 }] } },
+            "eyes": [{ "camera": "Nowhere", "display": { "faces": "SomethingNewer", "points": true } }, {}],
+            "places": { "text_share": -4.0, "text_size": 250, "text_side": "Behind" } } }"#;
+        let Settings { viewing, author, .. } = serde_json::from_str(stored).unwrap();
+        assert_eq!((author.name.as_str(), viewing.unit, viewing.aim), ("Me", Unit::Studs, Aim::default()));
+        let areas = viewing.layout.areas(Area { width: 800.0, height: 600.0, ..Area::default() });
+        assert!(areas.iter().all(|(_, area)| (80.0..=720.0).contains(&area.width)));
+        assert_eq!(viewing.eyes[0].display, Display { points: true, ..Display::default() });
+        assert_eq!((viewing.line_width, viewing.places.text_size), (Viewing::WIDEST, Places::LARGEST_TEXT));
+        assert_eq!((viewing.places.text_share, viewing.places.text_side), (0.05, TextSide::Below));
     }
 
     #[test]

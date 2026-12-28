@@ -391,6 +391,17 @@ fn commands_follow_lines_that_a_tool_moved() {
     assert_eq!(text(&editor), [&format!("0 // {EDGE}"), FACE, "3 4 5 5 5 6 6 6 9 9 1"].join("\n"));
 }
 
+#[test]
+fn a_tool_that_refused_is_only_asked_again_once_something_changed() {
+    let mut editor = editor(EDGE);
+    editor.run(&mut Viewing::default(), "round").unwrap();
+    let job = editor.job().unwrap();
+    assert!(editor.answer(job.run(&|_| {})).is_err(), "nothing is selected");
+    assert!(editor.job().is_none());
+    editor.put_cursor(0..1, 0).unwrap();
+    assert!(editor.job().is_some());
+}
+
 /// proves: INT-151 TXT-079 TXT-083 INT-329 TXT-101
 #[test]
 fn parts_and_their_lines_are_shown() {

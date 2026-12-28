@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::Area;
 
@@ -17,6 +17,7 @@ pub struct Split {
     /// How the halves lie.
     pub direction: Direction,
     /// How much of the room the first half has, from 0 to 1.
+    #[serde(deserialize_with = "possible")]
     pub share: f64,
     /// The left or upper half, and the other one.
     pub halves: [Layout; 2],
@@ -46,6 +47,10 @@ pub struct Divider {
 
 /// The smallest and the largest part of the room that a half can have.
 const SHARES: [f64; 2] = [0.1, 0.9];
+
+fn possible<'de, D: Deserializer<'de>>(share: D) -> Result<f64, D::Error> {
+    f64::deserialize(share).map(|share| share.clamp(SHARES[0], SHARES[1]))
+}
 
 impl Direction {
     const fn other(self) -> Self {

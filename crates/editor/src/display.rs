@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::settings::known;
+
 /// How surfaces are shown. The commands `faces-…` choose it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FaceStyle {
@@ -49,8 +51,10 @@ pub enum LineStyle {
 #[serde(default)]
 pub struct Display {
     /// How surfaces are shown.
+    #[serde(deserialize_with = "known")]
     pub faces: FaceStyle,
     /// Which edges are shown.
+    #[serde(deserialize_with = "known")]
     pub lines: LineStyle,
     /// Whether light falls on the part.
     pub lit: bool,

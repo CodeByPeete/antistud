@@ -272,7 +272,7 @@ impl Editor {
     /// Shows what a tool would do.
     pub fn try_tool(&mut self, tool: &'static Tool) -> Result<(), Problem> {
         let part = self.part_mut()?;
-        part.trial = Some(Trial { tool, setup: tool.usual_setup(), answer: None });
+        part.trial = Some(Trial { tool, setup: tool.usual_setup(), answer: None, refused: None });
         part.version += 1;
         Ok(())
     }
@@ -299,7 +299,8 @@ impl Editor {
     /// The work that is needed to know what the tool would do now. Nothing if no tool is tried or it is known.
     pub fn job(&self) -> Option<Job> {
         let part = self.part()?;
-        let trial = part.trial().filter(|_| part.answer().is_none())?;
+        // The tool would only refuse again.
+        let trial = part.trial().filter(|trial| part.answer().is_none() && trial.refused != Some(part.version))?;
         Some(Job {
             part: part.id(),
             version: part.version,
@@ -323,7 +324,7 @@ impl Editor {
             tracing::debug!("a result came too late");
             return Ok(());
         };
-        let output = result.output?;
+        let output = result.output.inspect_err(|_| trial.refused = Some(version))?;
         let Ok(applied) = before.apply(&output.edit) else { return Ok(()) };
         let changed: BTreeSet<LineId> = applied.document.difference(&before).changed.into_iter().collect();
         trial.answer = Some(Answer { version, output, document: applied.document, changed, added: applied.inserted });

@@ -1,6 +1,6 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{Command, Editor, Group, TextSide};
+use editor::{Command, Editor, Group, TextSide, Viewing};
 use tools::adding::Rules;
 use tools::measure::Lengths;
 use tools::{SnapSize, SnapValue};
@@ -148,8 +148,8 @@ pub fn DisplayMenu() -> Element {
             note: "pixels",
             value: decimal(width().into()),
             step: Decimal::new(5, 1),
-            onchange: move |(value, _)| {
-                app.viewing.with_mut(|viewing| viewing.line_width = between(value, 0, WIDEST) as f32);
+            onchange: move |(value, _): (Decimal, _)| {
+                app.viewing.with_mut(|viewing| viewing.line_width = (value.to_f64() as f32).clamp(0.0, Viewing::WIDEST));
             },
         }
         h3 { "Also show" }
@@ -191,8 +191,6 @@ pub fn DisplayMenu() -> Element {
     }
 }
 
-/// The widest lines, in pixels.
-const WIDEST: i32 = 50;
 /// How far the lines of the grid are apart if nobody changes it, in units of a part.
 const USUAL_GRID: f64 = 50.0;
 
