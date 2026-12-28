@@ -310,6 +310,15 @@ impl Tool {
 
     /// Does the work.
     pub fn run(&self, input: &Input<'_>, setup: &Setup) -> Result<Output, Refusal> {
-        (self.run)(input, setup)
+        let mut output = (self.run)(input, setup)?;
+        let removed = output.edit.changes.iter().filter_map(|change| match change {
+            Change::Remove(line) => Some(*line),
+            _ => None,
+        });
+        let removed: BTreeSet<_> = removed.collect();
+        // What is written before a line only for it goes with it.
+        let all = input.document.with_statements(removed.iter().copied());
+        output.edit.changes.extend(all.difference(&removed).copied().map(Change::Remove));
+        Ok(output)
     }
 }

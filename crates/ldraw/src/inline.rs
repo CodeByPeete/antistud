@@ -76,7 +76,7 @@ pub fn inline(
         // What was only for the reference has done its work, and a picture for one line is now for a block of them.
         let before = (document.start_of(item.position)..item.position).filter_map(|at| document.line_at(at));
         let mut has_block = false;
-        for before in before.filter(|before| before.is_for_next()) {
+        for before in before.filter(|before| before.meaning().is_for_next()) {
             if let Meaning::Texture(command) = before.meaning() {
                 let TextureLine::Next(projection) = &**command else { continue };
                 // Inside a block, only the picture of the block counts.
@@ -126,7 +126,7 @@ pub fn restore(document: &Document, lines: &BTreeSet<LineId>) -> Edit {
         let mut first = start;
         while let Some((before, line)) = document.text_before(first)
             && let Some(aside) = line.text().trim().strip_prefix(ASIDE)
-            && Document::parse(aside).lines().all(|line| line.is_for_next())
+            && Document::parse(aside).lines().all(|line| line.meaning().is_for_next())
         {
             edit.changes.push(Change::Replace(line.id(), aside.to_owned()));
             first = before;

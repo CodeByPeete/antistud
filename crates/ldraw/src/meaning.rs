@@ -53,6 +53,16 @@ impl Meaning {
         }
     }
 
+    /// Whether it only says something about the next line, which it can't be parted from.
+    pub fn is_for_next(&self) -> bool {
+        match self {
+            Self::InvertNext => true,
+            Self::Texture(command) => matches!(**command, TextureLine::Next(_)),
+            Self::Textured(inner) => inner.is_for_next(),
+            _ => false,
+        }
+    }
+
     pub(crate) fn shape_mut(&mut self) -> Option<&mut Arc<Shape>> {
         match self {
             Self::Shape(shape) => Some(shape),

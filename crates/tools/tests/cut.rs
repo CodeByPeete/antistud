@@ -138,6 +138,17 @@ fn a_bent_surface_is_only_cut_where_the_other_one_is() {
     }
 }
 
+/// A picture that is only for one surface isn't on another one after that is cut.
+#[test]
+fn what_is_only_for_a_line_goes_with_it() {
+    let next = "0 !TEXMAP NEXT PLANAR 0 0 0 10 0 0 0 0 10 a.png";
+    let others = "4 16 0 -10 -30 0 -10 30 0 10 30 0 10 -30\n3 16 50 0 0 60 0 0 50 0 10";
+    let part = format!("4 16 -20 0 -20 -20 0 20 20 0 20 20 0 -20\n{next}\n{others}\n{next}\n3 16 0 9 0 1 9 0 0 9 1");
+    let after = changed("cut-crossing", &format!("{next}\n\n{part}"), &[], 3, &[]);
+    assert_eq!(after.matches("0 !TEXMAP NEXT").count(), 2, "{after}");
+    assert!(after.contains(&format!("{next}\n{others}")), "{after}");
+}
+
 /// Lines that say something about the next one stay with it, and none gets lost.
 #[test]
 fn halving_keeps_statements_with_their_lines() {

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use decimal::Decimal;
-use ldraw::{Colour, Drawn, Fault, Line, Meaning, Place, Point, Reference, Shape, TextureLine};
+use ldraw::{Colour, Drawn, Fault, Line, Meaning, Place, Point, Reference, Shape};
 use mesh::crossing::sides;
 use mesh::{Vector, VertexKey};
 
@@ -82,16 +82,6 @@ const PARTS: [(Half, &str); 3] = [(Half::Front, "in front"), (Half::Between, "be
 /// Studs belong to both halves.
 fn is_stud(reference: &Reference) -> bool {
     ["stug", "stud.dat", "stud2.dat"].iter().any(|name| reference.name.to_lowercase().contains(name))
-}
-
-/// Whether a line only says something about the next one.
-fn is_for_next(meaning: &Meaning) -> bool {
-    match meaning {
-        Meaning::InvertNext => true,
-        Meaning::Texture(command) => matches!(**command, TextureLine::Next(_)),
-        Meaning::Textured(inner) => is_for_next(inner),
-        _ => false,
-    }
 }
 
 /// Whether a line belongs to the head of a file, before anything it draws.
@@ -215,7 +205,7 @@ impl Operation for Halve {
         let mut before: Vec<String> = Vec::new();
         for (at, line) in body.iter().enumerate() {
             (input.progress)(at as f32 / body.len() as f32);
-            if is_for_next(line.meaning()) || !before.is_empty() && matches!(line.meaning(), Meaning::Blank) {
+            if line.meaning().is_for_next() || !before.is_empty() && matches!(line.meaning(), Meaning::Blank) {
                 before.push(line.text().to_owned());
                 continue;
             }

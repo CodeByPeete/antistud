@@ -99,7 +99,7 @@ fn repair(issue: &Issue, subject: &Subject<'_>) -> Edit {
         | IssueKind::Double => {
             // What was only for it would change the next line.
             let position = document.position(id).unwrap_or_default();
-            let first = if line.is_for_next() { position } else { document.start_of(position) };
+            let first = if line.meaning().is_for_next() { position } else { document.start_of(position) };
             return document.splice(first..position + 1, &[]);
         }
         IssueKind::InvertsFlat => return mirrored(line, document, &issue.detail),

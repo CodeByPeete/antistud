@@ -1,6 +1,6 @@
 //! Copying lines, also out of used files, and putting them into a part.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
@@ -161,12 +161,8 @@ impl Editor {
                     false => selection.has_points(points),
                 })
         };
-        let mut lines: BTreeSet<_> = document.lines().filter(|line| is_deleted(line)).map(|line| line.id()).collect();
-        // What turns a file inside out goes with that file.
-        let items = Outline::new(document).items;
-        let turns: Vec<_> =
-            items.iter().filter(|item| lines.contains(&item.line)).filter_map(|item| item.inverted).collect();
-        lines.extend(turns);
+        let lines = document.lines().filter(|line| is_deleted(line)).map(|line| line.id());
+        let lines = document.with_statements(lines);
         let edit = lines.into_iter().map(Change::Remove).collect();
         self.edit(&edit, Select::These(Selection::default()), Step::New)
     }
