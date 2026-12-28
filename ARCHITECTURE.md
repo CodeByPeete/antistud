@@ -47,7 +47,8 @@ Arrows only point down.
 - **What a saved file means stays; what the original's program does wrong is fixed.** Lines of the LDraw standard follow
   the standard, `!LPE` lines the original. Every difference on purpose is in `oracle/fixes.tsv`.
 - **Drawing caches by chunk**: `Painter` cuts a part where the ids of its lines say so, so that a change draws one chunk
-  again, wherever it happens.
+  again, wherever it happens. What only changes its place while it is held (`Carried`) keeps the models it had when it
+  was grabbed and is drawn through the placement of their uses, so that a step sends nothing of it to the chip.
 - **Pointing reads the same scene that is drawn**: every `Model` makes one tree of its own when it is first asked, which
   all its uses share. So a change costs only the tree of its chunk, and nothing is found that can't be seen.
 - **What is hidden belongs to the history, not to the Document**, so undo brings it back and no file ever says it.

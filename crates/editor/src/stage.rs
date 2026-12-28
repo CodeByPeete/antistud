@@ -9,6 +9,7 @@ use mesh::{Bounds, Placement, Vector};
 use viewport::{Camera, Layer, Look, Scene};
 
 use crate::painter::{Needs, Painter, Setup, Subject};
+use crate::part::Drag;
 use crate::{Editor, FaceStyle, Part, PartId, Viewing};
 
 /// The pictures of a part, and what is where in them.
@@ -69,6 +70,7 @@ impl Stage {
             hidden: part.hidden(),
             preview: part.preview().unwrap_or(&nothing),
             bodies: &self.bodies,
+            carry: part.drag.as_ref().filter(|_| answer.is_none()).and_then(Drag::carry),
             setup: &setup,
         });
         (self.part, self.scene, self.range) = (Some(part.id()), painting.scene, painting.range);

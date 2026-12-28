@@ -99,9 +99,15 @@ impl Grip {
         grip
     }
 
-    /// The lines of all shapes that move, at least with one of their points.
-    pub fn shapes(&self) -> impl Iterator<Item = LineId> {
-        self.shapes.iter().map(|held| held.line)
+    /// All shapes that move, at least with one of their points: their lines, and for each point the number that it has
+    /// in this grip if it moves.
+    pub fn shapes(&self) -> impl Iterator<Item = (LineId, &Shape, &[Option<usize>])> {
+        self.shapes.iter().map(|held| (held.line, &*held.shape, &held.corners[..held.shape.points().len()]))
+    }
+
+    /// The lines of all files that move.
+    pub fn references(&self) -> impl Iterator<Item = LineId> {
+        self.references.iter().map(|(line, _)| *line)
     }
 
     /// Whether nothing would move.

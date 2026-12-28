@@ -86,6 +86,11 @@ impl Folds {
         touched
     }
 
+    /// Whether the same folds meet at this point in both.
+    pub fn is_same_at(&self, other: &Self, point: &VertexKey) -> bool {
+        self.0.get(point) == other.0.get(point)
+    }
+
     /// The directions of light at the corners of a surface that faces along `normal`, or nothing if it is flat.
     pub fn normals(&self, corners: &[Vector<f32>], normal: Vector<f32>) -> Option<[Vector<f32>; 4]> {
         let own = normal.real().unit()?;

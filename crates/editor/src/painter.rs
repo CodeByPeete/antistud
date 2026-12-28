@@ -8,12 +8,14 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use ldraw::{
-    Audience, Backdrop, Colour, DataLimit, Document, Drawn, FileKey, Library, Line, LineId, Meaning, Outline, Palette,
-    Shape, flatten,
+    Audience, Backdrop, Colour, DataLimit, Document, Drawn, FileKey, Item, Library, Line, LineId, Meaning, Outline,
+    Palette, Point, Shape, flatten,
 };
 use mesh::{Bounds, Matrix, Placement, Vector, VertexKey};
 use tools::Selection;
 use viewport::{Decal, Face, Ink, Instance, Layer, Mark, Model, Occasion, Projection, Scene, Side, Tag};
+
+use crate::carrying::{Carried, Carry};
 
 use brush::{Manner, Tones, UNKNOWN, border, dot, line, marked, turned};
 use bulges::bulges;
@@ -36,6 +38,8 @@ pub struct Subject<'a> {
     pub preview: &'a BTreeSet<LineId>,
     /// Surfaces that belong to a line without being written there, as those of solid bodies.
     pub bodies: &'a BTreeMap<LineId, Arc<[Shape]>>,
+    /// What only changes its place at the moment.
+    pub carry: Option<Carry<'a>>,
     /// What everything depends on.
     pub setup: &'a Setup,
 }
@@ -85,9 +89,23 @@ pub struct Painter {
     setup: Option<Setup>,
     images: Images,
     pieces: Pieces,
-    chunks: HashMap<LineId, Chunk>,
-    folds: Folds,
+    still: Group,
+    /// What is carried, as it was when it was grabbed.
+    carried: Group,
+    /// Which lines that are, and whether nothing is marked that comes along.
+    carries: Option<(Arc<Carried>, bool)>,
     bulged: Bulged,
+    /// The selected points of the last picture.
+    points: Option<Arc<Model>>,
+}
+
+/// Lines that give light to each other, in chunks.
+#[derive(Default)]
+struct Group {
+    chunks: Vec<Arc<Chunk>>,
+    folds: Folds,
+    /// Folds that belong to lines of other groups.
+    beside: Vec<Fold>,
 }
 
 /// The models that show how much they bulge, by the ones they are made from and the values at their corners.
@@ -150,30 +168,34 @@ impl Painter {
         let mut painting = Painting::default();
         let outline = Outline::new(subject.document);
         let prints = self.images.prints(&outline, &setup.library, setup.limit, &mut painting.not_loaded);
-        let chunks: Vec<_> = chunks(entries(subject, &outline, &prints)).collect();
-
-        // A chunk can stay if its lines and the folds around its points are the same.
-        let mut old = std::mem::take(&mut self.chunks);
-        let mut stays: HashSet<LineId> = HashSet::new();
-        for (id, entries) in &chunks {
-            if old.get(id).is_some_and(|chunk| chunk.entries == *entries) {
-                stays.insert(*id);
-            }
-        }
-        let gone = old.iter().filter(|(id, _)| !stays.contains(id)).flat_map(|(_, chunk)| folds_of(&chunk.entries));
-        let come = chunks.iter().filter(|(id, _)| !stays.contains(id)).flat_map(|(_, entries)| folds_of(entries));
-        let touched = self.folds.exchange(gone, come);
+        let items = outline.items.iter().filter(|item| is_drawn(item) && !subject.hidden.lines.contains(&item.line));
+        let (carried, still): (Vec<_>, Vec<_>) =
+            items.partition(|item| subject.carry.is_some_and(|carry| carry.takes(item)));
         let mut maker = Maker { setup, images: &mut self.images, pieces: &mut self.pieces };
-        for (id, entries) in chunks {
-            let stays =
-                |chunk: &Chunk| stays.contains(&id) && !touched.iter().any(|point| chunk.points.contains(point));
-            let chunk =
-                old.remove(&id).filter(stays).unwrap_or_else(|| chunk(&mut maker, subject, &self.folds, entries));
-            painting.scene.instances.extend(chunk.scene.instances.iter().cloned());
-            painting.range = painting.range.into_iter().chain(chunk.range).reduce(Bounds::joined);
-            painting.not_loaded.extend(chunk.missing.iter().cloned());
-            self.chunks.insert(id, chunk);
+        let entry = |item: &&Item, line: &Arc<Line>| entry(subject, item, line, &prints);
+        let still = still.iter().filter_map(|item| Some(entry(item, subject.document.line_at(item.position)?)));
+        let still = still.chain(bodies(subject));
+        if let Some(Carry { what, start, .. }) = subject.carry {
+            // Nothing but its place changes while it is carried, except for the mark of what comes along.
+            let key = (Arc::clone(what), subject.preview.is_empty());
+            if !self
+                .carries
+                .as_ref()
+                .is_some_and(|(before, is_unmarked)| Arc::ptr_eq(before, what) && *is_unmarked == key.1)
+            {
+                let entries = carried.iter().filter_map(|item| Some(entry(item, start.line(item.line)?)));
+                self.carried.paint(&mut maker, subject, entries, Vec::new(), &self.still);
+                self.carries = Some(key);
+            }
+            let beside = carried.iter().filter(|item| what.beside.contains(&item.line));
+            let beside = beside.filter_map(|item| Some(subject.document.line_at(item.position)?.meaning()));
+            self.still.paint(&mut maker, subject, still, Fold::all(beside).collect(), &self.carried);
+        } else {
+            self.still.paint(&mut maker, subject, still, Vec::new(), &self.carried);
+            (self.carried, self.carries) = (Group::default(), None);
         }
+        self.still.show(&mut painting, None);
+        self.carried.show(&mut painting, subject.carry.map(|carry| carry.by));
         if setup.needs.bulges {
             self.bulged = show_bulges(subject, &mut painting.scene, &std::mem::take(&mut self.bulged));
         }
@@ -188,10 +210,100 @@ impl Painter {
                 painting.scene.instances.extend(shown);
             }
         }
-        painting.scene.instances.extend(held_points(subject));
+        // While all of them are carried, they are the same ones in another place.
+        let held = subject.carry.map_or(&subject.selection.points, |carry| &carry.selection.points);
+        let points = held_points(held).map(|model| match self.points.take() {
+            Some(before) if *before == model => before,
+            _ => Arc::new(model),
+        });
+        self.points.clone_from(&points);
+        painting.scene.instances.extend(points.map(|points| Instance {
+            placement: subject.carry.map_or(Placement::IDENTITY, |carry| carry.by).to(),
+            ..Instance::plain(points, UNKNOWN, UNKNOWN)
+        }));
         self.images.clean();
         painting
     }
+}
+
+impl Group {
+    /// Brings the chunks up to date. A chunk can stay if its lines and the folds around its points are the same, and one
+    /// of another group can be taken over then.
+    fn paint(
+        &mut self,
+        maker: &mut Maker<'_>,
+        subject: &Subject<'_>,
+        entries: impl Iterator<Item = Entry>,
+        beside: Vec<Fold>,
+        other: &Self,
+    ) {
+        let old = std::mem::take(&mut self.chunks);
+        let (own, others) = (by_name(&old), by_name(&other.chunks));
+        let chunks = chunks(entries).map(|(id, entries)| {
+            let same = |chunk: &&&Arc<Chunk>| chunk.entries == entries;
+            let [stays, taken] = [&own, &others].map(|chunks| chunks.get(&id).filter(same).copied());
+            (entries, stays, taken)
+        });
+        let chunks: Vec<_> = chunks.collect();
+        let stays: HashSet<_> = chunks.iter().filter_map(|(_, stays, _)| stays.map(Arc::as_ptr)).collect();
+        let gone = old.iter().filter(|chunk| !stays.contains(&Arc::as_ptr(chunk)));
+        let gone = gone.flat_map(|chunk| folds_of(&chunk.entries)).chain(self.beside.iter().copied());
+        let come = chunks.iter().filter(|(_, stays, _)| stays.is_none()).flat_map(|(entries, ..)| folds_of(entries));
+        let touched = self.folds.exchange(gone, come.chain(beside.iter().copied()));
+        self.beside = beside;
+        let folds = &self.folds;
+        let chunks = chunks.into_iter().map(|(entries, stays, taken)| {
+            let stays = stays.filter(|chunk| !touched.iter().any(|point| chunk.points.contains(point)));
+            let is_lit_alike =
+                |chunk: &&Arc<Chunk>| chunk.points.iter().all(|point| folds.is_same_at(&other.folds, point));
+            let known = stays.or_else(|| taken.filter(is_lit_alike));
+            known.cloned().unwrap_or_else(|| Arc::new(chunk(maker, subject, folds, entries)))
+        });
+        self.chunks = chunks.collect();
+    }
+
+    /// Adds everything to a painting, in its own place or somewhere else.
+    fn show(&self, painting: &mut Painting, by: Option<Placement>) {
+        for chunk in &self.chunks {
+            let instances = chunk.scene.instances.iter().cloned();
+            painting.scene.instances.extend(instances.map(|instance| match &by {
+                Some(by) => carried(instance, by),
+                None => instance,
+            }));
+            let range = match &by {
+                Some(by) => chunk.range_at(by),
+                None => chunk.range,
+            };
+            painting.range = painting.range.into_iter().chain(range).reduce(Bounds::joined);
+            painting.not_loaded.extend(chunk.missing.iter().cloned());
+        }
+    }
+}
+
+impl Chunk {
+    /// The box around it in another place.
+    fn range_at(&self, by: &Placement) -> Option<Bounds> {
+        let is_diagonal = (0..3).all(|row| (0..3).all(|column| row == column || by.matrix[row][column] == 0.0));
+        if is_diagonal {
+            self.range.map(|range| range.placed(by))
+        } else {
+            Bounds::around(self.scene.points(&Scene::SHAPES).map(|point| *by * point))
+        }
+    }
+}
+
+/// The same somewhere else.
+fn carried(instance: Instance, by: &Placement) -> Instance {
+    // Pictures on shapes of the part stay where they are, and files take theirs along.
+    let decal = instance
+        .decal
+        .map(|(decal, on)| if instance.tag.is_none() { (decal, (on.to() * *by).to()) } else { (decal, on) });
+    Instance { placement: (*by * instance.placement.to()).to(), decal, ..instance }
+}
+
+/// Chunks by the names of their first lines, which stay when others change.
+fn by_name(chunks: &[Arc<Chunk>]) -> HashMap<LineId, &Arc<Chunk>> {
+    chunks.iter().filter_map(|chunk| Some((chunk.entries.first()?.line.0.id(), chunk))).collect()
 }
 
 fn folds_of(entries: &[Entry]) -> impl Iterator<Item = Fold> {
@@ -208,26 +320,23 @@ fn mark(subject: &Subject<'_>, line: LineId) -> Mark {
     }
 }
 
-/// Everything that is visible, line by line, and then what belongs to lines that draw nothing themselves.
-fn entries<'a>(
-    subject: &'a Subject<'_>,
-    outline: &'a Outline,
-    prints: &'a [Option<Arc<Print>>],
-) -> impl Iterator<Item = Entry> + 'a {
-    let items = outline.items.iter().filter(|item| is_drawn(item) && !subject.hidden.lines.contains(&item.line));
-    let lines = items.filter_map(move |item| {
-        Some(Entry {
-            line: Same(Arc::clone(subject.document.line_at(item.position)?)),
-            manner: Manner { clockwise: item.clockwise, clipped: item.clipped, mark: mark(subject, item.line) },
-            inverted: item.inverted.is_some(),
-            audience: item.audience,
-            print: item.texture.and_then(|at| prints[at].clone()),
-            singles: Singles::of(item.line, subject.selection, subject.hidden),
-            body: None,
-        })
-    });
+/// A line that is drawn, as it is or was, with everything that decides how it looks now.
+fn entry(subject: &Subject<'_>, item: &Item, line: &Arc<Line>, prints: &[Option<Arc<Print>>]) -> Entry {
+    Entry {
+        line: Same(Arc::clone(line)),
+        manner: Manner { clockwise: item.clockwise, clipped: item.clipped, mark: mark(subject, item.line) },
+        inverted: item.inverted.is_some(),
+        audience: item.audience,
+        print: item.texture.and_then(|at| prints[at].clone()),
+        singles: Singles::of(item.line, subject.selection, subject.hidden),
+        body: None,
+    }
+}
+
+/// What belongs to lines that draw nothing themselves.
+fn bodies<'a>(subject: &'a Subject<'_>) -> impl Iterator<Item = Entry> + 'a {
     let bodies = subject.bodies.iter().filter(|(line, _)| !subject.hidden.lines.contains(line));
-    lines.chain(bodies.filter_map(|(id, shapes)| {
+    bodies.filter_map(|(id, shapes)| {
         Some(Entry {
             line: Same(Arc::clone(subject.document.line(*id)?)),
             manner: Manner { clockwise: Some(false), clipped: true, mark: mark(subject, *id) },
@@ -237,7 +346,7 @@ fn entries<'a>(
             singles: Singles::default(),
             body: Some(Same(Arc::clone(shapes))),
         })
-    }))
+    })
 }
 
 /// Cuts lines into groups. Where a group begins depends only on the lines themselves, so that a new line changes only
@@ -422,10 +531,10 @@ fn backdrop_of(backdrop: &Backdrop, decal: Decal, aspect: f64, line_id: LineId, 
     }
 }
 
-fn held_points(subject: &Subject<'_>) -> Option<Instance> {
+fn held_points(points: &BTreeMap<VertexKey, Point>) -> Option<Model> {
     let mut model = Model::default();
-    for point in subject.selection.points.values() {
+    for point in points.values() {
         model.draw(Layer::HeldPoint, dot(point.drawn(), Tag::default()));
     }
-    (!model.is_empty()).then(|| Instance::plain(Arc::new(model), UNKNOWN, UNKNOWN))
+    (!model.is_empty()).then_some(model)
 }

@@ -379,14 +379,13 @@ impl Drawing {
                     &work.decals[&batch.decal.images],
                     &[Uniforms::<DecalValues>::offset(batch.decal.values)],
                 );
-                pass.set_vertex_buffer(0, faces.buffer.slice(..));
+                pass.set_vertex_buffer(0, batch.model.buffer.slice(faces.place.clone()));
                 pass.draw_indexed(0..faces.count * 6, 0, batch.instances.clone());
             }
         });
     }
 
     fn strokes(&self, pass: &mut RenderPass<'_>, work: &Work<'_>, seen: &Seen<'_>, sheets: &BindGroup, is_first: bool) {
-        pass.set_pipeline(&self.pipelines.strokes);
         pass.set_index_buffer(self.corners.slice(..), IndexFormat::Uint32);
         pass.set_vertex_buffer(1, work.instances.slice(..));
         pass.set_bind_group(0, &work.frames, &[Uniforms::<FrameValues>::offset(seen.frame)]);
@@ -397,7 +396,8 @@ impl Drawing {
             pass.set_bind_group(1, &work.styles, &[Uniforms::<StyleValues>::offset(seen.styles + at)]);
             for batch in work.seen_by(seen) {
                 let Some(strokes) = &batch.model.strokes[style.layer as usize] else { continue };
-                pass.set_vertex_buffer(0, strokes.buffer.slice(..));
+                pass.set_pipeline(&self.pipelines.strokes[usize::from(strokes.has_controls)]);
+                pass.set_vertex_buffer(0, batch.model.buffer.slice(strokes.place.clone()));
                 pass.draw_indexed(0..strokes.count * 6, 0, batch.instances.clone());
             }
         }

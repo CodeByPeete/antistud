@@ -178,6 +178,9 @@ fn large_parts_answer_within_a_frame() {
             let offset = Vector([Decimal::new(moved, 1), Decimal::ZERO, Decimal::ZERO]);
             editor.drag(&Placement { matrix, offset }).unwrap();
         });
+        best(&format!("paint while it does: {name}"), Duration::from_millis(3), || {
+            drop(stage.refresh(&editor, &viewing))
+        });
     }
 }
 
@@ -203,5 +206,47 @@ fn large_parts_are_drawn_within_a_frame() {
         best(&format!("draw in {name}"), Duration::from_millis(16), || {
             pollster::block_on(renderer.picture([1440, 900], &[Shot { scene: stage.scene(), view: &view }])).unwrap();
         });
+    }
+}
+
+/// Taking hold and letting go draw everything anew once. Every step between them only sends where it is.
+#[test]
+#[ignore = "needs oracle/setup"]
+fn large_parts_are_drawn_quickly_while_they_move() {
+    let mut renderer = pollster::block_on(viewport::Renderer::new()).unwrap();
+    let mut library = oracle::library();
+    let job = oracle::jobs("flatten").into_iter().find(|job| job.name.starts_with("4510086c")).unwrap();
+    let part = Document::read(&std::fs::read(&job.input).unwrap());
+    oracle::load(&mut library, &part);
+    let mut editor = Editor::new();
+    editor.update_library(|own| *own = library);
+    editor.open("4510086c.dat", None, part);
+    let viewing = Viewing::default();
+    editor.run(&mut Viewing::default(), "select-all").unwrap();
+    let mut stage = Stage::default();
+    let (width, height) = (1440.0, 900.0);
+    let mut draw = |name: &str, editor: &Editor| {
+        let start = Instant::now();
+        stage.refresh(editor, &viewing);
+        let painted = start.elapsed();
+        let camera = stage.fitting(viewing.eye().camera, width, height);
+        let frame = Frame { camera, area: Area { x: 0.0, y: 0.0, width, height } };
+        let view = stage.view(frame, viewing.active, &viewing, &Theme::default());
+        let start = Instant::now();
+        pollster::block_on(renderer.picture([1440, 900], &[Shot { scene: stage.scene(), view: &view }])).unwrap();
+        println!("{name:40} paint {painted:>8.2?} draw {:>8.2?}", start.elapsed());
+    };
+    draw("selected", &editor);
+    draw("again", &editor);
+    for at in 0..3 {
+        editor.grab(&viewing).unwrap();
+        for step in 1..4 {
+            editor
+                .drag(&Placement::at(Vector([Decimal::new(at * 3 + step, 1), Decimal::ZERO, Decimal::ZERO])))
+                .unwrap();
+            draw("step", &editor);
+        }
+        editor.release();
+        draw("let go", &editor);
     }
 }

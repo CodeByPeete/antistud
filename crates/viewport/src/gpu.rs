@@ -1,6 +1,7 @@
 //! How models lie in the memory of the graphics chip.
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::{Arc, Weak};
 
 use bytemuck::{Pod, Zeroable};
@@ -72,16 +73,30 @@ impl FaceVertex {
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct StrokeVertex {
     ends: [[f32; 3]; 2],
-    controls: [[f32; 3]; 2],
     colour: [u8; 4],
     flags: [u32; 2],
+    /// Last, so that strokes without them can be sent without this.
+    controls: [[f32; 3]; 2],
 }
 
 impl StrokeVertex {
     const ATTRIBUTES: [VertexAttribute; 6] = vertex_attr_array![
-        0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 3 => Float32x3, 4 => Unorm8x4, 5 => Uint32x2
+        0 => Float32x3, 1 => Float32x3, 4 => Unorm8x4, 5 => Uint32x2, 2 => Float32x3, 3 => Float32x3
     ];
     pub const LAYOUT: VertexBufferLayout<'static> = layout::<Self>(VertexStepMode::Vertex, &Self::ATTRIBUTES);
+
+    /// The size without controls.
+    const PLAIN: usize = std::mem::offset_of!(Self, controls);
+    /// Without controls. Nobody looks at them then, and the ends stand in for them.
+    const PLAIN_ATTRIBUTES: [VertexAttribute; 6] = {
+        let [start, end, colour, flags, a, b] = Self::ATTRIBUTES;
+        let [a, b] = [VertexAttribute { offset: start.offset, ..a }, VertexAttribute { offset: end.offset, ..b }];
+        [start, end, colour, flags, a, b]
+    };
+    pub const PLAIN_LAYOUT: VertexBufferLayout<'static> = VertexBufferLayout {
+        array_stride: Self::PLAIN as u64,
+        ..layout::<Self>(VertexStepMode::Vertex, &Self::PLAIN_ATTRIBUTES)
+    };
 
     fn of(stroke: &Stroke) -> [Self; 4] {
         let (colour, ink) = split(stroke.ink);
@@ -171,24 +186,43 @@ fn marked(mark: Mark) -> u32 {
     if mark == Mark::None { 0 } else { MARKED }
 }
 
-/// Rectangles in the memory of the graphics chip: four corners each, in the order of [`corner_indices`].
+/// Rectangles in the buffer of a model: four corners each, in the order of [`corner_indices`].
 pub struct Rectangles {
-    pub buffer: wgpu::Buffer,
+    /// Where they are in it.
+    pub place: Range<u64>,
     pub count: u32,
+    /// Whether they are strokes with controls.
+    pub has_controls: bool,
 }
 
 impl Rectangles {
-    fn new<V: Pod>(chip: &Chip, corners: &[[V; 4]]) -> Option<Self> {
-        if corners.is_empty() {
-            return None;
-        }
-        let bytes = bytemuck::cast_slice(corners.as_flattened());
-        Some(Self { buffer: chip.filled(bytes, BufferUsages::VERTEX), count: corners.len() as u32 })
+    /// Puts something at the end of what will be sent.
+    fn new(bytes: &mut Vec<u8>, count: usize, has_controls: bool, add: impl FnOnce(&mut Vec<u8>)) -> Option<Self> {
+        let start = bytes.len() as u64;
+        add(bytes);
+        (count > 0).then_some(Self { place: start..bytes.len() as u64, count: count as u32, has_controls })
+    }
+
+    fn of_faces(bytes: &mut Vec<u8>, faces: &[Face]) -> Option<Self> {
+        Self::new(bytes, faces.len(), false, |bytes| {
+            faces.iter().for_each(|face| bytes.extend_from_slice(bytemuck::bytes_of(&FaceVertex::of(face))));
+        })
+    }
+
+    fn of_strokes(bytes: &mut Vec<u8>, strokes: &[Stroke]) -> Option<Self> {
+        let has_controls = strokes.iter().any(|stroke| stroke.controls.is_some());
+        let size = if has_controls { size_of::<StrokeVertex>() } else { StrokeVertex::PLAIN };
+        Self::new(bytes, strokes.len(), has_controls, |bytes| {
+            let corners = strokes.iter().flat_map(StrokeVertex::of);
+            corners.for_each(|corner| bytes.extend_from_slice(&bytemuck::bytes_of(&corner)[..size]));
+        })
     }
 }
 
 /// A model in the memory of the graphics chip.
 pub struct Uploaded {
+    /// All of its rectangles, as sending one large thing is quicker than many small ones.
+    pub buffer: wgpu::Buffer,
     pub faces: Option<Rectangles>,
     pub strokes: [Option<Rectangles>; Layer::COUNT],
     /// The box around everything, unless it is empty.
@@ -201,11 +235,9 @@ pub struct Uploaded {
 
 impl Uploaded {
     pub fn new(chip: &Chip, model: &Model) -> Self {
-        let faces: Vec<_> = model.faces.iter().map(FaceVertex::of).collect();
-        let strokes = model.strokes.each_ref().map(|strokes| {
-            let corners: Vec<_> = strokes.iter().map(StrokeVertex::of).collect();
-            Rectangles::new(chip, &corners)
-        });
+        let mut bytes = Vec::new();
+        let faces = Rectangles::of_faces(&mut bytes, &model.faces);
+        let strokes = model.strokes.each_ref().map(|strokes| Rectangles::of_strokes(&mut bytes, strokes));
         let corners = model.faces.iter().flat_map(|face| face.corners);
         let ends = model.strokes.iter().flatten().flat_map(|stroke| stroke.ends);
         let inks = || model.faces.iter().map(|face| face.ink);
@@ -217,7 +249,8 @@ impl Uploaded {
             strokes.iter().map(of).fold((0.0, 0), |(sum, dots), length| (sum + length, dots + u32::from(length == 0.0)))
         });
         Self {
-            faces: Rectangles::new(chip, &faces),
+            buffer: chip.filled(&bytes, BufferUsages::VERTEX),
+            faces,
             strokes,
             bounds: Bounds::around(corners.chain(ends)),
             inks: own.into_iter().chain(others).collect(),

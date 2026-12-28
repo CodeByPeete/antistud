@@ -1,5 +1,6 @@
 use std::cell::Cell;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use decimal::Decimal;
 use ldraw::{Document, FileKey, LineId, Point};
@@ -7,6 +8,7 @@ use mesh::Placement;
 use serde::{Deserialize, Serialize};
 use tools::{Grip, Output, Selection, Setup, Tool, pivot};
 
+use crate::carrying::{Carried, Carry};
 use crate::history::{History, Moment, Step};
 
 /// Names an open part for as long as the program runs.
@@ -68,14 +70,31 @@ pub(crate) struct Drag {
     pub middle: Option<Point>,
     /// The lines that aren't selected and move along.
     pub followers: BTreeSet<LineId>,
+    /// What only changes its place.
+    pub carried: Arc<Carried>,
     /// Where it is now, seen from where it was.
     pub by: Placement<Decimal>,
+    /// Whether it was somewhere else since it was grabbed.
+    pub has_moved: bool,
 }
 
 impl Drag {
     /// Where the handles are now.
     pub fn pivot(&self) -> Placement<Decimal> {
         pivot::carried(&self.pivot, &self.by)
+    }
+
+    /// How that is drawn which only changes its place. Nothing before it moves, as then all is there already, and nothing
+    /// if it is mirrored or flat, as that changes the form.
+    pub fn carry(&self) -> Option<Carry<'_>> {
+        let by: Placement = self.by.to();
+        let is_form_kept = self.has_moved && by.matrix.determinant() > 0.0;
+        is_form_kept.then_some(Carry {
+            what: &self.carried,
+            start: &self.start.document,
+            selection: &self.start.selection,
+            by,
+        })
     }
 }
 
