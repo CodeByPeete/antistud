@@ -24,6 +24,8 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
   `choices` (looks, colours, mouse, units). `first-steps` goes from opening a file to saving it.
 - `walks/text.js` does everything in the text and with the row of open parts, `problems.js` search, tools that are tried
   out, header and problems, `looks.js` colours, dark theme and a small window.
+- Tools: `every-tool` uses each one once, by a row with a part, settings and the lines that come out; a new tool only needs
+  a row. `tool-form` tries every kind of field, `make` what is made from nothing, `solids` solid bodies.
 - `walks/drawing.js` shows all that a view can draw. Do it with `webgpu` and with `webgl`: tests only draw with Vulkan.
 - Samples of our own for the original are in `oracle/samples/`; `oracle/java/Views.java` reports what views calculate.
 - `walks/speed.js` measures the largest part (28,499 lines) with a full build. An action must stay below 16 ms.

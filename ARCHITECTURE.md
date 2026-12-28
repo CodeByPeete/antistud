@@ -11,8 +11,11 @@ LDPartEditor by Nils Schmidt (MIT). "The original" means that program, version 1
 - **Edit**: replace, insert or remove lines by id. Typing, dragging, tools and reloading all produce Edits, so undo,
   merging and "what changed" exist once.
 - **Library file and instance**: a file is read once; every use of it is a placement, a colour and a winding.
-- **Operation**: a tool, a pure function from Document, selection and typed settings to an Edit and a report. Its
-  settings are declared once and give the form, the command line options and the checks.
+- **Operation**: a tool, a pure function from an `Input` (Document, library, what is selected and hidden) and typed
+  settings to an Edit and a report. Its settings are declared once and give the form, the command line options and the
+  checks.
+- **Solid**: a body with a volume, for joining and cutting (`mesh`). The `!LPE CSG_…` lines of a part build them (`ldraw`);
+  what a body looks like belongs to the line that puts it somewhere, and is never stored.
 - **Command**: everything a user can do, in one list. Buttons, search, keys, command line and agents are made from it.
 - **Viewing**: how somebody looks at parts. It says nothing about the parts.
 
@@ -25,7 +28,7 @@ Arrows only point down.
 | `decimal` | exact numbers with the original's rules, formulas | everything else |
 | `mesh` | points, planes, placements, `VertexKey`, geometry | LDraw |
 | `ldraw` | the file language, colours, the library, drawing context, `flatten`, inlining, checks and repairs | screens |
-| `tools` | Operations, `Selection`, moving what is selected | screens |
+| `tools` | Operations, `Selection`, moving what is selected | screens, who runs them |
 | `viewport` | drawing models and finding what is under a point | LDraw, this app |
 | `editor` | open parts, history, commands, settings, `Stage` (parts to models), jobs, `Store` | pages, files |
 | `web` | the page, browser files, workers | |
@@ -83,7 +86,18 @@ Arrows only point down.
 - **Content reaches the graphics chip through the queue**, as mapping memory fails if the chip went away. The page then
   gets it ready again.
 - **Settings of a tool are text**, which may be a formula, until the tool reads them. The page, the command line and
-  stored settings share that form.
+  stored settings share that form. A setting has a `Kind`, and the page has one control for each kind, so that no tool
+  needs a form of its own. What a tool can't know, like where the handles are, is only the `Start` of a setting: the app
+  fills it in, and people see and change it.
+- **A tool that is tried changes nothing.** Every change of the part, the selection or a setting makes new `Work`; the
+  result belongs to that work only, so one that comes late is never shown. While new work is done, the last answer stays.
+- **What is written before a line only for it goes with it** (`Document::with_statements`), whichever tool removes it.
+- **Solids are cut by planes with 64-bit floats** and written in the original's rounding. Every piece keeps the plane it
+  was cut from, so cutting again doesn't let it drift. While something is dragged, curves are coarser (`SolidDetail`).
+- **Primitives, rings and texts are calculated, not stored.** `ldraw::primitive` is the one place that knows how a round
+  primitive looks and is called; showing finer curves, the generator and the search for rings all use it.
+- **Searches end by themselves.** Tools limit their steps, never their time, so that the same input gives the same result
+  on every machine.
 
 ## Dependencies
 
@@ -96,6 +110,8 @@ Arrows only point down.
 | `ethnum` | 256-bit steps of exact numbers |
 | `serde`, `serde_json` | jobs, settings, command line answers |
 | `png` | pictures |
+| `spade` | dividing flat outlines into triangles |
+| `skrifa` | outlines of letters |
 | `tracing`, `tracing-wasm`, `console_error_panic_hook` | logs, never with contents of files |
 | `futures-channel`, `pollster` | waiting for the graphics chip and for files |
 | `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | the browser |
