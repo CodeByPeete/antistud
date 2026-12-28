@@ -1,5 +1,6 @@
 //! Places with files, wherever they are, and libraries that are packed into few files.
 
+mod all;
 mod memory;
 mod pack;
 mod packs;
@@ -8,6 +9,7 @@ mod zip;
 use std::fmt;
 use std::sync::Arc;
 
+pub use all::all;
 pub use memory::Memory;
 pub use pack::{Built, LARGEST, Pack, PackedFile, Shelf, build, inflate};
 pub use packs::Packs;

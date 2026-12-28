@@ -4,9 +4,8 @@ use std::collections::BTreeSet;
 
 use dioxus::prelude::{ReadableExt, WritableExt};
 use editor::{Home, Part, PartId, Viewing};
-use futures_util::future::join_all;
 use ldraw::{Document, FileKey, Found, Kind, Layer, reference_name};
-use store::is_inside;
+use store::{all, is_inside};
 use tools::counted;
 
 use crate::app::App;
@@ -116,9 +115,8 @@ impl App {
             let names = documents.iter().flat_map(Document::references).map(|reference| general(&reference.name));
             let new: Vec<String> = names.filter(|name| !is_released(name) && asked.insert(name.clone())).collect();
             let new = new.iter().take(MOST_FILES - read);
-            let found = join_all(
-                new.map(async |name| fetch(self, ["parts", "p"].map(|folder| format!("{folder}/{name}"))).await),
-            );
+            let found =
+                all(new.map(async |name| fetch(self, ["parts", "p"].map(|folder| format!("{folder}/{name}"))).await));
             files.extend(found.await.into_iter().flatten());
         }
         files.reverse();

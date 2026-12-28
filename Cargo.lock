@@ -1075,7 +1075,6 @@ name = "editor"
 version = "0.1.0"
 dependencies = [
  "decimal",
- "futures-util",
  "ldraw",
  "mesh",
  "miniz_oxide 0.8.9",
@@ -3087,7 +3086,6 @@ version = "0.1.0"
 dependencies = [
  "crc32fast",
  "futures-channel",
- "futures-util",
  "ldraw",
  "miniz_oxide 0.8.9",
  "pollster",
@@ -3739,7 +3737,6 @@ dependencies = [
  "dioxus",
  "editor",
  "futures-channel",
- "futures-util",
  "js-sys",
  "ldraw",
  "mesh",

@@ -3,11 +3,10 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use futures_util::future::join_all;
 use ldraw::{Document, FileKey, Layer, Library};
 
 use super::{Filed, Home, Saved, Saving};
-use store::{Store, StoreError};
+use store::{Store, StoreError, all};
 
 /// Which [`Store`] has the files of which [`Layer`], and how their names are spelled there. A layer may have several,
 /// for example an own folder in front of a pack.
@@ -141,7 +140,7 @@ impl<S: Store> Shelves<S> {
     /// What the files of open parts say now, wherever that isn't what they said the last time, for
     /// [`Editor::note_file`](crate::Editor::note_file). Nothing if a file is gone.
     pub async fn changed(&self, files: Vec<Filed>) -> Vec<(Filed, Option<Document>)> {
-        let contents = join_all(files.iter().map(async |file| self.read(&file.home.key()).await)).await;
+        let contents = all(files.iter().map(async |file| self.read(&file.home.key()).await)).await;
         let there = files.into_iter().zip(contents).filter_map(|(file, content)| match content {
             Ok(content) => Some((file, Some(Document::read(&content)))),
             Err(StoreError::Missing(_)) => Some((file, None)),

@@ -4,9 +4,8 @@ use std::collections::BTreeSet;
 
 use dioxus::prelude::{ReadableExt, WritableExt};
 use editor::Shelves;
-use futures_util::future::join_all;
 use ldraw::{FileKey, Layer, Palette};
-use store::{Packs, Shelf, Store, StoreError};
+use store::{Packs, Shelf, Store, StoreError, all};
 
 use crate::app::{App, soon};
 use crate::device;
@@ -122,7 +121,7 @@ impl App {
         let blocks: Vec<String> = blocks.collect();
         for (at, some) in blocks.chunks(MANY).enumerate() {
             let kept: Result<(), _> =
-                join_all(some.iter().map(async |path| device::keep(path).await)).await.into_iter().collect();
+                all(some.iter().map(async |path| device::keep(path).await)).await.into_iter().collect();
             if self.report_as("The library isn't complete yet", kept).is_none() {
                 return;
             }
