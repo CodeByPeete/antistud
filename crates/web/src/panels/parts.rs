@@ -7,9 +7,10 @@ use ldraw::{FileKey, Kind, Layer, Library, reference_name};
 
 use crate::app::{Same, soon, use_app};
 use crate::controls::{Icon, IconButton, NothingFound, SearchField, walk_rows};
+use crate::page;
 
-/// How high every line of the tree is, in pixels.
-const HEIGHT: f64 = 28.0;
+/// How high every line of the tree is, in `rem`.
+const HEIGHT: f64 = 1.75;
 /// So many lines are there above and below those that can be seen, so that the focus can go on to them.
 const SPARE: usize = 12;
 
@@ -48,15 +49,16 @@ pub fn Parts() -> Element {
     });
     let entries = entries.read();
     let (top, height) = seen();
-    let first = ((top / HEIGHT) as usize).saturating_sub(SPARE);
-    let count = (height / HEIGHT) as usize + 2 * SPARE;
+    let line = HEIGHT * use_hook(page::rem);
+    let first = ((top / line) as usize).saturating_sub(SPARE);
+    let count = (height / line) as usize + 2 * SPARE;
     rsx! {
         div { class: "stacked",
             SearchField { label: "Search the parts", hint: "Number or name", words }
             div {
                 class: "tree",
                 role: "group",
-                aria_label: "Parts",
+                aria_label: "Files",
                 onscroll: move |event| seen.set((event.scroll_top(), f64::from(event.client_height()))),
                 onresize: move |event| {
                     if let Ok(size) = event.get_content_box_size() {
@@ -68,8 +70,8 @@ pub fn Parts() -> Element {
                 if entries.is_empty() {
                     NothingFound {}
                 }
-                div { style: "height: {entries.len() as f64 * HEIGHT}px",
-                    div { style: "transform: translateY({first as f64 * HEIGHT}px)",
+                div { style: "height: {entries.len() as f64 * HEIGHT}rem",
+                    div { style: "transform: translateY({first as f64 * HEIGHT}rem)",
                         // A line belongs to its place: names may be the same.
                         for (at , entry) in entries.iter().enumerate().skip(first).take(count) {
                             Line { key: "{at}", entry: entry.clone(), unfolded }

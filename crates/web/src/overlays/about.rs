@@ -3,9 +3,28 @@ use editor::{Command, Mouse, Screen, commands};
 
 use super::Dialog;
 use crate::app::{Overlay, use_app};
-use crate::controls::Row;
+use crate::controls::{Icon, Row};
 use crate::device;
 use crate::library::known_shelves;
+
+/// Where people who make parts find help.
+const ELSEWHERE: [(&str, &str); 4] = [
+    ("How LDraw files are written", "https://www.ldraw.org/article/218.html"),
+    ("What the parts library asks for", "https://www.ldraw.org/article/512.html"),
+    ("What belongs into a header", "https://www.ldraw.org/article/398.html"),
+    ("Forum of the community", "https://forums.ldraw.org/"),
+];
+
+/// A row that opens another page beside this one.
+#[component]
+fn Link(text: String, to: String) -> Element {
+    rsx! {
+        a { class: "row", href: to, target: "_blank", rel: "noreferrer",
+            Icon { name: "open" }
+            span { "{text}" }
+        }
+    }
+}
 
 /// What this program is, who made it and what it is made of.
 #[component]
@@ -35,6 +54,10 @@ pub fn About() -> Element {
                     text: title,
                     onclick: move |()| app.overlay.set(Some(Overlay::Text(title, name))),
                 }
+            }
+            Link { text: "Licences of the libraries in this program", to: "licences.txt" }
+            for (text , to) in ELSEWHERE {
+                Link { key: "{to}", text, to }
             }
             Row { icon: "problem", text: "What went wrong", onclick: move |()| app.overlay.set(Some(Overlay::Screen(Screen::Messages))) }
         }

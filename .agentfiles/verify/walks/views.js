@@ -33,7 +33,7 @@ async (page, url, pictures, start) => {
   await menu(0, 'Four views, text beside'); await shot('text-beside');
   let [views, text] = [await box('.views'), await box('.text')]; check('text on the right', text.x > views.x + views.width - 2 && near(text.height, views.height), { views, text });
   const run = async (name) => { await page.keyboard.press('Control+k'); await page.keyboard.type(name); await page.keyboard.press('Enter'); await page.waitForTimeout(250); };
-  await run('More room for the text'); check('95 %', (await box('.text')).width > 0.94 * (await box('.work')).width);
+  await run('More room for the text'); check('all but what a view needs', near((await box('.views')).width, 12 * 16), await box('.views'));
   await run('More room for the text'); check('as before', near((await box('.text')).width, text.width));
   await run('Same room'); check('the same width', near((await box('.text')).width, (await box('.views')).width));
   await run('Text on the left'); [views, text] = [await box('.views'), await box('.text')]; check('text on the left', text.x < views.x, { views, text }); await shot('text-left');

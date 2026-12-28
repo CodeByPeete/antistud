@@ -3,7 +3,7 @@ use tools::Kind::{Switch, Text};
 use tools::{SettingValue, Settings, choice, settings};
 
 use super::Action::{Ask, Do, Page};
-use super::{Command, Copying, Done, Form, Group, Request, Screen, always, has_lines, has_part};
+use super::{Command, Copying, Done, Form, Group, Request, Screen, always, has_lines, has_part, needs};
 use crate::project::{extract, new_part};
 use crate::settings::whole;
 use crate::{Editor, Home, OwnColours, Part, Problem, Step, Viewing, WrongName};
@@ -16,17 +16,17 @@ table! {
     "import" "Import an STL file" ["Open STL"] [] in Program always, Page(&Request::Open);
     "recent" "Open again" ["Last opened Files/Projects"] ["Alt+O"] in Program always,
         Page(&Request::Show(Screen::Recent));
-    "save" "Save" [] ["Ctrl+S"] |editor| editor.part().is_some_and(Part::is_changed), does!(save);
+    "save" "Save" [] ["Ctrl+S"] |editor| needs(editor, Part::is_changed, SAVED), does!(save);
     "save-as" "Save as" [] ["Ctrl+Shift+S"] has_part, Ask(form!(Place, present_place, save_as));
-    "save-all" "Save everything" ["Save All"] ["Alt+Shift+S"] |editor| editor.changed().next().is_some(),
+    "save-all" "Save everything" ["Save All"] ["Alt+Shift+S"] |editor| editor.changed().next().map(drop).ok_or(SAVED),
         does!(|editor, _| Ok(Request::Save(editor.changed().map(Part::id).collect())));
-    "save-project" "Save the project" ["Save Project Or Selection"] [] |editor| in_project(editor).next().is_some(),
+    "save-project" "Save the project" ["Save Project Or Selection"] [] |editor| in_project(editor).next().map(drop).ok_or(SAVED),
         does!(|editor, _| Ok(Request::Save(in_project(editor).map(Part::id).collect())));
     "export" "Save a copy with all its files" ["Save As ZIP"] [] has_part,
         does!(|editor, _| Ok(Request::Export { part: editor.shown()?.id(), name: None }));
     "rename" "Rename or move" ["Rename / Move"] ["Shift+F2"] has_part, Ask(form!(Place, present_place, rename));
     "revert" "Back to the saved version" ["Revert All Changes / Reload"] []
-        |editor| editor.part().is_some_and(|part| part.is_changed() && !part.is_new()), does!(|editor, _| {
+        |editor| needs(editor, |part| part.is_changed() && !part.is_new(), Problem::Nothing("saved version")), does!(|editor, _| {
             editor.revert(editor.shown()?.id())?;
             Ok("The part is as it was saved. Undo brings your changes back")
         });
@@ -158,6 +158,9 @@ settings! {
         size: u8 = 17, "How many", whole(1, OwnColours::MOST as u32), "";
     }
 }
+
+/// What lacks if everything is saved.
+const SAVED: Problem = Problem::Nothing("change to save");
 
 fn in_project(editor: &Editor) -> impl Iterator<Item = &Part> {
     editor.changed().filter(|part| part.home().layer == Layer::Project)

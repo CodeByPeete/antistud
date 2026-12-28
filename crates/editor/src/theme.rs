@@ -188,6 +188,25 @@ impl Theme {
         ..Self::LIGHT
     };
 
+    /// The colours of what the page writes on the background, and of what is less important there: the words and
+    /// something paler, as long as both can be read.
+    pub fn told(&self) -> [Tone; 2] {
+        /// What people with weak eyes still can read, by the rules of the W3C for pages.
+        const READABLE: f64 = 4.5;
+        /// How much of its colour what is less important keeps. The rest is background.
+        const PALER: f32 = 0.66;
+        let is_readable = |tone: &Tone| contrast(*tone, self.background) >= READABLE;
+        // One of the last two always can be.
+        let inks = [self.words, Self::LIGHT.words, Self::DARK.words, [0.0; 3], [1.0; 3]];
+        let ink = inks.into_iter().find(is_readable).unwrap_or(self.words);
+        let mixed = |share: f32| {
+            let part = |at: usize| ink[at] * share + self.background[at] * (1.0 - share);
+            [part(0), part(1), part(2)]
+        };
+        let mut pale = (0..).map(|step| PALER + 0.05 * step as f32).take_while(|share| *share < 1.0).map(mixed);
+        [ink, pale.find(is_readable).unwrap_or(ink)]
+    }
+
     /// All colours of the views with their names, those together that are seen together.
     pub const TONES: [(&str, &[(&str, ToneOf)]); 6] = [
         (
@@ -251,8 +270,39 @@ impl Theme {
     ];
 }
 
+/// How well two colours can be told apart, from 1 to 21, as the W3C defines it for pages.
+fn contrast(a: Tone, b: Tone) -> f64 {
+    let light = |tone: Tone| {
+        let linear = |part: f32| {
+            let part = f64::from(part);
+            if part <= 0.040_45 { part / 12.92 } else { ((part + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * linear(tone[0]) + 0.7152 * linear(tone[1]) + 0.0722 * linear(tone[2])
+    };
+    let (a, b) = (light(a), light(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
 impl Default for Theme {
     fn default() -> Self {
         Self::LIGHT
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_told_can_be_read_on_every_background() {
+        let steps = || (0..=8).map(|step| step as f32 / 8.0);
+        for theme in [Theme::LIGHT, Theme::DARK] {
+            assert_eq!(theme.told()[0], theme.words, "the usual colours can be");
+            for background in steps().flat_map(|r| steps().flat_map(move |g| steps().map(move |b| [r, g, b]))) {
+                let told = Theme { background, ..theme }.told();
+                assert!(told.iter().all(|tone| contrast(*tone, background) >= 4.5), "{told:?} on {background:?}");
+            }
+        }
+        assert!((contrast([0.0; 3], [1.0; 3]) - 21.0).abs() < 1e-9);
     }
 }

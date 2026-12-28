@@ -102,7 +102,7 @@ pub(crate) use text::show;
 use tools::{Field, Setup, TOOLS, Tool, WrongSetting};
 
 use crate::project::Renaming;
-use crate::{Editor, PartId, Problem, Viewing};
+use crate::{Editor, Part, PartId, Problem, Viewing};
 
 /// Something the user can do. Menus, buttons, search, keys, the command line and agents all use this one list, see
 /// [`commands`].
@@ -118,7 +118,7 @@ pub struct Command {
     pub group: Group,
     /// The usual keys, for example `Ctrl+Shift+Z`.
     pub keys: &'static [&'static str],
-    ready: fn(&Editor) -> bool,
+    ready: fn(&Editor) -> Result<(), Problem>,
     action: Action,
 }
 
@@ -341,21 +341,26 @@ const fn is_meant(name: &str, id: &str) -> bool {
     at == name.len() && (at == id.len() || name[at - 1] == b'-')
 }
 
-const fn always(_: &Editor) -> bool {
-    true
+const fn always(_: &Editor) -> Result<(), Problem> {
+    Ok(())
 }
 
-fn has_part(editor: &Editor) -> bool {
-    editor.part().is_some()
+/// What has to be so in the part that is worked on, and what is wrong if it isn't.
+fn needs(editor: &Editor, is_met: impl FnOnce(&Part) -> bool, or: Problem) -> Result<(), Problem> {
+    if is_met(editor.part().ok_or(Problem::NoPart)?) { Ok(()) } else { Err(or) }
 }
 
-fn has_selection(editor: &Editor) -> bool {
-    editor.part().is_some_and(|part| !part.selection().is_empty())
+fn has_part(editor: &Editor) -> Result<(), Problem> {
+    editor.part().map(drop).ok_or(Problem::NoPart)
 }
 
-/// Whether there are selected lines.
-fn has_lines(editor: &Editor) -> bool {
-    editor.part().is_some_and(|part| !part.selection().lines.is_empty())
+fn has_selection(editor: &Editor) -> Result<(), Problem> {
+    needs(editor, |part| !part.selection().is_empty(), Problem::NothingSelected)
+}
+
+fn has_lines(editor: &Editor) -> Result<(), Problem> {
+    has_selection(editor)?;
+    needs(editor, |part| !part.selection().lines.is_empty(), Problem::OnlyPoints)
 }
 
 const GROUPS: &[&[Command]] = &[
@@ -437,9 +442,14 @@ impl Command {
         self.group == Group::File || matches!(self.id, "undo" | "redo")
     }
 
+    /// Whether it would do something now, or what it lacks.
+    pub fn check(&self, editor: &Editor) -> Result<(), Problem> {
+        (self.ready)(editor)
+    }
+
     /// Whether it would do something now.
     pub fn is_ready(&self, editor: &Editor) -> bool {
-        (self.ready)(editor)
+        self.check(editor).is_ok()
     }
 
     /// Whether what it switches or chooses is so, if it does that.

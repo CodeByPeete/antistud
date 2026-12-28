@@ -18,11 +18,11 @@
 }
 
 .text .tabs-line {
-  padding-right: 8px;
+  padding-right: 0.5rem;
 }
 
 .text .tabs {
-  padding: 0 8px;
+  padding: 0 0.5rem;
 }
 
 .text .tabs-line > .tabs:first-child {
@@ -32,15 +32,15 @@
 .read-only {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 12px;
+  gap: 0.5rem;
+  padding: 0 0.75rem;
   font-weight: 500;
   white-space: nowrap;
 }
 
 .read-only .push {
-  height: 26px;
-  padding: 0 10px;
+  height: 1.625rem;
+  padding: 0 0.625rem;
 }
 
 .place,
@@ -51,7 +51,7 @@
 .place b {
   font-weight: 500;
   color: var(--ink);
-  margin-right: 10px;
+  margin-right: 0.625rem;
 }
 
 .lines {
@@ -66,7 +66,7 @@
   display: block;
   visibility: hidden;
   position: absolute;
-  inset: 36px 0 0;
+  inset: 2.25rem 0 0;
 }
 
 /* The colours of the text, unless the user chose others: `.lines` has the ones that count, without `usual-`. */
@@ -100,7 +100,7 @@
 
 .text .cm-scroller,
 .text .cm-tooltip.cm-tooltip-autocomplete > ul {
-  font: calc(12px * var(--size)) / calc(20px * var(--size)) "JetBrains Mono Variable", monospace;
+  font: calc(0.75rem * var(--size)) / calc(1.25rem * var(--size)) "JetBrains Mono Variable", monospace;
   letter-spacing: 0;
 }
 
@@ -110,7 +110,7 @@
 }
 
 .text .cm-content {
-  padding: 0 0 8px;
+  padding: 0 0 0.5rem;
 }
 
 .text .cm-cursor {
@@ -122,19 +122,19 @@
 }
 
 .text .cm-line {
-  padding: 0 12px 0 0;
+  padding: 0 0.75rem 0 0;
 }
 
 .text .cm-gutters {
   background: var(--text-background);
   color: var(--soft);
   border: 0;
-  padding-left: 8px;
+  padding-left: 0.5rem;
 }
 
 .text .cm-lineNumbers .cm-gutterElement {
-  min-width: 36px;
-  padding: 0 14px 0 0;
+  min-width: 2.25rem;
+  padding: 0 0.875rem 0 0;
   cursor: default;
 }
 
@@ -181,7 +181,7 @@
 .token-warning,
 .token-hint {
   text-decoration: underline wavy 1px var(--level, var(--bad));
-  text-underline-offset: 3px;
+  text-underline-offset: 0.1875rem;
 }
 
 .problem .icon,
@@ -216,7 +216,7 @@
 }
 
 .token-tied {
-  border-radius: 4px;
+  border-radius: 0.25rem;
   box-shadow: 0 0 0 1px var(--text-frame);
 }
 
@@ -240,10 +240,10 @@
 .chip::before {
   content: "";
   display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 3px;
-  margin-right: 5px;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border-radius: 0.1875rem;
+  margin-right: 0.3125rem;
   vertical-align: -1px;
   background: var(--chip);
   box-shadow: inset 0 0 0 1px light-dark(#0002, #fff3);
@@ -251,7 +251,7 @@
 
 .text .cm-tooltip {
   border: 0;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   overflow: hidden;
   background: var(--menu);
   color: var(--ink);
@@ -259,13 +259,13 @@
 }
 
 .text .tip {
-  max-width: 420px;
-  padding: 6px 10px;
+  max-width: 26.25rem;
+  padding: 0.375rem 0.625rem;
   white-space: pre-line;
 }
 
 .text .cm-tooltip.cm-tooltip-autocomplete > ul > li {
-  padding: 3px 10px;
+  padding: 0.1875rem 0.625rem;
 }
 
 .text .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
@@ -276,19 +276,19 @@
 .text .cm-completionDetail {
   color: var(--soft);
   font-style: normal;
-  margin-left: 14px;
+  margin-left: 0.875rem;
 }
 
 .finder {
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 8px 8px 16px;
+  gap: 0.375rem;
+  padding: 0 0.5rem 0.5rem 1rem;
 }
 
 .finder .input {
-  flex: 1 1 160px;
-  max-width: 320px;
-  padding-right: 8px;
+  flex: 1 1 10rem;
+  max-width: 20rem;
+  padding-right: 0.5rem;
 }
 
 .finder .tabs {
@@ -304,21 +304,21 @@
 .text-panel {
   flex: 1;
   overflow: auto;
-  padding: 0 8px 8px;
+  padding: 0 0.5rem 0.5rem;
 }
 
 .form {
   border: 0;
   min-width: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(13.125rem, 1fr));
   align-items: start;
   padding: 0;
 }
 
 .form label {
   flex-wrap: wrap;
-  column-gap: 8px;
+  column-gap: 0.5rem;
 }
 
 .form em {
@@ -328,13 +328,13 @@
 
 .form .input {
   height: auto;
-  min-height: 28px;
+  min-height: 1.75rem;
 }
 
 .form textarea {
   flex: 1;
   min-width: 0;
-  padding: 4px 0;
+  padding: 0.25rem 0;
   border: 0;
   background: none;
   outline: 0;
@@ -346,7 +346,7 @@
 }
 
 .problem {
-  min-height: 32px;
+  min-height: 2rem;
 }
 
 .problem-counts {
@@ -354,25 +354,25 @@
 }
 
 .problem-group {
-  padding-left: 18px;
+  padding-left: 1.125rem;
 }
 
 .problem-go {
   flex: 1;
-  gap: 9px;
+  gap: 0.5625rem;
   min-width: 0;
 }
 
 .problem small {
-  min-width: 16px;
+  min-width: 1rem;
   text-align: right;
 }
 
 .text-action {
-  padding: 2px 8px;
-  border-radius: 6px;
+  padding: 2px 0.5rem;
+  border-radius: 0.375rem;
   background: var(--fill2);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .text-action:hover {
@@ -381,24 +381,24 @@
 }
 
 /* Commands are in the search too, so their buttons go first where there is little room. */
-@container (max-width: 620px) {
+@container (max-width: 38.75rem) {
   .text [role="toolbar"] {
     display: none;
   }
 }
 
-@container (max-width: 480px) {
+@container (max-width: 30rem) {
   .text .tabs-line {
     flex-wrap: wrap;
   }
   .read-only {
     order: 1;
     width: 100%;
-    padding: 0 8px 6px 18px;
+    padding: 0 0.5rem 0.375rem 1.125rem;
   }
 }
 
-@container (max-width: 300px) {
+@container (max-width: 18.75rem) {
   .place {
     display: none;
   }

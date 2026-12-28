@@ -137,6 +137,16 @@ pub fn later(milliseconds: f64, act: impl FnOnce() + 'static) {
     }
 }
 
+/// How many pixels a `rem` takes: 16, unless somebody has chosen a larger or smaller font in the browser.
+pub fn rem() -> f64 {
+    let size = || {
+        let window = web_sys::window()?;
+        let style = window.get_computed_style(&window.document()?.document_element()?).ok()??;
+        style.get_property_value("font-size").ok()?.trim_end_matches("px").parse().ok()
+    };
+    size().unwrap_or(16.0)
+}
+
 /// How wide and high the page is.
 pub fn size() -> Option<[f64; 2]> {
     let window = web_sys::window()?;

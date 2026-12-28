@@ -52,7 +52,7 @@ async (page, url, pictures, start) => {
   }
   await page.keyboard.press('Escape');
   await page.reload(); await ready(); await dialog.getByText('Changes to one.dat are still here').waitFor(); await dialog.getByRole('button', { name: 'Throw them away' }).click();
-  same('it stays', [await background(), await root('--icon')], [dracula, '24px']);
+  same('it stays', [await background(), await root('--icon')], [dracula, '1.5rem']);
 
   // Keys: another one for a command, one that is taken, and the usual one again.
   await find('Keys'); await dialog.getByLabel('Search').fill('new part');
@@ -68,7 +68,7 @@ async (page, url, pictures, start) => {
   await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('one'); await page.keyboard.press('Enter');
   const neighbours = async (act = (field) => field.getAttribute('aria-checked')) => {
     const menu = page.getByRole('button', { name: 'Place of the handles' }); await menu.click();
-    const found = await act(page.getByRole('switch', { name: 'Neighbours follow' })); await menu.click(); return found;
+    const found = await act(page.getByRole('switch', { name: 'Move neighbours too' })); await menu.click(); return found;
   };
   await neighbours((field) => field.click());
   await find('Neither does pasted text'); if (await dialog.getByRole('switch').getAttribute('aria-checked') === 'false') await dialog.getByRole('switch').click(); await page.keyboard.press('Escape');
@@ -88,10 +88,10 @@ async (page, url, pictures, start) => {
   const chunks = []; for await (const chunk of await (await download).createReadStream()) chunks.push(chunk);
   const own = Buffer.concat(chunks); same('the name is in it', JSON.parse(own).author.name, 'Ann Example');
   await find('Reset all settings'); await dialog.getByRole('button', { name: 'Cancel' }).click();
-  same('nothing happened', await root('--icon'), '24px');
+  same('nothing happened', await root('--icon'), '1.5rem');
   await find('Reset all settings'); await dialog.getByRole('button', { name: 'Reset', exact: true }).click();
-  await until('as at the first start', () => root('--icon'), '16px');
-  await choose('settings.json', own); await find('Load settings from a file'); await until('all of them again', () => root('--icon'), '24px');
+  await until('as at the first start', () => root('--icon'), '1rem');
+  await choose('settings.json', own); await find('Load settings from a file'); await until('all of them again', () => root('--icon'), '1.5rem');
   await choose('other.json', Buffer.from('{ no')); await find('Load settings from a file');
   await page.getByRole('status').getByText('There are no settings in other.json').waitFor();
   const original = await page.evaluate(async (url) => [...new Uint8Array(await (await fetch(url)).arrayBuffer())], url + 'cases/original/settings.gz');
@@ -101,7 +101,7 @@ async (page, url, pictures, start) => {
 
   // Another file for the colours, and the official ones again.
   await choose('LDConfig.ldr', Buffer.from('0 !COLOUR Only CODE 4 VALUE #123456 EDGE #000000')); await find('Use another colour file');
-  await page.getByRole('status').getByText('1 colours of LDConfig.ldr are in use').waitFor();
+  await page.getByRole('status').getByText('The file LDConfig.ldr is used now, with 1 colour').waitFor();
   await page.getByRole('tab', { name: 'Colours', exact: true }).click(); await page.getByRole('button', { name: 'Only, 4' }).first().waitFor();
   await page.reload(); await ready(); await dialog.getByRole('button', { name: 'Bring them back' }).click();
   await page.getByRole('tab', { name: 'Colours', exact: true }).click(); await page.getByRole('button', { name: 'Only, 4' }).first().waitFor();
@@ -120,7 +120,7 @@ async (page, url, pictures, start) => {
   await page.evaluate(() => { window.print = () => (window.printed = true); }); await dialog.getByRole('button', { name: 'Print or save as PDF' }).click();
   check('it can be printed', await page.evaluate(() => window.printed)); await page.emulateMedia({ media: 'print' }); await shot('settings-print'); await page.emulateMedia({ media: null });
   await page.keyboard.press('Escape');
-  await find('What went wrong'); await dialog.getByText('There are no colours in nothing.ldr').waitFor(); await page.keyboard.press('Escape');
+  await find('What went wrong'); await dialog.getByRole('paragraph').getByText('There are no colours in nothing.ldr').waitFor(); await page.keyboard.press('Escape');
   await find('About this program'); await dialog.getByText('LDPartEditor by Nils Schmidt').waitFor(); await shot('settings-about');
   await dialog.getByRole('button', { name: 'CC BY 4.0' }).click(); await dialog.getByText('Creative Commons').first().waitFor(); await page.keyboard.press('Escape');
   // A slider that begins just above zero still gives whole numbers.

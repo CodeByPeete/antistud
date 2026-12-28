@@ -1,6 +1,7 @@
 use dioxus::prelude::*;
 use editor::{Command, command};
 
+use super::canvas::Canvas;
 use super::menus::arrangement;
 use crate::app::{use_app, use_viewing};
 use crate::controls::Icon;
@@ -75,8 +76,15 @@ pub fn ViewTools() -> Element {
         };
         arrangement(viewing).unwrap_or(alike)
     });
+    // They stand below a ruler as well as the names do.
+    let canvas = use_context::<Canvas>();
+    let top = use_viewing(move |viewing| {
+        let room = *canvas.room.read();
+        let corner = viewing.frame_at(room, [room.width - 1.0, 0.0]);
+        corner.map_or(0.0, |(eye, _)| viewing.eyes[eye].display.border())
+    });
     rsx! {
-        div { class: "view-tools",
+        div { class: "view-tools", style: "margin-top: {top}px",
             MenuButton { menu: Menu::Layout, icon: icon(), text: "Layout", optional: true }
             MenuButton { menu: Menu::Display, icon: "eye", text: "Display", optional: true }
         }

@@ -25,7 +25,7 @@ async (page, url, pictures, start) => {
   await put('2 24 0 0 0 1 0 0\nnot a line'); await says('names the line', 'line 2 of what was copied'); same('adds nothing', (await lines()).length, 5);
 
   // Names and explanations of tools.
-  await page.keyboard.press('Control+k'); await page.getByRole('textbox', { name: 'Search' }).fill('rotate'); await soon();
+  await page.keyboard.press('Control+k'); await page.getByRole('combobox', { name: 'Search' }).fill('rotate'); await soon();
   const rows = await page.locator('.commands .row').evaluateAll((all) => all.map((row) => row.querySelector('span')?.innerText)); same('no name is there twice', rows.length, new Set(rows).size); await page.keyboard.press('Escape');
   await tab('Tools'); await write('0 Tools', '4 4 -5 -20 -5 -5 -20 5 5 -20 5 5 -20 -5', '4 16 -20 0 -20 -20 0 20 20 0 20 20 0 -20'); await line(1).click();
   await run('Look from above'); await press('Cut with a stencil', right); const seen = right.locator('.field', { hasText: 'Seen from' }).getByRole('button');

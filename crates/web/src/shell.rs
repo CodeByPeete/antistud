@@ -11,12 +11,14 @@ use crate::panels::{Colours, Parts, Primitives, SelectionPanel, Tools};
 use crate::text::TextPlace;
 use crate::views::{Canvas, Views};
 use crate::welcome::Welcome;
-use crate::{device, keyboard, page, safety, settings, window, work};
+use crate::{device, focus, keyboard, page, safety, settings, window, work};
 
 /// How wide a side can be, in pixels.
 const SIDES: [f64; 2] = [180.0, 420.0];
-/// Up to this width of the page only one side is open at first, but not where there is room for a single place anyway.
-const NARROW: [f64; 2] = [640.0, 1000.0];
+/// How wide and how high the views stay beside the text, in `rem`: enough for their name and their tools.
+const LEAST: [f64; 2] = [12.0, 7.5];
+/// Where only one side is open at first: there is room for both only without the views, but for more than a single place.
+const NARROW: &str = "(40em < width <= 62.5em) and (height > 30em)";
 
 /// The whole page.
 #[component]
@@ -25,6 +27,7 @@ pub fn Shell() -> Element {
     use_hook(|| {
         soon(app.start());
         keyboard::listen(app);
+        focus::keep();
         close_left_side(app);
     });
     safety::use_safety(app);
@@ -45,6 +48,7 @@ pub fn Shell() -> Element {
         ("no-views", !places.views),
         ("text-beside", is_beside),
         ("text-first", is_beside && places.text_side == TextSide::Left),
+        ("shows-views", places.narrow == NarrowPlace::Views),
         ("shows-left", places.narrow == NarrowPlace::Library),
         ("shows-text", places.narrow == NarrowPlace::Text),
         ("empty", is_empty()),
@@ -100,8 +104,7 @@ fn use_followed_parts(mut app: App) {
 }
 
 fn close_left_side(mut app: App) {
-    let [width, _] = page::size().unwrap_or_default();
-    if NARROW[0] < width && width <= NARROW[1] {
+    if page::matches(NARROW) {
         app.viewing.write().places.left = false;
     }
 }
@@ -130,7 +133,7 @@ fn Work(places: Places, is_empty: bool) -> Element {
     rsx! {
         main {
             class: "work",
-            style: "--t: {share * 100.0}%",
+            style: "--share: {share * 100.0}%; --least: {LEAST[usize::from(!is_beside)]}rem",
             onresize: move |event| {
                 if let Ok(size) = event.get_content_box_size() {
                     room.set([size.width, size.height]);
@@ -163,6 +166,8 @@ fn Work(places: Places, is_empty: bool) -> Element {
                     reversed: places.text_side != TextSide::Left,
                     onchange: move |pixels: f64| {
                         let [least, most] = Places::SHARES;
+                        // The views keep some room, see `--t`.
+                        let most = most.min(1.0 - page::rem() * LEAST[usize::from(!is_beside)] / size.max(1.0)).max(least);
                         let share = (pixels / size.max(1.0)).clamp(least, most);
                         app.viewing.write().places.text_share = share;
                     },
@@ -204,6 +209,7 @@ fn SideDividers(places: Places) -> Element {
 fn Narrow(place: NarrowPlace) -> Element {
     let mut app = use_app();
     let places = [
+        (NarrowPlace::Views, "eye", "Part"),
         (NarrowPlace::Library, "subpart", "Library"),
         (NarrowPlace::Change, "face", "Change"),
         (NarrowPlace::Text, "text", "Text"),
@@ -245,7 +251,9 @@ fn Top() -> Element {
     rsx! {
         header { class: "top",
             IconButton { icon: "menu", label: "Menu", onclick: move |()| app.overlay.set(Some(Overlay::Menu)) }
-            IconButton { icon: "panel-left", label: "Left side", onclick: move |()| app.run(command!("left-side")) }
+            span { class: "optional",
+                IconButton { icon: "panel-left", label: "Left side", onclick: move |()| app.run(command!("left-side")) }
+            }
             OpenParts {}
             if is_review {
                 button { class: "push", onclick: move |_| app.run(command!("end-review")), "End the review" }
@@ -258,7 +266,9 @@ fn Top() -> Element {
             for (command, keys) in [(command!("undo"), "Ctrl+Z"), (command!("redo"), "Ctrl+Y")] {
                 IconButton { icon: command.id, label: command.title, keys, disabled: !command.is_ready(&editor), onclick: move |()| app.run(command) }
             }
-            IconButton { icon: "panel-right", label: "Right side", onclick: move |()| app.run(command!("right-side")) }
+            span { class: "optional",
+                IconButton { icon: "panel-right", label: "Right side", onclick: move |()| app.run(command!("right-side")) }
+            }
         }
     }
 }
@@ -371,7 +381,7 @@ fn LeftSide() -> Element {
             chosen: SHELVES.iter().position(|(shelf, _)| *shelf == shown).unwrap_or_default(),
             onchoose: move |at: usize| app.shelf.set(SHELVES[at].0),
         }
-        div { class: "panel",
+        div { class: "panel", role: "group", aria_label: SHELVES.iter().find(|(shelf, _)| *shelf == shown).map(|(_, name)| *name),
             match shown {
                 Shelf::Parts => rsx! { Parts {} },
                 Shelf::Primitives => rsx! { Primitives {} },
@@ -393,7 +403,7 @@ fn RightSide() -> Element {
     };
     rsx! {
         Tabs { label: "Change", names: vec!["Selection".into(), "Tools".into()], chosen: usize::from(tools), onchoose: choose }
-        div { class: "panel",
+        div { class: "panel", role: "group", aria_label: if tools { "Tools" } else { "Selection" },
             if tools {
                 Tools {}
             } else {

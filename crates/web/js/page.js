@@ -11,6 +11,7 @@ import "../style/overlays.css";
 import "../style/dialogs.css";
 import "../style/library.css";
 import "../style/small.css";
+import "../style/contrast.css";
 import start, { start_page } from "web.js";
 
 const place = document.getElementById("start");

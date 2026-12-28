@@ -16,11 +16,33 @@
   background: var(--view);
 }
 
+/* What stands on the background itself has colours that can be read on it. */
+:is(.view-name, .view-tools, .status, .guide, .view-divider, .welcome) {
+  --ink: var(--told);
+  --soft: var(--told-pale);
+  --line: color-mix(in srgb, var(--told) 10%, transparent);
+  --fill: color-mix(in srgb, var(--told) 6%, transparent);
+  --fill2: color-mix(in srgb, var(--told) 9%, transparent);
+}
+
+/* The part may lie behind it. */
+:is(.view-name, .view-tools, .status, .guide) {
+  --around: 0 0 2px var(--view);
+  text-shadow: var(--around), var(--around), var(--around), var(--around);
+}
+
+.view-tools .icon {
+  filter: drop-shadow(var(--around)) drop-shadow(var(--around));
+}
+
 .view-name {
   position: absolute;
-  padding: 4px 8px;
-  margin: 7px;
-  border-radius: 7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.25rem 0.5rem;
+  margin: 0.4375rem;
+  border-radius: 0.4375rem;
 }
 
 .view-divider {
@@ -34,24 +56,24 @@
 
 .view-tools {
   position: absolute;
-  right: 8px;
-  top: 8px;
+  right: 0.5rem;
+  top: 0.5rem;
   display: flex;
   gap: 2px;
 }
 
 .view-tools button {
-  height: 28px;
-  padding: 0 9px;
-  border-radius: 7px;
+  height: 1.75rem;
+  padding: 0 0.5625rem;
+  border-radius: 0.4375rem;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 0.4375rem;
 }
 
 .dock {
   position: absolute;
-  bottom: 14px;
+  bottom: 0.875rem;
   inset-inline: 0;
   margin-inline: auto;
   width: max-content;
@@ -60,70 +82,68 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 4px;
-  border-radius: 12px;
+  padding: 0.25rem;
+  border-radius: 0.75rem;
   background: var(--menu);
-  backdrop-filter: blur(16px) saturate(1.4);
   box-shadow: var(--shadow);
-  max-width: calc(100% - 16px);
+  max-width: calc(100% - 1rem);
 }
 
 /* What the views show isn't in the part yet. */
 .preview {
   position: absolute;
-  top: 8px;
+  top: 0.5rem;
   inset-inline: 0;
   margin-inline: auto;
   width: max-content;
-  max-width: calc(100% - 16px);
+  max-width: calc(100% - 1rem);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 4px 4px 12px;
-  border-radius: 12px;
+  gap: 0.5rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  border-radius: 0.75rem;
   color: var(--ink);
   background: var(--menu);
-  backdrop-filter: blur(16px) saturate(1.4);
   box-shadow: var(--shadow);
 }
 
 .preview .apply {
   width: auto;
-  height: 28px;
-  padding: 0 12px;
+  height: 1.75rem;
+  padding: 0 0.75rem;
 }
 
 .dock button {
-  height: 30px;
-  min-width: 32px;
+  height: 1.875rem;
+  min-width: 2rem;
   justify-content: center;
-  padding: 0 8px;
-  border-radius: 8px;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 0.4375rem;
 }
 
 .dock .separator {
   width: 1px;
-  height: 16px;
+  height: 1rem;
   background: var(--line);
-  margin: 0 4px;
+  margin: 0 0.25rem;
 }
 
 .status {
   position: absolute;
-  left: 16px;
-  bottom: 18px;
+  left: 1rem;
+  bottom: 1.125rem;
   display: flex;
   /* What doesn't fit beside the place stands above it. */
   flex-wrap: wrap-reverse;
-  gap: 2px 8px;
+  gap: 2px 0.5rem;
   pointer-events: none;
   align-items: end;
   white-space: nowrap;
   /* Up to the tools of the hand in the middle. */
-  max-width: calc(50% - 289px);
+  max-width: calc(50% - 18.0625rem);
 }
 
 .status .notes {
@@ -131,11 +151,12 @@
   text-wrap: balance;
 }
 
-:is(.notes, .guide) span + span::before {
+:is(.notes, .guide) span + span::before,
+.guide b + span:not(:empty)::before {
   content: " · ";
 }
 
-.status b {
+:is(.status, .guide) b {
   font-weight: 450;
   color: var(--ink);
 }
@@ -151,11 +172,11 @@
 
 .position {
   display: flex;
-  gap: 5px;
+  gap: 0.3125rem;
 }
 
 .position b {
-  min-width: 28px;
+  min-width: 1.75rem;
 }
 
 .status button {
@@ -166,7 +187,7 @@
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 60px;
+  bottom: 3.75rem;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -231,7 +252,7 @@
 }
 
 .sketches .quiet {
-  color: color-mix(in srgb, var(--soft) 55%, transparent);
+  color: color-mix(in srgb, var(--told-pale) 55%, transparent);
 }
 
 .sketches .held {
@@ -250,13 +271,13 @@
 .sketches text:not(.on-colour) {
   paint-order: stroke;
   stroke: var(--view);
-  stroke-width: 3px;
+  stroke-width: 0.1875rem;
   stroke-linejoin: round;
 }
 
 .sketches text {
   font:
-    600 11px "Inter Variable",
+    600 0.6875rem "Inter Variable",
     sans-serif;
   text-anchor: middle;
   dominant-baseline: central;
@@ -265,19 +286,20 @@
 .band {
   position: absolute;
   border: 1.5px solid var(--band);
-  border-radius: 3px;
+  border-radius: 0.1875rem;
   background: color-mix(in srgb, var(--band) 14%, transparent);
   pointer-events: none;
 }
 
 .motion {
   position: absolute;
-  transform: translate(16px, 16px);
-  padding: 3px 8px;
-  border-radius: 7px;
+  font-style: normal;
+  transform: translate(1rem, 1rem);
+  padding: 0.1875rem 0.5rem;
+  border-radius: 0.4375rem;
   background: var(--menu);
   box-shadow: var(--shadow);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   white-space: nowrap;
   pointer-events: none;

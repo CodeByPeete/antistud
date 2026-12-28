@@ -45,7 +45,7 @@
     check, same, until, ready, soon,
     shot: (picture) => page.screenshot({ path: `${pictures}/${picture}.png` }),
     // Runs a command by its name, as a user finds it.
-    find: async (words) => { await page.keyboard.press('Control+k'); await page.getByRole('textbox', { name: 'Search' }).fill(words); await page.keyboard.press('Enter'); },
+    find: async (words) => { await page.keyboard.press('Control+k'); await page.getByRole('combobox', { name: 'Search' }).fill(words); await page.keyboard.press('Enter'); },
     // The lines of the text, however many of them are on the screen.
     text: () => page.locator('.cm-content').evaluate((element) => element.cmTile?.view?.state.doc.toString() ?? element.innerText),
     // Opens a file that lies in the browser's own storage, as if somebody had picked it. It has a text, lines, or the
@@ -103,8 +103,8 @@
     run: async (command) => { await page.evaluate(() => document.activeElement?.blur()); await helpers.find(command); await soon(200); },
     press: async (button, within = page) => { await within.getByRole('button', { name: button, exact: true }).first().click(); await soon(); },
     box: (selector, nth = 0) => page.locator(selector).nth(nth).boundingBox(),
-    notes: () => page.locator('.status .notes span').allInnerTexts().then((notes) => notes.join(' · ')),
-    guide: () => page.locator('.guide span').allInnerTexts().then((notes) => notes.join(' · ')),
+    notes: () => page.locator('.status :is(.notes span, .zoom)').allInnerTexts().then((notes) => notes.join(' · ')),
+    guide: () => page.locator('.guide :is(b, span span)').allInnerTexts().then((notes) => notes.join(' · ')),
     position: async () => (await page.locator('.status .position b').allTextContents()).map(Number),
     // Looks from the front, with room around the part, and answers with a function that finds whole numbers x and y of the
     // part on the page.

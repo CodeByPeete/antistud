@@ -33,10 +33,17 @@ pub fn Status() -> Element {
                 }
             }
             button { title: "Change the unit", onclick: move |_| app.run(command!("next-unit")), "{unit().name()}" }
+            // Only this is news. Whatever else changes with every movement would be read out all the time.
             span { class: "notes", role: "status", for note in &status.notes { span { "{note}" } } }
+            if let Some(zoom) = &status.zoom {
+                span { class: "zoom", "{zoom}" }
+            }
         }
-        if !status.guide.is_empty() {
-            p { class: "guide", role: "status", for sentence in &status.guide { span { "{sentence}" } } }
+        div { class: "guide",
+            if let Some(length) = &status.length {
+                b { "{length}" }
+            }
+            span { role: "status", for sentence in &status.guide { span { "{sentence}" } } }
         }
     }
 }

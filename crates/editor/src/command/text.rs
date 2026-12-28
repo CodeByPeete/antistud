@@ -5,7 +5,7 @@ use ldraw::{Change, Edit, Found, Inlining, LineId, Meaning, inline, restore};
 use tools::{Select, counted};
 
 use super::Action::{Do, Page};
-use super::{Command, Group, Request, always, has_part, has_selection};
+use super::{Command, Group, Request, always, has_part, has_selection, needs};
 use crate::{Editor, Keys, Mark, Part, Places, Problem, Show, Span, Step, Tab, Viewing};
 
 table! {
@@ -65,20 +65,21 @@ table! {
     "show-in-text" "Show in the text" ["Show Selection in Text Editor"] [] in Select has_selection,
         does!(show_selected);
     "join-lines" "Put the lines together" ["Join Selection (Text Editor)"] [] in Edit
-        |editor| can_write(editor) && has_selection(editor), does!(join);
-    "reopen" "Open the closed part again" [] [] in File Editor::can_reopen, does!(|editor, _| editor.reopen());
+        |editor| can_write(editor).and_then(|()| has_selection(editor)), does!(join);
+    "reopen" "Open the closed part again" [] [] in File |editor| if editor.can_reopen() { Ok(()) } else { Err(Problem::Nothing("closed part")) }, does!(|editor, _| editor.reopen());
 }
 
-fn ties_point(editor: &Editor) -> bool {
-    editor.part().is_some_and(Part::ties_point)
+fn ties_point(editor: &Editor) -> Result<(), Problem> {
+    needs(editor, Part::ties_point, Problem::Nothing("point that changes in several lines"))
 }
 
-fn can_write(editor: &Editor) -> bool {
-    editor.part().is_some_and(|part| !part.is_read_only())
+fn can_write(editor: &Editor) -> Result<(), Problem> {
+    needs(editor, |part| !part.is_read_only(), Problem::ReadOnly)
 }
 
-fn has_marked(editor: &Editor) -> bool {
-    can_write(editor) && editor.part().is_some_and(|part| !part.marked.is_empty())
+fn has_marked(editor: &Editor) -> Result<(), Problem> {
+    can_write(editor)?;
+    needs(editor, |part| !part.marked.is_empty(), Problem::Nothing("line with the cursor"))
 }
 
 fn find(_: &mut Editor, viewing: &mut Viewing) -> Result<(), Problem> {
@@ -98,7 +99,7 @@ fn untie(editor: &mut Editor, _: &mut Viewing) -> Result<String, Problem> {
 }
 
 fn tie(editor: &mut Editor, viewing: &mut Viewing) -> Result<String, Problem> {
-    if ties_point(editor) {
+    if ties_point(editor).is_ok() {
         return untie(editor, viewing);
     }
     let count = editor.tie_point(None)?;

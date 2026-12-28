@@ -11,10 +11,14 @@ use crate::{Addition, Aim, Editor, Part, Unit, Viewing};
 pub struct Status {
     /// The place under the pointer where something new would go, in the chosen unit.
     pub place: Option<[String; 3]>,
-    /// Everything else, the most important first.
+    /// What is news when it changes, the most important first.
     pub notes: Vec<String>,
+    /// How large the part is seen.
+    pub zoom: Option<String>,
     /// How something goes on that was begun.
     pub guide: Vec<String>,
+    /// How long the line is that is being added.
+    pub length: Option<String>,
 }
 
 /// Steps below this are so small that numbers must not be tidied up.
@@ -33,18 +37,17 @@ impl Status {
         let mut notes = Vec::new();
         let measuring = "Draw or select a line on the picture whose real length you know";
         let measuring = viewing.measuring.map(|_| measuring.to_owned());
-        let guide =
-            [measuring, putting(viewing), adding(viewing), adding_keys(viewing)].into_iter().flatten().collect();
+        let guide = [measuring, putting(viewing), adding_keys(viewing)].into_iter().flatten().collect();
         notes.extend(selected);
         if let Some((part, frame)) = editor.part().zip(frame) {
             notes.extend(selected_points(part, frame, viewing.unit));
         }
+        if viewing.handling.takes_neighbours && editor.part().is_some_and(|part| !part.selection().is_empty()) {
+            notes.push("Neighbours move too".to_owned());
+        }
         notes.extend(filter(viewing).map(str::to_owned));
         if viewing.snap.steps().shift < TINY {
             notes.push("Steps below .001: numbers are not tidied up".to_owned());
-        }
-        if let Some(frame) = frame {
-            notes.push(format!("{} %", rounded(frame.camera.scale / 10.0, 2)));
         }
         // Where the next point goes can be a point that is there, or on a surface.
         let next = viewing.adding.as_ref().and_then(|adding| adding.next);
@@ -52,13 +55,25 @@ impl Status {
             let place = next.unwrap_or_else(|| viewing.snap.place(frame.unproject(x, y)));
             place.0.map(|value| length(value, viewing.unit, 4))
         });
-        Self { place, notes, guide }
+        Self {
+            place,
+            notes,
+            zoom: frame.map(|frame| percent(frame.camera.scale / 10.0)),
+            guide,
+            length: length_added(viewing),
+        }
     }
 }
 
 /// A length in a unit.
 fn length(value: Decimal, unit: Unit, places: i32) -> String {
     rounded(value.to_f64() * unit.per_ldu(), places)
+}
+
+/// A share with two places, or two digits if it is so small that these would be zeros.
+fn percent(value: f64) -> String {
+    let zeros = -value.log10().floor();
+    format!("{} %", rounded(value, if zeros.is_finite() { (zeros as i32 + 1).max(2) } else { 2 }))
 }
 
 fn rounded(value: f64, places: i32) -> String {
@@ -145,7 +160,7 @@ fn putting(viewing: &Viewing) -> Option<String> {
 }
 
 /// How long the line is that is being added.
-fn adding(viewing: &Viewing) -> Option<String> {
+fn length_added(viewing: &Viewing) -> Option<String> {
     let adding = viewing.adding.as_ref()?;
     let (Addition::Shape(ShapeKind::Line | ShapeKind::Distance), [first], Some(next)) =
         (&adding.what, &adding.points[..], adding.next)
@@ -192,7 +207,7 @@ mod tests {
     #[test]
     fn selected_points_are_told_from_top_to_bottom_with_fewer_places_the_more_there_are() {
         let one = notes(points(&[["1.23456", "-2", "3.5"]]), |_| {});
-        assert_eq!(one, ["1 point", "(1.2346; -2; 3.5)", "1 %"]);
+        assert_eq!(one, ["1 point", "(1.2346; -2; 3.5)"]);
         let two = notes(points(&[["1.236", "5", "0"], ["7", "-2", ".004"]]), |_| {});
         assert_eq!(two[1], "(7; -2; 0) (1.24; 5; 0)");
         let four = [["9.6", "0", "0"], ["1.4", "0", "0"], ["2", "-8", "0"], ["3", "4.1", "0"]];
@@ -223,8 +238,20 @@ mod tests {
             viewing.snap.size = SnapSize::Fine;
             viewing.snap.steps[0].shift = Decimal::new(9, 4);
         });
+        let point = || points(&[["1", "2", "3"]]);
+        let neighbours = notes(point(), |viewing| viewing.handling.takes_neighbours = true);
+        assert_eq!(neighbours[2], "Neighbours move too");
+        assert_eq!(notes(point(), |_| {}).len(), 2);
         assert_eq!(tiny[0], "Steps below .001: numbers are not tidied up");
-        assert_eq!(notes(Selection::default(), |viewing| viewing.snap.steps[1].shift = TINY).len(), 1);
+        assert_eq!(notes(Selection::default(), |viewing| viewing.snap.steps[1].shift = TINY).len(), 0);
+    }
+
+    #[test]
+    fn no_zoom_is_told_as_nothing() {
+        assert_eq!(
+            [1.0, 0.255, 0.01, 0.000_123, 10_000.0].map(percent),
+            ["1 %", ".26 %", ".01 %", ".00012 %", "10000 %"]
+        );
     }
 
     #[test]

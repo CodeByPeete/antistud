@@ -5,6 +5,7 @@ mod app;
 mod controls;
 mod device;
 mod files;
+mod focus;
 mod folder;
 mod inputs;
 mod keyboard;

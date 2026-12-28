@@ -31,10 +31,10 @@ wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = [
     "AddEventListenerOptions", "Blob", "BroadcastChannel", "CanvasRenderingContext2d", "Clipboard", "ClipboardEvent", "CssStyleDeclaration",
-    "CustomEvent", "DataTransfer", "DataTransferItem", "DataTransferItemList", "DomRect", "DragEvent", "Element",
+    "CustomEvent", "DataTransfer", "DataTransferItem", "DataTransferItemList", "DomRect", "DomRectList", "DragEvent", "Element",
     "EventTarget", "File", "FileSystemDirectoryHandle", "FileSystemFileHandle",
-    "FileSystemHandle", "FileSystemHandleKind", "FocusEvent", "HtmlCanvasElement", "HtmlDialogElement",
+    "FileSystemHandle", "FileSystemHandleKind", "FocusEvent", "FocusOptions", "HtmlCanvasElement", "HtmlDialogElement",
     "HtmlElement", "HtmlInputElement", "ImageData", "KeyboardEvent", "Location", "MediaQueryList", "MessageEvent",
-    "MouseEvent", "Navigator", "PointerEvent", "ScrollIntoViewOptions", "ScrollLogicalPosition", "Storage",
+    "MouseEvent", "MutationObserver", "MutationObserverInit", "Navigator", "PointerEvent", "ScrollIntoViewOptions", "ScrollLogicalPosition", "Storage",
     "StorageEvent", "UrlSearchParams", "Window", "Worker", "WorkerOptions", "WorkerType", "console",
 ] }

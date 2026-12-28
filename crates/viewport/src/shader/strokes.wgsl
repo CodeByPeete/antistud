@@ -27,10 +27,17 @@ struct StrokePoint {
     @location(4) @interpolate(flat) end: vec3f,
 }
 
-// Whether both controls are on the same side of the stroke for who looks in this direction.
+// Whether a stroke along `way` with these controls is the fold that somebody sees, who sees the controls this far
+// `beside` it. `is_shown` in pick.rs does the same.
+fn is_shown(beside: vec2f, way: vec3f, c: vec3f, d: vec3f) -> bool {
+    // Seen from the edge of both surfaces, they only end here if they fold back.
+    if all(abs(beside) < vec2f(1e-3)) { return dot(cross(way, c), cross(way, d)) >= 0.0; }
+    return beside.x * beside.y >= -1e-6;
+}
+
 fn is_seen_from(direction: vec3f, way: vec3f, c: vec3f, d: vec3f) -> bool {
     let across = normalize(cross(way, direction));
-    return dot(c, across) * dot(d, across) >= -1e-6;
+    return is_shown(vec2f(dot(c, across), dot(d, across)), way, c, d);
 }
 
 @vertex
@@ -61,12 +68,13 @@ fn stroke_vertex(
     if style.source == STROKE_RANDOM_SHAPES { out.colour = vec4f(random_shape(flags.y, instance), 1.0); }
     if style.source == STROKE_RANDOM_INSTANCES { out.colour = vec4f(random_instance(flags.y, instance), 1.0); }
     if (flags.x & CONDITIONAL) != 0u {
-        let c = placed(instance, control_a);
-        let d = placed(instance, control_b);
+        let way = end_placed - start_placed;
+        let c = placed(instance, control_a) - start_placed;
+        let d = placed(instance, control_b) - start_placed;
         // On the screen, as that stays exact for the smallest strokes.
-        let in_c = (projected(c) * in_picture + middle).xy - a.xy;
-        let in_d = (projected(d) * in_picture + middle).xy - a.xy;
-        let is_seen = dot(in_c, across) * dot(in_d, across) >= -1e-6;
+        let in_c = (projected(c + start_placed) * in_picture + middle).xy - a.xy;
+        let in_d = (projected(d + start_placed) * in_picture + middle).xy - a.xy;
+        let is_seen = is_shown(vec2f(dot(in_c, across), dot(in_d, across)), way, c, d);
         if style.is_ruled != 0u && !is_seen {
             out.position = vec4f(2.0, 2.0, 2.0, 1.0);
             return out;
@@ -75,7 +83,7 @@ fn stroke_vertex(
             var memory = 2;
             for (var at = 0u; at < frame.seen; at++) {
                 let direction = frame.seen_from[at].xyz;
-                if is_seen_from(direction, end_placed - start_placed, c - start_placed, d - start_placed) {
+                if is_seen_from(direction, way, c, d) {
                     memory = 1;
                     break;
                 }

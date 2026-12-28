@@ -150,18 +150,20 @@ impl Settings {
     /// Reads stored settings, or a file from the original program. Nothing if it is neither. Whatever doesn't fit in
     /// stored ones gets its usual value.
     pub fn read(bytes: &[u8]) -> Option<Self> {
-        let mut settings = Self::own(bytes).or_else(|| original::read(bytes))?;
+        Self::default().updated(bytes)
+    }
+
+    /// The same, but whatever isn't in the file stays as it is in these.
+    pub fn updated(&self, bytes: &[u8]) -> Option<Self> {
+        let own = serde_json::from_slice(bytes).ok().and_then(|stored| self.known(stored));
+        let mut settings = own.or_else(|| original::read(bytes))?;
         settings.repair();
         Some(settings)
     }
 
-    fn own(bytes: &[u8]) -> Option<Self> {
-        Self::known(serde_json::from_slice(bytes).ok()?)
-    }
-
-    /// Those that are known here. Nothing if none is.
-    fn known(stored: Map<String, Value>) -> Option<Self> {
-        let Ok(Value::Object(mut fields)) = serde_json::to_value(Self::default()) else { return None };
+    /// These with those that are known here in their place. Nothing if none is.
+    fn known(&self, stored: Map<String, Value>) -> Option<Self> {
+        let mut fields = self.fields();
         let mut settings = None;
         for (name, value) in stored {
             let Some(field) = fields.get_mut(&name) else { continue };
@@ -187,7 +189,7 @@ impl Settings {
 
     /// Settings that were stored one by one. Whatever is missing or doesn't fit gets its usual value.
     pub fn from_fields(stored: Map<String, Value>) -> Self {
-        let mut settings = Self::known(stored).unwrap_or_default();
+        let mut settings = Self::default().known(stored).unwrap_or_default();
         settings.repair();
         settings
     }

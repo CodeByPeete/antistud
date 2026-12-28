@@ -96,7 +96,7 @@ pub fn use_kept(mut app: App) {
             let theme = tools::SettingValue::write(&settings.appearance);
             // These names and values are always allowed.
             let _ = root.set_attribute("data-theme", &theme);
-            let _ = root.set_attribute("style", &format!("--icon: {}px", settings.icon_size));
+            let _ = root.set_attribute("style", &format!("--icon: {}rem", f64::from(settings.icon_size) / 16.0));
         }
     });
     let language = use_memo(move || app.settings.read().language.clone());
@@ -142,7 +142,8 @@ fn replace(mut app: App, settings: Settings) {
 /// Takes settings from a file, also from one of the original program.
 pub async fn load_file(app: App) {
     let Some(file) = app.choose(".json,.gz").await else { return };
-    let Some(settings) = Settings::read(&file.content) else {
+    let settings = app.settings.peek().updated(&file.content);
+    let Some(settings) = settings else {
         return app.fail(format!("There are no settings in {}", file.name));
     };
     replace(app, Settings { is_set_up: true, ..settings });

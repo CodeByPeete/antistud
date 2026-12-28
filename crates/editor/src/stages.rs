@@ -54,11 +54,15 @@ impl Stages {
         self.show(viewing, &Theme::default(), eye, frame)
     }
 
-    /// The cameras that show the whole part in the views that need it, with the areas of these views.
-    pub fn fitting(&self, viewing: &Viewing, room: Area) -> Vec<(usize, Camera, Area)> {
+    /// The cameras that show the whole part in the views that need it, with the areas of these views. The parts keep
+    /// clear of what covers the room.
+    pub fn fitting(&self, viewing: &Viewing, room: Area, covers: &[Area]) -> Vec<(usize, Camera, Area)> {
         let frames = viewing.frames(room).into_iter().filter(|(eye, frame)| viewing.eyes[*eye].wants_fit(frame.area));
         let fit = |(eye, Frame { camera, area }): (usize, Frame)| {
-            Some((eye, self.get(viewing.eyes[eye].part?)?.fitting(camera, area.width, area.height), area))
+            let within = |cover: &Area| Area { x: cover.x - area.x, y: cover.y - area.y, ..*cover };
+            let covers: Vec<_> = covers.iter().map(within).collect();
+            let stage = self.get(viewing.eyes[eye].part?)?;
+            Some((eye, stage.fitting(camera, [area.width, area.height], &covers), area))
         };
         frames.filter_map(fit).collect()
     }

@@ -202,7 +202,7 @@ impl Search<'_> {
         }
     }
 
-    /// Everything that meets in the only point that is there.
+    /// Everything that meets in the only point that is there, if anything does.
     fn meeting(&self, zone: Zone, are_faces: bool) -> Option<Vec<Hit>> {
         let points = self.hits(zone, ON, &[POINT]);
         let first = points.first()?.at;
@@ -211,7 +211,7 @@ impl Search<'_> {
             kinds.push(HitKind::Control);
         }
         let is_one = points.iter().all(|point| point.is_at(first));
-        is_one.then(|| self.scene.at_point(self.view, first, &kinds))
+        is_one.then(|| self.scene.at_point(self.view, first, &kinds)).filter(|hits| !hits.is_empty())
     }
 
     /// A rectangle takes files of which it holds a whole shape, or their points if they have nothing else.

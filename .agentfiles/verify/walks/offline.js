@@ -17,7 +17,7 @@ async (page, url, pictures, start) => {
   await page.evaluate(() => navigator.serviceWorker.ready);
 
   // A part of the library is looked at once, so it is kept.
-  await page.keyboard.press('Control+k'); await page.getByRole('textbox', { name: 'Search' }).fill('3005'); await page.getByRole('button', { name: 'Brick 1 x 1 3005.dat' }).click();
+  await page.keyboard.press('Control+k'); await page.getByRole('combobox', { name: 'Search' }).fill('3005'); await page.getByRole('option', { name: 'Brick 1 x 1 3005.dat' }).click();
   await page.getByRole('tab', { name: '3005.dat', exact: true }).waitFor(); await page.waitForTimeout(800); await page.getByRole('button', { name: 'Close 3005.dat' }).click();
 
   await page.context().setOffline(true);

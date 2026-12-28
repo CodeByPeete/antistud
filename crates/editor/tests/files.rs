@@ -1079,6 +1079,16 @@ fn stl_files_begin_as_their_programs_like() {
 }
 
 #[test]
+fn a_file_with_some_settings_leaves_the_others_as_they_are() -> Result<(), Box<dyn Error>> {
+    let mut mine = Settings::default();
+    mine.author.name = "Ann Example".into();
+    let now = mine.updated(br#"{ "icon_size": 24 }"#).ok_or("unreadable")?;
+    assert_eq!((now.author.name.as_str(), now.icon_size), ("Ann Example", 24));
+    assert_eq!(mine.updated(b"{}"), None);
+    Ok(())
+}
+
+#[test]
 fn what_does_not_fit_in_stored_settings_costs_nothing_else() -> Outcome {
     let stored = br#"{"icon_size": "large", "thumbnail_zoom": 90, "project": "../x", "sharpness": 2.0, "recent": [{"Project": "a"}]}"#;
     let settings = Settings::read(stored).ok_or("unreadable")?;

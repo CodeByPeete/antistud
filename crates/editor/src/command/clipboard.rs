@@ -1,5 +1,5 @@
 use super::Action::Do;
-use super::{Command, Group, Request, has_part, has_selection};
+use super::{Command, Group, Request, has_part, has_selection, needs};
 use crate::{Editor, Problem, Viewing};
 
 table! {
@@ -10,7 +10,7 @@ table! {
         editor.delete(viewing)?;
         Ok(done)
     });
-    "paste" "Paste" [] ["Ctrl+V"] |editor| editor.part().is_some() && !editor.clip().is_empty(),
+    "paste" "Paste" [] ["Ctrl+V"] |editor| needs(editor, |_| !editor.clip().is_empty(), Problem::NothingCopied),
         does!(|editor, viewing| editor.paste(&editor.clip().clone(), viewing));
     "duplicate" "Duplicate" [] [] has_selection, does!(|editor, viewing| {
         editor.paste(&editor.selected_lines()?, viewing)?;

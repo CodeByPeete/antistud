@@ -117,7 +117,7 @@ fn large_parts_answer_within_a_frame() {
     });
     let (width, height) = (1000.0, 800.0);
     let frame_of_view = Frame {
-        camera: stage.fitting(viewing.eye().camera, width, height),
+        camera: stage.fitting(viewing.eye().camera, [width, height], &[]),
         area: Area { x: 0.0, y: 0.0, width, height },
     };
     let view = stage.view(frame_of_view, viewing.active, &viewing, &Theme::default());
@@ -231,7 +231,7 @@ fn large_parts_are_drawn_within_a_frame() {
         let mut stage = Stage::default();
         assert!(stage.refresh(&editor, &viewing).is_empty());
         let (width, height) = (1440.0, 900.0);
-        let camera = stage.fitting(viewing.eye().camera, width, height);
+        let camera = stage.fitting(viewing.eye().camera, [width, height], &[]);
         let frame = Frame { camera, area: Area { x: 0.0, y: 0.0, width, height } };
         let view = stage.view(frame, viewing.active, &viewing, &Theme::default());
         best(&format!("draw in {name}"), Duration::from_millis(16), || {
@@ -260,7 +260,7 @@ fn large_parts_are_drawn_quickly_while_they_move() {
         let start = Instant::now();
         stage.refresh(editor, &viewing);
         let painted = start.elapsed();
-        let camera = stage.fitting(viewing.eye().camera, width, height);
+        let camera = stage.fitting(viewing.eye().camera, [width, height], &[]);
         let frame = Frame { camera, area: Area { x: 0.0, y: 0.0, width, height } };
         let view = stage.view(frame, viewing.active, &viewing, &Theme::default());
         let start = Instant::now();

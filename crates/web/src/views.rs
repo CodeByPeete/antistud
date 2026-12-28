@@ -62,6 +62,9 @@ fn title(viewing: &Viewing, eye: usize) -> &'static str {
     Viewpoint::of(&viewing.eyes[eye].camera).map_or("Free", Viewpoint::name)
 }
 
+/// How wide a view has to be to have a name, in pixels.
+const LEAST: f64 = 40.0;
+
 /// The names of the views and the lines between them.
 #[component]
 fn Frames() -> Element {
@@ -70,7 +73,7 @@ fn Frames() -> Element {
     let room = *canvas.room.read();
     let layout = use_viewing(|viewing| viewing.layout.clone());
     let titles = use_viewing(|viewing| {
-        let named = (0..viewing.eyes.len()).map(|eye| title(viewing, eye));
+        let named = (0..viewing.eyes.len()).map(|eye| (title(viewing, eye), viewing.eyes[eye].display.border()));
         (named.collect::<Vec<_>>(), viewing.active)
     });
     let (titles, active) = titles();
@@ -78,13 +81,15 @@ fn Frames() -> Element {
     // While a layout changes, one of both may still be from before.
     let mut areas = layout.areas(room);
     areas.sort_unstable_by_key(|(eye, _)| *eye);
-    let areas = areas.into_iter().filter_map(|(eye, area)| Some((eye, area, *titles.get(eye)?)));
+    // Where not even one letter has room, a name would only lie over the next one.
+    let areas = areas.into_iter().filter(|(_, area)| area.width > LEAST);
+    let areas = areas.filter_map(|(eye, area)| Some((eye, area, *titles.get(eye)?)));
     rsx! {
-        for (eye, area, title) in areas {
+        for (eye, area, (title, border)) in areas {
             button {
                 key: "{eye}",
                 class: if eye == active && *layout != Layout::One(eye) { "view-name on" } else { "view-name" },
-                style: "left: {area.x}px; top: {area.y}px",
+                style: "left: {area.x + border}px; top: {area.y + border}px; max-width: calc({area.width - border}px - 0.875rem)",
                 aria_haspopup: "dialog",
                 onclick: move |event| {
                     app.overlay.set(Popover::beside(Menu::View(eye), &event).map(Overlay::Popover));

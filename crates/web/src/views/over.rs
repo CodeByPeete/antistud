@@ -42,7 +42,7 @@ pub fn Over() -> Element {
             i { class: "band", style: style(band) }
         }
         if let Some((words, [x, y])) = &deed.motion {
-            output { class: "motion", style: "left: {x}px; top: {y}px", "{words}" }
+            i { class: "motion", style: "left: {x}px; top: {y}px", "{words}" }
         }
     }
 }

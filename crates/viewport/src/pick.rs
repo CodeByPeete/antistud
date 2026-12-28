@@ -359,12 +359,19 @@ fn is_shown(look: &Look, instance: &Instance, kind: HitKind, at: usize, to_scree
     let (Some(StrokeRule::Controls), Some(controls)) = (style.map(|style| style.rule), stroke.controls) else {
         return true;
     };
+    // The same as `is_shown` in strokes.wgsl.
     let [a, b] = stroke.ends.map(|end| *to_screen * end.real());
-    let [c, d] = controls.map(|control| *to_screen * control.real());
-    let side = |point: Vector| (b - a).cross(point - a)[2];
-    // The graphics chip allows the same small error, for controls that lie on the line.
-    side(c) * side(d) >= -1e-6 * (b - a).dot(b - a)
+    let way = (b - a).length().max(f64::MIN_POSITIVE);
+    let beside = controls.map(|control| (b - a).cross(*to_screen * control.real() - a)[2] / way);
+    if beside.iter().any(|far| far.abs() >= 1e-3) {
+        return beside[0] * beside[1] >= -1e-6;
+    }
+    let placed = |point: Vector<f32>| instance.placement.to() * point.real();
+    let [start, end] = stroke.ends.map(placed);
+    let [c, d] = controls.map(|control| (end - start).cross(placed(control) - start));
+    c.dot(d) >= 0.0
 }
+
 /// Whether the look shows this surface from here at all.
 fn is_seen(look: &Look, instance: &Instance, face: &Face, [a, b, c, d]: &[Vector<f64>; 4]) -> bool {
     let clipped = instance.clipped && face.side == Side::Known { clipped: true };

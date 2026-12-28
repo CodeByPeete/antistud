@@ -21,6 +21,13 @@ pub fn Modal(
         if let Some(dialog) = page::mounted::<HtmlDialogElement>(&event).filter(|dialog| !dialog.open()) {
             // It only fails for one that isn't on the page.
             let _ = dialog.show_modal();
+            // The browser puts the focus on the first control. If that is below what can be seen, the text above it is
+            // what counts, so the dialog itself gets the focus.
+            if dialog.scroll_top() > 0 {
+                dialog.set_tab_index(-1);
+                let _ = dialog.focus();
+                dialog.set_scroll_top(0);
+            }
         }
     };
     let press = move |event: MouseEvent| {

@@ -19,12 +19,12 @@ use wgpu::{
     StoreOp, TextureFormat, TextureUsages, TextureView,
 };
 
+use crate::Shot;
 use crate::gpu::{Chip, InstanceVertex, Stock, Uploaded, address, corner_indices};
 use crate::pipelines::{DEPTH, Pipelines, SAMPLES, SHEET, group, pictures};
 use crate::scene::{FaceMode, Instance, Layer, Mark, Model, View};
 use crate::surface::Image;
 use crate::values::{DecalValues, FrameValues, PatternValues, StyleValues, Uniforms};
-use crate::{Camera, Shot};
 
 /// How much of what is behind transparent surfaces may be missing.
 const REST: f32 = 1.0 / 64.0;
@@ -221,8 +221,8 @@ impl Drawing {
                 let camera = view.frame.camera.orbited(EYES_APART * aside, 0.0);
                 let first = styles.len();
                 styles.extend(view.look.strokes.iter().map(|style| {
-                    let most =
-                        bounds.map_or(f32::INFINITY, |bounds| widest(lengths[style.layer as usize], bounds, camera));
+                    let most = bounds
+                        .map_or(f32::INFINITY, |bounds| widest(lengths[style.layer as usize], bounds, camera.scale));
                     StyleValues::new(style, view.look.density, most)
                 }));
                 let frame = crate::Frame { camera, ..view.frame };
@@ -467,17 +467,16 @@ fn add(sum: &mut Lengths, more: Lengths) {
     }
 }
 
-/// The largest width with which strokes in a box leave the surfaces between them to be seen.
-fn widest((length, dots): (f64, f64), bounds: Bounds, camera: Camera) -> f32 {
+/// The largest width with which strokes in a box leave the surfaces between them to be seen, by how large each of them
+/// is in the picture. It is the same from every side, so that nothing gets paler while somebody only looks around.
+fn widest((length, dots): (f64, f64), bounds: Bounds, scale: f64) -> f32 {
     let [x, y, z] = bounds.size().0;
-    let [right, up, away] = camera.orientation[2].map(f64::abs).0;
-    // The box, as large as it is seen.
-    let room = CROWDED * (right * y * z + up * x * z + away * x * y) * camera.scale * camera.scale;
+    let room = CROWDED * (y * z).max(x * z).max(x * y) * scale * scale;
     // Where there is no room at all, there is nothing to be seen but strokes.
     if room <= 0.0 {
         return f32::INFINITY;
     }
-    (room / (length * camera.scale)).min((room / dots).sqrt()) as f32
+    (room / (length * scale)).min((room / dots).sqrt()) as f32
 }
 
 /// How much larger things become on the whole.

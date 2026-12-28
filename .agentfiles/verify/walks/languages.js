@@ -18,7 +18,7 @@ async (page, url, pictures, start) => {
   await page.getByPlaceholder('Nummer oder Name').waitFor(); await page.getByRole('heading', { name: 'Search', exact: true }).waitFor();
 
   // Commands are found by their names in the language.
-  await page.keyboard.press('Control+k'); await page.getByRole('textbox', { name: 'Suchen' }).fill('neues'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+k'); await page.getByRole('combobox', { name: 'Suchen' }).fill('neues'); await page.keyboard.press('Enter');
   await page.getByLabel('Dateiname').fill('Undo'); await page.getByLabel('What people call it').fill('Search'); await page.keyboard.press('Enter');
   // Names and texts of users stay as they are, also inside of a message.
   await page.getByRole('tab', { name: 'Undo.dat', exact: true }).waitFor();

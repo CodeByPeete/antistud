@@ -42,8 +42,10 @@ fn LastMessage() -> Element {
     rsx! {
         // The browser ends it by itself: a message that nobody touches fades and is taken away.
         div {
-            key: "{message.text}",
+            key: "{message.at}",
             class: "toast",
+            // It goes on where it was when something comes over the page or goes.
+            style: "animation-delay: {message.at - js_sys::Date::now()}ms",
             role: "status",
             onanimationend: move |event| {
                 if event.animation_name() == "stay" {

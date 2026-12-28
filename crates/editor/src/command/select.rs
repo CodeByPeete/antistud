@@ -5,7 +5,7 @@ use ldraw::{Colour, Drawn, LineId, Point};
 use tools::{Growth, Kind, Kinds, Reach, Selecting, Selection, Settings, Unit, keyed, settings};
 
 use super::Action::{Ask, Choose, Do, Look, With};
-use super::{Command, Form, Group, always, has_part, has_selection};
+use super::{Command, Form, Group, always, has_part, has_selection, needs};
 use crate::picking::is_whole;
 use crate::{Aim, Editor, Problem};
 
@@ -101,8 +101,8 @@ table! {
         ["Toggle Selection through transparent Subfiles/Objects"] [] always, choose!(|viewing| viewing.sees_through);
 }
 
-fn has_hidden(editor: &Editor) -> bool {
-    editor.part().is_some_and(|part| !part.hidden().is_empty())
+fn has_hidden(editor: &Editor) -> Result<(), Problem> {
+    needs(editor, |part| !part.hidden().is_empty(), Problem::Nothing("hidden line"))
 }
 
 const FAR: Decimal = Decimal::new(1_000_000, 0);

@@ -461,7 +461,7 @@ async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Valu
         asked.extend(missing.iter().cloned());
         desk.fetch(missing).await;
     }
-    let camera = stage.fitting(Camera::turned(yaw.parse()?, pitch.parse()?), size, size);
+    let camera = stage.fitting(Camera::turned(yaw.parse()?, pitch.parse()?), [size; 2], &[]);
     let area = Area { width: size, height: size, ..Area::default() };
     let view = stage.view(Frame { camera, area }, viewing.active, &viewing, &theme);
     let shot = Shot { scene: stage.scene(), view: &view };

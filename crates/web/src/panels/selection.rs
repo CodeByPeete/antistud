@@ -359,7 +359,7 @@ fn Neighbours() -> Element {
     let mut app = use_app();
     rsx! {
         Switch {
-            label: "Move neighbours too",
+            label: command!("move-neighbours").title,
             on: app.viewing.read().handling.takes_neighbours,
             onchange: move |on| app.viewing.write().handling.takes_neighbours = on,
         }

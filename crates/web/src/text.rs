@@ -142,10 +142,8 @@ fn Place() -> Element {
     });
     let (line, column) = (writer.cursor)();
     rsx! {
-        span { class: "place soft", role: "status",
-            if let Some(note) = note() {
-                b { "{note}" }
-            }
+        span { class: "place soft",
+            b { role: "status", {note()} }
             "{line + 1} : {column + 1}"
         }
     }

@@ -59,12 +59,18 @@ Arrows only point down.
   comparison becomes a lookup, which is what makes the tools fast.
 - **What a saved file means stays; what the original's program does wrong is fixed.** Lines of the LDraw standard follow
   the standard, `!LPE` lines the original. Every difference on purpose is in `oracle/fixes.tsv`.
+- **Files are recognised by what they hold**, not by their names: text of any common encoding becomes UTF-8 where it is
+  read, and what is no text is refused there, so nothing further in has to ask.
+- **What people type and what files say are calculated differently.** `calculate` works as people do, `evaluate` as Java,
+  whose whole numbers existing files count on.
+- **Numbers end at `REACH`**, beyond which 32-bit drawing has no digits left. A line that goes beyond is an issue.
 - **Checks follow the Document.** `Checks` keeps what it learned about each line by its id and looks only at what changed,
   so the text, the header, the command line and typing ask the same thing at no cost. An issue is a kind and a line, never
   a text; `fix` answers with an Edit like any tool, so repairs are undone and previewed like everything else.
 - **The text editor owns nothing.** `js/text.js` tells whole changed lines, `editor` turns them into one Edit, and the
   page shows what came of it. So several cursors, tied points and tools that are tried out need no second way to write.
   For each line on the screen it asks how it looks; only `ldraw` knows what the words of a line are.
+- **Suggestions come from the list that reads** the words, so what is suggested is always known, and the other way round.
 - **One selection.** The lines of the text cursor are the selection of the part. Commands for lines work on the same
   lines whether they were chosen in the text or in the picture. If a change takes the line of the cursor away, the part
   itself moves the cursor to where the text shows it.
@@ -83,11 +89,17 @@ Arrows only point down.
   before anymore, as making new ones took a quarter of each step.
 - **Tools hold a part in one of two ways.** A `Grip` moves points and whole files and is made to be asked again at every
   step of a drag. A `Draft` changes shapes that share points, adds and removes them, and is used once. Both write a line
-  again only where it changes, and `Shape::mended` alone says what is left of a shape that can't be written.
+  again only where it changes, and `Shape::mended` alone says what is left of a shape that can't be written. New shapes
+  go through `tools::sound`, so no tool makes what the checks would report.
 - **A `Part` keeps what is known about it**, like what it consists of, and follows its changes line by line. While very
   much is dragged, the text and the checks wait until it is let go, so that the picture keeps up.
 - **Pointing reads the same scene that is drawn**: every `Model` makes one tree of its own when it is first asked, which
   all its uses share. So a change costs only the tree of its chunk, and nothing is found that can't be seen.
+- **Finer curves only stand for the shapes of a file.** They are drawn in their place, and whatever is taken is still a
+  shape of the file.
+- **What is drawn by hand lies on what is under the pointer** (`level`), or else as deep as the point before. The place
+  that is told is the one that is taken.
+- **What is held keeps its colour**: it is outlined and only lightly tinted.
 - **What is hidden belongs to the history, not to the Document**, so undo brings it back and no file ever says it.
 - **One scene serves all views.** A model holds what any view may need; the `Look` of a view chooses from it (`Occasion`,
   `Layer`, modes of faces and strokes). So a change is painted once, however many views show it differently. A use of a
@@ -99,6 +111,8 @@ Arrows only point down.
 - **Points and lines that crowd get thinner**, by how many there are for the space they have, so that a small picture of
   a big part stays readable.
 - **Numbers, axes and rulers are `Sketch`es** in the page's own letters, not drawn by the chip.
+- **What is written over a view is always readable**: `Theme::told` takes its colours from the background, and `fitting`
+  keeps the part clear of what covers the view.
 - **Colours are mixed as they are written**, without gamma, like in every other LDraw program.
 - **Content reaches the graphics chip through the queue**, as mapping memory fails if the chip went away. The page then
   gets it ready again.
@@ -116,6 +130,7 @@ Arrows only point down.
   held isn't a change yet: it is copied once it is let go, so that moving a large part doesn't write all of it at every
   step.
 - **A part follows its file even while that is away**, as many programs replace a file by taking the old one away first.
+- **Pictures behind a part are copied into its project**, so that they stay with it.
 - **Every setting is stored under its own name**, so a window writes only what it changed and never takes back what
   another one chose.
 - **Every window has its own project**: the Editor holds it, the stored settings only say which one to begin with. So
@@ -125,6 +140,15 @@ Arrows only point down.
 - **One window owns the parts**, their past and their files. A second one is a `Mirror`: it gets every change as an Edit,
   sends its own as errands, and closes when the first one ends, which a lock of the browser tells. So two windows never
   write the same file.
+- **Keys count by their sign, or else by their place**, so that every keyboard reaches all commands. Browsers keep theirs.
+- **A Command that can't do anything says what it lacks** (`Command::check`), wherever it is shown. A refusal names what
+  is wrong and what would do.
+- **The focus stays where somebody works** (`focus`): one observer gives it back when what had it goes away, so that no
+  dialog, menu or tool has to think of it.
+- **A message lasts by its own time**, whatever opens over it, and what it offers is gone once the part has changed. Only
+  news is told to screen readers; the place, the zoom and lengths are there to be read.
+- **Sizes follow the letters** of the browser (`rem`), and small windows have layouts of their own (`small.css`), so large
+  letters and small screens are one case.
 - **English is the key of every text.** A language is one table (`languages/<code>.json`) laid over the finished page, so
   no code knows about languages. What people wrote themselves carries `translate="no"`.
 - **The page works without a net**: `sw.js` keeps the page as one version and never mixes two. It is registered after the
@@ -166,7 +190,7 @@ Arrows only point down.
 | `miniz_oxide` | packs, archives and the original's settings, which are all Deflate |
 | `png` | pictures |
 | `spade` | dividing flat outlines into triangles |
-| `skrifa` | outlines of letters |
+| `skrifa`, `harfrust`, `unicode-bidi` | outlines of letters, and which stand where in every script |
 | `tracing`, `tracing-wasm`, `console_error_panic_hook` | logs, never with contents of files |
 | `futures-channel`, `pollster` | waiting for the graphics chip, files and answers of people |
 | `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | the browser |

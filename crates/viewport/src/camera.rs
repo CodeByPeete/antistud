@@ -74,6 +74,34 @@ impl Area {
     pub fn contains(&self, x: f64, y: f64) -> bool {
         x >= self.x && y >= self.y && x < self.x + self.width && y < self.y + self.height
     }
+
+    /// The point in the middle.
+    pub const fn middle(&self) -> [f64; 2] {
+        [self.x + self.width / 2.0, self.y + self.height / 2.0]
+    }
+
+    /// The largest rectangle in this one that is at least `gap` away from another one.
+    pub fn beside(self, other: &Self, gap: f64) -> Self {
+        let [right, bottom] = [self.x + self.width, self.y + self.height];
+        let [from_left, from_top] = [other.x - gap - self.x, other.y - gap - self.y];
+        let [from_right, from_bottom] = [right - other.x - other.width - gap, bottom - other.y - other.height - gap];
+        if [from_left - self.width, from_right - self.width, from_top - self.height, from_bottom - self.height]
+            .iter()
+            .any(|beyond| *beyond >= 0.0)
+        {
+            return self;
+        }
+        let [left, top, right_side, below] = [from_left, from_top, from_right, from_bottom].map(|room| room.max(0.0));
+        let rooms = [
+            Self { width: left, ..self },
+            Self { height: top, ..self },
+            Self { x: right - right_side, width: right_side, ..self },
+            Self { y: bottom - below, height: below, ..self },
+        ];
+        rooms.into_iter().fold(Self { width: 0.0, height: 0.0, ..self }, |best, room| {
+            if room.width * room.height > best.width * best.height { room } else { best }
+        })
+    }
 }
 
 /// A camera and the place its picture has on the screen.
@@ -109,5 +137,22 @@ impl Frame {
     /// The direction from the eye into the picture.
     pub fn away(&self) -> Vector<f64> {
         self.camera.orientation[2]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_covers_an_area_leaves_the_largest_rest() {
+        let area = |x: f64, y: f64, width: f64, height: f64| Area { x, y, width, height };
+        let room = area(10.0, 10.0, 100.0, 50.0);
+        assert_eq!(room.beside(&area(0.0, 45.0, 200.0, 10.0), 5.0), area(10.0, 10.0, 100.0, 30.0), "above");
+        assert_eq!(room.beside(&area(0.0, 0.0, 200.0, 25.0), 5.0), area(10.0, 30.0, 100.0, 30.0), "below");
+        assert_eq!(room.beside(&area(90.0, 0.0, 50.0, 99.0), 5.0), area(10.0, 10.0, 75.0, 50.0), "to the left");
+        assert_eq!(room.beside(&area(0.0, 0.0, 30.0, 99.0), 5.0), area(35.0, 10.0, 75.0, 50.0), "to the right");
+        assert_eq!(room.beside(&area(0.0, 65.0, 200.0, 10.0), 5.0), room, "far enough away");
+        assert_eq!(room.beside(&room, 0.0).width, 0.0, "nothing is left");
     }
 }

@@ -6,20 +6,20 @@
 }
 
 .thumbnails button {
-  padding: 4px 2px 6px;
+  padding: 0.25rem 2px 0.375rem;
   align-self: start;
 }
 
 .swatches {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
-  gap: 5px;
-  padding: 0 10px;
+  gap: 0.3125rem;
+  padding: 0 0.625rem;
 }
 
 .swatches button {
   aspect-ratio: 1;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   transition: transform 0.16s var(--out);
 }
 
@@ -38,12 +38,12 @@
 
 .hinge {
   display: block;
-  width: calc(100% - 20px);
-  margin: 0 10px;
+  width: calc(100% - 1.25rem);
+  margin: 0 0.625rem;
   color: var(--soft);
   background: var(--fill);
-  border-radius: 9px;
-  padding: 8px 10px 4px;
+  border-radius: 0.5625rem;
+  padding: 0.5rem 0.625rem 0.25rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.25;
@@ -60,22 +60,22 @@
   display: flex;
   align-items: center;
   background: var(--fill);
-  border-radius: 7px;
-  padding-left: 8px;
+  border-radius: 0.4375rem;
+  padding-left: 0.5rem;
 }
 
 /* The picture of the button stands for the field of the browser. */
 .icon-button input[type="file"] {
   position: absolute;
   opacity: 0;
-  width: 28px;
-  height: 28px;
+  width: 1.75rem;
+  height: 1.75rem;
   pointer-events: none;
 }
 
 .taken code {
   flex: 1;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .heading {
@@ -88,25 +88,25 @@
 }
 
 .source {
-  padding: 6px 10px 0;
+  padding: 0.375rem 0.625rem 0;
   overflow-wrap: anywhere;
   user-select: text;
 }
 
 .coordinates {
   display: grid;
-  grid-template-columns: 10px repeat(3, 1fr);
-  gap: 4px;
+  grid-template-columns: 0.625rem repeat(3, 1fr);
+  gap: 0.25rem;
   align-items: center;
 }
 
 .coordinates > .input {
-  padding: 0 2px 0 6px;
+  padding: 0 2px 0 0.375rem;
 }
 
 .coordinates > .axis {
-  padding-left: 6px;
-  font-size: 12px;
+  padding-left: 0.375rem;
+  font-size: 0.75rem;
 }
 
 /* Only groups what is in it. */
@@ -122,21 +122,21 @@
 .actions button {
   display: grid;
   justify-items: center;
-  gap: 4px;
-  padding: 8px 0 6px;
+  gap: 0.25rem;
+  padding: 0.5rem 0 0.375rem;
 }
 
 .shares {
   display: flex;
   gap: 2px;
-  height: 6px;
-  margin: 6px 10px 8px;
+  height: 0.375rem;
+  margin: 0.375rem 0.625rem 0.5rem;
 }
 
 .shares i {
-  border-radius: 3px;
+  border-radius: 0.1875rem;
   background: var(--ink);
-  min-width: 4px;
+  min-width: 0.25rem;
 }
 
 .shares i:nth-child(2) {
@@ -156,9 +156,9 @@
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 3px;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 0.1875rem;
   background: var(--ink);
 }
 

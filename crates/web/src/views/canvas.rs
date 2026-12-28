@@ -357,7 +357,7 @@ impl Canvas {
     /// Fits the parts into the views that need it.
     fn fit(&self, stages: &Stages, room: Area) {
         let mut app = self.app;
-        let fitting = stages.fitting(&app.viewing.peek(), room);
+        let fitting = stages.fitting(&app.viewing.peek(), room, &covers());
         if !fitting.is_empty() {
             app.viewing.with_mut(|viewing| {
                 fitting.into_iter().for_each(|(eye, camera, area)| viewing.fit(eye, camera, area));
@@ -392,6 +392,17 @@ impl Inner {
     }
 }
 
+/// Where something of the page lies over the views.
+fn covers() -> Vec<Area> {
+    let Some(views) = page::find::<web_sys::Element>(".views") else { return Vec::new() };
+    let room = views.get_bounding_client_rect();
+    let area = |over: web_sys::Element| {
+        let over = over.get_bounding_client_rect();
+        Area { x: over.x() - room.x(), y: over.y() - room.y(), width: over.width(), height: over.height() }
+    };
+    page::all(&views, ".dock, .view-tools, .view-name").into_iter().map(area).collect()
+}
+
 /// The same in pixels of the screen instead of those of the page.
 fn scaled(Frame { camera, area }: Frame, ratio: f64) -> Frame {
     Frame {
@@ -414,7 +425,7 @@ fn sheet(
     let [wide, high] = samples.first().map_or([0; 2], |Sample { canvas, .. }| [canvas.width(), canvas.height()]);
     let place = |(at, Sample { canvas, viewing }): (u32, &Sample)| {
         let [x, y, width, height] = [at % COLUMNS * wide, at / COLUMNS * high, wide, high].map(f64::from);
-        let camera = stage.fitting(camera, width, height);
+        let camera = stage.fitting(camera, [width, height], &[]);
         let frame = Frame { camera, area: Area { x, y, width, height } };
         let mut view = stage.view(frame, viewing.active, viewing, theme);
         view.look.density = density;

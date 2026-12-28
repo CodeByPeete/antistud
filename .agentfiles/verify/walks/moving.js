@@ -7,7 +7,7 @@ async (page, url, pictures, start) => {
   const yellow = '4 14 -20 0 20 20 0 20 20 24 20 -20 24 20'; const quad = () => line(4); const back = async () => { await key('Control+z'); same('undo puts it back', await quad(), yellow); };
   const by = (x, y, z) => yellow.split(' ').map((v, i) => i < 2 ? v : +v + [x, y, z][(i - 2) % 3]).join(' ');
   // Only this surface moves.
-  await press('Place of the handles'); await page.getByRole('switch', { name: 'Neighbours follow' }).click(); await key('Escape', 'F3');
+  await press('Place of the handles'); await page.getByRole('switch', { name: 'Move neighbours too' }).click(); await key('Escape', 'F3');
   await click(at(10, 10)); same('selected', (await table.notes()).split(' · ')[0], '1 quad');
 
   // proves: GEB-062: what dragging does

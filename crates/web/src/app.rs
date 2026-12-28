@@ -86,8 +86,10 @@ pub enum Shelf {
 }
 
 /// Something to tell the user for a moment.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Message {
+    /// When it was told, in milliseconds.
+    pub at: f64,
     /// The words.
     pub text: String,
     /// What helps as long as the shown part is what it was then: a command and the words on its button.
@@ -228,7 +230,7 @@ impl App {
     /// Tells the user something, with something that helps.
     fn tell(mut self, text: String, offer: Option<Offer>) {
         let when = self.editor.peek().now();
-        self.message.set(Some(Message { text, offer, when }));
+        self.message.set(Some(Message { at: js_sys::Date::now(), text, offer, when }));
     }
 
     /// Tells the user why something isn't possible.

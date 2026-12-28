@@ -3,7 +3,7 @@ use tools::pivot::Spot;
 use tools::{Axes, SnapSize};
 
 use super::Action::{Choose, Do, Look};
-use super::{Command, Group, always, has_part, has_selection};
+use super::{Command, Group, always, has_part, has_selection, needs};
 use crate::{Act, Editor, Handle, Problem, Viewing};
 
 /// Chooses what dragging does.
@@ -103,7 +103,7 @@ table! {
         does!(look_along);
     "turn-around-surface" "Turn the view around the surface behind the handles" ["Adjust the Rotation Center"] []
         has_part, does!(turn_around_surface);
-    "move-neighbours" "Neighbours follow" ["Move Adjacent Data"] ["B"] always,
+    "move-neighbours" "Move neighbours too" ["Move Adjacent Data"] ["B"] always,
         choose!(|viewing| viewing.handling.takes_neighbours);
     "global-axes" "Handles along the axes of the part" ["Global", "Local"] [] always,
         choose!(|viewing| viewing.handling.is_global);
@@ -116,8 +116,8 @@ pub(super) const XY: Axes = Axes([true, true, false]);
 pub(super) const XZ: Axes = Axes([true, false, true]);
 pub(super) const YZ: Axes = Axes([false, true, true]);
 
-fn has_subpart(editor: &Editor) -> bool {
-    !editor.selected_references().is_empty()
+fn has_subpart(editor: &Editor) -> Result<(), Problem> {
+    needs(editor, |_| !editor.selected_references().is_empty(), Problem::Nothing("selected subpart"))
 }
 
 /// Lets dragging do something else. What is held stays where it is now.

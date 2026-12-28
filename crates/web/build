@@ -24,6 +24,7 @@ NODE_PATH="$PWD/node_modules:$glue" node_modules/.bin/esbuild js/page.js js/work
   --target=es2022 --outdir="$out/page-new" --splitting --chunk-names=shared-[hash] --asset-names=fonts/[name] --loader:.woff2=file --log-level=warning --log-override:duplicate-object-key=silent
 cp style/icons.svg "$out/page-new"
 cp -r index.html assets/. "$root/icon.svg" "$out/"
+node licences.mjs > "$out/licences.txt"
 hash() { (cd "$1" && find * -type f -not -path "packs/*" | LC_ALL=C sort | xargs -d '\n' sha256sum | sha256sum | cut -c1-16); }
 page=page-$(hash "$out/page-new")
 mv "$out/page-new" "$out/$page"

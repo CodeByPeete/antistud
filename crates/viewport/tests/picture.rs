@@ -184,16 +184,24 @@ fn lines_have_their_width_whatever_the_scale() {
 }
 
 #[test]
-fn conditional_lines_are_seen_while_their_controls_are_on_one_side() {
-    let with = |second: [f32; 3]| {
-        let controls = Some([Vector([-5.0, 5.0, 0.0]), Vector(second)]);
-        let stroke = Stroke { controls, ..line([-10.0, 0.0, 0.0], [10.0, 0.0, 0.0]) };
+fn conditional_lines_are_seen_and_found_while_their_controls_are_on_one_side() {
+    let with = |controls: [[f32; 3]; 2]| {
+        let stroke = Stroke { controls: Some(controls.map(Vector)), ..line([-10.0, 0.0, 0.0], [10.0, 0.0, 0.0]) };
         let rule = StrokeRule::Controls;
         let look = Look { strokes: vec![StrokeStyle { rule, ..style(Layer::Conditional, 4.0) }], ..look() };
-        pixel(&drawn(&scene(vec![], vec![(Layer::Conditional, stroke)]), &view(Camera::FRONT, look)), 50, 40)
+        let (scene, view) = (scene(vec![], vec![(Layer::Conditional, stroke)]), view(Camera::FRONT, look));
+        let kinds = [HitKind::Stroke(Layer::Conditional)];
+        let is_found = !scene.strokes_at(&view, [50.0, 40.0], 3.0, &kinds, Covering::Nothing).is_empty();
+        assert_eq!(is_found, pixel(&drawn(&scene, &view), 50, 40) == BLUE, "{controls:?}");
+        is_found
     };
-    assert_eq!(with([5.0, 5.0, 0.0]), BLUE);
-    assert_eq!(with([5.0, -5.0, 0.0]), NOTHING);
+    assert!(with([[-5.0, 5.0, 0.0], [5.0, 5.0, 0.0]]));
+    assert!(!with([[-5.0, 5.0, 0.0], [5.0, -5.0, 0.0]]));
+    // One surface is seen from its edge.
+    assert!(with([[-5.0, 5.0, 0.0], [5.0, 0.0, 5.0]]));
+    // Both are: folded back, and as one flat surface.
+    assert!(with([[-5.0, 0.0, 5.0], [5.0, 0.0, 7.0]]));
+    assert!(!with([[-5.0, 0.0, 5.0], [5.0, 0.0, -5.0]]));
 }
 
 #[test]
@@ -420,6 +428,26 @@ fn covered_points_are_paler_and_others_disappear() {
     let half = shown(0.5);
     assert!(half[0] == BLUE && is_near(half[1], [0, 0, 128, 255]), "{half:?}");
     assert_eq!(shown(1.0), [BLUE, BLUE]);
+}
+
+#[test]
+fn lines_are_as_wide_from_every_side() {
+    // The back and one side of a long box, with so many lines at its bottom that all of them get thinner.
+    let around = |y: f32| {
+        let corners = [[-40.0, y, 10.0], [-40.0, y, -10.0], [40.0, y, -10.0]];
+        [0, 1].map(|at| (Layer::Edge, line(corners[at], corners[at + 1])))
+    };
+    let lines = around(-10.0).into_iter().chain((0..3).flat_map(|_| around(10.0)));
+    let scene = scene(vec![], lines.collect());
+    // How wide the line at the top is in the middle of the picture.
+    let width = |yaw: f64| {
+        let look = Look { strokes: vec![style(Layer::Edge, 4.0)], ..look() };
+        let picture = drawn(&scene, &view(Camera::turned(yaw, 0.0), look));
+        (0..40).map(|y| f64::from(pixel(&picture, 50, y)[2])).sum::<f64>() / 255.0
+    };
+    let [front, side] = [0.0, 90.0].map(width);
+    assert!((0.5..3.0).contains(&front), "they are thinner: {front}");
+    assert!((front - side).abs() < 0.1, "{front} from the front, {side} from the side");
 }
 
 /// proves: RND-020

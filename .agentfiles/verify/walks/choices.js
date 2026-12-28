@@ -20,7 +20,7 @@ async (page, url, pictures, start) => {
   const grid = async () => { const [x, y, width] = [250, 100, 400]; const all = await table.pixels(x + width / 2, y, width, 1); const [r, g, b] = all[0]; return all.filter((pixel, i) => i && pixel.join() !== all[i - 1].join()).length; };
   const wide = await grid(); await type('Distance in the grid', '20'); await soon(200); const narrow = await grid(); await shot('grid');
   check('the grid is closer', narrow > wide * 1.8, { wide, narrow });
-  await page.getByRole('switch', { name: 'Grid', exact: true }).click();
+  await page.getByRole('switch', { name: 'Grid', exact: true }).click(); await soon(300);
   // proves: GEB-134 GEB-134A: round shapes with finer curves
   const outline = () => table.pixels(...at.exact(0, -2), 160, 60).then((all) => all.map((pixel) => pixel.join()).join(';'));
   const coarse = await outline(); await page.getByRole('switch', { name: 'Finer round shapes', exact: true }).click(); await soon(300); check('rounder', await outline() !== coarse);

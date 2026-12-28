@@ -107,12 +107,7 @@ fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
         return;
     }
     if has_menu && event.key() == "Escape" {
-        app.overlay.set(None);
-        if let Some(button) = page::find::<HtmlElement>("[aria-haspopup][aria-expanded=true]") {
-            // Without it, the next Tab starts from the top of the page.
-            let _ = button.focus();
-        }
-        return;
+        return app.overlay.set(None);
     }
     let keys = keys_of(event, |keys| keys == SEARCH || app.settings.peek().knows(keys));
     if keys == SEARCH {

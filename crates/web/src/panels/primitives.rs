@@ -302,11 +302,13 @@ fn Pictures(
         turned_from.set(Some((point.x, point.y)));
         app.settings.write().turn_thumbnails(point.x - x, point.y - y);
     };
+    // A finger rolls the list instead.
+    let can_drag = use_hook(|| page::matches("(any-pointer: fine)"));
     let named = pointed.read().clone().or_else(|| marked.read().clone());
     let named = named.and_then(|name| tiles.iter().find(|tile| tile.name == name));
     let is_file = named.is_some_and(|tile| tile.unfolded.is_none());
     let note = named.map_or_else(
-        || "Drag one into the view".to_owned(),
+        || if can_drag { "Drag one into the view" } else { "Press one, then Add" }.to_owned(),
         |tile| format!("{} - {}", if is_file { &tile.name } else { &tile.label }, tile.title),
     );
     let can_put = marked.read().is_some() && app.editor.read().part().is_some();

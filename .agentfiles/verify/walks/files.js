@@ -46,7 +46,7 @@ async (page, url, pictures, start) => {
   // The tree opens files, also ones that were closed.
   await page.getByRole('button', { name: 'Close ones01.dat' }).click();
   await until('closed without a question, as it is saved', tabs, ['one.dat']);
-  await page.getByRole('group', { name: 'Parts' }).getByRole('button', { name: /^ones01.dat ~/ }).click();
+  await page.getByRole('group', { name: 'Files' }).getByRole('button', { name: /^ones01.dat ~/ }).click();
   await until('opened again', tabs, ['one.dat', 'ones01.dat']);
   await shot('files-open');
 
@@ -72,11 +72,11 @@ async (page, url, pictures, start) => {
   const chunks = []; for await (const chunk of await (await copy).createReadStream()) chunks.push(chunk);
 
   // A file by its number, from the library. It can't be changed there, so saving makes an own one.
-  await page.keyboard.press('Control+k'); const words = page.getByRole('textbox', { name: 'Search' });
+  await page.keyboard.press('Control+k'); const words = page.getByRole('combobox', { name: 'Search' });
   await words.fill('2-8sphe'); await page.waitForTimeout(200); await words.fill('2-8sphe.dat'); await page.waitForTimeout(200);
-  same('the same name and title in other folders', await page.getByRole('button', { name: /2-8sphe\.dat$/ }).count(), 3);
+  same('the same name and title in other folders', await page.getByRole('option', { name: /2-8sphe\.dat$/ }).count(), 3);
   await words.fill('3005'); await shot('files-search');
-  await page.getByRole('button', { name: 'Brick 1 x 1 3005.dat' }).click(); await tab('3005.dat').waitFor();
+  await page.getByRole('option', { name: 'Brick 1 x 1 3005.dat' }).click(); await tab('3005.dat').waitFor();
   check('its text', (await text()).startsWith('0 Brick  1 x  1\n0 Name: 3005.dat'));
   await page.goto(url + '?open=3024.dat'); await ready(); await tab('3024.dat').waitFor();
   check('an address opens a file', (await text()).startsWith('0 Plate  1 x  1'));
@@ -109,5 +109,9 @@ async (page, url, pictures, start) => {
   await type('0 // changed'); await saved(); check('saved in the browser', (await stored())['projects/Copies/parts/four.dat'].includes('// changed'));
   await open(['two.dat', '0 Another two']); await page.getByRole('dialog').getByText('The project has these with other content: two.dat').waitFor(); await answer('Cancel');
   same('it stays as it was', (await stored())['projects/Copies/parts/two.dat'].includes('Another'), false);
+  // Of several files, each can be replaced or kept.
+  await page.evaluate(async (paths) => { for (const path of paths) { const names = path.split('/'), name = names.pop(); let folder = await navigator.storage.getDirectory(); for (const part of names) folder = await folder.getDirectoryHandle(part); const writer = await (await folder.getFileHandle(name)).createWritable(); await writer.write('0 Mine'); await writer.close(); } }, ['projects/Copies/parts/two.dat', 'projects/Copies/parts/s/ones01.dat']);
+  await open(['all.zip', Buffer.concat(chunks)]); await answer('Choose'); const asked = page.getByRole('dialog').getByText(/^1 of 2: /); await asked.waitFor(); const first = (await asked.innerText()).match(/has (\S+) with/)[1]; await answer('Keep it'); await page.getByRole('dialog').getByText(/^2 of 2: /).waitFor(); await answer('Replace'); await page.getByRole('dialog').waitFor({ state: 'detached' });
+  const kept = async () => Object.entries(await stored()).filter(([path, content]) => path.startsWith('projects/Copies/') && content === '0 Mine').map(([path]) => path.split('/').pop()); await until('one is kept', kept, [first]);
   return done();
 }

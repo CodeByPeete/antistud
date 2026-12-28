@@ -3,7 +3,7 @@
 async (page, url, pictures, start) => {
   const { check, same, until, shot, find, text, done } = await start();
   const tab = (name) => page.getByRole('tab', { name, exact: true }).click();
-  const tree = page.getByRole('group', { name: 'Parts' });
+  const tree = page.getByRole('group', { name: 'Files' });
   const lines = async () => (await text()).split('\n').filter((line) => line.startsWith('1 '));
   const picture = (box) => page.screenshot({ clip: box }).then((shot) => shot.toString('base64'));
   await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('wall'); await page.keyboard.press('Enter');

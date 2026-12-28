@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use editor::{Command, PREFERENCES, commands, fit};
+use editor::{Command, PREFERENCES, Problem, commands, fit};
 use ldraw::{FileKey, Layer};
 
 use super::Modal;
@@ -18,7 +18,8 @@ struct Found {
     icon: &'static str,
     name: String,
     note: String,
-    is_ready: bool,
+    /// What it lacks, if it would do nothing now.
+    lacks: Option<Problem>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -38,7 +39,7 @@ fn find(app: App, words: &str) -> Vec<Found> {
             icon: command.id,
             name: command.title.to_owned(),
             note: settings.keys(&command).first().copied().unwrap_or_default().to_owned(),
-            is_ready: command.is_ready(&editor),
+            lacks: command.check(&editor).err(),
         };
         Some((fitting(command.title, command.formerly)?, found))
     });
@@ -51,7 +52,7 @@ fn find(app: App, words: &str) -> Vec<Found> {
             icon: "settings",
             name: known.field.label.to_owned(),
             note: "Setting".into(),
-            is_ready: true,
+            lacks: None,
         };
         Some((fitting(known.field.label, &[known.formerly])?, found))
     });
@@ -62,7 +63,7 @@ fn find(app: App, words: &str) -> Vec<Found> {
         icon: "subpart",
         name: format!("{title}{}", if file.layer == Layer::Unofficial { ", unofficial" } else { "" }),
         note: file.path.rsplit('/').next().unwrap_or_default().to_owned(),
-        is_ready: true,
+        lacks: None,
     });
     named.into_iter().map(|(_, found)| found).chain(files).collect()
 }
@@ -79,8 +80,8 @@ pub fn Search() -> Element {
         page::show(".commands .row.on");
     });
     let mut run = move |found: &Found| {
-        if !found.is_ready {
-            return;
+        if let Some(lacks) = &found.lacks {
+            return app.say(lacks.to_string());
         }
         app.overlay.set(None);
         match &found.goal {
@@ -108,7 +109,12 @@ pub fn Search() -> Element {
         Modal { class: "box commands", label: "Search", is_fleeting: true,
             input {
                 placeholder: "What do you want to do?",
+                role: "combobox",
                 aria_label: "Search",
+                aria_autocomplete: "list",
+                aria_expanded: !found.read().is_empty(),
+                aria_controls: "found",
+                aria_activedescendant: found.read().get(chosen()).map(|_| format!("found-{}", chosen())),
                 value: "{words}",
                 oninput: move |event| {
                     words.set(event.value());
@@ -119,7 +125,7 @@ pub fn Search() -> Element {
             if found.read().is_empty() {
                 NothingFound {}
             }
-            div { class: "list",
+            div { class: "list", id: "found", role: "listbox", aria_label: "What was found",
                 for (at , found) in found().into_iter().enumerate() {
                     Row {
                         key: "{found.goal:?}",
@@ -128,7 +134,12 @@ pub fn Search() -> Element {
                         is_name: matches!(found.goal, Goal::File(_)),
                         note: found.note.clone(),
                         on: at == chosen(),
-                        disabled: !found.is_ready,
+                        id: "found-{at}",
+                        role: "option",
+                        // The arrows go through them, while the focus stays in the field.
+                        tabindex: -1,
+                        aria_selected: at == chosen(),
+                        aria_disabled: found.lacks.is_some(),
                         onclick: move |()| run(&found),
                     }
                 }

@@ -7,7 +7,7 @@ use ldraw::{Layer, LineId, Meaning, Point, ShapeKind};
 use mesh::Vector;
 use viewport::{Area, FaceMode, Frame, Viewpoint};
 
-use crate::{Editor, Form, LineStyle, Role, Sketch, Unit, Viewing};
+use crate::{Display, Editor, Form, LineStyle, Role, Sketch, Unit, Viewing};
 
 /// How far lines of words are apart, in pixels.
 const LINE_HEIGHT: f64 = 15.0;
@@ -20,6 +20,13 @@ const CORNER: f64 = 54.0;
 const CROSS: f64 = 50.0;
 /// How wide a ruler is.
 const RULER: f64 = 16.0;
+
+impl Display {
+    /// How wide the strips at the upper and the left border are that rulers take, in pixels.
+    pub const fn border(&self) -> f64 {
+        if self.rulers { RULER } else { 0.0 }
+    }
+}
 
 impl Viewing {
     /// What lies over a view besides the handles. `pointer` is where the pointer is in it.

@@ -398,7 +398,7 @@ fn a_part_fits_into_its_view_from_every_side() {
     easel.draw();
     let area = Area { x: 0.0, y: 0.0, width: 200.0, height: 100.0 };
     for [yaw, pitch] in [[0.0, 0.0], [90.0, 0.0], [0.0, 90.0], [-35.0, 25.0], [160.0, -70.0]] {
-        let camera = easel.stage.fitting(Camera::turned(yaw, pitch), area.width, area.height);
+        let camera = easel.stage.fitting(Camera::turned(yaw, pitch), [area.width, area.height], &[]);
         let frame = Frame { camera, area };
         let seen = Bounds::around(corners.map(|corner| frame.project(corner.real()))).unwrap();
         let ([x, y, _], [width, height, _]) = (seen.middle().0, seen.size().0);
@@ -782,7 +782,7 @@ fn only_the_part_itself_decides_how_large_it_is_shown() {
         let picture = ldraw::read_data(RED_PICTURE, Default::default()).unwrap();
         easel.bench.editor.update_library(|library| library.fill(FileKey::new(Layer::Beside, "a.png"), &picture));
         easel.draw();
-        easel.stage.fitting(Camera::FRONT, 100.0, 80.0)
+        easel.stage.fitting(Camera::FRONT, [100.0, 80.0], &[])
     };
     let alone = square("4", 0, 0, 0);
     assert_eq!(size(&format!("{alone}\n0 !LPE PNG 0 0 0 0 0 0 500 500 a.png")).scale, size(&alone).scale);

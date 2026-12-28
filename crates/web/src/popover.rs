@@ -52,7 +52,7 @@ const NARROW: f64 = 400.0;
 const GAP: f64 = 4.0;
 
 impl Menu {
-    /// What it is called, and how wide it is, in pixels.
+    /// What it is called, and how wide it is, in pixels as long as the letters have their usual size.
     const fn shape(self) -> (&'static str, f64) {
         match self {
             Self::Layout => ("Layout", 284.0),
@@ -103,7 +103,8 @@ impl Popover {
         let [page, height] = page::size()?;
         let [left, top, right, bottom] = self.beside;
         let room = page - 2.0 * GAP;
-        let width = if page < NARROW { room } else { self.menu.shape().1.min(room) };
+        let letters = page::rem() / 16.0;
+        let width = if page < NARROW * letters { room } else { (self.menu.shape().1 * letters).min(room) };
         let left = if right > page * 0.6 && left > page * 0.4 { right - width } else { left };
         let left = left.clamp(GAP, page - GAP - width);
         let along = if top > height * 0.6 {

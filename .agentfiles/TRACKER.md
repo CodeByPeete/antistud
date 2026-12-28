@@ -1,17 +1,5 @@
 # Tracker
 
-## The interface isn't ready for every user
-
-Focus gets lost after dialogs, forced colours and screen readers lack what they need, very small windows hide the picture, and Firefox shows see-through dialogs.
-
-- **Tags:** bug
-- **Class:** only seen by eye
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/web`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: interface-6, interface-11, interface-13, interface-16 to interface-18, interface-20, interface-21, interface-24 to interface-28, views-5, views-9 to views-14
-
 ## Downloaded packages were partly committed
 
 The ignore rule came after the first commit of `crates/web`, so 223 files of `node_modules` got in. They are still in the history and must leave it before the repository is published.
@@ -23,6 +11,29 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
 
+## A question closes the dialog that is open
+
+A file that the system opens while a dialog is up can bring a question, which takes the dialog's place. What was typed into a small form there is gone; nothing of a part is.
+
+- **Tags:** bug
+- **Priority:** low
+- **Status:** open
+- **Area:** `crates/web`: `App::ask`, `App::overlay`
+- **Opened:** 2026-12-28 at 5bcbd47
+- **Fix:** let layers lie over each other instead of holding a single one
+
+## The interface isn't ready for every user
+
+Focus gets lost after dialogs, forced colours and screen readers lack what they need, very small windows hide the picture, and Firefox shows see-through dialogs.
+
+- **Tags:** bug
+- **Class:** only seen by eye
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/web`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: interface-6, interface-11, interface-13, interface-16 to interface-18, interface-20, interface-21, interface-24 to interface-28, views-5, views-9 to views-14
+
 ## Messages use names of the program or say nothing
 
 Refusals name settings as the program does, hide behind dialogs, or don't come at all; names appear twice for different things.
@@ -33,7 +44,7 @@ Refusals name settings as the program does, hide behind dialogs, or don't come a
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/editor/src/form.rs`, `crates/web/src/app.rs`
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: make-18, tools-14, interface-10, shapes-9, shapes-10, files-5, files-6, files-8, files-11 to files-19, whole-7 to whole-9, whole-11, whole-13, tools-10, tools-11, tools-13, tools-15, make-21, make-22, make-24 to make-27, text-7, text-9, views-4, views-6, views-8
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: make-18, tools-14, interface-10, shapes-9, shapes-10, files-5, files-6, files-8, files-11 to files-19, whole-7 to whole-9, whole-11, whole-13, tools-10, tools-11, tools-13, tools-15, make-21, make-22, make-24 to make-27, text-7, text-9, views-4, views-6, views-8
 
 ## Placing by hand misses what the user means
 
@@ -45,7 +56,7 @@ Points drawn on a face land in the middle of the part, a selected point can't be
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/editor/src/{adding,status,movement}.rs`, `crates/tools/src/grip.rs`
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: whole-3, whole-4, shapes-2, shapes-5 to shapes-7, shapes-11, views-1, views-3, views-7
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: whole-3, whole-4, shapes-2, shapes-5 to shapes-7, shapes-11, views-1, views-3, views-7
 
 ## Some tools make wrong shapes
 
@@ -56,7 +67,7 @@ Extruding across a plane, T-shaped lines, turning dented pairs, subdividing smal
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/tools/src/{extrude,diagonal,divide,primitive,rings,text}.rs`, `crates/ldraw/src/primitive.rs`
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: make-3, make-7 to make-16, tools-5, tools-6, tools-8, tools-9, tools-12, shapes-3
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: make-3, make-7 to make-16, tools-5, tools-6, tools-8, tools-9, tools-12, shapes-3
 
 ## Files that aren't what they claim are taken
 
@@ -68,7 +79,7 @@ Binary and UTF-16 text, any file as STL, broken pictures and a damaged library a
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/ldraw/src/document.rs`, `crates/editor/src/project/stl.rs`, `crates/web/src/library.rs`
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: files-9, files-10, make-4, make-6, make-20, whole-10, text-6
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: files-9, files-10, make-4, make-6, make-20, whole-10, text-6
 
 ## Checks miss or wrongly report problems
 
@@ -79,7 +90,7 @@ A missing file inside a subpart, a wrong name, wrong solids and unclosed blocks 
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/ldraw/src/check.rs`, `crates/cli/src/desk.rs`
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: text-5, text-8, whole-5, whole-6, make-19, files-7
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: text-5, text-8, whole-5, whole-6, make-19, files-7
 
 ## Texts and colours of the original's settings can't all be chosen
 
@@ -118,7 +129,7 @@ From 7 or 8 open parts the tabs run over the buttons, and tabbing to one of them
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/shell.rs`, its styles
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: interface-2, interface-3; also seen by four other testers
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: interface-2, interface-3; also seen by four other testers
 
 ## Keys depend on the keyboard and miss those of the original
 
@@ -129,7 +140,7 @@ Letters fail on Greek, Russian, French and Mac keyboards, `Ctrl+N` belongs to th
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/keyboard.rs`, `crates/editor/src/settings/keys.rs`, `crates/tools/src/lib.rs`
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: interface-4, interface-5, interface-7, interface-15, interface-22, interface-23; `KeyStateManager.java`
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: interface-4, interface-5, interface-7, interface-15, interface-22, interface-23; `KeyStateManager.java`
 - **Cause:** only the sign that a key writes is looked at
 - **Fix:** keys are known by sign and place; two commands can't have the same usual keys, checked by a test
 
@@ -143,7 +154,7 @@ Letters fail on Greek, Russian, French and Mac keyboards, `Ctrl+N` belongs to th
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/{inputs,controls}.rs`, `crates/decimal/src/formula.rs`
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: views-2, shapes-4, make-23, make-12, interface-14, interface-9
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: views-2, shapes-4, make-23, make-12, interface-14, interface-9
 - **Cause:** leaving a field drops what can't be read and keeps the last value that could
 - **Fix:** a comma is a decimal point, fields divide exactly, what can't be used stays and is marked
 
@@ -157,7 +168,7 @@ The button undoes the last step of whatever part is shown, not the step the mess
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/app.rs` (`say_done`)
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: tools-7, tools-12, whole-12
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: tools-7, tools-12, whole-12
 - **Cause:** it runs the command `undo`
 - **Fix:** the message names the part and the step, and goes as soon as that isn't the last one
 
@@ -171,7 +182,7 @@ The button undoes the last step of whatever part is shown, not the step the mess
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/text/finder.rs`
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: text-1, text-2, text-4
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: text-1, text-2, text-4
 - **Cause:** the range is made of line numbers, and the key goes round the check of the buttons
 - **Fix:** the range is made of the ids of lines of one part; an empty search matches nothing
 
@@ -185,7 +196,7 @@ Writing a block back turns the header of the subfile into remarks, and surfaces 
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/editor/src/project/subfile.rs`, `crates/ldraw/src/inline.rs`
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: make-1, make-2, make-5
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: make-1, make-2, make-5
 - **Cause:** inlining writes remarks and turns surfaces, `spread` knows of neither
 - **Fix:** linked blocks keep all lines as they are; an unchanged block writes no file; a test goes there and back over the whole library
 
@@ -199,7 +210,7 @@ Pictures on surfaces, picture blocks, steps and BFC INVERTNEXT get separated fro
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/tools/src/draft.rs`, `crates/editor/src/text.rs`
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: tools-2, tools-4; moving a reference leaves its INVERTNEXT
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: tools-2, tools-4; moving a reference leaves its INVERTNEXT
 - **Fix:** whatever replaces, joins or moves lines goes through one place that knows what a line belongs to
 
 ## Shapes disappear when points meet or move
@@ -212,7 +223,7 @@ A quad with three usable corners is deleted instead of becoming a triangle by ro
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/tools/src/{sound,grip,draft,align}.rs`
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: shapes-1, tools-1, tools-3, text-3
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: shapes-1, tools-1, tools-3, text-3
 - **Cause:** `sound` alone decides, without knowing why a shape lost a corner
 - **Fix:** moving keeps every shape; joining and rounding make a triangle if an area stays; what is removed is told
 
@@ -226,7 +237,7 @@ Text and views show the result of a tool that isn't applied, but saving stores t
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/editor/src/part.rs` (`Trial`), `crates/web/src/panels/tool.rs`
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: whole-1, whole-2, shapes-8, make-17
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: whole-1, whole-2, shapes-8, make-17
 - **Cause:** the text gets the document of the trial, saving that of the part
 - **Fix:** the text always shows the part; only the views show the trial, marked as such; one rule for saving, closing, typing and Escape
 
@@ -240,7 +251,7 @@ After a restart, with quick saves on a slow drive, without storage or with a for
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/{files,safety,projects}.rs`, `crates/editor/src/project/{rescue,saving}.rs`
 - **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: files-1 to files-5, interface-1, interface-8, interface-12, interface-19, files-14
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: files-1 to files-5, interface-1, interface-8, interface-12, interface-19, files-14
 - **Cause:** the safety copy doesn't keep what the file last said nor count as unsaved, saves of one file have no order, every reading error counts as a missing file, storage that doesn't last counts as saved
 - **Fix:** a part keeps where its file is and what it last said everywhere, also in the copy; one queue for each file; errors stay told apart; only lasting places count as saved
 
@@ -663,3 +674,28 @@ A stray baseplate in the pictures of basic forms, coordinates and their unit und
 - **Evidence:** seen while making a part by hand
 - **Cause:** each its own
 - **Fix:** test `every_picture_stays_in_its_cell_however_it_is_turned` and the walks
+
+## Conditional lines in the middle of a flat surface showed from its edge
+
+A line that never should be seen was drawn where the surfaces beside it were seen exactly from their edge. A width of nearly nothing hid that by chance until line widths became the same from every side.
+
+- **Tags:** bug
+- **Class:** decided by a rounding error
+- **Priority:** low
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/viewport`: `strokes.wgsl`, `pick.rs`
+- **Opened:** 2026-12-28 at 5bcbd47
+- **Evidence:** test `the_same_conditional_lines_are_seen`, line 118 of `oracle/samples/views.txt`
+- **Cause:** with both control points behind the line, the sides compared were rounding errors
+- **Fix:** then the place of the control points around the line decides, for drawing and pointing alike
+
+## A press on a lone point took nothing
+
+A press on a point that belongs to no line or surface found nothing, even with a surface right behind it.
+
+- **Tags:** bug
+- **Priority:** low
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/editor/src/picking.rs`
+- **Opened:** 2026-12-28 at 5bcbd47
+- **Fix:** where nothing meets in a point, whatever is nearest counts as everywhere else

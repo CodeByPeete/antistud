@@ -2,9 +2,11 @@
 :root {
   color-scheme: light dark;
   scrollbar-color: var(--fill2) transparent;
+  /* Rolling sideways past the end would go back to the page before. */
+  overscroll-behavior: none;
   --bg: light-dark(#f3f3f2, #08090a);
   --panel: light-dark(#fdfdfc, #101113);
-  --menu: light-dark(#fffffffa, #1b1c1ffa);
+  --menu: light-dark(#fff, #1b1c1f);
   --ink: light-dark(#1b1c1e, #ededef);
   --soft: light-dark(#62646a, #8d9097);
   --line: light-dark(#0000001a, #ffffff14);
@@ -20,10 +22,10 @@
   --ay: light-dark(#24704a, #79c99a);
   --az: light-dark(#2b62b0, #86b1f0);
   --shadow:
-    0 0 0 1px light-dark(#00000014, #ffffff1a), 0 2px 6px light-dark(#0000000d, #0004),
-    0 14px 36px light-dark(#0000001f, #000000a6);
-  --l: 224px;
-  --r: 248px;
+    0 0 0 1px light-dark(#00000014, #ffffff1a), 0 2px 0.375rem light-dark(#0000000d, #0004),
+    0 0.875rem 2.25rem light-dark(#0000001f, #000000a6);
+  --l: 14rem;
+  --r: 15.5rem;
   --out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -39,7 +41,7 @@
 :root[data-theme="dracula"] {
   --bg: #21222c;
   --panel: #282a36;
-  --menu: #343746fa;
+  --menu: #343746;
   --ink: #f8f8f2;
   --soft: #a3aac6;
   --hold: #f1fa8c;
@@ -76,7 +78,7 @@ button {
 :focus-visible {
   outline: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
   outline-offset: -1px;
-  border-radius: 6px;
+  border-radius: 0.375rem;
 }
 
 kbd {
@@ -85,20 +87,20 @@ kbd {
 
 h3 {
   font-weight: 500;
-  font-size: 12px;
-  line-height: 20px;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
   color: var(--soft);
-  padding: 0 10px;
-  margin: 14px 0 4px;
+  padding: 0 0.625rem;
+  margin: 0.875rem 0 0.25rem;
 }
 
 h3.title {
-  font-size: 15px;
-  line-height: 22px;
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
   font-weight: 550;
   letter-spacing: -0.014em;
   color: var(--ink);
-  margin: 8px 0 10px;
+  margin: 0.5rem 0 0.625rem;
 }
 
 /* Buttons that are quiet until the pointer is on them. */
@@ -147,9 +149,9 @@ h3.title {
 
 /* A picture above its name. */
 :where(.modes, .thumbnails, .actions) button {
-  border-radius: 8px;
-  font-size: 12px;
-  line-height: 16px;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
   text-align: center;
 }
 
@@ -173,7 +175,7 @@ kbd,
 .status,
 .guide {
   color: var(--soft);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 /* Numbers that change, or stand below each other. */

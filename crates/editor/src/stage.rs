@@ -7,7 +7,7 @@ use decimal::Decimal;
 use ldraw::{FileKey, SolidDetail};
 use mesh::{Bounds, Placement, Vector};
 use tools::Axes;
-use viewport::{Camera, FaceMode, Layer, Look, Scene};
+use viewport::{Area, Camera, FaceMode, Layer, Look, Scene};
 
 use crate::part::Drag;
 use crate::{Editor, Handle, Part, PartId, Viewing};
@@ -116,17 +116,31 @@ impl Stage {
     }
 
     /// The camera that shows the whole part in a picture of this size, looking in the same direction as another one.
-    pub fn fitting(&self, camera: Camera, width: f64, height: f64) -> Camera {
-        // A part without surfaces and edges is as large as its points.
-        let seen = [&Scene::SHAPES[..], &[Layer::Distance, Layer::Angle, Layer::Point]]
+    /// The part keeps clear of what covers the picture.
+    pub fn fitting(&self, camera: Camera, [width, height]: [f64; 2], covers: &[Area]) -> Camera {
+        /// How much of the picture the part may take.
+        const FILLED: f64 = 0.72;
+        /// How far it stays away from what covers the picture, in pixels.
+        const GAP: f64 = 8.0;
+        // What can't be seen has points at least. Without anything else, a part is as large as its helpers.
+        let seen = [&[Layer::Edge, Layer::Conditional, Layer::Point][..], &[Layer::Distance, Layer::Angle]]
             .into_iter()
             .find_map(|layers| Bounds::around(self.scene.points(layers).map(|point| camera.orientation * point)));
         let Some(seen) = seen else { return camera };
         let [across, along, _] = seen.size().map(|size| size.max(1.0)).0;
-        Camera {
-            centre: camera.orientation.transposed() * seen.middle(),
-            scale: 0.72 * (width / across).min(height / along),
-            ..camera
-        }
+        let middle = [width / 2.0, height / 2.0];
+        let inner = Area {
+            x: middle[0] * (1.0 - FILLED),
+            y: middle[1] * (1.0 - FILLED),
+            width: width * FILLED,
+            height: height * FILLED,
+        };
+        let free = covers.iter().fold(inner, |free, cover| free.beside(cover, GAP));
+        // Where hardly anything is free, it is better to see the part behind something.
+        let free = if free.width.min(free.height) < GAP { inner } else { free };
+        let [x, y] = free.middle();
+        let scale = (free.width / across).min(free.height / along);
+        let fitted = Camera { centre: camera.orientation.transposed() * seen.middle(), scale, ..camera };
+        fitted.panned(x - middle[0], y - middle[1])
     }
 }

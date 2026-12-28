@@ -32,6 +32,28 @@ fn a_point_is_selected_by_typed_coordinates() {
 }
 
 #[test]
+fn a_command_that_can_do_nothing_says_what_it_lacks() {
+    let named = |id| Command::named(id).unwrap();
+    let mut editor = Editor::new();
+    for id in ["save", "undo", "paste", "delete", "toggle-comment", "only-x", "subpart-to-handles"] {
+        let lacks = named(id).check(&editor).unwrap_err();
+        assert_eq!(lacks, Problem::NoPart, "{id}");
+    }
+    assert_eq!(named("save-all").check(&editor).unwrap_err().to_string(), "There is no change to save here");
+    editor.open("a.dat", None, Document::parse("2 24 0 0 0 1.5 -2 3\n"));
+    for (id, words) in [
+        ("save", "There is no change to save here"),
+        ("undo", "There is no change to undo here"),
+        ("paste", "Copy something first"),
+        ("delete", "Select something first"),
+        ("only-x", "There is no selection that moves here"),
+    ] {
+        assert_eq!(named(id).check(&editor).unwrap_err().to_string(), words, "{id}");
+    }
+    assert_eq!(named("select-all").check(&editor), Ok(()));
+}
+
+#[test]
 fn every_command_has_a_name_of_its_own_and_a_usual_value_for_each_field() {
     let (editor, viewing) = (Editor::new(), Viewing::default());
     let mut names: Vec<_> = commands().map(|command| command.id).collect();

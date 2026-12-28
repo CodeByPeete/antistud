@@ -108,6 +108,8 @@ pub fn style([light, dark]: &[Theme; 2]) -> String {
         pair("view-ink", |theme| theme.ink),
         pair("hold", |theme| theme.held),
         pair("view-words", |theme| theme.words),
+        pair("told", |theme| theme.told()[0]),
+        pair("told-pale", |theme| theme.told()[1]),
         pair("band", |theme| theme.band),
         pair("grip", |theme| theme.grip),
         pair("hx", |theme| theme.handles[0]),

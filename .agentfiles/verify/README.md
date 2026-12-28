@@ -27,7 +27,9 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
   event, as `walks/text.js` does.
 - What the hand does: `views` (arrangements), `selecting`, `moving`, `adding`, `panel` (typed values of what is selected),
   `choices` (looks, colours, mouse, units). `first-steps` goes from opening a file to saving it, `messages` meets what is
-  refused and reads what is said.
+  refused and reads what is said, `foreign` opens what isn't what its name says, `keys` has other keyboards.
+- `access` is for everybody: the focus, screen readers, forced colours, small windows, large letters and long words. A
+  new control has to pass it.
 - Tools: `every-tool` uses each one once, by a row with a part, settings and the lines that come out; a new tool only needs
   a row. `tool-form` tries every kind of field, `make` what is made from nothing, `solids` solid bodies.
 - `walks/drawing.js` shows all that a view can draw. Do it with `webgpu` and with `webgl`: tests only draw with Vulkan.
@@ -45,4 +47,6 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
 - The picture can't take the focus. To press a key outside of the text, call `blur()` on `document.activeElement` first.
 - Moving the cursor while a tool is tried out starts the tool again; wait for its answer before the next step.
 - Only one graphics device may open at a time in a test program: NVIDIA's driver hangs otherwise. Share one `Renderer`.
+- Chrome gives back the storage of removed pages only when it ends. After some hundred walks it is full
+  (`QuotaExceededError`, or a walk that never ends): `stop` and `start`.
 - Chrome without a window draws on the processor and loses the graphics chip after each picture; `browser` avoids that.

@@ -307,9 +307,11 @@ pub struct Places {
     pub narrow: NarrowPlace,
 }
 
-/// A place of the page beside the views.
+/// What is shown where there is only room for one place of the page.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NarrowPlace {
+    /// The views alone.
+    Views,
     /// The left side.
     Library,
     /// The right side.

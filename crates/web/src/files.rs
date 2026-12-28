@@ -138,14 +138,10 @@ impl App {
     /// Writes files after asking about those that are there with other content. Says whether the user wants that.
     pub async fn write_files(mut self, files: &[(Home, Vec<u8>)], place: &str) -> Result<bool, StoreError> {
         let shelves = self.places().await;
-        let replaced: Vec<&str> = shelves.replaced(files).await.into_iter().map(Home::name).collect();
-        if !replaced.is_empty() {
-            let text = format!("{place} has these with other content: {}", replaced.join(", "));
-            if self.ask("Replace files?", text, &["Replace", "Cancel"]).await != Some(0) {
-                return Ok(false);
-            }
-        }
-        for (home, content) in files {
+        let replaced: Vec<Home> = shelves.replaced(files).await.into_iter().cloned().collect();
+        let Some(kept) = self.choose_kept(&replaced, place).await else { return Ok(false) };
+        let files: Vec<_> = files.iter().filter(|(home, _)| !kept.contains(home)).collect();
+        for (home, content) in &files {
             shelves.write(home, content).await?;
         }
         let parts = files.iter().map(|(home, content)| (home.key(), content));
@@ -154,6 +150,32 @@ impl App {
         self.editor.write().note_news(&News { rewritten, ..News::default() });
         self.follow(&shelves).await;
         Ok(true)
+    }
+
+    /// Asks which of the files that are there already stay as they are. Nothing if the user doesn't go on at all.
+    async fn choose_kept(self, there: &[Home], place: &str) -> Option<Vec<Home>> {
+        const TITLE: &str = "Replace files?";
+        let names: Vec<&str> = there.iter().map(Home::name).collect();
+        let text = format!("{place} has these with other content: {}", names.join(", "));
+        match there {
+            [] => return Some(Vec::new()),
+            [_] => return (self.ask(TITLE, text, &["Replace", "Cancel"]).await? == 0).then(Vec::new),
+            _ => match self.ask(TITLE, text, &["Replace all", "Choose", "Cancel"]).await? {
+                0 => return Some(Vec::new()),
+                1 => {}
+                _ => return None,
+            },
+        }
+        let mut kept = Vec::new();
+        for (at, home) in there.iter().enumerate() {
+            let text = format!("{} of {}: {place} has {} with other content.", at + 1, there.len(), home.name());
+            match self.ask(TITLE, text, &["Replace", "Keep it", "Cancel"]).await? {
+                0 => {}
+                1 => kept.push(home.clone()),
+                _ => return None,
+            }
+        }
+        Some(kept)
     }
 
     /// Takes an archive into the project and opens what no other file in it needs.

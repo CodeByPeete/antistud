@@ -129,9 +129,7 @@ fn lines_go_on_from_the_nearer_end() {
     let mut bench = bench("", "add-line");
     click(&mut bench, &[[0.0, 0.0], [10.0, 0.0], [10.0, 5.0]]);
     assert_eq!(hover(&mut bench, [9.0, 1.0], NOTHING), [at(10, 0, 0)]);
-    let status = |bench: &Bench| {
-        Status::new(&bench.editor, &bench.viewing, None, Some(&FRAME), None).guide.first().cloned().unwrap()
-    };
+    let status = |bench: &Bench| Status::new(&bench.editor, &bench.viewing, None, Some(&FRAME), None).length.unwrap();
     assert_eq!(status(&bench), "1.4142 LDU, .57 mm");
     click(&mut bench, &[[5.0, 0.0]]);
     assert_eq!(bench.text(), "2 24 0 0 0 10 0 0\n2 24 10 0 0 10 5 0\n2 24 10 0 0 5 0 0");

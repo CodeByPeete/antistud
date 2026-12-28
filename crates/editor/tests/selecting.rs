@@ -8,7 +8,7 @@ use editor::{Aim, Editor, Hand, Problem, Sight, Stage, Stages, Step, Viewing};
 use ldraw::{Colour, Document, Palette};
 use mesh::Vector;
 use tools::{Kinds, Selection, Setup};
-use viewport::{Area, Camera, Held, Viewpoint};
+use viewport::{Area, Camera, Frame, Held, Viewpoint};
 
 /// Seen from the front: a square with an edge and a conditional line on its left side, a triangle to the right of it,
 /// an angle in front of nothing, and a file with a line and a triangle below.
@@ -75,6 +75,13 @@ fn the_pointer_takes_what_it_looks_for() {
     assert_eq!(table.picked("aim-subparts", from, to), (vec![6], vec![], 0));
     assert_eq!(table.picked("aim-faces", [70.0, 0.0], [70.0, 0.0]), (vec![4], vec![], 0));
     assert_eq!(table.picked("aim-faces", [55.0, -5.0], [85.0, 5.0]).0, [0; 0], "only one leg of the angle is inside");
+}
+
+#[test]
+fn a_point_that_belongs_to_nothing_hides_nothing_behind_it() {
+    let mut table = front(Bench::new("4 1 -10 -10 0 -10 10 0 10 10 0 10 -10 0\n0 !LPE VERTEX 0 0 -5"));
+    assert_eq!(table.picked("aim-faces", [0.0, 0.0], [0.0, 0.0]).0, [0]);
+    assert_eq!(table.picked("aim-points", [0.0, 0.0], [0.0, 0.0]).2, 1);
 }
 
 /// proves: INT-005a
@@ -369,7 +376,38 @@ fn helpers_and_points_count_for_the_size_of_a_part() {
     let bench = Bench::new("0 !LPE VERTEX 500 0 0\n0 !LPE DISTANCE 4 500 10 0 600 10 0");
     let mut stage = Stage::default();
     stage.refresh(&bench.editor, &bench.viewing);
-    assert_eq!(stage.fitting(Camera::FRONT, 100.0, 100.0).centre, Vector([550.0, 5.0, 0.0]));
+    assert_eq!(stage.fitting(Camera::FRONT, [100.0; 2], &[]).centre, Vector([550.0, 5.0, 0.0]));
+}
+
+#[test]
+fn a_missing_file_counts_for_the_size_of_a_part() {
+    let bench = Bench::new("4 4 -10 0 -10 -10 0 10 10 0 10 10 0 -10\n1 16 200 0 0 1 0 0 0 1 0 0 0 1 nothere.dat");
+    let mut stage = Stage::default();
+    stage.refresh(&bench.editor, &bench.viewing);
+    let camera = stage.fitting(Camera::FRONT, [100.0; 2], &[]);
+    let area = Area { width: 100.0, height: 100.0, ..Area::default() };
+    let [x, y] = Frame { camera, area }.place(Vector([200.0, 0.0, 0.0]));
+    assert!(area.contains(x, y), "its mark is at {x}, {y}");
+}
+
+#[test]
+fn a_part_keeps_clear_of_what_covers_the_picture() {
+    let bench = Bench::new("4 4 -10 -10 0 -10 10 0 10 10 0 10 -10 0");
+    let mut stage = Stage::default();
+    stage.refresh(&bench.editor, &bench.viewing);
+    let area = Area { width: 400.0, height: 200.0, ..Area::default() };
+    // Where the corners of the square are.
+    let seen = |covers: &[Area]| {
+        let frame = Frame { camera: stage.fitting(Camera::FRONT, [400.0, 200.0], covers), area };
+        [-10.0, 10.0].map(|at| frame.place(Vector([at, at, 0.0])))
+    };
+    let free = seen(&[]);
+    assert_eq!(free.map(|[_, y]| y.round()), [28.0, 172.0]);
+    let beside = Area { x: 0.0, y: 150.0, width: 40.0, height: 50.0 };
+    assert_eq!(seen(&[beside]), free, "what is beside it changes nothing");
+    let below = Area { x: 100.0, y: 130.0, width: 200.0, height: 60.0 };
+    assert_eq!(seen(&[below]).map(|[_, y]| y.round()), [28.0, 122.0]);
+    assert_eq!(seen(&[area]), free, "there is no room at all");
 }
 
 /// Line ids are only different within one part.
