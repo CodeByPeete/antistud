@@ -54,6 +54,12 @@ fn a_search_takes_words_and_expressions() {
 #[test]
 fn an_endless_expression_ends() {
     assert!(!Pattern::new("(a*)*(a*)*b$").unwrap().finds(&"a".repeat(200)));
+    // A long text neither fills the stack nor ends the search too early.
+    assert!(Pattern::new("^(a|b)*c$").unwrap().finds(&("ab".repeat(200_000) + "c")));
+    let many = vec!["x"; 1_000].join("|");
+    assert!(Pattern::new(&format!("^({many}|yy)$")).unwrap().finds("yy"));
+    // Nor does an expression that repeats what is repeated.
+    assert!(Pattern::new("((a{200}){200}){200}").is_none());
 }
 
 /// proves: FMT-099a FMT-099b

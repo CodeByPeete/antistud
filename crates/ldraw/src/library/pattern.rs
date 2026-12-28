@@ -11,36 +11,27 @@ pub struct Pattern {
 #[derive(Clone, Debug)]
 enum Word {
     Plain(String),
-    Expression(Choice),
+    Expression(Vec<Step>),
 }
 
-/// Sequences of which one must fit.
-type Choice = Vec<Vec<Piece>>;
-
-/// Something that appears several times.
+/// A step of an expression. The next one follows, and behind the last one everything has been found.
 #[derive(Clone, Debug)]
-struct Piece {
-    item: Item,
-    least: usize,
-    most: usize,
-}
-
-#[derive(Clone, Debug)]
-enum Item {
+enum Step {
     Any,
     OneOf {
         ranges: Vec<(char, char)>,
         not: bool,
     },
-    Group(Choice),
     Start,
     End,
     /// Where a word starts or ends.
     Edge,
+    /// Goes on at both of these, counted from here.
+    Go([isize; 2]),
 }
 
-/// After so many comparisons an expression counts as not fitting, as some would take for ever.
-const MOST_STEPS: usize = 20_000;
+/// Nothing that is repeated has more steps.
+const MOST_STEPS: usize = 2_000;
 /// How deep groups may be nested.
 const DEEPEST: usize = 20;
 
@@ -79,27 +70,24 @@ impl Pattern {
         let text = text.to_lowercase();
         self.words.iter().all(|word| match word {
             Word::Plain(word) => text.contains(&**word),
-            Word::Expression(choice) => {
-                let mut steps = MOST_STEPS;
-                let starts = text.char_indices().map(|(at, _)| at).chain([text.len()]);
-                starts.into_iter().any(|at| fits(choice, &text, at, &mut steps, &mut |_, _| true))
-            }
+            Word::Expression(steps) => occurs(steps, &text),
         })
     }
 }
 
-fn choice(rest: &mut Peekable<Chars<'_>>, depth: usize) -> Option<Choice> {
-    let mut choice = vec![Vec::new()];
+/// The steps up to the end of a group.
+fn choice(rest: &mut Peekable<Chars<'_>>, depth: usize) -> Option<Vec<Step>> {
+    let (mut steps, mut others) = (Vec::new(), None);
     while let Some(next) = rest.next_if(|next| *next != ')') {
-        let one = |c: char| Item::OneOf { ranges: c.to_lowercase().map(|c| (c, c)).collect(), not: false };
+        let one = |c: char| Step::OneOf { ranges: c.to_lowercase().map(|c| (c, c)).collect(), not: false };
         let item = match next {
             '|' => {
-                choice.push(Vec::new());
+                others = Some(either(others, std::mem::take(&mut steps)));
                 continue;
             }
-            '.' => Item::Any,
-            '^' => Item::Start,
-            '$' => Item::End,
+            '.' => vec![Step::Any],
+            '^' => vec![Step::Start],
+            '$' => vec![Step::End],
             '(' if depth < DEEPEST => {
                 if rest.next_if_eq(&'?').is_some() {
                     // Capitals never count and nothing remembers what a group found, so these change nothing.
@@ -109,45 +97,66 @@ fn choice(rest: &mut Peekable<Chars<'_>>, depth: usize) -> Option<Choice> {
                         _ => return None,
                     }
                 }
-                let group = self::choice(rest, depth + 1)?;
+                let group = choice(rest, depth + 1)?;
                 rest.next_if_eq(&')')?;
-                Item::Group(group)
+                group
             }
-            '[' => set(rest)?,
+            '[' => vec![set(rest)?],
             '\\' => match rest.next()? {
                 c @ ('d' | 'w' | 's' | 'D' | 'W' | 'S') => {
-                    Item::OneOf { ranges: class(c.to_ascii_lowercase()), not: c.is_ascii_uppercase() }
+                    vec![Step::OneOf { ranges: class(c.to_ascii_lowercase()), not: c.is_ascii_uppercase() }]
                 }
-                'b' => Item::Edge,
-                c => one(c),
+                'b' => vec![Step::Edge],
+                c => vec![one(c)],
             },
             '(' | '*' | '+' | '?' => return None,
-            c => one(c),
+            c => vec![one(c)],
         };
         let (least, most) = match rest.next_if(|next| matches!(next, '*' | '+' | '?' | '{')) {
-            Some('*') => (0, usize::MAX),
-            Some('+') => (1, usize::MAX),
+            Some('*') => (0, None),
+            Some('+') => (1, None),
             Some('{') => count(rest)?,
-            Some(_) => (0, 1),
-            None => (1, 1),
+            Some(_) => (0, Some(1)),
+            None => (1, Some(1)),
         };
-        if (least, most) != (1, 1) {
+        if (least, most) != (1, Some(1)) {
             // To take as few as possible finds the same.
             rest.next_if_eq(&'?');
+            if item.len().max(1).saturating_mul(least.max(most.unwrap_or(1))) > MOST_STEPS {
+                return None;
+            }
         }
-        choice.last_mut()?.push(Piece { item, least, most });
+        let length = item.len().cast_signed();
+        for _ in 0..least {
+            steps.extend_from_slice(&item);
+        }
+        for _ in least..most.unwrap_or(least + 1) {
+            steps.push(Step::Go([1, length + if most.is_some() { 1 } else { 2 }]));
+            steps.extend_from_slice(&item);
+        }
+        if most.is_none() {
+            steps.push(Step::Go([-length - 1; 2]));
+        }
     }
-    Some(choice)
+    Some(either(others, steps))
 }
 
-/// How often something is there: `2}`, `2,}` or `2,3}`.
-fn count(rest: &mut Peekable<Chars<'_>>) -> Option<(usize, usize)> {
+/// The steps for one or the other.
+fn either(one: Option<Vec<Step>>, other: Vec<Step>) -> Vec<Step> {
+    let Some(one) = one else { return other };
+    let begin = Step::Go([1, one.len().cast_signed() + 2]);
+    let end = Step::Go([other.len().cast_signed() + 1; 2]);
+    [begin].into_iter().chain(one).chain([end]).chain(other).collect()
+}
+
+/// How often something is there, at least and at most: `2}`, `2,}` or `2,3}`.
+fn count(rest: &mut Peekable<Chars<'_>>) -> Option<(usize, Option<usize>)> {
     let text: String = std::iter::from_fn(|| rest.next_if(|next| *next != '}')).collect();
     rest.next()?;
     let (least, most) = text.split_once(',').unwrap_or((&text, &text));
-    let least = least.parse().ok()?;
-    let most = if most.is_empty() { usize::MAX } else { most.parse().ok()? };
-    (least <= most).then_some((least, most))
+    let least: usize = least.parse().ok()?;
+    let most: Option<usize> = if most.is_empty() { None } else { Some(most.parse().ok()?) };
+    most.is_none_or(|most| least <= most).then_some((least, most))
 }
 
 fn class(name: char) -> Vec<(char, char)> {
@@ -158,12 +167,12 @@ fn class(name: char) -> Vec<(char, char)> {
     }
 }
 
-fn set(rest: &mut Peekable<Chars<'_>>) -> Option<Item> {
+fn set(rest: &mut Peekable<Chars<'_>>) -> Option<Step> {
     let not = rest.next_if_eq(&'^').is_some();
     let mut ranges = Vec::new();
     loop {
         let from = match rest.next()? {
-            ']' if !ranges.is_empty() => return Some(Item::OneOf { ranges, not }),
+            ']' if !ranges.is_empty() => return Some(Step::OneOf { ranges, not }),
             '\\' => match rest.next()? {
                 c @ ('d' | 'w' | 's') => {
                     ranges.extend(class(c));
@@ -185,41 +194,38 @@ fn set(rest: &mut Peekable<Chars<'_>>) -> Option<Item> {
     }
 }
 
-/// Is asked whether the rest fits too, from a position on.
-type Then<'a> = &'a mut dyn FnMut(usize, &mut usize) -> bool;
-
-fn fits(choice: &Choice, text: &str, at: usize, steps: &mut usize, then: Then<'_>) -> bool {
-    choice.iter().any(|pieces| sequence(pieces, 0, text, at, steps, then))
-}
-
-/// Whether the first piece fits after having done so `times` times, and all behind it.
-fn sequence(pieces: &[Piece], times: usize, text: &str, at: usize, steps: &mut usize, then: Then<'_>) -> bool {
-    let Some((piece, rest)) = pieces.split_first() else { return then(at, steps) };
-    *steps = steps.saturating_sub(1);
-    if *steps == 0 {
-        return false;
-    }
-    if times < piece.most {
-        let mut again = |next: usize, steps: &mut usize| {
-            // Something empty would fit for ever.
-            (next > at || times < piece.least) && sequence(pieces, times + 1, text, next, steps, then)
-        };
-        let fits = match &piece.item {
-            Item::Start => at == 0 && again(at, steps),
-            Item::End => at == text.len() && again(at, steps),
-            Item::Edge => {
-                let is_word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
-                is_word(text[..at].chars().next_back()) != is_word(text[at..].chars().next()) && again(at, steps)
+/// Whether the steps lead to their end from anywhere in a text. All ways are followed at once, sign by sign.
+fn occurs(steps: &[Step], text: &str) -> bool {
+    let (mut open, mut later) = (Vec::new(), Vec::new());
+    let mut seen = vec![usize::MAX; steps.len()];
+    let mut before = None;
+    for (at, next) in text.chars().map(Some).chain([None]).enumerate() {
+        std::mem::swap(&mut open, &mut later);
+        open.push(0);
+        while let Some(step) = open.pop() {
+            let Some(what) = steps.get(step) else { return true };
+            if std::mem::replace(&mut seen[step], at) == at {
+                continue;
             }
-            Item::Group(group) => fits(group, text, at, steps, &mut again),
-            Item::Any => text[at..].chars().next().is_some_and(|c| again(at + c.len_utf8(), steps)),
-            Item::OneOf { ranges, not } => text[at..].chars().next().is_some_and(|c| {
-                ranges.iter().any(|(from, to)| (*from..=*to).contains(&c)) != *not && again(at + c.len_utf8(), steps)
-            }),
-        };
-        if fits {
-            return true;
+            let is_word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+            let (fits, takes) = match what {
+                Step::Go(to) => {
+                    open.extend(to.iter().filter_map(|to| step.checked_add_signed(*to)));
+                    continue;
+                }
+                Step::Start => (before.is_none(), false),
+                Step::End => (next.is_none(), false),
+                Step::Edge => (is_word(before) != is_word(next), false),
+                Step::OneOf { ranges, not } => {
+                    (next.is_some_and(|c| ranges.iter().any(|(from, to)| (*from..=*to).contains(&c)) != *not), true)
+                }
+                Step::Any => (next.is_some(), true),
+            };
+            if fits {
+                if takes { &mut later } else { &mut open }.push(step + 1);
+            }
         }
+        before = next;
     }
-    times >= piece.least && sequence(rest, 0, text, at, steps, then)
+    false
 }
