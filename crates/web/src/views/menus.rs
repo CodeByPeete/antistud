@@ -303,7 +303,7 @@ pub fn SelectMenu() -> Element {
 #[component]
 pub fn HandlesMenu() -> Element {
     const SECTIONS: &[Section] = &[
-        ("", "", &["act-all", "handles-follow", "global-axes", "move-neighbours", "keep-neighbours"]),
+        ("", "", &["act-all", "handles-follow", "global-axes", "move-neighbours"]),
         (
             "Move the handles",
             "Handles ",

@@ -24,7 +24,7 @@ impl Viewing {
     pub fn letters(&self, editor: &Editor, eye: usize, frame: Frame, pointer: Option<[f64; 2]>) -> Vec<Sketch> {
         let mut sketches = Vec::new();
         let display = &self.eyes[eye].display;
-        let Some(part) = self.eyes[eye].part.and_then(|part| editor.open_part(part)) else { return sketches };
+        let Some(part) = self.eyes[eye].part.and_then(|part| editor.get(part)) else { return sketches };
         let is_active = editor.part().is_some_and(|active| active.id() == part.id());
         if self.eyes.len() > 1 && is_active {
             let is_fixed = part.file().is_some_and(|file| matches!(file.layer, Layer::Official | Layer::Unofficial));

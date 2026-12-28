@@ -154,7 +154,7 @@ impl Adding {
     /// Adds the points that are touched, and the shape if it has all of its points.
     pub fn press(&self, touch: &Touch<'_>) -> Pressed {
         let before = self.hover(touch);
-        let rules = &touch.viewing.rules;
+        let (rules, colour) = (&touch.viewing.rules, touch.editor.colour);
         let unchanged = |adding: &Self| Pressed { adding: adding.clone(), lines: Vec::new(), refusal: None };
         let mut new: Vec<_> = keyed(touch.points.iter().copied()).into_values().collect();
         if let Some(pixels) = touch.viewing.merge_distance {
@@ -167,7 +167,7 @@ impl Adding {
         let kind = match &self.what {
             Addition::Shape(kind) => *kind,
             Addition::Subpart(name) => {
-                let put = |at| Reference { colour: rules.colour, placement: Placement::at(at), name: name.clone() };
+                let put = |at| Reference { colour, placement: Placement::at(at), name: name.clone() };
                 let lines = new.first().map(|at| put(*at).to_string()).into_iter().collect();
                 return Pressed { lines, ..unchanged(&before) };
             }
@@ -201,14 +201,15 @@ impl Adding {
         // Those that are hidden are there as well.
         let part = touch.editor.part();
         let there = part.map(|part| touch.editor.shapes(part));
-        match rules.shapes(kind, &adding.points, -touch.frame.away(), is_clockwise, &there.unwrap_or_default()) {
+        match rules.shapes(kind, colour, &adding.points, -touch.frame.away(), is_clockwise, &there.unwrap_or_default())
+        {
             Ok(shapes) => {
                 let lines = shapes.iter().map(ToString::to_string).collect();
                 let points = std::mem::take(&mut adding.points);
                 let at = touch.at.or_else(|| points.last().map(|point| touch.shown(*point)));
                 let last = match points[..] {
-                    [a, b, c, d] if kind == ShapeKind::Quad => Some(Shape::quad(rules.colour, uncrossed([a, b, c, d]))),
-                    _ => Shape::new(kind, rules.colour, &points),
+                    [a, b, c, d] if kind == ShapeKind::Quad => Some(Shape::quad(colour, uncrossed([a, b, c, d]))),
+                    _ => Shape::new(kind, colour, &points),
                 };
                 adding.last = last.map(Box::new);
                 at.into_iter().for_each(|at| adding.arrange(touch, at));
@@ -225,7 +226,7 @@ impl Adding {
 
 impl Editor {
     /// Adds the lines that were made by pressing, without selecting them.
-    pub fn add(&mut self, lines: Vec<String>) -> Result<(), Problem> {
+    pub fn add_lines(&mut self, lines: Vec<String>) -> Result<(), Problem> {
         self.edit(&Change::Insert(self.place(), lines).into(), Select::These(Selection::default()), Step::New)
     }
 

@@ -15,7 +15,7 @@ use viewport::{Area, Direction, Layout, Viewpoint};
 use crate::app::{Overlay, use_app, use_viewing};
 use crate::controls::Splitter;
 use crate::popover::{Menu, Popover};
-pub use canvas::Canvas;
+pub use canvas::{Canvas, density, keep_graphics, next_frame, small_view};
 use dock::{Dock, ViewTools};
 pub use menus::{
     AddMenu, DisplayMenu, HandlesMenu, LayoutMenu, LengthFields, SelectMenu, SnapMenu, UnitsMenu, ViewMenu,
@@ -25,9 +25,10 @@ use pointer::Scene;
 use status::Status;
 pub use tones::TonesMenu;
 
-/// The part from one or several sides.
+/// The part from one or several sides, and what else lies over it.
 #[component]
-pub fn Views() -> Element {
+pub fn Views(children: Element) -> Element {
+    let app = use_app();
     let themes = use_viewing(|viewing| viewing.themes);
     rsx! {
         section { class: "views", style: tones::style(&themes.read()),
@@ -37,6 +38,12 @@ pub fn Views() -> Element {
             ViewTools {}
             Status {}
             Dock {}
+            if *app.is_blind.read() && app.editor.read().part().is_some() {
+                p { class: "welcome",
+                    "Parts can't be shown, because this browser offers no graphics chip to draw with. Their text and files can be used as always."
+                }
+            }
+            {children}
         }
     }
 }

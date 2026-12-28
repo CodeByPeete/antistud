@@ -5,13 +5,15 @@ use editor::Step;
 use wasm_bindgen::JsCast;
 
 use crate::app::{App, use_app};
+use crate::device::beside;
 
 /// A picture from `icons.svg`, in the colour of the text.
 #[component]
 pub fn Icon(name: String) -> Element {
+    let icons = beside("icons.svg");
     rsx! {
         svg { class: "icon", "aria-hidden": "true",
-            r#use { href: "icons.svg#{name}" }
+            r#use { href: "{icons}#{name}" }
         }
     }
 }
@@ -70,24 +72,12 @@ pub fn Row(
     #[props(default)] note: String,
     #[props(default)] hint: String,
     #[props(default)] on: bool,
-    /// The line of a part that somebody takes along who drags it.
-    #[props(default)]
-    line: Option<String>,
     onclick: EventHandler,
 ) -> Element {
-    let is_draggable = line.is_some();
-    let drag = move |event: DragEvent| {
-        if let Some(line) = &line {
-            // It only fails where nothing can be dragged.
-            let _ = event.data_transfer().set_data("text/x-ldraw", line);
-        }
-    };
     rsx! {
         button {
             class: if on { "row on" } else { "row" },
             title: hint,
-            draggable: is_draggable,
-            ondragstart: drag,
             onclick: move |_| onclick.call(()),
             if !icon.is_empty() {
                 Icon { name: icon }
@@ -104,7 +94,8 @@ pub fn Row(
 #[component]
 pub fn Switch(label: String, on: bool, onchange: EventHandler<bool>) -> Element {
     rsx! {
-        button { class: "switch", role: "switch", aria_checked: on, onclick: move |_| onchange.call(!on),
+        // Without its type, Enter anywhere in a form would press it.
+        button { r#type: "button", class: "switch", role: "switch", aria_checked: on, onclick: move |_| onchange.call(!on),
             span { "{label}" }
             i {}
         }
@@ -120,12 +111,16 @@ pub fn Slider(
     most: f64,
     #[props(default = 1.0)] step: f64,
     #[props(default)] unit: String,
+    /// What is shown in place of the number.
+    #[props(default)]
+    shown: Option<String>,
     onchange: EventHandler<f64>,
 ) -> Element {
+    let shown = shown.unwrap_or_else(|| format!("{value}{unit}"));
     let part = 100.0 * (value - least) / (most - least);
     rsx! {
         div { class: "field",
-            label { "{label}" b { "{value}{unit}" } }
+            label { "{label}" b { "{shown}" } }
             input {
                 r#type: "range",
                 aria_label: label,
@@ -397,5 +392,64 @@ pub fn Splitter(
                 }
             }
         }
+    }
+}
+
+/// A field that finds something in a list.
+#[component]
+pub fn SearchField(
+    #[props(default = "Search".into())] label: String,
+    hint: String,
+    /// What is typed.
+    words: Signal<String>,
+    #[props(default)] takes_focus: bool,
+) -> Element {
+    rsx! {
+        div { class: "input wide find",
+            Icon { name: "search" }
+            input {
+                aria_label: label,
+                placeholder: hint,
+                r#type: "search",
+                value: "{words}",
+                onmounted: move |event| async move {
+                    if takes_focus {
+                        drop(event.set_focus(true).await);
+                    }
+                },
+                oninput: move |event| words.set(event.value()),
+            }
+        }
+    }
+}
+
+/// Lets the arrows up and down go through the rows of a list.
+pub fn walk_rows(event: KeyboardEvent) {
+    let (is_up, is_down) = (event.key() == Key::ArrowUp, event.key() == Key::ArrowDown);
+    if !is_up && !is_down {
+        return;
+    }
+    event.prevent_default();
+    event.stop_propagation();
+    let focused = web_sys::window().and_then(|window| window.document()?.active_element());
+    let Some(focused) = focused.and_then(|focused| focused.closest(".row, .with-button").ok()?) else { return };
+    let rows = focused.closest("[role=group], [role=menu]").ok().flatten();
+    let rows = rows.and_then(|list| list.query_selector_all(".row:not(:disabled)").ok());
+    let rows: Vec<web_sys::HtmlElement> =
+        rows.iter().flat_map(|rows| (0..rows.length()).filter_map(|at| rows.item(at)?.dyn_into().ok())).collect();
+    let Some(at) = rows.iter().position(|row| focused.contains(Some(row))) else { return };
+    let next = if is_down { rows.get(at + 1) } else { at.checked_sub(1).and_then(|at| rows.get(at)) };
+    if let Some(next) = next {
+        // It only fails for things that aren't on the page.
+        let _ = next.focus();
+    }
+}
+
+/// Lets a pointer that was pressed on an element reach others.
+pub fn release_pointer(event: &PointerEvent) {
+    let pressed = event.downcast::<web_sys::PointerEvent>();
+    let element = pressed.and_then(|event| event.target()?.dyn_into::<web_sys::Element>().ok());
+    if let Some(element) = element.filter(|element| element.has_pointer_capture(event.pointer_id())) {
+        let _ = element.release_pointer_capture(event.pointer_id());
     }
 }

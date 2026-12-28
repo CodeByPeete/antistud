@@ -1,16 +1,7 @@
 // The views and their places: directions, layouts, dividers, menus, closing, storing, and narrow pages.
-async (page, url, pictures) => {
-  const out = []; const shot = (name) => page.screenshot({ path: `${pictures}/views-${name}.png` });
-  const check = (name, ok, found) => out.push(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ': ' + JSON.stringify(found)}`);
-  page.on('pageerror', (e) => out.push('ERR ' + e.message)); page.on('console', (m) => m.type() === 'error' && out.push('ERR ' + m.text().slice(0, 300)));
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(url); await page.evaluate(() => localStorage.clear()); await page.goto(url); await page.waitForTimeout(1500);
-  await page.evaluate(async () => {
-    const root = await navigator.storage.getDirectory(); const file = await root.getFileHandle('brick.dat', { create: true });
-    const text = await (await fetch('library/parts/3010.dat')).text();
-    const w = await file.createWritable(); await w.write(text); await w.close(); window.showOpenFilePicker = async () => [file];
-  });
-  await page.keyboard.press('Control+o'); await page.waitForTimeout(1200); await shot('one');
+async (page, url, pictures, start) => {
+  const { check, openFile, done } = await start(), shot = (name) => page.screenshot({ path: `${pictures}/views-${name}.png` });
+  await openFile('brick.dat', { library: 'parts/3010.dat' }); await page.waitForTimeout(1200); await shot('one');
   const names = () => page.locator('.view-name').allTextContents();
   check('one view', (await names()).join() === 'Three quarters', await names());
   const menu = async (at, name) => { await page.locator('.view-tools button').nth(at).click(); if (name) await page.getByRole('button', { name }).first().click(); await page.waitForTimeout(400); };
@@ -72,5 +63,5 @@ async (page, url, pictures) => {
   for (const name of ['Library', 'Text', 'Change']) { await page.locator('.places').getByRole('button', { name }).click(); await page.waitForTimeout(250); await shot(`390-${name}`); }
   await page.locator('.view-tools button').nth(1).click(); await page.waitForTimeout(500); await shot('390-display');
   await page.setViewportSize({ width: 1440, height: 900 });
-  return out;
+  return done();
 }

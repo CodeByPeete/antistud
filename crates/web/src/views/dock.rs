@@ -43,7 +43,7 @@ pub fn Dock() -> Element {
                         app.run(id);
                         if keys.alt() {
                             let keeps = keys.ctrl() || keys.meta();
-                            app.run_with("deselect-kind", &[("keeps_subparts".to_owned(), keeps.to_string())].into());
+                            app.run_at_once("deselect-kind", &[("keeps_subparts".to_owned(), keeps.to_string())].into());
                         }
                     },
                 }

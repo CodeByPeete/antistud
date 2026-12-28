@@ -70,7 +70,7 @@ impl Shown<'_> {
     }
 
     fn search<'a>(&'a self, editor: &'a Editor, viewing: &Viewing, kinds: Kinds) -> Option<Search<'a>> {
-        let part = editor.open_part(self.stage.part?)?;
+        let part = editor.get(self.stage.part?)?;
         let covering = match (viewing.eyes[self.eye].display.covered_points, viewing.sees_through) {
             (true, _) => Covering::Nothing,
             (false, true) => Covering::Opaque,

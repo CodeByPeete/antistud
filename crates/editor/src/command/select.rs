@@ -73,8 +73,8 @@ table! {
     "deselect-kind" "Deselect what the pointer looks for" [] [] has_selection,
         With(form!(Dropping, |_| Dropping::default(), |editor, viewing, kept| deselect(editor, viewing.aim, &kept)));
     "take-colour" "Take the colour of the selection for new shapes" ["Take Colour from Selection"] [] has_selection,
-        Edit(|editor, viewing| {
-            viewing.rules.colour = editor.selected_colour().unwrap_or(viewing.rules.colour);
+        Edit(|editor, _| {
+            editor.colour = editor.selected_colour().unwrap_or(editor.colour);
             Ok(())
         });
     "select-any-kind" "Any kind can be selected" ["All Types"] [] always, Look(|viewing| viewing.kinds = Kinds::ALL);

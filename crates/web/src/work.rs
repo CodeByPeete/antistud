@@ -7,6 +7,7 @@ use wasm_bindgen::prelude::*;
 use web_sys::{MessageEvent, Worker, WorkerOptions, WorkerType};
 
 use crate::app::App;
+use crate::device;
 
 /// Does packed work and packs the result. Both are JSON.
 pub fn do_packed(job: &str) -> Option<String> {
@@ -72,5 +73,5 @@ impl Bench {
 fn hire() -> Option<Worker> {
     let options = WorkerOptions::new();
     options.set_type(WorkerType::Module);
-    Worker::new_with_options("worker.js", &options).ok()
+    Worker::new_with_options(&device::beside("worker.js"), &options).ok()
 }

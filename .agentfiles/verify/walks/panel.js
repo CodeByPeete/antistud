@@ -1,9 +1,10 @@
 // The panel for what is selected: a point, a shape, a subpart and a picture behind the part.
-async (page, url, pictures, table) => {
-  const { check, same, run, press, soon, shot, line, lines } = table;
+async (page, url, pictures, start) => {
+  const table = await start(), shot = (what) => table.shot(`panel-${what}`);
+  const { check, same, run, press, soon, line, lines } = table;
   const panel = page.locator('aside, .panel').last(), field = (name) => page.getByRole('textbox', { name, exact: true });
   const type = async (name, value) => { await field(name).fill(value); await field(name).press('Enter'); await soon(); };
-  await table.fresh(); await table.open('cube.dat', table.cube);
+  await table.openFile('cube.dat', table.cube);
   const at = await table.front();
   // proves: INT-357: a single point has fields, and moves in every line that uses it
   await page.keyboard.press('F2'); await table.click(at(20, 24)); await shot('point');
@@ -49,5 +50,5 @@ async (page, url, pictures, table) => {
   same('all fields', await line(8), '0 !LPE PNG -40 1 30 10 5 15 40 30 front.png'); await shot('picture-placed');
   await run('Undo'); same('each is one step', await line(8), '0 !LPE PNG -40 1 30 10 5 15 40 1 front.png');
   await press('Delete'); same('it is gone', (await lines()).length, 8);
-  return table.out;
+  return table.done();
 }

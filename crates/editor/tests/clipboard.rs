@@ -33,7 +33,7 @@ fn what_is_copied_can_be_pasted_as_often_as_wanted() {
     );
     bench.run("undo");
     assert_eq!(bench.text(), TEXT);
-    bench.run("keep-neighbours");
+    bench.editor.pasted_is_free = false;
     bench.viewing.handling.takes_neighbours = true;
     bench.viewing.kinds.lines = false;
     bench.press("Ctrl+V");

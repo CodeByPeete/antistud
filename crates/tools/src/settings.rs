@@ -99,6 +99,11 @@ pub struct Field {
 }
 
 impl Field {
+    /// One that always counts and begins with its usual value.
+    pub const fn new(id: &'static str, label: &'static str, help: &'static str, kind: Kind) -> Self {
+        Self { id, label, help, kind, when: None, start: None }
+    }
+
     /// Whether it counts with these settings.
     pub fn counts(&self, setup: &Setup) -> bool {
         self.when.is_none_or(|(field, values)| setup.get(field).is_none_or(|value| values.contains(&value.as_str())))
@@ -271,6 +276,26 @@ impl SettingValue for Axes {
     }
 }
 
+/// Numbers that need no exactness.
+macro_rules! rough {
+    ($($number:ty),*) => {
+        $(impl SettingValue for $number {
+            fn write(&self) -> String {
+                self.to_string()
+            }
+
+            fn read(text: &str, kind: &Kind) -> Option<Self> {
+                match kind {
+                    Kind::Choice(choices) if !choices.iter().any(|choice| choice.id == text) => None,
+                    Kind::Choice(_) => text.parse().ok(),
+                    _ => <Decimal as SettingValue>::read(text, kind)?.to_string().parse().ok(),
+                }
+            }
+        })*
+    };
+}
+rough!(u8, f64);
+
 /// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`. Behind the help there may be
 /// `when "field" = ["value"]` for a setting that doesn't always count, and `start Start::…` for one that begins with
 /// something else than its usual value.
@@ -326,6 +351,7 @@ macro_rules! settings {
 pub(crate) use settings;
 
 /// Defines a setting that is one of several values: `Value = "id", "Label";`.
+#[macro_export]
 macro_rules! choice {
     ($(#[$about:meta])* pub enum $name:ident { $($(#[$doc:meta])* $value:ident = $id:literal, $label:literal;)* }) => {
         $(#[$about])*
@@ -334,17 +360,17 @@ macro_rules! choice {
 
         impl $name {
             /// The kind of a setting with this type.
-            pub const KIND: $crate::settings::Kind = $crate::settings::Kind::Choice(
-                &[$($crate::settings::Choice { id: $id, label: $label },)*]
+            pub const KIND: $crate::Kind = $crate::Kind::Choice(
+                &[$($crate::Choice { id: $id, label: $label },)*]
             );
         }
 
-        impl $crate::settings::SettingValue for $name {
+        impl $crate::SettingValue for $name {
             fn write(&self) -> String {
                 match self { $(Self::$value => $id,)* }.to_owned()
             }
 
-            fn read(text: &str, _: &$crate::settings::Kind) -> Option<Self> {
+            fn read(text: &str, _: &$crate::Kind) -> Option<Self> {
                 match text { $($id => Some(Self::$value),)* _ => None }
             }
         }

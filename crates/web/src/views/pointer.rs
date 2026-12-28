@@ -45,15 +45,21 @@ pub fn Scene() -> Element {
                 let at = place(&event);
                 pointer.set(Some(at));
                 pointer_id.set(event.pointer_id());
+                if canvas.carry(at) {
+                    return;
+                }
                 canvas.act(|hand, sight| hand.moved(sight, event.pointer_id(), at, held(event.modifiers())));
                 // A finger hides what it is over, and only moves while it is pressed.
                 canvas.aim((event.pointer_type() != "touch").then_some(at));
             },
             onpointerup: move |event| {
+                canvas.put_down(true);
                 canvas.act(|hand, sight| hand.release(sight, event.pointer_id(), held(event.modifiers())));
             },
             onpointercancel: move |_| canvas.act(|hand, _| hand.cancel()),
             onpointerleave: move |_| {
+                // What is carried comes back with the pointer.
+                canvas.put_down(false);
                 pointer.set(None);
                 canvas.aim(None);
             },
@@ -83,6 +89,34 @@ impl Canvas {
             deed.set(now);
         }
         deeds.into_iter().for_each(|deed| perform(self.app, deed));
+    }
+
+    /// Shows what somebody carries from the left side in the view at a point of the canvas. Answers whether there is
+    /// something.
+    fn carry(self, at: [f64; 2]) -> bool {
+        let mut app = self.app;
+        let Some(name) = app.carried.peek().clone() else { return false };
+        let under = app.viewing.peek().frame_at(*self.room.peek(), at);
+        let Some((eye, frame)) = under else { return true };
+        if app.viewing.peek().active != eye {
+            // Another view may show another part.
+            self.put_down(false);
+            app.viewing.write().enter(eye).into_iter().for_each(|part| app.editor.write().show(part));
+        }
+        let place = frame.unproject(at[0] - frame.area.x, at[1] - frame.area.y);
+        let place = app.viewing.peek().snap.place(place);
+        if app.change(|editor| editor.carry(&name, place)).is_none() {
+            app.carried.set(None);
+        }
+        true
+    }
+
+    /// Ends what [`Self::carry`] began.
+    fn put_down(self, stays: bool) {
+        let mut app = self.app;
+        if app.carried.peek().is_some() {
+            app.editor.write().put_down(stays);
+        }
     }
 
     /// Shows what a press would select here.

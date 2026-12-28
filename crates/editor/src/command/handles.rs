@@ -33,12 +33,6 @@ table! {
         Edit(|editor, viewing| follow_pointer(editor, viewing, Act::Rotate, Handle::Turn(Axes::ALL)));
     "scale-now" "Scale with the pointer" [] ["S"] has_selection,
         Edit(|editor, viewing| follow_pointer(editor, viewing, Act::Scale, Handle::Scale(Axes::ALL)));
-    "only-x" "Only along x" [] ["X"] Editor::is_dragging, Edit(|editor, _| limit(editor, X));
-    "only-y" "Only along y" [] ["Y"] Editor::is_dragging, Edit(|editor, _| limit(editor, Y));
-    "only-z" "Only along z" [] ["Z"] Editor::is_dragging, Edit(|editor, _| limit(editor, Z));
-    "not-x" "Along y and z" [] ["Ctrl+Shift+X"] Editor::is_dragging, Edit(|editor, _| limit(editor, YZ));
-    "not-y" "Along x and z" [] ["Ctrl+Shift+Y"] Editor::is_dragging, Edit(|editor, _| limit(editor, XZ));
-    "not-z" "Along x and y" [] ["Ctrl+Shift+Z"] Editor::is_dragging, Edit(|editor, _| limit(editor, XY));
     "step-x" "Arrow keys along x" ["Mode X"] ["F6"] always, choose!(|viewing| viewing.handling.axes => X);
     "step-y" "Arrow keys along y" ["Mode Y"] ["F7"] always, choose!(|viewing| viewing.handling.axes => Y);
     "step-z" "Arrow keys along z" ["Mode Z"] ["F8"] always, choose!(|viewing| viewing.handling.axes => Z);
@@ -111,19 +105,16 @@ table! {
         has_part, Edit(turn_around_surface);
     "move-neighbours" "Neighbours follow" ["Move Adjacent Data"] ["B"] always,
         choose!(|viewing| viewing.handling.takes_neighbours);
-    "keep-neighbours" "Neighbours also follow after pasting"
-        ["Automatically disable \"Move Adjacent Data\" on paste"] [] always,
-        choose!(|viewing| viewing.handling.keeps_neighbours);
     "global-axes" "Handles along the axes of the part" ["Global", "Local"] [] always,
         choose!(|viewing| viewing.handling.is_global);
 }
 
-const X: Axes = Axes([true, false, false]);
-const Y: Axes = Axes([false, true, false]);
-const Z: Axes = Axes([false, false, true]);
-const XY: Axes = Axes([true, true, false]);
-const XZ: Axes = Axes([true, false, true]);
-const YZ: Axes = Axes([false, true, true]);
+pub(super) const X: Axes = Axes([true, false, false]);
+pub(super) const Y: Axes = Axes([false, true, false]);
+pub(super) const Z: Axes = Axes([false, false, true]);
+pub(super) const XY: Axes = Axes([true, true, false]);
+pub(super) const XZ: Axes = Axes([true, false, true]);
+pub(super) const YZ: Axes = Axes([false, true, true]);
 
 fn has_subpart(editor: &Editor) -> bool {
     !editor.selected_references().is_empty()
@@ -147,14 +138,6 @@ fn follow_pointer(editor: &mut Editor, viewing: &mut Viewing, what: Act, handle:
     }
     editor.grab(viewing)?;
     editor.follow_pointer(handle);
-    Ok(())
-}
-
-/// Lets what follows the pointer move only on some axes. Nothing can turn around two at once.
-fn limit(editor: &mut Editor, axes: Axes) -> Result<(), Problem> {
-    let handle = editor.instant();
-    let handle = handle.filter(|handle| axes.each().count() == 1 || !matches!(handle, Handle::Turn(_)));
-    handle.into_iter().for_each(|handle| editor.follow_pointer(handle.on(axes)));
     Ok(())
 }
 

@@ -159,7 +159,7 @@ impl EditDeed {
             }
             Self::Drag(by) => editor.drag(&by)?,
             Self::Release => editor.release(),
-            Self::Add(lines) => editor.add(lines)?,
+            Self::Add(lines) => editor.add_lines(lines)?,
             Self::Place(line, inside, at) => editor.set_pivot_on(line, inside, at)?,
             Self::PlaceOnSubpart => editor.set_pivot_on_subpart()?,
         }

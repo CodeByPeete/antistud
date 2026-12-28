@@ -52,7 +52,7 @@ fn press(bench: &mut Bench, place: Option<[f64; 2]>, points: &[Point]) -> Option
     let pressed = bench.viewing.adding.as_ref().unwrap().press(&touch);
     bench.viewing.adding = Some(pressed.adding);
     if !pressed.lines.is_empty() {
-        bench.editor.add(pressed.lines).unwrap();
+        bench.editor.add_lines(pressed.lines).unwrap();
     }
     pressed.refusal.map(|refusal| refusal.to_string())
 }
@@ -225,7 +225,14 @@ fn a_dent_is_cut_at_its_corner_wherever_that_is() {
             arrow.reverse();
         }
         arrow.rotate_left(1);
-        let shapes = tools::adding::Rules::default().shapes(ShapeKind::Quad, &arrow, -FRAME.away(), false, &[]);
+        let shapes = tools::adding::Rules::default().shapes(
+            ShapeKind::Quad,
+            ldraw::Colour::MAIN,
+            &arrow,
+            -FRAME.away(),
+            false,
+            &[],
+        );
         let lines: Vec<_> = shapes.unwrap().iter().map(ToString::to_string).collect();
         let (area, fronts) = sizes(&lines.iter().map(String::as_str).collect::<Vec<_>>());
         assert!((area - 100.0).abs() < 1e-9 && fronts == [true, true], "{arrow:?} became {lines:?}");
@@ -315,7 +322,7 @@ fn a_subpart_is_put_where_the_pointer_is() {
     let broken = bench.editor.run_with(&mut bench.viewing, "add-subpart", &name("a.dat\n0 more"));
     assert!(broken.is_err(), "a name is only a part of a line");
     assert!(bench.editor.run_with(&mut bench.viewing, "add-subpart", &name("s\\a b.dat")).is_ok());
-    bench.editor.add(Vec::new()).unwrap();
+    bench.editor.add_lines(Vec::new()).unwrap();
     bench.run("undo");
     assert_eq!(bench.text(), "", "adding nothing is no step");
 }

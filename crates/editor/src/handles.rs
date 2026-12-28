@@ -16,8 +16,6 @@ pub struct Handling {
     pub is_global: bool,
     /// Whether shapes follow when a point they share is moved.
     pub takes_neighbours: bool,
-    /// Whether they still do after something was pasted.
-    pub keeps_neighbours: bool,
     /// The axes that were chosen for the arrow keys. Without any, those of the handle that was touched last count.
     #[serde(skip)]
     pub axes: Axes,

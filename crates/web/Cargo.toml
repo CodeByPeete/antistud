@@ -17,6 +17,7 @@ console_error_panic_hook.workspace = true
 decimal.workspace = true
 dioxus.workspace = true
 editor.workspace = true
+futures-channel.workspace = true
 js-sys.workspace = true
 ldraw.workspace = true
 mesh.workspace = true
@@ -28,8 +29,8 @@ viewport.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = [
-    "CanvasRenderingContext2d", "Clipboard", "ClipboardEvent", "DataTransfer", "DataTransferItem", "DataTransferItemList", "DomRect", "DragEvent", "Element", "EventTarget", "File",
-    "FileSystemDirectoryHandle", "FileSystemFileHandle", "FileSystemGetFileOptions", "FileSystemWritableFileStream", "HtmlCanvasElement", "HtmlElement", "ImageData", "KeyboardEvent", "MediaQueryList",
-    "MessageEvent", "MouseEvent", "Navigator", "PointerEvent", "Response", "ScrollIntoViewOptions", "ScrollLogicalPosition", "Storage",
+    "BroadcastChannel", "CanvasRenderingContext2d", "Clipboard", "ClipboardEvent", "CustomEvent", "DataTransfer", "DataTransferItem", "DataTransferItemList", "DomRect", "DragEvent", "Element", "EventTarget", "File",
+    "FileSystemDirectoryHandle", "FileSystemFileHandle", "FileSystemHandle", "HtmlCanvasElement", "HtmlDialogElement", "HtmlElement", "ImageData", "KeyboardEvent", "Location", "MediaQueryList",
+    "MessageEvent", "MouseEvent", "Navigator", "PointerEvent", "ScrollIntoViewOptions", "ScrollLogicalPosition", "Storage", "StorageEvent", "UrlSearchParams",
     "Window", "Worker", "WorkerOptions", "WorkerType", "CssStyleDeclaration", "console",
 ] }

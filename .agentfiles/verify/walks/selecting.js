@@ -1,7 +1,8 @@
 // Selecting by hand: every kind of thing, by a press and by a rectangle, with every key, and what a press would take.
-async (page, url, pictures, table) => {
-  const { check, same, shot, soon, run, click, drag, press } = table;
-  await table.fresh(); await table.open('cube.dat', table.cube);
+async (page, url, pictures, start) => {
+  const table = await start(), shot = (what) => table.shot(`selecting-${what}`);
+  const { check, same, soon, run, click, drag, press } = table;
+  await table.openFile('cube.dat', table.cube);
   const at = await table.front();
   const selected = async () => (await table.notes()).split(' · ')[0];
   const hint = () => page.locator('.sketches .held').count();
@@ -54,8 +55,8 @@ async (page, url, pictures, table) => {
 
   // The text shows what was picked, and keeps its cursor. In a file so long that only some of it is seen.
   const long = ['0 Long', ...Array.from({ length: 200 }, (_, at) => `0 // ${at}`), ...table.cube.slice(1)];
-  await table.open('long.dat', long); const near = await table.front(); const cursor = await page.locator('.place').innerText();
+  await table.openFile('long.dat', long); const near = await table.front(); const cursor = await page.locator('.place').innerText();
   const held = page.locator('.line-held'); await page.keyboard.press('F3'); same('nothing is selected yet', await held.count(), 0);
   await click(near(10, 10)); await soon(); same('the text goes to the line', await held.allInnerTexts(), [table.cube[4]]); same('its cursor stays', await page.locator('.place').innerText(), cursor); await shot('text');
-  return table.out;
+  return table.done();
 }

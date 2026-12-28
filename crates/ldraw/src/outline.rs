@@ -79,6 +79,16 @@ impl<'a> Drawn<'a> {
     }
 }
 
+impl Document {
+    /// Every use of another file.
+    pub fn references(&self) -> impl Iterator<Item = &Reference> {
+        self.lines().filter_map(|line| match Drawn::of(line.meaning())? {
+            Drawn::Reference(reference) => Some(reference),
+            Drawn::Shape(_) => None,
+        })
+    }
+}
+
 /// How far a texture command reaches.
 #[derive(Clone, Copy)]
 enum Reach {

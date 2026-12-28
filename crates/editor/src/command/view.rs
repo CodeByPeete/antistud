@@ -17,19 +17,19 @@ macro_rules! display {
 
 table! {
     View;
-    "view-front" "Look from the front" ["Front", "Viewing Angles"] ["Ctrl+Numpad2"] always,
+    "view-front" "Look from the front" ["Front", "Viewing Angles"] ["Ctrl+Num2"] always,
         Look(|viewing| viewing.look_from(Viewpoint::Front));
-    "view-back" "Look from the back" ["Back", "Viewing Angles"] ["Ctrl+Numpad8"] always,
+    "view-back" "Look from the back" ["Back", "Viewing Angles"] ["Ctrl+Num8"] always,
         Look(|viewing| viewing.look_from(Viewpoint::Back));
-    "view-left" "Look from the left" ["Left", "Viewing Angles"] ["Ctrl+Numpad4"] always,
+    "view-left" "Look from the left" ["Left", "Viewing Angles"] ["Ctrl+Num4"] always,
         Look(|viewing| viewing.look_from(Viewpoint::Left));
-    "view-right" "Look from the right" ["Right", "Viewing Angles"] ["Ctrl+Numpad6"] always,
+    "view-right" "Look from the right" ["Right", "Viewing Angles"] ["Ctrl+Num6"] always,
         Look(|viewing| viewing.look_from(Viewpoint::Right));
-    "view-top" "Look from above" ["Top", "Viewing Angles"] ["Ctrl+Numpad5"] always,
+    "view-top" "Look from above" ["Top", "Viewing Angles"] ["Ctrl+Num5"] always,
         Look(|viewing| viewing.look_from(Viewpoint::Top));
-    "view-bottom" "Look from below" ["Bottom", "Viewing Angles"] ["Ctrl+Numpad0"] always,
+    "view-bottom" "Look from below" ["Bottom", "Viewing Angles"] ["Ctrl+Num0"] always,
         Look(|viewing| viewing.look_from(Viewpoint::Bottom));
-    "view-corner" "Look from the next corner" ["2/3", "Camera 2/3-Perspective", "Viewing Angles"] ["Ctrl+Numpad3"]
+    "view-corner" "Look from the next corner" ["2/3", "Camera 2/3-Perspective", "Viewing Angles"] ["Ctrl+Num3"]
         always, Look(|viewing| viewing.look_from(Viewpoint::next_corner(Viewpoint::of(&viewing.eye().camera))));
     "zoom-in" "Larger" ["Zoom-In"] ["+", "="] always, Look(|viewing| viewing.zoom(viewing.active, 1.0));
     "zoom-out" "Smaller" ["Zoom-Out"] ["-"] always, Look(|viewing| viewing.zoom(viewing.active, -1.0));

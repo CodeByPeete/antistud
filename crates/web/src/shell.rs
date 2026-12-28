@@ -1,20 +1,23 @@
+use std::cell::RefCell;
+
+use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
-use editor::{Editor, NarrowPlace, Part, PartId, Places, TextSide};
+use editor::{Editor, Home, NarrowPlace, Part, PartId, Places, TextSide, TypedColour};
+use ldraw::{Colour, Document, Layer};
 use tools::Clip;
 use wasm_bindgen::JsCast;
-use wasm_bindgen::convert::FromWasmAbi;
-use wasm_bindgen::prelude::Closure;
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{ClipboardEvent, DragEvent as Drop, Event, HtmlElement, KeyboardEvent as Press, MouseEvent};
+use web_sys::{ClipboardEvent, Event, HtmlElement, KeyboardEvent as Press, MouseEvent};
 
 use crate::app::{App, Overlay, Shelf, use_viewing};
 use crate::controls::{Icon, IconButton, Splitter, Tabs};
-use crate::overlays::{Ask, Notice, Search};
-use crate::panels::{Colours, Parts, SelectionPanel, Tools};
-use crate::popover::OpenPopover;
+use crate::device;
+use crate::overlays::{Notice, Over};
+use crate::panels::{Colours, Parts, Primitives, SelectionPanel, Tools};
 use crate::text::TextPlace;
 use crate::views::{Canvas, Views};
-use crate::{folder, library, settings, work};
+use crate::welcome::Welcome;
+use crate::{safety, settings, window, work};
 
 /// How wide a side can be, in pixels.
 const SIDES: [f64; 2] = [180.0, 420.0];
@@ -28,15 +31,19 @@ const NARROW: [f64; 2] = [640.0, 1000.0];
 pub fn Shell() -> Element {
     let app = App::provide();
     use_hook(|| {
-        library::start(app);
+        spawn_local(app.start());
         listen(app);
         close_left_side(app);
     });
+    safety::use_safety(app);
+    use_live_subfiles(app);
+    window::use_link(app);
     work::use_worker(app);
     settings::use_kept(app);
     use_followed_parts(app);
     Canvas::provide(app);
     let places = use_viewing(|viewing| viewing.places)();
+    let is_empty = use_memo(move || app.editor.read().part().is_none());
     let is_beside = places.text && places.views && places.text_side != TextSide::Below;
     let class = [
         ("app", true),
@@ -48,6 +55,7 @@ pub fn Shell() -> Element {
         ("text-first", is_beside && places.text_side == TextSide::Left),
         ("shows-left", places.narrow == NarrowPlace::Library),
         ("shows-text", places.narrow == NarrowPlace::Text),
+        ("empty", is_empty()),
     ];
     let class = class.iter().filter(|(_, on)| *on).map(|(name, _)| *name).collect::<Vec<_>>().join(" ");
     // The usual widths depend on the width of the page.
@@ -56,22 +64,33 @@ pub fn Shell() -> Element {
         |name: &str, now: f64, usual: f64| if now == usual { String::new() } else { format!("{name}: {now}px;") };
     let left = width("--l", places.left_width, usual.left_width);
     let right = width("--r", places.right_width, usual.right_width);
-    let overlay = *app.overlay.read();
+    let mut carried = app.carried;
+    let drop_files = move |event: DragEvent| {
+        event.prevent_default();
+        let Some(event) = event.downcast::<web_sys::DragEvent>().cloned() else { return };
+        spawn_local(async move {
+            if let Some(files) = app.report(device::dropped(&event).await) {
+                app.open_given(&files).await;
+            }
+        });
+    };
     rsx! {
-        div { class, style: "{left}{right}", onpointerdown: move |event| close_popover(app, &event),
+        div {
+            style: "{left}{right}",
+            onpointerdown: move |event| close_popover(app, &event),
+            class: if carried.read().is_some() { "{class} carrying" } else { "{class}" },
+            ondragover: |event| event.prevent_default(),
+            ondrop: drop_files,
+            // A view has taken it by now.
+            onpointerup: move |_| if carried.peek().is_some() { carried.set(None) },
+            onpointercancel: move |_| if carried.peek().is_some() { carried.set(None) },
             Top {}
             aside { class: "side left", LeftSide {} }
-            Work { places }
+            Work { places, is_empty: is_empty() }
             aside { class: "side right", RightSide {} }
             SideDividers { places }
             Narrow { place: places.narrow }
-            Notice {}
-            match overlay {
-                Some(Overlay::Search) => rsx! { Search {} },
-                Some(Overlay::Ask(command)) => rsx! { Ask { key: "{command.id}", id: command.id } },
-                Some(Overlay::Popover(popover)) => rsx! { OpenPopover { popover } },
-                None => rsx! {},
-            }
+            Over {}
         }
     }
 }
@@ -97,7 +116,7 @@ fn close_left_side(mut app: App) {
 
 /// Closes the open menu when something else is pressed. Its own button closes it itself.
 fn close_popover(mut app: App, event: &PointerEvent) {
-    if !matches!(*app.overlay.peek(), Some(Overlay::Popover(_))) {
+    if app.overlay.peek().as_ref().is_none_or(|overlay| overlay.menu().is_none()) {
         return;
     }
     let target = event.data().downcast::<web_sys::PointerEvent>().and_then(|event| event.target());
@@ -110,7 +129,7 @@ fn close_popover(mut app: App, event: &PointerEvent) {
 
 /// The views and the text, with a line between them.
 #[component]
-fn Work(places: Places) -> Element {
+fn Work(places: Places, is_empty: bool) -> Element {
     let mut app = crate::app::use_app();
     let mut room = use_signal(|| [0.0, 0.0]);
     let is_beside = places.text_side != TextSide::Below;
@@ -131,10 +150,20 @@ fn Work(places: Places) -> Element {
                 }
             },
             if places.views {
-                Views {}
+                Views {
+                    if is_empty {
+                        Welcome {}
+                    }
+                    Notice {}
+                }
             } else {
                 section { class: "views-closed",
-                    button { class: "apply", onclick: move |_| app.run("open-views"), "Show the part" }
+                    if is_empty {
+                        Welcome {}
+                    } else {
+                        button { class: "apply", onclick: move |_| app.run("open-views"), "Show the part" }
+                    }
+                    Notice {}
                 }
             }
             TextPlace {}
@@ -212,61 +241,50 @@ fn Narrow(place: NarrowPlace) -> Element {
     }
 }
 
-/// Hears every key as long as the page is there, wherever the focus is, and takes files that are dropped on it.
-fn listen(app: App) {
-    hear("keydown", move |event: Press| press(app, &event));
-    hear("paste", move |event: ClipboardEvent| paste(app, &event));
-    hear("focusin", move |_: Event| begin_writing(app));
-    // On Linux the middle button pastes what was selected last. That is meant for texts, not for turning a view.
-    for name in ["mouseup", "auxclick"] {
-        hear(name, |event: MouseEvent| {
-            if event.button() == 1 && !is_text(event.target()) {
-                event.prevent_default();
-            }
-        });
-    }
-    // Without this, the browser would show a dropped file instead of the page.
-    let has_files = |event: &Drop| event.data_transfer().filter(|data| data.types().includes(&"Files".into(), 0));
-    hear("dragover", move |event: Drop| {
-        has_files(&event).into_iter().for_each(|_| event.prevent_default());
-    });
-    hear("drop", move |event: Drop| {
-        let Some(data) = has_files(&event) else { return };
-        event.prevent_default();
-        match folder::part_in(&data) {
-            Some(dropped) => spawn_local(folder::open_dropped(app, &dropped)),
-            None => app.say("Only .dat files can be opened"),
-        }
-    });
-    // The browser asks whether to leave.
-    hear("beforeunload", move |event: Event| {
-        let editor = app.editor.peek();
-        if editor.can_reopen() || editor.parts().iter().any(|part| part.is_changed()) {
-            event.prevent_default();
+/// Puts changed blocks of subfiles into their files at once, if the user wants that.
+fn use_live_subfiles(mut app: App) {
+    let mut last = use_hook(|| CopyValue::new(None::<Document>));
+    use_effect(move || {
+        let Some(now) = app.editor.read().part().map(|part| part.document().clone()) else { return };
+        let is_new = !last.peek().as_ref().is_some_and(|last| last.is_same(&now));
+        if is_new && !app.is_second && app.settings.read().compiles_subfiles {
+            last.set(Some(now));
+            // Lines that are only half there now are complete the next time.
+            let _ = app.editor.write().update_subfiles(false);
         }
     });
 }
 
-fn hear<E: FromWasmAbi + 'static>(name: &str, heard: impl Fn(E) + 'static) {
-    if let Some(window) = web_sys::window() {
-        let heard = Closure::<dyn Fn(E)>::new(heard).into_js_value();
-        // It only fails for things that are no functions.
-        let _ = window.add_event_listener_with_callback(name, heard.unchecked_ref());
+/// Hears every key as long as the page is there, wherever the focus is.
+fn listen(app: App) {
+    let typed = RefCell::default();
+    device::hear("keydown", move |event| press(app, &event, &typed));
+    device::hear("paste", move |event: ClipboardEvent| paste(app, &event));
+    device::hear("focusin", move |_: Event| begin_writing(app));
+    // On Linux the middle button pastes what was selected last. That is meant for texts, not for turning a view.
+    for name in ["mouseup", "auxclick"] {
+        device::hear(name, |event: MouseEvent| {
+            if event.button() == 1 && !is_text(event.target()) {
+                event.prevent_default();
+            }
+        });
     }
 }
 
 /// Commands that every place to type in does by itself.
 const FOR_TEXTS: [&str; 4] = ["select-all", "copy", "cut", "paste"];
 
-/// The name of the pressed keys, as [`editor::Command::keys`] has it.
+/// The keys of an event as commands name them, for example `Ctrl+Shift+S`.
 pub fn keys_of(event: &Press) -> String {
     let mut keys = String::new();
     let control = event.ctrl_key() || event.meta_key();
     let key = event.key();
-    let key = match event.code() {
-        code if code.starts_with("Numpad") && code != "NumpadEnter" => code,
-        _ if key.chars().count() == 1 => key.to_uppercase(),
-        _ => key,
+    // The number block has arrows instead of digits while Shift is held.
+    let digit = event.code().strip_prefix("Numpad").and_then(|digit| digit.parse::<u8>().ok());
+    let key = match digit.filter(|_| control || event.alt_key() || key.parse::<u8>().is_ok()) {
+        Some(digit) => format!("{NUMBER_BLOCK}{digit}"),
+        None if key.chars().count() == 1 => key.to_uppercase(),
+        None => key,
     };
     // A sign like + needs Shift on some keyboards and not on others.
     let is_sign = key.chars().count() == 1 && !key.chars().all(char::is_alphanumeric);
@@ -278,13 +296,34 @@ pub fn keys_of(event: &Press) -> String {
     keys + &key
 }
 
+/// What stands before a key of the number block.
+const NUMBER_BLOCK: &str = "Num";
+
+/// Three digits on the number block name the colour of what is added next, Escape forgets them.
+fn type_colour(mut app: App, keys: &str, typed: &RefCell<TypedColour>) -> bool {
+    if keys == "Escape" {
+        return typed.borrow_mut().clear();
+    }
+    let digit = keys.strip_prefix(NUMBER_BLOCK).and_then(|key| key.parse::<u8>().ok()).filter(|digit| *digit < 10);
+    let Some(digit) = digit else { return false };
+    let code = typed.borrow_mut().press(char::from(b'0' + digit), app.editor.peek().palette());
+    if let Some(code) = code {
+        app.editor.write().colour = Colour::Code(code);
+        app.say(format!("The next line gets colour {code}"));
+    }
+    true
+}
+
 /// Runs the command that belongs to the pressed keys, if there is one.
-fn press(mut app: App, event: &Press) {
-    let overlay = *app.overlay.peek();
-    if matches!(overlay, Some(Overlay::Search | Overlay::Ask(_))) || event.default_prevented() {
+fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
+    let (is_open, has_menu) = {
+        let overlay = app.overlay.peek();
+        (overlay.is_some(), overlay.as_ref().is_some_and(|overlay| overlay.menu().is_some()))
+    };
+    if is_open && !has_menu || event.default_prevented() {
         return;
     }
-    if overlay.is_some() && event.key() == "Escape" {
+    if has_menu && event.key() == "Escape" {
         app.overlay.set(None);
         focus("[aria-haspopup][aria-expanded=true]");
         return;
@@ -296,8 +335,15 @@ fn press(mut app: App, event: &Press) {
         return;
     }
     let field = focused().filter(|element| element.matches(TEXTS).unwrap_or(false));
-    if field.is_some() && !keys.starts_with("Ctrl+") {
+    if field.is_some() && !(event.ctrl_key() || event.meta_key() || event.alt_key()) {
         return;
+    }
+    if keys == "Escape" && app.carried.peek().is_some() {
+        app.carried.set(None);
+        return app.editor.write().put_down(false);
+    }
+    if type_colour(app, &keys, typed) {
+        return event.prevent_default();
     }
     let command = app.settings.peek().command(&keys, &app.editor.peek());
     if let Some(command) = command {
@@ -375,22 +421,14 @@ fn Top() -> Element {
     let mut app = crate::app::use_app();
     let editor = app.editor.read();
     let is_ready = |id: &str| editor::commands().any(|command| command.id == id && command.is_ready(&editor));
-    let shown = editor.part().map(|part| part.id());
-    let held = use_signal(|| None);
+    let is_review = app.review.read().is_some();
     rsx! {
         header { class: "top",
+            IconButton { icon: "menu", label: "Menu", onclick: move |()| app.overlay.set(Some(Overlay::Menu)) }
             IconButton { icon: "panel-left", label: "Left side", onclick: move |()| app.run("left-side") }
-            div { class: "open-parts", role: "tablist",
-                for part in editor.parts() {
-                    OpenPart {
-                        key: "{part.id():?}",
-                        id: part.id(),
-                        name: part.name().to_owned(),
-                        is_shown: Some(part.id()) == shown,
-                        is_changed: part.is_changed(),
-                        held,
-                    }
-                }
+            OpenParts {}
+            if is_review {
+                button { class: "push", onclick: move |_| app.run("end-review"), "End the review" }
             }
             button { class: "search-button", onclick: move |_| app.overlay.set(Some(Overlay::Search)),
                 Icon { name: "search" }
@@ -405,37 +443,85 @@ fn Top() -> Element {
     }
 }
 
-/// An open part in the row of parts. It can be dragged to another place there.
+/// Where a part is, for people.
+fn whole_path(app: App, home: &Home) -> String {
+    match home.layer {
+        Layer::Beside => home.path.clone(),
+        Layer::Project => format!("{}/{}", app.editor.read().project, home.path),
+        Layer::Unofficial => format!("Unofficial parts/{}", home.path),
+        Layer::Official => format!("Official parts/{}", home.path),
+    }
+}
+
+fn position(app: App, id: PartId) -> Option<usize> {
+    app.editor.peek().parts().iter().position(|part| part.id() == id)
+}
+
+/// Whether the pointer is in the right half of the tab it is over.
+fn is_past_middle(event: &PointerEvent) -> Option<bool> {
+    let event = event.downcast::<web_sys::PointerEvent>()?;
+    let tab = event.target()?.dyn_into::<web_sys::Element>().ok()?.closest(".open-part").ok()??;
+    let place = tab.get_bounding_client_rect();
+    Some(f64::from(event.client_x()) > place.left() + place.width() / 2.0)
+}
+
+/// The open parts. Dragging changes their order.
 #[component]
-fn OpenPart(id: PartId, name: String, is_shown: bool, is_changed: bool, held: Signal<Option<PartId>>) -> Element {
+fn OpenParts() -> Element {
     let mut app = crate::app::use_app();
-    let mut close = move || {
-        let shown = app.editor.peek().part().map(|part| part.id());
-        app.editor.write().show(id);
-        app.run("close");
-        shown.into_iter().for_each(|shown| app.editor.write().show(shown));
+    let mut dragged = use_signal(|| None::<PartId>);
+    let editor = app.editor.read();
+    let shown = editor.part().map(|part| part.id());
+    let close = move |part| {
+        spawn_local(async move {
+            app.close(part).await;
+        });
     };
     rsx! {
-        div {
-            class: if is_shown { "open-part on" } else { "open-part" },
-            draggable: true,
-            ondragstart: move |_| held.set(Some(id)),
-            ondragend: move |_| held.set(None),
-            ondragover: move |event| if held().is_some() { event.prevent_default() },
-            ondrop: move |_| {
-                if let Some(held) = held.take() {
-                    app.editor.write().move_part(held, id);
+        div { class: "open-parts", role: "tablist", aria_label: "Open parts",
+            for (at , part) in editor.parts().iter().enumerate() {
+                {
+                    let id = part.id();
+                    rsx! {
+                        div {
+                            key: "{id:?}",
+                            class: if Some(id) == shown { "open-part on" } else { "open-part" },
+                            title: whole_path(app, part.home()),
+                            onpointerdown: move |event| {
+                                if event.trigger_button() == Some(MouseButton::Primary) && !app.is_second {
+                                    crate::controls::release_pointer(&event);
+                                    dragged.set(Some(id));
+                                }
+                            },
+                            onpointermove: move |event| {
+                                let is_held = event.held_buttons().contains(MouseButton::Primary);
+                                let Some(moved) = dragged().filter(|dragged| is_held && *dragged != id) else { return };
+                                let is_left = position(app, moved).is_some_and(|from| from < at);
+                                // Before its middle, the two would change places again and again.
+                                if is_past_middle(&event) == Some(is_left) {
+                                    app.editor.write().move_part(moved, at);
+                                }
+                            },
+                            onpointerup: move |_| dragged.set(None),
+                            onauxclick: move |event| {
+                                if event.trigger_button() == Some(MouseButton::Auxiliary) {
+                                    close(id);
+                                }
+                            },
+                            button {
+                                role: "tab",
+                                translate: "no",
+                                aria_selected: Some(id) == shown,
+                                onclick: move |_| app.editor.write().show(id),
+                                "{part.name()}"
+                            }
+                            if part.is_changed() {
+                                i { class: "stud", title: "Not saved yet" }
+                            }
+                            IconButton { icon: "close", label: "Close {part.name()}", onclick: move |()| close(id) }
+                        }
+                    }
                 }
-            },
-            onauxclick: move |event| if event.trigger_button() == Some(dioxus::html::input_data::MouseButton::Auxiliary) { close() },
-            button { role: "tab", aria_selected: is_shown, onclick: move |_| app.editor.write().show(id),
-                "{name}"
-                if is_changed {
-                    i { class: "stud", title: "Not saved yet" }
-                }
-            }
-            button { class: "close", aria_label: "Close {name}", title: "Close", onclick: move |_| close(),
-                Icon { name: "close" }
             }
         }
     }
@@ -444,7 +530,8 @@ fn OpenPart(id: PartId, name: String, is_shown: bool, is_changed: bool, held: Si
 #[component]
 fn LeftSide() -> Element {
     let mut app = crate::app::use_app();
-    const SHELVES: [(Shelf, &str); 2] = [(Shelf::Parts, "Parts"), (Shelf::Colours, "Colours")];
+    const SHELVES: [(Shelf, &str); 3] =
+        [(Shelf::Parts, "Parts"), (Shelf::Primitives, "Primitives"), (Shelf::Colours, "Colours")];
     let shown = *app.shelf.read();
     rsx! {
         Tabs {
@@ -456,6 +543,7 @@ fn LeftSide() -> Element {
         div { class: "panel",
             match shown {
                 Shelf::Parts => rsx! { Parts {} },
+                Shelf::Primitives => rsx! { Primitives {} },
                 Shelf::Colours => rsx! { Colours {} },
             }
         }

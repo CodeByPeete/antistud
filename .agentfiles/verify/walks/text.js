@@ -1,24 +1,16 @@
 // Everything that is done in the text: typing with several cursors, commands by keys, completion, search, links, marks.
-async (page, url, pictures) => {
-  const out = []; const shot = (name) => page.screenshot({ path: `${pictures}/text-${name}.png` });
-  const is = (what, found, expected) => { const [a, b] = [found, expected].map((value) => JSON.stringify(value)); out.push(a === b ? `ok ${what}` : `FAIL ${what}: ${a} instead of ${b}`); };
-  page.on('pageerror', (e) => out.push('ERR ' + e.message)); page.on('console', (m) => m.type() === 'error' && out.push('ERR ' + m.text().slice(0, 300)));
+async (page, url, pictures, start) => {
+  const { same: is, until, openFile, done } = await start();
+  const shot = (name) => page.screenshot({ path: `${pictures}/text-${name}.png` });
   const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const press = async (keys) => { await page.keyboard.press(keys); await settle(); };
   const type = async (text) => { await page.keyboard.type(text); await settle(); };
-  const open = async (name, text) => {
-    await page.evaluate(async ([name, text]) => {
-      const root = await navigator.storage.getDirectory(); const file = await root.getFileHandle(name, { create: true });
-      const w = await file.createWritable(); await w.write(text); await w.close(); window.showOpenFilePicker = async () => [file];
-    }, [name, text]);
-    await page.keyboard.press('Control+o'); await page.getByRole('tab', { name }).waitFor(); await settle();
-  };
+  const open = async (name, text) => { await openFile(name, text); await settle(); };
   const line = (number) => page.locator('.cm-line').nth(number - 1);
   const lines = () => page.locator('.cm-line').allInnerTexts().then((all) => all.map((text) => text.replace(/\n$/, '')));
   const go = async (number, end = 'End') => { await line(number).click(); await press(end); };
   const place = () => page.locator('.place').innerText().then((text) => text.replace(/\s+/g, ' ').trim());
 
-  await page.goto(url); await page.waitForFunction(() => document.querySelector('.tabs-line')); await page.waitForTimeout(1500);
   await open('lines.dat', ['0 Lines', '2 24 0 0 0 1 0 0', '2 24 0 0 0 0 1 0', '4 4 0 0 0 1 0 0 1 1 0 0 1 0', '1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat', '0 end'].join('\n'));
 
   const asks = () => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })));
@@ -63,10 +55,9 @@ async (page, url, pictures) => {
   await go(3); await press('Alt+ArrowUp'); is('moved up', (await lines())[1], '2 24 0 0 0 0 1 0');
   await press('Alt+ArrowDown'); is('moved down', (await lines())[2], '2 24 0 0 0 0 1 0');
   await press('Control+/'); is('commented', (await lines())[2], '0 // 2 24 0 0 0 0 1 0'); await press('Control+/');
-  await press('Control+h'); is('history', /^0 !HISTORY \d{4}-\d\d-\d\d $/.test((await lines())[3]), true); await press('Control+z');
+  await press('Control+h'); is('history', /^0 !HISTORY \d{4}-\d\d-\d\d \[annex\] $/.test((await lines())[3]), true); await press('Control+z');
 
   // Copy and cut without a selection take the line. proves: TXT-042
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await go(6); await press('Control+c'); await press('Control+v'); is('line copied', (await lines()).slice(5), ['0 end', '0 end']);
   await press('Control+x'); is('line cut', (await lines()).slice(5).filter(Boolean), ['0 end']);
   while ((await lines()).length > 6) await press('Control+z');
@@ -105,9 +96,24 @@ async (page, url, pictures) => {
   await page.keyboard.down('Control'); await page.keyboard.down('Shift'); await page.mouse.move(...(await at(5, 35))); await settle();
   is('files look like links', await page.locator('.lines.follows').count(), 1); await shot('links'); await page.keyboard.up('Shift'); await page.keyboard.up('Control');
   const before = await place(); await click(5, 35, ['Control', 'Shift']); await page.getByRole('tab', { name: '3001.dat' }).waitFor(); await page.waitForTimeout(500);
-  is('opened', (await lines())[0], '0 Brick  2 x  4'); is('only to look at', (await place()).startsWith('Read only'), true); await shot('opened');
+  is('opened', (await lines())[0], '0 Brick  2 x  4'); is('only to look at', await page.locator('.read-only').innerText().then((text) => text.split('\n')[0]), 'Read only'); await shot('opened');
   await go(1); await type('x'); is('nothing is typed there', (await lines())[0], '0 Brick  2 x  4');
   is('and it says why', (await page.locator('.toast').innerText()).startsWith("Files of the library can't be changed"), true);
+  // The message goes away by itself, and offers what helps.
+  await page.locator('.toast').getByRole('button', { name: 'Save a copy' }).click(); await page.getByLabel('File name').waitFor(); await press('Escape');
+  const ends = () => page.evaluate(() => document.getAnimations().filter((each) => each.animationName === 'stay').map((each) => { const { duration } = each.effect.getTiming(); each.finish(); return duration; }));
+  await go(1); await type('x'); is('a message stays for some seconds', await ends(), [6000]); await until('and is gone', () => page.locator('.toast').count(), 0);
+  await page.locator('.read-only').getByRole('button', { name: 'Save a copy' }).click(); is('under its own name', await page.getByLabel('File name').inputValue(), '3001.dat'); await page.getByLabel('File name').fill('mine'); await press('Enter');
+  await page.getByRole('tab', { name: 'mine.dat' }).waitFor(); await settle(); is('the copy can be changed', await page.locator('.read-only').count(), 0);
+  await go(1); await type('!'); is('and is', (await lines())[0], '0 Brick  2 x  4!'); await press('Control+z');
+  // Its lines get a colour from the palette. proves: TXT-076 TXT-078
+  await page.locator('.cm-content').click(); await press('Control+Home'); await press('Control+f'); await page.keyboard.type('16 0'); await settle(); await press('Escape'); const at16 = await place(); const which = Number(at16.split(' ')[0]);
+  const rows = async () => (await page.locator('.cm-content').evaluate((element) => element.cmTile.view.state.doc.toString())).split('\n'); const plain = await rows();
+  await page.getByRole('tab', { name: 'Colours' }).click(); await page.getByRole('button', { name: /^Red, 4$/ }).first().click(); await settle();
+  is('the line is red', (await rows())[which - 1].split(' ')[1], '4'); is('no other line is', (await rows()).filter((row, at) => row !== plain[at]).length, 1);
+  await page.getByLabel('Mix your own').fill('#ff8800'); await settle(); is('any colour can be mixed', (await rows())[which - 1].split(' ')[1], '0x2FF8800');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click(); await page.getByRole('button', { name: 'Undo', exact: true }).click(); await settle(); is('each is one step', await rows(), plain);
+  await page.getByRole('tab', { name: 'Parts', exact: true }).click(); await page.getByRole('button', { name: 'Close mine.dat' }).click(); await settle();
 
   // Back, with the cursor where it was; then the tab goes to another place. proves: INT-329
   const names = () => page.locator('.open-part [role=tab]').allInnerTexts();
@@ -124,23 +130,23 @@ async (page, url, pictures) => {
   await page.getByRole('tab', { name: 'Header' }).click(); await settle(); await page.getByRole('tab', { name: 'lines.dat' }).click(); await settle(); await page.getByRole('tab', { name: 'long.dat' }).click(); await settle();
   await page.getByRole('tab', { name: 'Text' }).click(); await settle(); is('back at the same place', await top(), kept);
   await page.locator('.open-part').nth(0).click({ button: 'right' }); await settle(); is('the right button closes nothing', await names(), ['lines.dat', 'long.dat']);
-  await page.locator('.open-part').nth(0).click(); await page.getByRole('button', { name: 'Close long.dat' }).click(); await settle(); is('the shown part stays', [await names(), (await lines())[0]], [['lines.dat'], '0 Lines']);
-  is('asks for a closed part with changes', await asks(), true);
+  await page.locator('.open-part').nth(0).click(); await page.getByRole('button', { name: 'Close long.dat' }).click(); await page.getByRole('button', { name: "Don't save" }).click(); await settle(); is('the shown part stays', [await names(), (await lines())[0]], [['lines.dat'], '0 Lines']);
 
   // A file of the list is dropped on the text. proves: TXT-031
   await page.locator('.left .row', { hasText: '3001.dat' }).dragTo(line(1)); await settle();
   is('dropped above the line', (await lines())[0], '1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat'); await press('Control+z');
-  // Files of the system are dropped on the page. proves: TXT-082
-  const drop = () => page.evaluate(() => { const data = new DataTransfer(); for (const [name, text] of [['notes.txt', 'x'], ['Dropped.DAT', '0 Dropped'], ['b.dat', '0 b']]) data.items.add(new File([text], name)); document.querySelector('.cm-content').dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true })); });
-  await drop(); await page.getByRole('tab', { name: 'Dropped.DAT' }).waitFor(); await settle(); is('dropped file is open', await lines(), ['0 Dropped']); is('only the first one', await names(), ['lines.dat', 'Dropped.DAT']);
-  is('other files are refused', await page.evaluate(() => { const data = new DataTransfer(); data.items.add(new File(['x'], 'notes.txt')); const event = new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }); document.querySelector('.left').dispatchEvent(event); return event.defaultPrevented; }), true);
-  await settle(); is('and it says which can be opened', await page.locator('.toast').innerText(), 'Only .dat files can be opened');
+  // Files of the system are dropped on the text. proves: TXT-082
+  await page.evaluate(() => { const data = new DataTransfer(); for (const [name, text] of [['photo.jpg', 'x'], ['Dropped.DAT', '0 Dropped']]) data.items.add(new File([text], name)); document.querySelector('.cm-content').dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true })); });
+  await page.getByRole('tab', { name: 'Dropped.DAT' }).waitFor(); await settle(); is('dropped file is open', [await lines(), await names()], [['0 Dropped'], ['lines.dat', 'Dropped.DAT']]);
+  is('and it says which can be opened', await page.locator('.toast').innerText(), 'photo.jpg: This program opens .dat, .zip and .stl files');
   // A file that can't be read. proves: TXT-036
   await page.evaluate(() => { window.showOpenFilePicker = async () => [{ name: 'gone.dat', getFile: async () => { throw new DOMException('It is gone', 'NotFoundError'); } }]; });
   await press('Control+o'); await page.waitForTimeout(200); is('says that it is gone', /gone/.test(await page.locator('.toast').innerText()), true); is('and opens nothing', (await names()).length, 2);
 
-  // Leaving with changes. proves: TXT-084
-  await go(1); await type('!'); is('asks before leaving', await asks(), true);
-  await page.locator('.open-part').nth(1).click({ button: 'middle' }); await settle(); is('the middle button closes', await names(), ['lines.dat']);
-  return out;
+  // Leaving with changes: it asks only as long as no copy of them is on the device. proves: TXT-084
+  await page.evaluate(() => { const real = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = async function () { await new Promise((go) => (window.write = go)); FileSystemFileHandle.prototype.createWritable = real; return real.call(this); }; });
+  await go(1); await type('!'); await until('a copy is on its way', () => page.evaluate(() => Boolean(window.write)), true); is('asks before leaving', await asks(), true);
+  await page.evaluate(() => window.write()); await until('no question with a copy', asks, false);
+  await page.locator('.open-part').nth(1).click({ button: 'middle' }); await page.getByRole('button', { name: "Don't save" }).click(); await settle(); is('the middle button closes', await names(), ['lines.dat']);
+  return done();
 }

@@ -51,7 +51,7 @@ impl Editor {
     /// unless the user wants that, so that the copy can be pulled off what it came from.
     pub fn paste(&mut self, clip: &Clip, viewing: &mut Viewing) -> Result<(), Problem> {
         self.insert(clip, viewing.kinds)?;
-        viewing.handling.takes_neighbours &= viewing.handling.keeps_neighbours;
+        viewing.handling.takes_neighbours &= !self.pasted_is_free;
         Ok(())
     }
 

@@ -88,6 +88,9 @@ const selected = ({ doc, selection: { main } }) =>
     return [line.number - 1, at - line.from];
   });
 
+/** The line at a place of the page. */
+const lineUnder = (place, view) => view.state.doc.lineAt(view.posAtCoords(place, false)).number - 1;
+
 /** Whole lines that changed: `[from, to, text]`, the lines `from` to `to` (without `to`) of before now read `text`. */
 function changedLines({ changes, startState: { doc: before }, state: { doc: after } }) {
   const found = [];
@@ -181,7 +184,6 @@ function extensions(label, listener, locked) {
     return { from: line.from + start, options, filter: false };
   };
 
-  const lineUnder = (event, view) => view.state.doc.lineAt(view.posAtCoords(event, false)).number - 1;
   const showLinks = (event, view) => {
     view.dom.parentElement.classList.toggle("follows", isControl(event) && event.shiftKey);
   };
@@ -205,13 +207,8 @@ function extensions(label, listener, locked) {
         return true;
       },
       beforeinput: (_, view) => isRefused(view),
-      dragover: (event) => event.dataTransfer.types.includes("text/x-ldraw"),
-      drop(event, view) {
-        const text = event.dataTransfer.getData("text/x-ldraw");
-        if (text && !isRefused(view)) listener.dropped(lineUnder(event, view), text);
-        // Files are for the page.
-        return Boolean(text) || event.dataTransfer.files.length > 0;
-      },
+      // Files are for the page.
+      drop: (event) => event.dataTransfer.files.length > 0,
     }),
   );
 
@@ -296,6 +293,11 @@ export class Text {
     const { doc } = this.view.state;
     const line = doc.line(Math.min(number + 1, doc.lines));
     this.#dispatch({ effects: EditorView.scrollIntoView(line.from, { y: "nearest", yMargin: 60 }) });
+  }
+
+  /** The line at a place of the page. */
+  lineAt(x, y) {
+    return lineUnder({ x, y }, this.view);
   }
 
   /** Lets the keys go here, and offers what can be written at the cursor if wanted. */

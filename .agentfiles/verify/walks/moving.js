@@ -1,7 +1,8 @@
 // Moving by hand: handles, the pointer without a button, arrow keys, where the handles are, steps, and the clipboard.
-async (page, url, pictures, table) => {
-  const { check, same, shot, soon, run, click, drag, press, line } = table;
-  await table.fresh(); await table.open('cube.dat', table.cube);
+async (page, url, pictures, start) => {
+  const table = await start(), shot = (what) => table.shot(`moving-${what}`);
+  const { check, same, soon, run, click, drag, press, line } = table;
+  await table.openFile('cube.dat', table.cube);
   const at = await table.front(); const key = async (...keys) => { for (const k of keys) await page.keyboard.press(k); await soon(80); };
   const yellow = '4 14 -20 0 20 20 0 20 20 24 20 -20 24 20'; const quad = () => line(4); const back = async () => { await key('Control+z'); same('undo puts it back', await quad(), yellow); };
   const by = (x, y, z) => yellow.split(' ').map((v, i) => i < 2 ? v : +v + [x, y, z][(i - 2) % 3]).join(' ');
@@ -73,5 +74,5 @@ async (page, url, pictures, table) => {
   // proves: GEA-190a: pressing twice puts the handles on the only selected file. It turns around its own origin then.
   await key('Shift+R'); await click(at(2, -2)); await page.mouse.dblclick(...at(2, -2)); await soon(); await key('3', 'F6', 'ArrowRight'); const now = await file(); await shot('twice');
   check('it turned around its origin', now.startsWith('1 16 0 0 0 1 0 0 ') && now !== table.cube[5], now);
-  return table.out;
+  return table.done();
 }

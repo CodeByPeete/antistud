@@ -2,15 +2,8 @@
 /// when it can be used, and its [`Action`].
 macro_rules! table {
     ($group:ident; $($id:literal $title:literal $formerly:tt $keys:tt $ready:expr, $action:expr;)*) => {
-        pub(super) const COMMANDS: &[Command] = &[$(Command {
-            id: $id,
-            title: $title,
-            formerly: &$formerly,
-            group: Group::$group,
-            keys: &$keys,
-            ready: $ready,
-            action: $action,
-        },)*];
+        pub(super) const COMMANDS: &[Command] =
+            &[$(Command::new(Group::$group, $id, $title, $action).was(&$formerly).on(&$keys).when($ready),)*];
     };
 }
 
@@ -38,7 +31,7 @@ macro_rules! form {
     ($settings:ty, $usual:expr, $run:expr) => {
         Form {
             fields: <$settings>::FIELDS,
-            usual: |viewing| {
+            usual: |_, viewing| {
                 let usual: fn(&Viewing) -> $settings = $usual;
                 usual(viewing).write()
             },
@@ -55,11 +48,13 @@ mod clipboard;
 mod edit;
 mod file;
 mod handles;
+mod moving;
 mod pictures;
 mod select;
 mod text;
 mod view;
 
+use ldraw::Layer;
 pub use text::counted;
 use tools::{Field, Setup, TOOLS, Tool, WrongSetting};
 
@@ -86,8 +81,10 @@ pub struct Command {
 /// What a [`Command`] belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Group {
-    /// Files.
+    /// Parts, projects and their files.
     File,
+    /// The program itself: its windows, settings, colours and help.
+    Program,
     /// What is written. The keys of these count only while somebody writes in the text, and there before all others.
     Text,
     /// Changes in general.
@@ -98,6 +95,8 @@ pub enum Group {
     Add,
     /// The handles, and moving with them.
     Handles,
+    /// What is moved at the moment. The keys of these count only while something is, and there before all others.
+    Moving,
     /// What is shown, and how.
     View,
     /// Tools that change the part.
@@ -116,6 +115,8 @@ enum Action {
         is_on: fn(&Viewing) -> bool,
         choose: fn(&mut Editor, &mut Viewing) -> Result<(), Problem>,
     },
+    /// Something that only the program around the editor can do.
+    Page(&'static Request),
     /// Asks first.
     Ask(Form),
     /// Does it at once, but can be told more.
@@ -128,7 +129,7 @@ enum Action {
 struct Form {
     fields: &'static [Field],
     /// What the fields say at first.
-    usual: fn(&Viewing) -> Setup,
+    usual: fn(&Editor, &Viewing) -> Setup,
     /// Gets a value for every field.
     run: fn(&mut Editor, &mut Viewing, &Setup) -> Result<Done, Problem>,
 }
@@ -145,10 +146,14 @@ pub struct Done {
 /// Something that needs files, a clipboard or another part of the system around the editor.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
-    /// Let the user choose parts and open them.
+    /// Ask for the settings of a command, see [`Command::fields`], and give them to [`Editor::run_with`].
+    Ask(&'static str),
+    /// Show something that lies over the page.
+    Show(Screen),
+    /// Let the user choose files and open them.
     Open,
-    /// Write a part to its file.
-    Save(PartId),
+    /// Write parts to their files.
+    Save(Vec<PartId>),
     /// Give this text to other programs.
     Copy(String),
     /// Let the user choose a picture file and give it to [`Editor::use_picture`].
@@ -157,6 +162,91 @@ pub enum Request {
     ConvertUnits,
     /// Keep the arrangement of the page under a name.
     SaveLayout,
+    /// Close a part, after asking about what isn't saved.
+    Close(PartId),
+    /// Give away a part with all files it needs, as an archive.
+    Export {
+        /// The part.
+        part: PartId,
+        /// How the archive is called, if somebody chose that.
+        name: Option<String>,
+    },
+    /// Copy a part to the unofficial library.
+    CopyToUnofficial(PartId, Copying),
+    /// Begin a project with this name.
+    NewProject(String),
+    /// Give the project another name.
+    RenameProject(String),
+    /// Look again what is in the folders.
+    Synchronise,
+    /// Take a part that waits for its release, with all its files, to look at it.
+    Review {
+        /// Its file name.
+        name: String,
+        /// Whether its files are kept as a project.
+        is_kept: bool,
+    },
+    /// Go back to the project from before the review.
+    EndReview,
+    /// Give a preference this value.
+    Set(&'static str, String),
+    /// Give a preference its next value.
+    Toggle(&'static str),
+    /// Give all preferences their usual values.
+    ResetSettings,
+    /// Write all settings to a file.
+    SaveSettings,
+    /// Read settings from a file, also from one of the original program.
+    LoadSettings,
+    /// Write the own colours to a file.
+    SavePalette,
+    /// Read own colours from a file.
+    LoadPalette,
+    /// Have so many own colours.
+    ResizePalette(u8),
+    /// Let the user choose a file with the definitions of all colours.
+    ChooseColours,
+    /// Use the colours of the library again.
+    UsualColours,
+    /// Let the user choose a folder for a layer, in place of what is there usually.
+    ChooseFolder(Layer),
+    /// Use the libraries that are there usually again.
+    UsualLibraries,
+    /// Keep the whole library on the device.
+    KeepLibrary,
+    /// Show the same parts in a second window.
+    SecondWindow,
+}
+
+/// What can lie over the page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Screen {
+    /// All settings.
+    Settings,
+    /// All commands with their keys, which can be changed.
+    Keys,
+    /// The most important keys on one page.
+    Help,
+    /// What this program is and who made it.
+    About,
+    /// What went wrong until now.
+    Messages,
+    /// Files and projects that were open before.
+    Recent,
+    /// All colours as a table.
+    Colours,
+}
+
+tools::choice! {
+    /// What goes to the unofficial library together with a part.
+    pub enum Copying {
+        /// Nothing.
+        Alone = "nothing", "nothing else";
+        /// All files it needs.
+        WithNeeded = "needed", "the files it needs";
+        /// All files it needs, and all that need it.
+        WithRelated = "related", "the files it needs and those that need it";
+    }
 }
 
 impl Done {
@@ -183,14 +273,9 @@ fn has_selection(editor: &Editor) -> bool {
 
 /// Everything the user can do.
 pub fn commands() -> impl Iterator<Item = Command> {
-    let tool = |tool: &'static Tool| Command {
-        id: tool.id,
-        title: tool.title,
-        formerly: tool.formerly,
-        group: Group::Tool,
-        keys: &[],
-        ready: |editor| editor.part().is_some(),
-        action: Action::Try(tool),
+    let tool = |tool: &'static Tool| {
+        let command = Command::new(Group::Tool, tool.id, tool.title, Action::Try(tool));
+        command.was(tool.formerly).when(|editor| editor.part().is_some())
     };
     let groups = [
         file::COMMANDS,
@@ -200,6 +285,7 @@ pub fn commands() -> impl Iterator<Item = Command> {
         select::COMMANDS,
         add::COMMANDS,
         handles::COMMANDS,
+        moving::COMMANDS,
         pictures::COMMANDS,
         view::COMMANDS,
     ];
@@ -207,6 +293,27 @@ pub fn commands() -> impl Iterator<Item = Command> {
 }
 
 impl Command {
+    const fn new(group: Group, id: &'static str, title: &'static str, action: Action) -> Self {
+        Self { id, title, formerly: &[], group, keys: &[], ready: |_| true, action }
+    }
+
+    const fn was(self, formerly: &'static [&'static str]) -> Self {
+        Self { formerly, ..self }
+    }
+
+    const fn on(self, keys: &'static [&'static str]) -> Self {
+        Self { keys, ..self }
+    }
+
+    const fn when(self, ready: fn(&Editor) -> bool) -> Self {
+        Self { ready, ..self }
+    }
+
+    /// Whether only the window that has the files and the past can do it, see [`Mirror`](crate::Mirror).
+    pub fn needs_first_window(&self) -> bool {
+        self.group == Group::File || matches!(self.id, "undo" | "redo")
+    }
+
     /// Whether it would do something now.
     pub fn is_ready(&self, editor: &Editor) -> bool {
         (self.ready)(editor)
@@ -225,16 +332,16 @@ impl Command {
     /// The values it can be given.
     pub const fn fields(&self) -> &'static [Field] {
         match &self.action {
-            Action::Do(_) | Action::Edit(_) | Action::Look(_) | Action::Choose { .. } => &[],
+            Action::Do(_) | Action::Edit(_) | Action::Look(_) | Action::Choose { .. } | Action::Page(_) => &[],
             Action::Ask(form) | Action::With(form) => form.fields,
             Action::Try(tool) => tool.fields,
         }
     }
 
     /// The values it takes where it is given none.
-    pub fn usual_setup(&self, viewing: &Viewing) -> Setup {
+    pub fn usual_setup(&self, editor: &Editor, viewing: &Viewing) -> Setup {
         match &self.action {
-            Action::Ask(form) | Action::With(form) => (form.usual)(viewing),
+            Action::Ask(form) | Action::With(form) => (form.usual)(editor, viewing),
             Action::Try(tool) => tool.usual_setup(),
             _ => Setup::new(),
         }
@@ -242,17 +349,20 @@ impl Command {
 }
 
 impl Editor {
-    /// Does what a command says, with its usual values. A tool only shows what it would do, see
-    /// [`Editor::apply_tool`].
+    /// Does what a command says. A tool only shows what it would do, see [`Editor::apply_tool`]. A command that has to
+    /// know something asks for it, see [`Request::Ask`].
     pub fn run(&mut self, viewing: &mut Viewing, id: &str) -> Result<Done, Problem> {
+        let command = named(id)?;
+        if command.asks() {
+            return Ok(Done::asked(Request::Ask(command.id)));
+        }
         self.run_with(viewing, id, &Setup::new())
     }
 
-    /// Like [`Editor::run`], with values for some of [`Command::fields`].
+    /// Does what a command says, with everything it has to know. What is missing in `values` has its usual value.
     pub fn run_with(&mut self, viewing: &mut Viewing, id: &str, values: &Setup) -> Result<Done, Problem> {
         tracing::debug!(id, "command");
-        let command = commands().find(|command| command.id == id);
-        let command = command.ok_or_else(|| Problem::UnknownCommand(id.to_owned()))?;
+        let command = named(id)?;
         if let Some(id) = values.keys().find(|id| !command.fields().iter().any(|field| field.id == *id)) {
             return Err(WrongSetting { id: id.clone() }.into());
         }
@@ -263,8 +373,9 @@ impl Editor {
                 look(viewing);
                 Ok(Done::default())
             }
+            Action::Page(request) => Ok(Done::asked(request.clone())),
             Action::Ask(form) | Action::With(form) => {
-                let mut setup = (form.usual)(viewing);
+                let mut setup = (form.usual)(self, viewing);
                 setup.extend(values.clone());
                 (form.run)(self, viewing, &setup)
             }
@@ -275,4 +386,8 @@ impl Editor {
             }
         }
     }
+}
+
+fn named(id: &str) -> Result<Command, Problem> {
+    commands().find(|command| command.id == id).ok_or_else(|| Problem::UnknownCommand(id.to_owned()))
 }

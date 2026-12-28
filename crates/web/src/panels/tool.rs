@@ -80,7 +80,7 @@ fn Trying(trial: Shown) -> Element {
     }
 }
 
-/// A value that a tool or a command asks for.
+/// A value that a tool or a command asks for, with its name.
 #[component]
 pub fn Setting(field: Field, value: String, onchange: EventHandler<String>) -> Element {
     let set = move |value| onchange.call(value);
@@ -91,7 +91,12 @@ pub fn Setting(field: Field, value: String, onchange: EventHandler<String>) -> E
         Kind::Choice(choices) => rsx! {
             Select {
                 label: field.label,
-                options: choices.iter().map(|choice| [choice.id.to_owned(), choice.label.to_owned()]).collect::<Vec<_>>(),
+                // A value of somebody's own stays among them.
+                options: choices
+                    .iter()
+                    .map(|choice| [choice.id.to_owned(), choice.label.to_owned()])
+                    .chain((!choices.iter().any(|choice| choice.id == value)).then(|| [value.clone(), value.clone()]))
+                    .collect::<Vec<_>>(),
                 value,
                 onchange: set,
             }

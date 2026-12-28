@@ -1,7 +1,7 @@
 use viewport::{Area, Camera, Frame, Picture, Renderer, Screen, Shot, SurfaceTarget, View, Viewpoint, between, border};
 
 use dioxus::prelude::*;
-use editor::{Display, Hand, Hint, Stage, Stages, Theme, Viewing};
+use editor::{Appearance, Display, Hand, Hint, Stage, Stages, Theme, Viewing};
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{Clamped, JsCast, JsValue};
 use wasm_bindgen_futures::spawn_local;
@@ -106,13 +106,61 @@ fn matches(query: &str) -> bool {
 const DARK: &str = "(prefers-color-scheme: dark)";
 
 /// Which of [`Viewing::themes`] fits the page as it is now.
-pub fn theme_in_use() -> usize {
-    usize::from(matches(DARK))
+pub fn theme_in_use(app: App) -> usize {
+    let is_dark = match app.settings.peek().appearance {
+        Appearance::System => matches(DARK),
+        Appearance::Light => false,
+        Appearance::Dark | Appearance::Dracula => true,
+    };
+    usize::from(is_dark)
 }
 
 /// The colours for the page as it is now.
-fn theme(viewing: &Viewing) -> Theme {
-    viewing.themes[theme_in_use()]
+fn theme(app: App) -> Theme {
+    app.viewing.peek().themes[theme_in_use(app)]
+}
+
+/// How many points of a drawing there are for one of the page.
+pub fn density(app: App) -> f64 {
+    web_sys::window().map_or(1.0, |window| window.device_pixel_ratio()) * app.settings.peek().sharpness
+}
+
+/// Small pictures of files in a frame that is measured in points of the drawing.
+pub fn small_view(app: App, frame: Frame) -> View {
+    let mut view = Stage::default().view(frame, 0, &Viewing::default(), &theme(app));
+    view.look.density = density(app) as f32;
+    view
+}
+
+/// Gets the graphics chip ready, and again whenever it went away, for example because the machine slept.
+pub fn keep_graphics(mut app: App, element: HtmlCanvasElement, take: impl Fn(Option<(Renderer, Screen)>) + 'static) {
+    // It ends with the canvas.
+    spawn(async move {
+        for _ in 0..MOST_LOSSES {
+            match Renderer::for_screen(SurfaceTarget::Canvas(element.clone())).await {
+                Ok((renderer, screen, lost)) => {
+                    take(Some((renderer, screen)));
+                    if lost.await.is_err() {
+                        return;
+                    }
+                    take(None);
+                }
+                Err(error) => {
+                    app.is_blind.set(true);
+                    return app.fail(format!("This browser offers no graphics chip to draw with: {error}"));
+                }
+            }
+        }
+        app.fail("The graphics chip keeps failing. Reload the page to try again.");
+    });
+}
+
+/// Does something right before the browser draws the page the next time. It gets the time in milliseconds.
+pub fn next_frame(act: impl FnOnce(f64) + 'static) {
+    if let Some(window) = web_sys::window() {
+        // It only fails for things that are no functions.
+        let _ = window.request_animation_frame(Closure::once_into_js(act).unchecked_ref());
+    }
 }
 
 impl Canvas {
@@ -144,7 +192,7 @@ impl Canvas {
             canvas.redraw();
         });
         use_effect(move || {
-            drop((app.viewing.read(), canvas.room.read(), canvas.pointer.read()));
+            drop((app.settings.read(), app.viewing.read(), canvas.room.read(), canvas.pointer.read()));
             canvas.redraw();
         });
         use_hook(|| {
@@ -163,7 +211,11 @@ impl Canvas {
         let Some(element) = event.downcast::<Node>().and_then(|node| node.dyn_ref::<HtmlCanvasElement>()) else {
             return;
         };
-        spawn_local(self.keep_graphics(element.clone()));
+        let canvas = *self;
+        keep_graphics(self.app, element.clone(), move |graphics| {
+            canvas.inner.write_unchecked().graphics = graphics;
+            canvas.redraw();
+        });
     }
 
     /// Notes how much room there is.
@@ -172,35 +224,13 @@ impl Canvas {
         room.set(area);
     }
 
-    /// Gets the graphics chip ready, and again whenever it went away, for example because the machine slept.
-    async fn keep_graphics(self, element: HtmlCanvasElement) {
-        for _ in 0..MOST_LOSSES {
-            match Renderer::for_screen(SurfaceTarget::Canvas(element.clone())).await {
-                Ok((renderer, screen, lost)) => {
-                    self.inner.write_unchecked().graphics = Some((renderer, screen));
-                    self.redraw();
-                    if lost.await.is_err() {
-                        return;
-                    }
-                    self.inner.write_unchecked().graphics = None;
-                }
-                Err(error) => return self.app.say(error.to_string()),
-            }
-        }
-        self.app.say("The graphics chip keeps failing. Reload the page to try again.");
-    }
-
     /// Draws soon, together with everything else that happens until then.
     pub fn redraw(&self) {
         if std::mem::replace(&mut self.inner.write_unchecked().is_waiting, true) {
             return;
         }
         let canvas = *self;
-        let draw = Closure::once_into_js(move |now: f64| canvas.draw(now));
-        if let Some(window) = web_sys::window() {
-            // It only fails for things that are no functions.
-            let _ = window.request_animation_frame(draw.unchecked_ref());
-        }
+        next_frame(move |now| canvas.draw(now));
     }
 
     /// Draws these small pictures with the next picture.
@@ -231,7 +261,7 @@ impl Canvas {
         let inner = &mut *inner;
         inner.is_waiting = false;
         let room = *self.room.peek();
-        let ratio = web_sys::window().map_or(1.0, |window| window.device_pixel_ratio());
+        let ratio = density(self.app);
         if room.width * room.height <= 0.0 {
             return;
         }
@@ -244,7 +274,7 @@ impl Canvas {
         let passed = (now - std::mem::replace(&mut inner.last, now)).min(LONGEST_FRAME);
         let is_drifting = self.drift(room, passed);
         let viewing = self.app.viewing.peek();
-        let theme = theme(&viewing);
+        let theme = theme(self.app);
         inner.seen.truncate(viewing.eyes.len());
         let mut is_turning = false;
         let frames: Vec<_> = viewing
@@ -264,7 +294,7 @@ impl Canvas {
         let Some((renderer, screen)) = &mut inner.graphics else { return };
         let stage = viewing.eye().part.and_then(|part| inner.stages.get(part)).filter(|_| !inner.samples.is_empty());
         if let Some(stage) = stage {
-            let (size, places) = sheet(&inner.samples, stage, viewing.eye().camera, ratio as f32);
+            let (size, places) = sheet(&inner.samples, stage, viewing.eye().camera, &theme, ratio as f32);
             inner.samples.clear();
             let shots: Vec<_> = places.iter().map(|(_, view)| Shot { scene: stage.scene(), view }).collect();
             let picture = renderer.picture(size, &shots);
@@ -374,6 +404,7 @@ fn sheet(
     samples: &[Sample],
     stage: &Stage,
     camera: Camera,
+    theme: &Theme,
     density: f32,
 ) -> ([u32; 2], Vec<(HtmlCanvasElement, View)>) {
     let [wide, high] = samples.first().map_or([0; 2], |Sample { canvas, .. }| [canvas.width(), canvas.height()]);
@@ -381,7 +412,7 @@ fn sheet(
         let [x, y, width, height] = [at % COLUMNS * wide, at / COLUMNS * high, wide, high].map(f64::from);
         let camera = stage.fitting(camera, width, height);
         let frame = Frame { camera, area: Area { x, y, width, height } };
-        let mut view = stage.view(frame, viewing.active, viewing, &theme(viewing));
+        let mut view = stage.view(frame, viewing.active, viewing, theme);
         view.look.density = density;
         (canvas.clone(), view)
     };

@@ -1,10 +1,11 @@
 // Everything that is chosen once: how the views look, how the mouse works, and the units.
-async (page, url, pictures, table) => {
-  const { check, same, run, press, soon, shot, line, lines } = table;
+async (page, url, pictures, start) => {
+  const table = await start(), shot = (what) => table.shot(`choices-${what}`);
+  const { check, same, run, press, soon, line, lines } = table;
   const field = (name) => page.getByRole('textbox', { name, exact: true }), row = (name) => page.getByRole('button', { name, exact: true });
   const type = async (name, value) => { await field(name).fill(value); await field(name).press('Enter'); await soon(); };
   const zoom = async () => Number((await table.notes()).match(/([\d.]+) %/)[1]);
-  await table.fresh(); await table.open('cube.dat', table.cube);
+  await table.openFile('cube.dat', table.cube);
   const at = await table.front();
   // Every way to draw has a small picture of the part.
   await press('Display'); await soon(500); await shot('display');
@@ -24,7 +25,7 @@ async (page, url, pictures, table) => {
   const said = () => page.getByText('Surfaces only look right here if the part says 0 BFC CERTIFY').count();
   await page.locator('.modes button', { hasText: 'As in reality' }).click(); await soon(); same('a note for the first time', await said(), 1);
   await page.locator('.modes button', { hasText: 'Own colours' }).click(); await soon();
-  await page.reload(); await soon(1500); await table.open('cube.dat', table.cube); await run('Front'); await soon(400); await press('Display');
+  await page.reload(); await soon(1500); await table.openFile('cube.dat', table.cube); await run('Front'); await soon(400); await press('Display');
   await page.locator('.modes button', { hasText: 'As in reality' }).click(); await soon(); same('and never again', await said(), 0); await page.locator('.modes button', { hasText: 'Own colours' }).click();
   // proves: RND-101 RND-100: every colour of the views, kept for the next time
   await row('Colours of the views').click(); await soon(200); await shot('tones');
@@ -32,7 +33,7 @@ async (page, url, pictures, table) => {
   const before = [await back(), await stud()];
   await page.getByLabel('Background', { exact: true }).fill('#102030'); await page.getByLabel('Main colour of the part').fill('#ff0000'); await soon(300);
   same('the background', await back(), [16, 32, 48]); const [red, green] = await stud(); check('a pure colour for the part', red > 120 && green < 20, await stud());
-  await page.keyboard.press('Escape'); await page.reload(); await soon(1500); await table.open('cube.dat', table.cube); await run('Front'); await soon(400);
+  await page.keyboard.press('Escape'); await page.reload(); await soon(1500); await table.openFile('cube.dat', table.cube); await run('Front'); await soon(400);
   same('the next time', (await table.pixels(...at.exact(-60, -20), 1, 1))[0], [16, 32, 48]);
   await press('Display'); await row('Colours of the views').click(); await row('Usual colours').click(); await soon(300); await page.keyboard.press('Escape');
   same('the usual ones again', (await table.pixels(...at.exact(-60, -20), 1, 1))[0], before[0]);
@@ -60,11 +61,11 @@ async (page, url, pictures, table) => {
   check('all menus fit', true); await page.setViewportSize({ width: 1440, height: 900 }); await soon(200);
   // The arrow keys go through more than the search can show at once.
   await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+k'); for (let i = 0; i < 25; i++) await page.keyboard.press('ArrowDown'); await soon();
-  const list = await table.box('.palette .list'), chosen = await table.box('.palette .row.on'); check('the chosen row is seen', chosen.y >= list.y && chosen.y + chosen.height <= list.y + list.height, { list, chosen }); await page.keyboard.press('Escape');
+  const list = await table.box('.commands .list'), chosen = await table.box('.commands .row.on'); check('the chosen row is seen', chosen.y >= list.y && chosen.y + chosen.height <= list.y + list.height, { list, chosen }); await page.keyboard.press('Escape');
   // proves: INT-122: a file of the library is added where one presses, once
   await table.front(); await run('Add a subpart'); await soon(200); await shot('ask'); await page.keyboard.type('stud4.dat'); await page.keyboard.press('Enter'); await soon(400);
   await page.mouse.move(700, 200); await soon(); const [x, y, z] = await table.position(); await page.mouse.click(700, 200); await soon(400);
   const added = (await lines())[8]; check('a subpart', /^1 16 \S+ \S+ \S+ 1 0 0 0 1 0 0 0 1 stud4\.dat$/.test(added ?? ''), added); const count = (await lines()).length;
   await page.mouse.click(760, 220); await soon(300); same('only one', (await lines()).length, count);
-  return table.out;
+  return table.done();
 }

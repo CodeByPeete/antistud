@@ -25,7 +25,7 @@ impl Hint {
     /// Shapes of one of the open parts are shown by their lines, and used files by a box around them.
     pub fn new(editor: &Editor, part: PartId, picked: Selection) -> Self {
         let mut outlines: Vec<_> = picked.points.values().map(|point| vec![point.real()]).collect();
-        if let Some(part) = editor.open_part(part) {
+        if let Some(part) = editor.get(part) {
             let mut boxes: BTreeMap<LineId, Vec<Vector>> = BTreeMap::new();
             for placed in editor.flattened(part, &picked.touched().collect()) {
                 let points = placed.shape.points().iter().map(|point| point.real());

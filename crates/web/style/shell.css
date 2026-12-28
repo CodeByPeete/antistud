@@ -48,6 +48,7 @@
 
 .open-part {
   height: 28px;
+  padding-right: 4px;
   border-radius: 8px;
   display: flex;
   align-items: center;
@@ -76,28 +77,14 @@
   gap: 7px;
 }
 
-.open-part .close {
+.open-part .icon-button {
+  width: 20px;
   height: 20px;
-  margin-right: 5px;
-  border-radius: 6px;
   opacity: 0;
 }
 
-.open-part .close .icon {
-  width: 14px;
-  height: 14px;
-  display: block;
-  margin: 3px;
-}
-
-.open-part:hover .close,
-.open-part.on .close,
-.open-part .close:focus-visible {
+.open-part:is(:hover, .on, :focus-within) .icon-button {
   opacity: 1;
-}
-
-.open-part .close:hover {
-  background: var(--fill2);
 }
 
 .stud {
@@ -258,8 +245,4 @@
 .views-closed .apply {
   width: auto;
   padding: 0 16px;
-}
-
-.app.text-beside .text [role="toolbar"] {
-  display: none;
 }

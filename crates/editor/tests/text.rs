@@ -3,7 +3,7 @@
 
 use decimal::Decimal;
 use editor::{Editor, Keys, Problem, Query, Span, Step, Tab, Viewing};
-use ldraw::{Document, FileKey, HeaderField, IssueKind, Layer, Palette};
+use ldraw::{Author, Document, FileKey, HeaderField, IssueKind, Layer, Palette};
 use mesh::{Matrix, Placement, Vector};
 use tools::{Selection, keyed};
 
@@ -357,6 +357,20 @@ fn issues_are_told_shown_and_fixed() {
     assert!(!text(&editor).contains("0 Title"), "one step takes back all of them");
 }
 
+/// Nobody is made up: without a name the line of the author stays missing until there is one.
+#[test]
+fn signs_only_with_a_real_name() {
+    let mut editor = editor(FACE);
+    editor.author = Author::default();
+    let fix_all = |editor: &mut Editor| editor.run(&mut Viewing::default(), "fix-all").map(|_| ());
+    assert_eq!(fix_all(&mut editor), Ok(()));
+    assert!(text(&editor).contains("0 !LICENSE") && !text(&editor).contains("0 Author:"), "{}", text(&editor));
+    assert_eq!(fix_all(&mut editor), Err(Problem::NoName));
+    editor.author.name = "Ann".into();
+    assert_eq!(fix_all(&mut editor), Ok(()));
+    assert!(text(&editor).contains("0 Author: Ann\n"), "{}", text(&editor));
+}
+
 /// proves: GEA-040 TXT-074 TXT-075
 #[test]
 fn text_lines_are_selected_in_the_part_and_can_be_moved() {
@@ -422,21 +436,20 @@ fn parts_and_their_lines_are_shown() {
     let second = editor.open("second.dat", None, Document::parse(EDGE));
     let third = editor.open("third.dat", None, Document::parse(EDGE));
     let ids = |editor: &Editor| editor.parts().iter().map(editor::Part::id).collect::<Vec<_>>();
-    editor.move_part(third, first);
+    editor.move_part(third, 0);
     assert_eq!((ids(&editor), editor.part().unwrap().id()), (vec![third, first, second], third));
     editor.show(first);
-    editor.move_part(first, second);
+    editor.move_part(first, 2);
     assert_eq!((ids(&editor), editor.part().unwrap().id()), (vec![third, second, first], first));
     // A part with changes can be brought back with its history.
     editor.write(&[(0..1, vec!["0 changed"])], Step::New).unwrap();
-    let done = editor.run(&mut viewing, "close").unwrap();
-    assert!(done.message.unwrap().contains("aren't saved"));
+    editor.close(first);
     assert_eq!(ids(&editor), [third, second]);
     editor.run(&mut viewing, "reopen").unwrap();
     assert_eq!(text(&editor).lines().next(), Some("0 changed"));
     editor.run(&mut viewing, "undo").unwrap();
     assert_eq!(text(&editor).lines().next(), Some(EDGE));
-    editor.run(&mut viewing, "close").unwrap();
+    editor.close(first);
     assert!(!editor.can_reopen());
 }
 

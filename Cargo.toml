@@ -23,6 +23,7 @@ ethnum = "1.5"
 futures-channel = "0.3"
 imbl = "7"
 js-sys = "0.3"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 png = "0.18"
 pollster = "1"
 serde = { version = "1", features = ["derive", "rc"] }

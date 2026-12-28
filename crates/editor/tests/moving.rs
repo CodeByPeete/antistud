@@ -428,7 +428,7 @@ fn nothing_stays_held_in_a_part_that_is_left() {
     bench.select(&[0]);
     bench.press("G");
     bench.editor.close(first);
-    bench.editor.reopen();
+    bench.editor.reopen().unwrap();
     assert!(!bench.editor.is_dragging());
 }
 

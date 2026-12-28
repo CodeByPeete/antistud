@@ -123,7 +123,7 @@ pub fn MenuButton(
 ) -> Element {
     let mut app = use_app();
     let (name, _) = menu.shape();
-    let is_open = app.overlay.read().is_some_and(|overlay| overlay.menu() == Some(menu));
+    let is_open = app.overlay.read().as_ref().is_some_and(|overlay| overlay.menu() == Some(menu));
     rsx! {
         button {
             class: if on || is_open { "on" },
