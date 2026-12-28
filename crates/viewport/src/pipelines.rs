@@ -49,7 +49,8 @@ pub struct Pipelines {
     pub solid_sheet: RenderPipeline,
     /// Where the next transparent surfaces are.
     pub clear_sheet: RenderPipeline,
-    pub strokes: RenderPipeline,
+    /// Strokes without controls, and those with them.
+    pub strokes: [RenderPipeline; 2],
     /// A flat pattern, below what is there.
     pub patterns: RenderPipeline,
     /// A finished picture, below what is there.
@@ -135,7 +136,8 @@ impl Pipelines {
             clear: faces("clear_face", ColorWrites::ALL),
             solid_sheet: sheet("solid_sheet"),
             clear_sheet: sheet("clear_sheet"),
-            strokes: of_strokes.build(chip, &shader),
+            strokes: [StrokeVertex::PLAIN_LAYOUT, StrokeVertex::LAYOUT]
+                .map(|corners| Plan { corners: Some(corners), ..of_strokes.clone() }.build(chip, &shader)),
             patterns: whole("pattern_colour", &[&pattern], below),
             below: whole("whole_picture", &[&picture], below),
             shown: [

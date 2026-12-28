@@ -4,14 +4,15 @@
 mod common;
 
 use std::collections::BTreeSet;
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use common::{Bench, at};
+use decimal::Decimal;
 use editor::{Adding, Addition, Display, Handle, Stage, Theme, Tone};
 use ldraw::{Colour, Document, FileKey, Layer, Palette, Shape, ShapeKind};
-use mesh::{Bounds, Placement, Vector};
+use mesh::{Bounds, Matrix, Placement, Vector};
 use tools::Selection;
-use viewport::{Area, Camera, Frame, Picture, Renderer};
+use viewport::{Area, Camera, Frame, Model, Picture, Renderer};
 
 const THEME: Theme = Theme::LIGHT;
 const RED: [u8; 3] = [255, 0, 0];
@@ -634,6 +635,116 @@ fn after_every_change_a_part_looks_as_if_it_was_painted_anew() {
     check(&mut easel, "without two edges");
     easel.run(&["undo", "faces-own"]);
     check(&mut easel, "with them again");
+}
+
+/// A bent wall, a file, a surface with a picture, and what only measures.
+fn furnished() -> Easel {
+    let bent = |at: i32| (at - 5) * (at - 5) / 2;
+    let wall = (0..10).flat_map(|at: i32| {
+        let ([y, below], [z, behind]) = ([4 * at - 20, 4 * at - 16], [bent(at), bent(at + 1)]);
+        [
+            format!("4 16 -20 {y} {z} -20 {below} {behind} 0 {below} {behind} 0 {y} {z}"),
+            format!("5 24 -20 {below} {behind} 0 {below} {behind} -20 {y} {z} -20 {} {}", below + 4, bent(at + 2)),
+            format!("2 24 0 {y} {z} 0 {below} {behind}"),
+        ]
+    });
+    let rest = [
+        "1 4 14 -14 0 .5 0 0 0 .5 0 0 0 .5 box.dat".to_owned(),
+        "0 !TEXMAP START PLANAR 6 4 0 22 4 0 6 20 0 a.png".to_owned(),
+        square("16", 14, 12, 0),
+        "0 !TEXMAP END".to_owned(),
+        "0 !LPE DISTANCE 24 4 -20 0 26 20 0".to_owned(),
+    ];
+    let text = [vec!["0 BFC CERTIFY CCW".to_owned()], wall.collect(), rest.to_vec()].concat().join("\n");
+    let mut easel = Easel::of(Bench::new(&text).with_file("box.dat", &square("16", 0, 0, 0)));
+    let picture = ldraw::read_data(RED_PICTURE, Default::default()).unwrap();
+    easel.bench.editor.update_library(|library| library.fill(FileKey::new(Layer::Beside, "a.png"), &picture));
+    easel.run(&["show-light", "show-smooth", "show-points"]);
+    easel
+}
+
+fn carried(easel: &mut Easel, by: &Placement<Decimal>) {
+    easel.bench.editor.drag(by).unwrap();
+}
+
+fn turned(angle: f64, offset: [i32; 3]) -> Placement<Decimal> {
+    let [x, y, z] = offset;
+    Placement { matrix: Matrix::rotation(Vector::AXES[2], angle).to(), offset: at(x, y, z) }
+}
+
+#[test]
+fn what_is_carried_looks_as_if_it_was_painted_where_it_is() {
+    let all: Vec<usize> = (1..=30).chain([31, 33, 35]).collect();
+    let edges: Vec<usize> = (0..10).map(|at| 3 * at + 3).collect();
+    let some = vec![7, 8, 9, 10, 11, 12];
+    let large = Placement { matrix: Matrix::scale(at(2, 2, 2)), offset: at(4, 0, 0) };
+    let mirrored = Placement { matrix: Matrix::scale(at(-1, 1, 1)), offset: at(0, 0, 0) };
+    let places = [turned(0.0, [8, -4, 0]), turned(30.0, [2, 0, 0]), large, mirrored];
+    for neighbours in [false, true] {
+        for lines in [&all, &edges, &some] {
+            // Only this style shows nothing that sets apart what comes along, so that the picture stays when it is let go.
+            for style in ["faces-real", "faces-own", "faces-sides", "faces-random", "faces-bulges"] {
+                for by in &places {
+                    let what = format!("{style} {neighbours} {} {by:?}", lines.len());
+                    let mut easel = furnished();
+                    easel.bench.viewing.handling.takes_neighbours = neighbours;
+                    easel.run(&[style]).select(lines).draw();
+                    easel.bench.editor.grab(&easel.bench.viewing).unwrap();
+                    carried(&mut easel, &turned(0.0, [1, 0, 0]));
+                    easel.draw();
+                    carried(&mut easel, by);
+                    let (held, size) = (easel.draw(), easel.stage.size().unwrap());
+                    easel.bench.editor.release();
+                    let after = easel.draw();
+                    let mut anew = Easel { stage: Stage::default(), ..easel };
+                    let picture = anew.draw();
+                    assert!(after.0 == picture.0, "let go: {what}");
+                    let is_marked = neighbours && lines.len() < all.len() && style != "faces-real";
+                    // How thin crowded lines are depends on the box of their batch, which is larger while it is turned.
+                    // Nothing else may differ.
+                    let differ = held.0.pixels.chunks(4).zip(picture.0.pixels.chunks(4));
+                    let differ = differ.filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 12)).count();
+                    assert!(is_marked || differ <= 3, "{differ} pixels while carried: {what}");
+                    let off = size.iter().zip(anew.stage.size().unwrap()).map(|(a, b)| (a - b).abs());
+                    assert!(off.fold(0.0, f64::max) < 1e-4, "{what}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn what_is_carried_keeps_its_models() {
+    // Long enough for several chunks, with an edge after each surface.
+    let text = (0..1500).map(|at| format!("{}\n2 24 {at} 0 0 {at} 9 0", square("16", at, 0, 0)));
+    let text = text.collect::<Vec<_>>().join("\n");
+    let everything: Vec<usize> = (0..3000).collect();
+    let edges: Vec<usize> = (0..1500).map(|at| 2 * at + 1).collect();
+    for (lines, all_stay) in [(everything, true), (edges, false)] {
+        let mut easel = Easel::new(&text);
+        easel.select(&lines);
+        let models = |easel: &mut Easel| -> Vec<_> {
+            let Bench { editor, viewing } = &easel.bench;
+            easel.stage.refresh(editor, viewing);
+            easel.stage.scene().instances.iter().map(|instance| Arc::clone(&instance.model)).collect()
+        };
+        let same =
+            |a: &[Arc<Model>], b: &[Arc<Model>]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Arc::ptr_eq(a, b));
+        let before = models(&mut easel);
+        easel.bench.editor.grab(&easel.bench.viewing).unwrap();
+        assert!(same(&before, &models(&mut easel)), "taking hold changes nothing");
+        carried(&mut easel, &turned(0.0, [1, 0, 0]));
+        let first = models(&mut easel);
+        assert!(first.len() > 3);
+        assert_eq!(same(&before, &first), all_stay, "whole chunks are taken over");
+        for by in [turned(0.0, [5, 2, 0]), turned(30.0, [0, 0, 7]), Placement::IDENTITY] {
+            carried(&mut easel, &by);
+            assert!(same(&first, &models(&mut easel)), "{by:?}");
+        }
+        easel.bench.editor.put_back();
+        let back = models(&mut easel);
+        assert_eq!(same(&before, &back), all_stay, "put back");
+    }
 }
 
 #[test]

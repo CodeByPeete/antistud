@@ -1,12 +1,14 @@
 //! Moving what is selected, and the pivot around which that happens.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
 use ldraw::{LineId, Meaning, Placed, Point, flatten, flatten_lines};
 use mesh::{Placement, Vector};
 use tools::{Grip, Kinds, Select, Selection, pivot};
 
+use crate::carrying::Carried;
 use crate::history::Step;
 use crate::part::{Drag, Part};
 use crate::{Editor, Problem, Viewing};
@@ -31,10 +33,13 @@ impl Editor {
         let part = self.part_mut()?;
         part.let_go();
         let start = part.history.now().clone();
-        let followers = grip.shapes().filter(|line| !start.selection.lines.contains(line)).collect();
+        let followers =
+            grip.shapes().map(|(line, ..)| line).filter(|line| !start.selection.lines.contains(line)).collect();
         // Single shapes of used files stay where they are.
         let middle = part.known_middle().filter(|_| start.selection.inside.is_empty());
-        part.drag = Some(Drag { grip, start, pivot, middle, followers, by: Placement::IDENTITY });
+        let carried = Arc::new(Carried::new(&grip));
+        let by = Placement::IDENTITY;
+        part.drag = Some(Drag { grip, start, pivot, middle, followers, carried, by, has_moved: false });
         Ok(())
     }
 
@@ -60,6 +65,7 @@ impl Editor {
             (applied.document, points)
         };
         drag.by = *by;
+        drag.has_moved |= *by != Placement::IDENTITY;
         part.history.adjust(document, points);
         part.version += 1;
         part.middle.set(drag.middle.map(|middle| (part.version, (*by * middle).map(|value| value.tidy(Tidy::Usual)))));
