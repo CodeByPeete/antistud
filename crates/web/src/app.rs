@@ -259,7 +259,7 @@ impl App {
         if is_held {
             self.change(|editor| editor.colour_selection(colour));
         } else {
-            self.viewing.with_mut(|viewing| viewing.main = colour);
+            self.viewing.write().main = colour;
         }
     }
 
@@ -349,7 +349,7 @@ impl App {
             Request::ConvertUnits => self.overlay.set(Popover::over(Menu::Units, ".status").map(Overlay::Popover)),
             Request::SaveLayout => {
                 let viewing = self.viewing.peek().clone();
-                self.settings.with_mut(|settings| settings.save_layout(&viewing));
+                self.settings.write().save_layout(&viewing);
             }
             Request::Export { part, name } => self.export(part, name).await,
             Request::CopyToUnofficial(part, with) => self.copy_to_unofficial(part, with).await,

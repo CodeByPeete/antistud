@@ -18,9 +18,7 @@ pub fn TonesMenu() -> Element {
         ColourInput {
             label: "Main colour of the part",
             value: main,
-            onchange: move |value: [u8; 3]| {
-                app.viewing.with_mut(|viewing| viewing.main = Colour::Direct(value));
-            },
+            onchange: move |value| app.viewing.write().main = Colour::Direct(value),
         }
         hr {}
         for (label, tone) in Theme::TONES {

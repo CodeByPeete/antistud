@@ -4,9 +4,10 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
 use futures_channel::oneshot;
+use futures_util::future::join_all;
 use ldraw::Layer;
 
-use crate::{LARGEST, Pack, Shelf, Store, StoreError, all, inflate};
+use crate::{LARGEST, Pack, Shelf, Store, StoreError, inflate};
 
 /// The files of a [`Pack`], whose blocks are read from another place when they are needed.
 #[derive(Debug)]
@@ -31,7 +32,7 @@ impl<S: Store> Packs<S> {
     pub async fn all(from: S, shelves: impl IntoIterator<Item = Shelf>) -> Result<Vec<(Layer, Self)>, StoreError> {
         let from = Rc::new(from);
         let open = async |shelf: Shelf| Ok((shelf.layer, Self::open(Rc::clone(&from), &shelf.folder).await?));
-        all(shelves.into_iter().map(open)).await.into_iter().collect()
+        join_all(shelves.into_iter().map(open)).await.into_iter().collect()
     }
 
     /// Opens the pack in a folder.

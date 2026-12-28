@@ -83,39 +83,23 @@ impl<'a> Brush<'a> {
     }
 
     pub fn shape(&mut self, shape: &Shape, manner: Manner, tag: Tag) {
-        let points = shape.points();
-        let at = |at: usize| points[at].drawn();
+        let at = |at: usize| shape.points()[at].drawn();
         let ink = self.ink(shape.colour);
-        let corners = match shape.kind() {
-            ShapeKind::Line => {
-                self.edge(Layer::Edge, manner.mark, Stroke { ends: [at(0), at(1)], controls: None, ink, tag });
-                2
-            }
+        let stroke = |controls| Stroke { ends: [at(0), at(1)], controls, ink, tag };
+        match shape.kind() {
+            ShapeKind::Line => self.edge(Layer::Edge, manner.mark, stroke(None)),
+            ShapeKind::Distance => self.edge(Layer::Distance, manner.mark, stroke(None)),
             ShapeKind::Conditional => {
-                let (ends, controls) = ([at(0), at(1)], [at(2), at(3)]);
-                self.edge(Layer::Conditional, manner.mark, Stroke { ends, controls: Some(controls), ink, tag });
+                let controls = [at(2), at(3)];
+                self.edge(Layer::Conditional, manner.mark, stroke(Some(controls)));
                 self.controls.extend(controls.map(|control| (control, tag)));
-                2
             }
-            ShapeKind::Triangle => {
-                self.face([at(0), at(1), at(2), at(2)], manner, shape.colour, tag);
-                3
-            }
-            ShapeKind::Quad => {
-                self.face([at(0), at(1), at(2), at(3)], manner, shape.colour, tag);
-                4
-            }
-            ShapeKind::Distance => {
-                self.edge(Layer::Distance, manner.mark, Stroke { ends: [at(0), at(1)], controls: None, ink, tag });
-                2
-            }
-            ShapeKind::Protractor => {
-                self.angle([at(0), at(1), at(2)], manner.mark, ink, tag);
-                3
-            }
-            ShapeKind::Vertex => 1,
-        };
-        for point in points.iter().take(corners) {
+            ShapeKind::Triangle => self.face([at(0), at(1), at(2), at(2)], manner, shape.colour, tag),
+            ShapeKind::Quad => self.face([at(0), at(1), at(2), at(3)], manner, shape.colour, tag),
+            ShapeKind::Protractor => self.angle([at(0), at(1), at(2)], manner.mark, ink, tag),
+            ShapeKind::Vertex => {}
+        }
+        for point in shape.ends() {
             if self.points.insert(VertexKey::new(*point)) {
                 self.model.draw(Layer::Point, dot(point.drawn(), tag));
             }

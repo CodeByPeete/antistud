@@ -18,7 +18,7 @@ fn calculate(words: &[&str]) -> Option<(String, &'static str)> {
         return Some((evaluate(&words[1].replace(['{', '}'], ""), &no_constants).ok()?.to_string(), "1e-9"));
     }
     if words[0] == "fromfloat" {
-        return Some((Decimal::from_f32(words[1].parse().unwrap()).to_string(), "1e-36"));
+        return Some((Decimal::from_f64(words[1].parse::<f32>().unwrap().into()).to_string(), "1e-36"));
     }
     let a: Decimal = words[1].parse().ok()?;
     let b: Option<Decimal> = words.get(2).and_then(|word| word.parse().ok());

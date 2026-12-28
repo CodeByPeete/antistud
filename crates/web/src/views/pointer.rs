@@ -181,7 +181,7 @@ impl Canvas {
 /// Lets a deed of the hand happen. Only what it changes is told to have changed.
 fn perform(mut app: App, deed: Deed) {
     match deed {
-        Deed::View(deed) => app.viewing.with_mut(|viewing| deed.apply(viewing)),
+        Deed::View(deed) => deed.apply(&mut app.viewing.write()),
         Deed::Edit(deed) => {
             let selects = matches!(*deed, EditDeed::Select(..));
             app.change(|editor| deed.apply(editor, &app.viewing.peek()));

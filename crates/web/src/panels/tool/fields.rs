@@ -5,7 +5,7 @@ use ldraw::{Colour, Point};
 use tools::{Axes, Field, Kind, Meant, SettingValue, Setup, Start, Unit, direction, spherical};
 
 use crate::app::{App, use_app, use_viewing};
-use crate::controls::{IconButton, Row, Select, Switch, Tabs};
+use crate::controls::{IconButton, Range, Row, Select, Switch, Tabs};
 use crate::inputs::{AXES, Given, Grab, Input, Numbers};
 use crate::panels::colours::{Swatches, chip, name};
 use crate::panels::tool::fonts::FontField;
@@ -178,7 +178,6 @@ fn OneNumber(field: Field, value: String, live: bool, onchange: EventHandler<Str
         _ => ("", false),
     };
     let range = kind.limits().filter(|_| slides).map(|limits| limits.map(Decimal::to_f64));
-    let at = value.parse().map_or(0.0, Decimal::to_f64);
     rsx! {
         div { class: "field", title: help,
             div { class: "beside",
@@ -186,15 +185,7 @@ fn OneNumber(field: Field, value: String, live: bool, onchange: EventHandler<Str
                 Input { label, value: value.clone(), step, kind, unit, live, onchange: give }
             }
             if let Some([least, most]) = range {
-                input {
-                    r#type: "range",
-                    aria_label: label,
-                    min: least,
-                    max: most,
-                    value,
-                    style: "--p: {100.0 * (at - least) / (most - least)}%",
-                    oninput: move |event| onchange.call(event.value()),
-                }
+                Range { label, value: value.parse().map_or(0.0, Decimal::to_f64), least, most, onchange }
             }
         }
     }

@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use futures_util::future::join_all;
 use ldraw::{Content, Document, FileKey, Layer, Library, title};
 
 use super::{Home, Shelves, file_content, needed_files, users};
 use crate::Copying;
-use store::{Store, StoreError, all, zip};
+use store::{Store, StoreError, zip};
 
 /// A part and all files it needs in one file.
 #[derive(Clone, Debug)]
@@ -38,7 +39,7 @@ impl<S: Store> Shelves<S> {
         files: impl IntoIterator<Item = FileKey>,
         read: fn(&FileKey, &[u8]) -> C,
     ) -> Vec<(FileKey, Option<C>)> {
-        all(files.into_iter().map(async |file| {
+        join_all(files.into_iter().map(async |file| {
             let content = self.read(&file).await;
             let content = content.inspect_err(|error| tracing::warn!(%error, path = %file.path, "can't read a file"));
             match content {
@@ -55,7 +56,7 @@ impl<S: Store> Shelves<S> {
 
     /// The titles of many files, for [`Library::list_titled`]. One that can't be read has an empty one.
     pub async fn titles(&self, files: impl IntoIterator<Item = FileKey>) -> Vec<(FileKey, Arc<str>)> {
-        all(files.into_iter().map(async |file| {
+        join_all(files.into_iter().map(async |file| {
             let content = self.read(&file).await.unwrap_or_default();
             let end = content.iter().position(|byte| matches!(byte, b'\r' | b'\n')).unwrap_or(content.len());
             let title = title(&Document::read(&content[..end])).into();
@@ -139,9 +140,9 @@ impl<S: Store> Shelves<S> {
 
     /// Those of some files that are there with other content.
     pub async fn replaced<'a>(&self, files: &'a [(Home, Vec<u8>)]) -> Vec<&'a Home> {
-        let there = all(files
-            .iter()
-            .map(async |(home, content)| self.read(&home.key()).await.is_ok_and(|there| there != *content)));
+        let there = join_all(
+            files.iter().map(async |(home, content)| self.read(&home.key()).await.is_ok_and(|there| there != *content)),
+        );
         files.iter().zip(there.await).filter_map(|((home, _), is_other)| is_other.then_some(home)).collect()
     }
 

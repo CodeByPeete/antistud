@@ -340,7 +340,7 @@ impl Canvas {
         let Some(([right, down], Frame { camera, .. })) = direction.zip(frame) else { return false };
         drop(viewing);
         let camera = camera.panned(-right * DRIFT * passed, -down * DRIFT * passed);
-        app.viewing.with_mut(|viewing| viewing.look(eye, camera));
+        app.viewing.write().look(eye, camera);
         true
     }
 

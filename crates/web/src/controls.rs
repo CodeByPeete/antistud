@@ -131,6 +131,30 @@ pub fn Switch(label: String, #[props(default)] help: String, on: bool, onchange:
     }
 }
 
+/// A place on a line between two values, without a name that can be seen.
+#[component]
+pub fn Range(
+    label: String,
+    value: f64,
+    least: f64,
+    most: f64,
+    #[props(default = 1.0)] step: f64,
+    onchange: EventHandler<String>,
+) -> Element {
+    rsx! {
+        input {
+            r#type: "range",
+            aria_label: label,
+            min: least,
+            max: most,
+            step,
+            value,
+            style: "--p: {100.0 * (value - least) / (most - least)}%",
+            oninput: move |event| onchange.call(event.value()),
+        }
+    }
+}
+
 /// A value between two others, to be dragged.
 #[component]
 pub fn Slider(
@@ -146,24 +170,10 @@ pub fn Slider(
     onchange: EventHandler<f64>,
 ) -> Element {
     let shown = shown.unwrap_or_else(|| format!("{value}{unit}"));
-    let part = 100.0 * (value - least) / (most - least);
     rsx! {
         div { class: "field",
             label { "{label}" b { "{shown}" } }
-            input {
-                r#type: "range",
-                aria_label: label,
-                min: least,
-                max: most,
-                step,
-                value,
-                style: "--p: {part}%",
-                oninput: move |event| {
-                    if let Ok(value) = event.value().parse() {
-                        onchange.call(value);
-                    }
-                },
-            }
+            Range { label, value, least, most, step, onchange: move |value: String| value.parse().into_iter().for_each(|value| onchange.call(value)) }
         }
     }
 }

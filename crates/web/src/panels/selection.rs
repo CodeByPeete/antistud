@@ -457,7 +457,7 @@ fn Measuring(measured: Option<Measured>) -> Element {
     let mut length = use_signal(|| None::<Decimal>);
     let mut leave = move || {
         length.set(None);
-        app.viewing.with_mut(|viewing| viewing.measuring = None);
+        app.viewing.write().measuring = None;
     };
     let Some(measured) = measured else {
         return rsx! {

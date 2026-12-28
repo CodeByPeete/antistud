@@ -47,7 +47,7 @@ pub fn ViewMenu(eye: usize) -> Element {
     let mut app = use_app();
     // The commands belong to the view that was used last.
     use_hook(|| {
-        app.viewing.with_mut(|viewing| viewing.enter(eye));
+        app.viewing.write().enter(eye);
     });
     let now = use_viewing(|viewing| Viewpoint::of(&viewing.eye().camera).map(Viewpoint::name));
     rsx! {
@@ -58,7 +58,7 @@ pub fn ViewMenu(eye: usize) -> Element {
                 on: now() == Some(name),
                 onclick: move |()| {
                     app.overlay.set(None);
-                    app.viewing.with_mut(|viewing| viewing.look_from(viewpoint));
+                    app.viewing.write().look_from(viewpoint);
                 },
             }
         }
@@ -112,7 +112,7 @@ pub fn LayoutMenu() -> Element {
                         let layout = app.settings.peek().layouts.get(at).cloned();
                         app.overlay.set(None);
                         if let Some(layout) = layout {
-                            app.viewing.with_mut(|viewing| viewing.arrange_like(&layout.viewing));
+                            app.viewing.write().arrange_like(&layout.viewing);
                         }
                     },
                     "{layout.name}"
@@ -120,7 +120,7 @@ pub fn LayoutMenu() -> Element {
                 IconButton {
                     icon: "delete",
                     label: "Forget {layout.name}",
-                    onclick: move |()| drop(app.settings.with_mut(|settings| settings.layouts.remove(at))),
+                    onclick: move |()| drop(app.settings.write().layouts.remove(at)),
                 }
             }
         }
@@ -146,7 +146,7 @@ pub fn DisplayMenu() -> Element {
             value: decimal(width().into()),
             step: Decimal::new(5, 1),
             onchange: move |(value, _): (Decimal, _)| {
-                app.viewing.with_mut(|viewing| viewing.line_width = (value.to_f64() as f32).clamp(0.0, Viewing::WIDEST));
+                app.viewing.write().line_width = (value.to_f64() as f32).clamp(0.0, Viewing::WIDEST);
             },
         }
         h3 { "Also show" }
@@ -172,7 +172,7 @@ pub fn DisplayMenu() -> Element {
                 step: Decimal::ONE,
                 onchange: move |(value, _)| {
                     let scale = between(value, 0, 1_000) / grid;
-                    app.viewing.with_mut(|viewing| viewing.eye_mut().display.grid_scale = scale.max(0.1));
+                    app.viewing.write().eye_mut().display.grid_scale = scale.max(0.1);
                 },
             }
         }
@@ -461,7 +461,7 @@ pub fn SnapMenu() -> Element {
                 text: name,
                 note: if size == SnapSize::Plate { "10, 8 LDU".to_owned() } else { format!("{} LDU", shown.steps[size as usize].shift) },
                 on: shown.size == size,
-                onclick: move |()| app.viewing.with_mut(|viewing| viewing.snap.size = size),
+                onclick: move |()| app.viewing.write().snap.size = size,
             }
         }
         hr {}
@@ -472,7 +472,7 @@ pub fn SnapMenu() -> Element {
                     label,
                     value,
                     step: which.range()[0].max(Decimal::new(1, 2)),
-                    onchange: move |(value, _)| app.viewing.with_mut(|viewing| viewing.snap.set(which, value)),
+                    onchange: move |(value, _)| app.viewing.write().snap.set(which, value),
                 }
             }
         }

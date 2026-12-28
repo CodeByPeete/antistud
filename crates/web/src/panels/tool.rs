@@ -67,7 +67,7 @@ fn Trying(tool: &'static str) -> Element {
         }
     };
     rsx! {
-        Row { icon: "back", text: "All tools", onclick: move |()| app.editor.with_mut(Editor::drop_tool) }
+        Row { icon: "back", text: "All tools", onclick: move |()| app.editor.write().drop_tool() }
         // Enter in a field applies the tool.
         form { onsubmit: apply,
             h3 { class: "title", "{title}" }

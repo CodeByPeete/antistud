@@ -95,7 +95,7 @@ fn use_followed_parts(mut app: App) {
     });
     use_effect(move || {
         drop(open.read());
-        app.viewing.with_mut(|viewing| viewing.follow(&app.editor.peek()));
+        app.viewing.write().follow(&app.editor.peek());
     });
 }
 

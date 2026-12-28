@@ -82,7 +82,7 @@ pub fn Finder() -> Element {
             }
             div { class: "tabs",
                 button { class: if query.read().exact_case { "on" }, aria_pressed: query.read().exact_case, title: "Capital and small letters are different",
-                    onclick: move |_| query.with_mut(|query| query.exact_case = !query.exact_case), "Aa" }
+                    onclick: move |_| query.write().exact_case ^= true, "Aa" }
                 button { class: if query.read().within.is_some() { "on" }, aria_pressed: query.read().within.is_some(), title: "Only in the lines that are selected now",
                     onclick: move |_| {
                         let lines = writer.selection().lines();

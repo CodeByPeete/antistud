@@ -74,12 +74,7 @@ impl Decimal {
         Self::new(self.mantissa.abs(), self.scale)
     }
 
-    /// The exact value of a 32-bit float, or zero if it has none. Values below 10^-14 keep 38 digits.
-    pub fn from_f32(value: f32) -> Self {
-        Self::from_f64(f64::from(value))
-    }
-
-    /// The value of a 64-bit float to 38 digits, or zero if it has none.
+    /// The value of a float to 38 digits, or zero if it has none.
     pub fn from_f64(value: f64) -> Self {
         if value == 0.0 || !value.is_finite() {
             return Self::ZERO;
