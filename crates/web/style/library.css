@@ -139,24 +139,6 @@
   cursor: grabbing !important;
 }
 
-.open-part {
-  padding-right: 4px;
-}
-
-.open-part > button[role="tab"] {
-  height: 100%;
-}
-
-.open-part .icon-button {
-  width: 20px;
-  height: 20px;
-  opacity: 0;
-}
-
-.open-part:is(:hover, .on, :focus-within) .icon-button {
-  opacity: 1;
-}
-
 .top > .push {
   height: 28px;
 }

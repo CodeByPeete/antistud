@@ -7,6 +7,7 @@
   min-width: 0;
   overflow: clip;
   border-top: 1px solid var(--line);
+  container-type: inline-size;
 }
 
 .text .tabs-line,
@@ -346,4 +347,28 @@
 .text-action:hover {
   background: var(--ink);
   color: var(--panel);
+}
+
+/* Commands are in the search too, so their buttons go first where there is little room. */
+@container (max-width: 620px) {
+  .text [role="toolbar"] {
+    display: none;
+  }
+}
+
+@container (max-width: 480px) {
+  .text .tabs-line {
+    flex-wrap: wrap;
+  }
+  .read-only {
+    order: 1;
+    width: 100%;
+    padding: 0 8px 6px 18px;
+  }
+}
+
+@container (max-width: 300px) {
+  .place {
+    display: none;
+  }
 }

@@ -52,6 +52,6 @@ async (page, url, pictures, start) => {
     await page.getByRole('tab', { name: 'Text' }).click(); await settle();
   }
   await page.setViewportSize({ width: 700, height: 800 }); await settle(); await shot('small');
-  is('nothing is cut off', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  is('nothing is cut off', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.tabs-line')].every((row) => row.scrollWidth <= row.clientWidth)), true);
   return done();
 }
