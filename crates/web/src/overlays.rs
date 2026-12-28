@@ -126,7 +126,7 @@ pub fn Ask(id: String) -> Element {
     let command = editor::commands().find(|command| command.id == id);
     let mut setup = use_signal(|| {
         let command = command.as_ref();
-        command.map(|command| command.usual_setup(&app.editor.peek(), &app.viewing.peek())).unwrap_or_default()
+        command.map(|command| command.usual_setup(&app.viewing.peek())).unwrap_or_default()
     });
     let Some(command) = command else { return rsx! {} };
     let run = move |event: FormEvent| {

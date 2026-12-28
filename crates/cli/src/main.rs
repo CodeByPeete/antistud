@@ -10,7 +10,7 @@ use std::process::ExitCode;
 
 use desk::{Desk, split};
 use disk::Disk;
-use editor::{Editor, FaceStyle, LineStyle, Stage, Store, Theme, Viewing, commands};
+use editor::{Editor, Stage, Store, Theme, Viewing, commands};
 use ldraw::{Document, IssueKind, Library, LineId, flatten_lines};
 use serde_json::{Value, json};
 use tools::Selection;
@@ -93,9 +93,9 @@ async fn answer(words: &[String]) -> Result<Value, Failure> {
 }
 
 fn list() -> Value {
-    let (editor, viewing) = (Editor::new(), Viewing::default());
+    let viewing = Viewing::default();
     let settings = |command: &editor::Command| -> Value {
-        let usual = command.usual_setup(&editor, &viewing);
+        let usual = command.usual_setup(&viewing);
         let field = |field: &tools::Field| {
             json!({ "name": field.id, "title": field.label, "help": field.help, "usual": usual.get(field.id),
                 "values": match field.kind {
@@ -265,12 +265,10 @@ async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Valu
     let (yaw, pitch) = request.option("view").unwrap_or("30,25").split_once(',').ok_or("--view needs YAW,PITCH")?;
     let mut stage = Stage::default();
     let mut viewing = Viewing::default();
-    let display = &mut viewing.eye_mut().display;
-    if let Some(name) = request.option("faces") {
-        display.faces = style(&FaceStyle::ALL, "faces", name)?;
-    }
-    if let Some(name) = request.option("lines") {
-        display.lines = style(&LineStyle::ALL, "lines", name)?;
+    for kind in ["faces", "lines"] {
+        let Some(style) = request.option(kind) else { continue };
+        let command = format!("{kind}-{style}");
+        desk.editor.run(&mut viewing, &command).map_err(|_| format!("There is no --{kind} {style}\n{HELP}"))?;
     }
     let theme = match request.option("theme") {
         None | Some("light") => Theme::LIGHT,
@@ -299,12 +297,6 @@ async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Valu
     let pixels: Vec<u8> = drawn.straight().collect();
     encoder.write_header()?.write_image_data(&pixels)?;
     Ok(json!({ "picture": picture, "width": drawn.width, "height": drawn.height }))
-}
-
-/// The style whose command ends with a name.
-fn style<T: Copy>(all: &[(T, &str)], kind: &str, name: &str) -> Result<T, Failure> {
-    let known = all.iter().find(|(_, command)| command.strip_prefix(kind).is_some_and(|end| end[1..] == *name));
-    known.map(|(style, _)| *style).ok_or_else(|| format!("There is no --{kind} {name}\n{HELP}").into())
 }
 
 #[cfg(test)]

@@ -1,8 +1,6 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{
-    Command, FaceStyle, Group, Layout, LineStyle, SnapSize, SnapValue, TextSide, ViewCount, Viewing, Viewpoint,
-};
+use editor::{Command, Editor, Group, Layout, SnapSize, SnapValue, TextSide, ViewCount, Viewpoint};
 use tools::adding::Rules;
 use tools::measure::Lengths;
 use wasm_bindgen::JsCast;
@@ -140,13 +138,9 @@ pub fn DisplayMenu() -> Element {
     let grid = USUAL_GRID * unit().per_ldu();
     let display = use_viewing(|viewing| viewing.eye().display.clone());
     let shown = display.read();
-    let faces = FaceStyle::ALL.map(|(style, id)| (id, style == shown.faces));
-    let lines = LineStyle::ALL.map(|(style, id)| (id, style == shown.lines));
-    let faces_looks = FaceStyle::ALL.map(|(style, _)| Style::Faces(style));
-    let lines_looks = LineStyle::ALL.map(|(style, _)| Style::Lines(style));
     rsx! {
-        Modes { title: "Faces", modes: faces.to_vec(), styles: faces_looks.to_vec() }
-        Modes { title: "Lines", modes: lines.to_vec(), styles: lines_looks.to_vec() }
+        Modes { title: "Faces", kind: "faces-" }
+        Modes { title: "Lines", kind: "lines-" }
         Number {
             label: "Width of the lines",
             note: "pixels",
@@ -209,44 +203,30 @@ fn decimal(value: f64) -> Decimal {
     Decimal::from_f64(value).round_places(4).stripped()
 }
 
-/// One way to draw a part.
-#[derive(Clone, Copy, PartialEq)]
-enum Style {
-    Faces(FaceStyle),
-    Lines(LineStyle),
-}
-
-impl Style {
-    fn apply(self, viewing: &mut Viewing) {
-        let display = &mut viewing.eye_mut().display;
-        display.floor = false;
-        match self {
-            Self::Faces(style) => display.faces = style,
-            Self::Lines(style) => display.lines = style,
-        }
-    }
-}
-
 /// How large a small picture is, in pixels of the screen.
 const SAMPLE: [u32; 2] = [144, 108];
 
 /// The look that depends on what the part says about its surfaces.
 const STANDARD: &str = "faces-real";
 
-/// Ways to draw the part, each with a small picture of it.
+/// Ways to draw the part, whose commands begin with `kind`, each with a small picture of it.
 #[component]
-fn Modes(title: String, modes: Vec<(&'static str, bool)>, styles: Vec<Style>) -> Element {
+fn Modes(title: &'static str, kind: &'static str) -> Element {
     let mut app = use_app();
     let canvas = use_context::<Canvas>();
-    let mut places = use_signal(|| vec![None::<HtmlCanvasElement>; styles.len()]);
+    let modes = move || editor::commands().filter(move |command| command.id.starts_with(kind));
+    let mut places = use_signal(|| vec![None::<HtmlCanvasElement>; modes().count()]);
     // Turning the part turns the small pictures too.
     use_effect(move || {
         drop(app.editor.read());
         let viewing = app.viewing.read();
         let places = places.read();
-        let samples = places.iter().zip(&styles).filter_map(|(place, style)| {
+        // How a part is shown doesn't depend on which one it is.
+        let mut nothing = Editor::new();
+        let samples = places.iter().zip(modes()).filter_map(|(place, mode)| {
             let mut viewing = viewing.clone();
-            style.apply(&mut viewing);
+            viewing.eye_mut().display.floor = false;
+            nothing.run(&mut viewing, mode.id).ok()?;
             Some(Sample { canvas: place.clone()?, viewing })
         });
         canvas.sample(samples.collect());
@@ -255,14 +235,14 @@ fn Modes(title: String, modes: Vec<(&'static str, bool)>, styles: Vec<Style>) ->
     rsx! {
         h3 { "{title}" }
         div { class: "modes",
-            for (at, (id, on)) in modes.into_iter().enumerate() {
+            for (at, mode) in modes().enumerate() {
                 button {
-                    key: "{id}",
-                    class: if on { "on" },
-                    aria_pressed: on,
+                    key: "{mode.id}",
+                    class: if mode.is_on(&app.viewing.read()) == Some(true) { "on" },
+                    aria_pressed: mode.is_on(&app.viewing.read()),
                     onclick: move |_| {
-                        app.run(id);
-                        if id == STANDARD && !app.settings.peek().knows_standard {
+                        app.run(mode.id);
+                        if mode.id == STANDARD && !app.settings.peek().knows_standard {
                             app.say("Surfaces only look right here if the part says 0 BFC CERTIFY");
                             app.settings.write().knows_standard = true;
                         }
@@ -275,7 +255,7 @@ fn Modes(title: String, modes: Vec<(&'static str, bool)>, styles: Vec<Style>) ->
                             places.write()[at] = element.and_then(|element| element.dyn_ref().cloned());
                         },
                     }
-                    {command(id).and_then(|command| command.title.split_once(": ")).map(|(_, name)| capital(name))}
+                    {mode.title.split_once(": ").map(|(_, name)| capital(name))}
                 }
             }
         }

@@ -1,3 +1,55 @@
+/// Commands of a group. Each one is a row: its name, its title, what it was called in the original program, its keys,
+/// when it can be used, and its [`Action`].
+macro_rules! table {
+    ($group:ident; $($id:literal $title:literal $formerly:tt $keys:tt $ready:expr, $action:expr;)*) => {
+        pub(super) const COMMANDS: &[Command] = &[$(Command {
+            id: $id,
+            title: $title,
+            formerly: &$formerly,
+            group: Group::$group,
+            keys: &$keys,
+            ready: $ready,
+            action: $action,
+        },)*];
+    };
+}
+
+/// Chooses one of several things: `|viewing| place => value`. Without a value it changes whether something is so.
+macro_rules! choose {
+    (|$viewing:ident| $place:expr) => {
+        choose!(@ |$viewing| $place, $place = !$place)
+    };
+    (|$viewing:ident| $place:expr => $value:expr) => {
+        choose!(@ |$viewing| $place == $value, $place = $value)
+    };
+    (@ |$viewing:ident| $is_on:expr, $change:expr) => {
+        Choose {
+            is_on: |$viewing| $is_on,
+            choose: |_, $viewing| {
+                $change;
+                Ok(())
+            },
+        }
+    };
+}
+
+/// What a command can be told, as settings of some type: what they say at first, and what is done with them.
+macro_rules! form {
+    ($settings:ty, $usual:expr, $run:expr) => {
+        Form {
+            fields: <$settings>::FIELDS,
+            usual: |viewing| {
+                let usual: fn(&Viewing) -> $settings = $usual;
+                usual(viewing).write()
+            },
+            run: |editor, viewing, setup| {
+                let run: fn(&mut Editor, &mut Viewing, $settings) -> Result<Done, Problem> = $run;
+                run(editor, viewing, <$settings>::read(setup)?)
+            },
+        }
+    };
+}
+
 mod add;
 mod clipboard;
 mod edit;
@@ -29,8 +81,6 @@ pub struct Command {
     pub keys: &'static [&'static str],
     ready: fn(&Editor) -> bool,
     action: Action,
-    /// Whether what it switches or chooses is so, if it does that.
-    on: Option<fn(&Viewing) -> bool>,
 }
 
 /// What a [`Command`] belongs to.
@@ -57,6 +107,15 @@ pub enum Group {
 #[derive(Clone, Copy, Debug)]
 enum Action {
     Do(fn(&mut Editor, &mut Viewing) -> Result<Done, Problem>),
+    /// Has nothing to tell, as one sees what it did.
+    Edit(fn(&mut Editor, &mut Viewing) -> Result<(), Problem>),
+    /// Only changes how the user looks at parts.
+    Look(fn(&mut Viewing)),
+    /// Chooses or switches something. See [`choose!`].
+    Choose {
+        is_on: fn(&Viewing) -> bool,
+        choose: fn(&mut Editor, &mut Viewing) -> Result<(), Problem>,
+    },
     /// Asks first.
     Ask(Form),
     /// Does it at once, but can be told more.
@@ -64,12 +123,12 @@ enum Action {
     Try(&'static Tool),
 }
 
-/// What a command can be told before it does something. The types come from [`tools::settings!`].
+/// What a command can be told before it does something. Made by [`form!`] from [`tools::settings!`].
 #[derive(Clone, Copy, Debug)]
 struct Form {
     fields: &'static [Field],
     /// What the fields say at first.
-    usual: fn(&Editor, &Viewing) -> Setup,
+    usual: fn(&Viewing) -> Setup,
     /// Gets a value for every field.
     run: fn(&mut Editor, &mut Viewing, &Setup) -> Result<Done, Problem>,
 }
@@ -132,7 +191,6 @@ pub fn commands() -> impl Iterator<Item = Command> {
         keys: &[],
         ready: |editor| editor.part().is_some(),
         action: Action::Try(tool),
-        on: None,
     };
     let groups = [
         file::COMMANDS,
@@ -140,15 +198,10 @@ pub fn commands() -> impl Iterator<Item = Command> {
         text::COMMANDS,
         clipboard::COMMANDS,
         select::COMMANDS,
-        select::AIMS,
-        select::SWITCHES,
         add::COMMANDS,
-        add::SWITCHES,
         handles::COMMANDS,
-        handles::SWITCHES,
         pictures::COMMANDS,
         view::COMMANDS,
-        view::SWITCHES,
     ];
     groups.into_iter().flatten().copied().chain(TOOLS.iter().map(tool))
 }
@@ -161,7 +214,7 @@ impl Command {
 
     /// Whether what it switches or chooses is so, if it does that.
     pub fn is_on(&self, viewing: &Viewing) -> Option<bool> {
-        self.on.map(|is_on| is_on(viewing))
+        if let Action::Choose { is_on, .. } = self.action { Some(is_on(viewing)) } else { None }
     }
 
     /// Whether it wants to know something before it does anything.
@@ -172,18 +225,18 @@ impl Command {
     /// The values it can be given.
     pub const fn fields(&self) -> &'static [Field] {
         match &self.action {
-            Action::Do(_) => &[],
+            Action::Do(_) | Action::Edit(_) | Action::Look(_) | Action::Choose { .. } => &[],
             Action::Ask(form) | Action::With(form) => form.fields,
             Action::Try(tool) => tool.fields,
         }
     }
 
     /// The values it takes where it is given none.
-    pub fn usual_setup(&self, editor: &Editor, viewing: &Viewing) -> Setup {
+    pub fn usual_setup(&self, viewing: &Viewing) -> Setup {
         match &self.action {
-            Action::Do(_) => Setup::new(),
-            Action::Ask(form) | Action::With(form) => (form.usual)(editor, viewing),
+            Action::Ask(form) | Action::With(form) => (form.usual)(viewing),
             Action::Try(tool) => tool.usual_setup(),
+            _ => Setup::new(),
         }
     }
 }
@@ -204,9 +257,14 @@ impl Editor {
             return Err(WrongSetting { id: id.clone() }.into());
         }
         match command.action {
-            Action::Do(action) => action(self, viewing),
+            Action::Do(run) => run(self, viewing),
+            Action::Edit(run) | Action::Choose { choose: run, .. } => run(self, viewing).map(|()| Done::default()),
+            Action::Look(look) => {
+                look(viewing);
+                Ok(Done::default())
+            }
             Action::Ask(form) | Action::With(form) => {
-                let mut setup = (form.usual)(self, viewing);
+                let mut setup = (form.usual)(viewing);
                 setup.extend(values.clone());
                 (form.run)(self, viewing, &setup)
             }

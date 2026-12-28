@@ -28,13 +28,13 @@ fn a_point_is_selected_by_typed_coordinates() {
 
 #[test]
 fn every_command_has_a_name_of_its_own_and_a_usual_value_for_each_field() {
-    let (editor, viewing) = (Editor::new(), Viewing::default());
+    let viewing = Viewing::default();
     let mut names: Vec<_> = commands().map(|command| command.id).collect();
     names.sort_unstable();
     names.dedup();
     assert_eq!(names.len(), commands().count());
     for command in commands() {
-        let usual = command.usual_setup(&editor, &viewing);
+        let usual = command.usual_setup(&viewing);
         assert!(command.fields().iter().all(|field| usual.contains_key(field.id)), "{}", command.id);
         assert_eq!(usual.len(), command.fields().len(), "{}", command.id);
     }

@@ -1,25 +1,10 @@
-use super::{Action, Command, Done, Group, Request};
+use super::Action::Do;
+use super::{Command, Done, Group, Request, always};
 use crate::{Part, Problem};
 
-pub(super) const COMMANDS: &[Command] = &[
-    Command {
-        id: "open",
-        title: "Open",
-        formerly: &["Open DAT File"],
-        group: Group::File,
-        keys: &["Ctrl+O"],
-        ready: |_| true,
-        action: Action::Do(|_, _| Ok(Done::asked(Request::Open))),
-        on: None,
-    },
-    Command {
-        id: "save",
-        title: "Save",
-        formerly: &[],
-        group: Group::File,
-        keys: &["Ctrl+S"],
-        ready: |editor| editor.part().is_some_and(Part::is_changed),
-        action: Action::Do(|editor, _| Ok(Done::asked(Request::Save(editor.part().ok_or(Problem::NoPart)?.id())))),
-        on: None,
-    },
-];
+table! {
+    File;
+    "open" "Open" ["Open DAT File"] ["Ctrl+O"] always, Do(|_, _| Ok(Done::asked(Request::Open)));
+    "save" "Save" [] ["Ctrl+S"] |editor| editor.part().is_some_and(Part::is_changed),
+        Do(|editor, _| Ok(Done::asked(Request::Save(editor.part().ok_or(Problem::NoPart)?.id()))));
+}

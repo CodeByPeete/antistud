@@ -42,7 +42,6 @@ macro_rules! commands {
             keys: &$keys,
             ready: $ready,
             action: Action::Do($action),
-            on: None,
         },)*];
     };
 }
