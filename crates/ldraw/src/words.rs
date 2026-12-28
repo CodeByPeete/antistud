@@ -3,9 +3,9 @@ use std::ops::RangeInclusive;
 
 use decimal::{Decimal, evaluate};
 
-use crate::meaning::{Fault, Meaning, Point};
+use crate::meaning::{Fault, Meaning, Point, ShapeKind};
 use crate::solid::Solid;
-use crate::{Document, Line, LineId};
+use crate::{Colour, Document, Line, LineId};
 
 /// Changes words of a line and keeps the spaces between them. Words count from 0.
 pub(crate) fn with_words(line: &str, change: impl Fn(usize, &str) -> Option<String>) -> String {
@@ -70,6 +70,22 @@ impl Line {
     pub fn with_point(&self, point: usize, place: Point) -> String {
         let first = numbers(self.text()).start().saturating_add(3 * point);
         with_words(self.text(), |at, _| Some(place.0.get(at.checked_sub(first)?)?.to_string()))
+    }
+
+    /// The line with another colour, also behind `0 !:`. The rest stays as it is written. Nothing if it has none.
+    pub fn with_colour(&self, colour: Colour) -> Option<String> {
+        let (meaning, before, content) = match (self.meaning(), self.text().split_once("!:")) {
+            (Meaning::Textured(inner), Some((_, content))) => (&**inner, 2, content),
+            (meaning, _) => (meaning, 0, self.text()),
+        };
+        let has_colour = match meaning {
+            Meaning::Reference(_) => true,
+            Meaning::Shape(shape) => shape.kind() != ShapeKind::Vertex,
+            Meaning::Solid(solid) => matches!(**solid, Solid::Body { .. } | Solid::Copy { .. }),
+            _ => false,
+        };
+        let place = has_colour.then(|| before + numbers(content).start() - 1)?;
+        Some(with_words(self.text(), |at, _| (at == place).then(|| colour.to_string())))
     }
 }
 

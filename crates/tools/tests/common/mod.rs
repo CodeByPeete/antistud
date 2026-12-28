@@ -5,17 +5,19 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
-use ldraw::{Document, Drawn, Library, Line, Palette, Place, flatten};
+use ldraw::{Document, Drawn, Library, Line, Meaning, Palette, Place, flatten};
 use oracle::Job;
 use tools::{Fonts, Input, Output, Refusal, Select, Selection, Setup, Tool, keyed};
 
 /// The settings of a job, by their names in the original.
 pub type Given = BTreeMap<String, String>;
 
-/// What was selected in a job, for us.
+/// What was selected in a job, for us. The original can't select lines for programs that show pictures.
 pub fn selection(job: &Job, document: &Document) -> Selection {
     let is_selected = |(at, line): &(usize, &Arc<Line>)| {
-        Drawn::of(line.meaning()).is_some() && job.lines.as_ref().is_none_or(|numbers| numbers.contains(&(at + 1)))
+        !matches!(line.meaning(), Meaning::Textured(_))
+            && Drawn::of(line.meaning()).is_some()
+            && job.lines.as_ref().is_none_or(|numbers| numbers.contains(&(at + 1)))
     };
     let lines = document.lines().enumerate().filter(is_selected).map(|(_, line)| line.id()).collect();
     Selection { lines, points: keyed(job.points.iter().copied()), ..Selection::default() }

@@ -1,4 +1,4 @@
-use ldraw::{Change, Colour, Edit, LineId, Meaning, ShapeKind};
+use ldraw::{Change, Colour, Edit, LineId, ShapeKind};
 
 use crate::settings::{Kind, settings};
 use crate::tool::{Input, Operation, Output, Refusal, Section};
@@ -32,27 +32,9 @@ fn recoloured(input: &Input<'_>, is_chosen: impl Fn(LineId) -> bool, choose: imp
         .enumerate()
         .filter(|(_, line)| is_chosen(line.id()))
         .filter_map(|(at, line)| {
-            let text = match line.meaning() {
-                Meaning::Shape(shape) if shape.kind() != ShapeKind::Vertex => {
-                    let mut shape = (**shape).clone();
-                    let is_edge =
-                        matches!(shape.kind(), ShapeKind::Line | ShapeKind::Conditional | ShapeKind::Distance);
-                    shape.colour = choose(at, is_edge);
-                    shape.to_string()
-                }
-                Meaning::Reference(reference) => {
-                    let mut reference = (**reference).clone();
-                    reference.colour = choose(at, false);
-                    reference.to_string()
-                }
-                Meaning::Solid(solid) => {
-                    let mut solid = (**solid).clone();
-                    *solid.colour_mut()? = choose(at, false);
-                    solid.to_string()
-                }
-                _ => return None,
-            };
-            Some(Change::Replace(line.id(), text))
+            let kind = line.meaning().shape().map(|shape| shape.kind());
+            let is_edge = matches!(kind, Some(ShapeKind::Line | ShapeKind::Conditional | ShapeKind::Distance));
+            Some(Change::Replace(line.id(), line.with_colour(choose(at, is_edge))?))
         })
         .collect()
 }

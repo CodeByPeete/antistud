@@ -278,14 +278,9 @@ fn bodies_move_in_the_same_way() {
                     if code == "-1" { Colour::Direct([0x33, 0x66, 0x99]) } else { Colour::parse(&code).unwrap() };
                 let mut text = String::new();
                 for line in before.lines() {
-                    match line.meaning() {
-                        Meaning::Solid(solid) if is_selected(line.meaning()) => {
-                            let mut solid = (**solid).clone();
-                            solid.colour_mut().into_iter().for_each(|own| *own = colour);
-                            writeln!(text, "{solid}").unwrap();
-                        }
-                        _ => writeln!(text, "{}", line.text()).unwrap(),
-                    }
+                    let is_wanted = matches!(line.meaning(), Meaning::Solid(_)) && is_selected(line.meaning());
+                    let coloured = line.with_colour(colour).filter(|_| is_wanted);
+                    writeln!(text, "{}", coloured.as_deref().unwrap_or(line.text())).unwrap();
                 }
                 Document::parse(&text)
             } else {

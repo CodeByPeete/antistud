@@ -127,14 +127,6 @@ impl Solid {
         }
     }
 
-    /// The colour that the line gives its body, to change it. Nothing for lines that don't give one.
-    pub const fn colour_mut(&mut self) -> Option<&mut Colour> {
-        match self {
-            Self::Body { colour, .. } | Self::Copy { colour, .. } => Some(colour),
-            _ => None,
-        }
-    }
-
     /// The body that a line makes.
     pub fn name(&self) -> Option<&str> {
         match self {
