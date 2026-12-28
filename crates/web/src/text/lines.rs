@@ -237,10 +237,12 @@ impl Listener {
     /// Runs the command for the text that belongs to the pressed keys. Says whether there was one.
     pub fn press(&self, event: &KeyboardEvent) -> bool {
         let app = self.0.app;
-        let keys = keyboard::keys_of(event);
-        let command = app.settings.peek().text_command(&keys);
+        let settings = app.settings.peek();
+        let keys = keyboard::keys_of(event, |keys| settings.text_command(keys).is_some());
+        let command = settings.text_command(&keys);
         // One that can't be done says why. Single keys may mean something else.
         let command = command.filter(|command| keys.contains('+') || command.is_ready(&app.editor.peek()));
+        drop(settings);
         if let Some(command) = &command {
             app.run(*command);
         }

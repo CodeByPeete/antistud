@@ -1,6 +1,7 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
 use editor::{Command, Editor, Group, TextSide, Viewing, command, commands};
+use ldraw::primitive::Quality;
 use tools::adding::Rules;
 use tools::measure::Lengths;
 use tools::{SnapSize, SnapValue};
@@ -133,6 +134,8 @@ pub fn LayoutMenu() -> Element {
 pub fn DisplayMenu() -> Element {
     let mut app = use_app();
     let width = use_viewing(|viewing| viewing.line_width);
+    let finer = use_viewing(|viewing| viewing.is_finer);
+    let quality = use_viewing(|viewing| viewing.quality);
     let unit = use_viewing(|viewing| viewing.unit);
     let grid = USUAL_GRID * unit().per_ldu();
     let display = use_viewing(|viewing| viewing.eye().display.clone());
@@ -164,6 +167,18 @@ pub fn DisplayMenu() -> Element {
                 }
             }
         }
+        if finer() {
+            Number {
+                label: "Edges of a circle",
+                note: "8 to 96",
+                value: whole(quality().edges()),
+                step: whole(Quality::STEP),
+                onchange: move |(value, _): (Decimal, _)| {
+                    let [least, most] = Quality::RANGE.map(whole);
+                    app.viewing.write().quality = Quality::new(value.clamp(least, most).to_f64() as u32);
+                },
+            }
+        }
         if shown.grid {
             Number {
                 label: "Distance in the grid",
@@ -186,6 +201,10 @@ pub fn DisplayMenu() -> Element {
             }),
         }
     }
+}
+
+fn whole(value: u32) -> Decimal {
+    Decimal::new(value.into(), 0)
 }
 
 /// How far the lines of the grid are apart if nobody changes it, in units of a part.

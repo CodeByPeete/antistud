@@ -63,7 +63,9 @@ pub use project::{
     spliced, splices, users, uses,
 };
 pub use search::{Mark, Query, Span};
-pub use settings::{Appearance, KeyInUse, OwnColours, PREFERENCES, Preference, Recent, SavedLayout, Section, Settings};
+pub use settings::{
+    Appearance, KeyInUse, OwnColours, Owner, PREFERENCES, Preference, Recent, SavedLayout, Section, Settings,
+};
 pub use sketch::{Form, Role, Sketch};
 pub use stage::Stage;
 pub use stages::{Shown, Stages};

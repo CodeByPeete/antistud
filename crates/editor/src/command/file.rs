@@ -10,7 +10,7 @@ use crate::{Editor, Home, OwnColours, Part, Problem, Step, Viewing, WrongName};
 
 table! {
     File;
-    "new" "New part" ["New Part File"] ["Ctrl+N", "Alt+N"] always, Ask(form!(New, new));
+    "new" "New part" ["New Part File"] ["Alt+N"] always, Ask(form!(New, new));
     "draft" "New draft" ["New Draft"] ["Alt+Shift+N"] always, does!(draft);
     "open" "Open" ["Open Part File", "Open DAT File"] ["Ctrl+O"] in Program always, Page(&Request::Open);
     "import" "Import an STL file" ["Open STL"] [] in Program always, Page(&Request::Open);

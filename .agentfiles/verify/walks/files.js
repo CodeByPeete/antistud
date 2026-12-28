@@ -15,7 +15,7 @@ async (page, url, pictures, start) => {
   const mine = 'projects/My parts/parts/';
 
   // A new part has a header and a place, and is in the tree before it is saved.
-  await page.keyboard.press('Control+n');
+  await page.keyboard.press('Alt+n');
   await fill({ 'File name': 'one', 'What people call it': 'First thing' });
   same('its header', (await text()).split('\n').slice(0, 5), ['0 First thing', '0 Name: one.dat', '0 Author: Ann Example [annex]', '0 !LDRAW_ORG Unofficial_Part', '0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt']);
   check('the tree says it is new', await page.getByTitle('New, not saved yet').count() === 1);
@@ -85,7 +85,7 @@ async (page, url, pictures, start) => {
   await find('New project'); await fill({ 'Name of the project': 'Cars' });
   await page.getByRole('heading', { name: 'Cars' }).waitFor();
   check('nothing of the other project', await page.getByRole('button', { name: /^one.dat/ }).count() === 0);
-  await page.keyboard.press('Control+n'); await fill({ 'File name': 'wheel1', 'What people call it': 'Wheel' }); await saved();
+  await page.keyboard.press('Alt+n'); await fill({ 'File name': 'wheel1', 'What people call it': 'Wheel' }); await saved();
   check('in its own folder', 'projects/Cars/parts/wheel1.dat' in await stored());
   await page.keyboard.press('Alt+o'); await shot('files-projects');
   await page.getByRole('dialog').getByRole('button', { name: /^My parts/ }).first().click(); await answer('Close them');

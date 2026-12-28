@@ -1,8 +1,10 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
+use ldraw::primitive::Primitive;
 use ldraw::{
-    Audience, Colour, DEEPEST, Definition, Drawn, FileKey, Found, Item, LineId, Reference, SolidDetail, is_in_reach,
+    Audience, Colour, DEEPEST, Definition, Drawn, FileKey, Found, Item, LineId, Reference, Shape, SolidDetail, flatten,
+    is_in_reach,
 };
 use mesh::{Folds, Placement, Vector, VertexKey};
 use tools::Selection;
@@ -11,7 +13,7 @@ use viewport::{Instance, Layer, Mark, Model, Occasion, Tag};
 use super::Setup;
 use super::bodies::bodies;
 use super::brush::{Brush, Manner, Tones, border, hold, line, marked};
-use super::folds::folds_in;
+use super::folds::{fold_of, folds_in};
 use super::images::{Images, Print};
 
 /// What a file draws by itself, and the files it uses.
@@ -187,6 +189,23 @@ impl<'a> Maker<'a> {
     /// Makes a piece. It is not whole if some file inside of it was left out because of the way to it, and that may
     /// be different elsewhere.
     fn make(&mut self, definition: &Definition, path: &mut Vec<FileKey>) -> (Piece, bool) {
+        let (mut piece, is_whole) = match self.finer(definition, path) {
+            Some(finer) => (finer, true),
+            None => self.as_written(definition, path),
+        };
+        if self.setup.needs.logos {
+            self.logo(path, &mut piece);
+        }
+        let children = || piece.children.iter().map(|child| &child.piece);
+        piece.uses = children().map(|child| child.uses).fold(piece.models.len() as u64, u64::saturating_add);
+        piece.is_empty = piece.missing.is_empty()
+            && piece.models.iter().all(|surfaced| surfaced.model.is_empty())
+            && children().all(|child| child.is_empty);
+        (piece, is_whole)
+    }
+
+    /// The piece as its file says it.
+    fn as_written(&mut self, definition: &Definition, path: &mut Vec<FileKey>) -> (Piece, bool) {
         let (document, outline) = (definition.document(), definition.outline());
         let mut piece = Piece::default();
         let mut is_whole = true;
@@ -234,15 +253,36 @@ impl<'a> Maker<'a> {
             .done()
             .map(|(audience, print, brush)| Surfaced { model: Arc::new(brush.done().0), audience, print })
             .collect();
-        if self.setup.needs.logos {
-            self.logo(path, &mut piece);
-        }
-        let children = || piece.children.iter().map(|child| &child.piece);
-        piece.uses = children().map(|child| child.uses).fold(piece.models.len() as u64, u64::saturating_add);
-        piece.is_empty = piece.missing.is_empty()
-            && piece.models.iter().all(|surfaced| surfaced.model.is_empty())
-            && children().all(|child| child.is_empty);
         (piece, is_whole)
+    }
+
+    /// A round primitive with finer curves, if that is wanted and the file is one. Everything in it stands for the
+    /// shape of the file that is nearest, so that whoever takes something gets what the part really has.
+    fn finer(&self, definition: &Definition, path: &[FileKey]) -> Option<Piece> {
+        let file = path.last()?;
+        let name = file.path.strip_prefix("p/").unwrap_or(&file.path);
+        let shapes = Primitive::finer(name, definition.document(), self.setup.finer?)?.shapes();
+        let written = flatten(definition.document(), Some(file), &self.setup.library);
+        let mut folds = Folds::default();
+        folds.exchange(std::iter::empty(), shapes.iter().filter_map(fold_of));
+        let borders = self.setup.needs.borders.then_some(Layer::InnerBorder);
+        let mut brush = Brush::new(self.tones(), &folds, borders);
+        let middle = |shape: &Shape| {
+            let ends = shape.ends();
+            ends.iter().fold(Vector::ZERO, |sum, end| sum + end.real()) * (1.0 / ends.len() as f64)
+        };
+        let known: Vec<_> = (0..).zip(&written.shapes).map(|(at, placed)| (Tag(at), &placed.shape)).collect();
+        let places: Vec<_> = known.iter().map(|(tag, shape)| (*tag, shape.kind().is_face(), middle(shape))).collect();
+        let manner = Manner { clockwise: Some(false), clipped: true, mark: Mark::None };
+        for shape in &shapes {
+            let (is_face, at) = (shape.kind().is_face(), middle(shape));
+            let alike = places.iter().filter(|(_, other_is_face, _)| *other_is_face == is_face);
+            let nearest = alike.min_by(|a, b| (a.2 - at).length().total_cmp(&(b.2 - at).length()));
+            brush.outline(shape, manner, nearest.map_or(NO_SHAPE, |(tag, ..)| *tag));
+        }
+        known.iter().for_each(|(tag, shape)| brush.dots(shape, *tag));
+        let model = Surfaced { model: Arc::new(brush.done().0), audience: Audience::Everyone, print: None };
+        Some(Piece { models: vec![model], count: known.len() as u64, missing: written.not_loaded, ..Piece::default() })
     }
 
     /// Puts the letters on a stud.

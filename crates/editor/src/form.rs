@@ -42,8 +42,7 @@ impl Part {
         let nothing = |sentence| Told { sentence, button: "Nothing to do".into(), ..Told::default() };
         Some(match self.outcome()? {
             Ok(answer) => {
-                let counts = answer.output.counts.iter().filter(|count| count.number > 0).map(ToString::to_string);
-                let sentence = listed(&counts.collect::<Vec<_>>());
+                let sentence = answer.sentence();
                 let told = match answer.action(self.selection()) {
                     Some(button) => Told { sentence, button, is_ready: true, ..Told::default() },
                     None => nothing(sentence),
@@ -64,6 +63,12 @@ impl Part {
 }
 
 impl Answer {
+    /// What it has found or changed.
+    pub(crate) fn sentence(&self) -> String {
+        let counts = self.output.counts.iter().filter(|count| count.number > 0).map(ToString::to_string);
+        listed(&counts.collect::<Vec<_>>())
+    }
+
     /// What applying it does.
     fn action(&self, selected: &Selection) -> Option<String> {
         let (mut added, mut removed, mut replaced) = (0, 0, 0);

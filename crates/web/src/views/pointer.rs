@@ -69,6 +69,14 @@ pub fn Scene() -> Element {
                 canvas.turn_wheel(&event);
             },
             oncontextmenu: move |event| event.prevent_default(),
+            onkeydown: move |event| {
+                let is_menu = event.key() == Key::ContextMenu || event.key() == Key::F10 && event.modifiers() == Modifiers::SHIFT;
+                if is_menu {
+                    event.prevent_default();
+                    event.stop_propagation();
+                    canvas.open_menu();
+                }
+            },
         }
     }
 }
@@ -146,7 +154,7 @@ impl Canvas {
         let point = event.element_coordinates();
         let under = self.app.viewing.peek().frame_at(*self.room.peek(), [point.x, point.y]);
         let Some((eye, frame)) = under else { return };
-        let notches = event.delta().strip_units().y / NOTCH;
+        let notches = page::rolled(event) / NOTCH;
         let mut viewing = self.app.viewing;
         viewing.with_mut(|viewing| {
             if event.modifiers().ctrl() {
@@ -158,12 +166,22 @@ impl Canvas {
         });
     }
 
+    /// Opens the menu of the view that was used last, where the pointer is in it or else in its corner.
+    fn open_menu(mut self) {
+        let active = self.app.viewing.peek().active;
+        let areas = self.app.viewing.peek().layout.areas(*self.room.peek());
+        let Some((_, area)) = areas.into_iter().find(|(eye, _)| *eye == active) else { return };
+        let [x, y] = self.pointer.peek().filter(|at| area.contains(at[0], at[1])).unwrap_or([area.x, area.y]);
+        self.app.overlay.set(Popover::over_views(Menu::View(active), x, y).map(Overlay::Popover));
+    }
+
     /// Lets keys act like the buttons of the mouse, for hands that can't press and move at once.
     pub fn hear_keys(self) {
         let hear = move |event: web_sys::KeyboardEvent| {
             let Some((_, button)) = KEYS.into_iter().find(|(code, _)| *code == event.code()) else { return };
             let is_down = event.type_() == "keydown";
-            if is_down && (event.repeat() || page::is_typing() || event.ctrl_key() || event.meta_key()) {
+            let is_with_others = event.ctrl_key() || event.meta_key() || event.alt_key() || event.shift_key();
+            if is_down && (event.repeat() || page::is_typing() || is_with_others) {
                 return;
             }
             let (pointer, at) = (*self.pointer_id.read(), *self.pointer.peek());

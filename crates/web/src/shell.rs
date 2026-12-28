@@ -283,6 +283,13 @@ fn is_past_middle(event: &PointerEvent) -> Option<bool> {
     Some(event.client_coordinates().x > place.left() + place.width() / 2.0)
 }
 
+/// Lets a wheel that only turns up and down roll the open parts along, because they lie side by side.
+fn roll(event: &WheelEvent) {
+    if let Some(strip) = page::around(page::target(event), ".open-parts") {
+        strip.scroll_by_with_x_and_y(page::rolled(event), 0.0);
+    }
+}
+
 /// The open parts. Dragging changes their order.
 #[component]
 fn OpenParts() -> Element {
@@ -290,8 +297,19 @@ fn OpenParts() -> Element {
     let mut dragged = use_signal(|| None::<PartId>);
     let editor = app.editor.read();
     let shown = editor.current();
+    // The shown one is always in sight, also when it gets another name or place.
+    use_effect(move || {
+        let editor = app.editor.read();
+        if editor.current().is_some() {
+            page::show(".open-part.on");
+        }
+    });
     rsx! {
-        div { class: "open-parts", role: "tablist", aria_label: "Open parts",
+        div {
+            class: "open-parts",
+            role: "tablist",
+            aria_label: "Open parts",
+            onwheel: move |event| roll(&event),
             for (at , part) in editor.parts().iter().enumerate() {
                 {
                     let id = part.id();
@@ -326,7 +344,7 @@ fn OpenParts() -> Element {
                                 translate: "no",
                                 aria_selected: Some(id) == shown,
                                 onclick: move |_| app.editor.write().show(id),
-                                "{part.home().label()}"
+                                span { "{part.home().label()}" }
                             }
                             if part.is_unsaved() {
                                 i { class: "stud", title: "Not saved yet" }

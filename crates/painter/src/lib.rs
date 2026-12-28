@@ -9,6 +9,7 @@ mod pieces;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
+use ldraw::primitive::Quality;
 use ldraw::{
     Audience, Backdrop, Colour, DataLimit, Document, Drawn, FileKey, Item, Library, Line, LineId, Meaning, Outline,
     Palette, Placed, Point, SolidDetail, flatten,
@@ -79,6 +80,8 @@ pub struct Setup {
     pub limit: DataLimit,
     /// Whether what comes from other files is dark and can be seen through.
     pub dims: bool,
+    /// How finely round primitives are drawn. Nothing if they look as their files say.
+    pub finer: Option<Quality>,
     /// What some view shows.
     pub needs: Needs,
 }
@@ -87,7 +90,8 @@ impl PartialEq for Setup {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.library, &other.library)
             && Arc::ptr_eq(&self.palette, &other.palette)
-            && (self.main, self.limit, self.dims, self.needs) == (other.main, other.limit, other.dims, other.needs)
+            && (self.main, self.limit, self.dims, self.finer, self.needs)
+                == (other.main, other.limit, other.dims, other.finer, other.needs)
     }
 }
 

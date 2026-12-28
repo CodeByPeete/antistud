@@ -18,7 +18,7 @@ async (page, url, pictures, start) => {
     const keep = page.getByRole('switch', { name: 'Keep its files as a project' }); if ((await keep.getAttribute('aria-checked') === 'true') !== isKept) await keep.click();
     await page.getByRole('dialog').getByRole('button', { name: "Review someone's part" }).click();
   };
-  await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('mine'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('mine'); await page.keyboard.press('Enter');
   await page.locator('.cm-content').click(); await page.keyboard.press('Control+End'); await page.keyboard.type('\n0 // mine');
   await page.getByRole('button', { name: 'Right side' }).click();
 
@@ -48,7 +48,7 @@ async (page, url, pictures, start) => {
   });
   await review('9001', true); await page.getByRole('dialog').getByText('The project has these with other content: 9001.dat').waitFor(); await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   await until('as it was corrected', async () => (await text()).split('\n')[0], '0 Wing, corrected');
-  await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('own'); await page.keyboard.press('Enter'); await page.getByRole('tab', { name: 'own.dat', exact: true }).waitFor();
+  await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('own'); await page.keyboard.press('Enter'); await page.getByRole('tab', { name: 'own.dat', exact: true }).waitFor();
   await page.locator('.cm-content').click(); await page.keyboard.press('Control+End'); await page.keyboard.type('\n0 // own');
   await page.getByRole('button', { name: 'End the review' }).click(); await project('My parts'); await until('the own part is still open', tabs, ['own.dat']);
   await page.keyboard.press('Alt+w'); await page.getByRole('dialog').getByRole('button', { name: "Don't save" }).click(); await until('closed', tabs, []);

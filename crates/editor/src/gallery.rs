@@ -112,6 +112,7 @@ impl Picture {
                 main,
                 limit: editor.picture_limit,
                 dims: false,
+                finer: None,
                 needs: Needs::default(),
             },
         });

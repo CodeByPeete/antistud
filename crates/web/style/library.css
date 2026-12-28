@@ -44,7 +44,7 @@
 }
 
 .tree .file > span {
-  flex: none;
+  flex: 0 1 auto;
 }
 
 .tree .file > small,
@@ -53,6 +53,7 @@
   min-width: 0;
 }
 
+.tree .row > span,
 .tree .file > small,
 .thumbnails button > span,
 .below .note {

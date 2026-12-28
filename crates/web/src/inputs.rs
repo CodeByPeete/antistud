@@ -195,7 +195,7 @@ pub fn Input(
             // Without the focus the wheel belongs to the page.
             if has_focus() && step.is_some() {
                 event.prevent_default();
-                let up = event.delta().strip_units().y < 0.0;
+                let up = page::rolled(&event) < 0.0;
                 go(if up { 1 } else { -1 }, event.modifiers(), if is_turning() { Step::Same } else { Step::New });
                 is_turning.set(true);
             }

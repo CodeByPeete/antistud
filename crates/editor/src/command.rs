@@ -91,6 +91,7 @@ mod edit;
 mod file;
 mod handles;
 mod moving;
+mod now;
 mod pictures;
 mod select;
 mod text;
@@ -363,6 +364,7 @@ const GROUPS: &[&[Command]] = &[
     moving::COMMANDS,
     pictures::COMMANDS,
     view::COMMANDS,
+    now::COMMANDS,
 ];
 
 /// Everything the user can do.

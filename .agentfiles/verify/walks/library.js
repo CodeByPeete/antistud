@@ -6,7 +6,7 @@ async (page, url, pictures, start) => {
   const tree = page.getByRole('group', { name: 'Parts' });
   const lines = async () => (await text()).split('\n').filter((line) => line.startsWith('1 '));
   const picture = (box) => page.screenshot({ clip: box }).then((shot) => shot.toString('base64'));
-  await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('wall'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('wall'); await page.keyboard.press('Enter');
 
   // All of the library by kind, with only as many lines on the page as can be seen.
   await tree.getByRole('button', { name: /^Official parts/ }).click();

@@ -8,20 +8,43 @@ use crate::{Command, Editor, Group, commands};
 pub struct KeyInUse {
     /// The keys.
     pub keys: String,
-    /// What they do.
-    pub by: Option<&'static str>,
+    /// What has them.
+    pub by: Owner,
+}
+
+/// What keys can belong to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Owner {
+    /// The command with this title.
+    Command(&'static str),
+    /// Something that this program always does with them.
+    Program,
+    /// The browser, which never gives them to a page.
+    Browser,
 }
 
 impl fmt::Display for KeyInUse {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.by {
-            Some(title) => write!(out, "{} already does “{title}”", self.keys),
-            None => write!(out, "{} always does the same and can't be used", self.keys),
+            Owner::Command(title) => write!(out, "{} already does “{title}”", self.keys),
+            Owner::Program => write!(out, "{} always does the same and can't be used", self.keys),
+            Owner::Browser => write!(out, "The browser keeps {} for itself", self.keys),
         }
     }
 }
 
 impl std::error::Error for KeyInUse {}
+
+/// Keys for windows and tabs, which browsers give to no page.
+const OF_BROWSERS: [&str; 6] = ["Ctrl+N", "Ctrl+T", "Ctrl+W", "Ctrl+Shift+N", "Ctrl+Shift+T", "Ctrl+Shift+W"];
+
+/// Who has these keys, but for commands.
+fn owner(group: Group, keys: &str) -> Option<Owner> {
+    if OF_BROWSERS.contains(&keys) {
+        return Some(Owner::Browser);
+    }
+    is_reserved(group, keys).then_some(Owner::Program)
+}
 
 /// Whether these keys always do the same: they move what is selected, type a colour number or leave a place. While
 /// somebody writes in the text, only what is written and the cursor need their keys.
@@ -38,7 +61,7 @@ fn is_reserved(group: Group, keys: &str) -> bool {
 }
 
 fn is_for_writing(keys: &str) -> bool {
-    ["Tab", "Enter", "Space", " ", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown"].contains(&keys)
+    ["Tab", "Enter", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown"].contains(&keys)
 }
 
 /// Whether two commands would hear the same keys. In the text and while something is moved, those of the commands for
@@ -82,8 +105,9 @@ impl Settings {
     pub fn set_keys(&mut self, command: &Command, keys: Vec<String>) -> Result<(), KeyInUse> {
         for key in &keys {
             let other = self.commands(key).find(|other| compete(command, other));
-            if other.is_some() || is_reserved(command.group, key) {
-                return Err(KeyInUse { keys: key.clone(), by: other.map(|other| other.title) });
+            let other = other.map(|other| Owner::Command(other.title));
+            if let Some(by) = other.or_else(|| owner(command.group, key)) {
+                return Err(KeyInUse { keys: key.clone(), by });
             }
         }
         if keys == command.keys {
@@ -94,27 +118,27 @@ impl Settings {
         Ok(())
     }
 
-    /// Gives a command its usual keys. Commands that took them lose them.
+    /// Whether these keys stand for something.
+    pub fn knows(&self, keys: &str) -> bool {
+        self.commands(keys).next().is_some()
+    }
+
+    /// Gives a command its usual keys. Commands that took them go back to theirs.
     pub fn reset_keys(&mut self, command: &Command) {
         self.keys.remove(command.id);
-        for (id, keys) in &mut self.keys {
-            if id != command.id {
-                keys.retain(|key| !command.keys.contains(&&**key));
-            }
-        }
+        self.repair_keys();
     }
 
     /// Of commands that share a key, those with own keys go back to their usual ones.
     pub(super) fn repair_keys(&mut self) {
-        let own: Vec<Command> = commands().filter(|command| self.keys.contains_key(command.id)).collect();
+        let mut own: Vec<Command> = commands().filter(|command| self.keys.contains_key(command.id)).collect();
         self.keys.retain(|id, _| own.iter().any(|command| command.id == id));
-        for command in own {
-            let is_wrong = |key: &str| {
-                is_reserved(command.group, key) || self.commands(key).any(|other| compete(&command, &other))
-            };
-            if self.keys(&command).into_iter().any(is_wrong) {
-                self.keys.remove(command.id);
-            }
+        // Each one that goes back may need the keys of another one.
+        let is_wrong = |settings: &Self, command: &Command, key: &str| {
+            owner(command.group, key).is_some() || settings.commands(key).any(|other| compete(command, &other))
+        };
+        while let Some(at) = own.iter().position(|one| self.keys(one).into_iter().any(|key| is_wrong(self, one, key))) {
+            self.keys.remove(own.swap_remove(at).id);
         }
     }
 }

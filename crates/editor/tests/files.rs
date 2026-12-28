@@ -6,8 +6,8 @@ use std::path::Path;
 use std::task::{Context, Poll, Waker};
 
 use editor::{
-    Command, Editor, Group, Home, News, OwnColours, Part, Preference, Problem, Recent, Request, Settings, Shelves,
-    Step, Viewing, WrongName, commands, extract, file_content, needed_files, read_stl, shortcut_target, users,
+    Command, Editor, Group, Home, News, OwnColours, Owner, Part, Preference, Problem, Recent, Request, Settings,
+    Shelves, Step, Viewing, WrongName, commands, extract, file_content, needed_files, read_stl, shortcut_target, users,
 };
 use ldraw::{
     Author, Colour, Document, FileKey, Kind, LICENCES, Layer, Library, LineId, Pattern, Spread, flatten, spread,
@@ -553,6 +553,17 @@ fn a_key_does_only_one_thing() -> Outcome {
     // The usual keys come back, also when another command has them now.
     settings.reset_keys(&open);
     assert_eq!(settings.command("Ctrl+O", &Editor::new()).map(|command| command.id), Some("open"));
+    assert_eq!(settings.keys(&save), ["Ctrl+S"], "a command that loses its keys has its usual ones again");
+    let close = command("close")?;
+    settings.set_keys(&save, vec!["F9".into()]).err().ok_or("F9 belongs to a command")?;
+    settings.set_keys(&save, vec!["Ctrl+O".into()]).err().ok_or("so does Ctrl+O")?;
+    settings.set_keys(&open, vec!["Ctrl+F9".into()])?;
+    settings.set_keys(&save, vec!["Ctrl+O".into()])?;
+    settings.set_keys(&close, vec!["Ctrl+S".into()])?;
+    settings.reset_keys(&open);
+    assert_eq!([&open, &save, &close].map(|command| settings.keys(command)), [["Ctrl+O"], ["Ctrl+S"], ["Alt+W"]]);
+    let refused = settings.set_keys(&save, vec!["Ctrl+W".into()]);
+    assert!(refused.is_err_and(|error| error.by == Owner::Browser), "it would never be heard");
 
     // Stored keys that collide go back to the usual ones, and unknown commands are forgotten.
     settings.keys.insert("save".into(), vec!["Ctrl+Z".into()]);
@@ -565,6 +576,7 @@ fn a_key_does_only_one_thing() -> Outcome {
     let own = |command: Command| command.keys.iter().map(move |key| (place(command.group), *key));
     let all: Vec<_> = commands().flat_map(own).collect();
     assert_eq!(all.iter().collect::<BTreeSet<_>>().len(), all.len());
+    assert!(all.iter().all(|(_, key)| !["Ctrl+N", "Ctrl+T", "Ctrl+W"].contains(key)));
     Ok(())
 }
 

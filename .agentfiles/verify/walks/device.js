@@ -68,11 +68,11 @@ async (page, url, pictures, start) => {
   await page.keyboard.press('Alt+o'); same('it is forgotten', await page.getByRole('dialog').getByRole('button', { name: /^bolt\.dat \(2\)/ }).count(), 0); await page.keyboard.press('Escape');
 
   // A name that is only an ending is none, and capitals alone make no other file.
-  await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('.dat'); await page.keyboard.press('Enter'); await page.getByRole('dialog').getByText('Type a name').waitFor(); await page.keyboard.press('Escape');
+  await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('.dat'); await page.keyboard.press('Enter'); await page.getByRole('dialog').getByText('Type a name').waitFor(); await page.keyboard.press('Escape');
 
   // One draft that nobody names keeps nothing else from being saved.
   await page.keyboard.press('Alt+Shift+n'); await type('0 // draft');
-  await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('named'); await page.keyboard.press('Enter'); await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('named'); await page.keyboard.press('Enter'); await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.keyboard.press('Alt+Shift+s'); await asks('Save as'); await page.keyboard.press('Escape'); await status('Not saved: draft-1.dat');
   check('the other one is', 'projects/My parts/parts/named.dat' in await stored());
   await page.keyboard.press('Control+z');
@@ -96,7 +96,7 @@ async (page, url, pictures, start) => {
 
   // A browser that keeps nothing: the part is given to the user, who hears why.
   await page.addInitScript(() => { StorageManager.prototype.getDirectory = () => Promise.reject(new DOMException('no', 'SecurityError')); });
-  await page.goto(url + 'icon.svg'); await page.goto(url); await ready(); await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('lost'); await page.keyboard.press('Enter'); await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.goto(url + 'icon.svg'); await page.goto(url); await ready(); await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('lost'); await page.keyboard.press('Enter'); await page.getByRole('dialog').waitFor({ state: 'detached' });
   const given = page.waitForEvent('download'); await page.keyboard.press('Control+s'); same('it is given away', (await given).suggestedFilename(), 'lost.dat'); await status('This browser keeps no files here');
   return done();
 }

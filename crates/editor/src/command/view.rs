@@ -72,23 +72,23 @@ table! {
         Look(|viewing| viewing.places.share_text(0.5));
     "save-layout" "Save this layout" [] [] always, Page(&Request::SaveLayout);
     "convert-units" "Unit converter" ["Unit Converter"] [] always, Page(&Request::ConvertUnits);
-    "faces-own" "Faces: own colours" ["No Backface Culling"] [] always, display!(faces FaceMode::Own);
-    "faces-random" "Faces: random colours" ["Random Colours"] [] always, display!(faces FaceMode::RandomShapes);
-    "faces-sides" "Faces: front and back" ["Green Frontfaces / Red Backfaces"] [] always,
+    "faces-own" "Faces: own colours" ["No Backface Culling"] ["Alt+Num1"] always, display!(faces FaceMode::Own);
+    "faces-random" "Faces: random colours" ["Random Colours"] ["Alt+Num2"] always, display!(faces FaceMode::RandomShapes);
+    "faces-sides" "Faces: front and back" ["Green Frontfaces / Red Backfaces"] ["Alt+Num3"] always,
         display!(faces FaceMode::Sides);
-    "faces-marked-back" "Faces: back in red" ["Red Backfaces"] [] always, display!(faces FaceMode::MarkedBack);
-    "faces-fronts" "Faces: fronts only" ["Real Backface Culling"] [] always, display!(faces FaceMode::FrontOnly);
-    "faces-flatness" "Faces: flatness" ["Coplanarity Heatmap"] [] always, display!(faces FaceMode::Flatness);
+    "faces-marked-back" "Faces: back in red" ["Red Backfaces"] ["Alt+Num4"] always, display!(faces FaceMode::MarkedBack);
+    "faces-fronts" "Faces: fronts only" ["Real Backface Culling"] ["Alt+Num5"] always, display!(faces FaceMode::FrontOnly);
+    "faces-flatness" "Faces: flatness" ["Coplanarity Heatmap"] ["Alt+Num8"] always, display!(faces FaceMode::Flatness);
     "faces-bulges" "Faces: bends" ["Convexity Heatmap"] [] always, display!(faces FaceMode::Bulges);
-    "faces-wireframe" "Faces: wireframe" ["Wireframe"] [] always, display!(faces FaceMode::Hidden);
+    "faces-wireframe" "Faces: wireframe" ["Wireframe"] ["Alt+Num9"] always, display!(faces FaceMode::Hidden);
     "faces-random-subparts" "Faces: random colours for subparts" ["Random Colours"] [] always,
         display!(faces FaceMode::RandomInstances);
-    "faces-real" "Faces: as in reality" ["BFC + TEXMAP / Materials (LDraw Standard)", "Real Preview"] [] always,
+    "faces-real" "Faces: as in reality" ["BFC + TEXMAP / Materials (LDraw Standard)", "LDraw Standard", "Real Preview"] ["Alt+Num6"] always,
         display!(faces FaceMode::Real);
     "lines-as-seen" "Lines: as seen" ["Show Lines [Type 2]"] [] always, display!(lines LineStyle::AsSeen);
     "lines-all" "Lines: all" ["Show All"] [] always, display!(lines LineStyle::All);
     "lines-edges" "Lines: no conditional lines" ["Show Lines [Type 2]"] [] always, display!(lines LineStyle::Edges);
-    "lines-conditional" "Lines: how conditional lines were seen" ["Special Cond. Line Mode"] [] always,
+    "lines-conditional" "Lines: how conditional lines were seen" ["Special Cond. Line Mode", "Special Condline"] ["Alt+Num7"] always,
         display!(lines LineStyle::Conditional);
     "lines-black" "Lines: black" ["Use Always Black Lines"] [] always, display!(lines LineStyle::Black);
     "lines-none" "Lines: none" ["Hide All"] [] always, display!(lines LineStyle::Hidden);
@@ -109,6 +109,8 @@ table! {
     "scroll-at-borders" "Move the picture at the borders"
         ["Translate the 3D view by moving the cursor to the view border"] [] always,
         choose!(|viewing| viewing.mouse.scrolls_at_borders);
+    "show-finer" "Finer round shapes" ["Primitive Substitution", "Toggle Primitive Substitution"] [] always,
+        choose!(|viewing| viewing.is_finer);
     "show-points" "Points" ["Vertices"] [] always, display!(points);
     "show-covered-points" "Hidden points" ["Hidden Vertices"] [] always, display!(covered_points);
     "show-control-points" "Control points" ["Conditional Control Point Vertices"] [] always, display!(control_points);

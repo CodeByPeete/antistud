@@ -83,26 +83,35 @@ impl<'a> Brush<'a> {
     }
 
     pub fn shape(&mut self, shape: &Shape, manner: Manner, tag: Tag) {
+        self.outline(shape, manner, tag);
+        self.dots(shape, tag);
+    }
+
+    /// The points of a shape, which can be taken and are often shared with others.
+    pub fn dots(&mut self, shape: &Shape, tag: Tag) {
+        if shape.kind() == ShapeKind::Conditional {
+            self.controls.extend(shape.points()[2..].iter().map(|control| (control.drawn(), tag)));
+        }
+        for point in shape.ends() {
+            if self.points.insert(VertexKey::new(*point)) {
+                self.model.draw(Layer::Point, dot(point.drawn(), tag));
+            }
+        }
+    }
+
+    /// A shape without its points.
+    pub fn outline(&mut self, shape: &Shape, manner: Manner, tag: Tag) {
         let at = |at: usize| shape.points()[at].drawn();
         let ink = self.ink(shape.colour);
         let stroke = |controls| Stroke { ends: [at(0), at(1)], controls, ink, tag };
         match shape.kind() {
             ShapeKind::Line => self.edge(Layer::Edge, manner.mark, stroke(None)),
             ShapeKind::Distance => self.edge(Layer::Distance, manner.mark, stroke(None)),
-            ShapeKind::Conditional => {
-                let controls = [at(2), at(3)];
-                self.edge(Layer::Conditional, manner.mark, stroke(Some(controls)));
-                self.controls.extend(controls.map(|control| (control, tag)));
-            }
+            ShapeKind::Conditional => self.edge(Layer::Conditional, manner.mark, stroke(Some([at(2), at(3)]))),
             ShapeKind::Triangle => self.face([at(0), at(1), at(2), at(2)], manner, shape.colour, tag),
             ShapeKind::Quad => self.face([at(0), at(1), at(2), at(3)], manner, shape.colour, tag),
             ShapeKind::Protractor => self.angle([at(0), at(1), at(2)], manner.mark, ink, tag),
             ShapeKind::Vertex => {}
-        }
-        for point in shape.ends() {
-            if self.points.insert(VertexKey::new(*point)) {
-                self.model.draw(Layer::Point, dot(point.drawn(), tag));
-            }
         }
     }
 

@@ -71,6 +71,9 @@
 
 .row > span {
   flex: 1;
+  min-width: 0;
+  /* Names that people give may be long and without a space. */
+  overflow-wrap: anywhere;
 }
 
 .row.on,

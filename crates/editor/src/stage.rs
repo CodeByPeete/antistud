@@ -56,6 +56,7 @@ impl Stage {
             main: viewing.main,
             limit: editor.picture_limit,
             dims: viewing.sees_through,
+            finer: viewing.is_finer.then_some(viewing.quality),
             needs: Needs {
                 borders: shows(&|display| display.borders || display.faces == FaceMode::Hidden),
                 logos: shows(&|display| display.logos),

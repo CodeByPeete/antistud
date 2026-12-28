@@ -22,7 +22,7 @@ async (page, url, pictures, start) => {
 
   await page.context().setOffline(true);
   await page.goto(url); await ready();
-  await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('wall'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('wall'); await page.keyboard.press('Enter');
   await page.locator('.cm-content').click(); await page.keyboard.press('Control+End'); await page.keyboard.type('\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3005.dat'); await page.keyboard.press('Control+s');
   await until('saved without a net', async () => (await stored())['projects/My parts/parts/wall.dat']?.includes('3005.dat'), true);
   await page.waitForTimeout(500); await page.screenshot({ path: pictures + '/offline-edit.png' });
@@ -51,7 +51,7 @@ async (page, url, pictures, start) => {
   const other = await page.context().newPage(); other.setDefaultTimeout(10000);
   await other.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; delete Navigator.prototype.gpu; });
   await other.goto(url); await other.getByRole('status').getByText(/no graphics chip to draw with/).waitFor(); 
-  await other.keyboard.press('Control+n'); await other.getByLabel('File name').fill('blind'); await other.keyboard.press('Enter');
+  await other.keyboard.press('Alt+n'); await other.getByLabel('File name').fill('blind'); await other.keyboard.press('Enter');
   await other.locator('.cm-content').click(); await other.keyboard.type('0 // still here'); await other.getByRole('tab', { name: 'blind.dat', exact: true }).waitFor(); await other.getByText('Their text and files can be used as always.').waitFor(); await other.screenshot({ path: pictures + '/offline-graphics.png' }); await other.close();
 
   // A browser that can't run it, or a part of it that is missing.

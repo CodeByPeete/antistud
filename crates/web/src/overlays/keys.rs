@@ -34,7 +34,7 @@ pub fn Keys() -> Element {
         if event.key() == "Escape" {
             return;
         }
-        let keys = keys_of(&event);
+        let keys = keys_of(&event, |_| false);
         let result = app.settings.write().set_keys(&command, vec![keys]);
         if let Err(taken) = result {
             app.say(taken.to_string());

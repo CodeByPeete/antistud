@@ -1,10 +1,11 @@
 //! What is on the page and what happens to it, as the browser has it.
 
+use dioxus::html::geometry::WheelDelta;
 use dioxus::prelude::*;
 use dioxus::web::WebEventExt;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
-use web_sys::{Element as Node, EventTarget, HtmlElement};
+use web_sys::{Element as Node, EventTarget, HtmlElement, ScrollIntoViewOptions, ScrollLogicalPosition};
 
 /// Everything that keys go into.
 const TEXTS: &str = "input, textarea, select, [contenteditable=true]";
@@ -18,6 +19,16 @@ pub fn find<T: JsCast>(selector: &str) -> Option<T> {
 pub fn all<T: JsCast>(within: &Node, selector: &str) -> Vec<T> {
     let found = within.query_selector_all(selector).ok();
     found.iter().flat_map(|found| (0..found.length()).filter_map(|at| found.item(at)?.dyn_into().ok())).collect()
+}
+
+/// Rolls what is around an element until it can be seen, and nothing if it can be already.
+pub fn show(selector: &str) {
+    if let Some(element) = find::<Node>(selector) {
+        let options = ScrollIntoViewOptions::new();
+        options.set_block(ScrollLogicalPosition::Nearest);
+        options.set_inline(ScrollLogicalPosition::Nearest);
+        element.scroll_into_view_with_scroll_into_view_options(&options);
+    }
 }
 
 /// Where the keys go.
@@ -56,6 +67,16 @@ where
 /// An element that is on the page from now on.
 pub fn mounted<T: JsCast>(event: &Event<MountedData>) -> Option<T> {
     event.try_as_web_event()?.dyn_into().ok()
+}
+
+/// How far a wheel turned down, in pixels. Some browsers count in lines or pages.
+pub fn rolled(event: &WheelEvent) -> f64 {
+    let step = match event.delta() {
+        WheelDelta::Pixels(_) => 1.0,
+        WheelDelta::Lines(_) => 100.0 / 3.0,
+        WheelDelta::Pages(_) => 100.0,
+    };
+    event.delta().strip_units().y * step
 }
 
 /// Lets an element hear a pointer that is pressed on it even outside of it.

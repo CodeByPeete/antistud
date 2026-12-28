@@ -35,6 +35,9 @@ table! {
         does!(|editor, _| {
             change(editor, "Nothing here was put in for now", |_, part, lines| restore(part.document(), lines))
         });
+    "round-lines" "Round these lines" ["Round Selection", "Round"] ["Alt+C"] has_marked,
+        does!(|editor, viewing| super::now::now(editor, viewing, "round", &[]));
+    "show-lines" "Show these lines again" ["Show"] ["Alt+S"] has_marked, does!(|editor, _| editor.show_selected());
     "insert-history" "Add a history line" ["Insert a history entry"] ["Ctrl+H"] can_write,
         does!(|editor, viewing| insert(editor, viewing, &editor.history_line()));
     "insert-keywords" "Add keywords" ["Insert a keywords entry"] ["Ctrl+Alt+K"] can_write,

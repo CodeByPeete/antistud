@@ -1,6 +1,9 @@
 //! Commands, as the page and the command line give them.
 #![allow(clippy::unwrap_used, reason = "a test may stop")]
 
+mod common;
+
+use common::Bench;
 use editor::{Command, Editor, Fit, Problem, Viewing, commands, fit};
 use ldraw::Document;
 use tools::Setup;
@@ -59,4 +62,32 @@ fn commands_are_found_by_their_new_and_their_old_names() {
     let wanted = [Some((Fit::Same, 0)), Some((Fit::Beginning, 0)), Some((Fit::Words, 0)), Some((Fit::Inside, 0)), None];
     assert_eq!(ranked, wanted);
     assert_eq!(fit("above look", &["Look from above"]), Some((Fit::Words, 0)), "in any order");
+}
+
+/// The original did these at once with one key.
+#[test]
+fn some_tools_work_with_one_key() {
+    let square = "3 16 0 0 0 9 0 0 9 9 0\n3 16 9 9 0 0 9 0 0 0 0";
+    for (keys, text, selected, after) in [
+        ("J", "3 16 0 0 0 9 0 0 9 9 0", &[0][..], "3 16 9 0 0 0 0 0 9 9 0"),
+        ("Shift+Q", square, &[0, 1], "4 16 9 0 0 9 9 0 0 9 0 0 0 0"),
+        ("Shift+T", "4 16 0 0 0 9 0 0 9 9 0 0 9 0", &[0], square),
+        ("Alt+V", "2 24 0 0 0 8 0 0", &[0], "2 24 0 0 0 4 0 0\n2 24 4 0 0 8 0 0"),
+        ("Shift+L", "5 24 0 0 0 8 0 0 0 1 0 0 0 1", &[0], "2 24 0 0 0 8 0 0"),
+    ] {
+        let mut bench = Bench::new(text);
+        bench.select(selected);
+        bench.press(keys);
+        assert_eq!(bench.text(), after, "{keys}");
+        assert!(bench.editor.part().unwrap().trial().is_none(), "{keys} needs no second step");
+        bench.run("undo");
+        assert_eq!(bench.text(), text, "{keys} is one step");
+    }
+    // Only where surfaces meet, not around a lone one.
+    let mut bench = Bench::new("3 16 0 0 0 9 0 0 9 9 0\n3 16 0 0 0 9 0 0 9 0 9");
+    bench.press("Shift+E");
+    assert_eq!(bench.text().matches("2 24").count(), 1);
+    // Where nothing is selected, the message says what is missing.
+    let mut bench = Bench::new(square);
+    assert!(bench.editor.run(&mut bench.viewing, "flip-now").is_err());
 }

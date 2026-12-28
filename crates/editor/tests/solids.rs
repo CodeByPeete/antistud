@@ -1,10 +1,11 @@
-//! Solid bodies in views: seen, selected and moved.
+//! What views show that no line of the part has: solid bodies, and round shapes with finer curves.
 #![allow(clippy::unwrap_used, reason = "a test may stop")]
 
 mod common;
 
 use common::{Bench, Table, at};
 use editor::{Aim, Stages};
+use ldraw::primitive::{Form, Primitive, Quality};
 use mesh::Placement;
 use tools::Tool;
 use viewport::Camera;
@@ -104,4 +105,35 @@ fn round_bodies_are_simpler_while_they_move() {
     bench.editor.release();
     assert_eq!(faces(&bench), full);
     assert!(bench.text().contains("tube 16 5 0 0 "));
+}
+
+/// proves: GEB-134
+#[test]
+fn round_shapes_can_look_finer_than_they_are() {
+    let disc = |edges| Primitive::new(Form::Disc, edges, edges, false).unwrap();
+    // The disc faces the viewer.
+    let bench = Bench::new("1 4 0 0 0 10 0 0 0 0 10 0 1 0 4-4disc.dat\n1 4 90 0 0 10 0 0 0 0 10 0 1 0 8\\4-4disc.dat");
+    let mut bench =
+        bench.with_file("4-4disc.dat", &disc(16).file(None)).with_file("8/4-4disc.dat", &disc(8).file(None));
+    let text = bench.text();
+    assert_eq!(faces(&bench), 16 + 8);
+    bench.run("show-finer");
+    assert_eq!(faces(&bench), 56 + 8, "what is coarse on purpose stays coarse");
+    bench.viewing.quality = Quality::new(80);
+    assert_eq!(faces(&bench), 80 + 8);
+
+    // Whatever is taken is a shape that the file has.
+    let mut table = Table::new(bench);
+    table.bench.viewing.eye_mut().camera = Camera { scale: 100.0, ..Camera::turned(0.0, 0.0) };
+    table.bench.viewing.aim = Aim::Faces;
+    let mut taken = std::collections::BTreeSet::new();
+    for step in 0..80 {
+        let angle = (f64::from(step) + 0.5).to_radians() * 360.0 / 80.0;
+        table.click([9.0 * angle.cos(), 9.0 * angle.sin()]);
+        let selection = table.bench.editor.part().unwrap().selection().clone();
+        assert_eq!((selection.lines.len(), selection.inside.len()), (0, 1), "{step}");
+        taken.extend(selection.inside.into_iter().map(|(_, place)| place));
+    }
+    assert_eq!(taken, (0..16).collect());
+    assert_eq!(table.bench.text(), text);
 }

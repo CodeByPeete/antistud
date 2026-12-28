@@ -45,7 +45,7 @@ async (page, url, pictures, start) => {
   await page.getByRole('button', { name: 'engine.dat Engine' }).click(); await until('open', tabs, ['engine.dat']);
   await type('\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 88001.dat'); await page.waitForTimeout(300); await shot('folders-project');
   await page.keyboard.press('Control+s'); await until('written into the folder', async () => (await stored())['device/Trains/parts/engine.dat'].endsWith('88001.dat\r\n'), true);
-  await page.keyboard.press('Control+n'); await fill({ 'File name': 'coach' }); await page.keyboard.press('Control+s');
+  await page.keyboard.press('Alt+n'); await fill({ 'File name': 'coach' }); await page.keyboard.press('Control+s');
   await until('a new file in it', async () => 'device/Trains/parts/coach.dat' in await stored(), true);
   await page.reload(); await project('Trains'); await until('all folders are there the next time', async () => [await count('Official parts'), await count('Unofficial parts')], [3, 1]);
 
@@ -59,7 +59,7 @@ async (page, url, pictures, start) => {
   await page.getByRole('button', { name: 'tender.dat Tender' }).waitFor(); await until('gone', () => page.getByRole('button', { name: /^coach/ }).count(), 0);
 
   // Another project. Every changed part is asked about, and what stays open goes along.
-  await type('0 // more'); await page.keyboard.press('Control+n'); await fill({ 'File name': 'signal', 'What people call it': 'Signal' });
+  await type('0 // more'); await page.keyboard.press('Alt+n'); await fill({ 'File name': 'signal', 'What people call it': 'Signal' });
   await find('New project'); await fill({ 'Name of the project': 'My parts' });
   await page.getByRole('dialog').getByText('There is a project My parts already').waitFor(); await answer('Another name');
   await fill({ 'Name of the project': 'Stations' });

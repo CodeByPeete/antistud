@@ -3,6 +3,7 @@ use viewport::{
     Area, Camera, Direction, FaceMode, Frame, Layout, SteeringKind, USUAL_SCALE, ViewCount, Viewpoint, zoomed,
 };
 
+use ldraw::primitive::Quality;
 use ldraw::{Colour, LineId};
 use serde::{Deserialize, Serialize};
 use tools::adding::Rules;
@@ -26,6 +27,10 @@ pub struct Viewing {
     pub main: Colour,
     /// How wide edges are, in pixels. 0 hides them.
     pub line_width: f32,
+    /// Whether round primitives are drawn with finer curves than their files have.
+    pub is_finer: bool,
+    /// How many edges circles have then.
+    pub quality: Quality,
     /// What the pointer selects.
     #[serde(deserialize_with = "known")]
     pub aim: Aim,
@@ -329,6 +334,8 @@ impl Default for Viewing {
             active: 0,
             main: Colour::Code(7),
             line_width: 1.5,
+            is_finer: false,
+            quality: Quality::default(),
             aim: Aim::default(),
             kinds: Kinds::default(),
             sees_through: false,

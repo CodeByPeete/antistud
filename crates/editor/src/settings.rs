@@ -17,7 +17,7 @@ use tools::WrongSetting;
 use crate::{Home, Request, Viewing, check_name};
 
 pub use appearance::Appearance;
-pub use keys::KeyInUse;
+pub use keys::{KeyInUse, Owner};
 pub use palette::OwnColours;
 pub(crate) use preference::whole;
 pub use preference::{PREFERENCES, Preference, Section};

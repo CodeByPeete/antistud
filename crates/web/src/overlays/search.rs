@@ -1,7 +1,6 @@
 use dioxus::prelude::*;
 use editor::{Command, PREFERENCES, commands, fit};
 use ldraw::{FileKey, Layer};
-use web_sys::{ScrollIntoViewOptions, ScrollLogicalPosition};
 
 use super::Modal;
 use crate::app::{App, Overlay, soon, use_app};
@@ -77,7 +76,7 @@ pub fn Search() -> Element {
     let found = use_memo(move || find(app, &words.read()));
     use_effect(move || {
         chosen.read();
-        show_chosen();
+        page::show(".commands .row.on");
     });
     let mut run = move |found: &Found| {
         if !found.is_ready {
@@ -135,14 +134,5 @@ pub fn Search() -> Element {
                 }
             }
         }
-    }
-}
-
-/// Scrolls the list to the row that Enter would take.
-fn show_chosen() {
-    if let Some(row) = page::find::<web_sys::Element>(".commands .row.on") {
-        let options = ScrollIntoViewOptions::new();
-        options.set_block(ScrollLogicalPosition::Nearest);
-        row.scroll_into_view_with_scroll_into_view_options(&options);
     }
 }

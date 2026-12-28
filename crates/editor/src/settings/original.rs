@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::rc::Rc;
 
 use ldraw::Colour;
+use ldraw::primitive::Quality;
 use tools::SettingValue;
 
 use super::{Appearance, OwnColours, Preference, Settings};
@@ -60,6 +61,9 @@ pub fn read(file: &[u8]) -> Option<Settings> {
             tracing::debug!(%error, "a setting of the original doesn't fit");
         }
     }
+    if let Some(edges) = field("primitiveSubstitutionQuality").number().filter(|edges| *edges > 0.0) {
+        settings.viewing.quality = Quality::new(edges as u32);
+    }
     let palette: Vec<Colour> =
         from.items(field("userPalette")).iter().filter_map(|value| from.colour(*value)).collect();
     if !palette.is_empty() {
@@ -78,7 +82,7 @@ pub fn read(file: &[u8]) -> Option<Settings> {
 /// Finds the command that does the same as a task of the original, by its name.
 fn take_keys(settings: &mut Settings, keys: String, task: &str) {
     let words = |text: &str| text.to_lowercase().replace(|c: char| !c.is_alphanumeric(), " ");
-    let task = words(task.strip_prefix("EDITORTEXT_").unwrap_or(task));
+    let task = words(["EDITORTEXT_", "RENDERMODE_"].iter().find_map(|kind| task.strip_prefix(kind)).unwrap_or(task));
     let same = |name: &str| words(name).split_whitespace().eq(task.split_whitespace());
     let command = commands()
         .find(|command| same(command.id) || same(command.title) || command.formerly.iter().any(|name| same(name)));

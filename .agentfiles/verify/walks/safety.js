@@ -8,7 +8,7 @@ async (page, url, pictures, start) => {
   const kept = (words) => until('a copy of ' + words, async () => Object.entries(await stored()).some(([path, content]) => path.startsWith('safety/') && content.includes(words)), true);
   const isChanged = () => page.locator('.open-part.on .stud').count();
 
-  await page.keyboard.press('Control+n');
+  await page.keyboard.press('Alt+n');
   await page.getByLabel('File name').fill('one'); await page.keyboard.press('Enter');
   await type('0 // never saved'); await kept('never saved');
   check('the file isn\'t there yet', !(mine in await stored()));

@@ -4,6 +4,7 @@ use std::ops::{Range, RangeInclusive};
 
 use decimal::Decimal;
 use mesh::{Scalar, Vector};
+use serde::{Deserialize, Serialize};
 
 use crate::{Colour, Document, Point, Shape, ShapeKind};
 
@@ -106,13 +107,32 @@ impl Side {
 }
 
 /// How many edges a circle has at most when primitives are shown with finer curves: a multiple of 8 from 8 to 96.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "u32", into = "u32")]
 pub struct Quality(u32);
 
+impl From<u32> for Quality {
+    fn from(typed: u32) -> Self {
+        Self::new(typed)
+    }
+}
+
+impl From<Quality> for u32 {
+    fn from(quality: Quality) -> Self {
+        quality.edges()
+    }
+}
+
 impl Quality {
+    /// The lowest and the highest one.
+    pub const RANGE: [u32; 2] = [8, 96];
+    /// How far it is from one to the next.
+    pub const STEP: u32 = 8;
+
     /// The nearest possible quality that isn't above the typed one.
     pub fn new(typed: u32) -> Self {
-        Self((typed - typed % 8).clamp(8, 96))
+        let [least, most] = Self::RANGE;
+        Self((typed - typed % Self::STEP).clamp(least, most))
     }
 
     /// The number of edges.

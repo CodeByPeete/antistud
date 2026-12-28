@@ -6,7 +6,7 @@ async (page, url, pictures, start) => {
   const { check, same, until, find, text, stored, ready, done } = await start();
   const lines = (window) => window.locator('.cm-content').evaluate((element) => element.cmTile.view.state.doc.toString().split('\n'));
   const parts = (window) => window.locator('.open-part').evaluateAll((all) => all.map((part) => part.querySelector('[role=tab]').textContent + (part.querySelector('.stud') ? '*' : '')));
-  await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('one'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('one'); await page.keyboard.press('Enter');
   await page.getByRole('tab', { name: 'one.dat', exact: true }).waitFor();
 
   const opened = page.waitForEvent('popup'); await find('Second window');
@@ -25,7 +25,7 @@ async (page, url, pictures, start) => {
   await until('as at the beginning', () => lines(page), before); same('here too', await lines(second), before);
 
   // Files belong to the first window. The second one asks for them.
-  await second.keyboard.press('Control+n'); await second.getByLabel('File name').fill('two'); await second.getByLabel('What people call it').fill('Second'); await second.keyboard.press('Enter');
+  await second.keyboard.press('Alt+n'); await second.getByLabel('File name').fill('two'); await second.getByLabel('What people call it').fill('Second'); await second.keyboard.press('Enter');
   await until('a new part in both', () => parts(page), ['one.dat*', 'two.dat*']); await until('there too', () => parts(second), ['one.dat*', 'two.dat*']);
   same('the new one is shown', (await lines(second))[0], '0 Second');
   await second.keyboard.press('Control+s'); await until('saved', async () => (await stored())['projects/My parts/parts/two.dat']?.split('\r\n')[0], '0 Second');

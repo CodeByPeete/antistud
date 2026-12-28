@@ -32,28 +32,53 @@ pub fn listen(app: App) {
 /// Commands that every place to type in does by itself.
 const FOR_TEXTS: [&str; 4] = ["select-all", "copy", "cut", "paste"];
 
-/// The keys of an event as commands name them, for example `Ctrl+Shift+S`.
-pub fn keys_of(event: &Press) -> String {
-    let mut keys = String::new();
-    let control = event.ctrl_key() || event.meta_key();
+/// The pressed keys as commands name them, for example `Ctrl+Shift+S`: by the sign that is typed, or, if nothing
+/// `is_known` by that, by the place of the key. That is how other alphabets, a Mac with Option and keyboards that have
+/// digits only with Shift reach the same commands.
+pub fn keys_of(event: &Press, is_known: impl Fn(&str) -> bool) -> String {
+    let (key, typed) = (event.key(), typed_keys(event));
+    let is_letter = key.len() == 1 && key.bytes().all(|byte| byte.is_ascii_alphabetic());
+    if is_letter || is_known(&typed) || event.get_modifier_state("AltGraph") {
+        return typed;
+    }
+    let is_foreign = !key.is_ascii() || key == "Dead";
+    let placed = placed_keys(event).filter(|keys| is_known(keys) || is_foreign);
+    placed.unwrap_or(typed)
+}
+
+/// Named by the key in the place where it is on an English keyboard, if that is a letter or a digit.
+fn placed_keys(event: &Press) -> Option<String> {
+    let code = event.code();
+    let key = code.strip_prefix("Key").or_else(|| code.strip_prefix("Digit"))?;
+    // Where digits need Shift, it only types them.
+    let is_shifted = event.shift_key() && !(code.starts_with("Digit") && event.key() == key);
+    Some(held_keys(event, is_shifted) + key)
+}
+
+fn held_keys(event: &Press, is_shifted: bool) -> String {
+    let held = [(event.ctrl_key() || event.meta_key(), "Ctrl+"), (event.alt_key(), "Alt+"), (is_shifted, "Shift+")];
+    held.iter().filter(|(is_held, _)| *is_held).map(|(_, name)| *name).collect()
+}
+
+/// Named by what is typed.
+fn typed_keys(event: &Press) -> String {
     let key = event.key();
+    let control = event.ctrl_key() || event.meta_key();
     // The number block has arrows instead of digits while Shift is held.
     let digit = event.code().strip_prefix("Numpad").and_then(|digit| digit.parse::<u8>().ok());
     let key = match digit.filter(|_| control || event.alt_key() || key.parse::<u8>().is_ok()) {
         Some(digit) => format!("{NUMBER_BLOCK}{digit}"),
+        None if key == " " => "Space".to_owned(),
         None if key.chars().count() == 1 => key.to_uppercase(),
         None => key,
     };
     // A sign like + needs Shift on some keyboards and not on others.
     let is_sign = key.chars().count() == 1 && !key.chars().all(char::is_alphanumeric);
-    for (is_held, name) in [(control, "Ctrl+"), (event.alt_key(), "Alt+"), (event.shift_key() && !is_sign, "Shift+")] {
-        if is_held {
-            keys.push_str(name);
-        }
-    }
-    keys + &key
+    held_keys(event, event.shift_key() && !is_sign) + &key
 }
 
+/// Opens the search from everywhere.
+const SEARCH: &str = "Ctrl+K";
 /// What stands before a key of the number block.
 const NUMBER_BLOCK: &str = "Num";
 
@@ -89,8 +114,8 @@ fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
         }
         return;
     }
-    let keys = keys_of(event);
-    if keys == "Ctrl+K" {
+    let keys = keys_of(event, |keys| keys == SEARCH || app.settings.peek().knows(keys));
+    if keys == SEARCH {
         event.prevent_default();
         return app.overlay.set(Some(Overlay::Search));
     }

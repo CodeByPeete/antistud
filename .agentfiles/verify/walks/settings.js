@@ -23,7 +23,7 @@ async (page, url, pictures, start) => {
   await page.getByLabel('Your name', { exact: true }).fill('Ann Example'); await page.keyboard.press('Tab');
   check('that is enough', await begin.isEnabled());
   await page.getByLabel('Others may use your parts').selectOption({ label: 'Free for everyone (CC0)' }); await begin.click();
-  await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('one'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('one'); await page.keyboard.press('Enter');
   await until('both are in the header', async () => (await text()).split('\n').slice(2, 5).filter((_, at) => at !== 1), ['0 Author: Ann Example', '0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt']);
 
   // How it looks. Every choice counts at once.
@@ -58,14 +58,14 @@ async (page, url, pictures, start) => {
   await find('Keys'); await dialog.getByLabel('Search').fill('new part');
   await dialog.getByRole('button', { name: /^New part/ }).click(); await page.keyboard.press('Control+o');
   await page.getByRole('status').getByText(/Ctrl\+O/).waitFor();
-  await dialog.getByRole('button', { name: /^New part/ }).click(); await page.keyboard.press('Control+Shift+n');
-  await dialog.getByText('Ctrl+Shift+N').waitFor(); await shot('settings-keys'); await page.keyboard.press('Escape');
-  await page.keyboard.press('Control+Shift+n'); await dialog.getByText('What people call it').waitFor(); await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: /^New part/ }).click(); await page.keyboard.press('Alt+Shift+u');
+  await dialog.getByText('Alt+Shift+U').waitFor(); await shot('settings-keys'); await page.keyboard.press('Escape');
+  await page.keyboard.press('Alt+Shift+u'); await dialog.getByText('What people call it').waitFor(); await page.keyboard.press('Escape');
   await find('Keys'); await dialog.getByLabel('Search').fill('new part'); await dialog.getByRole('button', { name: 'Usual keys for New part' }).click();
-  await dialog.getByText('Ctrl+N, Alt+N').waitFor(); await page.keyboard.press('Escape');
+  await dialog.getByText('Alt+N').waitFor(); await page.keyboard.press('Escape');
 
   // Pasted text is free of what it touches, if that is set. One typed letter is no paste.
-  await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('one'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('one'); await page.keyboard.press('Enter');
   const neighbours = async (act = (field) => field.getAttribute('aria-checked')) => {
     const menu = page.getByRole('button', { name: 'Place of the handles' }); await menu.click();
     const found = await act(page.getByRole('switch', { name: 'Neighbours follow' })); await menu.click(); return found;
@@ -78,7 +78,7 @@ async (page, url, pictures, start) => {
   await until('pasted', neighbours, 'false');
 
   // Changed blocks go to files that exist, if that is set.
-  await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('two'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Alt+n'); await page.getByLabel('File name').fill('two'); await page.keyboard.press('Enter');
   await page.getByRole('tab', { name: 'one.dat', exact: true }).click(); await find('Changed blocks of subfiles'); if (await dialog.getByRole('switch').getAttribute('aria-checked') === 'false') await dialog.getByRole('switch').click(); await page.keyboard.press('Escape');
   await page.locator('.cm-content').click(); await page.keyboard.press('Control+End'); await page.keyboard.type('\n0 !LPE INLINE 1 16 0 0 0 1 0 0 0 1 0 0 0 1 two.dat\n0 From the block\n0 !LPE INLINE_END');
   await page.getByRole('tab', { name: 'two.dat', exact: true }).click(); await until('the other file has it', async () => (await text()).startsWith('0 From the block'), true);

@@ -342,7 +342,7 @@ fn Pictures(
                 let held = event.modifiers();
                 if is_zoomed && (held.ctrl() || held.meta()) {
                     event.prevent_default();
-                    app.settings.write().zoom_thumbnails(if event.delta().strip_units().y > 0.0 { 1 } else { -1 });
+                    app.settings.write().zoom_thumbnails(if page::rolled(&event) > 0.0 { 1 } else { -1 });
                 }
             },
             onresize: move |_| again(()),

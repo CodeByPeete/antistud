@@ -1,44 +1,5 @@
 # Tracker
 
-## Keys depend on the keyboard and miss those of the original
-
-Letters fail on Greek, Russian, French and Mac keyboards, `Ctrl+N` belongs to the browser, `Ctrl+Shift+Z` is given twice, and the usual keys of tools and looks (F, J, Shift+E, Alt+Num1) are missing.
-
-- **Tags:** bug
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/web/src/keyboard.rs`, `crates/editor/src/settings/keys.rs`, `crates/tools/src/lib.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: interface-4, interface-5, interface-7, interface-15, interface-22, interface-23; `KeyStateManager.java`
-- **Cause:** only the sign that a key writes is looked at
-- **Fix:** keys are known by sign and place; two commands can't have the same usual keys, checked by a test
-
-## Many open parts cover the search and undo
-
-From 7 or 8 open parts the tabs run over the buttons, and tabbing to one of them moves the whole page sideways.
-
-- **Tags:** bug
-- **Class:** only seen by eye
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/web/src/shell.rs`, its styles
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: interface-2, interface-3; also seen by four other testers
-
-## Round shapes can't be shown finer
-
-The original draws round primitives with more edges than the library has; here only the calculation exists.
-
-- **Tags:** bug
-- **Class:** a test that proves a function and not what a user can do
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/ldraw/src/primitive.rs` (`finer`), `crates/painter`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** behaviour GEB-134; `finer` is only called by a test
-- **Cause:** the proof named a function that nothing uses
-- **Fix:** a switch and a quality among the settings, used by the painter; a proof counts only if the page can reach it
-
 ## Texts and colours of the original's settings can't all be chosen
 
 15 of 52 colours of the views and none of the 14 of the text can be changed; header and suggestions leave out own licences and several `!LPE` lines.
@@ -132,6 +93,45 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Area:** `.gitignore`, history
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
+
+## Round shapes can't be shown finer
+
+The original draws round primitives with more edges than the library has; here only the calculation exists.
+
+- **Tags:** bug
+- **Class:** a test that proves a function and not what a user can do
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/ldraw/src/primitive.rs` (`finer`), `crates/painter`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** behaviour GEB-134; `finer` is only called by a test
+- **Cause:** the proof named a function that nothing uses
+- **Fix:** a switch and a quality among the settings, used by the painter; a proof counts only if the page can reach it
+
+## Many open parts cover the search and undo
+
+From 7 or 8 open parts the tabs run over the buttons, and tabbing to one of them moves the whole page sideways.
+
+- **Tags:** bug
+- **Class:** only seen by eye
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/web/src/shell.rs`, its styles
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: interface-2, interface-3; also seen by four other testers
+
+## Keys depend on the keyboard and miss those of the original
+
+Letters fail on Greek, Russian, French and Mac keyboards, `Ctrl+N` belongs to the browser, `Ctrl+Shift+Z` is given twice, and the usual keys of tools and looks (F, J, Shift+E, Alt+Num1) are missing.
+
+- **Tags:** bug
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/web/src/keyboard.rs`, `crates/editor/src/settings/keys.rs`, `crates/tools/src/lib.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: interface-4, interface-5, interface-7, interface-15, interface-22, interface-23; `KeyStateManager.java`
+- **Cause:** only the sign that a key writes is looked at
+- **Fix:** keys are known by sign and place; two commands can't have the same usual keys, checked by a test
 
 ## Typed numbers are changed without a word
 

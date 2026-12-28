@@ -21,6 +21,11 @@ async (page, url, pictures, start) => {
   const wide = await grid(); await type('Distance in the grid', '20'); await soon(200); const narrow = await grid(); await shot('grid');
   check('the grid is closer', narrow > wide * 1.8, { wide, narrow });
   await page.getByRole('switch', { name: 'Grid', exact: true }).click();
+  // proves: GEB-134 GEB-134A: round shapes with finer curves
+  const outline = () => table.pixels(...at.exact(0, -2), 160, 60).then((all) => all.map((pixel) => pixel.join()).join(';'));
+  const coarse = await outline(); await page.getByRole('switch', { name: 'Finer round shapes', exact: true }).click(); await soon(300); check('rounder', await outline() !== coarse);
+  await type('Edges of a circle', '50'); same('a multiple of 8', await field('Edges of a circle').inputValue(), '48'); await type('Edges of a circle', '999'); same('no more', await field('Edges of a circle').inputValue(), '96'); await shot('finer');
+  await page.getByRole('switch', { name: 'Finer round shapes', exact: true }).click(); await soon(300); check('as in the file', await outline() === coarse);
   // proves: WRK-140: said once, when surfaces are first shown as the standard wants it
   const said = () => page.getByText('Surfaces only look right here if the part says 0 BFC CERTIFY').count();
   await page.locator('.modes button', { hasText: 'As in reality' }).click(); await soon(); same('a note for the first time', await said(), 1);
