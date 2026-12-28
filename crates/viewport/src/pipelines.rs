@@ -7,7 +7,7 @@ use wgpu::{
 };
 
 use crate::gpu::{Chip, FaceVertex, InstanceVertex, StrokeVertex};
-use crate::values::{DecalValues, FrameValues, SheetValues, StyleValues, Uniforms};
+use crate::values::{DecalValues, FrameValues, PatternValues, StyleValues, Uniforms};
 
 /// How many points each pixel of a surface is made of, for soft borders.
 pub const SAMPLES: u32 = 4;
@@ -37,7 +37,7 @@ pub struct Pipelines {
     pub style: BindGroupLayout,
     pub decal: BindGroupLayout,
     pub sheets: BindGroupLayout,
-    pub plane: BindGroupLayout,
+    pub pattern: BindGroupLayout,
     pub picture: BindGroupLayout,
     /// The colours of solid surfaces.
     pub solid: RenderPipeline,
@@ -51,7 +51,7 @@ pub struct Pipelines {
     pub clear_sheet: RenderPipeline,
     pub strokes: RenderPipeline,
     /// A flat pattern, below what is there.
-    pub pattern: RenderPipeline,
+    pub patterns: RenderPipeline,
     /// A finished picture, below what is there.
     pub below: RenderPipeline,
     /// A finished picture as it is, for the left eye only, and for the right eye together with the left one.
@@ -96,7 +96,7 @@ impl Pipelines {
         let style = layout(&[Uniforms::<StyleValues>::ENTRY]);
         let decal = layout(&[Uniforms::<DecalValues>::ENTRY, colours(1), colours(2), sampler]);
         let sheets = layout(&[numbers(0), numbers(1)]);
-        let plane = layout(&[Uniforms::<SheetValues>::ENTRY]);
+        let pattern = layout(&[Uniforms::<PatternValues>::ENTRY]);
         let picture = layout(&[colours(0)]);
 
         let of_faces = Plan {
@@ -136,7 +136,7 @@ impl Pipelines {
             solid_sheet: sheet("solid_sheet"),
             clear_sheet: sheet("clear_sheet"),
             strokes: of_strokes.build(chip, &shader),
-            pattern: whole("sheet_colour", &[&plane], below),
+            patterns: whole("pattern_colour", &[&pattern], below),
             below: whole("whole_picture", &[&picture], below),
             shown: [
                 whole("whole_picture", &[&picture], None),
@@ -147,7 +147,7 @@ impl Pipelines {
             style,
             decal,
             sheets,
-            plane,
+            pattern,
             picture,
         }
     }

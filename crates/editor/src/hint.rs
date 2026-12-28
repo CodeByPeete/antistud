@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use ldraw::{Drawn, LineId, ShapeKind};
-use mesh::{Placement, Vector};
+use mesh::{Bounds, Placement, Vector};
 use tools::Selection;
 use viewport::Frame;
 
@@ -74,14 +74,9 @@ fn outline(kind: ShapeKind, mut points: Vec<Vector>) -> Vec<Vector> {
 /// The edges of the box around some points, along the axes of a placement.
 fn around(placement: &Placement, points: &[Vector]) -> Vec<Vec<Vector>> {
     let (to, from) = placement.inverse().map_or((Placement::IDENTITY, Placement::IDENTITY), |back| (*placement, back));
-    let mut inner = points.iter().map(|point| from * *point);
-    let Some(first) = inner.next() else { return Vec::new() };
-    let (low, high) =
-        inner.fold((first, first), |(low, high), point| (low.zip(point, f64::min), high.zip(point, f64::max)));
-    let corner =
-        |at: usize| to * Vector([0, 1, 2].map(|axis| if at >> axis & 1 == 0 { low[axis] } else { high[axis] }));
-    let edges = (0..8).flat_map(|at| [1, 2, 4].map(|bit| (at, at | bit))).filter(|(from, to)| from != to);
-    edges.map(|(from, to)| vec![corner(from), corner(to)]).collect()
+    let bounds = Bounds::around(points.iter().map(|point| from * *point));
+    let edges = bounds.into_iter().flat_map(Bounds::edges);
+    edges.map(|edge| edge.map(|corner| to * corner).to_vec()).collect()
 }
 
 #[cfg(test)]

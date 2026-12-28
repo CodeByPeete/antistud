@@ -9,7 +9,7 @@ use editor::{Aim, Combine, Editor, Stage, Step, Theme, Viewing, Zone};
 use ldraw::Document;
 use mesh::{Matrix, Placement, Vector};
 use tools::{Selection, keyed};
-use viewport::{Area, Camera, Covering, Frame, HitKind, Instance, Layer, Scene};
+use viewport::{Area, Camera, Covering, Frame, HitKind, Instance, Layer, Scene, Shot};
 
 /// The quickest of some tries, as others may use the machine too.
 fn best(name: &str, limit: Duration, mut work: impl FnMut()) {
@@ -111,7 +111,7 @@ fn large_parts_answer_within_a_frame() {
         camera: stage.fitting(viewing.eye().camera, width, height),
         area: Area { x: 0.0, y: 0.0, width, height },
     };
-    let view = stage.view(frame_of_view, &viewing.eye().display, &viewing, &Theme::default());
+    let view = stage.view(frame_of_view, viewing.active, &viewing, &Theme::default());
     let points = [HitKind::Stroke(Layer::Point)];
     let [x, y] = [width / 2.0, height / 2.0];
     let hover = |scene: &Scene| scene.strokes_at(&view, [x, y], 8.0, &points, Covering::Every);
@@ -122,7 +122,7 @@ fn large_parts_answer_within_a_frame() {
     best("point under the pointer", quick, || drop(hover(stage.scene())));
     best("point under the pointer, all of the part near it", frame, || {
         let far = Frame { camera: Camera { scale: 0.01, ..frame_of_view.camera }, ..frame_of_view };
-        let far = stage.view(far, &viewing.eye().display, &viewing, &Theme::default());
+        let far = stage.view(far, viewing.active, &viewing, &Theme::default());
         assert!(stage.scene().strokes_at(&far, [x, y], 8.0, &points, Covering::Every).len() > 10_000);
     });
     best("surface under the pointer", quick, || {
@@ -177,6 +177,31 @@ fn large_parts_answer_within_a_frame() {
             moved += 1;
             let offset = Vector([Decimal::new(moved, 1), Decimal::ZERO, Decimal::ZERO]);
             editor.drag(&Placement { matrix, offset }).unwrap();
+        });
+    }
+}
+
+#[test]
+#[ignore = "needs oracle/setup"]
+fn large_parts_are_drawn_within_a_frame() {
+    let mut renderer = pollster::block_on(viewport::Renderer::new()).unwrap();
+    let mut editor = Editor::new();
+    editor.set_palette(oracle::palette());
+    let mut library = oracle::library();
+    for (name, colour) in [("solid", 1), ("glass", 33)] {
+        let document = Document::read(format!("1 {colour} 0 0 0 1 0 0 0 1 0 0 0 1 4510086c.dat").as_bytes());
+        oracle::load(&mut library, &document);
+        editor.update_library(|own| *own = library.clone());
+        editor.open(name, None, document);
+        let viewing = Viewing::default();
+        let mut stage = Stage::default();
+        assert!(stage.refresh(&editor, &viewing).is_empty());
+        let (width, height) = (1440.0, 900.0);
+        let camera = stage.fitting(viewing.eye().camera, width, height);
+        let frame = Frame { camera, area: Area { x: 0.0, y: 0.0, width, height } };
+        let view = stage.view(frame, viewing.active, &viewing, &Theme::default());
+        best(&format!("draw in {name}"), Duration::from_millis(16), || {
+            pollster::block_on(renderer.picture([1440, 900], &[Shot { scene: stage.scene(), view: &view }])).unwrap();
         });
     }
 }

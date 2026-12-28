@@ -120,7 +120,7 @@ fn is_free(sheet: texture_2d<u32>, at: vec3f) -> bool {
 fn stroke_colour(in: StrokePoint) -> @location(0) vec4f {
     // The distance to the stroke, whose ends are round.
     let beside = vec2f(max(max(-in.at.x, in.at.x - in.length), 0.0), in.at.y);
-    let cover = clamp(style.width * 0.5 + 0.5 - length(beside), 0.0, 1.0) * min(style.width, 1.0);
+    let cover = stroke_cover(length(beside), style.width);
     var alpha = in.colour.a * cover;
     if alpha < 0.004 { discard; }
     let axis = mix(in.start, in.end, clamp(in.at.x / max(in.length, 1e-4), 0.0, 1.0));

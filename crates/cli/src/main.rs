@@ -12,7 +12,7 @@ use editor::{Editor, FaceStyle, LineStyle, Stage, Store, Theme, Viewing, command
 use ldraw::{Document, FileKey, Layer, Library, LineId, Palette, flatten_lines};
 use serde_json::{Value, json};
 use tools::Selection;
-use viewport::{Area, Camera, Frame, Renderer};
+use viewport::{Area, Camera, Frame, Renderer, Shot};
 
 const HELP: &str = "\
 Usage:
@@ -29,7 +29,8 @@ Options:
                      random-subparts or real (own)
   --lines STYLE      which edges are drawn: as-seen, all, edges, conditional, black or none (as-seen)
   --theme THEME      light or dark, for the background it is shown on (light)
-  --toggle COMMANDS  commands that show or hide something, such as show-points,show-floor";
+  --toggle COMMANDS  commands that show or hide something, such as show-points,show-floor. Axes, rulers and numbers
+                     are written over a view by the page and never in the picture";
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -231,7 +232,8 @@ fn write_selection(document: &Document, selection: &Selection) -> String {
 
 async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Value, Failure> {
     let (mut editor, places) = open(request, path).await?;
-    let size: f64 = request.option("size").unwrap_or("1024").parse()?;
+    let pixels: u32 = request.option("size").unwrap_or("1024").parse()?;
+    let size = f64::from(pixels);
     let (yaw, pitch) = request.option("view").unwrap_or("30,25").split_once(',').ok_or("--view needs YAW,PITCH")?;
     let mut stage = Stage::default();
     let mut viewing = Viewing::default();
@@ -259,8 +261,10 @@ async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Valu
     }
     let camera = stage.fitting(Camera::turned(yaw.parse()?, pitch.parse()?), size, size);
     let area = Area { width: size, height: size, ..Area::default() };
-    let view = stage.view(Frame { camera, area }, &viewing.eye().display, &viewing, &theme);
-    let drawn = Renderer::new().await?.picture(stage.scene(), &view).await.ok_or("The graphics chip went away")?;
+    let view = stage.view(Frame { camera, area }, viewing.active, &viewing, &theme);
+    let shot = Shot { scene: stage.scene(), view: &view };
+    let drawn = Renderer::new().await?.picture([pixels; 2], &[shot]).await;
+    let drawn = drawn.ok_or_else(|| format!("The graphics chip can't make a picture of {pixels} pixels"))?;
 
     let mut encoder = png::Encoder::new(std::fs::File::create(picture)?, drawn.width, drawn.height);
     encoder.set_color(png::ColorType::Rgba);

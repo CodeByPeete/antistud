@@ -350,6 +350,7 @@ cap-turned-stop-touching.select-grown	ok	4
 ccw.edger2	ok	117	
 ccw.flatten	ok	0	
 ccw.problems	ok	17	
+checker.embed	ok	13	
 complex_csg.flatten	ok	0	
 complex_csg.problems	ok	1	
 csg_mesh_csg_extrude.flatten	ok	4	
@@ -458,6 +459,7 @@ cw.up.scale	ok	8
 cw.x-only.round	ok	1	
 cw.xz.swap	ok	1	
 data_metacommand.flatten	ok	0	
+data_metacommand.pictures	ok	2	
 data_metacommand.problems	ok	0	
 dithered_colours.flatten	ok	0	
 dithered_colours.problems	ok	0	
@@ -648,6 +650,7 @@ stud-grid.delete1-adjacent.hand	ok	1
 stud-grid.delete1.hand	ok	1	
 stud-grid.flatten	ok	0	
 stud-grid.length.hand	ok	1	
+stud-grid.measures	ok	0	
 stud-grid.paste0.hand	ok	2	
 stud-grid.paste1.hand	ok	3	
 stud-grid.problems	ok	0	
@@ -706,6 +709,12 @@ u9411-f1.edger2-open	ok	171
 u9411-f1.edger2-own	ok	94	
 u9411-f1.flatten	ok	0	
 u9411-f1.problems	ok	100	
+views.conditionals	ok	59	
+views.embed	ok	20	
+views.measures	ok	12	
+views.pictures	ok	9	
+views.texture-places	ok	50	
+views.texture-problems	ok	19	
 winding.delete0-adjacent.hand	ok	1	
 winding.delete0.hand	ok	1	
 winding.flatten	ok	1	

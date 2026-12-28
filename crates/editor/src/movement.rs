@@ -100,6 +100,12 @@ impl Editor {
 
     /// Where the handles are and which way they point: where they were put, or else in the middle of what is selected
     /// with the axes of the part.
+    pub fn pivot_of(&self, part: &Part) -> Placement<Decimal> {
+        // Only the part that is worked on has handles.
+        if self.part().is_some_and(|active| active.id() == part.id()) { self.pivot() } else { Placement::IDENTITY }
+    }
+
+    /// The same for the part that is worked on.
     pub fn pivot(&self) -> Placement<Decimal> {
         let Some(part) = self.part() else { return Placement::IDENTITY };
         let held = part.drag.as_ref().map(Drag::pivot);
