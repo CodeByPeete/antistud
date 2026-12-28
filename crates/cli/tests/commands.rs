@@ -5,11 +5,22 @@ use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 
 use serde_json::Value;
 
 type Outcome = Result<(), Box<dyn Error>>;
+
+/// A program that ends with the test, also if that fails.
+struct Running(Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        // It may have ended by itself.
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
 
 /// A folder that is gone after the test.
 struct Folder(PathBuf);
@@ -253,33 +264,31 @@ fn the_server_gives_out_its_folder_and_nothing_else() -> Outcome {
     let folder = Folder::with_files("serve")?;
     folder.write("page/index.html", "<title>Hello</title>")?;
     folder.write("page/a b.dat", "0 a")?;
-    let mut server = folder.command().args(["serve", "page"]).stdout(Stdio::piped()).spawn()?;
-    let result = (|| {
-        let mut first = String::new();
-        BufReader::new(server.stdout.take().ok_or("no answer")?).read_line(&mut first)?;
-        let first: Value = serde_json::from_str(&first)?;
-        let address = first["address"].as_str().ok_or("no address")?;
-        let host = address.trim_start_matches("http://").trim_end_matches('/').to_owned();
-        let get = |method: &str, target: &str| -> Result<String, Box<dyn Error>> {
-            let mut stream = TcpStream::connect(&host)?;
-            write!(stream, "{method} {target} HTTP/1.1\r\nHost: {host}\r\n\r\n")?;
-            stream.shutdown(std::net::Shutdown::Write)?;
-            let mut answer = String::new();
-            stream.read_to_string(&mut answer)?;
-            Ok(answer)
-        };
-        assert!(get("GET", "/")?.ends_with("\r\n\r\n<title>Hello</title>"));
-        assert!(get("GET", "/a%20b.dat?x")?.ends_with("\r\n\r\n0 a"));
-        assert!(get("HEAD", "/")?.ends_with("\r\n\r\n"));
-        for target in
-            ["/../settings.json", "/%2e%2e/settings.json", "//etc/passwd", "/..%5csettings.json", "/missing", "/%"]
-        {
-            assert!(get("GET", target)?.starts_with("HTTP/1.1 404"), "{target}");
-        }
-        assert!(get("POST", "/")?.starts_with("HTTP/1.1 405"));
-        Ok(())
-    })();
-    server.kill()?;
-    server.wait()?;
-    result
+    let mut server = Running(folder.command().args(["serve", "page"]).stdout(Stdio::piped()).spawn()?);
+    let mut first = String::new();
+    BufReader::new(server.0.stdout.take().ok_or("no answer")?).read_line(&mut first)?;
+    let first: Value = serde_json::from_str(&first)?;
+    let address = first["address"].as_str().ok_or("no address")?;
+    let host = address.trim_start_matches("http://").trim_end_matches('/').to_owned();
+    let get = |method: &str, target: &str| -> Result<String, Box<dyn Error>> {
+        let mut stream = TcpStream::connect(&host)?;
+        write!(stream, "{method} {target} HTTP/1.1\r\nHost: {host}\r\n\r\n")?;
+        stream.shutdown(std::net::Shutdown::Write)?;
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer)?;
+        Ok(answer)
+    };
+    assert!(get("GET", "/")?.ends_with("\r\n\r\n<title>Hello</title>"));
+    assert!(get("GET", "/a%20b.dat?x")?.ends_with("\r\n\r\n0 a"));
+    assert!(get("HEAD", "/")?.ends_with("\r\n\r\n"));
+    for target in
+        ["/../settings.json", "/%2e%2e/settings.json", "//etc/passwd", "/..%5csettings.json", "/missing", "/%"]
+    {
+        assert!(get("GET", target)?.starts_with("HTTP/1.1 404"), "{target}");
+    }
+    assert!(get("POST", "/")?.starts_with("HTTP/1.1 405"));
+    // A page elsewhere may give this computer a name of its own, but can't read with it.
+    let foreign = get("GET", "/ HTTP/1.1\r\nHost: elsewhere.example\r\nX:")?;
+    assert!(foreign.starts_with("HTTP/1.1 403") && !foreign.contains("Hello"), "{foreign}");
+    Ok(())
 }

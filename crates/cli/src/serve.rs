@@ -17,14 +17,18 @@ const LONGEST: u64 = 64 * 1024;
 pub fn serve(folder: &Path, port: u16) -> io::Result<()> {
     let folder: Arc<PathBuf> = Arc::new(fs::canonicalize(folder)?);
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
-    println!("{}", json!({ "address": format!("http://{}/", listener.local_addr()?), "folder": *folder }));
+    let address = format!("http://{}/", listener.local_addr()?);
+    writeln!(io::stdout(), "{}", json!({ "address": address, "folder": *folder }))?;
     for stream in listener.incoming() {
         let folder = Arc::clone(&folder);
-        thread::spawn(move || {
+        let answer = move || {
             if let Err(error) = stream.and_then(|stream| talk(&stream, &folder)) {
                 tracing::debug!(%error, "somebody went away");
             }
-        });
+        };
+        if let Err(error) = thread::Builder::new().spawn(answer) {
+            tracing::warn!(%error, "too many ask at once");
+        }
     }
     Ok(())
 }
@@ -37,11 +41,16 @@ fn talk(stream: &TcpStream, folder: &Path) -> io::Result<()> {
     loop {
         let mut lines = reader.by_ref().take(LONGEST).lines();
         let Some(first) = lines.next().transpose()? else { return Ok(()) };
-        // What else is said doesn't matter here.
-        while lines.next().transpose()?.is_some_and(|line| !line.is_empty()) {}
+        // A page elsewhere can give this computer a name of its own, to read what is here. Nothing else matters.
+        let mut is_foreign = false;
+        while let Some(line) = lines.next().transpose()?.filter(|line| !line.is_empty()) {
+            let host = line.split_once(':').filter(|(name, _)| name.eq_ignore_ascii_case("host"));
+            is_foreign |= host.is_some_and(|(_, host)| !is_here(host.trim()));
+        }
         let mut words = first.split(' ');
         let (method, target) = (words.next().unwrap_or_default(), words.next().unwrap_or_default());
         let (status, kind, content) = match method {
+            _ if is_foreign => ("403 Forbidden", "text/plain", b"Only for this computer".to_vec()),
             "GET" | "HEAD" => find(folder, target),
             _ => ("405 Method Not Allowed", "text/plain", b"Only GET and HEAD".to_vec()),
         };
@@ -55,6 +64,11 @@ fn talk(stream: &TcpStream, folder: &Path) -> io::Result<()> {
             (&*stream).write_all(&content)?;
         }
     }
+}
+
+/// Whether an address, with or without a port, is one of this computer that nobody else can give away.
+fn is_here(host: &str) -> bool {
+    matches!(host.split(':').next(), Some("localhost" | "127.0.0.1"))
 }
 
 fn find(folder: &Path, target: &str) -> (&'static str, &'static str, Vec<u8>) {
