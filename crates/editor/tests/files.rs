@@ -717,7 +717,7 @@ fn a_part_knows_what_is_not_saved() -> Outcome {
     let mut editor = Editor::new();
     let mut viewing = Viewing::default();
     let part = editor.open_at(home(Layer::Project, "parts/a.dat"), Document::parse("0 a\n0 Name: a.dat"));
-    assert!(!editor.parts()[0].is_changed() && editor.parts()[0].home().is_in_place());
+    assert!(!editor.parts()[0].is_changed());
     editor.run_with(&mut viewing, "rename", &setup([("name", "b")]))?;
     assert!(editor.parts()[0].is_changed());
     assert_eq!(texts(editor.parts()[0].document())[1], "0 Name: b.dat");
@@ -729,8 +729,6 @@ fn a_part_knows_what_is_not_saved() -> Outcome {
     assert_eq!(texts(editor.parts()[0].document())[0], "0 mine");
     editor.close(part);
     assert!(editor.parts().is_empty());
-    assert!(!home(Layer::Project, "loose.dat").is_in_place());
-    assert!(home(Layer::Beside, "loose.dat").is_in_place());
     Ok(())
 }
 

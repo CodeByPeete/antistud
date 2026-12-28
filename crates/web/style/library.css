@@ -53,10 +53,7 @@
   min-width: 0;
 }
 
-.tree .row > span,
-.tree .file > small,
-.thumbnails button > span,
-.below .note {
+.thumbnails button > span {
   display: block;
 }
 

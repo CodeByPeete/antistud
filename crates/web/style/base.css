@@ -59,6 +59,18 @@
   margin: 0;
 }
 
+/* What lies over something else. */
+.popover,
+.box,
+.toast,
+.dock,
+.preview,
+.motion,
+.text .cm-tooltip {
+  background: var(--menu);
+  box-shadow: var(--shadow);
+}
+
 button,
 input,
 select {

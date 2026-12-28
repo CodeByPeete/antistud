@@ -161,7 +161,7 @@ impl Editor {
                 vec![offer("X of the handles", x), offer("Y of the handles", y), offer("Z of the handles", z)]
             }
             Kind::View => {
-                let sides = SIDES.map(|side| offer(side.name(), Some(seen(&side.camera(1.0)).write())));
+                let sides = sides().map(|(side, view)| offer(side, Some(view.write())));
                 [offer("This view", Some(seen(&viewing.eye().camera).write()))].into_iter().chain(sides).collect()
             }
             Kind::Frame => {
@@ -260,19 +260,18 @@ fn follow(tool: &Tool, changed: &str, old: Option<String>, setup: &mut Setup) {
 /// How many digits a place keeps when it is seen from other axes.
 const PLACES: i32 = 12;
 
-/// The sides of a part, from which something can be seen.
-const SIDES: [Viewpoint; 6] =
-    [Viewpoint::Front, Viewpoint::Back, Viewpoint::Left, Viewpoint::Right, Viewpoint::Top, Viewpoint::Bottom];
+/// The sides of a part, from which something can be seen, and how it is seen from there.
+fn sides() -> impl Iterator<Item = (&'static str, Matrix<Decimal>)> {
+    let sides = Viewpoint::NAMED.into_iter().filter(|(side, _)| !side.is_corner());
+    sides.map(|(side, name)| (name, seen(&side.camera(1.0))))
+}
 
 /// The value of a [`Kind::View`] in words: the side, and whether the view is turned there.
 pub fn seen_from(value: &str) -> String {
     let Some(view) = Matrix::read(value, &Kind::View) else { return String::new() };
     let away = |view: &Matrix<Decimal>| view.columns()[2].real();
-    let side = SIDES.map(|side| (side, seen(&side.camera(1.0)))).into_iter();
-    let near = side.max_by(|(_, a), (_, b)| away(&view).dot(away(a)).total_cmp(&away(&view).dot(away(b))));
-    near.map_or_else(String::new, |(side, known)| {
-        if known == view { side.name().to_owned() } else { format!("{}, turned", side.name()) }
-    })
+    let near = sides().max_by(|(_, a), (_, b)| away(&view).dot(away(a)).total_cmp(&away(&view).dot(away(b))));
+    near.map_or_else(String::new, |(side, known)| if known == view { side.into() } else { format!("{side}, turned") })
 }
 
 /// The axes of the part that point most to the right, down and away.

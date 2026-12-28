@@ -99,8 +99,8 @@ fn Overview() -> Element {
     rsx! {
         h3 { "This part" }
         div { class: "shares",
-            for (name, number) in kinds.iter() {
-                i { key: "{name}", style: "flex: {number}" }
+            for (at, (name, number)) in kinds.iter().enumerate() {
+                i { key: "{name}", class: "o{at}", style: "flex: {number}" }
             }
         }
         for (at, (name, number)) in kinds.iter().copied().enumerate() {

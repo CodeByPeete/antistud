@@ -1,9 +1,7 @@
 /* What opens over the app: menus, search and messages. */
 .popover {
   position: absolute;
-  background: var(--menu);
   border-radius: 0.75rem;
-  box-shadow: var(--shadow);
   padding: 0.3125rem;
   z-index: 3;
   overflow: auto;
@@ -39,12 +37,7 @@
 
 .row.colour input {
   appearance: none;
-  width: 1.75rem;
-  height: 1.125rem;
-  padding: 0;
-  border: 1px solid var(--line);
   border-radius: 0.3125rem;
-  background: none;
   cursor: pointer;
 }
 
@@ -135,8 +128,6 @@
   left: 50%;
   bottom: 4.75rem;
   transform: translateX(-50%);
-  background: var(--menu);
-  box-shadow: var(--shadow);
   border-radius: 0.625rem;
   padding: 0.5rem 0.75rem;
   width: max-content;

@@ -107,20 +107,11 @@ pub fn Setting(
                 }
             }
         }
-        Kind::Choice(choices) => rsx! {
+        Kind::Choice(choices) | Kind::Suggested(choices) => rsx! {
             Select {
                 label,
                 help,
-                options: choices.iter().map(|choice| [choice.id.to_owned(), choice.label.to_owned()]).collect::<Vec<_>>(),
-                value,
-                onchange: set,
-            }
-        },
-        Kind::Suggested(choices) => rsx! {
-            Select {
-                label,
-                help,
-                is_open: true,
+                is_open: matches!(kind, Kind::Suggested(_)),
                 options: choices.iter().map(|choice| [choice.id.to_owned(), choice.label.to_owned()]).collect::<Vec<_>>(),
                 value,
                 onchange: set,

@@ -247,15 +247,18 @@
   font-weight: 500;
 }
 
-.axis.x {
+.axis.x,
+.sketches .x {
   color: var(--ax);
 }
 
-.axis.y {
+.axis.y,
+.sketches .y {
   color: var(--ay);
 }
 
-.axis.z {
+.axis.z,
+.sketches .z {
   color: var(--az);
 }
 

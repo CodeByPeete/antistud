@@ -163,10 +163,6 @@
   overflow: hidden;
 }
 
-.app.no-text .work {
-  grid-template-rows: minmax(0, 1fr) 2.3125rem;
-}
-
 .panel > h3:first-child,
 .panel > .heading:first-child h3 {
   margin-top: 2px;
@@ -238,7 +234,7 @@
   grid-template-rows: 3.25rem minmax(0, 1fr);
 }
 
-.app.no-views.no-text .work {
+.app.no-text .work {
   grid-template-rows: minmax(0, 1fr) 2.3125rem;
 }
 

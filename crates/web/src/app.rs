@@ -251,21 +251,15 @@ impl App {
         if window::asks_for(self, command) {
             return None;
         }
-        let mut viewing = self.viewing.peek().clone();
-        let done = self.change(|editor| editor.run(&mut viewing, command.id))?;
-        self.look(viewing);
-        Some(done)
+        self.told(self.work(|editor, viewing| editor.run(viewing, command.id)))
     }
 
     /// The same with what the command has to know. Says why it couldn't be done.
-    pub fn run_with(mut self, command: Command, setup: &Setup) -> Result<Done, Problem> {
+    pub fn run_with(self, command: Command, setup: &Setup) -> Result<Done, Problem> {
         if window::asks_with(self, command, setup) {
             return Ok(Done::default());
         }
-        let mut viewing = self.viewing.peek().clone();
-        let done = self.editor.write().run_with(&mut viewing, command.id, setup)?;
-        self.look(viewing);
-        Ok(done)
+        self.work(|editor, viewing| editor.run_with(viewing, command.id, setup))
     }
 
     /// The same for what is known already. Tells the user why it couldn't be done.
@@ -275,13 +269,16 @@ impl App {
         }
     }
 
-    /// Looks at the parts like this after a command. A tool that waits for its settings is shown.
-    fn look(mut self, mut viewing: Viewing) {
+    /// Changes the parts and how they are looked at. A tool that waits for its settings is shown then.
+    fn work<T>(mut self, work: impl FnOnce(&mut Editor, &mut Viewing) -> Result<T, Problem>) -> Result<T, Problem> {
+        let mut viewing = self.viewing.peek().clone();
+        let done = work(&mut self.editor.write(), &mut viewing)?;
         if self.editor.peek().part().is_some_and(|part| part.trial().is_some()) {
             (viewing.places.right, viewing.places.tools) = (true, true);
             viewing.places.narrow = NarrowPlace::Change;
         }
         self.viewing.set(viewing);
+        Ok(done)
     }
 
     /// Does what a command asks the page for. Says whether that was possible.
@@ -381,10 +378,8 @@ impl App {
     /// Lets the user choose a picture and puts it into the text of the part.
     async fn embed_picture(self) {
         if let Some(file) = self.choose(".png").await {
-            let mut viewing = self.viewing.peek().clone();
-            let done = self.change(|editor| editor.embed_picture(&mut viewing, &file.name, &file.content));
-            self.look(viewing);
-            if let Some(message) = done.and_then(|done| done.message) {
+            let done = self.work(|editor, viewing| editor.embed_picture(viewing, &file.name, &file.content));
+            if let Some(message) = self.told(done).and_then(|done| done.message) {
                 self.say(message);
             }
         }

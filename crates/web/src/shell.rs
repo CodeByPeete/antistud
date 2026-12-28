@@ -41,8 +41,10 @@ pub fn Shell() -> Element {
     let places = use_viewing(|viewing| viewing.places)();
     let is_empty = use_memo(move || app.editor.read().part().is_none());
     let is_beside = places.text && places.views && places.text_side != TextSide::Below;
+    let mut carried = app.carried;
     let class = [
         ("app", true),
+        ("carrying", carried.read().is_some()),
         ("no-left", !places.left),
         ("no-right", !places.right),
         ("no-text", !places.text),
@@ -61,7 +63,6 @@ pub fn Shell() -> Element {
         |name: &str, now: f64, usual: f64| if now == usual { String::new() } else { format!("{name}: {now}px;") };
     let left = width("--l", places.left_width, usual.left_width);
     let right = width("--r", places.right_width, usual.right_width);
-    let mut carried = app.carried;
     let drop_files = move |event: DragEvent| {
         event.prevent_default();
         let Some(event) = event.try_as_web_event() else { return };
@@ -75,7 +76,7 @@ pub fn Shell() -> Element {
         div {
             style: "{left}{right}",
             onpointerdown: move |event| close_popover(app, &event),
-            class: if carried.read().is_some() { "{class} carrying" } else { "{class}" },
+            class,
             ondragover: |event| event.prevent_default(),
             ondrop: drop_files,
             // A view has taken it by now.

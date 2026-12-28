@@ -134,50 +134,33 @@
 }
 
 .shares i {
-  border-radius: 0.1875rem;
-  background: var(--ink);
   min-width: 0.25rem;
-}
-
-.shares i:nth-child(2) {
-  opacity: 0.6;
-}
-
-.shares i:nth-child(3) {
-  opacity: 0.36;
-}
-
-.shares i:nth-child(4) {
-  opacity: 0.22;
-}
-
-.shares i:nth-child(n + 5) {
-  opacity: 0.14;
 }
 
 .dot {
   width: 0.5rem;
   height: 0.5rem;
-  border-radius: 0.1875rem;
-  background: var(--ink);
 }
 
-.dot[class*=" o"] {
+/* The less there is of a kind, the paler it is. */
+:where(.shares i, .dot) {
+  border-radius: 0.1875rem;
+  background: var(--ink);
   opacity: 0.14;
 }
 
-.dot.o0 {
+.o0 {
   opacity: 1;
 }
 
-.dot.o1 {
+.o1 {
   opacity: 0.6;
 }
 
-.dot.o2 {
+.o2 {
   opacity: 0.36;
 }
 
-.dot.o3 {
+.o3 {
   opacity: 0.22;
 }
