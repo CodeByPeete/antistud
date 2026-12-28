@@ -1,8 +1,9 @@
 // The views and their places: directions, layouts, dividers, menus, closing, storing, and narrow pages.
 async (page, url, pictures, start) => {
-  const { check, openFile, done } = await start(), shot = (name) => page.screenshot({ path: `${pictures}/views-${name}.png` });
-  await openFile('brick.dat', { library: 'parts/3010.dat' }); await page.waitForTimeout(1200); await shot('one');
+  const { check, openFile, ready, done } = await start(), shot = (name) => page.screenshot({ path: `${pictures}/views-${name}.png` });
+  const open = async () => { await openFile('brick.dat', { library: 'parts/3010.dat' }); await page.waitForTimeout(1200); };
   const names = () => page.locator('.view-name').allTextContents();
+  check('nothing of views without a part', (await names()).length + await page.locator('.dock, .view-tools, .status').count() === 0); await open(); await shot('one');
   check('one view', (await names()).join() === 'Three quarters', await names());
   const menu = async (at, name) => { await page.locator('.view-tools button').nth(at).click(); if (name) await page.getByRole('button', { name }).first().click(); await page.waitForTimeout(400); };
   const box = (selector, nth = 0) => page.locator(selector).nth(nth).boundingBox();
@@ -53,11 +54,11 @@ async (page, url, pictures, start) => {
 
   // proves: RND-043 INT-354: layouts that are kept, and everything after a new start
   await menu(0, 'Two views'); await menu(0, 'Save this layout'); await menu(0, 'One view'); await menu(0, 'My layout 1'); check('a kept layout', (await names()).length === 2, await names());
-  await run('Zoom in by turning'); await page.goto(url); await page.waitForTimeout(1200);
+  await run('Zoom in by turning'); await page.goto(url); await ready(); await open();
   check('the next time', (await names()).length === 2 && near((await box('.side.left')).width, left.width + 60), await names());
 
   // 1000 and 640 pixels
-  await page.setViewportSize({ width: 900, height: 700 }); await page.goto(url); await page.waitForTimeout(900); await shot('900');
+  await page.setViewportSize({ width: 900, height: 700 }); await page.goto(url); await ready(); await open(); await shot('900');
   check('the left side is closed', (await box('.side.left')).width <= 8, await box('.side.left'));
   // Every tool of the hand can be reached, however little room there is.
   const reached = () => page.evaluate(() => { const [dock, views] = ['.dock', '.views'].map((name) => document.querySelector(name).getBoundingClientRect()), inside = (a, b) => a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom; return inside(dock, views) && [...document.querySelectorAll('.dock button')].every((button) => inside(button.getBoundingClientRect(), dock)); });
