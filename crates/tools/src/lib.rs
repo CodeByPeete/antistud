@@ -26,6 +26,7 @@ mod settings;
 mod slant;
 mod slice;
 mod solids;
+mod sort;
 mod sound;
 mod sweep;
 mod text;
@@ -53,6 +54,7 @@ pub use settings::{Axes, Choice, Field, Kind, Lines, Meant, SettingValue, Settin
 pub use slant::Slant;
 pub use slice::Slice;
 pub use solids::{Bodies, CombineSolids};
+pub use sort::{Sort, reorder};
 pub use sweep::Sweep;
 pub use text::{Background, Fonts, MakeText, Unreadable};
 pub use tool::{Count, Hidden, Input, NewFile, Operation, Output, Refusal, Section, Select, Tool};
@@ -69,6 +71,7 @@ pub const TOOLS: &[Tool] = &[
     Tool::of::<RandomColours>(),
     Tool::of::<RemoveColours>(),
     Tool::of::<Round>(),
+    Tool::of::<Sort>(),
     Tool::of::<FindOverlaps>(),
     Tool::of::<CutCrossing>(),
     Tool::of::<Slice>(),

@@ -24,7 +24,7 @@ Arrows only point down.
 |---|---|---|
 | `decimal` | exact numbers with the original's rules, formulas | everything else |
 | `mesh` | points, planes, placements, `VertexKey`, geometry | LDraw |
-| `ldraw` | the file language, colours, the library, drawing context, `flatten` | screens |
+| `ldraw` | the file language, colours, the library, drawing context, `flatten`, inlining, checks and repairs | screens |
 | `tools` | Operations, `Selection`, moving what is selected | screens |
 | `viewport` | drawing models and finding what is under a point | LDraw, this app |
 | `editor` | open parts, history, commands, settings, `Stage` (parts to models), jobs, `Store` | pages, files |
@@ -46,6 +46,18 @@ Arrows only point down.
   comparison becomes a lookup, which is what makes the tools fast.
 - **What a saved file means stays; what the original's program does wrong is fixed.** Lines of the LDraw standard follow
   the standard, `!LPE` lines the original. Every difference on purpose is in `oracle/fixes.tsv`.
+- **Checks follow the Document.** `Checks` keeps what it learned about each line by its id and looks only at what changed,
+  so the text, the header, the command line and typing ask the same thing at no cost. An issue is a kind and a line, never
+  a text; `fix` answers with an Edit like any tool, so repairs are undone and previewed like everything else.
+- **The text editor owns nothing.** `js/text.js` tells whole changed lines, `editor` turns them into one Edit, and the
+  page shows what came of it. So several cursors, tied points and tools that are tried out need no second way to write.
+  For each line on the screen it asks how it looks; only `ldraw` knows what the words of a line are.
+- **One selection.** The lines of the text cursor are the selection of the part. Commands for lines work on the same
+  lines whether they were chosen in the text or in the picture. If a change takes the line of the cursor away, the part
+  itself moves the cursor to where the text shows it.
+- **One row for each kind.** Kinds of issues, statements of the header and commands for the text are rows of a table with
+  everything that belongs to them, so a new one is a row and can't be forgotten anywhere.
+- **Files of the official library can only be looked at**, as in the original; they change on `library.ldraw.org`.
 - **Drawing caches by chunk**: `Painter` cuts a part where the ids of its lines say so, so that a change draws one chunk
   again, wherever it happens.
 - **Pointing reads the same scene that is drawn**: every `Model` makes one tree of its own when it is first asked, which
@@ -72,7 +84,7 @@ Arrows only point down.
 | Crate | Why |
 |---|---|
 | `dioxus` | the page in Rust with real elements, so that keyboards and screen readers work |
-| CodeMirror 6 (JavaScript) | no Rust text editor is near it for other alphabets, phones and screen readers; it only shows the Document |
+| CodeMirror 6 (JavaScript) | no Rust text editor is near it for other alphabets, phones and screen readers; it only shows the Document. Modules: state, view, commands, autocomplete |
 | `wgpu`, `bytemuck` | one drawing code for WebGPU and WebGL2 |
 | `imbl` | persistent list behind Document and History |
 | `ethnum` | 256-bit steps of exact numbers |

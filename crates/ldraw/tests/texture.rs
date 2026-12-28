@@ -150,7 +150,7 @@ fn the_same_picture_lines_are_wrong() {
         if ours != theirs(number, "Invalid TEXMAP format") {
             different.push(format!("{} {}", if ours { "only ours:" } else { "only theirs:" }, line.text()));
         }
-        let is_nameless = matches!(line.meaning(), Meaning::Faulty(Fault::WordCount { found: 2, needed: 3 }));
+        let is_nameless = matches!(line.meaning(), Meaning::Faulty(Fault::Unnamed));
         assert_eq!(is_nameless, theirs(number, "2 of 3 arguments specified"), "{}", line.text());
     }
     same(&job, different);

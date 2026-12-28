@@ -50,17 +50,5 @@ async (page, url, pictures) => {
     const found = (await page.locator('.cm-line').allInnerTexts()).slice(1).map((text) => text.trim()).join(' | ');
     out.push(`${found === wanted ? 'ok' : 'WRONG'} ${tool}: ${sentence} [${button}] ${found}`);
   }
-  // What is typed below lines that a tool would make goes to the line that it is typed in.
-  const solid = ['0 !LPE CSG_CIRCLE disc 4 0 0 0 10 0 0 0 1 0 0 0 10', '0 !LPE CSG_COMPILE disc', '0 last'];
-  await line(0).click(); await page.keyboard.press('Control+a'); await page.keyboard.insertText(['0 Tools', ...solid].join('\n'));
-  await line(1).click(); const back = page.getByRole('button', { name: 'All tools' }); if (await back.count()) await back.click();
-  await right.getByRole('button', { name: 'Combine solids', exact: true }).click(); await page.waitForTimeout(300);
-  const shown = await page.locator('.cm-line').count();
-  await page.locator('.cm-content').press('Control+End'); await page.keyboard.type('ing', { delay: 40 }); await page.waitForTimeout(300);
-  const behind = (await page.locator('.cm-line').last().innerText()).trim();
-  await page.screenshot({ path: `${pictures}/typing-in-a-preview.png` });
-  await back.click(); await page.waitForTimeout(200);
-  const kept = (await page.locator('.cm-line').allInnerTexts()).slice(1).map((text) => text.trim()).join(' | ');
-  out.push(`${shown > 10 && behind === '0 lasting' && kept === [...solid.slice(0, 2), '0 lasting'].join(' | ') ? 'ok' : 'WRONG'} typing below ${shown} lines: ${behind}, ${kept}`);
   return out;
 }

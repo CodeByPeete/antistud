@@ -1,8 +1,10 @@
 use dioxus::prelude::*;
-use editor::{Clip, Editor, NarrowPlace, Part, Places, TextSide};
+use editor::{Clip, Editor, NarrowPlace, Part, PartId, Places, TextSide};
 use wasm_bindgen::JsCast;
+use wasm_bindgen::convert::FromWasmAbi;
 use wasm_bindgen::prelude::Closure;
-use web_sys::{ClipboardEvent, KeyboardEvent as Press};
+use wasm_bindgen_futures::spawn_local;
+use web_sys::{ClipboardEvent, DragEvent as Drop, Event as Leave, HtmlElement, KeyboardEvent as Press};
 
 use crate::app::{App, Overlay, use_viewing};
 use crate::controls::{Icon, IconButton, Splitter, Tabs};
@@ -11,7 +13,7 @@ use crate::panels::{Colours, Parts, SelectionPanel, Tools};
 use crate::popover::OpenPopover;
 use crate::text::TextPlace;
 use crate::views::{Canvas, Views};
-use crate::{library, settings, work};
+use crate::{folder, library, settings, work};
 
 /// How wide a side can be, in pixels.
 const SIDES: [f64; 2] = [180.0, 420.0];
@@ -209,26 +211,65 @@ fn Narrow(place: NarrowPlace) -> Element {
     }
 }
 
-/// Hears every key as long as the page is there, wherever the focus is.
+/// Hears every key as long as the page is there, wherever the focus is, and takes files that are dropped on it.
 fn listen(app: App) {
-    let hear = Closure::<dyn Fn(Press)>::new(move |event| press(app, &event)).into_js_value();
-    let take = Closure::<dyn Fn(ClipboardEvent)>::new(move |event| paste(app, &event)).into_js_value();
-    let write = Closure::<dyn Fn()>::new(move || begin_writing(app)).into_js_value();
+    hear("keydown", move |event: Press| press(app, &event));
+    hear("paste", move |event: ClipboardEvent| paste(app, &event));
+    hear("focusin", move |_: Leave| begin_writing(app));
     // On Linux the middle button pastes what was selected last. That is meant for texts, not for turning a view.
-    let keep = Closure::<dyn Fn(web_sys::MouseEvent)>::new(|event: web_sys::MouseEvent| {
-        if event.button() == 1 && !is_text(event.target()) {
+    for name in ["mouseup", "auxclick"] {
+        hear(name, |event: web_sys::MouseEvent| {
+            if event.button() == 1 && !is_text(event.target()) {
+                event.prevent_default();
+            }
+        });
+    }
+    // Without this, the browser would show a dropped file instead of the page.
+    let has_files = |event: &Drop| event.data_transfer().filter(|data| data.types().includes(&"Files".into(), 0));
+    hear("dragover", move |event: Drop| {
+        has_files(&event).into_iter().for_each(|_| event.prevent_default());
+    });
+    hear("drop", move |event: Drop| {
+        let Some(data) = has_files(&event) else { return };
+        event.prevent_default();
+        match folder::part_in(&data) {
+            Some(dropped) => spawn_local(folder::open_dropped(app, &dropped)),
+            None => app.say("Only .dat files can be opened"),
+        }
+    });
+    // The browser asks whether to leave.
+    hear("beforeunload", move |event: Leave| {
+        let editor = app.editor.peek();
+        if editor.can_reopen() || editor.parts().iter().any(|part| part.is_changed()) {
             event.prevent_default();
         }
     });
-    let keep = keep.into_js_value();
+}
+
+fn hear<E: FromWasmAbi + 'static>(name: &str, heard: impl Fn(E) + 'static) {
     if let Some(window) = web_sys::window() {
+        let heard = Closure::<dyn Fn(E)>::new(heard).into_js_value();
         // It only fails for things that are no functions.
-        let _ = window.add_event_listener_with_callback("focusin", write.unchecked_ref());
-        let _ = window.add_event_listener_with_callback("keydown", hear.unchecked_ref());
-        let _ = window.add_event_listener_with_callback("paste", take.unchecked_ref());
-        let _ = window.add_event_listener_with_callback("mouseup", keep.unchecked_ref());
-        let _ = window.add_event_listener_with_callback("auxclick", keep.unchecked_ref());
+        let _ = window.add_event_listener_with_callback(name, heard.unchecked_ref());
     }
+}
+
+/// Keys that every place to type in has a use for.
+const KEYS_FOR_TYPING: [&str; 4] = ["Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X"];
+
+/// The name of the pressed keys, as [`editor::Command::keys`] has it.
+pub fn keys_of(event: &Press) -> String {
+    let mut keys = String::new();
+    let control = event.ctrl_key() || event.meta_key();
+    let key = key(event);
+    // A sign that needs Shift says so itself.
+    let shift = event.shift_key() && (key.chars().count() > 1 || key.chars().all(char::is_alphabetic));
+    for (is_held, name) in [(control, "Ctrl+"), (event.alt_key(), "Alt+"), (shift, "Shift+")] {
+        if is_held {
+            keys.push_str(name);
+        }
+    }
+    keys + &key
 }
 
 /// Runs the command that belongs to the pressed keys, if there is one.
@@ -242,39 +283,35 @@ fn press(mut app: App, event: &Press) {
         focus("[aria-haspopup][aria-expanded=true]");
         return;
     }
-    let control = event.ctrl_key() || event.meta_key();
-    let mut keys = String::new();
-    // A sign like + needs Shift on some keyboards and not on others.
-    let is_sign = event.key().chars().count() == 1 && !event.key().chars().all(char::is_alphanumeric);
-    let shift = event.shift_key() && !is_sign;
-    for (is_held, name) in [(control, "Ctrl+"), (event.alt_key(), "Alt+"), (shift, "Shift+")] {
-        if is_held {
-            keys.push_str(name);
-        }
-    }
-    keys.push_str(&key(event));
+    let keys = keys_of(event);
     if keys == "Ctrl+K" {
         event.prevent_default();
         app.overlay.set(Some(Overlay::Search));
         return;
     }
-    if is_typing() && !control {
+    let field = typed_in();
+    if field.is_some() && (!keys.starts_with("Ctrl+") || KEYS_FOR_TYPING.contains(&&*keys)) {
         return;
     }
     let command = app.settings.peek().command(&keys, &app.editor.peek());
     if let Some(command) = command {
-        // Texts are copied by the browser. What other programs copied only comes with its own event.
-        if keys == PASTE || is_typing() && ["copy", "cut", "paste"].contains(&command.id) {
+        // What other programs copied only comes with its own event.
+        if keys == PASTE {
             return;
         }
         event.prevent_default();
+        // What is typed in a field counts only once it is left. The text is no field.
+        let is_field = |field: &HtmlElement| !field.is_content_editable();
+        if let Some(field) = field.and_then(|field| field.dyn_into().ok()).filter(is_field) {
+            let _ = field.blur().and_then(|()| field.focus());
+        }
         app.run(command.id);
     }
 }
 
 /// Ends adding shapes by hand as soon as somebody goes on in the text.
 fn begin_writing(mut app: App) {
-    if is_in("[contenteditable=true]") && app.viewing.peek().adding.is_some() {
+    if focused("[contenteditable=true]").is_some() && app.viewing.peek().adding.is_some() {
         app.viewing.write().adding = None;
     }
 }
@@ -304,14 +341,18 @@ fn is_text(target: Option<web_sys::EventTarget>) -> bool {
 
 /// Whether keys go into some text.
 pub fn is_typing() -> bool {
-    is_in("input, select, [contenteditable=true]")
+    typed_in().is_some()
 }
 
-/// Whether the focus is on something that a selector matches.
-fn is_in(selector: &str) -> bool {
-    web_sys::window()
-        .and_then(|window| window.document()?.active_element())
-        .is_some_and(|element| element.matches(selector).unwrap_or(false))
+/// Where the keys go, if that is some text.
+fn typed_in() -> Option<web_sys::Element> {
+    focused("input, textarea, select, [contenteditable=true]")
+}
+
+/// What has the focus, if a selector matches it.
+fn focused(selector: &str) -> Option<web_sys::Element> {
+    let element = web_sys::window()?.document()?.active_element()?;
+    element.matches(selector).unwrap_or(false).then_some(element)
 }
 
 /// What a key is called in the keys of a command.
@@ -339,21 +380,19 @@ fn Top() -> Element {
     let editor = app.editor.read();
     let is_ready = |id: &str| editor::commands().any(|command| command.id == id && command.is_ready(&editor));
     let shown = editor.part().map(|part| part.id());
+    let held = use_signal(|| None);
     rsx! {
         header { class: "top",
             IconButton { icon: "panel-left", label: "Left side", onclick: move |()| app.run("left-side") }
             div { class: "open-parts", role: "tablist",
                 for part in editor.parts() {
-                    button {
+                    OpenPart {
                         key: "{part.id():?}",
-                        role: "tab",
-                        class: if Some(part.id()) == shown { "open-part on" } else { "open-part" },
-                        aria_selected: Some(part.id()) == shown,
-                        onclick: { let id = part.id(); move |_| app.editor.write().show(id) },
-                        "{part.name()}"
-                        if part.is_changed() {
-                            i { class: "stud", title: "Not saved yet" }
-                        }
+                        id: part.id(),
+                        name: part.name().to_owned(),
+                        is_shown: Some(part.id()) == shown,
+                        is_changed: part.is_changed(),
+                        held,
                     }
                 }
             }
@@ -366,6 +405,42 @@ fn Top() -> Element {
                 IconButton { icon: id, label: title, keys, disabled: !is_ready(id), onclick: move |()| app.run(id) }
             }
             IconButton { icon: "panel-right", label: "Right side", onclick: move |()| app.run("right-side") }
+        }
+    }
+}
+
+/// An open part in the row of parts. It can be dragged to another place there.
+#[component]
+fn OpenPart(id: PartId, name: String, is_shown: bool, is_changed: bool, held: Signal<Option<PartId>>) -> Element {
+    let mut app = crate::app::use_app();
+    let mut close = move || {
+        let shown = app.editor.peek().part().map(|part| part.id());
+        app.editor.write().show(id);
+        app.run("close");
+        shown.into_iter().for_each(|shown| app.editor.write().show(shown));
+    };
+    rsx! {
+        div {
+            class: if is_shown { "open-part on" } else { "open-part" },
+            draggable: true,
+            ondragstart: move |_| held.set(Some(id)),
+            ondragend: move |_| held.set(None),
+            ondragover: move |event| if held().is_some() { event.prevent_default() },
+            ondrop: move |_| {
+                if let Some(held) = held.take() {
+                    app.editor.write().move_part(held, id);
+                }
+            },
+            onauxclick: move |event| if event.trigger_button() == Some(dioxus::html::input_data::MouseButton::Auxiliary) { close() },
+            button { role: "tab", aria_selected: is_shown, onclick: move |_| app.editor.write().show(id),
+                "{name}"
+                if is_changed {
+                    i { class: "stud", title: "Not saved yet" }
+                }
+            }
+            button { class: "close", aria_label: "Close {name}", title: "Close", onclick: move |_| close(),
+                Icon { name: "close" }
+            }
         }
     }
 }

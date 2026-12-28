@@ -14,6 +14,7 @@ use crate::{Editor, Problem, Viewing};
 impl Editor {
     /// Takes hold of what is selected, to move it.
     pub fn grab(&mut self, viewing: &Viewing) -> Result<(), Problem> {
+        self.writable()?;
         let part = self.part().ok_or(Problem::NoPart)?;
         let (document, selection, tidy) = (part.document(), part.selection(), viewing.snap.tidy());
         if selection.is_empty() {

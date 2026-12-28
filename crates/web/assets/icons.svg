@@ -3,6 +3,7 @@
   <symbol id="align" viewBox="0 0 20 20"><path d="M4 3v14M7 6h9v3H7zM7 12h5v3H7z" opacity=".42"/><path d="M4 3v14"/></symbol>
   <symbol id="angle" viewBox="0 0 20 20"><path d="M4 16h12M4 16 13 5M10 16a6 6 0 0 0-2-4.6" opacity=".42"/><path d="M10 16a6 6 0 0 0-2-4.6"/></symbol>
   <symbol id="back" viewBox="0 0 20 20"><path d="M12 5l-5 5 5 5"/></symbol>
+  <symbol id="close" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8"/></symbol>
   <symbol id="cloud" viewBox="0 0 20 20"><path d="M10 4v8M7 9l3 3 3-3M4 15h12"/></symbol>
   <symbol id="colour" viewBox="0 0 20 20"><path d="M10 3s5 5.5 5 9a5 5 0 0 1-10 0c0-3.5 5-9 5-9"/></symbol>
   <symbol id="combine-solids" viewBox="0 0 20 20"><path d="M4 8a4 4 0 1 1 6 3.5V16h7V8h-5.2" opacity=".42"/><path d="M12 8h5v8h-7v-4.5"/></symbol>

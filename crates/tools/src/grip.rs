@@ -155,9 +155,14 @@ impl Grip {
         self.shapes.iter().map(|held| held.line)
     }
 
+    /// How many lines move.
+    pub fn len(&self) -> usize {
+        self.shapes.len() + self.wholes.len()
+    }
+
     /// Whether nothing would move.
     pub fn is_empty(&self) -> bool {
-        self.shapes.is_empty() && self.wholes.is_empty()
+        self.len() == 0
     }
 
     /// The names of the files that move.

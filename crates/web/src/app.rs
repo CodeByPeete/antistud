@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 use editor::{Command, Editor, NarrowPlace, PartId, Problem, Request, Settings, Viewing};
-use ldraw::Document;
+use ldraw::{Document, Found};
 use tools::Setup;
 use wasm_bindgen_futures::spawn_local;
 
@@ -59,8 +59,10 @@ impl App {
     pub fn provide() -> Self {
         use_context_provider(|| {
             let mut settings = settings::load();
+            let mut editor = Editor::new();
+            editor.today = settings::today;
             Self {
-                editor: Signal::new(Editor::new()),
+                editor: Signal::new(editor),
                 viewing: Signal::new(std::mem::take(&mut settings.viewing)),
                 settings: Signal::new(settings),
                 message: Signal::new(None),
@@ -126,6 +128,22 @@ impl App {
     pub fn copy(self, text: String) {
         self.say("Copied");
         spawn_local(give(self, text));
+    }
+
+    /// Opens the file that a reference names.
+    pub fn open_by_name(mut self, name: &str) {
+        let found = self.editor.peek().library().find(name);
+        match found {
+            Found::Here(file, _) | Found::NotLoaded(file) => {
+                let is_it = |part: &&editor::Part| part.file() == Some(&file);
+                let open = self.editor.peek().parts().iter().find(is_it).map(|part| part.id());
+                match open {
+                    Some(part) => self.editor.write().show(part),
+                    None => self.open_from_library(file.path.to_string()),
+                }
+            }
+            Found::Missing => self.say("This file doesn't exist"),
+        }
     }
 
     /// Opens a file of the library.

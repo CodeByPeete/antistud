@@ -69,6 +69,8 @@ pub enum Fault {
     Slash,
     /// The texture command has a mistake.
     Texture,
+    /// The picture has no name.
+    Unnamed,
 }
 
 /// A line of type 1.
@@ -80,6 +82,25 @@ pub struct Reference {
     pub placement: Placement<Decimal>,
     /// The file name as written.
     pub name: String,
+}
+
+impl Reference {
+    /// The same file after a movement. An axis that would get lost keeps its length, as the file would be flat then.
+    pub fn moved(&self, by: &Placement<Decimal>) -> Self {
+        let mut placement = *by * self.placement;
+        for (axis, _) in lost_axes(&placement.matrix).into_iter().enumerate().filter(|(_, is_lost)| *is_lost) {
+            placement.matrix.0[axis].0[axis] = Decimal::ONE;
+        }
+        Self { placement, ..self.clone() }
+    }
+}
+
+/// Which axes a matrix leaves nothing of once it is written.
+pub(crate) fn lost_axes(matrix: &Matrix<Decimal>) -> [bool; 3] {
+    let least = Decimal::new(1, 5);
+    let is_empty = |vector: Vector<Decimal>| vector.0.iter().all(|value| tidy(*value).abs() < least);
+    let columns = matrix.columns();
+    [0, 1, 2].map(|axis| is_empty(matrix[axis]) || tidy(matrix[axis][axis]).abs() < least && is_empty(columns[axis]))
 }
 
 /// What the points of a [`Shape`] make.

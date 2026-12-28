@@ -133,7 +133,7 @@ fn a_change_ends_a_movement_and_going_back_leaves_no_trace() {
     bench.run("move-now");
     let by = Placement::at(at(0, 0, 5));
     bench.editor.drag(&by).unwrap();
-    bench.editor.write(1..1, &["0 typed"], Step::New).unwrap();
+    bench.editor.write(&[(1..1, vec!["0 typed"])], Step::New).unwrap();
     assert_eq!(bench.editor.drag(&Placement::at(at(0, 0, 9))), Err(Problem::NothingMoves));
     assert_eq!(bench.text(), format!("{moved}\n0 typed"));
     bench.run("undo");

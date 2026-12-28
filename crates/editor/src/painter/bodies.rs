@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ldraw::{Colour, Detail, Document, Form, Line, LineId, Meaning, Solid, compile};
+use ldraw::{Colour, Document, Form, Line, LineId, Meaning, Solid, SolidDetail, compile};
 use mesh::Vector;
 
 /// Triangles that belong to a line, each with its colour.
@@ -13,14 +13,14 @@ pub type Body = Arc<[(Colour, [Vector<f32>; 3])]>;
 #[derive(Default)]
 pub struct Bodies {
     /// The lines they are made of, and how exactly.
-    source: (Vec<Arc<Line>>, Option<Detail>),
+    source: (Vec<Arc<Line>>, Option<SolidDetail>),
     /// By the line that puts them somewhere.
     pub by_line: HashMap<LineId, Body>,
 }
 
 impl Bodies {
     /// Calculates them again if they aren't those of this document.
-    pub fn refresh(&mut self, document: &Document, detail: Detail) {
+    pub fn refresh(&mut self, document: &Document, detail: SolidDetail) {
         let source = (source(document), Some(detail));
         let is_same = |(a, b): (&Arc<Line>, &Arc<Line>)| Arc::ptr_eq(a, b);
         if source.1 == self.source.1
@@ -44,7 +44,7 @@ fn source(document: &Document) -> Vec<Arc<Line>> {
 }
 
 /// What the bodies that a file shows look like.
-pub fn bodies(document: &Document, detail: Detail) -> HashMap<LineId, Body> {
+pub fn bodies(document: &Document, detail: SolidDetail) -> HashMap<LineId, Body> {
     let mut found: HashMap<LineId, Vec<_>> = HashMap::new();
     for body in compile(document, detail) {
         for (corners, origin) in body.triangles() {

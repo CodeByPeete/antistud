@@ -9,8 +9,8 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use ldraw::{
-    Audience, Backdrop, Colour, DataLimit, Detail, Document, Drawn, FileKey, Library, Line, LineId, Meaning, Outline,
-    Palette, flatten,
+    Audience, Backdrop, Colour, DataLimit, Document, Drawn, FileKey, Library, Line, LineId, Meaning, Outline, Palette,
+    SolidDetail, flatten,
 };
 use mesh::{Bounds, Matrix, Placement, Vector, VertexKey};
 use tools::Selection;
@@ -37,7 +37,7 @@ pub struct Subject<'a> {
     /// Lines that a tool would add or change.
     pub preview: &'a BTreeSet<LineId>,
     /// How exactly its solid bodies are calculated.
-    pub detail: Detail,
+    pub detail: SolidDetail,
     /// What everything depends on.
     pub setup: &'a Setup,
 }

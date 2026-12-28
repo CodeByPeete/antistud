@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use decimal::Decimal;
-use ldraw::{Detail, FileKey};
+use ldraw::{FileKey, SolidDetail};
 use mesh::{Bounds, Placement, Vector};
 use viewport::{Camera, Layer, Look, Scene};
 
@@ -64,7 +64,7 @@ impl Stage {
             selection: part.selection(),
             hidden: part.hidden(),
             preview: part.preview().unwrap_or(&nothing),
-            detail: if part.is_moving() { Detail::Draft } else { Detail::Full },
+            detail: if part.is_moving() { SolidDetail::Draft } else { SolidDetail::Full },
             setup: &setup,
         });
         (self.part, self.scene, self.range) = (Some(part.id()), painting.scene, painting.range);

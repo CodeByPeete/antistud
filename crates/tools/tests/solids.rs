@@ -11,7 +11,7 @@ use std::time::Instant;
 use common::Given;
 use decimal::Decimal;
 use ldraw::{
-    Colour, Detail, Document, Drawn, Form, Library, Meaning, Place, Solid, SolidOperation, SolidSetting, compile,
+    Colour, Document, Drawn, Form, Library, Meaning, Place, Solid, SolidDetail, SolidOperation, SolidSetting, compile,
 };
 use mesh::{Matrix, Placement, Sweep, Vector};
 use oracle::Job;
@@ -317,7 +317,7 @@ fn bodies_move_in_the_same_way() {
 
 /// How many triangles the first body that is shown has, reduced and as calculated.
 fn counts(text: &str) -> [usize; 2] {
-    let shown = &compile(&Document::parse(text), Detail::Full)[0];
+    let shown = &compile(&Document::parse(text), SolidDetail::Full)[0];
     [shown.reduced().len(), shown.triangles().count()]
 }
 
@@ -471,7 +471,7 @@ fn a_draft_is_rougher_and_knows_where_surfaces_come_from() {
                 0 !LPE CSG_CYLINDER b 2 0 -20 0 5 0 0 0 40 0 0 0 5\n0 !LPE CSG_DIFFERENCE a b c\n0 !LPE CSG_COMPILE c";
     let part = Document::parse(text);
     let lines: Vec<_> = part.lines().map(|line| line.id()).collect();
-    for (detail, segments) in [(Detail::Full, 48), (Detail::Draft, 12)] {
+    for (detail, segments) in [(SolidDetail::Full, 48), (SolidDetail::Draft, 12)] {
         let shown = compile(&part, detail);
         assert_eq!((shown.len(), shown[0].line), (1, lines[4]));
         let walls = shown[0].triangles().filter(|(_, origin)| origin.line == lines[2]);
@@ -496,7 +496,7 @@ fn compiling_is_fast() {
         let part = part(job);
         let run = || {
             let start = Instant::now();
-            let count: usize = compile(&part, Detail::Full).iter().map(|body| body.reduced().len()).sum();
+            let count: usize = compile(&part, SolidDetail::Full).iter().map(|body| body.reduced().len()).sum();
             (start.elapsed().as_secs_f64() * 1000.0, count)
         };
         // Other programs on the machine can only make it slower.
@@ -566,6 +566,6 @@ fn many_bodies_can_be_joined() {
         let offset = 10 << step;
         writeln!(text, "0 !LPE CSG_TRANSFORM a b 1 {offset} 0 0 1 0 0 0 1 0 0 0 1\n0 !LPE CSG_UNION a b a").unwrap();
     }
-    let shown = compile(&Document::parse(&(text + "0 !LPE CSG_COMPILE a")), Detail::Full);
+    let shown = compile(&Document::parse(&(text + "0 !LPE CSG_COMPILE a")), SolidDetail::Full);
     assert_eq!(shown[0].triangles().count(), 12 << 14);
 }

@@ -615,3 +615,17 @@ empty-subparts-more.select-pick	only theirs: line 17	a file that was picked once
 3001.quad5-invalid.hand	only ours:   3 16 10 0 0 2 2 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
 3001.quad5-invalid.hand	only theirs: 3 16 2 2 0 0 10 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
 3001.quad5-invalid.hand	only theirs: 3 16 10 0 0 0 0 0 2 2 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+empty_subfiles.problems	only theirs: 19 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+fulltest.problems	only theirs: 89 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+fulltest.problems	only theirs: 89 W03	a missing file isn't empty too; the line says already that the file doesn't exist
+fulltest.problems	only theirs: 92 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+fulltest.problems	only theirs: 92 W03	a missing file isn't empty too; the line says already that the file doesn't exist
+mirror.problems	only theirs: 4 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+non-existent-files.problems	only theirs: 10 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+non-existent-files.problems	only theirs: 10 W03	a missing file isn't empty too; the line says already that the file doesn't exist
+subfilecompile.problems	only theirs: 25 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+texmap_example.problems	only theirs: 22 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+symsplitter.problems	only theirs: 445 E24	the quad is flat, but three corners lie on a line; the missing angle there counted as a bend
+symsplitter.problems	only ours: 445 E34	the quad is flat, but three corners lie on a line; the missing angle there counted as a bend
+symsplitter.problems	only theirs: 501 E24	the quad is flat, but three corners lie on a line; the missing angle there counted as a bend
+symsplitter.problems	only ours: 501 E34	the quad is flat, but three corners lie on a line; the missing angle there counted as a bend

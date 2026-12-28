@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, Compiled, Detail, Edit, LineId, Meaning, Place, Shape, Solid, compile};
+use ldraw::{Change, Compiled, Edit, LineId, Meaning, Place, Shape, Solid, SolidDetail, compile};
 use mesh::Vector;
 
 use crate::settings::{choice, settings};
@@ -38,7 +38,7 @@ impl Operation for CombineSolids {
         if shown.is_empty() {
             return Err(Refusal::Impossible("The part has no line that shows a solid body".into()));
         }
-        let bodies = compile(input.document, Detail::Full);
+        let bodies = compile(input.document, SolidDetail::Full);
         let bodies: HashMap<LineId, Compiled> = bodies.into_iter().map(|body| (body.line, body)).collect();
         if self.bodies == Bodies::Selected {
             let is_selected = |line| input.selection.lines.contains(&line);

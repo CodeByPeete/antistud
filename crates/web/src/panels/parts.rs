@@ -1,5 +1,4 @@
 use dioxus::prelude::*;
-use ldraw::Found;
 
 use crate::app::use_app;
 use crate::controls::{IconButton, Row};
@@ -19,12 +18,10 @@ pub fn Parts() -> Element {
                 text: name.clone(),
                 note: if count > 1 { count.to_string() } else { String::new() },
                 hint: "Open it",
+                line: format!("1 16 0 0 0 1 0 0 0 1 0 0 0 1 {name}"),
                 onclick: {
-                    let found = editor.library().find(&name);
-                    move |()| match &found {
-                        Found::Here(file, _) | Found::NotLoaded(file) => app.open_from_library(file.path.to_string()),
-                        Found::Missing => app.say("This file doesn't exist"),
-                    }
+                    let name = name.clone();
+                    move |()| app.open_by_name(&name)
                 },
             }
             IconButton {

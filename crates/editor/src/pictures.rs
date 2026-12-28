@@ -131,7 +131,7 @@ mod tests {
         editor.change_picture(Step::New, |picture| picture.path = String::from("b.png")).unwrap();
         editor.run(&mut viewing, "undo").unwrap();
         assert_eq!(editor.picture().unwrap().1.path, ".png", "each change is one step");
-        editor.write(2..2, &["0 !LPE PNG 1 2 3 4 5 6 7 8 c.png"], Step::New).unwrap();
+        editor.write(&[(2..2, vec!["0 !LPE PNG 1 2 3 4 5 6 7 8 c.png"])], Step::New).unwrap();
         let mut paths = Vec::new();
         for id in ["next-picture", "next-picture", "previous-picture", "previous-picture"] {
             editor.run(&mut viewing, id).unwrap();
@@ -164,9 +164,9 @@ mod tests {
             None,
             Document::parse("0 !LPE PNG 0 0 0 0 0 0 1 1 a.png\n0 !LPE PNG 0 0 0 0 0 0 1 1 b.png"),
         );
-        editor.write(1..2, &["0 !LPE PNG 0 0 0 0 0 0 1 1 c.png"], Step::New).unwrap();
+        editor.write(&[(1..2, vec!["0 !LPE PNG 0 0 0 0 0 0 1 1 c.png"])], Step::New).unwrap();
         assert_eq!(editor.picture().unwrap().1.path, "c.png");
-        editor.write(0..1, &["0 !LPE PNG 0 0 0 0 0 x 1 1 a.png"], Step::New).unwrap();
+        editor.write(&[(0..1, vec!["0 !LPE PNG 0 0 0 0 0 x 1 1 a.png"])], Step::New).unwrap();
         assert_eq!(editor.picture().unwrap().1.path, "c.png", "a wrong number is only a comment");
     }
 

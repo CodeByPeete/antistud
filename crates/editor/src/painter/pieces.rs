@@ -1,7 +1,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use ldraw::{Audience, Colour, DEEPEST, Definition, Detail, Drawn, FileKey, Found, Item, LineId, Reference};
+use ldraw::{Audience, Colour, DEEPEST, Definition, Drawn, FileKey, Found, Item, LineId, Reference, SolidDetail};
 use mesh::{Placement, Vector, VertexKey};
 use tools::Selection;
 use viewport::{Instance, Layer, Mark, Model, Occasion, Tag};
@@ -191,7 +191,7 @@ impl<'a> Maker<'a> {
         let meaning = |item: &Item| Some(document.line_at(item.position)?.meaning());
         let mut folds = Folds::default();
         folds.exchange(std::iter::empty(), Fold::all(outline.items.iter().filter_map(meaning)));
-        let bodies = bodies(document, Detail::Full);
+        let bodies = bodies(document, SolidDetail::Full);
         let mut brushes = Brushes::new(self.tones(), &folds, self.setup.needs.borders.then_some(Layer::InnerBorder));
         for item in outline.items.iter().filter(|item| is_drawn(item)) {
             let print = item.texture.and_then(|at| prints[at].as_ref());
