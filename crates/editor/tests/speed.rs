@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use decimal::Decimal;
 use editor::{Aim, Combine, Editor, Stage, Step, Theme, Viewing, Zone};
-use ldraw::Document;
+use ldraw::{Change, Document, Place};
 use mesh::{Matrix, Placement, Vector};
 use tools::{Selection, keyed};
 use viewport::{Area, Camera, Covering, Frame, HitKind, Instance, Layer, Scene, Shot};
@@ -179,6 +179,21 @@ fn large_parts_answer_within_a_frame() {
             editor.drag(&Placement { matrix, offset }).unwrap();
         });
     }
+    let turned = editor.part().unwrap().document().clone();
+    editor.put_back();
+    let document = editor.part().unwrap().document();
+    for (name, document) in [("write every shape", document), ("write every turned shape", &turned)] {
+        let shapes: Vec<_> = document.lines().filter_map(|line| line.meaning().shape()).collect();
+        best(name, Duration::from_millis(30), || {
+            assert!(shapes.iter().map(|shape| shape.to_string().len()).sum::<usize>() > 1_000_000);
+        });
+    }
+    let ids: Vec<_> = document.lines().map(|line| line.id()).collect();
+    let insertion = [Change::Insert(Place::Start, vec![String::new()])].into_iter().collect();
+    best("find a line after one was added", quick, || {
+        assert_eq!(document.apply(&insertion).unwrap().document.position(ids[at]), Some(at + 1));
+    });
+    best("find every line", quick, || assert!(ids.iter().all(|id| document.position(*id).is_some())));
 }
 
 #[test]

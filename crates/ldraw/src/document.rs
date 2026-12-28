@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::meaning::{Meaning, Shape};
 use crate::parse::{Constants, names_constants, parse};
+use crate::positions::Positions;
 
 /// Names one line for as long as it exists, wherever it moves and however its text changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -206,7 +207,7 @@ pub struct Difference {
 #[serde(from = "Sent", into = "Sent")]
 pub struct Document {
     lines: Shared<Arc<Line>>,
-    positions: Arc<OnceLock<HashMap<LineId, usize>>>,
+    positions: Arc<OnceLock<Positions>>,
     next: u64,
     encoding: Encoding,
 }
@@ -334,9 +335,7 @@ impl Document {
 
     /// Where a line stands, counted from 0.
     pub fn position(&self, id: LineId) -> Option<usize> {
-        let positions =
-            self.positions.get_or_init(|| self.lines.iter().enumerate().map(|(at, line)| (line.id, at)).collect());
-        positions.get(&id).copied()
+        self.positions.get_or_init(|| self.lines.iter().map(|line| line.id.0).collect()).of(id.0)
     }
 
     /// The line with this name.
