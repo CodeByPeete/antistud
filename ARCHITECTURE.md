@@ -64,6 +64,8 @@ Arrows only point down.
 - **Dragging starts over from where it was grabbed** at every step, so long drags gather no rounding. A `Grip` holds
   each different point once. It also keeps the lines it moves and changes them in place once nobody shows the place
   before anymore, as making new ones took a quarter of each step.
+- **A `Part` keeps what is known about it**, like what it consists of, and follows its changes line by line. While very
+  much is dragged, the text and the checks wait until it is let go, so that the picture keeps up.
 - **Pointing reads the same scene that is drawn**: every `Model` makes one tree of its own when it is first asked, which
   all its uses share. So a change costs only the tree of its chunk, and nothing is found that can't be seen.
 - **What is hidden belongs to the history, not to the Document**, so undo brings it back and no file ever says it.

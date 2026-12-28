@@ -1,0 +1,334 @@
+{
+  "version": "1.0.0",
+  "date": "2026-12-28T01:21:27+01:00",
+  "model": "claude-opus-5-6",
+  "references": [
+    "/tmp/lego-view/plan.md",
+    "/tmp/lego-view/moving.ids",
+    "/tmp/lego-view/research-handles.json",
+    "/tmp/moving-review.PfQV10/review.json",
+    "branch wt/views-moving-and-adding, last commit 3856cab",
+    "merged: wt/build-view-and-interaction up to 9928e41"
+  ],
+  "sessionId": "4398d1fa-8e61-4680-8e2e-58a3226df224",
+  "objective": "Moving, adding, copying and measuring by hand for the Rust rewrite of LDPartEditor, without the page: the 92 behaviours of moving.ids",
+  "changes": [
+    {
+      "path": ".agentfiles/verify/README.md",
+      "action": "changed"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "action": "changed"
+    },
+    {
+      "path": "crates/decimal/src/number.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/decimal/tests/original.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/adding.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/clipboard.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/src/command.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/command/add.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/command/clipboard.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/command/edit.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/command/file.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/command/handles.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/command/pictures.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/command/select.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/command/view.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/editor.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/hand.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/handles.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/src/handles/motion.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/src/history.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/movement.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/src/numbers.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/src/painter.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/painter/pieces.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/part.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/picking.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/settings.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/snap.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/stage/look.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/status.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/src/viewing.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/tests/adding.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/tests/clipboard.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/tests/common/mod.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/tests/handles.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/tests/moving.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/tests/numbers.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/tests/original.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/tests/picking.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/editor/tests/speed.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/document.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/flatten.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/meaning.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/outline.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/parse.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/ldraw/src/positions.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/tests/document.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/key.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/matrix.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/mesh/src/nearest.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/adding.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/grip.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/measure.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/pivot.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/src/round.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/selection.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/settings.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/tool.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/transform.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/tools/src/welding.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/panels/selection.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/shell.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/views.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/views/menus.rs",
+      "action": "changed"
+    },
+    {
+      "path": "crates/web/src/views/pointer.rs",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/fixes.tsv",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/java/Hand.java",
+      "action": "added"
+    },
+    {
+      "path": "oracle/java/Oracle.java",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/jobs.tsv",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/src/lib.rs",
+      "action": "changed"
+    },
+    {
+      "path": "oracle/times.tsv",
+      "action": "changed"
+    }
+  ],
+  "assumptions": [
+    "Neighbours follow only after somebody asks for it (default off, stored with the settings).",
+    "Quads with a dent are cut at the dent instead of keeping a surface that covers too much; fronts and directions of new shapes follow the standard. Every difference from the original on purpose is a row in oracle/fixes.tsv.",
+    "Turning by hand goes to the nearest step, because half turns could not be reached otherwise.",
+    "Typed numbers keep shapes that become flat for a moment, as the next number may make them whole again.",
+    "Coordinates are compared with the original within 1e-9, angles within 5e-5, because the original calculates sines as 32-bit floats."
+  ],
+  "limitations": [
+    "40 of the 92 rows are also marked for a walk on the page. The walks belong to the parent; here they are proven by tests that drive Editor like a page.",
+    "RND-067: the switch to handles along the part is built and tested. Turning it on while a dialog with the scope global is open belongs to the owner of the dialogs and is open.",
+    "GEB-061: places and steps of copies are compared with the original. That copying switches neighbours off is shown only by own tests, because the recording tool switches it off itself.",
+    "Not taken over from the review: R19 (matches GEA-064), S8 (the three surface normals differ in meaning), S11 in part (adds_clockwise stays general), S12 (small gain), P5 (typed numbers are functions, not commands, so the command line can't call them yet), V4 (adding with Shift flattens the part per pointer move: 4.5-6 ms in the largest part), V5 (single actions on the whole part take 20-70 ms).",
+    "Speeds are native release builds at a load of 8-12 on 18 threads. Nothing was measured in WebAssembly.",
+    "Numbers with 31 digits, as after turning, are written only a little quicker (all shapes: 17.6 ms before, 14.7-17.0 ms now)."
+  ],
+  "status": "done",
+  "summary": "All 92 rows name a proof. 235 tests of decimal, mesh, ldraw, viewport, tools, editor, cli and oracle pass, comparisons and speed limits included; clippy passes for the workspace and for web on wasm32; fmt is clean. 1,988 new production lines in the files of this task (limit 2,000). Largest part (28,499 lines), best of 50, three runs: move everything 4.75-5.04 ms, turn everything 5.36-5.60 ms (limit 8), grab a point 3.3-4.2 ms, drag a point and paint 2.0-2.8 ms, grab everything 22-24 ms. A grip now keeps the lines it moves and changes them in place. Finding all lines takes 0.02 ms, finding one after an insertion 0.96 ms including the insertion (before 1.29). Writing all shapes takes 5.3-5.6 ms (before 12.5), all turned shapes 14.7-17.0 ms (before 17.6)."
+}
