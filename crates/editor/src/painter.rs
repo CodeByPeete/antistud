@@ -501,7 +501,7 @@ fn show_bulges(subject: &Subject<'_>, scene: &mut Scene, before: &Bulged) -> Bul
 /// A picture behind the part. It is only seen by who looks straight at it, unless it is selected.
 fn backdrop_of(backdrop: &Backdrop, decal: Decal, aspect: f64, line_id: LineId, mark: Mark) -> Instance {
     let tag = Tag(line_id.number());
-    let corners = [[-1.0, -1.0], [-1.0, 1.0], [1.0, 1.0], [1.0, -1.0]].map(|[x, y]| Vector([x, y, 0.0]));
+    let corners = [[-1.0, -1.0], [-1.0, 1.0], [1.0, 1.0], [1.0, -1.0]].map(Vector::flat);
     let face = Face {
         corners,
         normals: None,

@@ -477,10 +477,15 @@ impl Viewing {
         areas.map(|(at, area)| (at, Frame { camera: self.eyes[at].camera, area })).collect()
     }
 
+    /// The view at a point of that room.
+    pub fn frame_at(&self, room: Area, [x, y]: [f64; 2]) -> Option<(usize, Frame)> {
+        self.frames(room).into_iter().find(|(_, frame)| frame.area.contains(x, y))
+    }
+
     /// Lets the views show the part that is worked on, once after it became another one. Views that stay keep theirs,
     /// except if all stay, as the part must be seen somewhere. Parts that were closed are forgotten.
     pub fn follow(&mut self, editor: &Editor) {
-        let is_open = |id: PartId| editor.parts().iter().any(|part| part.id() == id);
+        let is_open = |id: PartId| editor.open_part(id).is_some();
         for eye in &mut self.eyes {
             eye.seen.retain(|id, _| is_open(*id));
             if !eye.part.is_some_and(is_open) {

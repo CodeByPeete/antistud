@@ -187,7 +187,7 @@ impl Sight<'_> {
         let (adding, shown) = (self.viewing.adding.as_ref()?, self.at(from)?);
         // Shapes grow only in the part that is worked on.
         self.editor.part().filter(|part| self.viewing.eyes[shown.eye].part == Some(part.id()))?;
-        let points = shown.stage.points(self.editor, self.viewing, shown.eye, &shown.view, zone(&shown, from, to));
+        let points = shown.points(self.editor, self.viewing, zone(&shown, from, to));
         let (editor, viewing, frame) = (self.editor, self.viewing, &shown.view.frame);
         let at = to.is_none().then(|| inside(frame.area, from));
         Some(next(adding, &Touch { editor, viewing, frame, points: &points, at, held }))
@@ -197,7 +197,7 @@ impl Sight<'_> {
     /// changes whether something is selected, and a rectangle only does that with Alt.
     fn select(&self, from: [f64; 2], to: Option<[f64; 2]>, held: Held) -> Option<Deed> {
         let shown = self.at(from)?;
-        let picked = shown.stage.pick(self.editor, self.viewing, shown.eye, &shown.view, zone(&shown, from, to))?;
+        let picked = shown.pick(self.editor, self.viewing, zone(&shown, from, to))?;
         let combine = match (held.control, to) {
             (false, _) => Combine::Replace,
             (true, Some(_)) if !held.alt => Combine::Add,
@@ -208,8 +208,7 @@ impl Sight<'_> {
 
     /// The view at a place, and the handle there.
     fn handle_at(&self, at: [f64; 2]) -> Option<(usize, Handle)> {
-        let frames = self.viewing.frames(self.room);
-        let (eye, frame) = frames.into_iter().find(|(_, frame)| frame.area.contains(at[0], at[1]))?;
+        let (eye, frame) = self.viewing.frame_at(self.room, at)?;
         let [x, y] = inside(frame.area, at);
         Some((eye, self.viewing.handles(self.editor, eye, frame)?.at(x, y)?))
     }
@@ -233,12 +232,7 @@ impl Hand {
         if self.is_outdated(sight) {
             return self.cancel();
         }
-        let Some(eye) = sight.viewing.frames(sight.room).into_iter().find_map(|(eye, frame)| {
-            let [x, y] = press.at;
-            frame.area.contains(x, y).then_some(eye)
-        }) else {
-            return Vec::new();
-        };
+        let Some((eye, _)) = sight.viewing.frame_at(sight.room, press.at) else { return Vec::new() };
         if sight.editor.instant().is_some() {
             // Only the usual button ends it, and nothing else can begin.
             return if press.button == Button::Left { self.let_go() } else { Vec::new() };
@@ -453,10 +447,9 @@ impl Hand {
         let shown = sight.at(at).filter(|_| is_free && sight.handle_at(at).is_none())?;
         let zone = zone(&shown, at, None);
         let picked = if sight.viewing.adding.is_some() {
-            let points = shown.stage.points(sight.editor, sight.viewing, shown.eye, &shown.view, zone);
-            Selection { points: keyed(points), ..Selection::default() }
+            Selection { points: keyed(shown.points(sight.editor, sight.viewing, zone)), ..Selection::default() }
         } else {
-            shown.stage.pick(sight.editor, sight.viewing, shown.eye, &shown.view, zone)?
+            shown.pick(sight.editor, sight.viewing, zone)?
         };
         (!picked.is_empty()).then_some((shown.eye, picked))
     }

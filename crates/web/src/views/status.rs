@@ -13,11 +13,12 @@ pub fn Status() -> Element {
     let status = use_memo(move || {
         let (editor, viewing) = (app.editor.read(), app.viewing.read());
         let pointer = *canvas.pointer.read();
-        let frames = viewing.frames(*canvas.room.read());
-        let under = frames.iter().find(|(_, frame)| pointer.is_some_and(|[x, y]| frame.area.contains(x, y)));
-        let frame = under.or_else(|| frames.iter().find(|(eye, _)| *eye == viewing.active)).map(|(_, frame)| frame);
+        let room = *canvas.room.read();
+        let under = pointer.and_then(|at| viewing.frame_at(room, at));
+        let used = || viewing.frames(room).into_iter().find(|(eye, _)| *eye == viewing.active);
+        let frame = under.or_else(used).map(|(_, frame)| frame);
         let inside = under.zip(pointer).map(|((_, frame), [x, y])| [x - frame.area.x, y - frame.area.y]);
-        editor::Status::new(&editor, &viewing, selected(), frame, inside.filter(|_| editor.part().is_some()))
+        editor::Status::new(&editor, &viewing, selected(), frame.as_ref(), inside.filter(|_| editor.part().is_some()))
     });
     let status = status.read();
     let place = status.place.as_ref();

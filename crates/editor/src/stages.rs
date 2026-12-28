@@ -49,8 +49,8 @@ impl Stages {
     }
 
     /// The view at a point of the room for all views.
-    pub fn at(&self, viewing: &Viewing, room: Area, [x, y]: [f64; 2]) -> Option<Shown<'_>> {
-        let (eye, frame) = viewing.frames(room).into_iter().find(|(_, frame)| frame.area.contains(x, y))?;
+    pub fn at(&self, viewing: &Viewing, room: Area, at: [f64; 2]) -> Option<Shown<'_>> {
+        let (eye, frame) = viewing.frame_at(room, at)?;
         self.show(viewing, &Theme::default(), eye, frame)
     }
 

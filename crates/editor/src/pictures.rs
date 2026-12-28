@@ -60,8 +60,7 @@ impl Editor {
     fn add_picture(&mut self, path: &str) -> Result<(), Problem> {
         let picture =
             Backdrop { origin: Vector::ZERO, angles: Vector::ZERO, scale: [Decimal::ONE; 2], path: path.to_owned() };
-        let edit = std::iter::once(Change::Insert(Place::End, vec![picture.to_string()])).collect();
-        self.edit(&edit, Select::Added, Step::New)
+        self.edit(&Change::Insert(Place::End, vec![picture.to_string()]).into(), Select::Added, Step::New)
     }
 
     /// Selects a line and nothing else.

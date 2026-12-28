@@ -146,6 +146,11 @@ impl Editor {
         &self.parts
     }
 
+    /// One of them.
+    pub fn open_part(&self, id: PartId) -> Option<&Part> {
+        self.parts.iter().find(|part| part.id() == id)
+    }
+
     /// The part that is worked on.
     pub fn part(&self) -> Option<&Part> {
         self.parts.get(self.active)
@@ -247,7 +252,7 @@ impl Editor {
 
     /// Lets a line say something else.
     pub fn rewrite(&mut self, line: LineId, text: &str, step: Step) -> Result<(), Problem> {
-        self.edit(&std::iter::once(Change::Replace(line, text.to_owned())).collect(), Select::Same, step)
+        self.edit(&Change::Replace(line, text.to_owned()).into(), Select::Same, step)
     }
 
     /// Changes the part.

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use decimal::Decimal;
-use editor::{Aim, Combine, Editor, Stage, Step, Theme, Viewing, Zone};
+use editor::{Aim, Combine, Editor, Shown, Stage, Step, Theme, Viewing, Zone};
 use ldraw::{Change, Document, Place};
 use mesh::{Matrix, Placement, Vector};
 use tools::{Selection, keyed};
@@ -149,7 +149,8 @@ fn large_parts_answer_within_a_frame() {
     {
         viewing.aim = aim;
         best(&format!("select {aim:?} by hand"), limit, || {
-            let picked = stage.pick(&editor, &viewing, viewing.active, &view, zone).unwrap();
+            let shown = Shown { eye: viewing.active, stage: &stage, view: view.clone() };
+            let picked = shown.pick(&editor, &viewing, zone).unwrap();
             editor.select_by_hand(&viewing, picked, Combine::Replace).unwrap();
         });
     }

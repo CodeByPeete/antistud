@@ -206,20 +206,20 @@ impl Handles {
     }
 
     /// A direction of the part on the screen, for something as long as one unit that fills a pixel.
-    fn shown(&self, direction: Vector) -> [f64; 2] {
+    fn shown(&self, direction: Vector) -> Vector {
         let [right, up, _] = (self.frame.camera.orientation * direction).0;
-        [right, -up]
+        Vector::flat([right, -up])
     }
 
     /// The place on the screen this many pixels away from the middle.
     fn place(&self, direction: Vector) -> [f64; 2] {
-        let [x, y] = self.shown(direction);
+        let [x, y, _] = self.shown(direction).0;
         [self.middle[0] + x, self.middle[1] + y]
     }
 
     /// Where the head of an arrow is, unless it points at the viewer. `part` is its length compared to a whole one.
     fn head(&self, axis: usize, part: f64) -> Option<[f64; 2]> {
-        let length = length(self.shown(self.axes[axis]));
+        let length = self.shown(self.axes[axis]).length();
         (length >= SHORTEST).then(|| self.place(self.axes[axis] * (self.arrow * part / length.max(DRAWN))))
     }
 
@@ -368,7 +368,7 @@ impl Handles {
             Handle::Pan => {
                 let [right, up, _] = self.frame.camera.orientation.0;
                 let scale = self.frame.camera.scale;
-                let [x, y] = way(from, to);
+                let [x, y, _] = way(from, to).0;
                 let way = [x / scale, -y / scale];
                 // Nearly diagonal ways count in both directions, all others only in the larger one.
                 const DIAGONAL: f64 = 0.2;
@@ -395,7 +395,7 @@ impl Handles {
             }
             Handle::Scale(axes) => {
                 let grown = if axes == Axes::ALL {
-                    length(way(self.middle, to)) - length(way(self.middle, from))
+                    way(self.middle, to).length() - way(self.middle, from).length()
                 } else {
                     let ways = self.ways(axes, from, to);
                     ways.0.iter().sum::<f64>() / axes.each().count().max(1) as f64 * self.frame.camera.scale
@@ -412,17 +412,17 @@ impl Handles {
         let shown: Vec<_> = axes.each().map(|axis| self.shown(self.axes[axis])).collect();
         // The shortest combination of the axes that looks like the way: its parts are found along the two directions
         // in which the axes reach farthest and least far on the screen.
-        let sum = |term: &dyn Fn(&[f64; 2]) -> f64| shown.iter().map(term).sum::<f64>();
-        let (xx, xy, yy) = (sum(&|[x, _]| x * x), sum(&|[x, y]| x * y), sum(&|[_, y]| y * y));
+        let sum = |term: &dyn Fn(&Vector) -> f64| shown.iter().map(term).sum::<f64>();
+        let (xx, xy, yy) = (sum(&|way| way[0] * way[0]), sum(&|way| way[0] * way[1]), sum(&|way| way[1] * way[1]));
         let angle = 0.5 * (2.0 * xy).atan2(xx - yy);
         let mut result = Vector::ZERO;
         let mut follows = false;
-        for direction in [[angle.cos(), angle.sin()], [-angle.sin(), angle.cos()]] {
-            let reach = sum(&|axis| dot(*axis, direction).powi(2));
+        for direction in [[angle.cos(), angle.sin()], [-angle.sin(), angle.cos()]].map(Vector::flat) {
+            let reach = sum(&|axis| axis.dot(direction).powi(2));
             if reach > SHORTEST * SHORTEST {
                 follows = true;
                 for (axis, shown) in axes.each().zip(&shown) {
-                    result[axis] += dot(*shown, direction) * dot(way, direction) / reach;
+                    result[axis] += shown.dot(direction) * way.dot(direction) / reach;
                 }
             }
         }
@@ -444,10 +444,10 @@ impl Handles {
             // The ring is seen from its edge, so its front follows the pointer.
             let front = self.shown(around.cross(-away));
             let radius = self.arrow * RING;
-            return (dot(way(from, to), front) / radius).to_degrees();
+            return (way(from, to).dot(front) / radius).to_degrees();
         }
         let arm = |at| {
-            let [x, y] = way(self.middle, at);
+            let [x, y, _] = way(self.middle, at).0;
             let flat = right * x - up * y;
             flat - away * (flat.dot(around) / facing)
         };
@@ -456,22 +456,14 @@ impl Handles {
     }
 }
 
-fn way(from: [f64; 2], to: [f64; 2]) -> [f64; 2] {
-    [to[0] - from[0], to[1] - from[1]]
-}
-
-fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
-    a[0] * b[0] + a[1] * b[1]
-}
-
-fn length(way: [f64; 2]) -> f64 {
-    way[0].hypot(way[1])
+fn way(from: [f64; 2], to: [f64; 2]) -> Vector {
+    Vector::flat(to) - Vector::flat(from)
 }
 
 /// How far a place is from a line through some points.
 fn distance(points: &[[f64; 2]], to: [f64; 2]) -> f64 {
-    let flat = |[x, y]: [f64; 2]| Vector([x, y, 0.0]);
-    let from = |a, b| (mesh::nearest_on_segment(flat(to), [flat(a), flat(b)]) - flat(to)).length();
+    let to = Vector::flat(to);
+    let from = |a, b| (mesh::nearest_on_segment(to, [a, b].map(Vector::flat)) - to).length();
     match points {
         [only] => from(*only, *only),
         _ => points.windows(2).map(|pair| from(pair[0], pair[1])).fold(f64::INFINITY, f64::min),

@@ -97,6 +97,11 @@ impl<S: Scalar> Vector<S> {
         Self([x, y, z])
     }
 
+    /// A place of a picture among others in space, all at the same depth.
+    pub const fn flat([x, y]: [S; 2]) -> Self {
+        Self([x, y, S::ZERO])
+    }
+
     /// Every coordinate changed in the same way.
     pub fn map<T>(self, change: impl FnMut(S) -> T) -> Vector<T> {
         Vector(self.0.map(change))

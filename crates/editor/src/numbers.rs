@@ -75,8 +75,8 @@ impl Editor {
         if placement.matrix.determinant().abs() < FLAT {
             return Err(Refusal::Impossible("The subpart would be flat".into()).into());
         }
-        let text = Reference { placement: *placement, ..reference.as_ref().clone() }.to_string();
-        self.edit(&std::iter::once(Change::Replace(line, text)).collect(), Select::Same, step)
+        let moved = Reference { placement: *placement, ..reference.as_ref().clone() };
+        self.rewrite(line, &moved.to_string(), step)
     }
 
     /// Gives a distance, an angle or an edge another length: its last point moves along its direction.

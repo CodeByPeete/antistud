@@ -84,10 +84,11 @@ impl Touch<'_> {
     /// The side among some that is nearest to a place of the view. Where two sides meet, the one that faces the place
     /// counts and not the one that points at it.
     fn nearest(&self, sides: impl Iterator<Item = [Point; 2]>, to: [f64; 2]) -> Option<[Point; 2]> {
+        let to = Vector::flat(to);
         let far = |side: &[Point; 2]| {
-            let side = side.map(|point| flat(self.shown(point)));
+            let side = side.map(|point| Vector::flat(self.shown(point)));
             let middle = side[0].toward(side[1], 0.5);
-            (mesh::nearest_on_segment(flat(to), side) - flat(to)).length() + 1e-6 * (middle - flat(to)).length()
+            (mesh::nearest_on_segment(to, side) - to).length() + 1e-6 * (middle - to).length()
         };
         sides.map(|side| (far(&side), side)).min_by(|(a, _), (b, _)| a.total_cmp(b)).map(|(_, side)| side)
     }
@@ -155,10 +156,9 @@ impl Adding {
         let before = self.hover(touch);
         let rules = &touch.viewing.rules;
         let unchanged = |adding: &Self| Pressed { adding: adding.clone(), lines: Vec::new(), refusal: None };
-        let on_screen = |point| touch.shown(point);
         let mut new: Vec<_> = keyed(touch.points.iter().copied()).into_values().collect();
         if let Some(pixels) = touch.viewing.merge_distance {
-            new = distinct(new, f64::from(pixels), |point| flat(on_screen(point)));
+            new = distinct(new, f64::from(pixels), |point| Vector::flat(touch.shown(point)));
         }
         new = distinct(new, rules.apart, |point| point);
         if new.is_empty() || self.what == Addition::Shape(ShapeKind::Vertex) {
@@ -223,23 +223,17 @@ impl Adding {
     }
 }
 
-/// A place of the screen among others, with nothing in front of each other.
-fn flat([x, y]: [f64; 2]) -> Vector {
-    Vector([x, y, 0.0])
-}
-
 impl Editor {
     /// Adds the lines that were made by pressing, without selecting them.
     pub fn add(&mut self, lines: Vec<String>) -> Result<(), Problem> {
-        let edit = std::iter::once(Change::Insert(self.place(), lines)).collect();
-        self.edit(&edit, Select::These(Selection::default()), Step::New)
+        self.edit(&Change::Insert(self.place(), lines).into(), Select::These(Selection::default()), Step::New)
     }
 
     /// Whether the corners of a surface that is added go clockwise around its front.
     pub(crate) fn adds_clockwise(&self) -> bool {
         let Some(part) = self.part() else { return false };
-        let edit = std::iter::once(Change::Insert(self.place(), vec!["2 24 0 0 0 1 0 0".to_owned()])).collect();
-        let Ok(applied) = part.document().apply(&edit) else { return false };
+        let line = Change::Insert(self.place(), vec!["2 24 0 0 0 1 0 0".to_owned()]);
+        let Ok(applied) = part.document().apply(&line.into()) else { return false };
         let items = Outline::new(&applied.document).items;
         items.iter().any(|item| applied.inserted.contains(&item.line) && item.clockwise == Some(true))
     }

@@ -113,10 +113,8 @@ impl Canvas {
             return;
         }
         let point = event.element_coordinates();
-        let frames = self.app.viewing.peek().frames(*self.room.peek());
-        let Some((eye, frame)) = frames.into_iter().find(|(_, frame)| frame.area.contains(point.x, point.y)) else {
-            return;
-        };
+        let under = self.app.viewing.peek().frame_at(*self.room.peek(), [point.x, point.y]);
+        let Some((eye, frame)) = under else { return };
         let notches = event.delta().strip_units().y / NOTCH;
         let mut viewing = self.app.viewing;
         viewing.with_mut(|viewing| {

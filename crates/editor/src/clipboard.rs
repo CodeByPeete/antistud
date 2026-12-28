@@ -61,7 +61,7 @@ impl Editor {
         if clip.is_empty() || lines.is_empty() {
             return Err(Problem::NothingCopied);
         }
-        self.edit(&std::iter::once(Change::Insert(self.place(), lines)).collect(), Select::Added, Step::New)?;
+        self.edit(&Change::Insert(self.place(), lines).into(), Select::Added, Step::New)?;
         let part = self.part().ok_or(Problem::NoPart)?;
         let mut selection = part.selection().clone();
         selection.lines.retain(|id| part.document().line(*id).is_some_and(|line| Drawn::of(line.meaning()).is_some()));
