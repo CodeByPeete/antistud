@@ -1,0 +1,314 @@
+{
+  "version": "1",
+  "date": "2026-12-28T01:27:50+01:00",
+  "model": "claude-opus-5-6",
+  "sessionId": "f015cc43-b0ae-425c-8676-0c298a3611c4",
+  "references": [
+    "ARCHITECTURE.md",
+    ".agentfiles/building.md",
+    ".agentfiles/plan.md",
+    ".agentfiles/verify/README.md",
+    ".agentfiles/reports/text-clean-pass/build.json",
+    "commits e98a2d9..7e9deb6"
+  ],
+  "objective": "The text side of the LDraw part editor (owner `text`): file language, checks with quick fixes, text editor, header and problems panels, on the page and on the command line.",
+  "changes": [
+    {
+      "path": ".agentfiles/reports/text-clean-pass/build.json",
+      "action": "added"
+    },
+    {
+      "path": ".agentfiles/verify/README.md",
+      "action": "modified"
+    },
+    {
+      "path": ".agentfiles/verify/browser",
+      "action": "modified"
+    },
+    {
+      "path": ".agentfiles/verify/walks/looks.js",
+      "action": "added"
+    },
+    {
+      "path": ".agentfiles/verify/walks/problems.js",
+      "action": "added"
+    },
+    {
+      "path": ".agentfiles/verify/walks/text.js",
+      "action": "added"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "action": "modified"
+    },
+    {
+      "path": "crates/cli/src/desk.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/cli/src/main.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/cli/tests/files.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/src/command.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/src/command/text.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/src/completion.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/src/editor.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/src/lib.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/src/part.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/src/search.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/src/settings.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/src/text.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/src/viewing.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/tests/speed.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/tests/text.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/src/check.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/src/document.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/facts.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/src/flatten.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/header.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/src/inline.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/src/issue.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/src/lib.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/meaning.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/parse.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/repair.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/src/solid.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/table.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/src/words.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/tests/check.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/tests/document.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/tests/inline.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/tests/language.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/tests/library.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/tools/src/grip.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/tools/src/lib.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/tools/src/sort.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/tools/tests/sort.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/web/Cargo.toml",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/assets/icons.svg",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/js/text.js",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/package-lock.json",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/package.json",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/app.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/controls.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/folder.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/panels/parts.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/settings.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/shell.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/text.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/text/finder.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/web/src/text/header.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/web/src/text/lines.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/web/src/text/looks.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/web/src/text/problems.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/web/style/overlays.css",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/style/shell.css",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/style/text.css",
+      "action": "modified"
+    },
+    {
+      "path": "oracle/fixes.tsv",
+      "action": "modified"
+    },
+    {
+      "path": "oracle/src/lib.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/node_modules",
+      "action": "modified"
+    }
+  ],
+  "assumptions": [
+    "`[user]` alone is a valid author",
+    "`s\\d\\d` names a subpart",
+    "8_ and 48_ primitives without prefix are fine in folder `p`",
+    "`0 !DATA` pictures stay when inlining",
+    "Files of the official library can only be looked at, as in the original",
+    "A list row dropped on the text goes above the line under the pointer, not above the cursor line as in the original"
+  ],
+  "limitations": [
+    "GEA-173, GEA-174, GEA-176: the tools for rounding and winding belong to `tools`",
+    "TXT-076, TXT-078: the colour palette belongs to `files`",
+    "TXT-152: the look of hidden lines exists, but no command hides lines on this branch",
+    "FMT-089: only a debugging aid of the original",
+    "TXT-167, TXT-194: the original never shows them",
+    "Opening 4510086c took 216 to 254 ms in three runs (limit 250), the first one in a new browser 254",
+    "A press in the picture takes 61 to 73 ms on the largest part; known, belongs to `view`",
+    "Toasts never disappear by themselves; overlays belong to `files`",
+    "crates/web/node_modules is partly tracked in git, so a clean checkout needs `npm ci`",
+    "With several cursors, commands act on the main one",
+    "Ctrl+Z in the search field undoes the part",
+    "Repairing thousands of constants or header lines at once can take seconds",
+    "Not tried: Firefox, Safari, touch, input methods, screen readers"
+  ],
+  "status": "done",
+  "summary": "All 37,517 official files come back byte for byte; tests, clippy and formatting pass; the walks text (61 checks), problems (46) and looks (33) pass in WebGPU and WebGL. Typing in the largest part takes 9 to 12 ms on the page, 1.1 ms natively with checks and painting. `check text` lists nine rows, each with a reason under limitations."
+}
