@@ -83,3 +83,652 @@ subdivision.edger2-full	only theirs: 2 24 12.95 12.94 .23 11.34 12.94 5.9	a flat
 97790.beside-conditional.rectifier	only theirs: 2 24 -26.25 -8.75 1.625 -26.25 -8.75 -1.625	as above
 rectifierAndUnrectifier.unrectifier	fronts	0 BFC INVERTNEXT counts for one reference; the original turns the next ones, too
 rectifierAndUnrectifier.inline.unrectifier	fronts	0 BFC INVERTNEXT counts for one reference; the original turns the next ones, too
+symsplitter.find.tjunction	only theirs: -32.8284 -15.885905532036 -52.8284	in 32-bit floats the same point of two shapes in a file became two points
+symsplitter.find.tjunction	only theirs: -27.1716 -15.885905532036 -52.8284	in 32-bit floats the same point of two shapes in a file became two points
+symsplitter.find.tjunction	only theirs: -12.8284 -15.885905532036 -52.8284	in 32-bit floats the same point of two shapes in a file became two points
+symsplitter.find.tjunction	only theirs: -7.1716 -15.885905532036 -52.8284	in 32-bit floats the same point of two shapes in a file became two points
+symsplitter.find.tjunction	only theirs: 146 -39.20404661 -10	in 32-bit floats the same point of two shapes in a file became two points
+symsplitter.find.tjunction	only theirs: 152.8284 -42.631533635069 -12.8284	in 32-bit floats the same point of two shapes in a file became two points
+symsplitter.find.tjunction	only theirs: 152.8284 -42.631533635069 -7.1716	in 32-bit floats the same point of two shapes in a file became two points
+subdivision.split3.merge	only theirs: 3 16 -7.84 .74 -11.54 -7.70059716796875 .7071536865234375 -11.585001953125 -2.52 -.19 -14.1	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+subdivision.split3.merge	only theirs: 3 16 -7.70059716796875 .7071536865234375 -11.585001953125 -7.84 .74 -11.54 -2.52 -.19 -14.1	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+tjunctionfinder.split3.merge	only ours:   4 16 5.3258426966292134831460674157303 -2 -25.578651685393258426966292134831 2 -2 -23.5 2 -2 -28 6 -2 -28	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+tjunctionfinder.split3.merge	only ours:   3 16 4 -2 -23.5 2 -2 -23.5 5.3258426966292134831460674157303 -2 -25.578651685393258426966292134831	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+tjunctionfinder.split3.merge	only theirs: 3 16 2 -2 -23.5 2 -2 -28 6 -2 -28	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+tjunctionfinder.split3.merge	only theirs: 4 16 4 -2 -23.5 2 -2 -23.5 6 -2 -28 5.3258427734375 -2 -25.57865234375	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+tjunctionfinder.split3.merge	only theirs: 3 16 6 -2 -26 5.3258427734375 -2 -25.57865234375 4 -2 -23.5	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+tjunctionfinder.split3.merge	only theirs: 3 16 5.3258427734375 -2 -25.57865234375 6 -2 -26 4 -2 -23.5	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+symsplitter.split0.merge	only theirs: 3 16 -2.5 -24 57.5 -2.5 -22.25696484375 55.86590625 -2.5 -8 45.2201	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+symsplitter.split0.merge	only theirs: 3 16 -2.5 -22.25696484375 55.86590625 -2.5 -24 57.5 -2.5 -8 45.2201	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+symsplitter.split3.merge	only theirs: 3 16 146.946 -52.45 15.3044 146.644546875 -52.45 12.826421875 146.008 -52.45 10	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+symsplitter.split3.merge	only theirs: 3 16 146.644546875 -52.45 12.826421875 146.946 -52.45 15.3044 146.008 -52.45 10	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+meshreduce.split0.merge	only theirs: 3 2 .647 -.268 1 .59916510009765625 -.3388665771484375 .9145172119140625 .576 -.374 .626	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+meshreduce.split0.merge	only theirs: 3 2 .59916510009765625 -.3388665771484375 .9145172119140625 .647 -.268 1 .576 -.374 .626	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+meshreduce.split5.merge	only theirs: 3 1 .953 .191 .89 .9588389892578125 .1631189117431640625 .8910218505859375 .955 0 .955	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+meshreduce.split5.merge	only theirs: 3 1 .9588389892578125 .1631189117431640625 .8910218505859375 .953 .191 .89 .955 0 .955	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+3626bpaa.split0.merge	only theirs: 3 0 10.245 5.282 -7.617 10.520736328125 5.673044921875 -7.2043974609375 10.855 6.722 -6.704	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+3626bpaa.split0.merge	only theirs: 3 0 10.520736328125 5.673044921875 -7.2043974609375 10.245 5.282 -7.617 10.855 6.722 -6.704	a surface that got a corner on its own side was folded, so that two triangles lay on each other
+symsplitter.split5.merge	only ours:   3 16 80 -48 -60 120 -44.725 -40 160 -48 -20	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+symsplitter.split5.merge	only ours:   3 16 120 -44.725 -40 160 -44.725 -20 160 -48 -20	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+symsplitter.split5.merge	only theirs: 4 16 160 -44.725 -20 160 -48 -20 80 -48 -60 120 -44.725 -40	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+rectifierAndUnrectifier.far1.tjunction	only ours:   4 16 -10 3 -38 -16 8 -38 -18 8 -38 -18 3 -38	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+rectifierAndUnrectifier.far1.tjunction	only theirs: 3 16 -18 3 -38 -10 3 -38 -16 8 -38	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+rectifierAndUnrectifier.far1.tjunction	only theirs: 3 16 -16 8 -38 -18 8 -38 -18 3 -38	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+slicerpro2.far3.tjunction	only ours:   4 0 0 -117.73 20 10 -117.73 20 10 -117.73 30 0 -117.73 30	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+slicerpro2.far3.tjunction	only theirs: 3 0 0 -117.73 30 0 -117.73 20 10 -117.73 20	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+slicerpro2.far3.tjunction	only theirs: 3 0 10 -117.73 20 10 -117.73 30 0 -117.73 30	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+slicerpro2.far4.tjunction	only ours:   3 13 30 -117.73 -30 40 -117.73 -40 40 -117.73 -30	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+slicerpro2.far4.tjunction	only ours:   4 13 30 -117.73 -30 40 -117.73 -30 40 -117.73 -20 30 -117.73 -20	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+slicerpro2.far4.tjunction	only theirs: 3 13 40 -117.73 -30 40 -117.73 -20 30 -117.73 -20	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+slicerpro2.far4.tjunction	only theirs: 4 13 40 -117.73 -40 40 -117.73 -30 30 -117.73 -20 30 -117.73 -30	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+cw.far1.tjunction	only ours:   4 16 -.375 -.45 0 -.3464625 -.45 -.1435125 -.692925 -.225 -.287025 -.75 -.225 0	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+cw.far1.tjunction	only theirs: 3 16 -.75 -.225 0 -.375 -.45 0 -.3464625 -.45 -.1435125	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+cw.far1.tjunction	only theirs: 3 16 -.3464625 -.45 -.1435125 -.692925 -.225 -.287025 -.75 -.225 0	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+cw.far2.tjunction	only ours:   4 16 -.2651625 -.45 .2651625 -.3464625 -.45 .1435125 -.692925 -.225 .287025 -.530325 -.225 .530325	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+cw.far2.tjunction	only theirs: 3 16 -.3464625 -.45 .1435125 -.692925 -.225 .287025 -.53032501220703125 -.225 .53032501220703125	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+cw.far2.tjunction	only theirs: 3 16 -.530325 -.225 .530325 -.2651625 -.45 .2651625 -.3464625 -.45 .1435125	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+symsplitter.far1.tjunction	only ours:   4 16 -40 -10.3625 -50 -40 -20.725 -60 -40 -20.364 -40 -40 -8.125 -40	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+symsplitter.far1.tjunction	only theirs: 3 16 -40 -20.725 -60 -40 -20.364 -40 -40 -8.125 -40	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+symsplitter.far1.tjunction	only theirs: 3 16 -40 -8.125 -40 -40 -10.3625 -50 -40 -20.725 -60	the point went to the end of the edge, where nothing is to be split, but surfaces were divided and joined in another way
+meshreduce.unificator	only ours:   3 4 -1 .65 -.261 -1 .8 -.291 -1 .647 -.268	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 4 -.7 0 -1 -.887 0 -1 -.6495 .261 -1	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 4 -.6495 -1 .261 -.873 -1 -.07 -.819 -1 -.339	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 4 -.855 1 -.158 -.873 1 -.07 -.6495 1 .261	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 4 -.6495 1 .261 -.833 1 .269 -.647 1 .268	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 4 -.705 .517 -1 -.647 .268 -1 -.6495 .261 -1	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 4 -.269 1 -.833 -.268 1 -.647 -.261 1 -.6495	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 4 .158 1 -.855 .07 1 -.873 -.261 1 -.6495	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 4 -.158 .84 -1 .261 .6495 -1 .268 .647 -1	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 4 .833 1 -.269 .647 1 -.268 .6495 1 -.261	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 4 .6495 -1 -.261 .887 -1 0 .873 -1 .07	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 1 .886 -.517 .876 .882 -.517 .882 .879 -.525 .8765	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 1 .879 -.525 -.8765 .882 -.517 -.882 .886 -.517 -.876	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 4 1 -.7 0 1 -.65 .261 1 -.84 -.158	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 4 1 .7 0 1 .887 0 1 .65 .261	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only ours:   3 4 1 .763 .414 1 .647 .268 1 .65 .261	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only theirs: 4 4 -1 .65 -.261 -1 .65 -.261 -1 .8 -.291 -1 .647 -.268	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only theirs: 4 4 -.7 0 -1 -.887 0 -1 -.6495 .261 -1 -.6495 .261 -1	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only theirs: 4 4 -.6495 -1 .261 -.873 -1 -.07 -.819 -1 -.339 -.6495 -1 .261	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only theirs: 4 4 -.855 1 -.158 -.873 1 -.07 -.6495 1 .261 -.6495 1 .261	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only theirs: 4 4 -.6495 1 .261 -.6495 1 .261 -.833 1 .269 -.647 1 .268	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only theirs: 4 4 -.705 .517 -1 -.647 .268 -1 -.6495 .261 -1 -.6495 .261 -1	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only theirs: 4 4 .158 1 -.855 .07 1 -.873 -.261 1 -.6495 -.261 1 -.6495	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only theirs: 4 4 .6495 -1 -.261 .6495 -1 -.261 .887 -1 0 .873 -1 .07	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only theirs: 4 1 .886 -.517 .876 .882 -.517 .882 .879 -.525 .8765 .879 -.525 .8765	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only theirs: 4 1 .879 -.525 -.8765 .882 -.517 -.882 .886 -.517 -.876 .879 -.525 -.8765	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only theirs: 4 4 1 -.7 0 1 -.65 .261 1 -.65 .261 1 -.84 -.158	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only theirs: 4 4 1 .7 0 1 .887 0 1 .65 .261 1 .65 .261	a quad whose corners were joined kept the same corner twice
+meshreduce.unificator	only theirs: 4 4 1 .763 .414 1 .647 .268 1 .65 .261 1 .65 .261	a quad whose corners were joined kept the same corner twice
+subdivision.far.unificator	only ours:   3 16 -9.015 20.725 -11.34 -10.11 17.82 -8.04 -12.915 18.74 -7.845	a quad whose corners were joined kept the same corner twice
+subdivision.far.unificator	only theirs: 4 16 -9.015 20.725 -11.34 -10.11 17.82 -8.04 -12.915 18.74 -7.845 -9.015 20.725 -11.34	a quad whose corners were joined kept the same corner twice
+3626bpaa.files-far.unificator	only ours:   3 16 0 17 -13 -.67 16.63 -12.867 -4.9752 17 -12.0104	a quad whose corners were joined kept the same corner twice
+3626bpaa.files-far.unificator	only ours:   3 16 .67 16.63 -12.867 0 17 -13 4.9752 17 -12.0104	a quad whose corners were joined kept the same corner twice
+3626bpaa.files-far.unificator	only theirs: 4 16 0 17 -13 0 17 -13 -.67 16.63 -12.867 -4.9752 17 -12.0104	a quad whose corners were joined kept the same corner twice
+3626bpaa.files-far.unificator	only theirs: 4 16 .67 16.63 -12.867 0 17 -13 0 17 -13 4.9752 17 -12.0104	a quad whose corners were joined kept the same corner twice
+subdivision.selection.unificator	only ours:   3 16 -9.015 20.725 -11.34 -10.11 17.82 -8.04 -12.915 18.74 -7.845	a quad whose corners were joined kept the same corner twice
+subdivision.selection.unificator	only theirs: 4 16 -9.015 20.725 -11.34 -10.11 17.82 -8.04 -12.915 18.74 -7.845 -9.015 20.725 -11.34	a quad whose corners were joined kept the same corner twice
+3626bpaa.selection-both.unificator	only ours:   3 16 0 17 -13 -.67 16.63 -12.867 -4.975 17 -12.01	a quad whose corners were joined kept the same corner twice
+3626bpaa.selection-both.unificator	only ours:   3 16 .67 16.63 -12.867 0 17 -13 4.975 17 -12.01	a quad whose corners were joined kept the same corner twice
+3626bpaa.selection-both.unificator	only theirs: 4 16 0 17 -13 0 17 -13 -.67 16.63 -12.867 -4.975 17 -12.01	a quad whose corners were joined kept the same corner twice
+3626bpaa.selection-both.unificator	only theirs: 4 16 .67 16.63 -12.867 0 17 -13 0 17 -13 4.975 17 -12.01	a quad whose corners were joined kept the same corner twice
+mirror.far.unificator	only ours:   3 16 -9.015 20.725 -11.34 -10.11 17.82 -8.04 -12.915 18.74 -7.845	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only ours:   3 16 -8.09 24.2 -10.365 -12.13 23.64 -7.41 -10.98 23.62 -6.75	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only ours:   3 16 -4.86 22.64 -14.11 -4.91 23.465 -14.225 .69 23.29 -15.45	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only ours:   5 24 -4.91 23.465 -14.225 -4.86 22.64 -14.11 -9.45 23.14 -11.485 .69 23.29 -15.45	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only ours:   3 16 .735 22.31 -15.16 .765 21.42 -14.655 -4.876667 21.56 -13.753333	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only ours:   3 16 .69 23.29 -15.45 .735 22.31 -15.16 -4.86 22.64 -14.11	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only ours:   5 24 -4.86 22.64 -14.11 .735 22.31 -15.16 -4.876667 21.56 -13.753333 .69 23.29 -15.45	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only ours:   5 24 .69 23.29 -15.45 -4.86 22.64 -14.11 -4.91 23.465 -14.225 .735 22.31 -15.16	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only ours:   3 16 .69 24.48 -13.49 -4.3 24.395 -12.44 .54 24.43 -12.89	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only theirs: 4 16 -9.015 20.725 -11.34 -10.11 17.82 -8.04 -12.915 18.74 -7.845 -9.015 20.725 -11.34	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only theirs: 4 16 -8.09 24.2 -10.365 -12.13 23.64 -7.41 -10.98 23.62 -6.75 -8.09 24.2 -10.365	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only theirs: 3 16 .71 22.87 -15.335 -4.91 23.465 -14.225 .69 23.29 -15.45	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only theirs: 3 16 -4.86 22.64 -14.11 -4.91 23.465 -14.225 .71 22.87 -15.335	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only theirs: 5 24 -4.91 23.465 -14.225 -4.86 22.64 -14.11 -9.45 23.14 -11.485 .71 22.87 -15.335	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only theirs: 3 16 .735 22.31 -15.16 .755 21.8 -14.97 -4.876667 21.56 -13.753333	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only theirs: 5 24 -4.876667 21.56 -13.753333 .755 21.8 -14.97 .765 21.42 -14.655 .735 22.31 -15.16	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only theirs: 5 24 -4.876667 21.56 -13.753333 .735 22.31 -15.16 .755 21.8 -14.97 -4.86 22.64 -14.11	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only theirs: 4 16 .755 21.8 -14.97 .765 21.42 -14.655 -4.8766666666666666666666666666667 21.56 -13.753333333333333333333333333333 -4.876667 21.56 -13.753333	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only theirs: 3 16 .71 22.87 -15.335 .735 22.31 -15.16 -4.86 22.64 -14.11	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only theirs: 5 24 -4.86 22.64 -14.11 .735 22.31 -15.16 -4.876667 21.56 -13.753333 .71 22.87 -15.335	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only theirs: 5 24 .71 22.87 -15.335 -4.86 22.64 -14.11 -4.91 23.465 -14.225 .735 22.31 -15.16	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+mirror.far.unificator	only theirs: 4 16 .69 24.48 -13.49 -4.3 24.395 -12.44 -4.3 24.395 -12.44 .54 24.43 -12.89	points that were joined already began groups of their own, so that near ones stayed apart; quads kept the same corner twice
+97790.files-far.unificator	only ours:   2 24 -19.5163 -.468 4.674 -20.000514 0 -.000152	lines kept more places than the surfaces at the same point
+97790.files-far.unificator	only ours:   2 24 -20.000514 0 -.000152 -19.5163 -.468 -4.674	lines kept more places than the surfaces at the same point
+97790.files-far.unificator	only ours:   2 24 -20.000514 0 -.000152 -19.5163 -.468 4.674	lines kept more places than the surfaces at the same point
+97790.files-far.unificator	only theirs: 2 24 -19.5163 -.468 4.674 -20.000514149 0 -.000151807	lines kept more places than the surfaces at the same point
+97790.files-far.unificator	only theirs: 2 24 -20.000514149 0 -.000151807 -19.5163 -.468 -4.674	lines kept more places than the surfaces at the same point
+97790.files-far.unificator	only theirs: 2 24 -20.000514149 0 -.000151807 -19.5163 -.468 4.674	lines kept more places than the surfaces at the same point
+97790.both-far.unificator	only ours:   2 24 -19.5163 -.468 4.674 -20.000514 0 -.000152	lines kept more places than the surfaces at the same point
+97790.both-far.unificator	only ours:   2 24 -20.000514 0 -.000152 -19.5163 -.468 -4.674	lines kept more places than the surfaces at the same point
+97790.both-far.unificator	only ours:   2 24 -20.000514 0 -.000152 -19.5163 -.468 4.674	lines kept more places than the surfaces at the same point
+97790.both-far.unificator	only theirs: 2 24 -19.5163 -.468 4.674 -20.000514149 0 -.000151807	lines kept more places than the surfaces at the same point
+97790.both-far.unificator	only theirs: 2 24 -20.000514149 0 -.000151807 -19.5163 -.468 -4.674	lines kept more places than the surfaces at the same point
+97790.both-far.unificator	only theirs: 2 24 -20.000514149 0 -.000151807 -19.5163 -.468 4.674	lines kept more places than the surfaces at the same point
+97790.selection.unificator	only ours:   2 24 -19.5163 -.468 4.674 -20.000514 0 -.000152	lines kept more places than the surfaces at the same point
+97790.selection.unificator	only ours:   2 24 -20.000514 0 -.000152 -19.5163 -.468 -4.674	lines kept more places than the surfaces at the same point
+97790.selection.unificator	only theirs: 2 24 -19.5163 -.468 4.674 -20.000514149 0 -.000151807	lines kept more places than the surfaces at the same point
+97790.selection.unificator	only theirs: 2 24 -20.000514149 0 -.000151807 -19.5163 -.468 -4.674	lines kept more places than the surfaces at the same point
+165985g.meshreduce	only ours:   3 7 -19 -.25 19 -17 -.25 17 -16.2 -.25 17	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -19 -.25 19 -16.2 -.25 17 -15.4 -.25 17	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -6 -.25 -4.4 -19 -.25 -7 6 -.25 -19	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -6 -.25 -4.4 -15.4 -.25 -6 -19 -.25 -7	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -15.4 -.25 -6 -16.2 -.25 -6 -19 -.25 -7	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -16.2 -.25 -6 -17 -.25 -6 -19 -.25 -7	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -17 -.25 -5.2 -19 -.25 -7 -17 -.25 -6	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -17 -.25 -4.4 -19 -.25 -7 -17 -.25 -5.2	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -19 -.25 19 -19 -.25 -7 -16.4 -.25 6	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -16.4 -.25 6 -17 -.25 15.4 -19 -.25 19	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -19 -.25 19 -17 -.25 15.4 -17 -.25 16.2	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -19 -.25 19 -17 -.25 16.2 -17 -.25 17	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -19 -.25 -7 -17 -.25 -4.4 -16.4 -.25 -1.35384	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -16.4 -.25 -1.35384 -16.4 -.25 6 -19 -.25 -7	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -16.4 -.25 13.35384 -16.2 -.25 15.4 -17 -.25 15.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -16.4 -.25 13.35384 -17 -.25 15.4 -16.4 -.25 6	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -13.35384 -.25 -1.35384 -16.4 -.25 -1.35384 -17 -.25 -4.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -17 -.25 -4.4 -16.2 -.25 -4.4 -13.35384 -.25 -1.35384	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 2 -13.35384 -.25 13.35384 -15.60856 -.25 9.98008 -16.4 -.25 6	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 2 -13.35384 -.25 -1.35384 -16.4 -.25 6 -15.60856 -.25 2.01992	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 0 -16.4 -.25 6 4.4 -.25 6 1.35384 -.25 13.35384	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -16.2 -.25 15.4 -16.4 -.25 13.35384 -13.35384 -.25 13.35384	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 0 1.35384 -.25 -1.35384 4.4 -.25 6 -16.4 -.25 6	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 0 -6 -.25 16.4 -13.35384 -.25 13.35384 -16.4 -.25 6	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 0 -16.4 -.25 6 1.35384 -.25 13.35384 -6 -.25 16.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 0 -16.4 -.25 6 -13.35384 -.25 -1.35384 1.35384 -.25 -1.35384	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -13.35384 -.25 -1.35384 -16.2 -.25 -4.4 -15.4 -.25 -4.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -13.35384 -.25 13.35384 -15.4 -.25 15.4 -16.2 -.25 15.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -15.4 -.25 15.4 -13.35384 -.25 13.35384 -13.35384 -.25 16.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -13.35384 -.25 16.4 -15.4 -.25 16.2 -15.4 -.25 15.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -15.4 -.25 17 -15.4 -.25 16.2 -13.35384 -.25 16.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -15.4 -.25 -6 -6 -.25 -4.4 -13.35384 -.25 -4.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -13.35384 -.25 -4.4 -15.4 -.25 -5.2 -15.4 -.25 -6	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -15.4 -.25 -4.4 -15.4 -.25 -5.2 -13.35384 -.25 -4.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -13.35384 -.25 -4.4 -13.35384 -.25 -1.35384 -15.4 -.25 -4.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 0 -13.35384 -.25 -1.35384 -6 -.25 -4.4 1.35384 -.25 -1.35384	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 6 -.25 -19 3.4 -.25 -6 -6 -.25 -4.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 3.4 -.25 -5.2 1.35384 -.25 -4.4 -6 -.25 -4.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 -6 -.25 -4.4 3.4 -.25 -6 3.4 -.25 -5.2	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 1.35384 -.25 -1.35384 3.4 -.25 -4.4 4.2 -.25 -4.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 1.35384 -.25 16.4 1.35384 -.25 13.35384 4.4 -.25 13.35384	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 1.35384 -.25 16.4 3.4 -.25 15.4 3.4 -.25 16.2	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 1.35384 -.25 16.4 3.4 -.25 16.2 3.4 -.25 17	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 3.4 -.25 -5.2 3.4 -.25 -4.4 1.35384 -.25 -1.35384	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 1.35384 -.25 -1.35384 1.35384 -.25 -4.4 3.4 -.25 -5.2	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 6 -.25 19 3.4 -.25 17 4.2 -.25 17	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 4.2 -.25 15.4 3.4 -.25 15.4 4.4 -.25 13.35384	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 4.2 -.25 -6 3.4 -.25 -6 6 -.25 -19	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 6 -.25 19 4.2 -.25 17 5 -.25 17	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 4.4 -.25 13.35384 5 -.25 15.4 4.2 -.25 15.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 5 -.25 -6 4.2 -.25 -6 6 -.25 -19	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 4.4 -.25 -1.35384 4.2 -.25 -4.4 5 -.25 -4.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 0 4.4 -.25 6 6 -.25 -19 19 -.25 -7	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 4.4 -.25 6 4.4 -.25 -1.35384 5 -.25 -4.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 5 -.25 -4.4 6 -.25 -19 4.4 -.25 6	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 6 -.25 19 5 -.25 17 5 -.25 16.2	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 6 -.25 19 5 -.25 16.2 5 -.25 15.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 5 -.25 -4.4 5 -.25 -5.2 6 -.25 -19	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 7 5 -.25 -5.2 5 -.25 -6 6 -.25 -19	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only ours:   3 0 19 -.25 -7 6 -.25 -19 19 -.25 -19	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 19 -.25 -19 -19 -.25 -7 6 -.25 -19	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -19 -.25 19 -17 -.25 17 -16.50616 -.25 16.93912	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -19 -.25 19 -16.50616 -.25 16.93912 -15.4 -.25 17	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -6 -.25 -4.4 -19 -.25 -7 6 -.25 -6.8	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -6 -.25 -4.4 -16.2 -.25 -6 -19 -.25 -7	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -16.4 -.25 -1.35384 -19 -.25 -7 -17 -.25 -5.2	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -19 -.25 19 -19 -.25 -7 -16 -.25 6	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -19 -.25 19 -16 -.25 6 -16.93912 -.25 15.89384	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -19 -.25 19 -16.93912 -.25 15.89384 -17 -.25 17	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 0 -19 -.25 -7 19 -.25 -7 6 -.25 -6.8	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 0 19 -.25 -7 -19 -.25 -7 19 -.25 -19	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -16.4 -.25 -1.35384 -16 -.25 6 -19 -.25 -7	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -16.4 -.25 13.35384 -15.4 -.25 15.4 -16.76568 -.25 15.63432	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -16.4 -.25 13.35384 -16.76568 -.25 15.63432 -16 -.25 6	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 2 -6.2 -.25 5.8 -16.4 -.25 13.35384 -15.60856 -.25 9.98008	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -16.4 -.25 -1.35384 -16.2 -.25 -4.4 -9.98008 -.25 -3.60856	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 0 -6 -.25 16.4 -16.4 -.25 13.35384 -6.2 -.25 5.8	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -15.4 -.25 15.4 -16.4 -.25 13.35384 -13.35384 -.25 16.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -9.98008 -.25 -3.60856 -16.2 -.25 -4.4 -13.35384 -.25 -4.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -13.35384 -.25 16.4 -16.2 -.25 16.2 -15.4 -.25 15.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -15.4 -.25 17 -16.2 -.25 16.2 -13.35384 -.25 16.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 2 -15.60856 -.25 9.98008 -16 -.25 6 -15.60856 -.25 2.01992	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 2 -9.98008 -.25 -3.60856 -15.60856 -.25 9.98008 -15.60856 -.25 2.01992	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 2 -6.2 -.25 5.8 -15.60856 -.25 9.98008 -9.98008 -.25 -3.60856	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 -13.35384 -.25 -4.4 -15.4 -.25 -5.2 -6 -.25 -4.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 0 1.35384 -.25 -1.35384 -6.2 -.25 5.8 -9.98008 -.25 -3.60856	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 0 -9.98008 -.25 -3.60856 -6 -.25 -4.4 1.35384 -.25 -1.35384	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 0 1.35384 -.25 -1.35384 4.4 -.25 6 -6.2 -.25 5.8	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 1.35384 -.25 16.4 -6.2 -.25 5.8 4.4 -.25 13.35384	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 4.2 -.25 -6 -6 -.25 -4.4 6 -.25 -6.8	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 3.4 -.25 -5.2 -2.01992 -.25 -3.60856 -6 -.25 -4.4	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 1.35384 -.25 -1.35384 -2.01992 -.25 -3.60856 3.4 -.25 -5.2	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 6 -.25 19 3.4 -.25 17 3.4 -.25 16.2	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 6 -.25 19 3.4 -.25 16.2 5 -.25 17	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 4.4 -.25 13.35384 5 -.25 15.4 3.4 -.25 16.2	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 3.4 -.25 16.2 3.4 -.25 15.4 4.4 -.25 13.35384	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 4.4 -.25 -1.35384 5 -.25 -5.2 6 -.25 -6.8	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 0 4.4 -.25 6 6 -.25 -6.8 19 -.25 -7	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 4.4 -.25 -1.35384 6 -.25 -6.8 4.4 -.25 6	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 6 -.25 19 5 -.25 17 4.50616 -.25 15.46088	a point that a used file has too was moved, though the surfaces of the file stay
+165985g.meshreduce	only theirs: 3 7 6 -.25 19 4.50616 -.25 15.46088 5 -.25 15.4	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 -6 -1.5 -28 -9 -5 -28 -5.5 -2 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 -5 4 -28 -6 5 -28 -9 5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 -9 -5 -28 -6 -1.5 -28 -6 3 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 -9 -5 -28 -6 -5 -28 -2 -2 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   2 24 -5.5 -2 -28 -6 -1.5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 -6 5 -28 -2.5 5 -31 -6 5 -31	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 -6 5 -28 -5 4 -28 -5 5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 -6 -5 -31 6 -5 -31 6 -5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 6 -5 -28 -6 -5 -28 -6 -5 -31	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 -2.5 5 -31 -6 5 -28 -5 5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 2 -2 -28 -2 -2 -28 -6 -5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 -6 -5 -28 6 -5 -28 2 -2 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 -6 -1.5 -10 -6 -1.5 -28 -5.5 -2 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 6 -2 -28 2 -2 -28 6 -5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 6 -5 -28 9 -5 -28 6 -2 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 15 1 -13 11 1 -28 11 1 -12.5	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 11 1 -12.5 13.5 1 -12.5 15 1 -13	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 11 0 -11.5 11 1 -12.5 11 1 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only ours:   3 16 11 1 -12.5 11 0 -11.5 11 1 -10	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only theirs: 3 16 -9 5 -28 -2.5 5 -31 -6 5 -31	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only theirs: 3 16 -9 5 -28 -5 4 -28 -5 5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only theirs: 3 16 -6 -5 -31 6 -5 -31 -9 -5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only theirs: 3 16 -2.5 5 -31 -9 5 -28 -5 5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only theirs: 3 16 -9 -5 -28 -5.5 -2 -28 -6 3 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only theirs: 3 16 2 -2 -28 -2 -2 -28 -9 -5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only theirs: 3 16 6 -2 -28 2 -2 -28 -9 -5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only theirs: 3 16 -9 -5 -28 9 -5 -28 6 -2 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only theirs: 3 16 11 1 -28 13.5 1 -12.5 15 1 -13	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.meshreduce	only theirs: 3 16 11 1 -28 11 0 -11.5 11 1 -10	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 -6 -1.5 -28 -9 -5 -28 -5.5 -2 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 -5 4 -28 -6 5 -28 -9 5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 -9 -5 -28 -6 -1.5 -28 -6 3 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 -9 -5 -28 -6 -5 -28 -2 -2 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   2 24 -5.5 -2 -28 -6 -1.5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 -6 5 -28 -2.5 5 -31 -6 5 -31	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 -6 5 -28 -5 4 -28 -5 5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 -6 -5 -31 6 -5 -31 6 -5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 6 -5 -28 -6 -5 -28 -6 -5 -31	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 -2.5 5 -31 -6 5 -28 -5 5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 2 -2 -28 -2 -2 -28 -6 -5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 -6 -5 -28 6 -5 -28 2 -2 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 -6 -1.5 -10 -6 -1.5 -28 -5.5 -2 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 6 -2 -28 2 -2 -28 6 -5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 6 -5 -28 9 -5 -28 6 -2 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 15 1 -13 11 1 -28 11 1 -12.5	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 11 1 -12.5 13.5 1 -12.5 15 1 -13	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 11 0 -11.5 11 1 -12.5 11 1 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only ours:   3 16 11 1 -12.5 11 0 -11.5 11 1 -10	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only theirs: 3 16 -9 5 -28 -2.5 5 -31 -6 5 -31	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only theirs: 3 16 -9 5 -28 -5 4 -28 -5 5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only theirs: 3 16 -6 -5 -31 6 -5 -31 -9 -5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only theirs: 3 16 -2.5 5 -31 -9 5 -28 -5 5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only theirs: 3 16 -9 -5 -28 -5.5 -2 -28 -6 3 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only theirs: 3 16 2 -2 -28 -2 -2 -28 -9 -5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only theirs: 3 16 6 -2 -28 2 -2 -28 -9 -5 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only theirs: 3 16 -9 -5 -28 9 -5 -28 6 -2 -28	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only theirs: 3 16 11 1 -28 13.5 1 -12.5 15 1 -13	a point that a used file has too was moved, though the surfaces of the file stay
+tjunctionfinder.colours.meshreduce	only theirs: 3 16 11 1 -28 11 0 -11.5 11 1 -10	a point that a used file has too was moved, though the surfaces of the file stay
+meshreduce.colours.meshreduce	only ours:   3 4 -.711 -.501 -1 -.887 0 -1 -.7 0 -1	a point between two colours was moved, as the surfaces of only one of them were looked at
+meshreduce.colours.meshreduce	only ours:   3 1 -.887 0 -1 -.711 -.501 -1 -.705 -.517 -1	a point between two colours was moved, as the surfaces of only one of them were looked at
+meshreduce.colours.meshreduce	only ours:   3 4 -.705 -.517 -1 -.711 -.501 -1 -.647 -.268 -1	a point between two colours was moved, as the surfaces of only one of them were looked at
+meshreduce.colours.meshreduce	only ours:   3 4 -.711 -.501 -1 -.669 -.158 -1 -.647 -.268 -1	a point between two colours was moved, as the surfaces of only one of them were looked at
+meshreduce.colours.meshreduce	only ours:   3 4 -.7 0 -1 -.669 -.158 -1 -.711 -.501 -1	a point between two colours was moved, as the surfaces of only one of them were looked at
+meshreduce.colours.meshreduce	only theirs: 3 4 -.705 -.517 -1 -.887 0 -1 -.647 -.268 -1	a point between two colours was moved, as the surfaces of only one of them were looked at
+meshreduce.colours.meshreduce	only theirs: 3 4 -.887 0 -1 -.669 -.158 -1 -.647 -.268 -1	a point between two colours was moved, as the surfaces of only one of them were looked at
+meshreduce.colours.meshreduce	only theirs: 3 4 -.7 0 -1 -.669 -.158 -1 -.887 0 -1	a point between two colours was moved, as the surfaces of only one of them were looked at
+rectifierSameEdges.loop	only ours:   3 13 -76.02 -.82 -28 -73.319217 2.328054 -30.214021 -64.215 12.94 -28	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only ours:   3 13 -76.02 -.82 -33 -64.215 12.94 -30.5 -73.319217 2.328054 -30.214021	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only ours:   3 13 -76.02 -.82 -33 -64.215 12.94 -33 -64.215 12.94 -30.5	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only ours:   3 13 -64.215 12.94 -28 -73.319217 2.328054 -30.214021 -64.215 12.94 -30.5	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only ours:   3 13 -52.41 26.7 -28 -64.215 12.94 -28 -64.215 12.94 -30.5	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only ours:   3 13 -52.41 26.7 -28 -64.215 12.94 -30.5 -52.41 26.7 -30.5	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only ours:   3 13 -64.215 12.94 -33 -52.41 26.7 -30.5 -64.215 12.94 -30.5	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only ours:   3 13 -52.41 26.7 -28 -23.975 2.35 -30.5 -23.975 2.35 -28	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only ours:   3 13 -52.41 26.7 -28 -52.41 26.7 -30.5 -23.975 2.35 -30.5	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only ours:   3 13 -52.41 26.7 -30.5 -23.975 2.35 -33 -23.975 2.35 -30.5	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only ours:   3 13 4.46 -22 -33 4.46 -22 -30.5 -23.975 2.35 -30.5	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only ours:   3 13 4.46 -22 -30.5 -23.975 2.35 -28 -23.975 2.35 -30.5	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only ours:   3 13 4.46 -22 -33 -23.975 2.35 -30.5 -23.975 2.35 -33	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only theirs: 3 13 -76.02 -.82 -28 -69.978169 1.918532 -28.759615 -64.215 12.94 -28	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only theirs: 3 13 -76.02 -.82 -33 -62.884515 12.671893 -29.868064 -69.978169 1.918532 -28.759615	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only theirs: 3 13 -76.02 -.82 -33 -64.215 12.94 -33 -62.884515 12.671893 -29.868064	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only theirs: 3 13 -64.215 12.94 -28 -69.978169 1.918532 -28.759615 -62.884515 12.671893 -29.868064	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only theirs: 3 13 -52.41 26.7 -28 -64.215 12.94 -28 -62.884515 12.671893 -29.868064	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only theirs: 3 13 -64.215 12.94 -33 -52.41 26.7 -30.5 -62.884515 12.671893 -29.868064	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only theirs: 3 13 -52.41 26.7 -28 -62.884515 12.671893 -29.868064 -52.41 26.7 -30.5	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only theirs: 3 13 -52.41 26.7 -28 -23.478256 2.30131 -29.868064 -23.975 2.35 -28	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only theirs: 3 13 -52.41 26.7 -30.5 -23.975 2.35 -33 -23.478256 2.30131 -29.868064	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only theirs: 3 13 -52.41 26.7 -28 -52.41 26.7 -30.5 -23.478256 2.30131 -29.868064	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only theirs: 3 13 4.46 -22 -30.5 -23.975 2.35 -28 -23.478256 2.30131 -29.868064	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only theirs: 3 13 4.46 -22 -33 -23.478256 2.30131 -29.868064 -23.975 2.35 -33	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+rectifierSameEdges.loop	only theirs: 3 13 4.46 -22 -33 4.46 -22 -30.5 -23.478256 2.30131 -29.868064	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only ours:   3 16 -26.5359 -28.425 52 -25.554854 -28.425 49.516447 -25.20545 -28.425 51	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only ours:   3 16 -26.5359 -28.425 52 -26.26795 -28.425 51 -25.554854 -28.425 49.516447	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only ours:   3 16 -26 -28.425 50 -25.3478 -28.425 48.46875 -26.26795 -28.425 51	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only ours:   3 16 -26.26795 -28.425 51 -25.3478 -28.425 48.46875 -25.554854 -28.425 49.516447	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only ours:   3 16 -24.6956 -28.425 46.9375 -24.2853 -28.425 48.46875 -25.554854 -28.425 49.516447	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only ours:   3 16 -24.2853 -28.425 48.46875 -25.20545 -28.425 51 -25.554854 -28.425 49.516447	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only ours:   3 16 -24.6956 -28.425 46.9375 -25.554854 -28.425 49.516447 -25.3478 -28.425 48.46875	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only ours:   3 16 -23.875 -28.425 50 -25.20545 -28.425 51 -24.2853 -28.425 48.46875	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only theirs: 3 16 -26.5359 -28.425 52 -25.0288 -27.836056 48.487824 -23.919764 -27.031467 48.101402	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only theirs: 3 16 -26.5359 -28.425 52 -26.26795 -28.425 51 -25.0288 -27.836056 48.487824	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only theirs: 3 16 -26.26795 -28.425 51 -24.221619 -27.031467 46.438812 -25.0288 -27.836056 48.487824	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only theirs: 3 16 -26 -28.425 50 -24.221619 -27.031467 46.438812 -26.26795 -28.425 51	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only theirs: 3 16 -24.2853 -28.425 48.46875 -23.919764 -27.031467 48.101402 -25.0288 -27.836056 48.487824	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only theirs: 3 16 -24.6956 -28.425 46.9375 -24.2853 -28.425 48.46875 -25.0288 -27.836056 48.487824	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only theirs: 3 16 -24.6956 -28.425 46.9375 -25.0288 -27.836056 48.487824 -24.221619 -27.031467 46.438812	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+symsplitter.some.loop	only theirs: 2 24 -24.6956 -28.425 46.9375 -23.875 -28.425 50	of two lines at the same edge only one was divided
+symsplitter.some.loop	only theirs: 3 16 -23.875 -28.425 50 -23.919764 -27.031467 48.101402 -24.2853 -28.425 48.46875	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -7.76 .24 -4.48 -8.97 .24 0 -7.3912 0 -3.0616	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -8.97 .24 0 -8 0 0 -7.3912 0 -3.0616	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -8.97 .24 0 -7.3912 0 3.0616 -8 0 0	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -8 0 0 -7 0 0 -6.764867 0 -1.18246	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -8 0 0 -6.764867 0 -1.18246 -7.6956 0 -1.5308	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   4 16 -7.3912 0 3.0616 -5.5434 0 2.2962 -6 0 0 -8 0 0	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -4.48 .24 -7.76 -7.76 .24 -4.48 -5.6568 0 -5.6568	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -7.76 .24 -4.48 -7.3912 0 -3.0616 -5.6568 0 -5.6568	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -7.3912 0 -3.0616 -7.6956 0 -1.5308 -6.436235 0 -2.628837	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -6.436235 0 -2.628837 -7.6956 0 -1.5308 -6.764867 0 -1.18246	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -7.3912 0 -3.0616 -6.436235 0 -2.628837 -5.797435 0 -3.681226	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -7.3912 0 -3.0616 -5.797435 0 -3.681226 -6.524 0 -4.3592	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -6 0 0 -5.7717 0 -1.1481 -7 0 0	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -7 0 0 -5.7717 0 -1.1481 -6.764867 0 -1.18246	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -5.5434 0 -2.2962 -6.764867 0 -1.18246 -5.7717 0 -1.1481	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -5.5434 0 -2.2962 -6.436235 0 -2.628837 -6.764867 0 -1.18246	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -5.6568 0 -5.6568 -6.524 0 -4.3592 -4.940183 0 -4.891592	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -4.940183 0 -4.891592 -6.524 0 -4.3592 -5.797435 0 -3.681226	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -5.5434 0 -2.2962 -4.893 0 -3.2694 -6.436235 0 -2.628837	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -6.436235 0 -2.628837 -4.893 0 -3.2694 -5.797435 0 -3.681226	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -4.2426 0 -4.2426 -5.797435 0 -3.681226 -4.893 0 -3.2694	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -4.2426 0 -4.2426 -4.940183 0 -4.891592 -5.797435 0 -3.681226	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -5.6568 0 -5.6568 -4.940183 0 -4.891592 -3.947374 0 -5.619565	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -5.6568 0 -5.6568 -3.947374 0 -5.619565 -4.3592 0 -6.524	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -4.48 .24 -7.76 -5.6568 0 -5.6568 -3.0616 0 -7.3912	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -4.2426 0 -4.2426 -3.2694 0 -4.893 -4.940183 0 -4.891592	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -4.940183 0 -4.891592 -3.2694 0 -4.893 -3.947374 0 -5.619565	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 0 .24 -8.97 -4.48 .24 -7.76 -3.0616 0 -7.3912	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -3.0616 0 -7.3912 -4.3592 0 -6.524 -2.692323 0 -6.409937	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -2.692323 0 -6.409937 -4.3592 0 -6.524 -3.947374 0 -5.619565	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -2.2962 0 -5.5434 -3.947374 0 -5.619565 -3.2694 0 -4.893	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -2.2962 0 -5.5434 -2.692323 0 -6.409937 -3.947374 0 -5.619565	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -3.0616 0 -7.3912 -2.692323 0 -6.409937 -1.49644 0 -6.702433	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -3.0616 0 -7.3912 -1.49644 0 -6.702433 -1.5308 0 -7.6956	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 0 .24 -8.97 -3.0616 0 -7.3912 0 0 -8	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -2.2962 0 -5.5434 -1.1481 0 -5.7717 -2.692323 0 -6.409937	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -2.692323 0 -6.409937 -1.1481 0 -5.7717 -1.49644 0 -6.702433	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 0 0 -8 -1.5308 0 -7.6956 -.350221 0 -7.04475	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 -.350221 0 -7.04475 -1.5308 0 -7.6956 -1.49644 0 -6.702433	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 0 0 -6 -1.49644 0 -6.702433 -1.1481 0 -5.7717	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only ours:   3 16 0 0 -6 -.350221 0 -7.04475 -1.49644 0 -6.702433	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -7.76 .24 -4.48 -8.97 .24 0 -7.180262 .01989 -2.92419	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -8.97 .24 0 -7.649624 .012323 -.01965 -7.180262 .01989 -2.92419	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -8.97 .24 0 -7.3912 0 3.0616 -7.649624 .012323 -.01965	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -4.48 .24 -7.76 -7.76 .24 -4.48 -5.452301 .01989 -5.519581	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -7.76 .24 -4.48 -7.180262 .01989 -2.92419 -5.452301 .01989 -5.519581	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 4 16 -7.3912 0 3.0616 -5.5434 0 2.2962 -6 0 0 -7.649624 .012323 -.01965	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -7.649624 .012323 -.01965 -6.514006 0 -.225142 -6.625089 0 -1.156029	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -7.649624 .012323 -.01965 -6.625089 0 -1.156029 -7.107301 0 -1.5308	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -7.180262 .01989 -2.92419 -6.304627 0 -2.577183 -5.678411 0 -3.603317	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -7.180262 .01989 -2.92419 -5.678411 0 -3.603317 -5.980471 0 -4.134058	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -7.180262 .01989 -2.92419 -7.107301 0 -1.5308 -6.304627 0 -2.577183	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -6.304627 0 -2.577183 -7.107301 0 -1.5308 -6.625089 0 -1.156029	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -6.514006 0 -.225142 -5.7717 0 -1.1481 -6.625089 0 -1.156029	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -5.5434 0 -2.2962 -6.625089 0 -1.156029 -5.7717 0 -1.1481	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -5.5434 0 -2.2962 -6.304627 0 -2.577183 -6.625089 0 -1.156029	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -6 0 0 -5.7717 0 -1.1481 -6.514006 0 -.225142	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -6.304627 0 -2.577183 -4.893 0 -3.2694 -5.678411 0 -3.603317	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -5.5434 0 -2.2962 -4.893 0 -3.2694 -6.304627 0 -2.577183	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -4.838361 0 -4.793508 -5.980471 0 -4.134058 -5.678411 0 -3.603317	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -5.452301 .01989 -5.519581 -5.980471 0 -4.134058 -4.838361 0 -4.793508	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -4.2426 0 -4.2426 -5.678411 0 -3.603317 -4.893 0 -3.2694	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -4.2426 0 -4.2426 -4.838361 0 -4.793508 -5.678411 0 -3.603317	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -4.48 .24 -7.76 -5.452301 .01989 -5.519581 -2.836287 .01989 -7.216674	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -5.452301 .01989 -5.519581 -4.838361 0 -4.793508 -3.867225 0 -5.502038	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -5.452301 .01989 -5.519581 -3.867225 0 -5.502038 -3.943214 0 -6.108014	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -4.838361 0 -4.793508 -3.2694 0 -4.893 -3.867225 0 -5.502038	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -4.2426 0 -4.2426 -3.2694 0 -4.893 -4.838361 0 -4.793508	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 0 .24 -8.97 -4.48 .24 -7.76 -2.836287 .01989 -7.216674	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -2.635785 0 -6.280352 -3.943214 0 -6.108014 -3.867225 0 -5.502038	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -2.836287 .01989 -7.216674 -3.943214 0 -6.108014 -2.635785 0 -6.280352	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -2.2962 0 -5.5434 -3.867225 0 -5.502038 -3.2694 0 -4.893	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -2.2962 0 -5.5434 -2.635785 0 -6.280352 -3.867225 0 -5.502038	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 0 .24 -8.97 -2.836287 .01989 -7.216674 -.38619 .020182 -7.247938	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -2.836287 .01989 -7.216674 -2.635785 0 -6.280352 -1.467366 0 -6.563179	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -2.836287 .01989 -7.216674 -1.467366 0 -6.563179 -1.305658 0 -7.152071	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -2.635785 0 -6.280352 -1.1481 0 -5.7717 -1.467366 0 -6.563179	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -2.2962 0 -5.5434 -1.1481 0 -5.7717 -2.635785 0 -6.280352	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 0 0 -6 -1.467366 0 -6.563179 -1.1481 0 -5.7717	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -.300189 0 -6.695183 -1.305658 0 -7.152071 -1.467366 0 -6.563179	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 0 0 -6 -.300189 0 -6.695183 -1.467366 0 -6.563179	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+mirror.some.loop	only theirs: 3 16 -.38619 .020182 -7.247938 -1.305658 0 -7.152071 -.300189 0 -6.695183	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   4 0 -2.025 7.794 -12.597 -1.718 7.584 -12.658 -1.85 6.92 -12.632 -2.112 7.36 -12.58	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   4 0 -1.342 8.148 -12.733 -1.718 7.584 -12.658 -2.025 7.794 -12.597 -1.737 8.225 -12.654	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   4 4 -1.85 6.92 -12.632 -1.718 7.584 -12.658 -1.129 7.431 -12.775 -1.216 6.974 -12.758	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   4 0 -1.342 8.148 -12.733 -1.737 8.225 -12.654 -1.095 8.822 -12.782 -.778 8.524 -12.845	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -1.718 7.584 -12.658 -1.53 7.866 -12.6955 -1.294209 7.701664 -12.742622	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -1.718 7.584 -12.658 -1.294209 7.701664 -12.742622 -1.4235 7.5075 -12.7165	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -1.342 8.148 -12.733 -1.124211 7.982093 -12.776531 -1.53 7.866 -12.6955	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -1.53 7.866 -12.6955 -1.124211 7.982093 -12.776531 -1.294209 7.701664 -12.742622	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -1.129 7.431 -12.775 -1.4235 7.5075 -12.7165 -1.0055 7.6165 -12.8	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -1.0055 7.6165 -12.8 -1.4235 7.5075 -12.7165 -1.294209 7.701664 -12.742622	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -1.342 8.148 -12.733 -1.06 8.336 -12.789 -1.124211 7.982093 -12.776531	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.882 7.802 -12.825 -1.294209 7.701664 -12.742622 -1.124211 7.982093 -12.776531	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.882 7.802 -12.825 -1.0055 7.6165 -12.8 -1.294209 7.701664 -12.742622	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   4 0 -1.129 7.431 -12.775 -.571 7.2 -12.886 -.611 6.974 -12.878 -1.216 6.974 -12.758	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   4 0 -.882 7.802 -12.825 -.454 7.374 -12.91 -.571 7.2 -12.886 -1.129 7.431 -12.775	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.882 7.802 -12.825 -1.124211 7.982093 -12.776531 -.838664 8.157209 -12.833249	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -1.124211 7.982093 -12.776531 -1.06 8.336 -12.789 -.838664 8.157209 -12.833249	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   4 0 0 8.832 -13 -.114 8.656 -12.977 -.778 8.524 -12.845 -1.095 8.822 -12.782	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.778 8.524 -12.845 -.838664 8.157209 -12.833249 -1.06 8.336 -12.789	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.882 7.802 -12.825 -.838664 8.157209 -12.833249 -.6965 7.9255 -12.8615	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   4 0 -.511 8.049 -12.898 -.28 7.49 -12.944 -.454 7.374 -12.91 -.882 7.802 -12.825	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.778 8.524 -12.845 -.631347 8.281337 -12.874149 -.838664 8.157209 -12.833249	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.631347 8.281337 -12.874149 -.6965 7.9255 -12.8615 -.838664 8.157209 -12.833249	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.778 8.524 -12.845 -.446 8.59 -12.911 -.631347 8.281337 -12.874149	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.511 8.049 -12.898 -.6965 7.9255 -12.8615 -.631347 8.281337 -12.874149	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.511 8.049 -12.898 -.631347 8.281337 -12.874149 -.32269 8.35048 -12.93548	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.631347 8.281337 -12.874149 -.446 8.59 -12.911 -.32269 8.35048 -12.93548	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.511 8.049 -12.898 -.32269 8.35048 -12.93548 -.2925 8.0925 -12.9415	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   4 0 -.074 8.136 -12.985 -.074 7.531 -12.985 -.28 7.49 -12.944 -.511 8.049 -12.898	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.114 8.656 -12.977 -.32269 8.35048 -12.93548 -.446 8.59 -12.911	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.114 8.656 -12.977 -.094 8.396 -12.981 -.32269 8.35048 -12.93548	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.094 8.396 -12.981 -.2925 8.0925 -12.9415 -.32269 8.35048 -12.93548	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 4 -.074 8.136 -12.985 -.2925 8.0925 -12.9415 -.094 8.396 -12.981	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   4 4 -.074 8.136 -12.985 -.114 8.656 -12.977 0 8.633 -13 0 8.121 -13	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   3 0 0 8.633 -13 -.114 8.656 -12.977 0 8.832 -13	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only ours:   4 0 0 7.516 -13 -.074 7.531 -12.985 -.074 8.136 -12.985 0 8.121 -13	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 4 0 -2.025 7.794 -12.597 -1.637809 7.387405 -12.340239 -1.85 6.92 -12.632 -2.112 7.36 -12.58	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 4 0 -1.298282 7.856706 -12.302461 -1.637809 7.387405 -12.340239 -2.025 7.794 -12.597 -1.737 8.225 -12.654	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 4 4 -1.85 6.92 -12.632 -1.637809 7.387405 -12.340239 -1.076363 7.16001 -12.346353 -1.216 6.974 -12.758	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 4 0 -1.298282 7.856706 -12.302461 -1.737 8.225 -12.654 -1.095 8.822 -12.782 -.766267 8.280333 -12.513607	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -1.637809 7.387405 -12.340239 -1.391456 7.474095 -12.085802 -1.267719 7.541605 -12.478542	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -1.637809 7.387405 -12.340239 -1.267719 7.541605 -12.478542 -1.300619 7.168321 -12.103713	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -1.391456 7.474095 -12.085802 -1.100231 7.816311 -12.51195 -1.267719 7.541605 -12.478542	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -1.298282 7.856706 -12.302461 -1.100231 7.816311 -12.51195 -1.391456 7.474095 -12.085802	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -1.026066 7.239915 -12.158558 -1.300619 7.168321 -12.103713 -1.267719 7.541605 -12.478542	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -1.076363 7.16001 -12.346353 -1.300619 7.168321 -12.103713 -1.026066 7.239915 -12.158558	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -1.298282 7.856706 -12.302461 -.990581 7.87497 -12.16555 -1.100231 7.816311 -12.51195	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.866834 7.63637 -12.558561 -1.267719 7.541605 -12.478542 -1.100231 7.816311 -12.51195	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.866834 7.63637 -12.558561 -1.026066 7.239915 -12.158558 -1.267719 7.541605 -12.478542	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 4 0 -1.076363 7.16001 -12.346353 -.571 7.2 -12.886 -.611 6.974 -12.878 -1.216 6.974 -12.758	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -1.100231 7.816311 -12.51195 -.990581 7.87497 -12.16555 -.820801 7.988523 -12.567453	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.866834 7.63637 -12.558561 -1.100231 7.816311 -12.51195 -.820801 7.988523 -12.567453	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 4 0 0 8.832 -13 -.133589 8.400934 -12.639394 -.766267 8.280333 -12.513607 -1.095 8.822 -12.782	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 4 0 -.866834 7.63637 -12.558561 -.454 7.374 -12.91 -.571 7.2 -12.886 -1.076363 7.16001 -12.346353	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.766267 8.280333 -12.513607 -.820801 7.988523 -12.567453 -.990581 7.87497 -12.16555	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 4 0 -.48014 7.835268 -12.570432 -.28 7.49 -12.944 -.454 7.374 -12.91 -.866834 7.63637 -12.558561	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.866834 7.63637 -12.558561 -.820801 7.988523 -12.567453 -.670345 7.595636 -12.229348	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.619005 8.110045 -12.607257 -.670345 7.595636 -12.229348 -.820801 7.988523 -12.567453	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.766267 8.280333 -12.513607 -.619005 8.110045 -12.607257 -.820801 7.988523 -12.567453	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.766267 8.280333 -12.513607 -.430508 8.115831 -12.276765 -.619005 8.110045 -12.607257	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.48014 7.835268 -12.570432 -.670345 7.595636 -12.229348 -.619005 8.110045 -12.607257	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.619005 8.110045 -12.607257 -.430508 8.115831 -12.276765 -.315432 8.177578 -12.66758	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.48014 7.835268 -12.570432 -.619005 8.110045 -12.607257 -.315432 8.177578 -12.66758	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 4 0 -.090673 7.841175 -12.542501 -.074 7.531 -12.985 -.28 7.49 -12.944 -.48014 7.835268 -12.570432	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.48014 7.835268 -12.570432 -.315432 8.177578 -12.66758 -.260658 7.751017 -12.310525	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.133589 8.400934 -12.639394 -.315432 8.177578 -12.66758 -.430508 8.115831 -12.276765	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.130278 7.950363 -12.336469 -.260658 7.751017 -12.310525 -.315432 8.177578 -12.66758	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.133589 8.400934 -12.639394 -.130278 7.950363 -12.336469 -.315432 8.177578 -12.66758	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 4 -.090673 7.841175 -12.542501 -.260658 7.751017 -12.310525 -.130278 7.950363 -12.336469	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 4 4 -.090673 7.841175 -12.542501 -.133589 8.400934 -12.639394 0 8.633 -13 0 8.121 -13	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 3 0 0 8.633 -13 -.133589 8.400934 -12.639394 0 8.832 -13	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+3626bpaa.some.loop	only theirs: 4 0 0 7.516 -13 -.074 7.531 -12.985 -.090673 7.841175 -12.542501 0 8.121 -13	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only ours:   3 4 -10 10 26.3 0 10 36.3 0 10 26.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only ours:   3 4 -10 10 26.3 -10 10 36.3 0 10 36.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only ours:   3 4 -10 10 36.3 0 10 46.3 0 10 36.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only ours:   3 1 -10 -10 26.3 0 -10 26.3 0 -10 36.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only ours:   3 1 -10 -10 26.3 0 -10 36.3 -10 -10 36.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only ours:   3 1 0 -10 46.3 -10 -10 36.3 0 -10 36.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only ours:   3 4 10 10 46.3 10 10 36.3 0 10 36.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only ours:   3 4 10 10 36.3 0 10 26.3 0 10 36.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only ours:   3 4 10 10 46.3 0 10 36.3 0 10 46.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only ours:   3 1 10 -10 46.3 0 -10 36.3 10 -10 36.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only ours:   3 1 0 -10 26.3 10 -10 36.3 0 -10 36.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only ours:   3 1 10 -10 46.3 0 -10 46.3 0 -10 36.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only theirs: 3 1 0 -10 46.3 -10 -10 36.3 0 -9.792808 35.547892	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only theirs: 3 1 -10 -10 26.3 0 -9.792808 35.547892 -10 -10 36.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only theirs: 3 4 -10 10 26.3 0 9.792808 35.547892 0 10 26.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only theirs: 3 4 -10 10 36.3 0 10 46.3 0 9.792808 35.547892	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only theirs: 3 4 -10 10 26.3 -10 10 36.3 0 9.792808 35.547892	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only theirs: 3 1 -10 -10 26.3 0 -10 26.3 0 -9.792808 35.547892	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only theirs: 3 1 10 -10 46.3 0 -10 46.3 0 -9.792808 35.547892	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only theirs: 3 4 10 10 36.3 0 10 26.3 0 9.792808 35.547892	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only theirs: 3 4 10 10 46.3 10 10 36.3 0 9.792808 35.547892	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only theirs: 3 4 10 10 46.3 0 9.792808 35.547892 0 10 46.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only theirs: 3 1 0 -10 26.3 10 -10 36.3 0 -9.792808 35.547892	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+fulltest.some.loop	only theirs: 3 1 10 -10 46.3 0 -9.792808 35.547892 10 -10 36.3	points were pulled towards the origin, as their weights added up to less than 1, and away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 -6 5 -28 -7.5 5 -28 -6.5 4.25 -28 -5.5 4.5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 -6 -5 -28 -4 -3.5 -28 -5.625 -3.5 -28 -7.5 -5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 -6 5 -28 -4.25 5 -29.5 -4.833333 5 -30 -6 5 -29.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 -6 5 -28 -5.5 4.5 -28 -5.333333 4.666667 -28 -5.5 5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 -6 -5 -28 -6 -5 -29.5 0 -5 -29.5 0 -5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 -6 5 -28 -5.5 5 -28 -3.875 5 -29.375 -4.25 5 -29.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 -6 -5 -28 0 -5 -28 0 -3.5 -28 -4 -3.5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 -2.5 -2.5 -31 -4.25 -3.75 -31 -4.25 -.625 -31 -2.5 -1.25 -31	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 -2.5 -2.5 -31 0 -2.5 -31 0 -3.75 -31 -4.25 -3.75 -31	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 -2 2 -12.8 -2 3.5 -11.4 -2 1.75 -12.025 -2 1 -12.8	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 -2 2 -12.8 -2 3.5 -12.8 -2 4 -11.866667 -2 3.5 -11.4	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 6 -5 -28 0 -5 -28 0 -5 -29.5 6 -5 -29.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 2.5 -2.5 -31 4.25 -3.75 -31 0 -3.75 -31 0 -2.5 -31	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 6 -5 -28 4 -3.5 -28 0 -3.5 -28 0 -5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 2 2 -12.8 2 1 -12.8 2 1.75 -12.025 2 3.5 -11.4	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 2 2 -12.8 2 3.5 -11.4 2 4 -11.866667 2 3.5 -12.8	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 2 2 -13 3 2 -13 3 .5 -13 2 1 -13	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 2.5 -2.5 -31 2.5 -1.25 -31 3.666667 -2.5 -31 4.25 -3.75 -31	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 6 -5 -28 7.5 -5 -28 5.75 -3.5 -28 4 -3.5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 11 -2 -12.5 11 -2 -12 9.125 -2 -12.125 9.75 -2 -12.75	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 11 -2 -12.5 9.75 -2 -12.75 11 -2 -12.75 12.25 -2 -12.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 11 1 -12.5 12.25 1 -12.5 12.625 1 -16.5 11 1 -20.25	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 11 1 -12.5 11 1 -20.25 11 .5 -19.5 11 .5 -12	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 11 1 -12.5 11 .5 -12 11 .666667 -11.333333 11 1 -11.25	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 15 -2 -23.5 14.35 -2 -23.5 12.675 -2 -25.25 13 -2 -25.75	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 15 -2 -23.5 13 -2 -25.75 17 -2 -25.75 17 -2 -23.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 15 -2 -13 14.25 -2 -12.75 14.066667 -2 -12.833333 14.35 -2 -13	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 15 -2 -13 17 -2 -13 17 -2 -12.75 14.25 -2 -12.75	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 15 -2 -23.5 15 -3 -23.5 14.35 -3.25 -23.5 14.35 -2 -23.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 15 -2 -13 14.35 -2 -13 14.35 -3.25 -13 15 -3 -13	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 19 -2 -13 19.75 -2 -12.75 17 -2 -12.75 17 -2 -13	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 19 -2 -23.5 17 -2 -23.5 17 -2 -25.75 21 -2 -25.75	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 19 -2 -23.5 19.65 -2 -23.5 19.65 -3.25 -23.5 19 -3 -23.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 19 -2 -13 19 -3 -13 19.65 -3.25 -13 19.65 -2 -13	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 19 -2 -13 19.65 -2 -13 19.933333 -2 -12.833333 19.75 -2 -12.75	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only ours:   4 16 19 -2 -23.5 21 -2 -25.75 20.766667 -2 -25 19.65 -2 -23.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 -6.221319 4.9375 -28.752569 -7.5 5 -28 -6.5 4.25 -28 -5.5 4.5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 -5.502936 -4.785714 -28.645793 -4 -3.5 -28 -5.625 -3.5 -28 -7.5 -5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 -6.221319 4.9375 -28.752569 -4.25 5 -29.5 -4.833333 5 -30 -6 5 -29.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 -6.221319 4.9375 -28.752569 -5.5 4.5 -28 -5.333333 4.666667 -28 -5.5 5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 -6.221319 4.9375 -28.752569 -5.5 5 -28 -3.875 5 -29.375 -4.25 5 -29.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 -5.502936 -4.785714 -28.645793 -6 -5 -29.5 0 -5 -29.5 0 -5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 -5.502936 -4.785714 -28.645793 0 -5 -28 0 -3.5 -28 -4 -3.5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 -2.273688 -2.294521 -31 -4.25 -3.75 -31 -4.25 -.625 -31 -2.5 -1.25 -31	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 -2.273688 -2.294521 -31 0 -2.5 -31 0 -3.75 -31 -4.25 -3.75 -31	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 -1.644814 2.144814 -12.6 -2 3.5 -11.4 -2 1.75 -12.025 -2 1 -12.8	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 -1.644814 2.144814 -12.6 -2 3.5 -12.8 -2 4 -11.866667 -2 3.5 -11.4	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 5.502936 -4.785714 -28.645793 0 -5 -28 0 -5 -29.5 6 -5 -29.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 2.273688 -2.294521 -31 4.25 -3.75 -31 0 -3.75 -31 0 -2.5 -31	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 5.502936 -4.785714 -28.645793 4 -3.5 -28 0 -3.5 -28 0 -5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 1.644814 2.144814 -12.6 2 1 -12.8 2 1.75 -12.025 2 3.5 -11.4	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 1.644814 2.144814 -12.6 2 3.5 -11.4 2 4 -11.866667 2 3.5 -12.8	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 1.80274 1.60274 -13 3 2 -13 3 .5 -13 2 1 -13	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 2.273688 -2.294521 -31 2.5 -1.25 -31 3.666667 -2.5 -31 4.25 -3.75 -31	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 5.502936 -4.785714 -28.645793 7.5 -5 -28 5.75 -3.5 -28 4 -3.5 -28	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 11 -2 -12.291667 11 -2 -12 9.125 -2 -12.125 9.75 -2 -12.75	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 11 -2 -12.291667 9.75 -2 -12.75 11 -2 -12.75 12.25 -2 -12.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 11.3125 .875 -14 12.25 1 -12.5 12.625 1 -16.5 11 1 -20.25	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 11.3125 .875 -14 11 .5 -12 11 .666667 -11.333333 11 1 -11.25	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 11.3125 .875 -14 11 1 -20.25 11 .5 -19.5 11 .5 -12	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 14.976614 -2.283757 -23.821429 14.35 -2 -23.5 12.675 -2 -25.25 13 -2 -25.75	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 14.976614 -2.283757 -23.821429 13 -2 -25.75 17 -2 -25.75 17 -2 -23.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 15.155186 -2.283757 -12.964286 14.25 -2 -12.75 14.066667 -2 -12.833333 14.35 -2 -13	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 15.155186 -2.283757 -12.964286 17 -2 -13 17 -2 -12.75 14.25 -2 -12.75	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 14.976614 -2.283757 -23.821429 15 -3 -23.5 14.35 -3.25 -23.5 14.35 -2 -23.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 15.155186 -2.283757 -12.964286 14.35 -2 -13 14.35 -3.25 -13 15 -3 -13	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 18.844814 -2.283757 -12.964286 19.75 -2 -12.75 17 -2 -12.75 17 -2 -13	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 19.023386 -2.283757 -23.821429 17 -2 -23.5 17 -2 -25.75 21 -2 -25.75	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 18.844814 -2.283757 -12.964286 19 -3 -13 19.65 -3.25 -13 19.65 -2 -13	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 18.844814 -2.283757 -12.964286 19.65 -2 -13 19.933333 -2 -12.833333 19.75 -2 -12.75	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 19.023386 -2.283757 -23.821429 19.65 -2 -23.5 19.65 -3.25 -23.5 19 -3 -23.5	points were moved away from surfaces that aren't divided
+tjunctionfinder.catmull	only theirs: 4 16 19.023386 -2.283757 -23.821429 21 -2 -25.75 20.766667 -2 -25 19.65 -2 -23.5	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only ours:   4 16 -13 4 0 -12.505 4 -2.4875 -12.322 3.2345 -2.45125 -12.8095 3.2345 0	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only ours:   4 16 -8 0 0 -8.957 .1525 0 -8.616 .1525 -1.714 -7.6955 0 -1.531	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only ours:   4 16 0 17 -13 0 16.85 -13 -1.41125 16.8325 -12.71925 -2.4875 17 -12.505	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only ours:   4 16 0 0 -8 -1.531 0 -7.6955 -1.714 .1525 -8.616 0 .1525 -8.957	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only ours:   4 16 0 17 -13 2.4875 17 -12.505 1.41125 16.8325 -12.71925 0 16.85 -13	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only ours:   4 16 0 0 -8 0 .1525 -8.957 1.714 .1525 -8.616 1.531 0 -7.6955	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only ours:   4 16 8 0 0 7.6955 0 -1.531 8.616 .1525 -1.714 8.957 .1525 0	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only ours:   4 16 13 4 0 12.8095 3.2345 0 12.322 3.2345 -2.45125 12.505 4 -2.4875	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only theirs: 4 16 -12.657325 3.617265 0 -12.505 4 -2.4875 -12.322 3.2345 -2.45125 -12.8095 3.2345 0	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only theirs: 4 16 -7.837013 .038103 0 -8.957 .1525 0 -8.616 .1525 -1.714 -7.6955 0 -1.531	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only theirs: 4 16 0 17.15386 -12.70495 0 16.85 -13 -1.41125 16.8325 -12.71925 -2.4875 17 -12.505	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only theirs: 4 16 0 .038125 -7.837025 -1.531 0 -7.6955 -1.714 .1525 -8.616 0 .1525 -8.957	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only theirs: 4 16 0 17.15386 -12.70495 2.4875 17 -12.505 1.41125 16.8325 -12.71925 0 16.85 -13	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only theirs: 4 16 0 .038125 -7.837025 0 .1525 -8.957 1.714 .1525 -8.616 1.531 0 -7.6955	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only theirs: 4 16 7.837013 .038103 0 7.6955 0 -1.531 8.616 .1525 -1.714 8.957 .1525 0	points were moved away from surfaces that aren't divided
+3626bpaa.catmull	only theirs: 4 16 12.657325 3.617265 0 12.8095 3.2345 0 12.322 3.2345 -2.45125 12.505 4 -2.4875	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only ours:   4 16 -12.82 13.82 9.37 -11.03 14.77 11.3 -11.57 16.27 10.433333 -12.735 16.545 9.035	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only ours:   4 16 -12.65 19.27 8.7 -12.735 16.545 9.035 -11.57 16.27 10.433333 -10.945 17.495 10.965	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only ours:   4 16 -9.24 15.72 13.23 -10.945 17.495 10.965 -11.57 16.27 10.433333 -11.03 14.77 11.3	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only ours:   4 16 -9.24 15.72 13.23 -5.61 17.405 14.825 -6.63 18.233333 14.15 -8.955 17.805 13.015	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only ours:   4 16 -8.67 19.89 12.8 -8.955 17.805 13.015 -6.63 18.233333 14.15 -5.325 19.49 14.61	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only ours:   4 16 -8.67 19.89 12.8 -5.325 19.49 14.61 -6.226667 20.336667 13.85 -8.35 20.96 12.565	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only ours:   4 16 -8.03 22.03 12.33 -8.35 20.96 12.565 -6.226667 20.336667 13.85 -5.005 20.56 14.375	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only ours:   4 16 -8.03 22.03 12.33 -4.59 22.78 13.97 -5.943333 22.943333 13.28 -8.34 22.65 12.115	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only ours:   4 16 -7.8 23.9 11.29 -8.225 23.585 11.595 -5.693333 23.83 12.75 -4.215 24.11 13.175	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only ours:   4 16 -8.03 22.03 12.33 -5.005 20.56 14.375 -3.72 21.55 14.786667 -4.59 22.78 13.97	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only ours:   4 16 -1.48 20.92 17.27 -1.315 22.225 16.44 -1.536667 21.18 16.433333 -1.73 20.005 16.845	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only theirs: 4 16 -12.513571 18.777143 7.872143 -12.735 16.545 9.035 -11.57 16.27 10.433333 -10.945 17.495 10.965	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only theirs: 4 16 -12.4025 12.885833 8.881667 -11.03 14.77 11.3 -11.57 16.27 10.433333 -12.735 16.545 9.035	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only theirs: 4 16 -8.625833 15.339167 13.095833 -10.945 17.495 10.965 -11.57 16.27 10.433333 -11.03 14.77 11.3	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only theirs: 4 16 -8.719 19.728 12.296 -8.955 17.805 13.015 -6.63 18.233333 14.15 -5.325 19.49 14.61	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only theirs: 4 16 -8.625833 15.339167 13.095833 -5.61 17.405 14.825 -6.63 18.233333 14.15 -8.955 17.805 13.015	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only theirs: 4 16 -8.719 19.728 12.296 -5.325 19.49 14.61 -6.226667 20.336667 13.85 -8.35 20.96 12.565	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only theirs: 4 16 -7.254 21.765 12.666 -8.35 20.96 12.565 -6.226667 20.336667 13.85 -5.005 20.56 14.375	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only theirs: 4 16 -7.254 21.765 12.666 -4.59 22.78 13.97 -5.943333 22.943333 13.28 -8.34 22.65 12.115	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only theirs: 4 16 -8.175 23.676667 10.584167 -8.225 23.585 11.595 -5.693333 23.83 12.75 -4.215 24.11 13.175	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only theirs: 4 16 -7.254 21.765 12.666 -5.005 20.56 14.375 -3.72 21.55 14.786667 -4.59 22.78 13.97	points were moved away from surfaces that aren't divided
+mirror.some.catmull	only theirs: 4 16 -1.510833 20.893333 17.5475 -1.315 22.225 16.44 -1.536667 21.18 16.433333 -1.73 20.005 16.845	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only ours:   4 4 12.8 -.25 -1.9 12.85 -.25 -2.05 13.935 -.25 -1.225 13.75 -.25 -.9	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only ours:   4 4 12.9 -.25 -2.2 14.12 -.25 -1.55 13.935 -.25 -1.225 12.85 -.25 -2.05	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only ours:   4 4 14.7 -.25 .1 13.75 -.25 -.9 13.935 -.25 -1.225 15.02 -.25 -.4	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only ours:   4 4 15.34 -.25 -.9 15.02 -.25 -.4 13.935 -.25 -1.225 14.12 -.25 -1.55	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only ours:   4 7 14.89 -.25 4.71 16.445 -.25 3.755 16.65 -.25 5.165 15.3 -.25 5.33	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only ours:   4 7 15.71 -.25 5.95 15.3 -.25 5.33 16.65 -.25 5.165 16.855 -.25 6.575	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only ours:   4 7 15.71 -.25 5.95 16.855 -.25 6.575 16.57 -.25 6.783333 15.855 -.25 6.575	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only ours:   4 7 16 -.25 7.2 15.855 -.25 6.575 16.57 -.25 6.783333 17 -.25 7.2	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only ours:   4 7 18 -.25 2.8 18 -.25 5 16.65 -.25 5.165 16.445 -.25 3.755	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only ours:   4 7 18 -.25 7.2 17 -.25 7.2 16.57 -.25 6.783333 16.855 -.25 6.575	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only ours:   4 7 18 -.25 7.2 16.855 -.25 6.575 16.65 -.25 5.165 18 -.25 5	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only theirs: 4 4 12.85 -.25 -1.858 12.85 -.25 -2.05 13.935 -.25 -1.225 13.75 -.25 -.9	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only theirs: 4 4 13.255 -.25 -2.015 14.12 -.25 -1.55 13.935 -.25 -1.225 12.85 -.25 -2.05	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only theirs: 4 4 14.54125 -.25 -.20125 13.75 -.25 -.9 13.935 -.25 -1.225 15.02 -.25 -.4	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only theirs: 4 4 15.03375 -.25 -1.08125 15.02 -.25 -.4 13.935 -.25 -1.225 14.12 -.25 -1.55	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only theirs: 4 7 15.19 -.25 4.56 16.445 -.25 3.755 16.65 -.25 5.165 15.3 -.25 5.33	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only theirs: 4 7 15.88375 -.25 6.12625 15.3 -.25 5.33 16.65 -.25 5.165 16.855 -.25 6.575	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only theirs: 4 7 16.41375 -.25 7.11875 15.855 -.25 6.575 16.57 -.25 6.783333 17 -.25 7.2	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only theirs: 4 7 15.88375 -.25 6.12625 16.855 -.25 6.575 16.57 -.25 6.783333 15.855 -.25 6.575	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only theirs: 4 7 16.995 -.25 3.4 18 -.25 5 16.65 -.25 5.165 16.445 -.25 3.755	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only theirs: 4 7 17.671 -.25 6.255 17 -.25 7.2 16.57 -.25 6.783333 16.855 -.25 6.575	points were moved away from surfaces that aren't divided
+165985g.some.catmull	only theirs: 4 7 17.671 -.25 6.255 16.855 -.25 6.575 16.65 -.25 5.165 18 -.25 5	points were moved away from surfaces that aren't divided
+symsplitter.some.catmull	only theirs: 2 24 -30 -28.425 43.875 -26.9375 -28.425 44.6956	of two lines at the same edge only one was divided
+symsplitter.some.catmull	only theirs: 2 24 -26.9375 -28.425 44.6956 -24.6956 -28.425 46.9375	of two lines at the same edge only one was divided
+symsplitter.some.catmull	only theirs: 2 24 -24.6956 -28.425 46.9375 -23.875 -28.425 50	of two lines at the same edge only one was divided

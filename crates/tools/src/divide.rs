@@ -157,8 +157,8 @@ impl Operation for SplitLines {
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
-        let selected = draft.selected(input.selection);
-        let points: HashSet<_> = input.selection.points.values().filter_map(|point| draft.corner(*point)).collect();
+        let selected = draft.selected();
+        let points: HashSet<_> = draft.selected_points().iter().copied().collect();
         let of_shapes = selected.iter().filter_map(|id| draft.get(*id)).flat_map(Piece::edges);
         let at_points = points.iter().flat_map(|corner| draft.at(*corner)).flat_map(|(_, piece)| piece.edges());
         let between = at_points.filter(|edge| edge.iter().all(|corner| points.contains(corner)));
@@ -168,6 +168,6 @@ impl Operation for SplitLines {
         }
         let shapes = split_edges(&mut draft, &edges, &Cut::into_equal(self.parts));
         let counts = vec![Count::new(edges.len(), "edge split", "edges split"), Count::new(shapes, "shape", "shapes")];
-        Ok(Output { edit: draft.finish(input), select: Select::These(<_>::default()), counts, ..Output::default() })
+        Ok(Output { edit: draft.finish(), select: Select::These(<_>::default()), counts, ..Output::default() })
     }
 }

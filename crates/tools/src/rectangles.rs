@@ -221,7 +221,7 @@ impl Operation for JoinRectangles {
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
-        let faces = self.scope.faces(&draft, input)?;
+        let faces = self.scope.faces(&draft)?;
         let chosen = if self.scope == Extent::Selection { faces.iter().copied().collect() } else { BTreeSet::new() };
         let (mut quads, mut conditional, mut rectangles, mut edges) = (0, 0, 0, 0);
         for face in faces {
@@ -250,6 +250,6 @@ impl Operation for JoinRectangles {
             Count::new(conditional, "conditional line removed", "conditional lines removed"),
             Count::new(edges, "line removed", "lines removed"),
         ];
-        Ok(Output { edit: draft.finish(input), select: Select::These(<_>::default()), counts, ..Output::default() })
+        Ok(Output { edit: draft.finish(), select: Select::These(<_>::default()), counts, ..Output::default() })
     }
 }

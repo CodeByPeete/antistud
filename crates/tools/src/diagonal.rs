@@ -72,7 +72,7 @@ impl Operation for TurnDiagonal {
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
-        let selected = draft.selected(input.selection);
+        let selected = draft.selected();
         if selected.is_empty() {
             return Err(Refusal::NeedsSelection("two triangles with a common side".into()));
         }
@@ -115,6 +115,6 @@ impl Operation for TurnDiagonal {
             Count::new(pairs.len(), "diagonal turned", "diagonals turned"),
             Count::new(turned, "other shape begins at its next corner", "other shapes begin at their next corner"),
         ];
-        Ok(Output { edit: draft.finish(input), select: Select::Added, counts, ..Output::default() })
+        Ok(Output { edit: draft.finish(), select: Select::Added, counts, ..Output::default() })
     }
 }
