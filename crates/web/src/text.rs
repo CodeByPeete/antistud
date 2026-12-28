@@ -71,28 +71,28 @@ impl Shown {
     }
 }
 
-/// Takes over what somebody typed.
-fn typed(app: App, shown: &Rc<RefCell<Option<Shown>>>, lines: Range<usize>, text: &str, joins: bool) {
+/// Takes over what somebody typed. The lines are those of the text editor, which may show what a tool would make.
+fn typed(app: App, shown: &RefCell<Option<Shown>>, lines: Range<usize>, text: &str, joins: bool) {
+    let Some(shown) = &mut *shown.borrow_mut() else { return };
     let step = if joins { Step::Same } else { Step::New };
     let texts: Vec<&str> = text.split('\n').collect();
-    let documents = app.change(|editor| {
-        let before = editor.part().map(|part| part.document().clone());
-        editor.write(lines, &texts, step)?;
-        Ok(before.zip(editor.part().map(|part| part.document().clone())))
+    app.change(|editor| {
+        let Some(part) = editor.part() else { return Ok(()) };
+        let own = part.document().positions_from(&shown.document, lines.clone());
+        editor.write(own, &texts, step)
     });
-    // The text editor shows this already, if it was up to date.
-    if let (Some(Some((before, after))), Some(shown)) = (documents, &mut *shown.borrow_mut())
-        && before.is_same(&shown.document)
-    {
-        shown.document = after;
+    // The text editor shows this already, whatever became of the part.
+    if let Ok(applied) = shown.document.apply(&shown.document.splice(lines, &texts)) {
+        shown.document = applied.document;
     }
 }
 
 /// Selects the lines that the cursor is on.
-fn moved(app: App, lines: Range<usize>) {
-    let editor = app.editor.peek();
-    let Some(part) = editor.part() else { return };
-    let ids = part.document().lines().skip(lines.start).take(lines.len());
+fn moved(app: App, shown: &RefCell<Option<Shown>>, lines: Range<usize>) {
+    let (editor, shown) = (app.editor.peek(), shown.borrow());
+    let (Some(part), Some(shown)) = (editor.part(), &*shown) else { return };
+    let own = part.document().positions_from(&shown.document, lines);
+    let ids = part.document().lines().skip(own.start).take(own.len());
     let drawn = ids.filter(|line| ldraw::Drawn::of(line.meaning()).is_some()).map(|line| line.id());
     let selection = Selection { lines: drawn.collect(), ..Selection::default() };
     drop(editor);
@@ -121,7 +121,10 @@ pub fn TextPlace() -> Element {
                 typed(app, &shown, from as usize..to as usize, &text, joins);
             })
         };
-        let moved = Closure::<dyn Fn(u32, u32)>::new(move |from, to| moved(app, from as usize..to as usize));
+        let moved = {
+            let shown = Rc::clone(&shown);
+            Closure::<dyn Fn(u32, u32)>::new(move |from, to| moved(app, &shown, from as usize..to as usize))
+        };
         let colour = Closure::<dyn Fn(String) -> Option<String>>::new(move |word: String| {
             let editor = app.editor.peek();
             let colour = Colour::parse(&word)?;

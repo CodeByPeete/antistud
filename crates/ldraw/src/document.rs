@@ -442,6 +442,20 @@ impl Document {
         Edit { changes }
     }
 
+    /// The positions of the lines that stand at some positions in `other`, an earlier or later Document of the same
+    /// part. Lines that are only in `other` have an empty place here, behind the line that they follow there.
+    pub fn positions_from(&self, other: &Self, positions: Range<usize>) -> Range<usize> {
+        let behind = |at: usize| {
+            let lines = other.lines.iter().take(at).rev();
+            lines.filter_map(|line| self.position(line.id)).next().map_or(0, |position| position + 1)
+        };
+        let is_to_end = positions.end >= other.len();
+        let mut known = other.lines.iter().skip(positions.start).take(positions.len());
+        let first = known.find_map(|line| self.position(line.id)).filter(|_| positions.start > 0);
+        let start = first.unwrap_or_else(|| behind(positions.start));
+        start..if is_to_end { self.len() } else { behind(positions.end).max(start) }
+    }
+
     /// The position behind the last line with text.
     fn content_end(&self) -> usize {
         let empty = self.lines.iter().rev().take_while(|line| line.text().trim_ascii().is_empty()).count();

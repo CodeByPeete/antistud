@@ -173,7 +173,7 @@ export class Text {
 
   /**
    * Makes changes `[from, to, text]`: the lines `from` to `to` (without `to`) give way to the lines in `text`, or to
-   * nothing if it is null.
+   * nothing if it is null. Only the characters that differ are written, so that the cursor stays where it is.
    */
   replace(changes) {
     const { doc } = this.view.state;
@@ -187,7 +187,16 @@ export class Text {
       if (to < doc.lines) return { from: start(from), to: start(to) };
       return { from: from > 0 ? doc.line(from).to : 0, to: doc.length };
     };
-    this.view.dispatch({ changes: changes.map(change), annotations: outside.of(true) });
+    const shorten = ({ from, to = from, insert = "" }) => {
+      const old = doc.sliceString(from, to, "\n");
+      const longest = Math.min(old.length, insert.length);
+      let [start, end] = [0, 0];
+      while (start < longest && old[start] === insert[start]) start++;
+      while (end < longest - start && old.at(-1 - end) === insert.at(-1 - end)) end++;
+      return { from: from + start, to: to - end, insert: insert.slice(start, insert.length - end) };
+    };
+    const shortest = changes.map(change).map(shorten);
+    this.view.dispatch({ changes: shortest, annotations: outside.of(true) });
   }
 
   /** Sets the marks of all lines. */
