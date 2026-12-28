@@ -9,9 +9,9 @@ use mesh::{Bounds, Placement, Vector};
 use tools::Axes;
 use viewport::{Camera, FaceMode, Layer, Look, Scene};
 
-use crate::painter::{Needs, Painter, Setup, Subject};
 use crate::part::Drag;
 use crate::{Editor, Handle, Part, PartId, Viewing};
+use painter::{Needs, Painter, Setup, Subject};
 
 /// The pictures of a part, and what is where in them.
 #[derive(Default)]

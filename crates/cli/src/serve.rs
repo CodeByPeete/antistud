@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{fs, io, thread};
 
-use editor::is_inside;
 use serde_json::json;
+use store::is_inside;
 
 /// How long somebody may take to ask or to listen.
 const PATIENCE: Duration = Duration::from_secs(10);

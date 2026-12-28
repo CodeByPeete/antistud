@@ -4,11 +4,9 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use dioxus::prelude::{ReadableExt, WritableExt};
-use editor::{
-    Copying, Errand, Home, News, Part, PartId, Recent, Saved, StoreError, entries, file_content, read_stl,
-    shortcut_target, uses,
-};
+use editor::{Copying, Errand, Home, News, Part, PartId, Recent, Saved, file_content, read_stl, shortcut_target, uses};
 use ldraw::{Document, FileKey, Found, Kind, Layer, Library};
+use store::{StoreError, entries};
 use wasm_bindgen::JsValue;
 use web_sys::{FileSystemDirectoryHandle, FileSystemFileHandle};
 

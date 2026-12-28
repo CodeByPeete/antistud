@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-use super::{Store, StoreError};
+use crate::{Store, StoreError};
 
 /// Files that are gone when the program ends: for tests, and for browsers that don't keep anything.
 #[derive(Debug, Default)]

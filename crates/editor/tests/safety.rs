@@ -5,12 +5,11 @@ use std::collections::BTreeMap;
 use std::error::Error;
 
 use decimal::Decimal;
-use editor::{
-    Editor, Home, Memory, PartId, Problem, Safety, Saved, Step, Store, StoreError, Unsaved, Viewing, file_content,
-};
+use editor::{Editor, Home, PartId, Problem, Safety, Saved, Step, Unsaved, Viewing, file_content};
 use ldraw::{Document, Layer, Point};
 use mesh::Placement;
 use pollster::block_on;
+use store::{Memory, Store, StoreError};
 
 type Outcome = Result<(), Box<dyn Error>>;
 

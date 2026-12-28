@@ -142,7 +142,7 @@ fn an_archive_has_everything_that_is_not_released() -> Outcome {
     let answer = folder.ask("run export parts/own.dat --out own.zip")?;
     assert_eq!(answer["missing"], serde_json::json!({ "gone.dat": "own.dat" }));
     let archive = fs::read(folder.0.join("own.zip"))?;
-    let entries = editor::entries(&archive, 10_000)?;
+    let entries = store::entries(&archive, 10_000)?;
     let paths: Vec<&str> = entries.iter().map(|entry| &*entry.path).collect();
     assert_eq!(paths, ["parts/own.dat", "parts/s/piece.dat", "parts/textures/face.png"]);
     Ok(())

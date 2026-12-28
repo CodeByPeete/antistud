@@ -7,7 +7,8 @@ use ldraw::Colour;
 use tools::SettingValue;
 
 use super::{Appearance, OwnColours, Preference, Settings};
-use crate::{commands, inflate};
+use crate::commands;
+use store::inflate;
 
 /// No settings are larger than this.
 const LARGEST: usize = 8 << 20;

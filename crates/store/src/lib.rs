@@ -1,3 +1,5 @@
+//! Places with files, wherever they are, and libraries that are packed into few files.
+
 mod all;
 mod memory;
 mod pack;
@@ -6,8 +8,6 @@ mod zip;
 
 use std::fmt;
 use std::sync::Arc;
-
-use crate::Problem;
 
 pub use all::all;
 pub use memory::Memory;
@@ -100,12 +100,6 @@ impl fmt::Display for StoreError {
 }
 
 impl std::error::Error for StoreError {}
-
-impl From<Problem> for StoreError {
-    fn from(problem: Problem) -> Self {
-        Self::Failed(problem.to_string())
-    }
-}
 
 /// Whether a path stays inside of a [`Store`].
 pub fn is_inside(path: &str) -> bool {

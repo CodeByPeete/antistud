@@ -7,7 +7,7 @@ use tools::Selection;
 use viewport::{Frame, Instance, Scene};
 
 use crate::Editor;
-use crate::painter::{Needs, Painter, Setup, Subject};
+use painter::{Needs, Painter, Setup, Subject};
 
 /// Small pictures of many files side by side, all seen from the same direction.
 #[derive(Default)]

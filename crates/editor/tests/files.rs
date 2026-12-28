@@ -6,11 +6,11 @@ use std::path::Path;
 use std::task::{Context, Poll, Waker};
 
 use editor::{
-    Command, Editor, Entry, Group, Home, Memory, News, OwnColours, Packs, Part, Preference, Problem, Recent, Request,
-    Settings, Shelves, Step, Store, StoreError, Viewing, WrongName, commands, entries, extract, file_content,
-    needed_files, read_stl, shortcut_target, spread, users, zip,
+    Command, Editor, Group, Home, News, OwnColours, Part, Preference, Problem, Recent, Request, Settings, Shelves,
+    Step, Viewing, WrongName, commands, extract, file_content, needed_files, read_stl, shortcut_target, spread, users,
 };
 use ldraw::{Author, Colour, Document, FileKey, Kind, LICENCES, Layer, LineId, Pattern};
+use store::{Memory, Store, StoreError};
 use tools::{Selection, Setup};
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -424,53 +424,6 @@ fn everything_a_part_needs_is_found() {
     assert_eq!(used_by.iter().map(|(file, _)| &*file.path).collect::<Vec<_>>(), ["parts/user.dat"]);
 }
 
-/// proves: INT-316
-#[test]
-fn an_archive_holds_what_was_put_in() -> Outcome {
-    let files = [("parts/ä.dat".to_owned(), b"0 a\r\n".repeat(500)), ("p/48/b.dat".to_owned(), Vec::new())];
-    let archive = zip(&files);
-    assert!(archive.len() < 400);
-    let read: Vec<(String, Vec<u8>)> = entries(&archive, 5_000)?
-        .iter()
-        .map(|entry| Ok((entry.path.clone(), entry.content()?)))
-        .collect::<Result<_, StoreError>>()?;
-    assert_eq!(read, files);
-    // Every other program must read it too.
-    let place = std::env::temp_dir().join(format!("part-editor-{}.zip", std::process::id()));
-    std::fs::write(&place, &archive)?;
-    let checked = std::process::Command::new("python3").args(["-I", "-m", "zipfile", "-t"]).arg(&place).output();
-    std::fs::remove_file(&place)?;
-    assert!(checked?.stdout.starts_with(b"Done testing"));
-    Ok(())
-}
-
-#[test]
-fn a_damaged_or_hostile_archive_does_no_harm() -> Outcome {
-    let archive = zip(&[
-        ("../evil.dat".into(), b"x".to_vec()),
-        ("/root.dat".into(), b"x".to_vec()),
-        ("good.dat".into(), b"fine".to_vec()),
-    ]);
-    let found = entries(&archive, 100)?;
-    assert_eq!(found.iter().map(|entry| &*entry.path).collect::<Vec<_>>(), ["good.dat"]);
-    // Nobody unpacks more than they want to.
-    assert!(entries(&archive, 3).is_err());
-    for length in 0..archive.len() {
-        assert!(entries(&archive[..length], 100).is_err(), "{length}");
-    }
-    for at in 0..archive.len() {
-        let mut damaged = archive.clone();
-        damaged[at] ^= 0xFF;
-        // It may be read or refused, but it always ends and never gives more than it says.
-        for entry in entries(&damaged, usize::MAX).unwrap_or_default() {
-            assert!(
-                entry.content().is_err() || Entry::content(&entry).is_ok_and(|content| content.len() == entry.size())
-            );
-        }
-    }
-    Ok(())
-}
-
 /// proves: INT-322
 #[test]
 fn looking_again_tells_what_is_new_and_what_is_gone() -> Outcome {
@@ -708,40 +661,6 @@ fn a_part_knows_what_is_not_saved() -> Outcome {
     assert!(!home(Layer::Project, "loose.dat").is_in_place());
     assert!(home(Layer::Beside, "loose.dat").is_in_place());
     Ok(())
-}
-
-/// A pack gives back every byte, and knows what needs what.
-#[test]
-fn a_pack_holds_a_whole_library() -> Outcome {
-    let files = vec![
-        ("LDConfig.ldr".to_owned(), b"0 colours".to_vec()),
-        (
-            "parts/Brick.dat".to_owned(),
-            b"0 Brick\t2 x 4\r\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 s\\half.dat\r\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 gone.dat"
-                .to_vec(),
-        ),
-        ("parts/s/half.dat".to_owned(), b"0 ~Half\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat".to_vec()),
-        ("p/box.dat".to_owned(), b"0 Box\r\n".repeat(20_000)),
-    ];
-    let built = editor::build("2026-05", files.clone());
-    let packed = |bytes: &[u8]| miniz_oxide::deflate::compress_to_vec(bytes, 9);
-    let blocks = built.blocks.iter().enumerate().map(|(at, block)| (format!("x/{at}"), packed(block)));
-    let store: Memory = blocks.chain([("x/index".to_owned(), packed(&built.index))]).collect();
-    pollster::block_on(async {
-        let packs = Packs::open(std::rc::Rc::new(store), "x").await?;
-        assert_eq!(packs.list().await?.len(), 4);
-        for (path, content) in &files {
-            assert_eq!(&packs.read(&path.to_uppercase()).await?, content);
-        }
-        let pack = packs.pack();
-        assert_eq!(pack.release, "2026-05");
-        assert_eq!(pack.file("parts/brick.dat").map(|file| &*file.title), Some("Brick 2 x 4"));
-        let needed: BTreeSet<&str> = pack.with_needed(["parts/brick.dat"]).iter().map(|file| &*file.path).collect();
-        assert_eq!(needed, ["p/box.dat", "parts/Brick.dat", "parts/s/half.dat"].into());
-        assert_eq!(pack.users("p/box.dat").map(|file| &*file.path).collect::<Vec<_>>(), ["parts/s/half.dat"]);
-        assert!(packs.write("parts/brick.dat", b"").await.is_err());
-        Ok(())
-    })
 }
 
 /// proves: INT-322

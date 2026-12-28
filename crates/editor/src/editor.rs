@@ -5,6 +5,7 @@ use std::sync::Arc;
 use decimal::Decimal;
 use ldraw::{Author, Change, Colour, Document, Edit, FileKey, Layer, Library, Limits, LineId, Palette, Reference};
 use mesh::{Placement, Vector};
+use store::StoreError;
 use tools::{Clip, Fonts, Kind, Refusal, Select, Selection, Setup, Tool, WrongSetting};
 
 use crate::history::{History, Moment, Step};
@@ -95,6 +96,12 @@ impl fmt::Display for Problem {
 }
 
 impl std::error::Error for Problem {}
+
+impl From<Problem> for StoreError {
+    fn from(problem: Problem) -> Self {
+        Self::Failed(problem.to_string())
+    }
+}
 
 impl From<Refusal> for Problem {
     fn from(refusal: Refusal) -> Self {

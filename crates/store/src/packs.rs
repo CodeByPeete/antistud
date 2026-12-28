@@ -6,7 +6,7 @@ use std::sync::Arc;
 use futures_channel::oneshot;
 use ldraw::Layer;
 
-use super::{Pack, Shelf, Store, StoreError, all, inflate};
+use crate::{Pack, Shelf, Store, StoreError, all, inflate};
 
 /// The files of a [`Pack`], whose blocks are read from another place when they are needed.
 #[derive(Debug)]

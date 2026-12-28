@@ -3,8 +3,9 @@
 use std::collections::BTreeSet;
 
 use dioxus::prelude::{ReadableExt, WritableExt};
-use editor::{Packs, Shelf, Shelves, Store, StoreError, all};
+use editor::Shelves;
 use ldraw::{FileKey, Layer, Palette};
+use store::{Packs, Shelf, Store, StoreError, all};
 use wasm_bindgen_futures::spawn_local;
 
 use crate::app::App;

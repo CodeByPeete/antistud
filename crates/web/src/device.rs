@@ -1,7 +1,7 @@
 use std::fmt;
 
-use editor::StoreError;
 use js_sys::{Array, Reflect, Uint8Array};
+use store::StoreError;
 use wasm_bindgen::prelude::*;
 use web_sys::{FileSystemDirectoryHandle, FileSystemFileHandle, FileSystemHandle};
 

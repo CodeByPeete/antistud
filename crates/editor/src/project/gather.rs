@@ -4,7 +4,8 @@ use std::sync::Arc;
 use ldraw::{Content, Document, FileKey, Layer, Library, title};
 
 use super::{Home, Shelves, file_content, needed_files, users};
-use crate::{Copying, Store, StoreError, all, zip};
+use crate::Copying;
+use store::{Store, StoreError, all, zip};
 
 /// A part and all files it needs in one file.
 #[derive(Clone, Debug)]

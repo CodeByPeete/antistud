@@ -1,9 +1,9 @@
 use std::fs;
 use std::path::Path;
 
-use editor::{Built, Shelf, Store, build, entries};
 use ldraw::Layer;
 use serde_json::{Value, json};
+use store::{Built, Shelf, Store, build, entries};
 
 use crate::Failure;
 use crate::disk::{Disk, PACKS};

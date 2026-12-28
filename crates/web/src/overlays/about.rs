@@ -1,5 +1,6 @@
 use dioxus::prelude::*;
-use editor::{Screen, Shelf, commands};
+use editor::{Screen, commands};
+use store::Shelf;
 
 use super::Dialog;
 use crate::app::{Overlay, use_app};

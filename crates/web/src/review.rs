@@ -3,8 +3,9 @@
 use std::collections::BTreeSet;
 
 use dioxus::prelude::{ReadableExt, WritableExt};
-use editor::{Home, Part, PartId, Viewing, all, is_inside};
+use editor::{Home, Part, PartId, Viewing};
 use ldraw::{Document, FileKey, Found, Kind, Layer, reference_name};
+use store::{all, is_inside};
 
 use crate::app::App;
 use crate::device;

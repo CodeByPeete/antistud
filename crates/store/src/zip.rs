@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use miniz_oxide::deflate::compress_to_vec;
 
-use super::{StoreError, inflate, is_inside};
+use crate::{StoreError, inflate, is_inside};
 
 /// One file in a ZIP archive.
 #[derive(Clone, Debug)]

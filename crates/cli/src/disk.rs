@@ -2,7 +2,7 @@ use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-use editor::{Packs, Store, StoreError, is_inside};
+use store::{Packs, Store, StoreError, is_inside};
 
 /// A folder on the disk.
 pub struct Disk {
@@ -101,7 +101,7 @@ fn failure(path: &str, error: &io::Error) -> StoreError {
 /// The name of the list of packs in their folder.
 pub const PACKS: &str = "packs.json";
 
-editor::stores! {
+store::stores! {
     /// Where the command line finds files.
     pub enum Place {
         /// A folder with them.

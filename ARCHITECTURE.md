@@ -35,7 +35,9 @@ Arrows only point down.
 | `ldraw` | the file language, colours, the library, drawing context, `flatten`, inlining, checks and repairs | screens |
 | `tools` | Operations, `Selection`, copying what is selected, moving it and in which steps | screens, who runs them |
 | `viewport` | drawing models, finding what is under a point, how views share the screen and are steered | LDraw, this app |
-| `editor` | open parts, history, commands, settings, `Stage` (parts to models), jobs, `Store` | pages, files |
+| `painter` | turning the lines of a part into models, piece by piece | who looks at them, history |
+| `store` | `Store`, archives, packs | parts that are open, pages |
+| `editor` | open parts, history, commands, settings, jobs, `Stage` (what the views show of a part), `Shelves` | pages, files |
 | `web` | the page, browser files, workers | |
 | `cli` | files on disk, JSON answers, pictures | |
 
@@ -108,6 +110,9 @@ Arrows only point down.
   added, and removed in an order in which whatever is left fits together, so an end at any moment loses nothing. A copy
   knows its project, as a part can only come back where its file is. What is held isn't a change yet: it is copied once
   it is let go, so that moving a large part doesn't write all of it at every step.
+- **A part follows its file even while that is away**, as many programs replace a file by taking the old one away first.
+- **Every setting is stored under its own name**, so a window writes only what it changed and never takes back what
+  another one chose.
 - **Every window has its own project**: the Editor holds it, the stored settings only say which one to begin with. So
   windows don't change the project of each other.
 - **The library is a pack**: an index with titles and references, and compressed blocks, which never change under their

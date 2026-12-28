@@ -2,11 +2,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use editor::{
-    Editor, Home, Packs, PartId, Saved, Settings, Shelf, Shelves, Store, StoreError, file_content, read_stl,
-    shortcut_target,
-};
+use editor::{Editor, Home, PartId, Saved, Settings, Shelves, file_content, read_stl, shortcut_target};
 use ldraw::{Document, FileKey, Kind, Layer, Palette};
+use store::{Packs, Shelf, Store, StoreError};
 
 use crate::disk::{Disk, PACKS, Place};
 use crate::{Failure, Request};

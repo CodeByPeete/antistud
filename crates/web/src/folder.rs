@@ -1,4 +1,4 @@
-use editor::{Memory, Packs, Store, StoreError, is_inside};
+use store::{Memory, Packs, Store, StoreError, is_inside};
 use web_sys::{FileSystemDirectoryHandle, FileSystemFileHandle};
 
 use crate::device::{self, Failed};
@@ -122,7 +122,7 @@ impl Store for Site {
     }
 }
 
-editor::stores! {
+store::stores! {
     /// Everywhere the page finds files.
     #[derive(Debug)]
     pub enum Place {

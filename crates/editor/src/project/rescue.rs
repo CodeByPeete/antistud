@@ -5,7 +5,8 @@ use ldraw::Document;
 use serde::Serialize;
 
 use super::{Home, Splice, spliced, splices};
-use crate::{Editor, Part, PartId, Store, StoreError};
+use crate::{Editor, Part, PartId};
+use store::{Store, StoreError};
 
 /// Keeps a copy of everything that isn't saved, so that nothing is lost if the program ends at any moment.
 ///

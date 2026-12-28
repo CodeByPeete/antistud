@@ -3,8 +3,9 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use decimal::Decimal;
-use ldraw::{Checks, Document, Drawn, FileKey, Item, Layer, Line, LineId, Point};
+use ldraw::{Checks, Document, Drawn, FileKey, Layer, Line, LineId, Point};
 use mesh::{Placement, VertexKey};
+use painter::Carry;
 use serde::{Deserialize, Serialize};
 use tools::{Carried, Grip, Output, Refusal, Select, Selection, Setup, Tool, pivot};
 
@@ -134,15 +135,10 @@ impl Drag {
 
     /// The same if what only changes its place can be drawn as it was before, but there. Not before it moves, as then
     /// all is there already, and not if it is mirrored or flat, as that changes the form.
-    pub fn carries(&self) -> Option<&Self> {
+    pub fn carries(&self) -> Option<Carry<'_>> {
         let is_form_kept = self.has_moved && self.by.to::<f64>().matrix.determinant() > 0.0;
-        is_form_kept.then_some(self)
-    }
-
-    /// Whether this line only changes its place. A picture that stays where it is moves over a file, so that both can't
-    /// be drawn as one.
-    pub fn takes(&self, item: &Item) -> bool {
-        self.carried.lines.contains(&item.line) && (item.texture.is_none() || !self.carried.files.contains(&item.line))
+        let Moment { document, selection, .. } = &self.start;
+        is_form_kept.then(|| Carry { carried: &self.carried, document, points: &selection.points, by: self.by.to() })
     }
 }
 

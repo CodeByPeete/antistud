@@ -5,8 +5,9 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use editor::{Home, Part, PartId, Problem, Safety, StoreError, Unsaved};
+use editor::{Home, Part, PartId, Problem, Safety, Unsaved};
 use ldraw::{Document, Kind, Layer};
+use store::StoreError;
 use wasm_bindgen_futures::spawn_local;
 
 use crate::app::App;

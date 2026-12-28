@@ -22,6 +22,7 @@ js-sys.workspace = true
 ldraw.workspace = true
 mesh.workspace = true
 serde_json.workspace = true
+store.workspace = true
 tools.workspace = true
 tracing.workspace = true
 tracing-wasm.workspace = true

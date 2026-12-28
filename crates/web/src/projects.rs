@@ -1,9 +1,10 @@
 //! Which folder is worked in, what is in it, and what changed there meanwhile.
 
 use dioxus::prelude::{ReadableExt, WritableExt};
-use editor::{Editor, Errand, Memory, News, Part, PartId, Recent, Settings, Shelves, Store, StoreError};
+use editor::{Editor, Errand, News, Part, PartId, Recent, Settings, Shelves};
 use futures_channel::oneshot;
 use ldraw::{Content, Document, FileKey, Layer, Library};
+use store::{Memory, Store, StoreError};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::FileSystemDirectoryHandle;
 

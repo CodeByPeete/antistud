@@ -6,7 +6,7 @@ use std::sync::Arc;
 use ldraw::{Document, FileKey, Layer, Library};
 
 use super::{Filed, Home, Saved, Saving};
-use crate::{Store, StoreError, all};
+use store::{Store, StoreError, all};
 
 /// Which [`Store`] has the files of which [`Layer`], and how their names are spelled there. A layer may have several,
 /// for example an own folder in front of a pack.

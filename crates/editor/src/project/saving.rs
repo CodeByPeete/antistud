@@ -1,7 +1,8 @@
 use ldraw::Document;
 
 use super::Home;
-use crate::{PartId, Store, StoreError};
+use crate::PartId;
+use store::{Store, StoreError};
 
 /// A part as a file: UTF-8, every line with `\r\n` at its end, and no more than was written behind the last one.
 pub fn file_content(document: &Document) -> Vec<u8> {

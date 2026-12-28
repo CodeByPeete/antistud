@@ -5,7 +5,7 @@ use ldraw::{Document, FileKey, Found, Layer, Library, title};
 use miniz_oxide::inflate::decompress_to_vec_with_limit;
 use serde::{Deserialize, Serialize};
 
-use super::StoreError;
+use crate::StoreError;
 
 /// A library as few small files that never change: an index and blocks, each with some files in it. A page loads the
 /// index and then only the blocks that a part needs.

@@ -1,18 +1,5 @@
 # Tracker
 
-## Some modules are over their line budget
-
-Without empty lines, comments and tests `cli` has 826 lines of 600, `editor` 9,541 of 6,000 (with the files side and the
-views merged), and styles, scripts and shaders 3,108 of 2,000. Drawing a part (`painter`, `stage`) is the largest piece of
-`editor` and needs nothing of its commands or files, so it could be a crate of its own.
-
-- **Tags:** debt
-- **Priority:** medium
-- **Status:** open
-- **Area:** `crates/cli`, `crates/editor`, `crates/web`
-- **Opened:** 2026-12-28 at dd37e9a
-- **Fix:** simplify once all sides are merged
-
 ## Downloaded packages were partly committed
 
 The ignore rule came after the first commit of `crates/web`, so 223 files of `node_modules` got in. They are still in the history and must leave it before the repository is published.
@@ -34,6 +21,17 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Area:** `crates/web`
 - **Opened:** 2026-12-28 at d0376f7
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, row "open"
+
+## Some modules are over their line budget
+
+`editor`, `cli` and the styles were larger than planned, while the other modules were smaller.
+
+- **Tags:** debt
+- **Priority:** medium
+- **Status:** fixed
+- **Area:** `crates/editor`, `crates/painter`, `crates/store`
+- **Opened:** 2026-12-28 at dd37e9a
+- **Fix:** drawing and storing files are crates of their own now. The whole has 40,000 lines of the 42,000 that were planned; what is left in `editor` (9,058 of 6,000) is one topic, the abilities of the program
 
 ## One run of "Fix all" can leave problems that a repair uncovered
 

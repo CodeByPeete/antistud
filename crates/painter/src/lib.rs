@@ -1,3 +1,5 @@
+//! Turns the lines of a part into models that can be drawn.
+
 mod bodies;
 mod brush;
 mod folds;
@@ -15,7 +17,6 @@ use mesh::{Bounds, Facet, Fold, Folds, Matrix, Placement, Vector, VertexKey, bul
 use tools::{Carried, Selection};
 use viewport::{Decal, Face, Ink, Instance, Layer, Mark, Model, Occasion, Projection, Scene, Side, Tag};
 
-use crate::part::Drag;
 use bodies::{Bodies, Body};
 
 use brush::{Manner, Tones, UNKNOWN, border, dot, line, marked, turned};
@@ -39,9 +40,30 @@ pub struct Subject<'a> {
     /// How exactly its solid bodies are calculated.
     pub detail: SolidDetail,
     /// The movement, if something only changes its place at the moment.
-    pub carry: Option<&'a Drag>,
+    pub carry: Option<Carry<'a>>,
     /// What everything depends on.
     pub setup: &'a Setup,
+}
+
+/// Lines that only change their place at the moment, so that they are drawn as they were before, but there.
+#[derive(Clone, Copy)]
+pub struct Carry<'a> {
+    /// Which lines that are.
+    pub carried: &'a Arc<Carried>,
+    /// The part as it was before.
+    pub document: &'a Document,
+    /// The points that were selected.
+    pub points: &'a BTreeMap<VertexKey, Point>,
+    /// Where they are now, seen from where they were.
+    pub by: Placement,
+}
+
+impl Carry<'_> {
+    /// Whether this line only changes its place. A picture that stays where it is moves over a file, so that both can't
+    /// be drawn as one.
+    fn takes(&self, item: &Item) -> bool {
+        self.carried.lines.contains(&item.line) && (item.texture.is_none() || !self.carried.files.contains(&item.line))
+    }
 }
 
 /// What everything that is painted depends on. With another one, all is painted again.
@@ -185,7 +207,7 @@ impl Painter {
             let (_, line) = lines.find(|(position, _)| *position == item.position)?;
             Some((line, style(item)))
         });
-        if let Some(Drag { carried: what, start, .. }) = subject.carry {
+        if let Some(Carry { carried: what, document, .. }) = subject.carry {
             // Nothing but its place changes while it is carried, except for the mark of what comes along.
             let key = (Arc::clone(what), subject.preview.is_empty());
             if !self
@@ -193,7 +215,7 @@ impl Painter {
                 .as_ref()
                 .is_some_and(|(before, is_unmarked)| Arc::ptr_eq(before, what) && *is_unmarked == key.1)
             {
-                let entries = carried.iter().filter_map(|item| Some((start.document.line(item.line)?, style(item))));
+                let entries = carried.iter().filter_map(|item| Some((document.line(item.line)?, style(item))));
                 self.carried.paint(&mut maker, subject, entries, Vec::new(), &self.still);
                 self.carries = Some(key);
             }
@@ -205,7 +227,7 @@ impl Painter {
             (self.carried, self.carries) = (Group::default(), None);
         }
         self.still.show(&mut painting, None);
-        self.carried.show(&mut painting, subject.carry.map(|carry| carry.by.to()));
+        self.carried.show(&mut painting, subject.carry.map(|carry| carry.by));
         if setup.needs.bulges {
             self.bulged = show_bulges(subject, &mut painting.scene, &std::mem::take(&mut self.bulged));
         }
@@ -221,7 +243,7 @@ impl Painter {
             }
         }
         // While all of them are carried, they are the same ones in another place.
-        let held = subject.carry.map_or(&subject.selection.points, |carry| &carry.start.selection.points);
+        let held = subject.carry.map_or(&subject.selection.points, |carry| carry.points);
         let points = held_points(held).map(|model| match self.points.take() {
             Some(before) if *before == model => before,
             _ => Arc::new(model),
