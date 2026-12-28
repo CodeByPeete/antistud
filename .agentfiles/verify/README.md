@@ -39,8 +39,6 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
   tools with a full build.
 - A second visit gets the kept page: `start.js` removes it, a page opened by hand needs "Empty cache" after a build. The
   change to a new version can't be walked, as the browser that is driven keeps the old service worker.
-- In Firefox `choices` fails now and then with "as in the file": a few pixels come out one step of 255 brighter or darker,
-  and it wants the same picture. Do it again; every other difference is a fault.
 - `walks/graphics.js` takes the graphics chip away. A WebGL context that a page took away itself returns only by
   `restoreContext`, also with a correct page.
 - `walks/speed.js` measures the largest part (28,499 lines) with a full build. An action must stay below 16 ms,
