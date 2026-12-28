@@ -62,7 +62,7 @@ pub use sketch::{Form, Role, Sketch};
 pub use snap::{Snap, SnapSize, SnapValue, Steps};
 pub use stage::Stage;
 pub use stages::{Shown, Stages};
-pub use status::{Status, count, selected};
+pub use status::{Status, count};
 pub use steering::{Held, Steering, SteeringKind, USUAL_SCALE, between, border, zoomed};
 pub use store::{Store, StoreError};
 pub use theme::{Theme, Tone, ToneOf};

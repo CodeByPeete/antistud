@@ -7,6 +7,7 @@ use mesh::Vector;
 use tools::{Kinds, Selecting, Selection, keyed};
 use viewport::{Covering, Hit, HitKind, Layer, Scene, View};
 
+use crate::contents::kind_name;
 use crate::history::{Moment, Step};
 use crate::{Aim, Editor, Part, Problem, Stage, Viewing};
 
@@ -309,6 +310,13 @@ impl Editor {
         let shapes = shapes.iter().filter(|placed| placed.shape.kind() != ShapeKind::Vertex);
         selection.lines.retain(|line| !lines.contains(line));
         selection.inside.extend(shapes.filter_map(|placed| Some((placed.line, placed.inside?))));
+    }
+
+    /// Selects all lines of a kind, see [`Contents::kinds`](crate::Contents::kinds).
+    pub fn select_kind(&mut self, name: &str) -> Result<(), Problem> {
+        let lines = self.part().ok_or(Problem::NoPart)?.document().lines();
+        let lines = lines.filter(|line| kind_name(line.meaning()) == name).map(|line| line.id()).collect();
+        self.select(Selection { lines, ..Selection::default() })
     }
 
     /// Selects something else as a step for undo, unless something was undone that would be lost.

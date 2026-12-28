@@ -573,6 +573,13 @@ impl Document {
         ranges
     }
 
+    /// From the first to the last line that is different: which positions they had in `before` and which they have now.
+    /// It costs much less than [`changed_ranges`](Self::changed_ranges).
+    pub fn changed_span(&self, before: &Self) -> (Range<usize>, Range<usize>) {
+        let (start, end) = self.same_ends(before);
+        (start..before.len() - end, start..self.len() - end)
+    }
+
     /// How many lines at the beginning and at the end are the same as in another Document.
     fn same_ends(&self, other: &Self) -> (usize, usize) {
         let same = |pair: &(&Arc<Line>, &Arc<Line>)| Arc::ptr_eq(pair.0, pair.1);

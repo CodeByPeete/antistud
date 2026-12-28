@@ -40,7 +40,8 @@ impl Editor {
         let middle = part.known_middle().filter(|_| start.selection.inside.is_empty());
         let carried = Arc::new(Carried::new(&grip));
         let by = Placement::IDENTITY;
-        part.drag = Some(Drag { grip, start, pivot, middle, followers, carried, by, has_moved: false });
+        part.drag =
+            Some(Drag { grip, start, pivot, middle, followers, carried, version: part.version, by, has_moved: false });
         Ok(())
     }
 

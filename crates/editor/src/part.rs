@@ -1,6 +1,5 @@
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, Ref, RefCell};
 use std::collections::BTreeSet;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use decimal::Decimal;
@@ -35,7 +34,9 @@ pub struct Part {
     /// The middle of what is selected, and for which version of the part that was calculated.
     pub(crate) middle: Cell<Option<(u64, Point)>>,
     /// What it is made of, and the lines where that was found.
-    contents: RefCell<(Document, Rc<Contents>)>,
+    contents: RefCell<(Document, Contents)>,
+    /// What is selected in words, and for which version of the part.
+    selected: RefCell<(Option<u64>, Option<String>)>,
     /// The lines that commands for lines work on.
     pub(crate) marked: Vec<LineId>,
     /// The line with the text cursor, and the byte in it.
@@ -87,6 +88,8 @@ pub(crate) struct Drag {
     pub followers: BTreeSet<LineId>,
     /// What only changes its place.
     pub carried: Arc<Carried>,
+    /// The version of the part when it was grabbed.
+    pub version: u64,
     /// Where it is now, seen from where it was.
     pub by: Placement<Decimal>,
     /// Whether it was somewhere else since it was grabbed.
@@ -127,6 +130,7 @@ impl Part {
             pivot: None,
             middle: Cell::new(None),
             contents: RefCell::default(),
+            selected: RefCell::default(),
             marked: Vec::new(),
             cursor: None,
             together: Vec::new(),
@@ -211,12 +215,26 @@ impl Part {
     }
 
     /// What the shown part is made of.
-    pub fn contents(&self) -> Rc<Contents> {
-        let mut known = self.contents.borrow_mut();
-        if !known.0.is_same(self.shown()) {
-            *known = (self.shown().clone(), Contents::of(self.shown()).into());
+    pub fn contents(&self) -> Ref<'_, Contents> {
+        // Nothing that moves becomes something else.
+        let now = self.drag.as_ref().map_or_else(|| self.shown(), |drag| &drag.start.document);
+        if !self.contents.borrow().0.is_same(now) {
+            let (before, contents) = &mut *self.contents.borrow_mut();
+            contents.follow(before, now);
+            *before = now.clone();
         }
-        Rc::clone(&known.1)
+        Ref::map(self.contents.borrow(), |(_, contents)| contents)
+    }
+
+    /// What is selected in words, by kind.
+    pub fn selected(&self) -> Option<String> {
+        // Nothing that moves becomes something else.
+        let version = self.drag.as_ref().map_or(self.version, |drag| drag.version);
+        let mut known = self.selected.borrow_mut();
+        if known.0 != Some(version) {
+            *known = (Some(version), crate::status::selected(self));
+        }
+        known.1.clone()
     }
 
     /// Whether so much of it is on its way to another place that writing and checking it can't keep up. Both wait until

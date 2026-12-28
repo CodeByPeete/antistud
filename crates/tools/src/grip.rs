@@ -163,6 +163,7 @@ impl Grip {
         flattens: bool,
         placement: impl Fn(Placement<Decimal>) -> Placement<Decimal>,
     ) -> Edit {
+        let mut changes = Vec::with_capacity(self.len());
         let shapes = self.shapes.iter_mut().filter_map(|held| {
             let new = Arc::make_mut(&mut held.line).shape_mut()?;
             for (point, corner) in new.points_mut().iter_mut().zip(held.corners) {
@@ -184,7 +185,8 @@ impl Grip {
             let reference = Reference { placement: placement(reference.placement), ..reference.clone() };
             Change::Replace(*line, reference.to_string())
         });
-        shapes.chain(references).collect()
+        changes.extend(shapes.chain(references));
+        Edit { changes }
     }
 }
 

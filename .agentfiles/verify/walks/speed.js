@@ -1,7 +1,8 @@
 // How long the page works for each action on a big part, in milliseconds. Every action but opening has to stay below 16.
+// It counts the time of the processor, so that other programs don't change much.
 async (page, url, pictures, table) => {
   // Needs a full build; `build quick` is slower.
-  const cdp = await page.context().newCDPSession(page); await cdp.send('Performance.enable');
+  const cdp = await page.context().newCDPSession(page); await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
   const read = async () => { const { metrics } = await cdp.send('Performance.getMetrics'); const at = (n) => metrics.find((m) => m.name === n).value * 1000; return [at('TaskDuration'), at('ScriptDuration'), at('LayoutDuration') + at('RecalcStyleDuration')]; };
   const out = { _: 'task / script / layout, each action' }, frame = () => page.waitForTimeout(16);
   const measure = async (name, times, action) => {

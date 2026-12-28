@@ -1,5 +1,4 @@
 use dioxus::prelude::*;
-use editor::selected;
 
 use super::canvas::Canvas;
 use crate::app::{use_app, use_viewing};
@@ -10,7 +9,7 @@ pub fn Status() -> Element {
     let app = use_app();
     let canvas = use_context::<Canvas>();
     let unit = use_viewing(|viewing| viewing.unit);
-    let selected = use_memo(move || app.editor.read().part().and_then(selected));
+    let selected = use_memo(move || app.editor.read().part().and_then(|part| part.selected()));
     let status = use_memo(move || {
         let (editor, viewing) = (app.editor.read(), app.viewing.read());
         let pointer = *canvas.pointer.read();

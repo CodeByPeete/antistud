@@ -46,11 +46,9 @@ impl Viewing {
             sketches.push(line(vec![[x, 0.0], [x, frame.area.height]], 1.5, Role::Quiet));
         }
         if display.faces != FaceStyle::Real && self.line_width > 0.0 {
-            let contents = part.contents();
-            let measures = [ShapeKind::Distance, ShapeKind::Protractor].map(|kind| contents.of_kind(kind)).concat();
             let hidden = |line| part.hidden().lines.contains(&line);
             let axes = self.handling.pivot(editor.pivot_of(part)).matrix.columns();
-            for line in measures.into_iter().filter(|line| !hidden(*line)) {
+            for line in part.contents().measures.iter().copied().filter(|line| !hidden(*line)) {
                 let Some(Meaning::Shape(shape)) = part.shown().line(line).map(|line| line.meaning()) else { continue };
                 match (shape.kind(), shape.points()) {
                     (ShapeKind::Distance, [a, b]) if display.lines != LineStyle::Hidden => {
