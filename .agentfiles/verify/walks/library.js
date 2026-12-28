@@ -32,6 +32,10 @@ async (page, url, pictures, start) => {
   await page.getByRole('button', { name: 'Cylinder', exact: true }).hover();
   await until('a quarter', () => page.locator('.below .note').innerText(), '1-4cyli.dat - Cylinder 0.25');
   await page.waitForTimeout(400); await shot('library-common');
+  // Only what the library has is offered: there is no cone for three quarters.
+  const cone = page.getByRole('button', { name: 'Cone', exact: true }); same('a cone for a quarter', await cone.count(), 1);
+  await share.focus(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+  await until('no cone for three quarters', () => cone.count(), 0); await page.keyboard.press('Home'); await until('again', () => cone.count(), 1);
   // The second press adds it, by pointer and by keys.
   const disc = page.getByRole('button', { name: 'Disc', exact: true });
   await disc.focus(); await page.keyboard.press('Enter');

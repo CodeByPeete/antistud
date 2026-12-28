@@ -67,15 +67,24 @@ impl Job {
     /// How our result differs from the original's, apart from what `fixes.tsv` lists. Lines may be in any order.
     /// Numbers may differ by `tolerance`, and it makes no difference from which end an edge or from which corner a
     /// surface is written. The fix `fronts` allows surfaces to face the other way, and `diagonals` allows the original
-    /// to draw a diagonal across a flat rectangle of ours, or to divide it there.
+    /// to draw a diagonal across a flat rectangle of ours, or to divide it there, and also the other way round.
+    /// `corners` allows surfaces to differ in one corner.
     pub fn differences(&self, ours: &str, tolerance: f64) -> Vec<String> {
-        let [fronts, diagonals] = ["fronts", "diagonals"].map(|fix| self.fixes().any(|own| own == fix));
-        self.unexpected(differences(ours, &self.result(), tolerance, fronts, diagonals))
+        let has = |fix| self.fixes().any(|own| own == fix);
+        let fixes = Allowed { fronts: has("fronts"), diagonals: has("diagonals"), corners: has("corners") };
+        self.unexpected(differences(ours, &self.result(), tolerance, fixes))
     }
 
-    /// Leaves out the differences that `fixes.tsv` lists.
+    /// Leaves out the differences that `fixes.tsv` lists. The fix `hidden` allows the original to have conditional lines
+    /// that never show.
     pub fn unexpected(&self, mut found: Vec<String>) -> Vec<String> {
-        found.retain(|difference| self.fixes().all(|fix| fix != difference));
+        let is_hidden = |difference: &String| {
+            let line = difference.strip_prefix("only theirs: ").map(Document::parse);
+            line.is_some_and(|line| line.lines().filter_map(|line| line.meaning().shape()).any(|it| it.is_never_seen()))
+        };
+        found.retain(|difference| {
+            self.fixes().all(|fix| fix != difference && !(fix == "hidden" && is_hidden(difference)))
+        });
         found
     }
 
@@ -194,11 +203,19 @@ pub fn palette() -> Palette {
     Palette::read(&read(&reference().join("library/LDConfig.ldr")).text())
 }
 
+/// The fixes that allow whole kinds of differences, as [`Job::differences`] explains them.
+#[derive(Clone, Copy)]
+struct Allowed {
+    fronts: bool,
+    diagonals: bool,
+    corners: bool,
+}
+
 /// Lines that only one of the two texts has. Empty lines don't count.
-fn differences(ours: &str, theirs: &str, tolerance: f64, either_side: bool, diagonals: bool) -> Vec<String> {
+fn differences(ours: &str, theirs: &str, tolerance: f64, fixes: Allowed) -> Vec<String> {
     let words = |text| -> Vec<Words> {
         let lines = str::lines(text).filter(|line| !line.trim().is_empty());
-        lines.map(|line| Words::new(line, either_side)).collect()
+        lines.map(|line| Words::new(line, fixes.fronts)).collect()
     };
     let (mut ours, mut theirs) = (words(ours), words(theirs));
     ours.sort_by(Words::order);
@@ -217,11 +234,25 @@ fn differences(ours: &str, theirs: &str, tolerance: f64, either_side: bool, diag
         }
     }
     let mut only_theirs: Vec<_> = theirs.iter().filter(|line| !line.taken).collect();
-    if diagonals {
+    if fixes.diagonals {
         let is = |line: &Words, kind| line.head.first() == Some(&kind);
         let is_across = |line: &Words, quad: &Words| is(quad, "4") && quad.has_corners(line, tolerance);
         only_ours.retain(|line| only_theirs.iter().filter(|half| is(half, "3") && is_across(half, line)).count() != 2);
-        only_theirs.retain(|line| !(is(line, "3") || is(line, "5")) || !ours.iter().any(|quad| is_across(line, quad)));
+        only_theirs.retain(|line| {
+            let in_ours = (is(line, "3") || is(line, "5")) && ours.iter().any(|quad| is_across(line, quad));
+            // Of one with a corner that goes straight on, ours is a single triangle.
+            let halves = only_ours.iter().filter(|half| is(half, "3") && is_across(half, line));
+            let covered = halves.map(|half| half.area()).reduce(|sum, half| sum + half);
+            !in_ours && covered.is_none_or(|covered| (covered - line.area()).length() > 1e-3)
+        });
+        only_ours.retain(|line| !is(line, "3") || !theirs.iter().any(|quad| !quad.taken && is_across(line, quad)));
+    }
+    if fixes.corners {
+        let has_other =
+            |line: &Words, others: &[&Words]| others.iter().any(|other| line.differs_in_a_corner(other, tolerance));
+        let (all_ours, all_theirs) = (only_ours.clone(), only_theirs.clone());
+        only_ours.retain(|line| !has_other(line, &all_theirs));
+        only_theirs.retain(|line| !has_other(line, &all_ours));
     }
     let only_ours = only_ours.iter().map(|line| format!("only ours:   {}", line.text));
     only_ours.chain(only_theirs.iter().map(|line| format!("only theirs: {}", line.text))).collect()
@@ -293,6 +324,22 @@ impl<'a> Words<'a> {
         let is_near = |a: &[f64; 3], b: &[f64; 3]| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= tolerance);
         let corners = self.numbers.as_chunks::<3>().0;
         other.numbers.as_chunks::<3>().0.iter().all(|point| corners.iter().any(|corner| is_near(corner, point)))
+    }
+
+    /// Whether two surfaces have all corners but one in common.
+    fn differs_in_a_corner(&self, other: &Self, tolerance: f64) -> bool {
+        let count = |line: &Self| line.numbers.len() / 3;
+        let [ours, theirs] = [self, other].map(|line| line.numbers.as_chunks::<3>().0);
+        let is_near = |a: &[f64; 3], b: &[f64; 3]| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= tolerance);
+        let common = ours.iter().filter(|a| theirs.iter().any(|b| is_near(a, b))).count();
+        self.head == other.head && matches!(self.head.first(), Some(&"3" | &"4")) && common + 1 == count(self)
+    }
+
+    /// The area of a surface as the length of the way that its front points. Bent halves have the one of their whole.
+    fn area(&self) -> mesh::Vector {
+        let corners: Vec<_> = self.numbers.as_chunks::<3>().0.iter().map(|point| mesh::Vector(*point)).collect();
+        let around = corners.windows(2).map(|side| (side[0] - corners[0]).cross(side[1] - corners[0]));
+        around.fold(mesh::Vector::ZERO, |sum, part| sum + part) * 0.5
     }
 
     fn equals(&self, other: &Self, tolerance: f64) -> bool {

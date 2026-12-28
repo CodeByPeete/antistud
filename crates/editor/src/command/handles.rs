@@ -162,10 +162,15 @@ fn turn(editor: &mut Editor, change: fn([ldraw::Point; 3]) -> [ldraw::Point; 3])
     editor.set_pivot(Some(Placement { matrix: Matrix::from_columns(change(pivot.matrix.columns())), ..pivot }))
 }
 
-/// Puts the first selected subpart on the pivot, and the others along with it.
-fn put_subpart(editor: &mut Editor, keeps_scale: bool) -> Result<(), Problem> {
-    let first = editor.selected_references().first().map(|(line, _)| *line);
-    editor.put_on_pivot(first.ok_or(Problem::NothingSelected)?, keeps_scale)
+/// Puts the first selected subpart on the pivot, and the others along with it. Says which one that is if there are
+/// several.
+fn put_subpart(editor: &mut Editor, keeps_scale: bool) -> Result<Option<String>, Problem> {
+    let references = editor.selected_references();
+    let (first, _) = *references.first().ok_or(Problem::NothingSelected)?;
+    editor.put_on_pivot(first, keeps_scale)?;
+    let position = editor.part().and_then(|part| part.document().position(first)).unwrap_or_default() + 1;
+    Ok((references.len() > 1)
+        .then(|| format!("The subpart in line {position} is on the handles now. The others moved along with it")))
 }
 
 /// Lets all views of the part look against z of the pivot, with y downwards: from outside if z leaves a surface.

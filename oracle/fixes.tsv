@@ -11,6 +11,121 @@ surface.xz.swap	fronts	swapping two axes mirrors, which the original forgets for
 cw.local.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 cw.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
 fulltest.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+mirror.catmull	diagonals	quads with a dent or a straight corner are two triangles or one
+rectifierAndUnrectifier.catmull	diagonals	quads with a dent or a straight corner are two triangles or one
+subdivision.catmull	diagonals	quads with a dent or a straight corner are two triangles or one
+tjunctionfinder.catmull	diagonals	quads with a dent or a straight corner are two triangles or one
+meshreduce.catmull	diagonals	quads with a dent or a straight corner are two triangles or one
+slicerpro.catmull	diagonals	quads with a dent or a straight corner are two triangles or one
+slicerpro2.catmull	diagonals	quads with a dent or a straight corner are two triangles or one
+flipper.catmull	diagonals	quads with a dent or a straight corner are two triangles or one
+cw.catmull	diagonals	quads with a dent or a straight corner are two triangles or one
+ccw.catmull	diagonals	quads with a dent or a straight corner are two triangles or one
+nocertify.catmull	diagonals	quads with a dent or a straight corner are two triangles or one
+97790.catmull	diagonals	quads with a dent or a straight corner are two triangles or one
+3626bpaa.catmull	diagonals	quads with a dent or a straight corner are two triangles or one
+mirror.catmull	corners	a corner stays where a surface would lie on itself otherwise, or where the half of a line ends
+rectifierAndUnrectifier.catmull	corners	a corner stays where a surface would lie on itself otherwise, or where the half of a line ends
+subdivision.catmull	corners	a corner stays where a surface would lie on itself otherwise, or where the half of a line ends
+tjunctionfinder.catmull	corners	a corner stays where a surface would lie on itself otherwise, or where the half of a line ends
+meshreduce.catmull	corners	a corner stays where a surface would lie on itself otherwise, or where the half of a line ends
+slicerpro2.catmull	corners	a corner stays where a surface would lie on itself otherwise, or where the half of a line ends
+flipper.catmull	corners	a corner stays where a surface would lie on itself otherwise, or where the half of a line ends
+3626bpaa.catmull	corners	a corner stays where a surface would lie on itself otherwise, or where the half of a line ends
+meshreduce.catmull	only ours:   3 1 -.767667 -.339333 -1 -.799 -.2505 -1 -.711 -.501 -1	a corner stays where a surface would lie on itself otherwise, and a neighbour is dented by that
+meshreduce.catmull	only ours:   3 1 -.705 -.517 -1 -.796 -.2585 -1 -.767667 -.339333 -1	a corner stays where a surface would lie on itself otherwise, and a neighbour is dented by that
+meshreduce.catmull	only ours:   3 1 -.711 -.501 -1 -.708 -.509 -1 -.767667 -.339333 -1	a corner stays where a surface would lie on itself otherwise, and a neighbour is dented by that
+meshreduce.catmull	only ours:   3 1 -.767667 -.339333 -1 -.708 -.509 -1 -.705 -.517 -1	a corner stays where a surface would lie on itself otherwise, and a neighbour is dented by that
+meshreduce.catmull	only ours:   3 1 .919333 -.522333 .819333 .879 -.525 .8765 .878 -.525 .878	a corner stays where a surface would lie on itself otherwise, and a neighbour is dented by that
+meshreduce.catmull	only ours:   3 1 .878 -.525 .878 .939 -.521 .7915 .919333 -.522333 .819333	a corner stays where a surface would lie on itself otherwise, and a neighbour is dented by that
+meshreduce.catmull	only ours:   3 1 .88 -.525 .875 .879 -.525 .8765 .919333 -.522333 .819333	a corner stays where a surface would lie on itself otherwise, and a neighbour is dented by that
+meshreduce.catmull	only ours:   3 1 .919333 -.522333 .819333 .94 -.521 .79 .88 -.525 .875	a corner stays where a surface would lie on itself otherwise, and a neighbour is dented by that
+meshreduce.catmull	only theirs: 4 1 -.7194 -.3606 -1 -.708 -.509 -1 -.767667 -.339333 -1 -.799 -.2505 -1	a corner stays where a surface would lie on itself otherwise, and a neighbour is dented by that
+meshreduce.catmull	only theirs: 4 1 -.7019 -.4867 -.9882 -.796 -.2585 -1 -.767667 -.339333 -1 -.708 -.509 -1	a corner stays where a surface would lie on itself otherwise, and a neighbour is dented by that
+meshreduce.catmull	only theirs: 4 1 .8665 -.5291 .8726 .939 -.521 .7915 .919333 -.522333 .819333 .879 -.525 .8765	a corner stays where a surface would lie on itself otherwise, and a neighbour is dented by that
+meshreduce.catmull	only theirs: 4 1 .900667 -.522333 .847333 .879 -.525 .8765 .919333 -.522333 .819333 .94 -.521 .79	a corner stays where a surface would lie on itself otherwise, and a neighbour is dented by that
+loop.along.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+loop.mirrored.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+loop.outward.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains2.along.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains2.mirrored.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains2.plane.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains2.outward.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains2.round.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains3.along.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains3.mirrored.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains3.plane.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains3.outward.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains3.round.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains4.mirrored.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains4.plane.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains4.outward.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+chains4.round.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+pattern.along.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+pattern.mirrored.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+pattern.outward.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+subdivision.mirrored.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+subdivision.plane.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+subdivision.round.ytruder	hidden	the walls on both sides are flat together, so nothing bends there
+loop.outward.ytruder	fronts	behind a wall that crosses itself, all others of the chain faced the other way
+pattern.outward.ytruder	fronts	behind a wall that crosses itself, all others of the chain faced the other way
+chains2.along.ytruder	only theirs: 2 24 19 -29 0 19 -25 0	where three lines meet, each of them had its own edge
+chains2.outward.ytruder	only theirs: 2 24 14 1 0 17 1 0	where three lines meet, each of them had its own edge
+loop.outward.ytruder	only ours:   3 16 -3.375 -4.035 0 -8.32 -7.57 0 -11.32 -7.57 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only ours:   3 16 -4.03 -15.96 0 .035 -9.935 0 -7.03 -15.96 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only ours:   3 16 -.4 -20 0 2.85 -16.55 0 -3.4 -20 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only ours:   3 16 1.57 -.5 0 4.57 -.5 0 -3.375 -4.035 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only ours:   3 16 .035 -9.935 0 7.1 -3.91 0 4.1 -3.91 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only ours:   3 16 2.85 -16.55 0 9.1 -13.1 0 6.1 -13.1 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only theirs: 2 24 1.57 -.5 0 -11.32 -7.57 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only theirs: 3 16 1.57 -.5 0 -8.32 -7.57 0 -11.32 -7.57 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only theirs: 3 16 1.57 -.5 0 -11.32 -7.57 0 4.57 -.5 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only theirs: 3 16 -4.03 -15.96 0 7.1 -3.91 0 -7.03 -15.96 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only theirs: 2 24 -4.03 -15.96 0 7.1 -3.91 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only theirs: 3 16 -4.03 -15.96 0 4.1 -3.91 0 7.1 -3.91 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only theirs: 3 16 -.4 -20 0 9.1 -13.1 0 -3.4 -20 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only theirs: 2 24 -.4 -20 0 9.1 -13.1 0	a wall that lay on itself, as its ends go in opposite directions
+loop.outward.ytruder	only theirs: 3 16 -.4 -20 0 6.1 -13.1 0 9.1 -13.1 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 -5.91 -27.88 0 -2.39 -29.645 0 -8.91 -27.88 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 -5.45 -63.43 0 -2.405 -60.08 0 -8.45 -63.43 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 -4.03 -15.96 0 .035 -9.935 0 -7.03 -15.96 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 -3.77 -40.97 0 -1.32 -42.735 0 -6.77 -40.97 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 -1.455 -50.88 0 -3.55 -45.03 0 -6.55 -45.03 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 .065 -62.945 0 -2.51 -66.28 0 -5.51 -66.28 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 .125 -33.55 0 -.88 -35.69 0 -3.88 -35.69 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 -.4 -20 0 2.85 -16.55 0 -3.4 -20 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 -2.405 -60.08 0 3.64 -56.73 0 .64 -56.73 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 -2.39 -29.645 0 4.13 -31.41 0 1.13 -31.41 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 .64 -56.73 0 3.64 -56.73 0 -1.455 -50.88 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 -1.32 -42.735 0 4.13 -44.5 0 1.13 -44.5 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 .035 -9.935 0 7.1 -3.91 0 4.1 -3.91 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 2.64 -59.61 0 5.64 -59.61 0 .065 -62.945 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 1.13 -31.41 0 4.13 -31.41 0 .125 -33.55 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only ours:   3 16 2.85 -16.55 0 9.1 -13.1 0 6.1 -13.1 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 -5.91 -27.88 0 4.13 -31.41 0 -8.91 -27.88 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 -5.45 -63.43 0 3.64 -56.73 0 -8.45 -63.43 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 -4.03 -15.96 0 7.1 -3.91 0 -7.03 -15.96 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 -3.77 -40.97 0 4.13 -44.5 0 -6.77 -40.97 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 2 24 .64 -56.73 0 -6.55 -45.03 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 .64 -56.73 0 -3.55 -45.03 0 -6.55 -45.03 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 .64 -56.73 0 -6.55 -45.03 0 3.64 -56.73 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 2 24 -5.91 -27.88 0 4.13 -31.41 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 -5.91 -27.88 0 1.13 -31.41 0 4.13 -31.41 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 2 24 2.64 -59.61 0 -5.51 -66.28 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 2.64 -59.61 0 -2.51 -66.28 0 -5.51 -66.28 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 2.64 -59.61 0 -5.51 -66.28 0 5.64 -59.61 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 2 24 -5.45 -63.43 0 3.64 -56.73 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 -5.45 -63.43 0 .64 -56.73 0 3.64 -56.73 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 2 24 -4.03 -15.96 0 7.1 -3.91 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 -4.03 -15.96 0 4.1 -3.91 0 7.1 -3.91 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 2 24 1.13 -31.41 0 -3.88 -35.69 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 1.13 -31.41 0 -.88 -35.69 0 -3.88 -35.69 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 1.13 -31.41 0 -3.88 -35.69 0 4.13 -31.41 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 2 24 -3.77 -40.97 0 4.13 -44.5 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 -3.77 -40.97 0 1.13 -44.5 0 4.13 -44.5 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 -.4 -20 0 9.1 -13.1 0 -3.4 -20 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 2 24 -.4 -20 0 9.1 -13.1 0	a wall that lay on itself, as its ends go in opposite directions
+pattern.outward.ytruder	only theirs: 3 16 -.4 -20 0 6.1 -13.1 0 9.1 -13.1 0	a wall that lay on itself, as its ends go in opposite directions
 loop.plane.ytruder	diagonals	some flat walls were divided because the angle of two equal directions was not a number
 chains2.plane.ytruder	diagonals	some flat walls were divided because the angle of two equal directions was not a number
 pattern.plane.ytruder	diagonals	some flat walls were divided because the angle of two equal directions was not a number
@@ -873,6 +988,10 @@ cw.press1-triangle.hand	fronts	new surfaces show their front to the viewer in cl
 cw.press2-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
 cw.press5-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
 cw.press7-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+ring.disc.ringsandcones	only ours:   1 16 0 0 0 6.5 0 0 0 -1 0 0 0 6.5 4-4disc.dat	discs face the same way as the rings around them
+ring.disc.ringsandcones	only theirs: 1 16 0 0 0 6.5 0 0 0 1 0 0 0 6.5 4-4disc.dat	discs face the same way as the rings around them
+ring.disc.48.ringsandcones	only ours:   1 16 0 0 0 6.5 0 0 0 -1 0 0 0 6.5 48\1-4disc.dat	discs face the same way as the rings around them
+ring.disc.48.ringsandcones	only theirs: 1 16 0 0 0 6.5 0 0 0 1 0 0 0 6.5 48\1-4disc.dat	discs face the same way as the rings around them
 cyls.quarter.primitive	only ours:   3 16 .9239 0 .3827 1 0 0 .9239 .0761 .3827	two corners of the quad are the same, so it is a triangle
 cyls.quarter.primitive	only theirs: 4 16 0.9239 0 0.3827 1 0 0 1 0 0 0.9239 0.0761 0.3827	two corners of the quad are the same, so it is a triangle
 cyls.quarter.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.4142 0.9239 0 0.3827	a line without length
@@ -890,6 +1009,23 @@ cyls.8.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -1 0.7071 0 0.7071	a line wit
 cyls.cw.primitive	only ours:   3 16 1 0 0 .9239 0 .3827 .9239 .0761 .3827	two corners of the quad are the same, so it is a triangle
 cyls.cw.primitive	only theirs: 4 16 0.9239 0.0761 0.3827 1 0 0 1 0 0 0.9239 0 0.3827	two corners of the quad are the same, so it is a triangle
 cyls.cw.primitive	only theirs: 5 24 1 0 0 1 0 0 1 0 -0.4142 0.9239 0 0.3827	a line without length
+torus.unit.primitive	only ours:   0 Name: r16q1000.dat	the library has no name with unit for it
+torus.unit.primitive	only theirs: 0 Name: r16qunit.dat	the library has no name with unit for it
+torus.unit.primitive	only ours:   5 24 0 0 0 .0761 .3827 0 .0761 .3827 -.0291 .0703 .3827 .0291	lines that begin on the axis had their control points there, too
+torus.unit.primitive	only ours:   5 24 0 0 0 .0703 .3827 .0291 .0761 .3827 0 .0412 .3827 .0994	lines that begin on the axis had their control points there, too
+torus.unit.primitive	only theirs: 5 24 0 0 0 0.0761 0.3827 0 0 0 0 0 0 0	lines that begin on the axis had their control points there, too
+torus.unit.primitive	only theirs: 5 24 0 0 0 0.0703 0.3827 0.0291 0 0 0 0 0 0	lines that begin on the axis had their control points there, too
+cyls2.48.primitive	only ours:   5 24 -.9659 .9659 .2588 -.9659 0 .2588 -.9239 0 .3827 -1 0 .1317	less than a quarter was at another part of the circle than in the files of the library
+cyls2.48.primitive	only ours:   4 16 -.2588 0 .9659 -.1305 0 .9914 -.1305 .1305 .9914 -.2588 .2588 .9659	less than a quarter was at another part of the circle than in the files of the library
+cyls2.48.primitive	only ours:   5 24 -.2588 .2588 .9659 -.2588 0 .9659 -.1305 0 .9914 -.3827 0 .9239	less than a quarter was at another part of the circle than in the files of the library
+cyls2.48.primitive	only ours:   3 16 -.1305 0 .9914 0 0 1 -.1305 .1305 .9914	less than a quarter was at another part of the circle than in the files of the library
+cyls2.48.primitive	only ours:   5 24 -.1305 .1305 .9914 -.1305 0 .9914 0 0 1 -.2588 0 .9659	less than a quarter was at another part of the circle than in the files of the library
+cyls2.48.primitive	only theirs: 4 16 -0.9914 0.9914 0.1305 -1 1 0 -1 0 0 -0.9914 0 0.1305	less than a quarter was at another part of the circle than in the files of the library
+cyls2.48.primitive	only theirs: 5 24 -1 0 0 -1 1 0 -1 0 -0.1317 -0.9914 0 0.1305	less than a quarter was at another part of the circle than in the files of the library
+cyls2.48.primitive	only theirs: 4 16 -0.9659 0.9659 0.2588 -0.9914 0.9914 0.1305 -0.9914 0 0.1305 -0.9659 0 0.2588	less than a quarter was at another part of the circle than in the files of the library
+cyls2.48.primitive	only theirs: 5 24 -0.9914 0 0.1305 -0.9914 0.9914 0.1305 -1 0 0 -0.9659 0 0.2588	less than a quarter was at another part of the circle than in the files of the library
+cyls2.48.primitive	only theirs: 5 24 -0.9659 0 0.2588 -0.9659 0.9659 0.2588 -0.9914 0 0.1305 -0.9239 0 0.3827	less than a quarter was at another part of the circle than in the files of the library
+cyls2.48.primitive	only theirs: 5 24 -0.2588 0 0.9659 -0.2588 0.2588 0.9659 -0.3827 0 0.9239 -0.1317 0 1	less than a quarter was at another part of the circle than in the files of the library
 cyls2.quarter.primitive	only ours:   3 16 -.3827 0 .9239 0 0 1 -.3827 .3827 .9239	two corners of the quad are the same, so it is a triangle
 cyls2.quarter.primitive	only theirs: 4 16 0 0 1 -0.3827 0.3827 0.9239 -0.3827 0 0.9239 0 0 1	two corners of the quad are the same, so it is a triangle
 cyls2.quarter.primitive	only theirs: 5 24 0 0 1 0 0 1 -0.3827 0 0.9239 0.4142 0 1	a line without length
@@ -944,17 +1080,17 @@ torus.unit.primitive	only theirs: 4 16 0 0 0 0 0 0 0.0703 0.3827 0.0291 0.0761 0
 torus.unit.primitive	only theirs: 5 24 0 0 0 0 0 0 0.0703 -0.3827 0.0291 0.0703 0.3827 0.0291	a line without length
 cone.surfaces.ringsandcones	fronts	the surfaces of a cone faced inwards, but those of the primitives it stands for face outwards
 cone.surfaces.part.ringsandcones	fronts	the surfaces of a cone faced inwards, but those of the primitives it stands for face outwards
-ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 6.5 0 0 6.4441 0 .84825	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
-ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 6.4441 0 .84825 6.27835 0 1.6822	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
-ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 6.27835 0 1.6822 6.00535 0 2.48755	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
-ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 6.00535 0 2.48755 5.629 0 3.25	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
-ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 5.629 0 3.25 5.1571 0 3.9572	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
-ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 5.1571 0 3.9572 4.59615 0 4.59615	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
-ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 4.59615 0 4.59615 3.9572 0 5.1571	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
-ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 3.9572 0 5.1571 3.25 0 5.629	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
-ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 3.25 0 5.629 2.48755 0 6.00535	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
-ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 2.48755 0 6.00535 1.6822 0 6.27835	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
-ring.disc.missing.ringsandcones	only ours:   3 16 0 0 0 1.6822 0 6.27835 .84825 0 6.4441	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 6.5 0 0 0 0 0 6.4441 0 .84825	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 6.4441 0 .84825 0 0 0 6.27835 0 1.6822	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 6.27835 0 1.6822 0 0 0 6.00535 0 2.48755	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 6.00535 0 2.48755 0 0 0 5.629 0 3.25	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 5.629 0 3.25 0 0 0 5.1571 0 3.9572	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 5.1571 0 3.9572 0 0 0 4.59615 0 4.59615	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 4.59615 0 4.59615 0 0 0 3.9572 0 5.1571	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 3.9572 0 5.1571 0 0 0 3.25 0 5.629	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 3.25 0 5.629 0 0 0 2.48755 0 6.00535	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 2.48755 0 6.00535 0 0 0 1.6822 0 6.27835	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
+ring.disc.missing.ringsandcones	only ours:   3 16 1.6822 0 6.27835 0 0 0 .84825 0 6.4441	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
 ring.disc.missing.ringsandcones	only theirs: 1 16 0 0 0 6.5 0 0 0 1 0 0 0 6.5 48\11-48disc.dat	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
 ring.disc.nothing.ringsandcones	only theirs: 1 16 0 0 0 6.5 0 0 0 1 0 0 0 6.5 48\11-48disc.dat	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
 cone.full.missing.ringsandcones	only ours:   3 16 8 3 0 7.9312 3 1.044 0 0 0	the original refers to a primitive that doesn't exist, whatever is chosen for that; ours does what was chosen
@@ -987,6 +1123,7 @@ cone.surfaces.ringsandcones	only ours:   5 24 4.6195 0 -1.9135 4.628739 4 -1.917
 cone.surfaces.ringsandcones	only ours:   5 24 5 0 0 5.01 4 0 4.6195 0 -1.9135 4.6195 0 1.9135	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
 cone.surfaces.part.ringsandcones	only ours:   5 24 -3.5355 0 3.5355 -3.542571 4 3.542571 -1.9135 0 4.6195 -5 0 2.071	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
 cone.surfaces.part.ringsandcones	only ours:   5 24 5 0 0 5.01 4 0 5 0 -2.071 4.6195 0 1.9135	a closed cone got no conditional lines, an open one none at its ends, unlike the primitives it stands for
+missing.txt2dat	refused	a character that the font doesn't have was a box
 low.first.txt2dat	height	the first letter alone got the chosen height, so a text that starts with a dot became huge; now the highest one does
 limit.txt2dat	stops early	the original leaves out all triangles after the first 4000 for each letter
 one.txt2dat	only ours: border 0x2191919 54.09 -13.044 56.201 -18.931	a triangle outside of the straight lines was filled, as its middle is inside of the curve that they stand for

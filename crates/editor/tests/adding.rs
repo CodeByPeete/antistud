@@ -3,13 +3,13 @@
 
 mod common;
 
-use common::{Bench, at, number};
+use common::{Bench, Table, at, number};
 use decimal::Decimal;
-use editor::{Adding, Addition, Status, Touch};
-use ldraw::{Point, ShapeKind};
+use editor::{Adding, Addition, Problem, Status, Touch, WrongName};
+use ldraw::{Document, FileKey, Layer, Point, ShapeKind};
 use mesh::Vector;
 use tools::{SnapSize, SnapValue};
-use viewport::{Area, Camera, Frame, Held, Viewpoint};
+use viewport::{Area, Camera, FaceMode, Frame, Held, Viewpoint};
 
 /// Seen from the front, ten pixels for one unit, with the origin at 500, 500.
 const FRAME: Frame = Frame {
@@ -39,6 +39,7 @@ fn hover(bench: &mut Bench, [x, y]: [f64; 2], held: Held) -> Vec<Point> {
         frame: &FRAME,
         points: &[],
         at: Some(shown(x, y)),
+        surface: None,
         held,
     };
     let adding = bench.viewing.adding.as_ref().unwrap().hover(&touch);
@@ -48,7 +49,15 @@ fn hover(bench: &mut Bench, [x, y]: [f64; 2], held: Held) -> Vec<Point> {
 /// Presses a place or, without one, draws a rectangle around some points. Says why nothing was added.
 fn press(bench: &mut Bench, place: Option<[f64; 2]>, points: &[Point]) -> Option<String> {
     let at = place.map(|[x, y]| shown(x, y));
-    let touch = Touch { editor: &bench.editor, viewing: &bench.viewing, frame: &FRAME, points, at, held: NOTHING };
+    let touch = Touch {
+        editor: &bench.editor,
+        viewing: &bench.viewing,
+        frame: &FRAME,
+        points,
+        at,
+        surface: None,
+        held: NOTHING,
+    };
     let pressed = bench.viewing.adding.as_ref().unwrap().press(&touch);
     bench.viewing.adding = Some(pressed.adding);
     if !pressed.lines.is_empty() {
@@ -320,8 +329,15 @@ fn of_points_behind_each_other_the_one_in_front_is_taken() {
     for (viewpoint, front) in [(Viewpoint::Front, points[0]), (Viewpoint::Back, points[1])] {
         let frame = Frame { camera: viewpoint.camera(10.0), ..FRAME };
         let at = Some(frame.place(front.real()));
-        let touch =
-            Touch { editor: &bench.editor, viewing: &bench.viewing, frame: &frame, points: &points, at, held: NOTHING };
+        let touch = Touch {
+            editor: &bench.editor,
+            viewing: &bench.viewing,
+            frame: &frame,
+            points: &points,
+            at,
+            surface: None,
+            held: NOTHING,
+        };
         assert_eq!(bench.viewing.adding.as_ref().unwrap().press(&touch).adding.points, [front], "{viewpoint:?}");
     }
 }
@@ -339,4 +355,69 @@ fn a_subpart_is_put_where_the_pointer_is() {
     bench.editor.add_lines(Vec::new()).unwrap();
     bench.run("undo");
     assert_eq!(bench.text(), "", "adding nothing is no step");
+}
+
+#[test]
+fn a_part_uses_neither_itself_nor_a_file_without_a_name() {
+    let mut bench = Bench::new("").with_file("a.dat", "0 A").with_file("b.dat", "1 16 0 0 0 1 0 0 0 1 0 0 0 1 a.dat");
+    let key = FileKey::new(Layer::Beside, "a.dat");
+    let part = bench.editor.open("a.dat", Some(key), Document::default());
+    bench.viewing.follow(&bench.editor);
+    assert_eq!(bench.editor.current(), Some(part));
+    let mut refused = |name: &str| {
+        let refused = bench.editor.run_with(&mut bench.viewing, "add-subpart", &[("file".into(), name.into())].into());
+        assert!(refused.is_ok() == bench.viewing.adding.is_some());
+        refused.err()
+    };
+    assert_eq!(refused("   "), Some(Problem::Name(WrongName::Empty)));
+    assert_eq!(refused(" A.dat "), Some(Problem::WouldUseItself("A.dat".into())));
+    assert_eq!(refused("b.dat"), Some(Problem::WouldUseItself("b.dat".into())));
+    assert_eq!(refused(" stud.dat "), None);
+    assert_eq!(bench.viewing.adding.as_ref().unwrap().what, Addition::Subpart("stud.dat".into()));
+    let status = Status::new(&bench.editor, &bench.viewing, None, None, None);
+    assert_eq!(status.guide, ["Press the place in a view where stud.dat goes"]);
+}
+
+/// A table with one view from this direction and steps of one unit.
+fn table(text: &str, viewpoint: Viewpoint, ids: &[&str]) -> Table {
+    let mut bench = bench(text, ids[0]);
+    ids[1..].iter().for_each(|id| drop(bench.run(id)));
+    bench.viewing.eyes[0].camera = viewpoint.camera(10.0);
+    Table::new(bench)
+}
+
+#[test]
+fn a_line_that_is_drawn_shows_the_size_of_a_picture() {
+    let mut table = table("0 !LPE PNG 0 0 0 0 0 0 40 30 a.png", Viewpoint::Front, &["measure-picture", "add-line"]);
+    table.click([0.0, 0.0]);
+    table.click([5.0, 0.0]);
+    let bench = &mut table.bench;
+    let measured = bench.editor.measured(&bench.viewing).expect("the line is what was asked for");
+    assert_eq!((measured.ends, bench.viewing.adding.is_none()), ([at(0, 0, 0), at(5, 0, 0)], true));
+    bench.editor.calibrate(measured, number("10")).unwrap();
+    assert!(bench.text().starts_with("0 !LPE PNG 0 0 0 0 0 0 80 60 a.png"), "{}", bench.text());
+}
+
+#[test]
+fn what_is_drawn_lies_on_the_surface_under_the_pointer() {
+    const BOX: &str =
+        "4 16 -9 -3 9 9 -3 9 9 -3 -9 -9 -3 -9\n4 16 -9 8 9 9 8 9 9 8 -9 -9 8 -9\n1 16 40 5 0 1 0 0 0 1 0 0 0 1 b.dat";
+    let mut table = table(BOX, Viewpoint::Top, &["add-line"]);
+    table.bench = table.bench.with_file("b.dat", "3 16 -9 0 9 9 0 9 9 0 -9");
+    table.bench.viewing.eyes[0].camera.centre = at(0, 4, 0).real();
+    for place in [[1.2, 2.0], [5.0, 2.0], [44.0, 1.0], [70.0, 1.0]] {
+        table.click(place);
+    }
+    let text = table.bench.text();
+    let lines: Vec<_> = text.lines().skip(3).collect();
+    // From above, z goes up. Beside everything, a line goes on as deep as it began.
+    assert_eq!(lines[0], "2 24 1 -3 -2 5 -3 -2", "{text}");
+    assert!(lines[1].starts_with("2 24 ") && lines[1].contains("44 5 -1"), "{text}");
+    assert!(lines[2].ends_with("70 5 -1"), "{text}");
+    // What isn't drawn is nothing to draw on.
+    table.bench.run("undo");
+    table.bench.viewing.eyes[0].display.faces = FaceMode::Hidden;
+    table.bench.viewing.adding = Some(Adding::new(Addition::Shape(ShapeKind::Vertex)));
+    table.click([3.0, 0.0]);
+    assert!(table.bench.text().ends_with("0 !LPE VERTEX 3 4 0"), "{}", table.bench.text());
 }

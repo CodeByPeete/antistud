@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
@@ -70,11 +70,28 @@ struct Held {
     corners: [Option<usize>; 4],
 }
 
+/// Which corners of a shape are at one of these places.
+fn corners_in(shape: &Shape, places: &HashSet<VertexKey>) -> [bool; 4] {
+    let mut are_in = [false; 4];
+    for (point, is_in) in shape.points().iter().zip(&mut are_in) {
+        *is_in = places.contains(&VertexKey::new(*point));
+    }
+    are_in
+}
+
 impl Grip {
-    /// Takes hold of what is selected: its lines, and the lines whose points are all selected. `tidy` tells how
-    /// thoroughly traces of rounding are removed from coordinates before they move.
+    /// Takes hold of what is selected: its lines, and the lines whose points are all selected. A selected point that none
+    /// of these has is only a place, so everything goes with it that is there. `tidy` tells how thoroughly traces of
+    /// rounding are removed from coordinates before they move.
     pub fn new(document: &Document, selection: &Selection, tidy: Tidy) -> Self {
-        Self::holding(document, selection, tidy, |shape| [selection.has_points(shape.points()); 4])
+        let shapes = document.lines().filter_map(|line| Some((line.id(), line.meaning().shape()?)));
+        let whole = shapes.filter(|(id, shape)| selection.lines.contains(id) || selection.has_points(shape.points()));
+        let taken: HashSet<_> =
+            whole.flat_map(|(_, shape)| shape.points()).map(|point| VertexKey::new(*point)).collect();
+        let single = selection.points.keys().filter(|point| !taken.contains(point)).copied().collect();
+        Self::holding(document, selection, tidy, |shape| {
+            if selection.has_points(shape.points()) { [true; 4] } else { corners_in(shape, &single) }
+        })
     }
 
     /// Takes hold of what is selected and of every point in it, wherever else that is used. The points of selected
@@ -98,13 +115,7 @@ impl Grip {
                 held.extend(shape.ends().iter().map(|point| VertexKey::new(*point)));
             }
         }
-        Self::holding(document, selection, tidy, |shape| {
-            let mut moves = [false; 4];
-            for (point, moves) in shape.points().iter().zip(&mut moves) {
-                *moves = held.contains(&VertexKey::new(*point));
-            }
-            moves
-        })
+        Self::holding(document, selection, tidy, |shape| corners_in(shape, &held))
     }
 
     /// Takes hold of the selected lines, and of the points that `along` picks in all others.
@@ -134,6 +145,24 @@ impl Grip {
         }
         grip.selected = selection.points.values().map(place).collect();
         grip
+    }
+
+    /// The same without these lines, which stay wherever their points go.
+    #[must_use]
+    pub(crate) fn without(mut self, lines: &BTreeSet<LineId>) -> Self {
+        self.shapes.retain(|held| !lines.contains(&held.line.id()));
+        self.wholes.retain(|whole| !lines.contains(&whole.line.id()));
+        self
+    }
+
+    /// The same without shapes that only some of their points move: what is copied is there as a whole.
+    #[must_use]
+    pub(crate) fn wholly(mut self) -> Self {
+        self.shapes.retain(|held| {
+            let corners = held.line.meaning().shape().map_or(0, |shape| shape.points().len());
+            held.corners[..corners].iter().all(Option::is_some)
+        });
+        self
     }
 
     /// All shapes that move, at least with one of their points: their lines, and for each point the number that it has
@@ -176,17 +205,35 @@ impl Grip {
         self.turned(by, by.matrix.determinant().is_negative(), |old| by.matrix * old.placement.matrix)
     }
 
-    /// The same, but files and solid bodies are turned and stretched in another way, as they must not become flat, and
-    /// it is said whether it `mirrors`, which something flat can't tell.
+    /// The same while it still moves. It is quicker, but numbers can have traces of the calculation, which add up if
+    /// something is turned again and again.
+    pub fn moving(&mut self, by: &Placement<Decimal>) -> (Edit, BTreeMap<VertexKey, Point>) {
+        self.put(by, by.matrix.determinant().is_negative(), |old| by.matrix * old.placement.matrix, |value| value)
+    }
+
+    /// The same as [`Grip::moved_with_points`], but files and solid bodies are turned and stretched in another way, as
+    /// they must not become flat, and it is said whether it `mirrors`, which something flat can't tell.
     pub(crate) fn turned(
         &mut self,
         by: &Placement<Decimal>,
         mirrors: bool,
         wholes: impl Fn(&Whole) -> Matrix<Decimal>,
     ) -> (Edit, BTreeMap<VertexKey, Point>) {
-        let points = moved(by, &self.points);
+        self.put(by, mirrors, wholes, Decimal::settled)
+    }
+
+    fn put(
+        &mut self,
+        by: &Placement<Decimal>,
+        mirrors: bool,
+        wholes: impl Fn(&Whole) -> Matrix<Decimal>,
+        finish: fn(Decimal) -> Decimal,
+    ) -> (Edit, BTreeMap<VertexKey, Point>) {
+        let mut points = moved(by, &self.points);
+        points.iter_mut().for_each(|point| *point = point.map(finish));
         let edit = self.placed(&points, mirrors, |old| {
-            with_all_axes(Placement { matrix: wholes(old), offset: *by * old.placement.offset })
+            let offset = (*by * old.placement.offset).map(finish);
+            with_all_axes(Placement { matrix: wholes(old).map(finish), offset })
         });
         (edit, keyed(self.selected.iter().map(|at| points[*at])))
     }

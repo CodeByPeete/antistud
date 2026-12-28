@@ -13,6 +13,20 @@ pub enum Tidy {
 }
 
 impl Decimal {
+    /// What a value was meant to be that several steps of a calculation have reached: a number with few places, if there
+    /// is one so near that only the last digits of the steps can have made the difference.
+    #[must_use]
+    pub fn settled(self) -> Self {
+        /// Coordinates that people write have fewer places, and calculated ones differ long before the second limit.
+        const MEANT: i32 = 12;
+        const EXACT: i32 = 20;
+        if self.scale() <= EXACT {
+            return self;
+        }
+        let near = self.round_places(EXACT).stripped();
+        if near.scale() <= MEANT { near } else { self }
+    }
+
     /// Turns `0.49999999` or `0.50000001` into `0.5`, as far as `tidy` allows.
     pub fn tidy(self, tidy: Tidy) -> Self {
         let skipped = match tidy {

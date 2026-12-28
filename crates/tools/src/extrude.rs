@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use decimal::Decimal;
-use ldraw::{Colour, Placed, Point, Shape, ShapeKind};
+use ldraw::{Colour, Placed, Point, STRAIGHT, Shape, ShapeKind};
 use mesh::VertexKey;
 
 use crate::Scope;
@@ -40,6 +40,44 @@ settings! {
 /// A point without traces of calculation. Its digits stay as they are otherwise, or walls would not meet their lines.
 fn rounded(point: Point) -> Point {
     point.map(|value| value.round_places(PLACES))
+}
+
+/// A point of a line and the place where the wall there ends.
+#[derive(Clone, Copy)]
+struct Rib {
+    near: Point,
+    far: Point,
+}
+
+impl Rib {
+    fn way(self) -> Point {
+        self.far - self.near
+    }
+
+    /// Where a wall whose ends go in opposite directions has no height. Left whole, it would lie on itself.
+    fn crossing(self, next: Self) -> Option<Self> {
+        let [one, other] = [self.way(), next.way()];
+        let part = one.length().checked_div(one.length() + other.length());
+        let part = part.filter(|_| one.angle(other) > *STRAIGHT.end())?;
+        let point = self.near.toward(next.near, part);
+        Some(Self { near: point, far: point })
+    }
+}
+
+/// Two walls that follow each other through a place without height end at opposite sides of it, so one of them has to be
+/// turned over for a common front.
+fn turned_over(ribs: &[Rib]) -> Vec<bool> {
+    let (mut is_turned, mut last) = (false, None::<Point>);
+    ribs.windows(2)
+        .map(|ends| {
+            if let Some(way) = ends.iter().map(|rib| rib.way()).find(|way| *way != Point::ZERO) {
+                let is_through = ends[0].way() == Point::ZERO;
+                is_turned ^= is_through && last.is_some_and(|last| last.dot(way).is_negative());
+                last = Some(way);
+            }
+            is_turned
+        })
+        .collect()
 }
 
 /// Lines that follow each other: at least two points. A closed one ends where it begins.
@@ -108,19 +146,42 @@ impl Extrude {
         }
     }
 
-    fn wall(&self, [a, b]: [Point; 2], shapes: &mut Vec<Shape>) {
-        let [d, c] = [self.far(a), self.far(b)];
+    fn wall(&self, [Rib { near: a, far: d }, Rib { near: b, far: c }]: [Rib; 2]) -> Vec<Shape> {
         let bend = (b - a).cross(c - a).angle((c - a).cross(d - a));
         match [(a, d), (b, c)].map(|(near, far)| VertexKey::new(near) == VertexKey::new(far)) {
-            [true, true] => {}
-            [false, false] if bend > BENT => shapes.extend([
+            [true, true] => Vec::new(),
+            [false, false] if bend > BENT => vec![
                 Shape::triangle(Colour::MAIN, [a, b, c]),
                 Shape::triangle(Colour::MAIN, [a, c, d]),
                 self.seam([a, c], [d, b]),
-            ]),
+            ],
             // Two corners at the same place leave a triangle.
-            _ => shapes.push(Shape::quad(Colour::MAIN, [a, b, c, d])),
+            _ => vec![Shape::quad(Colour::MAIN, [a, b, c, d])],
         }
+    }
+
+    /// The walls of a chain, with the edges and conditional lines between them and at its ends.
+    fn walls(&self, chain: &Chain) -> Vec<Shape> {
+        let mut ribs: Vec<Rib> = Vec::new();
+        for rib in chain.iter().map(|near| Rib { near: *near, far: self.far(*near) }) {
+            ribs.extend(ribs.last().and_then(|last| last.crossing(rib)));
+            ribs.push(rib);
+        }
+        let walls = ribs.array_windows().zip(turned_over(&ribs)).flat_map(|(ends, is_turned)| {
+            let shapes = self.wall(*ends).into_iter();
+            shapes.map(move |shape| if is_turned && shape.kind().is_face() { shape.flipped() } else { shape })
+        });
+        let mut shapes: Vec<Shape> = walls.collect();
+        let seam = |[before, here, after]: [Rib; 3]| self.seam([here.near, here.far], [before.near, after.near]);
+        shapes.extend(ribs.array_windows().copied().map(seam));
+        if let [first, second, .., before, last] = ribs[..]
+            && VertexKey::new(first.near) == VertexKey::new(last.near)
+        {
+            shapes.push(seam([before, first, second]));
+        } else if let [first, .., last] = ribs[..] {
+            shapes.extend([first, last].map(|end| Shape::line(Colour::EDGE, [end.near, end.far])));
+        }
+        shapes
     }
 }
 
@@ -129,27 +190,19 @@ impl Operation for Extrude {
         let shapes = input.flattened().shapes;
         let is_line =
             |placed: &&Placed| placed.shape.kind() == ShapeKind::Line && input.is_in(Scope::Selection, placed);
+        // What is there twice, such as a line that two files share or the edge where chains meet, is made once.
+        let mut known = BTreeSet::new();
+        let mut is_new = |points: &[Point]| {
+            let mut keys: Vec<_> = points.iter().copied().map(VertexKey::new).collect();
+            keys.sort_unstable();
+            known.insert(keys)
+        };
         let lines = shapes.iter().filter(is_line).map(|placed| placed.shape.points());
-        let lines: Vec<[Point; 2]> = lines.map(|ends| [ends[0], ends[1]]).collect();
+        let lines: Vec<[Point; 2]> = lines.filter(|ends| is_new(ends)).map(|ends| [ends[0], ends[1]]).collect();
         Refusal::unless_selected(!lines.is_empty(), "lines")?;
-        let mut shapes = Vec::new();
-        for chain in chains(&lines) {
-            chain.array_windows().for_each(|line| self.wall(*line, &mut shapes));
-            for [before, here, after] in chain.array_windows() {
-                shapes.push(self.seam([*here, self.far(*here)], [*before, *after]));
-            }
-            let [first, second, .., last] = chain[..] else {
-                shapes.extend(chain.iter().map(|end| Shape::line(Colour::EDGE, [*end, self.far(*end)])));
-                continue;
-            };
-            if VertexKey::new(first) == VertexKey::new(last) {
-                shapes.push(self.seam([first, self.far(first)], [chain[chain.len() - 2], second]));
-            } else {
-                shapes.extend([first, last].map(|end| Shape::line(Colour::EDGE, [end, self.far(end)])));
-            }
-        }
-        let sound = shapes.into_iter().filter_map(|shape| sound(shape.map(rounded)));
-        let shapes: Vec<Shape> = sound.collect();
+        let made = chains(&lines).iter().flat_map(|chain| self.walls(chain)).collect::<Vec<_>>();
+        let sound = made.into_iter().filter_map(|shape| sound(shape.map(rounded)));
+        let shapes: Vec<Shape> = sound.filter(|shape| is_new(shape.points())).collect();
         let faces = shapes.iter().filter(|shape| shape.kind().is_face()).count();
         let output = Output::adding(input.place, &shapes).count(faces, "surface", "surfaces");
         Ok(output.count(shapes.len() - faces, "edge", "edges"))

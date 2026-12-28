@@ -192,7 +192,15 @@ fn press(bench: &mut Bench, camera: Camera, points: &[Point], at: Option<[f64; 2
     let held = Held { shift: false, control: false, alt: false };
     let (editor, viewing) = (&bench.editor, &bench.viewing);
     let at = at.map(|_| [0, 1].map(|axis| frame.project(points[0].real()).0[axis]));
-    let pressed = viewing.adding.as_ref().unwrap().press(&Touch { editor, viewing, frame: &frame, points, at, held });
+    let pressed = viewing.adding.as_ref().unwrap().press(&Touch {
+        editor,
+        viewing,
+        frame: &frame,
+        points,
+        at,
+        surface: None,
+        held,
+    });
     bench.viewing.adding = Some(pressed.adding);
     bench.editor.add_lines(pressed.lines).unwrap();
 }

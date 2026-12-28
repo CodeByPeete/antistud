@@ -166,9 +166,10 @@ impl Placing {
         // Cleaning up would undo the very smallest steps.
         let is_tiny = |value: &Decimal| !value.is_zero() && value.abs() < Decimal::new(1, 3);
         let tidy = if by.offset.0.iter().any(is_tiny) { Tidy::Fine } else { Tidy::Usual };
-        let mut grip = input.grip(self.neighbours && !self.copy, tidy);
-        if grip.is_empty() {
-            return Err(Refusal::NeedsSelection("what you want to change".into()));
+        let mut grip = input.grip(self.neighbours && !self.copy, tidy)?;
+        if self.copy {
+            grip = grip.wholly();
+            Refusal::unless(!grip.is_empty(), "Points go with their shapes. Select the shapes")?;
         }
         let is_possible = !self.copy || grip.len() * self.times as usize <= MOST_LINES;
         Refusal::unless(is_possible, "These would be too many copies")?;

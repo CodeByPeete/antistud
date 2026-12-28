@@ -85,6 +85,8 @@ pub enum Problem {
     NotLoaded(String),
     /// This file is a part of itself.
     UsesItself(String),
+    /// The part can't use this file, which is the part itself or uses it.
+    WouldUseItself(String),
     /// There is a file with this name already.
     NameTaken(String),
     /// Only the capitals of the name would be others.
@@ -107,8 +109,8 @@ impl fmt::Display for Problem {
             Self::PartlyPictured => {
                 out.write_str("Only some of these lines are on a picture. Select all lines with it, or none")
             }
-            Self::NothingMoves => out.write_str("Nothing of this can be moved alone. “Move neighbours too” helps"),
-            Self::InSubpart => out.write_str("This belongs to a subpart. Open the subpart to change it"),
+            Self::NothingMoves => out.write_str("Nothing of this has a place that could be changed"),
+            Self::InSubpart => Refusal::InSubpart.fmt(out),
             Self::OnlyPoints => out.write_str("Points go with their shapes. Select the shapes"),
             Self::NothingCopied => out.write_str("Copy something first"),
             Self::NothingNear => out.write_str("There is nothing to go to"),
@@ -120,6 +122,7 @@ impl fmt::Display for Problem {
             Self::NoFile(name) => write!(out, "{name} is neither in the project nor in the library"),
             Self::NotLoaded(name) => write!(out, "{name} is still being fetched. Try again in a moment"),
             Self::UsesItself(name) => write!(out, "{name} uses itself, so it has no end"),
+            Self::WouldUseItself(name) => write!(out, "With {name} in it, the part would use itself"),
             Self::NameTaken(name) => write!(out, "There is a file with the name {name} already"),
             Self::OnlyCapitals => {
                 out.write_str("Many computers take names that differ only in capitals for the same. Choose another one")

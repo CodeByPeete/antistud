@@ -4,7 +4,8 @@ use std::collections::BTreeSet;
 
 use mesh::VertexKey;
 
-use crate::{Point, STRAIGHT, Shape, ShapeKind};
+use crate::check::{Quad, is_never_seen, is_same_point};
+use crate::{Colour, IssueKind, Limits, Point, STRAIGHT, Shape, ShapeKind};
 
 /// The corners of a surface at which its outline goes straight on or straight back.
 pub fn straight_corners(corners: &[Point]) -> impl Iterator<Item = usize> {
@@ -42,6 +43,48 @@ impl Shape {
     /// Whether all of it can stay, see [`Self::mended`].
     pub fn is_sound(&self) -> bool {
         matches!(&self.clone().mended(&|_| false)[..], [mended] if mended == self)
+    }
+
+    /// Whether it is a conditional line whose control points are on opposite sides from wherever one looks.
+    pub fn is_never_seen(&self) -> bool {
+        self.kind() == ShapeKind::Conditional
+            && is_never_seen(&self.points().iter().map(|point| point.real()).collect::<Vec<_>>())
+    }
+
+    /// A surface without corners that are so close to the next one that they count as the same. Nothing if fewer than
+    /// three are left.
+    pub(crate) fn without_same_corners(self) -> Option<Self> {
+        let points = self.points();
+        let is_other = |at: &usize| !is_same_point(points[*at].real(), points[(at + 1) % points.len()].real());
+        let left: Vec<Point> = (0..points.len()).filter(is_other).map(|at| points[at]).collect();
+        match left[..] {
+            _ if !self.kind().is_face() || left.len() == points.len() => Some(self),
+            [a, b, c] => Some(Self::triangle(self.colour, [a, b, c])),
+            _ => None,
+        }
+    }
+
+    /// Two triangles instead of a quad, divided along the line that starts at a corner, with a conditional line between
+    /// them if it can ever be seen.
+    pub(crate) fn halves(&self, corner: usize) -> Vec<Self> {
+        let Some([a, b, c, d]) = self.points().first_chunk().copied() else { return vec![self.clone()] };
+        let [a, b, c, d] = if corner.is_multiple_of(2) { [a, b, c, d] } else { [b, c, d, a] };
+        let edge = Self::conditional(Colour::EDGE, [c, a], [b, d]);
+        let faces = [[a, b, c], [c, d, a]].map(|corners| Self::triangle(self.colour, corners));
+        faces.into_iter().chain((!edge.is_never_seen()).then_some(edge)).collect()
+    }
+
+    /// The same surface without a dent, and not bent too much: a quad with one of them is divided.
+    pub(crate) fn evened(self) -> Vec<Self> {
+        let Some(corners) = self.points().first_chunk::<4>().filter(|_| self.kind() == ShapeKind::Quad) else {
+            return vec![self];
+        };
+        let (quad, limits) = (Quad::new(&corners.map(|corner| corner.real())), Limits::default());
+        match quad.fault(limits) {
+            Some((IssueKind::Concave, _)) => self.halves(quad.inward_corner().unwrap_or_default()),
+            Some((IssueKind::Bent, _)) => self.halves(quad.bent_corner(limits)),
+            _ => vec![self],
+        }
     }
 
     /// The triangles of a quad that goes straight on at a corner: one without it, or two that meet there if something

@@ -27,7 +27,8 @@ impl Editor {
             Grip::new(document, selection, tidy)
         };
         if grip.is_empty() {
-            return Err(if selection.is_all_inside() { Problem::InSubpart } else { Problem::NothingMoves });
+            // Points of the part itself can always be moved.
+            return Err(if selection.lines.is_empty() { Problem::InSubpart } else { Problem::NothingMoves });
         }
         let pivot = self.pivot();
         let part = self.part_mut()?;
@@ -82,7 +83,7 @@ impl Editor {
             (start.document.clone(), start.selection.points.clone())
         } else {
             // The grip was made from this document, so it always fits.
-            let (edit, points) = drag.grip.moved_with_points(by);
+            let (edit, points) = drag.grip.moving(by);
             let Ok(applied) = start.document.apply(&edit) else { return Ok(()) };
             (applied.document, points)
         };
@@ -151,7 +152,11 @@ impl Editor {
         let Some(part) = self.part() else { return Point::ZERO };
         part.known_middle().unwrap_or_else(|| {
             let shapes = self.selected_shapes(part);
+            let drawn: BTreeSet<_> = shapes.iter().map(|placed| placed.line).collect();
             let points = shapes.iter().flat_map(|placed| placed.shape.points().iter().copied());
+            // A file that isn't there or is empty is only at its place.
+            let references = self.selected_references().into_iter().filter(|(line, _)| !drawn.contains(line));
+            let points = points.chain(references.map(|(_, placement)| placement.offset));
             let middle = pivot::middle(points.chain(part.selection().points.values().copied())).unwrap_or(Point::ZERO);
             part.middle.set(Some((part.version, middle)));
             middle

@@ -159,6 +159,8 @@ impl EditDeed {
             }
             Self::Drag(by) => editor.drag(&by)?,
             Self::Release => editor.release(),
+            // A line that shows the size of a picture is what comes next.
+            Self::Add(lines) if viewing.measuring.is_some() => editor.add_selected(lines)?,
             Self::Add(lines) => editor.add_lines(lines)?,
             Self::Place(line, inside, at) => editor.set_pivot_on(line, inside, at)?,
             Self::PlaceOnSubpart => editor.set_pivot_on_subpart()?,
@@ -190,7 +192,8 @@ impl Sight<'_> {
         let points = shown.points(self.editor, self.viewing, zone(&shown, from, to));
         let (editor, viewing, frame) = (self.editor, self.viewing, &shown.view.frame);
         let at = to.is_none().then(|| inside(frame.area, from));
-        Some(next(adding, &Touch { editor, viewing, frame, points: &points, at, held }))
+        let surface = at.and_then(|at| shown.surface_at(editor, viewing, at));
+        Some(next(adding, &Touch { editor, viewing, frame, points: &points, at, surface: surface.as_ref(), held }))
     }
 
     /// Selects what is at a place or in a rectangle that begins there. Control keeps what was selected before: a press
@@ -478,9 +481,9 @@ fn pinched(camera: Camera, area: Area, start: [[f64; 2]; 2], now: [[f64; 2]; 2])
     camera.zoomed(wanted, &Frame { camera, area }, from_x, from_y).panned(x - from_x, y - from_y)
 }
 
-/// What comes of pressing while something is added. Files are added only once.
-fn added(Pressed { adding, lines, refusal }: Pressed) -> Vec<Deed> {
-    let is_over = matches!(adding.what, Addition::Subpart(_)) && !lines.is_empty();
+/// What comes of pressing while something is added. Files are added only once, and one line shows a length.
+fn added(Pressed { adding, lines, refusal }: Pressed, is_measuring: bool) -> Vec<Deed> {
+    let is_over = (is_measuring || matches!(adding.what, Addition::Subpart(_))) && !lines.is_empty();
     let add = (!lines.is_empty()).then(|| Deed::Edit(Box::new(EditDeed::Add(lines))));
     let next = Deed::View(ViewDeed::Add((!is_over).then_some(adding)));
     add.into_iter().chain([next]).chain(refusal.map(|refusal| Deed::Fail(refusal.into()))).collect()
@@ -488,7 +491,7 @@ fn added(Pressed { adding, lines, refusal }: Pressed) -> Vec<Deed> {
 
 /// What comes of a press or a drawn rectangle: something is added, or something is selected.
 fn pick(sight: &Sight<'_>, from: [f64; 2], to: Option<[f64; 2]>, held: Held) -> Vec<Deed> {
-    let adds = sight.add(from, to, held, |adding, touch| added(adding.press(touch)));
+    let adds = sight.add(from, to, held, |adding, touch| added(adding.press(touch), sight.viewing.measuring.is_some()));
     adds.unwrap_or_else(|| sight.select(from, to, held).into_iter().collect())
 }
 

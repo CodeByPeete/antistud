@@ -130,7 +130,14 @@ impl Operation for SplitLines {
         let points: HashSet<_> = draft.selected_points.iter().copied().collect();
         let at_points = points.iter().flat_map(|corner| draft.at(*corner)).flat_map(|(_, piece)| piece.edges());
         let between = at_points.filter(|edge| edge.iter().all(|corner| points.contains(corner)));
-        let edges: HashSet<_> = of_shapes.chain(between).filter(|[a, b]| a != b).collect();
+        let is_own = |edge: &[Corner; 2]| {
+            let mut own = draft.between(*edge).filter(|(_, piece)| piece.is_own());
+            own.any(|(_, piece)| piece.edges().any(|other| other == *edge))
+        };
+        let (edges, inside): (HashSet<_>, HashSet<_>) =
+            of_shapes.chain(between).filter(|[a, b]| a != b).partition(is_own);
+        let why = "All of these edges belong to files that the part uses, so they can only be split there";
+        Refusal::unless(!edges.is_empty() || inside.is_empty(), why)?;
         Refusal::unless_selected(!edges.is_empty(), "lines, surfaces or both ends of an edge")?;
         let sides: usize = edges.iter().map(|edge| draft.between(*edge).count()).sum();
         Refusal::unless(sides * self.parts as usize <= MOST_PIECES, "These would be too many pieces")?;

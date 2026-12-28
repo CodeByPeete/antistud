@@ -32,6 +32,8 @@ png = "0.18"
 pollster = "1"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
+harfrust = { version = "0.16", default-features = false, features = ["std"] }
+unicode-bidi = { version = "0.3", default-features = false, features = ["hardcoded-data"] }
 skrifa = { version = "0.50", default-features = false, features = ["std"] }
 spade = "2.15"
 tracing = "0.1"
@@ -67,12 +69,15 @@ wgpu-core = { opt-level = "s" }
 wgpu-hal = { opt-level = "s" }
 glow = { opt-level = "s" }
 wgpu = { opt-level = "s" }
+web = { opt-level = "s" }
 dioxus-html = { opt-level = "s" }
 dioxus-web = { opt-level = "s" }
 dioxus-core = { opt-level = "s" }
 serde_json = { opt-level = "s" }
 read-fonts = { opt-level = "s" }
 skrifa = { opt-level = "s" }
+harfrust = { opt-level = "s" }
+unicode-bidi = { opt-level = "s" }
 png = { opt-level = "s" }
 
 [profile.page-quick]

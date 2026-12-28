@@ -1,6 +1,6 @@
 use decimal::Decimal;
 use ldraw::{Meaning, Point, ShapeKind};
-use tools::counted;
+use tools::{counted, keyed};
 use viewport::Frame;
 
 use crate::contents::kind_name;
@@ -33,7 +33,8 @@ impl Status {
         let mut notes = Vec::new();
         let measuring = "Draw or select a line on the picture whose real length you know";
         let measuring = viewing.measuring.map(|_| measuring.to_owned());
-        let guide = [measuring, adding(viewing), adding_keys(viewing)].into_iter().flatten().collect();
+        let guide =
+            [measuring, putting(viewing), adding(viewing), adding_keys(viewing)].into_iter().flatten().collect();
         notes.extend(selected);
         if let Some((part, frame)) = editor.part().zip(frame) {
             notes.extend(selected_points(part, frame, viewing.unit));
@@ -45,15 +46,19 @@ impl Status {
         if let Some(frame) = frame {
             notes.push(format!("{} %", rounded(frame.camera.scale / 10.0, 2)));
         }
-        let place = frame.zip(pointer).map(|(frame, [x, y])| place(viewing, frame.unproject(x, y).0));
+        // Where the next point goes can be a point that is there, or on a surface.
+        let next = viewing.adding.as_ref().and_then(|adding| adding.next);
+        let place = frame.zip(pointer).map(|(frame, [x, y])| {
+            let place = next.unwrap_or_else(|| viewing.snap.place(frame.unproject(x, y)));
+            place.0.map(|value| length(value, viewing.unit, 4))
+        });
         Self { place, notes, guide }
     }
 }
 
-/// A place in the chosen unit, on the step before it.
-fn place(viewing: &Viewing, place: [f64; 3]) -> [String; 3] {
-    let step = viewing.snap.steps().shift.to_f64();
-    place.map(|value| rounded((value - value % step) * viewing.unit.per_ldu(), 4))
+/// A length in a unit.
+fn length(value: Decimal, unit: Unit, places: i32) -> String {
+    rounded(value.to_f64() * unit.per_ldu(), places)
 }
 
 fn rounded(value: f64, places: i32) -> String {
@@ -65,8 +70,13 @@ pub(crate) fn selected(part: &Part) -> Option<String> {
     let selection = part.selection();
     let mut names: Vec<(&str, usize)> = Vec::new();
     let mut file = None;
-    if !selection.points.is_empty() {
-        names.push(("Point", selection.points.len()));
+    // A line that is only a point comes with that point.
+    let lines = selection.lines.iter().filter_map(|id| part.document().line(*id)?.meaning().shape());
+    let alone =
+        keyed(lines.filter(|shape| shape.kind() == ShapeKind::Vertex).flat_map(|shape| shape.points()).copied());
+    let points = selection.points.keys().filter(|point| !alone.contains_key(point)).count();
+    if points > 0 {
+        names.push(("Point", points));
     }
     for line in selection.lines.iter().filter_map(|id| part.document().line(*id)) {
         if let Meaning::Reference(reference) = line.meaning() {
@@ -103,7 +113,7 @@ fn selected_points(part: &Part, frame: &Frame, unit: Unit) -> Option<String> {
     let mut points: Vec<_> = points.values().map(|point| (frame.project(point.real()), *point)).collect();
     points.sort_by(|(a, _), (b, _)| a[1].total_cmp(&b[1]).then(a[0].total_cmp(&b[0])));
     let written = |(_, point): (_, Point)| {
-        let numbers = point.0.map(|value| rounded(value.to_f64() * unit.per_ldu(), places));
+        let numbers = point.0.map(|value| length(value, unit, places));
         format!("({})", numbers.join("; "))
     };
     Some(points.into_iter().map(written).collect::<Vec<_>>().join(" "))
@@ -126,6 +136,12 @@ fn adding_keys(viewing: &Viewing) -> Option<String> {
     let adding = viewing.adding.as_ref()?;
     let is_single = matches!(adding.what, Addition::Shape(ShapeKind::Vertex) | Addition::Subpart(_));
     (!is_single).then(|| "Shift starts at the nearest edge, Ctrl keeps the start".to_owned())
+}
+
+/// What has to be done to add a file, as nothing of it can be seen before.
+fn putting(viewing: &Viewing) -> Option<String> {
+    let Addition::Subpart(name) = &viewing.adding.as_ref()?.what else { return None };
+    Some(format!("Press the place in a view where {name} goes"))
 }
 
 /// How long the line is that is being added.
@@ -212,6 +228,20 @@ mod tests {
     }
 
     #[test]
+    fn a_line_that_is_a_point_is_one_point() {
+        let mut editor = Editor::new();
+        editor.open("a.dat", None, Document::parse("0 !LPE VERTEX 5 5 5\n2 24 5 5 5 1 0 0"));
+        editor.run(&mut Viewing::default(), "select-all").unwrap();
+        let part = editor.part().unwrap();
+        assert!(part.selection().points.len() > 1);
+        assert_eq!(
+            part.selected().as_deref(),
+            Some("2 points, 1 line"),
+            "the ends of the line, one of which is a line"
+        );
+    }
+
+    #[test]
     fn the_place_is_on_the_step_before_the_pointer() {
         let mut viewing = Viewing::default();
         let place = |viewing: &Viewing| {
@@ -219,6 +249,10 @@ mod tests {
         };
         viewing.snap.steps[1].shift = "0.5".parse().unwrap();
         assert_eq!(place(&viewing), "1 -1 0");
+        // 13 pixels are 1.3 units, which a computer can't write exactly.
+        viewing.snap.steps[1].shift = ".1".parse().unwrap();
+        assert_eq!(place(&viewing), "1.3 -1.2 0");
+        viewing.snap.steps[1].shift = "0.5".parse().unwrap();
         viewing.unit = Unit::Millimetres;
         assert_eq!(place(&viewing), ".4 -.4 0");
     }

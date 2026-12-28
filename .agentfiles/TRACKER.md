@@ -1,28 +1,5 @@
 # Tracker
 
-## Some tools make wrong shapes
-
-Extruding across a plane, T-shaped lines, turning dented pairs, subdividing small quads and some generated primitives give doubled, turned or differing shapes.
-
-- **Tags:** bug
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/tools/src/{extrude,diagonal,divide,primitive,rings,text}.rs`, `crates/ldraw/src/primitive.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: make-3, make-7 to make-16, tools-5, tools-6, tools-8, tools-9, tools-12, shapes-3
-
-## Placing by hand misses what the user means
-
-Points drawn on a face land in the middle of the part, a selected point can't be moved by tools or arrows, and what is shown under the pointer is a step off.
-
-- **Tags:** bug
-- **Class:** one thing worked out in two places
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/editor/src/{adding,status,movement}.rs`, `crates/tools/src/grip.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: whole-3, whole-4, shapes-2, shapes-5 to shapes-7, shapes-11, views-1, views-3, views-7
-
 ## Messages use names of the program or say nothing
 
 Refusals name settings as the program does, hide behind dialogs, or don't come at all; names appear twice for different things.
@@ -57,6 +34,29 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Area:** `.gitignore`, history
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
+
+## Placing by hand misses what the user means
+
+Points drawn on a face land in the middle of the part, a selected point can't be moved by tools or arrows, and what is shown under the pointer is a step off.
+
+- **Tags:** bug
+- **Class:** one thing worked out in two places
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/editor/src/{adding,status,movement}.rs`, `crates/tools/src/grip.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: whole-3, whole-4, shapes-2, shapes-5 to shapes-7, shapes-11, views-1, views-3, views-7
+
+## Some tools make wrong shapes
+
+Extruding across a plane, T-shaped lines, turning dented pairs, subdividing small quads and some generated primitives give doubled, turned or differing shapes.
+
+- **Tags:** bug
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/tools/src/{extrude,diagonal,divide,primitive,rings,text}.rs`, `crates/ldraw/src/primitive.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: make-3, make-7 to make-16, tools-5, tools-6, tools-8, tools-9, tools-12, shapes-3
 
 ## Files that aren't what they claim are taken
 

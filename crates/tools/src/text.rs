@@ -97,10 +97,14 @@ impl Operation for MakeText {
             return Err(WrongSetting { id: "text".into() }.into());
         }
         let font = input.fonts.get(&self.font).ok_or_else(|| WrongSetting { id: "font".into() })?;
+        let line = fonts::line(&font, text).map_err(|missing| {
+            let missing: Vec<_> = missing.into_iter().map(String::from).collect();
+            Refusal::Impossible(format!("The font doesn't have {}", missing.join(" ")).into())
+        })?;
         let too_many = || Refusal::Impossible("The text gets too many triangles, make its curves coarser".into());
         let mut letters = Vec::new();
         let mut corners = 0;
-        for letter in fonts::letters(&font, text, self.size, self.flatness.to_f64()) {
+        for letter in fonts::letters(&font, &line, self.size, self.flatness.to_f64()) {
             let letter = letter.map_err(|_| Refusal::Impossible("The font can't draw this text".into()))?;
             corners += letter.outlines.iter().map(Vec::len).sum::<usize>();
             if corners > CORNERS {

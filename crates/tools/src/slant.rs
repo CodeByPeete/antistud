@@ -1,5 +1,5 @@
 use decimal::{Decimal, Tidy};
-use ldraw::{Colour, Edit, Point, Reference};
+use ldraw::{Colour, Edit, Point, Reference, Shape};
 use mesh::{Matrix, Placement, Vector};
 
 use crate::grip::Whole;
@@ -69,24 +69,21 @@ impl Operation for Slant {
         let frame = frame.ok_or(Refusal::NeedsSelection(what.into()))?;
         // The lines that show the axes stay, or the tool couldn't be used again.
         let axes: Vec<[Point; 2]> = [self.x, self.y, self.z].into_iter().flatten().collect();
-        let mut selection = input.selection.clone();
-        for (line, shape) in input.selected_shapes() {
-            if axes.iter().any(|ends| shape.points() == ends) {
-                selection.lines.remove(&line);
-            }
-        }
-        let mut grip = Input { selection: &selection, ..*input }.grip(self.neighbours, Tidy::Usual);
-        let edit = if grip.is_empty() {
-            Edit::default()
-        } else {
-            let turned = |whole: &Whole| if self.reset { Matrix::IDENTITY } else { whole.placement.matrix };
-            let start = |whole: &Whole| if self.reset { Vector::ZERO } else { whole.placement.offset };
-            grip.changed(
-                frame.matrix.determinant().is_negative(),
-                |point| frame * point,
-                |whole| Placement { matrix: frame.matrix * turned(whole), offset: frame * start(whole) },
-            )
-        };
+        let shows_axis = |shape: &Shape| axes.iter().any(|ends| shape.points() == ends);
+        let shown = input.selected_shapes().filter(|(_, shape)| shows_axis(shape)).map(|(line, _)| line).collect();
+        let turned = |whole: &Whole| if self.reset { Matrix::IDENTITY } else { whole.placement.matrix };
+        let start = |whole: &Whole| if self.reset { Vector::ZERO } else { whole.placement.offset };
+        // The line for a file is worth something even if nothing is to be changed.
+        let edit = input.grip(self.neighbours, Tidy::Usual).map_or_else(
+            |_| Edit::default(),
+            |grip| {
+                grip.without(&shown).changed(
+                    frame.matrix.determinant().is_negative(),
+                    |point| frame * point,
+                    |whole| Placement { matrix: frame.matrix * turned(whole), offset: frame * start(whole) },
+                )
+            },
+        );
         let line = Reference { colour: Colour::MAIN, placement: frame, name: String::new() };
         let changed = Output::changing(input, edit, "changed line", "changed lines");
         Ok(Output { text: Some(line.to_string()), ..changed })

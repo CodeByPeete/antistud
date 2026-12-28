@@ -237,18 +237,19 @@ impl Primitive {
                 self.wall(Some(UPPER), |point, step| [raised(point, one, one - self.at(step)[0]), point])
             }
             Form::ConvexSlopedCylinder => {
-                self.wall(Some(LOWER), |Vector([x, y, z]), _| [Vector([-x, x, z]), Vector([-x, y, z])])
+                // It is highest at the opposite side, and begins a quarter before, where its height is 0.
+                self.wall(Some(LOWER), |Vector([x, y, z]), _| [Vector([-z, z, x]), Vector([-z, y, x])])
             }
             Form::HelicalCylinder => self.wall(Some(LOWER), |point, step| [raised(point, one, height(step)), point]),
             Form::Torus(torus) => self.torus(&torus),
             Form::Sphere => self.sphere(),
         };
-        let flips = self.clockwise != (self.form == Form::ConvexSlopedCylinder);
-        let finished = |shape: Shape| {
-            let shape = whole(shape.map(|point| point.map(&finish)))?;
-            Some(if flips { shape.flipped() } else { shape })
-        };
-        shapes.into_iter().filter_map(finished).collect()
+        // Corners can be at the same place, such as those at the tip of a cone. With many edges and few places, some of
+        // the surfaces have no area anymore or are bent, and others are flat together.
+        let rounded = shapes.into_iter().map(|shape| shape.map(|point| point.map(&finish)));
+        let whole = rounded.filter_map(Shape::without_same_corners).flat_map(|shape| shape.mended(&|_| false));
+        let seen = whole.flat_map(Shape::evened).filter(|shape| !shape.is_never_seen());
+        seen.map(|shape| if self.clockwise { shape.flipped() } else { shape }).collect()
     }
 
     /// The point of the circle after so many edges, with 4 places like in every primitive.
@@ -356,13 +357,15 @@ impl Primitive {
         // Lines across it.
         for step in i64::from(self.is_closed())..=steps.end {
             for row in rows.clone() {
-                let (here, mut before, mut after) = (at(step, row), at(step - 1, row), at(step + 1, row));
+                // Where the tube touches the axis, there is nothing beside the line.
+                let beside = if at(step, row) == at(step + 1, row) { row + 1 } else { row };
+                let (here, mut before, mut after) = (at(step, beside), at(step - 1, beside), at(step + 1, beside));
                 if !self.is_closed() && step == 0 {
                     before = Vector([here[0], here[1], -after[2]]);
                 } else if !self.is_closed() && step == steps.end {
                     after = here + Vector([-here[2], Decimal::ZERO, here[0]]);
                 }
-                shapes.push(Shape::conditional(Colour::EDGE, [here, at(step, row + 1)], [before, after]));
+                shapes.push(Shape::conditional(Colour::EDGE, [at(step, row), at(step, row + 1)], [before, after]));
             }
         }
         shapes
@@ -441,10 +444,8 @@ impl Primitive {
                     [upper, lower] => format!("{upper}-{lower}"),
                 };
                 let ratio = long(torus.ratio());
-                let digits = match &*ratio {
-                    "1.0000" => "unit".to_owned(),
-                    _ => ratio.trim_start_matches('0').chars().filter(char::is_ascii_digit).take(4).collect(),
-                };
+                let digits = ratio.trim_start_matches('0').chars().filter(char::is_ascii_digit);
+                let digits: String = digits.take(4).collect();
                 [format!("{first}{mixed}{sweep}{letter}{digits}"), format!("Torus {side}  1 x {ratio} x {part}")]
             }
             form => {
@@ -562,22 +563,6 @@ fn rounded(value: f64) -> Decimal {
 /// A point of the circle with radius 1 at another radius and height.
 fn raised(point: Point, radius: Decimal, height: Decimal) -> Point {
     Vector([point[0] * radius, height, point[2] * radius])
-}
-
-/// The shape without corners that are at the same place, such as those at the tip of a cone. Nothing is left of it if all
-/// of them are on one line.
-fn whole(shape: Shape) -> Option<Shape> {
-    let points = shape.points();
-    if !shape.kind().is_face() {
-        return (points[0] != points[1]).then_some(shape);
-    }
-    let is_new = |(at, point): &(usize, &Point)| !points[..*at].contains(point);
-    let corners: Vec<Point> = points.iter().enumerate().filter(is_new).map(|(_, point)| *point).collect();
-    match corners[..] {
-        [a, b, c] if (b - a).cross(c - a) != Point::ZERO => Some(Shape::triangle(shape.colour, [a, b, c])),
-        [a, b, c, d] => Some(Shape::quad(shape.colour, [a, b, c, d])),
-        _ => None,
-    }
 }
 
 /// A number with exactly 4 places.

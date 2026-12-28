@@ -57,14 +57,14 @@ pub fn Primitives() -> Element {
         return rsx! { Browser { library, onclose: move |()| is_browsing.set(false) } };
     }
     let library = library.read();
-    let tiles = COMMON.iter().map(|(name, label)| {
+    // Not every form exists for every part of a circle.
+    let tiles = COMMON.iter().filter_map(|(name, label)| {
         let name = if name.starts_with('-') { format!("{}{name}.dat", quarters()) } else { format!("{name}.dat") };
-        let title = match library.0.find(&name) {
-            ldraw::Found::Here(file, _) | ldraw::Found::NotLoaded(file) => library.0.title(&file).unwrap_or_default(),
-            ldraw::Found::Missing => "",
-        };
-        Tile { title: title.to_owned(), name, label: (*label).to_owned(), unfolded: None, path: Vec::new() }
+        let (ldraw::Found::Here(file, _) | ldraw::Found::NotLoaded(file)) = library.0.find(&name) else { return None };
+        let title = library.0.title(&file).unwrap_or_default().to_owned();
+        Some(Tile { title, name, label: (*label).to_owned(), unfolded: None, path: Vec::new() })
     });
+    let tiles: Vec<_> = tiles.collect();
     let share = ["1/4", "1/2", "3/4", "Full"][usize::from(quarters() - 1)];
     rsx! {
         div { class: "stacked",
@@ -76,7 +76,10 @@ pub fn Primitives() -> Element {
                 most: 4.0,
                 onchange: move |value: f64| quarters.set(value as u8),
             }
-            Pictures { tiles: tiles.collect::<Vec<_>>(), onfold: |_| {},
+            if tiles.is_empty() {
+                p { class: "note", "The forms are there as soon as the library is." }
+            }
+            Pictures { tiles, onfold: |_| {},
                 h3 { "More" }
                 Row { icon: "primitive", text: "Make your own size", onclick: move |()| app.run(command!("primitive")) }
                 Row { icon: "search", text: "Search all primitives", onclick: move |()| is_browsing.set(true) }

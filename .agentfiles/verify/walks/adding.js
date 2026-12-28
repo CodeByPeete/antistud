@@ -45,6 +45,27 @@ async (page, url, pictures, start) => {
   await page.keyboard.down('Shift'); await page.mouse.move(...at(39, 3)); await page.mouse.move(...at(38, 4)); await page.keyboard.up('Shift');
   await click(at(30, 10)); same('from the nearest end', (await added())[10], '2 24 40 0 0 30 10 0');
 
+  // The place that is told is the one that is taken, also where a computer can't write it exactly.
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.keyboard.press('5'); await soon();
+  for (const [x, y] of [[23.94, -36.1], [-41.3, 17.7], [58.1, 49.9]]) {
+    const before = (await added()).length; await page.mouse.move(...at(x, y)); await soon();
+    const told = (await page.locator('.status .position b').allInnerTexts()).join(' '); await click(at(x, y));
+    same('the place that was told', (await added())[before], `0 !LPE VERTEX ${told}`); await run('Undo'); await page.keyboard.press('5'); await soon();
+    if (await page.locator('.dock button.on').getAttribute('aria-label') !== 'Add points') { await page.keyboard.press('5'); await soon(); }
+  }
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+
+  // A subpart: the name is checked at once, and it is told what comes next.
+  await run('Add a subpart'); const file = page.getByRole('dialog').getByLabel('File'), alert = () => page.getByRole('dialog').getByRole('alert').innerText();
+  await file.fill('  '); await page.keyboard.press('Enter'); await soon(); same('no name', await alert(), 'Type a name');
+  await file.fill('cube.dat'); await page.keyboard.press('Enter'); await soon(); same('itself', await alert(), 'With cube.dat in it, the part would use itself');
+  await file.fill('stud.dat'); await page.keyboard.press('Enter'); await soon(); check('what comes next', (await table.guide()).includes('where stud.dat goes'), await table.guide());
+  await shot('subpart'); await click(at(0, -30)); check('the subpart is there', / 0 -30 0 1 0 0 0 1 0 0 0 1 stud\.dat$/.test((await added())[11]), await added()); await run('Undo'); await page.keyboard.press('Escape');
+
+  // A single point takes everything along that is there, without a switch.
+  await page.keyboard.press('F2'); await click(at(60, 20)); await page.keyboard.press('2'); await page.keyboard.press('F6'); await page.keyboard.press('ArrowRight'); await soon();
+  same('the end of a line moved', (await added())[1], '2 24 60 0 0 61 20 0'); await run('Undo'); await page.keyboard.press('1'); await page.keyboard.press('Escape'); await soon();
+
   // What the pointer selects ends adding, by key as by button.
   await page.keyboard.press('8'); await soon(); await page.keyboard.press('F3'); await soon(); same('a key for selecting ends adding', await page.locator('.dock button.on').getAttribute('aria-label'), 'Select faces');
   // After the views were closed and opened again, a key still adds one point and not two.

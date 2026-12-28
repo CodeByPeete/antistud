@@ -4,7 +4,7 @@ use std::fmt;
 
 use decimal::Tidy;
 use ldraw::{
-    Change, Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Shape, flatten,
+    Change, Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Point, Shape, flatten,
 };
 use serde::{Deserialize, Serialize};
 
@@ -42,11 +42,16 @@ impl Input<'_> {
     }
 
     /// Takes hold of what is selected, with everything that shares a point with it if `neighbours` move too.
-    pub fn grip(&self, neighbours: bool, tidy: Tidy) -> Grip {
-        if neighbours {
+    pub(crate) fn grip(&self, neighbours: bool, tidy: Tidy) -> Result<Grip, Refusal> {
+        let grip = if neighbours {
             Grip::with_neighbours(self.document, self.file, self.library, self.selection, tidy)
         } else {
             Grip::new(self.document, self.selection, tidy)
+        };
+        match self.selection {
+            _ if !grip.is_empty() => Ok(grip),
+            selection if selection.lines.is_empty() && !selection.is_empty() => Err(Refusal::InSubpart),
+            _ => Err(Refusal::NeedsSelection("what you want to change".into())),
         }
     }
 
@@ -167,6 +172,19 @@ impl Output {
         Self { lost, ..Self::new(edit, Select::Same).count(count - lost, one, several) }
     }
 
+    /// Like [`Output::changing`] for a tool that moves points: those that were selected still are, where they are then.
+    pub(crate) fn moving(
+        input: &Input<'_>,
+        edit: Edit,
+        to: impl Fn(Point) -> Point,
+        one: &'static str,
+        several: &'static str,
+    ) -> Self {
+        let points = crate::keyed(input.selection.points.values().map(|point| to(*point)));
+        let selection = Selection { points, ..input.selection.clone() };
+        Self { select: Select::These(selection), ..Self::changing(input, edit, one, several) }
+    }
+
     /// New lines at a place, which are selected afterwards.
     pub(crate) fn adding<T: ToString>(place: Place, new: impl IntoIterator<Item = T>) -> Self {
         Self { select: Select::Added, ..Self::replacing([], place, new) }
@@ -201,6 +219,8 @@ pub struct NewFile {
 pub enum Refusal {
     /// Something has to be selected first; this says what.
     NeedsSelection(Cow<'static, str>),
+    /// All that is selected belongs to used files, which only those files can change.
+    InSubpart,
     /// A setting is wrong.
     Setting(WrongSetting),
     /// It can't be done with this part; this says why, as a sentence without its full stop.
@@ -223,6 +243,7 @@ impl fmt::Display for Refusal {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NeedsSelection(what) => write!(out, "Select {what} first"),
+            Self::InSubpart => out.write_str("This belongs to a subpart. Open the subpart to change it"),
             Self::Setting(wrong) => wrong.fmt(out),
             Self::Impossible(why) => out.write_str(why),
         }

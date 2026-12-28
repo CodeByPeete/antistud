@@ -1,10 +1,10 @@
-use ldraw::{Change, Outline, Point, Reference, Shape, ShapeKind};
+use ldraw::{Change, FileKey, Found, Outline, Point, Reference, Shape, ShapeKind};
 use mesh::{Placement, Vector, VertexKey};
 use tools::adding::{Rules, distinct, uncrossed};
 use tools::{Refusal, Select, Selection, keyed};
 use viewport::{FaceMode, Frame, Held};
 
-use crate::{Editor, Problem, Step, Viewing};
+use crate::{Editor, Problem, Step, Viewing, WrongName, level};
 
 /// What is added by pressing points.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,6 +41,8 @@ pub struct Touch<'a> {
     pub points: &'a [Point],
     /// The place of the pointer in the view, except if a rectangle was drawn.
     pub at: Option<[f64; 2]>,
+    /// The surface that is seen there.
+    pub surface: Option<&'a Shape>,
     /// The keys that are held.
     pub held: Held,
 }
@@ -68,9 +70,11 @@ impl Touch<'_> {
         self.frame.place(point.real())
     }
 
-    /// The place of the pointer on the steps of movements.
-    fn cursor(&self) -> Option<Point> {
-        self.at.map(|[x, y]| self.viewing.snap.place(self.frame.unproject(x, y)))
+    /// The place of the pointer for something that has these points already.
+    fn cursor(&self, points: &[Point]) -> Option<Point> {
+        let [x, y] = self.at?;
+        let (seen, along) = (self.frame.unproject(x, y), self.frame.away());
+        Some(level::place(seen, along, &self.viewing.snap, self.surface, points.last().copied()))
     }
 
     /// The points to start from: the nearest side among some, or only the nearest end of one.
@@ -110,7 +114,7 @@ impl Adding {
     #[must_use]
     pub fn hover(&self, touch: &Touch<'_>) -> Self {
         let next = if self.what == Addition::Shape(ShapeKind::Vertex) { None } else { touch.points.first().copied() };
-        let mut adding = Self { next: next.or_else(|| touch.cursor()), ..self.clone() };
+        let mut adding = Self { next: next.or_else(|| touch.cursor(&self.points)), ..self.clone() };
         let Some(at) = touch.at.filter(|_| adding.has_begun() && !touch.held.control) else { return adding };
         if touch.held.shift {
             adding.start_at_edge(touch, at);
@@ -166,7 +170,7 @@ impl Adding {
         }
         new = distinct(new, rules.apart, |point| point);
         if new.is_empty() || self.what == Addition::Shape(ShapeKind::Vertex) {
-            new = touch.cursor().into_iter().collect();
+            new = touch.cursor(&before.points).into_iter().collect();
         }
         let kind = match &self.what {
             Addition::Shape(kind) => *kind,
@@ -232,6 +236,26 @@ impl Editor {
     /// Adds the lines that were made by pressing, without selecting them.
     pub fn add_lines(&mut self, lines: Vec<String>) -> Result<(), Problem> {
         self.edit(&Change::Insert(self.place(), lines).into(), Select::These(Selection::default()), Step::New)
+    }
+
+    /// Refuses a file that the part can't use: one without a name, the part itself, or one that uses the part.
+    pub(crate) fn check_use(&self, name: &str) -> Result<(), Problem> {
+        if name.is_empty() {
+            return Err(WrongName::Empty.into());
+        }
+        let part = self.shown()?;
+        let is_this = |file: &FileKey| part.file() == Some(file);
+        let is_used = match self.library().find(name) {
+            Found::Here(file, known) => is_this(&file) || self.library().used_by(known.document()).files().any(is_this),
+            Found::NotLoaded(file) => is_this(&file),
+            Found::Missing => false,
+        };
+        if is_used { Err(Problem::WouldUseItself(name.to_owned())) } else { Ok(()) }
+    }
+
+    /// The same as [`Editor::add_lines`], but they are selected.
+    pub(crate) fn add_selected(&mut self, lines: Vec<String>) -> Result<(), Problem> {
+        self.edit(&Change::Insert(self.place(), lines).into(), Select::Added, Step::New)
     }
 
     /// Whether the corners of a surface that is added go clockwise around its front.

@@ -257,15 +257,11 @@ impl Operation for SpaceEvenly {
 
 impl Operation for SnapToGrid {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let mut grip = input.grip(self.neighbours, Tidy::Usual);
-        Refusal::unless_selected(!grip.is_empty(), "what you want to snap")?;
+        let mut grip = input.grip(self.neighbours, Tidy::Usual)?;
         let snapped = |point: Point| self.axes.choose(point.map(|value| self.nearest(value)), point);
         let edit = grip
             .changed(false, snapped, |whole| Placement { offset: snapped(whole.placement.offset), ..whole.placement });
-        let points = crate::keyed(input.selection.points.values().map(|point| snapped(*point)));
-        let selection = crate::Selection { points, ..input.selection.clone() };
-        let changed = Output::changing(input, edit, "snapped line", "snapped lines");
-        Ok(Output { select: Select::These(selection), ..changed })
+        Ok(Output::moving(input, edit, snapped, "snapped line", "snapped lines"))
     }
 }
 

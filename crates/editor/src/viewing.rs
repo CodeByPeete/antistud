@@ -566,7 +566,7 @@ impl Viewing {
     /// One, two or four views of the same size. The one that was used last comes first, and new ones look from sides
     /// from which no other does.
     pub fn arrange(&mut self, count: ViewCount) {
-        self.eyes.rotate_left(self.active);
+        self.eyes.rotate_left(std::mem::take(&mut self.active));
         self.eyes.truncate(count as usize);
         while self.eyes.len() < count as usize {
             // One corner tells as much as another.
@@ -574,7 +574,6 @@ impl Viewing {
             let viewpoint = DIRECTIONS.into_iter().find(|viewpoint| !taken.contains(&viewpoint.name()));
             self.eyes.push(self.new_eye(viewpoint.unwrap_or(Viewpoint::Front)));
         }
-        self.active = 0;
         self.layout = Layout::even(count);
         self.places.views = true;
         self.eyes.iter_mut().for_each(|eye| eye.needs_fit = true);
@@ -662,6 +661,22 @@ mod tests {
 
     use super::*;
     use crate::Settings;
+
+    #[test]
+    fn new_views_are_like_the_one_that_was_used_last() {
+        let (mut editor, ids) = opened(&["a.dat", "b.dat"]);
+        editor.show(ids[1]);
+        let mut viewing = Viewing::default();
+        viewing.follow(&editor);
+        viewing.arrange(ViewCount::Two);
+        viewing.eyes[0].part = Some(ids[0]);
+        viewing.enter(1);
+        viewing.eyes[1].display.faces = FaceMode::RandomShapes;
+        viewing.arrange(ViewCount::Four);
+        let faces = |at: usize| (viewing.eyes[at].part, viewing.eyes[at].display.faces);
+        assert_eq!([0, 2, 3].map(faces), [(Some(ids[1]), FaceMode::RandomShapes); 3]);
+        assert_eq!((faces(1).0, viewing.active), (Some(ids[0]), 0));
+    }
 
     fn opened(names: &[&str]) -> (Editor, Vec<PartId>) {
         let mut editor = Editor::new();

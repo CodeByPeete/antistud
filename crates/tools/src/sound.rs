@@ -7,9 +7,9 @@ use mesh::VertexKey;
 /// Places of coordinates that are calculated.
 pub(crate) const PLACES: i32 = 6;
 
-/// A new shape as it may stand in a part, if anything is left of it.
+/// A new shape as it may stand in a part, if anything is left of it. A conditional line that never shows is nothing.
 pub(crate) fn sound(shape: Shape) -> Option<Shape> {
-    shape.mended(&|_| false).pop()
+    shape.mended(&|_| false).pop().filter(|shape| !shape.is_never_seen())
 }
 
 /// A new shape with calculated coordinates as it may stand in a part, if anything is left of it.

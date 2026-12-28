@@ -131,7 +131,13 @@ impl Editor {
             Start::Grid => Some(viewing.snap.steps().shift.write()),
             Start::Line(code) => self.line(Some(Colour::Code(code))).map(|ends| Some(ends).write()),
             Start::LastPoint => self.chosen_point().map(|point| point.write()),
-            Start::Neighbours => Some(viewing.handling.takes_neighbours.write()),
+            // Who selects only points means the places, with all that is there.
+            Start::Neighbours => {
+                let are_points =
+                    |selection: &Selection| !selection.points.is_empty() && selection.len() == selection.points.len();
+                let are_points = self.part().is_some_and(|part| are_points(part.selection()));
+                Some((viewing.handling.takes_neighbours || are_points).write())
+            }
             Start::Colour => Some(self.colour.write()),
         }
     }

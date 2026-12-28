@@ -8,7 +8,7 @@ use decimal::{Decimal, Tidy};
 use editor::{Act, Adding, Addition, Handle, Problem, Settings, Step};
 use ldraw::{Document, FileKey, Layer, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
-use tools::{Axes, SnapSize, SnapValue};
+use tools::{Axes, Selection, SnapSize, SnapValue};
 use viewport::Viewpoint;
 
 const LINE: &str = "2 24 1 0 0 3 0 0";
@@ -315,6 +315,8 @@ fn subparts_and_the_pivot_go_to_each_other() {
     let kept = "1 16 0 0 0 1 0 0 0 1 0 0 0 2 stud.dat\n1 16 -3 0 0 0 0 -1 0 1 0 1 0 0 stud.dat";
     assert_eq!(bench.text(), kept, "the other one keeps its place beside it");
     assert_eq!((bench.selected(), bench.editor.pivot()), (vec![0, 1], Placement::IDENTITY));
+    let told = "The subpart in line 1 is on the handles now. The others moved along with it";
+    assert_eq!(bench.run("subpart-to-handles").message.as_deref(), Some(told));
     bench.run("undo");
     assert_eq!(bench.text(), text, "one step");
     bench.select(&[0, 1]);
@@ -410,6 +412,21 @@ fn every_size_has_its_own_steps() {
 }
 
 #[test]
+fn a_full_turn_leaves_no_trace() {
+    let part = "4 16 -20 0 -20 20 0 -20 20 .125 20 -20 0 20\n1 16 .3 0 0 1 0 0 0 1 0 0 0 1 stud.dat";
+    let mut bench = Bench::new(part).with_file("stud.dat", "2 24 10 0 0 10 4 0");
+    bench.select(&[0, 1]);
+    bench.viewing.snap.set(SnapValue::Turn, number("15"));
+    for id in ["act-rotate", "step-z"] {
+        bench.run(id);
+    }
+    for _ in 0..24 {
+        bench.run("step-forward");
+    }
+    assert_eq!(bench.text(), part);
+}
+
+#[test]
 fn nothing_stays_held_in_a_part_that_is_left() {
     let mut bench = holding(LINE);
     let first = bench.editor.part().unwrap().id();
@@ -458,4 +475,33 @@ fn the_pivot_goes_to_nothing_that_is_hidden() {
     bench.run("select-nothing");
     bench.run("handles-to-point");
     assert_eq!(bench.editor.pivot().offset, at(9, 0, 0));
+}
+
+#[test]
+fn a_selected_point_moves_with_all_that_is_there() {
+    let mut bench = Bench::new("4 4 -20.4 -20 0 20 -20 0 20 20 0 -20 20 0\n2 24 20 20 0 60 40 0\n2 24 60 40 0 90 40 0");
+    assert!(!bench.viewing.handling.takes_neighbours);
+    bench.editor.select(Selection::of_points([at(20, 20, 0)])).unwrap();
+    bench.press("2");
+    bench.press("F6");
+    bench.press("ArrowRight");
+    let moved = "4 4 -20.4 -20 0 20 -20 0 20.01 20 0 -20 20 0\n2 24 20.01 20 0 60 40 0\n2 24 60 40 0 90 40 0";
+    assert_eq!(bench.text(), moved);
+    let points = &bench.editor.part().unwrap().selection().points;
+    assert_eq!(points.values().copied().collect::<Vec<_>>(), [Vector(["20.01", "20", "0"].map(number))]);
+    // A line of which both points are selected moves alone, as if the line itself were selected.
+    bench.editor.select(Selection::of_points([at(60, 40, 0), at(90, 40, 0)])).unwrap();
+    bench.press("ArrowRight");
+    assert_eq!(bench.text().lines().nth(1), Some("2 24 20.01 20 0 60 40 0"));
+    assert_eq!(bench.text().lines().nth(2), Some("2 24 60.01 40 0 90.01 40 0"));
+}
+
+#[test]
+fn the_handles_of_a_missing_file_are_at_its_place() {
+    let mut bench = holding("1 7 90 40 0 1 0 0 0 1 0 0 0 1 missing.dat\n2 24 -60 -30 0 60 -30 0");
+    assert_eq!(bench.editor.pivot(), Placement::at(at(90, 40, 0)));
+    bench.press("4");
+    bench.press("F6");
+    bench.press("ArrowRight");
+    assert!(bench.text().starts_with("1 7 90 40 0 1.1 0"), "{}", bench.text());
 }

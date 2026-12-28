@@ -22,6 +22,7 @@ mod hint;
 mod history;
 mod job;
 mod letters;
+mod level;
 mod movement;
 mod naming;
 mod numbers;

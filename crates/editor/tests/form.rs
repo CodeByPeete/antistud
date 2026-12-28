@@ -271,3 +271,43 @@ fn what_was_said_about_a_moment_is_only_true_then() {
     write(&mut editor);
     assert_ne!(editor.now(), then, "another step in the place of the one before");
 }
+
+/// proves: GEB-047 INT-209
+#[test]
+fn a_selected_point_is_changed_with_all_that_is_there() {
+    const PART: &str =
+        "4 4 -20.4 -20 0 20 -20 0 20 20 0 -20 20 0\n2 24 20 20 0 60 40 0\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 a.dat";
+    let corner = |x: &str| format!("4 4 -20.4 -20 0 20 -20 0 {x} -20 20 0\n2 24 {x} 60 40 0");
+    for (tool, setting, value, there) in [
+        ("set-coordinates", "to", "5 0 0", "5 20 0"),
+        ("move", "by", "1 0 0", "21 20 0"),
+        ("rotate", "angle", "90", "20 0 20"),
+        ("scale", "by", "2 1 1", "40 20 0"),
+        ("swap-axes", "axes", "xz", "0 20 20"),
+        ("snap-to-grid", "size", "7", "21 21 0"),
+        ("round", "coordinates", "0", "20 20 0"),
+    ] {
+        for takes_neighbours in [false, true] {
+            let mut editor = editor(PART);
+            editor.update_library(|library| {
+                library.insert(FileKey::new(Layer::Beside, "a.dat"), Document::parse("2 24 7 7 7 8 8 8"));
+            });
+            let mut viewing = Viewing::default();
+            viewing.handling.takes_neighbours = takes_neighbours;
+            editor.select(Selection::of_points([point(20, 20, 0)])).unwrap();
+            editor.try_tool(&viewing, Tool::named(tool).unwrap()).unwrap();
+            editor.set(&mut viewing, setting, value).unwrap();
+            if tool == "set-coordinates" {
+                editor.set(&mut viewing, "axes", "x").unwrap();
+            }
+            editor.answer(editor.job().unwrap().run(&|_| {})).unwrap();
+            let shown = editor.part().unwrap().shown().text();
+            assert!(shown.starts_with(&corner(there)), "{tool}: {shown}");
+            // What belongs to a file can't be moved without it.
+            editor.select(Selection::of_points([point(7, 7, 7)])).unwrap();
+            editor.answer(editor.job().unwrap().run(&|_| {})).unwrap();
+            let told = editor.part().unwrap().told().unwrap().sentence;
+            assert_eq!(told, "This belongs to a subpart. Open the subpart to change it.", "{tool}");
+        }
+    }
+}

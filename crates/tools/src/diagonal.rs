@@ -1,14 +1,25 @@
 use std::collections::BTreeSet;
 
-use ldraw::{Colour, Shape, ShapeKind};
+use decimal::Decimal;
+use ldraw::{Colour, Point, Shape, ShapeKind};
+use mesh::pair;
 
 use crate::draft::{Draft, Extent, Pair, Piece, ShapeId};
 use crate::settings::settings;
+use crate::sound::is_line;
 use crate::tool::{Input, Operation, Output, Refusal};
 
 settings! {
     /// Turns the common side of two triangles, so that it joins their other corners.
     pub struct TurnDiagonal {}
+}
+
+/// Whether the other diagonal covers the same surface. In a dented one it runs outside.
+fn can_turn(pair: &Pair) -> bool {
+    let [a, b, c, d] = pair.points;
+    let front = |[a, b, c]: [Point; 3]| (b - a).cross(c - a);
+    let before = front([a, b, d]) + front([b, c, d]);
+    [[a, b, c], [c, d, a]].into_iter().all(|corners| !is_line(&corners) && front(corners).dot(before) > Decimal::ZERO)
 }
 
 /// Turns the common side of two triangles. Conditional lines get the controls that belong to the new triangles. Tells
@@ -53,17 +64,24 @@ impl Operation for TurnDiagonal {
             triangles.len() == 2 || colour(one) == colour(other) && colour(one) != Some(Colour::MAIN)
         };
         let mut done = BTreeSet::new();
-        let mut pairs = Vec::new();
+        let (mut pairs, mut dented) = (Vec::new(), BTreeSet::new());
         for one in &triangles {
             let edges = draft.get(*one).into_iter().flat_map(Piece::edges);
             let beside: BTreeSet<_> = edges.flat_map(|edge| draft.faces_between(edge)).collect();
             let is_free = |id: &ShapeId| triangles.binary_search(id).is_ok() && !done.contains(id);
             let free = beside.into_iter().rev().filter(|other| is_free(one) && is_free(other) && belong(*one, *other));
-            if let Some(pair) = free.filter_map(|other| draft.pair([*one, other])).next() {
+            let (possible, others): (Vec<_>, Vec<_>) =
+                free.filter_map(|other| draft.pair([*one, other])).partition(can_turn);
+            dented.extend(others.into_iter().map(|others| pair(others.triangles[0], others.triangles[1])));
+            if let Some(pair) = possible.into_iter().next() {
                 done.extend(pair.triangles);
                 pairs.push(pair);
             }
         }
+        dented.retain(|triangles| triangles.iter().all(|id| !done.contains(id)));
+        done.extend(dented.iter().flatten());
+        let is_possible = dented.is_empty() || selected.iter().any(|id| !done.contains(id)) || !pairs.is_empty();
+        Refusal::unless(is_possible, "No other diagonal covers the same surface, as it has a dent")?;
         for pair in &pairs {
             done.extend(turn(&mut draft, pair));
         }
@@ -80,10 +98,11 @@ impl Operation for TurnDiagonal {
         }
         let select = draft.selecting(pairs.iter().flat_map(|pair| pair.triangles).chain(turned.iter().copied()));
         let output = draft.finish(select).count(pairs.len(), "diagonal turned", "diagonals turned");
-        Ok(output.count(
+        let output = output.count(
             turned.len(),
             "other shape begins at its next corner",
             "other shapes begin at their next corner",
-        ))
+        );
+        Ok(output.count(dented.len(), "dented pair left as it is", "dented pairs left as they are"))
     }
 }

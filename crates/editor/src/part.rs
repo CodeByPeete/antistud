@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use decimal::Decimal;
 use ldraw::{Checks, Document, Drawn, FileKey, Layer, Line, LineId, Point};
-use mesh::{Placement, VertexKey};
+use mesh::{Matrix, Placement, VertexKey};
 use painter::Carry;
 use serde::{Deserialize, Serialize};
 use tools::{Carried, Grip, Output, Refusal, Select, Selection, Setup, Tool, pivot};
@@ -438,8 +438,15 @@ impl Part {
     /// Ends a movement: what is held stays where it is now, in one step for undo. Nothing else may change the part while
     /// something is held, as going on to move it would undo that.
     pub(crate) fn let_go(&mut self) {
-        if let Some(drag) = self.drag.take().filter(|drag| drag.by != Placement::IDENTITY) {
+        if let Some(mut drag) = self.drag.take().filter(|drag| drag.by != Placement::IDENTITY) {
             self.pivot = self.pivot.map(|_| drag.pivot());
+            if drag.by.matrix != Matrix::IDENTITY {
+                let (edit, points) = drag.grip.moved_with_points(&drag.by);
+                if let Ok(applied) = drag.start.document.apply(&edit) {
+                    self.history.adjust(applied.document, points);
+                    self.version += 1;
+                }
+            }
             self.history.remember(drag.start);
             self.check_tie();
         }

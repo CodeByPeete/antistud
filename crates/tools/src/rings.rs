@@ -67,10 +67,9 @@ impl RingsAndCones {
     }
 
     /// Where a primitive goes that reaches from one height to another. Cones are upside down, as they get narrower with
-    /// their height. The original also turns rings over, but no discs.
+    /// their height. Rings are turned over like in the original, and discs like the rings around them.
     fn placement(&self, form: &Form, scale: Decimal, [start, end]: [Decimal; 2]) -> Placement<Decimal> {
         let (height, end) = match form {
-            Form::Disc => (Decimal::ONE, Decimal::ZERO),
             Form::Cone(_) => (start - end, end),
             _ => (-Decimal::ONE, Decimal::ZERO),
         };

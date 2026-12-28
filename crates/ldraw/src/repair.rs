@@ -4,13 +4,13 @@ use std::ops::RangeInclusive;
 use decimal::Decimal;
 use mesh::{Matrix, Vector, VertexKey};
 
-use crate::check::{Checks, Quad, Subject, is_never_seen, is_same_point};
+use crate::check::{Checks, Quad, Subject};
 use crate::facts::is_moved;
 use crate::flatten::DEEPEST;
 use crate::header;
 use crate::issue::{Detail, Issue, IssueKind};
 use crate::library::Found;
-use crate::meaning::{Facing, Fault, Meaning, Reference, Shape, ShapeKind, lost_axes};
+use crate::meaning::{Facing, Fault, Meaning, Reference, Shape, lost_axes};
 use crate::outline::Drawn;
 use crate::parse::{is_flat, placement};
 use crate::words::{numbers, with_words, without_exponents};
@@ -280,16 +280,8 @@ fn in_formula(formula: &str, name: &str, value: &str) -> String {
 /// What stands for a broken shape.
 fn reshaped(line: &Line, issue: &Issue, subject: &Subject<'_>) -> Vec<String> {
     let Meaning::Shape(shape) = line.meaning() else { return vec![line.text().to_owned()] };
-    let Some(all @ [a, b, c, d]) = shape.points().first_chunk().copied() else { return Vec::new() };
+    let Some(all @ [a, b, ..]) = shape.points().first_chunk::<4>().copied() else { return Vec::new() };
     let colour = shape.colour;
-    // Two triangles along the line that starts at this corner, with an edge between them if it can ever be seen.
-    let split = |corner: usize| {
-        let [a, b, c, d] = if corner.is_multiple_of(2) { all } else { [b, c, d, a] };
-        let edge = Shape::conditional(Colour::EDGE, [c, a], [b, d]);
-        let is_seen = !is_never_seen(&[c, a, b, d].map(Vector::real));
-        let faces = [[a, b, c], [c, d, a]].map(|corners| Shape::triangle(colour, corners));
-        faces.into_iter().chain(is_seen.then_some(edge)).collect()
-    };
     let quad = Quad::new(&all.map(Vector::real));
     let shapes: Vec<Shape> = match (issue.kind, &issue.detail) {
         (IssueKind::SameControls, _) => vec![Shape::line(colour, [a, b])],
@@ -298,20 +290,13 @@ fn reshaped(line: &Line, issue: &Issue, subject: &Subject<'_>) -> Vec<String> {
             points.swap(*first, first + 1);
             vec![Shape::quad(colour, points)]
         }
-        (IssueKind::Concave, _) => split(quad.inward_corner().unwrap_or_default()),
-        (IssueKind::Bent | IssueKind::SlightlyBent, _) => {
-            let bend = quad.bend();
-            split(usize::from(bend.min(180.0 - bend) <= subject.limits.error))
-        }
+        (IssueKind::Concave, _) => shape.halves(quad.inward_corner().unwrap_or_default()),
+        (IssueKind::Bent | IssueKind::SlightlyBent, _) => shape.halves(quad.bent_corner(subject.limits)),
         (IssueKind::FlatCorner, _) => match quad.straight_corners()[..] {
             [corner] => shape.without_corner(corner, is_shared(all[corner], subject.document)),
             _ => Vec::new(),
         },
-        _ => {
-            let is_last = |at: &usize| !is_same_point(all[*at].real(), all[(at + 1) % 4].real());
-            let left: Vec<Point> = (0..4).filter(is_last).map(|at| all[at]).collect();
-            Shape::new(ShapeKind::Triangle, colour, &left).into_iter().collect()
-        }
+        _ => (**shape).clone().without_same_corners().into_iter().collect(),
     };
     shapes.iter().map(ToString::to_string).collect()
 }

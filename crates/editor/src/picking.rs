@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use ldraw::{Drawn, LineId, Meaning, Point, Shape, ShapeKind};
 use mesh::Vector;
 use tools::{Kinds, Selecting, Selection};
-use viewport::{Covering, Hit, HitKind, Layer, Scene, View};
+use viewport::{Covering, FaceMode, Hit, HitKind, Layer, Scene, View};
 
 use crate::contents::kind_name;
 use crate::history::Step;
@@ -67,6 +67,17 @@ impl Shown<'_> {
         let hit = self.stage.scene().face_at(&self.view, x, y, Covering::Every)?;
         let (line, place) = line_of(&hit);
         (place.is_none() && !matches!(meaning(part, &line)?, Meaning::Shape(_))).then_some(hit.at)
+    }
+
+    /// The surface that is seen under the pointer, with exact corners. Solid bodies have none.
+    pub(crate) fn surface_at(&self, editor: &Editor, viewing: &Viewing, [x, y]: [f64; 2]) -> Option<Shape> {
+        if viewing.eyes[self.eye].display.faces == FaceMode::Hidden {
+            return None;
+        }
+        let covering = if viewing.sees_through { Covering::Opaque } else { Covering::Every };
+        let search = Search { covering, ..self.search(editor, viewing, Kinds::ALL)? };
+        let hit = search.scene.face_at(search.view, x, y, covering)?;
+        search.shape(&hit, &search.inner(std::slice::from_ref(&hit))).cloned()
     }
 
     /// The points in a place of the view, whatever the pointer looks for.

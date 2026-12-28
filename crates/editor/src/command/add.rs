@@ -28,7 +28,9 @@ table! {
     "add-angle" "Measure angles" ["Create a new angle protractor…"] ["P"] has_part, adds!(Protractor);
     "add-subpart" "Add a subpart" ["Create a Subpart"] [] has_part,
         Ask(form!(Subpart, |editor, viewing, Subpart { file }| {
-            if file.is_empty() { Ok(()) } else { start(editor, viewing, Addition::Subpart(file)) }
+            let file = file.trim().to_owned();
+            editor.check_use(&file)?;
+            start(editor, viewing, Addition::Subpart(file))
         }));
     "turn-new-surfaces" "New surfaces show their back" ["Toggle BFC Winding (for new surfaces)"] [] always,
         choose!(|viewing| viewing.rules.turns_away);

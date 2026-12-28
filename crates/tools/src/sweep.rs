@@ -56,8 +56,7 @@ impl Operation for Sweep {
         let shared = Selection::of_points(shared);
         let followed = Input { selection: &shared, ..*input }
             .grip(true, Tidy::Usual)
-            .changed(false, round, |whole| whole.placement)
-            .changes;
+            .map_or_else(|_| Vec::new(), |mut grip| grip.changed(false, round, |whole| whole.placement).changes);
 
         let made: Vec<_> = made.into_iter().filter_map(finished).collect();
         let edges = made.iter().filter(|shape| shape.kind() == ShapeKind::Line).count();

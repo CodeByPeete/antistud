@@ -577,7 +577,13 @@ impl Quad {
         self.normals[0].angle(self.normals[2])
     }
 
-    fn fault(&self, limits: Limits) -> Option<(IssueKind, Detail)> {
+    /// A corner at which the line begins that it should be divided along if it is bent too much.
+    pub fn bent_corner(&self, limits: Limits) -> usize {
+        let bend = self.bend();
+        usize::from(bend.min(180.0 - bend) <= limits.error)
+    }
+
+    pub fn fault(&self, limits: Limits) -> Option<(IssueKind, Detail)> {
         match self.opposed()[..] {
             [first, _] => return Some((IssueKind::Crossed, Detail::Swap(if first == 1 { 0 } else { 1 }))),
             [_] | [_, _, _] => return Some((IssueKind::Concave, Detail::None)),
