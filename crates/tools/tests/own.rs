@@ -3,8 +3,9 @@
 
 mod common;
 
-use common::change;
-use tools::Refusal;
+use common::{change, run_on};
+use ldraw::{Document, Library, Palette};
+use tools::{Refusal, Selection};
 
 /// proves: INT-209
 #[test]
@@ -100,6 +101,20 @@ fn the_outer_two_stay_however_the_distance_is_divided() {
         let (text, _) = change("space-evenly", &part, &[("spacing", "left")]).unwrap();
         assert_eq!((text.lines().next(), text.lines().last()), (part.lines().next(), part.lines().last()), "{count}");
     }
+}
+
+/// proves: INT-195
+#[test]
+fn what_lining_up_makes_flat_goes_and_is_told() {
+    let part = Document::parse("2 24 0 0 0 0 0 1\n2 24 10 0 0 10 0 1\n4 16 0 0 0 0 0 1 10 0 1 10 0 0");
+    let selection = Selection::of_lines(part.lines().take(2).map(|line| line.id()));
+    let setup = [("neighbours".to_owned(), "true".to_owned())].into();
+    let around = (&Library::default(), &Palette::default());
+    let output = run_on(&part, "align", (&selection, &Selection::default()), around, &setup).unwrap();
+    let text = part.apply(&output.edit).unwrap().document.text();
+    assert_eq!(text, "2 24 0 0 0 0 0 1\n2 24 0 0 0 0 0 1");
+    let told: Vec<_> = output.counts.iter().map(ToString::to_string).collect();
+    assert_eq!(told, ["1 moved thing", "1 shape without size removed"]);
 }
 
 /// proves: GEB-049

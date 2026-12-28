@@ -2,11 +2,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, Line, LineId, Meaning, Point, Reference, Shape};
+use ldraw::{Change, Line, LineId, Point};
 use mesh::{Matrix, Placement, VertexKey, groups};
 
+use crate::grip::Whole;
 use crate::settings::{Axes, Kind, Start, Unit, choice, settings};
-use crate::tool::{Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal};
 
 const VIEW_HELP: &str = "Left, right, top and bottom are meant as seen from here.";
 const TOGETHER_HELP: &str = "Selected shapes that share a point move as one, and others that share a point follow.";
@@ -121,29 +122,21 @@ impl Things {
 
     /// Moves every thing as far as it says.
     fn moved(&self, input: &Input<'_>, direction: Point) -> Output {
-        let by = |thing: usize| direction * self.all[thing].by;
+        let by = |thing: &usize| Some(direction * self.all[*thing].by).filter(|by| *by != Point::ZERO);
         let changes = input.document.lines().filter_map(|line| {
             let own = self.lines.get(&line.id());
-            match (line.meaning().shape(), line.meaning()) {
-                (Some(shape), _) => {
-                    let new = (**shape).clone().map(|point| {
-                        let thing = own.or_else(|| self.points.get(&VertexKey::new(point)));
-                        thing.map_or(point, |thing| point + by(*thing))
-                    });
-                    let change = |shape: Shape| Change::Replace(line.id(), line.with_drawn(shape));
-                    (new != **shape).then(|| change(new))
-                }
-                (None, Meaning::Reference(reference)) => {
-                    let offset = reference.placement.offset + by(*own?);
-                    let placement = Placement { offset, ..reference.placement };
-                    let new = Reference { placement, ..(**reference).clone() };
-                    (new != **reference).then(|| Change::Replace(line.id(), new.to_string()))
-                }
-                _ => None,
+            if let Some(whole) = Whole::new(line) {
+                return whole.at(Placement { offset: whole.placement.offset + by(own?)?, ..whole.placement });
             }
+            let mut line = line.clone();
+            for point in Arc::make_mut(&mut line).shape_mut()?.points_mut() {
+                let thing = own.or_else(|| self.points.get(&VertexKey::new(*point)));
+                *point = *point + thing.and_then(by).unwrap_or_default();
+            }
+            Some(Change::Reshape(line))
         });
         let count = self.all.iter().filter(|thing| !thing.by.is_zero()).count();
-        Output::new(changes.collect(), Select::Same).count(count, "moved thing", "moved things")
+        Output::changed(input, changes.collect()).count(count, "moved thing", "moved things")
     }
 }
 

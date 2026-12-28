@@ -31,7 +31,7 @@ pub struct Whole {
 }
 
 impl Whole {
-    fn new(line: &Arc<Line>) -> Option<Self> {
+    pub(crate) fn new(line: &Arc<Line>) -> Option<Self> {
         let placement = *Drawn::of(line.meaning())?.placement()?;
         Some(Self { line: line.clone(), placement })
     }
@@ -45,7 +45,7 @@ impl Whole {
     }
 
     /// The change that puts it somewhere else. What would become flat there keeps its size and direction.
-    fn at(&self, Placement { matrix, offset }: Placement<Decimal>) -> Option<Change> {
+    pub(crate) fn at(&self, Placement { matrix, offset }: Placement<Decimal>) -> Option<Change> {
         let placement = Placement { matrix: if is_flat(&matrix) { self.placement.matrix } else { matrix }, offset };
         let text = match Drawn::of(self.line.meaning())? {
             Drawn::Reference(reference) => self.line.with_drawn(Reference { placement, ..reference.clone() }),

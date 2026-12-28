@@ -159,18 +159,24 @@ impl Output {
         self
     }
 
-    /// Of a tool that only changes lines, with the words for one and for several of them. What says the same as before
-    /// isn't a change, and shapes of which something is left stay as that.
-    pub(crate) fn changing(input: &Input<'_>, mut edit: Edit, one: &'static str, several: &'static str) -> Self {
+    /// Of a tool that only changes lines. What says the same as before isn't a change, and shapes of which something is
+    /// left stay as that.
+    pub(crate) fn changed(input: &Input<'_>, mut edit: Edit) -> Self {
         let line = |id: &LineId| input.document.line(*id);
         edit.changes.retain(|change| match change {
             Change::Replace(id, text) => line(id).is_none_or(|line| line.text() != text),
             Change::Reshape(new) => line(&new.id()).is_none_or(|line| line.meaning() != new.meaning()),
             Change::Remove(_) | Change::Swap(..) | Change::Insert(..) => true,
         });
-        let count = edit.changes.len();
         let (edit, lost) = mending(input.document, edit);
-        Self { lost, ..Self::new(edit, Select::Same).count(count - lost, one, several) }
+        Self { lost, ..Self::new(edit, Select::Same) }
+    }
+
+    /// The same with the words for one and for several of these lines.
+    pub(crate) fn changing(input: &Input<'_>, edit: Edit, one: &'static str, several: &'static str) -> Self {
+        let output = Self::changed(input, edit);
+        let count = output.edit.changes.len() - output.lost;
+        output.count(count, one, several)
     }
 
     /// Like [`Output::changing`] for a tool that moves points: those that were selected still are, where they are then.
