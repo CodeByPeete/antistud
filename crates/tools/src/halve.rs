@@ -7,7 +7,7 @@ use mesh::{Vector, VertexKey};
 
 use crate::cut_crossing::{Knives, can_cut};
 use crate::settings::{Kind, Unit, choice, settings};
-use crate::tool::{Count, Hidden, Input, Operation, Output, Refusal, Section};
+use crate::tool::{Count, Hidden, Input, Operation, Output, Refusal};
 
 /// Farther out than anything in a part.
 const FAR: Decimal = Decimal::new(100_000_000, 0);
@@ -15,17 +15,11 @@ const FAR: Decimal = Decimal::new(100_000_000, 0);
 choice! {
     /// The direction from the plane to its front.
     pub enum Front {
-        /// Along Z.
         Z = "z", "Z";
-        /// Along Y.
         Y = "y", "Y";
-        /// Along X.
         X = "x", "X";
-        /// Against Z.
         MinusZ = "-z", "−Z";
-        /// Against Y.
         MinusY = "-y", "−Y";
-        /// Against X.
         MinusX = "-x", "−X";
     }
 }
@@ -44,9 +38,7 @@ choice! {
         All = "all", "Everything";
         /// Across the plane or in it.
         Between = "between", "What is between";
-        /// In front of it.
         Front = "front", "What is in front";
-        /// Behind it.
         Behind = "behind", "What is behind";
     }
 }
@@ -55,23 +47,16 @@ settings! {
     /// Sorts the whole part into what is in front of a plane, across it and behind it, so that one half can be made
     /// from the other. Each of the three gets a comment.
     pub struct Halve {
-        /// Which side is the front.
         front: Front = Front::Z, "Front", Front::KIND, "";
-        /// Where the plane is.
         at: Decimal = Decimal::ZERO, "Plane at", Kind::Number { least: Decimal::new(-100_000_000, 0), most: FAR, unit: Unit::Length }, "";
-        /// Which points are moved onto the plane.
         snap: Decimal = Decimal::ZERO, "Snap points closer than",
             Kind::Number { least: Decimal::ZERO, most: Decimal::new(1000, 0), unit: Unit::Length },
             "They are moved onto the plane. The check allows this difference too.";
-        /// Whether shapes across the plane are cut.
         cut: bool = false, "Cut what is across", Kind::Switch, "Subfiles stay whole.";
-        /// Whether the parts get colours.
         colours: bool = false, "Colour the halves", Kind::Switch,
             "In front: 9, lines and subfiles 1. Between: 14, lines 4.";
-        /// Whether shapes across the plane are checked.
         check: bool = false, "Check what is between", Kind::Switch,
             "What isn't symmetric gets colour 5, lines 10. The rest gets 14 and 4.";
-        /// What is shown afterwards.
         show: Half = Half::All, "Show", Half::KIND, "";
     }
 }
@@ -188,11 +173,6 @@ impl Halve {
 }
 
 impl Operation for Halve {
-    const ID: &'static str = "halve";
-    const TITLE: &'static str = "Halve and mirror";
-    const SECTION: Section = Section::Cut;
-    const FORMERLY: &'static [&'static str] = &["SymSplitter"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let head = input.document.lines().take_while(|line| is_head(line)).count();
         let body: Vec<_> = input.document.lines().skip(head).collect();

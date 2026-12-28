@@ -169,28 +169,19 @@ settings! {
     #[derive(Copy, Serialize, Deserialize)]
     #[serde(default)]
     pub struct Growth {
-        /// Only what has a colour that occurs in the selection.
         same_colour: bool = false, "Same colour", Kind::Switch, "Only colours that are selected already.";
-        /// Only the kinds that occur in the selection.
         same_kind: bool = false, "Same kind", Kind::Switch, "Only kinds of shapes that are selected already.";
-        /// Only surfaces whose direction differs little.
         same_direction: bool = false, "Same direction", Kind::Switch, "Only surfaces that face the same way.";
         /// How many degrees that is at most. Below zero, it makes no difference which side is the front.
         angle: Decimal = Decimal::ZERO, "Up to",
             Kind::Number { least: Decimal::new(-90, 0), most: Decimal::new(180, 0), unit: Unit::Angle },
             "Below zero, it makes no difference which side is the front.";
-        /// Points close to each other count as one.
         joins: bool = false, "Join close points", Kind::Switch, "Shapes also touch where their points are only close.";
-        /// How close that is.
         distance: Decimal = Decimal::new(1, 4), "Closer than",
             Kind::Number { least: Decimal::ZERO, most: Decimal::new(1000, 0), unit: Unit::Length }, "";
-        /// Neighbours have to share a whole edge and not only a point.
         by_edges: bool = false, "Share an edge", Kind::Switch, "One shared point is not enough.";
-        /// Only what is hidden, instead of only what is shown.
         hidden: bool = false, "What is hidden", Kind::Switch, "Only hidden things, instead of only shown ones.";
-        /// Nothing that belongs to a subpart.
         without_subparts: bool = false, "Without subparts", Kind::Switch, "";
-        /// A subpart is taken as a whole as soon as something of it is taken.
         whole_subparts: bool = false, "Whole subparts", Kind::Switch, "All of a subpart as soon as one shape of it fits.";
         /// Edges (type 2) are a border.
         stops_at_edges: bool = false, "Stop at edges", Kind::Switch, "Spreads over surfaces, but not across a line.";
@@ -202,9 +193,7 @@ choice! {
     pub enum Scope {
         /// All of the part, with the content of its files.
         Everything = "everything", "Whole part";
-        /// The lines of the part itself.
         OwnLines = "own", "Without subfiles";
-        /// What is selected.
         Selection = "selection", "Selection";
     }
 }

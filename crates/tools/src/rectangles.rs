@@ -8,7 +8,7 @@ use crate::adding::turned;
 use crate::draft::{Draft, Extent, Pair, ShapeId};
 use crate::settings::{Kind, Unit, settings};
 use crate::sound::{is_line, tidied};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 /// Joined triangles and what became of them while showing the result.
 const JOINED: Colour = Colour::Code(14);
@@ -29,25 +29,18 @@ pub(crate) const RECTANGLES: [(&str, [bool; 4]); 5] = [
 settings! {
     /// Joins pairs of triangles to quads and turns rectangles with edge lines into rect primitives.
     pub struct JoinRectangles {
-        /// Whether triangles are joined.
         triangles: bool = true, "Join triangles", Kind::Switch, "";
-        /// How flat two triangles must meet.
         angle: Decimal = FLAT, "Flat up to",
             Kind::Number { least: Decimal::ZERO, most: Decimal::new(90, 0), unit: Unit::Angle },
             "Triangles that meet at a larger angle stay.", when "triangles" = ["true"];
-        /// Whether rect primitives are made.
         rectangles: bool = false, "Make rect primitives", Kind::Switch,
             "Rectangles and parallelograms with edge lines become rect.dat and its variants.";
-        /// Whether that includes surfaces that go on softly at an edge.
         beside_conditional: bool = false, "Also beside conditional lines", Kind::Switch, "",
             when "rectangles" = ["true"];
-        /// Whether matrices may be sheared or have decimals.
         any_matrix: bool = false, "Also with uneven matrices", Kind::Switch,
             "Allows matrices that are sheared or turned and have decimals.", when "rectangles" = ["true"];
-        /// Whether the result shows in colours.
         coloured: bool = false, "Show the result in colours", Kind::Switch,
             "New quads become yellow, new rect primitives blue.";
-        /// Which surfaces count.
         scope: Extent = Extent::Part, "Work on", Extent::KIND, "";
     }
 }
@@ -176,11 +169,6 @@ fn has_decimals(matrix: &Matrix<Decimal>) -> bool {
 }
 
 impl Operation for JoinRectangles {
-    const ID: &'static str = "join-rectangles";
-    const TITLE: &'static str = "Join into rectangles";
-    const SECTION: Section = Section::Faces;
-    const FORMERLY: &'static [&'static str] = &["Rectifier", "Merge triangles into quad"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let faces = self.scope.faces(&draft)?;

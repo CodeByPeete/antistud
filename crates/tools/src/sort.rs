@@ -6,16 +6,13 @@ use ldraw::{Change, Colour, Document, Drawn, Edit, LineId};
 
 use crate::Selection;
 use crate::settings::{Kind, choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 choice! {
     /// What decides the order of lines.
     pub enum Order {
-        /// The first number of the line.
         Type = "type", "Line type";
-        /// The colour.
         Colour = "colour", "Colour";
-        /// The first number, then the colour.
         TypeAndColour = "type-and-colour", "Line type, then colour";
     }
 }
@@ -23,7 +20,6 @@ choice! {
 choice! {
     /// Which lines are sorted.
     pub enum Lines {
-        /// All.
         Everything = "everything", "Whole part";
         /// Those from the first to the last that is selected.
         Selection = "selection", "From the first to the last selected line";
@@ -33,13 +29,9 @@ choice! {
 settings! {
     /// Puts lines in order.
     pub struct Sort {
-        /// What decides.
         by: Order = Order::Type, "Sort by", Order::KIND, "";
-        /// Whether the largest comes first.
         descending: bool = false, "Largest first", Kind::Switch, "";
-        /// Which lines.
         range: Lines = Lines::Everything, "Lines", Lines::KIND, "";
-        /// Whether remarks and commands move too.
         mixed: bool = false, "Move remarks and commands too", Kind::Switch,
             "Otherwise they stay where they are, and only the lines between them are sorted.";
     }
@@ -85,11 +77,6 @@ fn blocks(document: &Document, range: Range<usize>) -> Vec<Block> {
 }
 
 impl Operation for Sort {
-    const ID: &'static str = "sort";
-    const TITLE: &'static str = "Sort lines";
-    const SECTION: Section = Section::Clean;
-    const FORMERLY: &'static [&'static str] = &["Sort", "Sort Content"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let document = input.document;
         let range = match self.range {

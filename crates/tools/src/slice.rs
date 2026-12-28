@@ -10,7 +10,7 @@ use crate::crossing::finished;
 use crate::draft::{Draft, Extent, Piece, ShapeId};
 use crate::rectangles::join_triangles;
 use crate::settings::{Kind, Start, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 settings! {
     /// Cuts the selected surfaces out of all others that are shown behind or in front of them, like a stencil. The pieces lie on the
@@ -20,7 +20,6 @@ settings! {
         /// and away.
         view: Placement<Decimal> = Placement::IDENTITY, "Seen from", Kind::Frame,
             "The selection is laid over the rest as it is seen from there.", start Start::View;
-        /// Whether triangles are joined to quads afterwards.
         join: bool = true, "Join triangles", Kind::Switch, "Makes quads where two of the pieces form one.";
     }
 }
@@ -66,11 +65,6 @@ impl Slice {
 }
 
 impl Operation for Slice {
-    const ID: &'static str = "slice";
-    const TITLE: &'static str = "Cut with a stencil";
-    const SECTION: Section = Section::Cut;
-    const FORMERLY: &'static [&'static str] = &["SlicerPro"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let stencils = Extent::Selection.shapes(&draft, Piece::is_face);

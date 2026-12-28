@@ -4,7 +4,7 @@ use mesh::{Matrix, Placement, Vector};
 
 use crate::grip::Whole;
 use crate::settings::{Kind, Start, settings};
-use crate::tool::{Input, Operation, Output, Refusal, Section};
+use crate::tool::{Input, Operation, Output, Refusal};
 
 type Segment = Option<[Point; 2]>;
 
@@ -13,18 +13,12 @@ const AXIS_HELP: &str = "The ends of the line that shows this axis. Two axes are
 settings! {
     /// Puts what is selected onto axes that are shown by two or three lines, however slanted they are.
     pub struct Slant {
-        /// The line along X.
         x: Segment = None, "X axis (red line)", Kind::Segment, AXIS_HELP, start Start::Line(4);
-        /// The line along Y.
         y: Segment = None, "Y axis (green line)", Kind::Segment, AXIS_HELP, start Start::Line(2);
-        /// The line along Z.
         z: Segment = None, "Z axis (blue line)", Kind::Segment, AXIS_HELP, start Start::Line(1);
-        /// Whether the origin is between the axes.
         centre: bool = true, "Origin in the middle", Kind::Switch,
             "Puts the origin between the first two axes and not where they meet, as rectangles need it.";
-        /// Whether files forget how they were turned.
         reset: bool = true, "Straighten subparts first", Kind::Switch, "Subparts forget how they were turned before.";
-        /// Whether shapes with common points follow.
         neighbours: bool = false, "Move neighbours too", Kind::Switch, "Shapes that share a point follow with it.",
             start Start::Neighbours;
     }
@@ -69,11 +63,6 @@ impl Slant {
 }
 
 impl Operation for Slant {
-    const ID: &'static str = "slanted-matrix";
-    const TITLE: &'static str = "Slanted matrix";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &["SlantingMatrixProjector"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let frame = self.frame().filter(|frame| !frame.matrix.determinant().is_zero());
         let Some(frame) = frame else {

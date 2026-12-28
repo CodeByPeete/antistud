@@ -15,9 +15,7 @@ pub(crate) type ShapeId = usize;
 choice! {
     /// What a tool changes that works on shapes of the part itself.
     pub enum Extent {
-        /// All of them.
         Part = "part", "Whole part";
-        /// Those that are selected.
         Selection = "selection", "Selection";
     }
 }

@@ -6,31 +6,22 @@ use mesh::Vector;
 use crate::draft::{Draft, Extent};
 use crate::settings::{Axes, Kind, Unit, settings};
 use crate::sound::tidied;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 use crate::{Selection, keyed};
 
 settings! {
     /// Moves points towards the middle of the points around them. Points on an open border stay.
     pub struct Smooth {
-        /// How far they move, from staying to all the way; below zero they move away.
         factor: Decimal = Decimal::ONE, "Strength",
             Kind::Number { least: Decimal::new(-1, 0), most: Decimal::ONE, unit: Unit::None },
             "1 moves a point all the way to the middle; below 0 it moves away.";
-        /// How often it is done.
         times: u32 = 1, "Times", Kind::Whole { least: 1, most: 9999 }, "";
-        /// The coordinates that change.
         axes: Axes = Axes::ALL, "Along", Kind::Axes, "";
-        /// Which points move.
         scope: Extent = Extent::Selection, "Work on", Extent::KIND, "";
     }
 }
 
 impl Operation for Smooth {
-    const ID: &'static str = "smooth";
-    const TITLE: &'static str = "Smooth";
-    const SECTION: Section = Section::Faces;
-    const FORMERLY: &'static [&'static str] = &[];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let rings = self.scope.corners(&draft)?.into_iter().filter_map(|corner| Some((corner, draft.ring(corner)?)));

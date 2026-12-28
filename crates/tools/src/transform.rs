@@ -7,7 +7,7 @@ use mesh::{Matrix, Placement, Scalar, Vector};
 use crate::Selection;
 use crate::files::Flatness;
 use crate::settings::{Axes, Kind, Meant, Start, Unit, choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 type Frame = Placement<Decimal>;
 
@@ -203,11 +203,6 @@ fn copied(input: &Input<'_>, edit: Edit) -> Vec<String> {
 }
 
 impl Operation for Move {
-    const ID: &'static str = "move";
-    const TITLE: &'static str = "Move";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &["Translate Selection"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let placing = Placing { frame: self.frame, times: self.times, copy: self.copy, neighbours: self.neighbours };
         placing.run(input, Placement::at(self.by))
@@ -215,11 +210,6 @@ impl Operation for Move {
 }
 
 impl Operation for Rotate {
-    const ID: &'static str = "rotate";
-    const TITLE: &'static str = "Rotate";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &["Rotate Selection"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let placing = Placing { frame: self.frame, times: self.times, copy: self.copy, neighbours: self.neighbours };
         let (sin, cos) = turn(self.angle);
@@ -243,11 +233,6 @@ pub fn turn(degrees: Decimal) -> (Decimal, Decimal) {
 }
 
 impl Operation for Scale {
-    const ID: &'static str = "scale";
-    const TITLE: &'static str = "Scale";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &["Scale Selection"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let placing = Placing { frame: self.frame, times: 1, copy: self.copy, neighbours: self.neighbours };
         placing.run(input, Placement { matrix: Matrix::scale(self.by), offset: Point::ZERO })
@@ -274,11 +259,6 @@ impl SetCoordinates {
 }
 
 impl Operation for SetCoordinates {
-    const ID: &'static str = "set-coordinates";
-    const TITLE: &'static str = "Set X, Y, Z";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &["Set X/Y/Z"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let placing = Placing { frame: self.frame, times: 1, copy: self.copy, neighbours: self.neighbours };
         let ones = Vector([Decimal::ONE; 3]);
@@ -289,11 +269,6 @@ impl Operation for SetCoordinates {
 }
 
 impl Operation for SwapAxes {
-    const ID: &'static str = "swap-axes";
-    const TITLE: &'static str = "Swap axes";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &["Swap X/Y/Z"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let placing = Placing { frame: self.frame, times: 1, copy: self.copy, neighbours: self.neighbours };
         let [x, y, z] = Vector::AXES;

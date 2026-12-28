@@ -6,7 +6,7 @@ use mesh::{Vector, VertexKey};
 
 use crate::draft::{Corner, Draft, Extent, Piece, ShapeId};
 use crate::settings::{choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 use crate::triangles::split_quads;
 
 /// How many places the new points have.
@@ -25,7 +25,6 @@ choice! {
 settings! {
     /// Divides the selected surfaces into smaller ones and makes them rounder.
     pub struct Subdivide {
-        /// What they are divided into.
         into: Division = Division::Quads, "Divide into", Division::KIND,
             "Points on lines stay where they are. All conditional lines of the part are removed.";
     }
@@ -85,11 +84,6 @@ fn by_triangles(point: Point, beside: &[Point]) -> Point {
 }
 
 impl Operation for Subdivide {
-    const ID: &'static str = "subdivide";
-    const TITLE: &'static str = "Subdivide";
-    const SECTION: Section = Section::Faces;
-    const FORMERLY: &'static [&'static str] = &["Catmull-Clark", "Loop"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let mut faces = Extent::Selection.faces(&draft)?;

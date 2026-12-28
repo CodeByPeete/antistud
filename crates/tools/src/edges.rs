@@ -6,7 +6,7 @@ use mesh::{Vector, VertexKey};
 
 use crate::Scope;
 use crate::settings::{Kind, Unit, choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 use crate::welding::Welding;
 
 /// The colour of an edge that goes with a conditional line.
@@ -31,9 +31,7 @@ choice! {
     pub enum Open {
         /// They get a red line.
         Include = "include", "Mark too";
-        /// They are left out.
         Exclude = "exclude", "Leave out";
-        /// Only they get lines.
         Only = "only", "Mark only them";
     }
 }
@@ -41,24 +39,16 @@ choice! {
 settings! {
     /// Adds edges and conditional lines where surfaces meet, chosen by the angle between them.
     pub struct AddEdges {
-        /// Edges with a smaller angle get nothing.
         flat: Decimal = Decimal::new(1, 1), "Flat up to", ANGLE, "Surfaces that meet at a smaller angle get no line.";
-        /// Edges with a smaller angle get a conditional line.
         round: Decimal = Decimal::new(60, 0), "Round up to", ANGLE, "Up to this angle they get a conditional line.";
-        /// Edges with a larger angle get an edge line.
         sharp: Decimal = Decimal::new(60, 0), "Sharp from", ANGLE,
             "From this angle on they get an edge. In between they get both, the edge in green.";
-        /// How angles are measured.
         range: AngleRange = AngleRange::Folded, "Measure", AngleRange::KIND,
             "0 to 180° tells ridges from folds, but fronts must be right.";
-        /// What to do where a surface ends.
         open: Open = Open::Exclude, "Open edges", Open::KIND, "Edges that belong to one surface only.";
-        /// Whether bent surfaces get conditional lines from corner to corner.
         bent: bool = false, "Lines across bent quads", Kind::Switch, "";
-        /// Points closer than this are the same.
         precision: Decimal = Decimal::new(1, 3), "Same point within",
             Kind::Number { least: Decimal::ZERO, most: Decimal::ONE, unit: Unit::Length }, "";
-        /// Which surfaces count.
         scope: Scope = Scope::Everything, "Work on", Scope::KIND, "";
     }
 }
@@ -136,11 +126,6 @@ impl AddEdges {
 }
 
 impl Operation for AddEdges {
-    const ID: &'static str = "add-edges";
-    const TITLE: &'static str = "Add edges";
-    const SECTION: Section = Section::Edges;
-    const FORMERLY: &'static [&'static str] = &["Edger2"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let shapes = input.flattened().shapes;
         let is_face = |shape: &&Placed| shape.shape.kind().is_face();

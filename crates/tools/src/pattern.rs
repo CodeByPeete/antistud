@@ -6,7 +6,7 @@ use mesh::{Join, Vector, divide};
 
 use crate::crossing::finished;
 use crate::settings::settings;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 /// How far a point of the outline may be from the plane of the others.
 const FLAT: f64 = 1e-3;
@@ -20,11 +20,6 @@ settings! {
 }
 
 impl Operation for Pattern {
-    const ID: &'static str = "pattern";
-    const TITLE: &'static str = "Pattern from lines";
-    const SECTION: Section = Section::Make;
-    const FORMERLY: &'static [&'static str] = &["Lines2Pattern"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut outline: Vec<[Point; 2]> = Vec::new();
         let mut colours: Vec<(Colour, [Vector; 2])> = Vec::new();

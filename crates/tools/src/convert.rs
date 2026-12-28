@@ -2,14 +2,12 @@ use ldraw::{Shape, ShapeKind};
 
 use crate::draft::{Draft, Extent, Piece, ShapeId};
 use crate::settings::{choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 choice! {
     /// What lines become.
     pub enum LineKind {
-        /// Lines that only show at the outline of the part.
         Conditional = "conditional", "Conditional lines";
-        /// Lines that always show.
         Plain = "plain", "Lines";
     }
 }
@@ -17,7 +15,6 @@ choice! {
 settings! {
     /// Makes conditional lines of the selected lines, or the other way round.
     pub struct ConvertLines {
-        /// What they become.
         to: LineKind = LineKind::Conditional, "Turn into", LineKind::KIND,
             "A line becomes a conditional one if exactly two surfaces meet there.";
     }
@@ -40,11 +37,6 @@ fn plain(_: &Draft, line: &Piece) -> Option<Shape> {
 }
 
 impl Operation for ConvertLines {
-    const ID: &'static str = "convert-lines";
-    const TITLE: &'static str = "Lines to conditional lines";
-    const SECTION: Section = Section::Edges;
-    const FORMERLY: &'static [&'static str] = &["Line to condline", "Condline to line"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let (from, convert): (_, fn(&Draft, &Piece) -> Option<Shape>) = match self.to {

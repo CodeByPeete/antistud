@@ -9,22 +9,16 @@ use crate::draft::{Corner, Draft, Extent, Piece, ShapeId};
 use crate::rectangles::join_triangles;
 use crate::settings::{Kind, Meant, Start, choice, settings};
 use crate::sound::tidied;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 choice! {
     /// Where points go.
     pub enum Target {
-        /// All to the middle between them.
         Middle = "middle", "Their middle";
-        /// All to one place.
         Place = "place", "One of them";
-        /// Each to the nearest other point.
         Point = "point", "Nearest point";
-        /// Each to the nearest edge.
         Edge = "edge", "Nearest edge";
-        /// Each to the nearest surface.
         Face = "face", "Nearest surface";
-        /// Each in one direction, to the first surface there.
         Ahead = "ahead", "Surface in a direction";
     }
 }
@@ -32,14 +26,11 @@ choice! {
 settings! {
     /// Moves points onto each other or onto something else, with everything that uses them.
     pub struct JoinPoints {
-        /// Where they go.
         to: Target = Target::Middle, "Move to", Target::KIND, "";
-        /// The place for all.
         place: Point = Point::ZERO, "Point", Kind::Point(Meant::Place), "", when "to" = ["place"], start Start::LastPoint;
         /// The way to the surface.
         direction: Point = Point::ZERO, "Direction", Kind::Point(Meant::Direction),
             "Points without a surface ahead stay where they are.", when "to" = ["ahead"];
-        /// Whether the edge gets a corner there.
         split: bool = false, "Split the edge", Kind::Switch,
             "Everything with this edge gets a corner at the point.", when "to" = ["edge"];
     }
@@ -166,17 +157,6 @@ impl JoinPoints {
 }
 
 impl Operation for JoinPoints {
-    const ID: &'static str = "join-points";
-    const TITLE: &'static str = "Join points";
-    const SECTION: Section = Section::Clean;
-    const FORMERLY: &'static [&'static str] = &[
-        "Merge to average",
-        "Merge to last selected",
-        "Merge to nearest vertex",
-        "Merge to nearest edge",
-        "Merge to nearest face",
-    ];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let points = Extent::Selection.corners(&draft)?;

@@ -5,17 +5,14 @@ use crate::draft::{Draft, Extent, ShapeId};
 use crate::rectangles::RECTANGLES;
 use crate::settings::{Kind, settings};
 use crate::sound::is_line;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 settings! {
     /// Splits every quad into two triangles.
     pub struct SplitTriangles {
-        /// Whether quads are split.
         quads: bool = true, "Split quads", Kind::Switch, "";
-        /// Whether rect primitives become lines and surfaces of the part first.
         primitives: bool = false, "Take rect primitives apart", Kind::Switch,
             "rect.dat and its variants are replaced by the quad and the lines in them.";
-        /// What is split.
         scope: Extent = Extent::Selection, "Work on", Extent::KIND, "";
     }
 }
@@ -37,11 +34,6 @@ pub(crate) fn split_quads(draft: &mut Draft, faces: Vec<ShapeId>) -> Vec<ShapeId
 }
 
 impl Operation for SplitTriangles {
-    const ID: &'static str = "split-triangles";
-    const TITLE: &'static str = "Split into triangles";
-    const SECTION: Section = Section::Faces;
-    const FORMERLY: &'static [&'static str] = &["Unrectifier", "Split quads"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let mut primitives = 0;

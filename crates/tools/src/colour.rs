@@ -1,12 +1,11 @@
 use ldraw::{Change, Colour, Edit, LineId, ShapeKind};
 
 use crate::settings::{Kind, settings};
-use crate::tool::{Input, Operation, Output, Refusal, Section};
+use crate::tool::{Input, Operation, Output, Refusal};
 
 settings! {
     /// Gives what is selected a colour.
     pub struct Recolour {
-        /// Which one.
         colour: Colour = Colour::MAIN, "Colour", Kind::Colour, "";
     }
 }
@@ -14,7 +13,6 @@ settings! {
 settings! {
     /// Gives every selected line a colour of its own, to tell them apart.
     pub struct RandomColours {
-        /// Other numbers give other colours.
         variation: u32 = 1, "Variation", Kind::Whole { least: 1, most: 1_000_000 }, "Other numbers give other colours.";
     }
 }
@@ -52,22 +50,12 @@ fn of_selection(input: &Input<'_>, choose: impl Fn(usize, bool) -> Colour) -> Re
 }
 
 impl Operation for Recolour {
-    const ID: &'static str = "colour";
-    const TITLE: &'static str = "Colour";
-    const SECTION: Section = Section::Faces;
-    const FORMERLY: &'static [&'static str] = &["Colour toolbar"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         of_selection(input, |_, _| self.colour)
     }
 }
 
 impl Operation for RandomColours {
-    const ID: &'static str = "random-colours";
-    const TITLE: &'static str = "Random colours";
-    const SECTION: Section = Section::Faces;
-    const FORMERLY: &'static [&'static str] = &["Random Colours"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         of_selection(input, |at, _| {
             // The steps of SplitMix64: neighbouring numbers give colours that have nothing in common.
@@ -81,11 +69,6 @@ impl Operation for RandomColours {
 }
 
 impl Operation for RemoveColours {
-    const ID: &'static str = "remove-colours";
-    const TITLE: &'static str = "Remove colours";
-    const SECTION: Section = Section::Faces;
-    const FORMERLY: &'static [&'static str] = &["Decolour Part"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let edit = recoloured(input, |_| true, |_, is_edge| if is_edge { Colour::EDGE } else { Colour::MAIN });
         Ok(told(input, edit))

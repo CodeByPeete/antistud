@@ -4,17 +4,14 @@ use mesh::crossing::meets;
 
 use crate::crossing::neighbours;
 use crate::settings::{choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 use crate::{Scope, Selection};
 
 choice! {
     /// Which surfaces are compared with each other.
     pub enum Compared {
-        /// All of them.
         Everything = "everything", "All with each other";
-        /// The selected ones with all of the part.
         Against = "against", "Selected ones with all";
-        /// The selected ones.
         Among = "among", "Selected ones with each other";
     }
 }
@@ -22,17 +19,11 @@ choice! {
 settings! {
     /// Selects surfaces that lie on each other, go through each other or touch without sharing an edge.
     pub struct FindOverlaps {
-        /// Which surfaces are compared.
         compare: Compared = Compared::Everything, "Compare", Compared::KIND, "Those with a common edge never count.";
     }
 }
 
 impl Operation for FindOverlaps {
-    const ID: &'static str = "find-overlaps";
-    const TITLE: &'static str = "Find overlapping faces";
-    const SECTION: Section = Section::Clean;
-    const FORMERLY: &'static [&'static str] = &["Overlapping surfaces finder"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let shapes = input.flattened().shapes;
         let is_selected = |placed: &Placed| input.is_in(Scope::Selection, placed);

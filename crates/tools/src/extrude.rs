@@ -7,7 +7,7 @@ use mesh::VertexKey;
 use crate::Scope;
 use crate::settings::{Kind, Unit, choice, settings};
 use crate::sound::sound;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 use crate::transform::Axis;
 
 /// A wall bent by more than this, in degrees, is divided into two triangles.
@@ -16,13 +16,9 @@ const BENT: f64 = 0.5;
 choice! {
     /// Where the far edge of a wall is.
     pub enum Toward {
-        /// A distance along the axis.
         Along = "along", "By a distance";
-        /// On the other side of a plane.
         Mirrored = "mirrored", "Mirrored at a plane";
-        /// On a plane.
         Plane = "plane", "Up to a plane";
-        /// A distance further away from the axis.
         Outward = "outward", "Away from the axis";
     }
 }
@@ -30,15 +26,11 @@ choice! {
 settings! {
     /// Draws walls out of the selected lines.
     pub struct Extrude {
-        /// Where to.
         toward: Toward = Toward::Along, "Extrude", Toward::KIND, "";
-        /// The axis.
         axis: Axis = Axis::Y, "Axis", Axis::KIND, "";
-        /// How far, or where the plane is.
         distance: Decimal = Decimal::ZERO, "Distance or position",
             Kind::Number { least: Decimal::new(-1_000_000, 0), most: Decimal::new(1_000_000, 0), unit: Unit::Length },
             "How far the walls go, or where the plane is on the axis.";
-        /// Walls that meet at a smaller angle are a round surface.
         round: Decimal = Decimal::new(30, 0), "Round up to",
             Kind::Number { least: Decimal::ZERO, most: Decimal::new(180, 0), unit: Unit::Angle },
             "Walls that meet at a smaller angle get a conditional line in between, others an edge.";
@@ -135,11 +127,6 @@ impl Extrude {
 }
 
 impl Operation for Extrude {
-    const ID: &'static str = "extrude";
-    const TITLE: &'static str = "Extrude";
-    const SECTION: Section = Section::Make;
-    const FORMERLY: &'static [&'static str] = &["YTruder"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let shapes = input.flattened().shapes;
         let is_line =

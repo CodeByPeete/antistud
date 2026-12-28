@@ -5,7 +5,7 @@ use mesh::{Matrix, Placement};
 
 use crate::files::Flatness;
 use crate::settings::settings;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 settings! {
     /// Turns what is selected inside out: its fronts become its backs.
@@ -13,11 +13,6 @@ settings! {
 }
 
 impl Operation for Flip {
-    const ID: &'static str = "flip";
-    const TITLE: &'static str = "Flip direction";
-    const SECTION: Section = Section::Faces;
-    const FORMERLY: &'static [&'static str] = &["Swap BFC winding"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut flatness = Flatness::new(input.library);
         let items = Outline::new(input.document).items;

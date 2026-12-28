@@ -7,15 +7,13 @@ use mesh::{Matrix, Placement, Vector};
 
 use crate::primitive::{Part, added, made};
 use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section};
+use crate::tool::{Count, Input, Operation, Output, Refusal};
 use stack::{PLACES, Stack, stack};
 
 choice! {
     /// What fills the space between two radii.
     pub enum Slope {
-        /// Something flat.
         Ring = "ring", "Rings";
-        /// Something that gets wider with its height.
         Cone = "cone", "Cones";
     }
 }
@@ -23,9 +21,7 @@ choice! {
 choice! {
     /// Which primitives may be used.
     pub enum Allowed {
-        /// The ones that the library has.
         Existing = "existing", "The ones in the library";
-        /// All sizes, even if somebody has to make them first.
         Any = "any", "All sizes";
     }
 }
@@ -33,9 +29,7 @@ choice! {
 choice! {
     /// What happens if no primitives fit.
     pub enum Otherwise {
-        /// The same shape is made from surfaces.
         Surfaces = "surfaces", "Make the shape from surfaces";
-        /// Nothing.
         Nothing = "nothing", "Do nothing";
     }
 }
@@ -48,23 +42,14 @@ const SIZES: std::ops::RangeInclusive<u32> = 1..=99;
 settings! {
     /// Fills the space between two radii with as few primitives as possible.
     pub struct RingsAndCones {
-        /// Flat or not.
         slope: Slope = Slope::Ring, "Fill with", Slope::KIND, "";
-        /// One radius.
         radius1: Decimal = Decimal::ONE, "First radius", RADIUS, "With 0 there is no hole.";
-        /// The other radius.
         radius2: Decimal = Decimal::new(10, 0), "Second radius", RADIUS, "";
-        /// From the smaller to the larger radius.
         height: Decimal = Decimal::ONE, "Height", HEIGHT, "", when "slope" = ["cone"];
-        /// Whether a circle has 48 edges.
         fine: bool = false, "High resolution", Kind::Switch, "A circle has 48 edges instead of 16.";
-        /// How much of the circle.
         part: Part = Part::Whole, "Part of the circle", Part::KIND, "";
-        /// How many of the edges.
         segments: u32 = 4, "Edges of this part", Kind::Whole { least: 1, most: 48 }, "", when "part" = ["own"];
-        /// Which primitives.
         allowed: Allowed = Allowed::Existing, "Use", Allowed::KIND, "";
-        /// What if there are none.
         otherwise: Otherwise = Otherwise::Surfaces, "If nothing fits", Otherwise::KIND, "";
     }
 }
@@ -143,11 +128,6 @@ impl RingsAndCones {
 }
 
 impl Operation for RingsAndCones {
-    const ID: &'static str = "rings-and-cones";
-    const TITLE: &'static str = "Rings and cones";
-    const SECTION: Section = Section::Make;
-    const FORMERLY: &'static [&'static str] = &[];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let [a, b] = [self.radius1, self.radius2].map(|radius| radius.round_places(PLACES));
         let (from, to) = (a.min(b), a.max(b));

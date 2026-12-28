@@ -7,12 +7,11 @@ use mesh::{Vector, VertexKey};
 use crate::draft::{Corner, Draft, Extent, Piece, ShapeId};
 use crate::rectangles::join_triangles;
 use crate::settings::{Kind, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 settings! {
     /// Cuts edges into equal parts, together with everything that shares them.
     pub struct SplitLines {
-        /// How many parts every edge gets.
         parts: u32 = 2, "Parts", Kind::Whole { least: 2, most: 1000 }, "";
     }
 }
@@ -121,11 +120,6 @@ pub(crate) fn cut_edges(draft: &mut Draft, edges: &HashSet<[Corner; 2]>, cut: &C
 }
 
 impl Operation for SplitLines {
-    const ID: &'static str = "split-lines";
-    const TITLE: &'static str = "Split lines";
-    const SECTION: Section = Section::Edges;
-    const FORMERLY: &'static [&'static str] = &["Split edges"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let selected = Extent::Selection.shapes(&draft, |_| true);

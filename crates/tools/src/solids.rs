@@ -5,12 +5,11 @@ use ldraw::{Change, Compiled, Edit, LineId, Meaning, Place, Shape, Solid, SolidD
 use mesh::Vector;
 
 use crate::settings::{choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 choice! {
     /// Which bodies are written as triangles.
     pub enum Bodies {
-        /// All that the part shows.
         All = "all", "All";
         /// Those that something selected is a part of.
         Selected = "selected", "Selected";
@@ -20,17 +19,11 @@ choice! {
 settings! {
     /// Writes solid bodies as triangles, in the place of the lines that show them.
     pub struct CombineSolids {
-        /// Which bodies.
         bodies: Bodies = Bodies::All, "Bodies", Bodies::KIND, "";
     }
 }
 
 impl Operation for CombineSolids {
-    const ID: &'static str = "combine-solids";
-    const TITLE: &'static str = "Combine solids";
-    const SECTION: Section = Section::Cut;
-    const FORMERLY: &'static [&'static str] = &["CSG", "Inline"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let is_shown =
             |meaning: &Meaning| matches!(meaning, Meaning::Solid(solid) if matches!(**solid, Solid::Compile(_)));

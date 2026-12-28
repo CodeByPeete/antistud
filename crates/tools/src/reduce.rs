@@ -5,7 +5,7 @@ use mesh::Vector;
 
 use crate::draft::{Corner, Draft, Extent, Piece};
 use crate::settings::{Kind, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section};
+use crate::tool::{Count, Input, Operation, Output, Refusal};
 use crate::triangles::split_quads;
 
 /// How many degrees a surface may turn.
@@ -14,7 +14,6 @@ const TURN: f64 = 3.0;
 settings! {
     /// Leaves out points that the form of a part doesn't need.
     pub struct Reduce {
-        /// Whether edges between two colours stay.
         keep_colours: bool = false, "Keep patterns", Kind::Switch, "Edges between two colours stay where they are.";
     }
 }
@@ -51,11 +50,6 @@ fn target(draft: &Draft, corner: Corner, keep_colours: bool) -> Option<Corner> {
 }
 
 impl Operation for Reduce {
-    const ID: &'static str = "reduce";
-    const TITLE: &'static str = "Use fewer triangles";
-    const SECTION: Section = Section::Clean;
-    const FORMERLY: &'static [&'static str] = &["Mesh Reducer"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let faces = Extent::Part.faces(&draft)?;

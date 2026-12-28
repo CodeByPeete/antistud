@@ -6,7 +6,7 @@ use mesh::{Join, Near, Vector, VertexKey, divide};
 
 use crate::crossing::finished;
 use crate::settings::{Kind, settings};
-use crate::tool::{Count, Hidden, Input, Operation, Output, Refusal, Section};
+use crate::tool::{Count, Hidden, Input, Operation, Output, Refusal};
 
 /// Shorter cuts don't count.
 const SAME: f64 = 1e-4;
@@ -16,12 +16,9 @@ const ASIDE: Vector = Vector([1.34, -0.77, 2.0]);
 settings! {
     /// Cuts selected surfaces and lines where other surfaces that are shown go through them.
     pub struct CutCrossing {
-        /// Whether the shapes of used files cut too.
         subfiles: bool = true, "Subfiles cut too", Kind::Switch, "";
-        /// Whether pieces get colours that say where they are.
         colours: bool = false, "Colour by position", Kind::Switch,
             "Surfaces: 11 inside of a body, 14 outside, 7 not known. Lines: 1, 28 and 0.";
-        /// Whether only the result is shown afterwards.
         alone: bool = false, "Hide the rest", Kind::Switch, "Hides all other surfaces and subfiles.";
     }
 }
@@ -112,11 +109,6 @@ fn colour(piece: &Shape, faces: &[Vec<Vector>]) -> Colour {
 }
 
 impl Operation for CutCrossing {
-    const ID: &'static str = "cut-crossing";
-    const TITLE: &'static str = "Cut where faces cross";
-    const SECTION: Section = Section::Cut;
-    const FORMERLY: &'static [&'static str] = &["Intersector"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let selected: Vec<_> = input.selected_shapes().filter(|(_, shape)| can_cut(shape.kind())).collect();
         if selected.is_empty() {

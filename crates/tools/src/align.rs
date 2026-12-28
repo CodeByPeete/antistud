@@ -6,7 +6,7 @@ use mesh::{Placement, VertexKey};
 
 use crate::settings::{Axes, Kind, Start, Unit, choice, settings};
 use crate::sound::sound;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 const VIEW_HELP: &str = "Left, right, top and bottom are meant as seen from here.";
 const TOGETHER_HELP: &str = "Selected shapes that share a point move as one, and others that share a point follow.";
@@ -14,17 +14,11 @@ const TOGETHER_HELP: &str = "Selected shapes that share a point move as one, and
 choice! {
     /// The side of things that is lined up.
     pub enum Side {
-        /// Their left ends.
         Left = "left", "Left edges";
-        /// Their middles from left to right.
         Centre = "centre", "Centres, left to right";
-        /// Their right ends.
         Right = "right", "Right edges";
-        /// Their upper ends.
         Top = "top", "Top edges";
-        /// Their middles from top to bottom.
         Middle = "middle", "Middles, top to bottom";
-        /// Their lower ends.
         Bottom = "bottom", "Bottom edges";
     }
 }
@@ -32,21 +26,13 @@ choice! {
 choice! {
     /// What gets the same distance.
     pub enum Spacing {
-        /// The left ends.
         Left = "left", "Left edges";
-        /// The middles from left to right.
         Centre = "centre", "Centres, left to right";
-        /// The right ends.
         Right = "right", "Right edges";
-        /// The room between them from left to right.
         Across = "across", "Gaps, left to right";
-        /// The upper ends.
         Top = "top", "Top edges";
-        /// The middles from top to bottom.
         Middle = "middle", "Middles, top to bottom";
-        /// The lower ends.
         Bottom = "bottom", "Bottom edges";
-        /// The room between them from top to bottom.
         Down = "down", "Gaps, top to bottom";
     }
 }
@@ -54,11 +40,8 @@ choice! {
 settings! {
     /// Moves things so that one side of them is on one line.
     pub struct Align {
-        /// Which side.
         side: Side = Side::Left, "Line up", Side::KIND, "";
-        /// From where it is seen.
         view: Placement<Decimal> = Placement::IDENTITY, "Seen from", Kind::Frame, VIEW_HELP, start Start::View;
-        /// Whether connected shapes count as one thing.
         neighbours: bool = false, "Keep connected shapes together", Kind::Switch, TOGETHER_HELP,
             start Start::Neighbours;
     }
@@ -67,11 +50,8 @@ settings! {
 settings! {
     /// Moves things so that they are the same distance apart. The outer two stay.
     pub struct SpaceEvenly {
-        /// What has the same distance.
         spacing: Spacing = Spacing::Across, "Same distance between", Spacing::KIND, "";
-        /// From where it is seen.
         view: Placement<Decimal> = Placement::IDENTITY, "Seen from", Kind::Frame, VIEW_HELP, start Start::View;
-        /// Whether connected shapes count as one thing.
         neighbours: bool = false, "Keep connected shapes together", Kind::Switch, TOGETHER_HELP,
             start Start::Neighbours;
     }
@@ -80,13 +60,10 @@ settings! {
 settings! {
     /// Moves points to the nearest lines of a grid.
     pub struct SnapToGrid {
-        /// How far the lines of the grid are apart.
         size: Decimal = Decimal::ONE, "Grid",
             Kind::Number { least: Decimal::new(1, 6), most: Decimal::new(1_000_000, 0), unit: Unit::Length }, "",
             start Start::Grid;
-        /// Which coordinates change.
         axes: Axes = Axes::ALL, "Change", Kind::Axes, "";
-        /// Whether shapes with common points follow.
         neighbours: bool = false, "Move neighbours too", Kind::Switch, "Shapes that share a point follow with it.",
             start Start::Neighbours;
     }
@@ -228,18 +205,6 @@ fn whole(number: usize) -> Decimal {
 }
 
 impl Operation for Align {
-    const ID: &'static str = "align";
-    const TITLE: &'static str = "Align";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &[
-        "Align Left Edges",
-        "Align Horizontal Centers",
-        "Align Right Edges",
-        "Align Top Edges",
-        "Align Vertical Centers",
-        "Align Bottom Edges",
-    ];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let [right, down, _] = self.view.matrix.columns();
         let (direction, edge) = match self.side {
@@ -271,20 +236,6 @@ impl Operation for Align {
 }
 
 impl Operation for SpaceEvenly {
-    const ID: &'static str = "space-evenly";
-    const TITLE: &'static str = "Space evenly";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &[
-        "Distribute Left Edges",
-        "Distribute Horizontal Centers",
-        "Distribute Right Edges",
-        "Distribute Horizontally",
-        "Distribute Top Edges",
-        "Distribute Vertical Centers",
-        "Distribute Bottom Edges",
-        "Distribute Vertically",
-    ];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let [right, down, _] = self.view.matrix.columns();
         let (direction, edge) = match self.spacing {
@@ -330,11 +281,6 @@ impl Operation for SpaceEvenly {
 }
 
 impl Operation for SnapToGrid {
-    const ID: &'static str = "snap-to-grid";
-    const TITLE: &'static str = "Snap to grid";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &["Snap To Grid"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut grip = input.grip(self.neighbours, Tidy::Usual);
         if grip.is_empty() {

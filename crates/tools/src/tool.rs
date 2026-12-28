@@ -235,15 +235,6 @@ impl Section {
 
 /// The settings of a tool, which know how to do its work.
 pub trait Operation: Settings {
-    /// The lasting name of the tool.
-    const ID: &'static str;
-    /// What people read.
-    const TITLE: &'static str;
-    /// What it is for.
-    const SECTION: Section;
-    /// What it was called in the original program, to find it by.
-    const FORMERLY: &'static [&'static str];
-
     /// Does the work.
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal>;
 }
@@ -257,7 +248,7 @@ pub struct Tool {
     pub title: &'static str,
     /// What it is for.
     pub section: Section,
-    /// What it was called in the original program.
+    /// What it was called in the original program, to find it by.
     pub formerly: &'static [&'static str],
     /// What can be set.
     pub fields: &'static [Field],
@@ -285,12 +276,17 @@ impl Tool {
         crate::TOOLS.iter().find(|tool| tool.id == id)
     }
 
-    pub(crate) const fn of<O: Operation>() -> Self {
+    pub(crate) const fn of<O: Operation>(
+        id: &'static str,
+        title: &'static str,
+        section: Section,
+        formerly: &'static [&'static str],
+    ) -> Self {
         Self {
-            id: O::ID,
-            title: O::TITLE,
-            section: O::SECTION,
-            formerly: O::FORMERLY,
+            id,
+            title,
+            section,
+            formerly,
             fields: O::FIELDS,
             usual: || O::default().write(),
             check: |setup| O::read(setup).map(drop),

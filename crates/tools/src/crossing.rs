@@ -7,7 +7,7 @@ use mesh::{Near, VertexKey, united};
 
 use crate::settings::{choice, settings};
 use crate::sound::{rounded_point, sound};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section};
+use crate::tool::{Count, Input, Operation, Output, Refusal};
 use crate::{Scope, keyed};
 
 /// Shorter lines are left out.
@@ -20,17 +20,11 @@ const PLACES: i32 = 6;
 settings! {
     /// Adds edges where surfaces go through each other.
     pub struct CrossingEdges {
-        /// Which surfaces count.
         scope: Scope = Scope::Selection, "Work on", Scope::KIND, "";
     }
 }
 
 impl Operation for CrossingEdges {
-    const ID: &'static str = "crossing-edges";
-    const TITLE: &'static str = "Edges where parts cross";
-    const SECTION: Section = Section::Edges;
-    const FORMERLY: &'static [&'static str] = &["Isecalc"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let shapes = input.flattened().shapes;
         let mut files = Vec::new();
@@ -96,9 +90,7 @@ pub(crate) fn neighbours(faces: &[&[Point]], progress: &dyn Fn(f32)) -> impl Ite
 choice! {
     /// What lines meet.
     pub enum Meeting {
-        /// Other lines.
         Lines = "lines", "Other lines";
-        /// Surfaces.
         Surfaces = "surfaces", "Surfaces";
     }
 }
@@ -106,9 +98,7 @@ choice! {
 choice! {
     /// One of two lines.
     pub enum Reference {
-        /// The one that comes first in the part.
         First = "first", "The first line";
-        /// The one that comes last in the part.
         Last = "last", "The last line";
     }
 }
@@ -116,22 +106,14 @@ choice! {
 settings! {
     /// Adds points where lines cross each other or go through surfaces.
     pub struct CrossingPoints {
-        /// What the lines meet.
         with: Meeting = Meeting::Lines, "Lines cross", Meeting::KIND,
             "Selected ones, or all of them if none are selected.";
-        /// On which line a point is if both only pass each other.
         on: Reference = Reference::Last, "Points are on", Reference::KIND,
             "Two lines may pass each other without touching.", when "with" = ["lines"];
     }
 }
 
 impl Operation for CrossingPoints {
-    const ID: &'static str = "crossing-points";
-    const TITLE: &'static str = "Points where lines cross";
-    const SECTION: Section = Section::Edges;
-    const FORMERLY: &'static [&'static str] =
-        &["Intersection points between lines", "Intersection points with surfaces"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let shapes = input.flattened().shapes;
         let lines = selected_or_all(input, &shapes, |kind| kind == ShapeKind::Line);

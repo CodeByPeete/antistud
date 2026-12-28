@@ -325,38 +325,21 @@ impl SettingValue for Axes {
     }
 }
 
-/// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`. Behind the help there may be
+/// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`. The label documents them too,
+/// so only what it can't say needs a comment. Behind the help there may be
 /// `when "field" = ["value"]` or `!=` for a setting that doesn't always count, and `start Start::…` for one that begins with
 /// something else than its usual value.
 #[macro_export]
 macro_rules! settings {
     (@holds =) => { true };
     (@holds !=) => { false };
-    ($(#[$about:meta])* pub struct $name:ident {}) => {
-        $(#[$about])*
-        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-        pub struct $name;
-
-        impl $crate::Settings for $name {
-            const FIELDS: &'static [$crate::Field] = &[];
-
-            fn write(&self) -> $crate::Setup {
-                $crate::Setup::new()
-            }
-
-            fn read(setup: &$crate::Setup) -> Result<Self, $crate::WrongSetting> {
-                let wrong = setup.keys().next().map(|id| $crate::WrongSetting { id: id.clone() });
-                wrong.map_or(Ok(Self), Err)
-            }
-        }
-    };
     ($(#[$about:meta])* pub struct $name:ident {
         $($(#[$doc:meta])* $field:ident: $type:ty = $value:expr, $label:literal, $kind:expr, $help:expr
             $(, when $when:literal $is:tt $values:expr)? $(, start $start:expr)?;)*
     }) => {
         $(#[$about])*
         #[derive(Clone, Debug, PartialEq)]
-        pub struct $name { $($(#[$doc])* pub $field: $type,)* }
+        pub struct $name { $(#[doc = $label] $(#[$doc])* pub $field: $type,)* }
 
         impl Default for $name {
             fn default() -> Self {
@@ -379,34 +362,32 @@ macro_rules! settings {
                 },)*];
 
             fn write(&self) -> $crate::Setup {
-                use $crate::SettingValue;
-                [$((stringify!($field).to_owned(), self.$field.write()),)*].into()
+                [$((stringify!($field).to_owned(), $crate::SettingValue::write(&self.$field)),)*].into()
             }
 
             fn read(setup: &$crate::Setup) -> Result<Self, $crate::WrongSetting> {
-                let mut settings = Self::default();
-                for (id, text) in setup {
-                    match id.as_str() {
+                #[allow(unused_mut, unused_variables, reason = "some have no fields")]
+                setup.iter().try_fold(Self::default(), |mut settings, (id, text)| {
+                    let read = match id.as_str() {
                         $(stringify!($field) => {
-                            settings.$field = $crate::SettingValue::read(text, &$kind)
-                                .ok_or_else(|| $crate::WrongSetting { id: id.clone() })?;
+                            $crate::SettingValue::read(text, &$kind).map(|value| settings.$field = value)
                         })*
-                        _ => return Err($crate::WrongSetting { id: id.clone() }),
-                    }
-                }
-                Ok(settings)
+                        _ => None,
+                    };
+                    read.map(|()| settings).ok_or_else(|| $crate::WrongSetting { id: id.clone() })
+                })
             }
         }
     };
 }
 pub(crate) use settings;
 
-/// Defines a setting that is one of several values: `Value = "id", "Label";`.
+/// Defines a setting that is one of several values: `Value = "id", "Label";`. The label documents them too.
 macro_rules! choice {
     ($(#[$about:meta])* pub enum $name:ident { $($(#[$doc:meta])* $value:ident = $id:literal, $label:literal;)* }) => {
         $(#[$about])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-        pub enum $name { $($(#[$doc])* $value,)* }
+        pub enum $name { $(#[doc = $label] $(#[$doc])* $value,)* }
 
         impl $name {
             /// The kind of a setting with this type.

@@ -4,31 +4,22 @@ use mesh::Placement;
 
 use crate::settings::{Axes, Kind, Start, settings};
 use crate::sound::{rounded, rounded_point};
-use crate::tool::{Input, Operation, Output, Refusal, Section};
+use crate::tool::{Input, Operation, Output, Refusal};
 
 const PLACES: Kind = Kind::Whole { least: 0, most: 32 };
 
 settings! {
     /// Rounds the coordinates and matrices of what is selected.
     pub struct Round {
-        /// Places of coordinates.
         coordinates: u32 = 3, "Places of coordinates", PLACES, "";
-        /// Places of the matrices of subparts.
         matrices: u32 = 5, "Places of matrices", PLACES, "How exactly subparts are turned and scaled.";
-        /// Which coordinates are rounded.
         axes: Axes = Axes::ALL, "Round", Kind::Axes, "";
-        /// Whether shapes with common points follow.
         neighbours: bool = false, "Move neighbours too", Kind::Switch, "Shapes that share a point follow with it.",
             start Start::Neighbours;
     }
 }
 
 impl Operation for Round {
-    const ID: &'static str = "round";
-    const TITLE: &'static str = "Round numbers";
-    const SECTION: Section = Section::Clean;
-    const FORMERLY: &'static [&'static str] = &["Round Selection"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut grip = input.grip(self.neighbours, Tidy::Usual);
         if grip.is_empty() {

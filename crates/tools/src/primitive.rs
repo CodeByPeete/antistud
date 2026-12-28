@@ -5,12 +5,11 @@ use ldraw::primitive::{Band, Form, Primitive, Side, Torus};
 use ldraw::{Change, Document, Drawn, Edit, Place, Shape, ShapeKind};
 
 use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
-use crate::tool::{Count, Input, NewFile, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, NewFile, Operation, Output, Refusal, Select};
 
 choice! {
     /// What a primitive looks like.
     pub enum Look {
-        /// Edges around a circle.
         Circle = "circle", "Circle";
         /// Between two circles in a plane.
         Ring = "ring", "Ring";
@@ -18,9 +17,7 @@ choice! {
         Cone = "cone", "Cone";
         /// A ring with a round cross section.
         Torus = "torus", "Torus";
-        /// A tube.
         Cylinder = "cylinder", "Cylinder";
-        /// A tube without conditional lines.
         PlainCylinder = "plain-cylinder", "Cylinder without conditional lines";
         /// A tube cut by a slope.
         SlopedCylinder = "sloped-cylinder", "Cylinder, sloped";
@@ -28,9 +25,7 @@ choice! {
         ConvexSlopedCylinder = "convex-sloped-cylinder", "Cylinder, sloped the other way";
         /// A tube that gets higher all around.
         HelicalCylinder = "helical-cylinder", "Cylinder, helical";
-        /// The edge of that.
         HelicalEdge = "helical-edge", "Edge of a helical cylinder";
-        /// A filled circle.
         Disc = "disc", "Disc";
         /// The square around a disc without the disc.
         NegativeDisc = "negative-disc", "Disc negative";
@@ -40,7 +35,6 @@ choice! {
         Chord = "chord", "Chord";
         /// A polygon with 16 sides around a disc without the disc.
         Tangent = "tangent", "Disc negative, tangent";
-        /// An eighth of a ball.
         Sphere = "sphere", "Eighth of a sphere";
     }
 }
@@ -50,11 +44,9 @@ choice! {
     pub enum Detail {
         /// 8, for studs seen from far away.
         Low = "8", "8, low";
-        /// 16, the usual number.
         Normal = "16", "16, normal";
         /// 48, for large and transparent parts.
         High = "48", "48, high";
-        /// Any other number.
         Own = "own", "Other";
     }
 }
@@ -62,15 +54,10 @@ choice! {
 choice! {
     /// How much of the circle is made.
     pub enum Part {
-        /// A quarter.
         Quarter = "1-4", "A quarter";
-        /// A half.
         Half = "2-4", "A half";
-        /// Three quarters.
         ThreeQuarters = "3-4", "Three quarters";
-        /// All of it.
         Whole = "4-4", "All of it";
-        /// Any number of edges.
         Own = "own", "Other";
     }
 }
@@ -91,11 +78,8 @@ impl Part {
 choice! {
     /// Which part of a torus is made.
     pub enum TorusSide {
-        /// The quarter that faces the middle.
         Inside = "inside", "Inside";
-        /// The quarter that faces outwards.
         Outside = "outside", "Outside";
-        /// The whole tube.
         Tube = "tube", "Whole tube";
     }
 }
@@ -106,32 +90,19 @@ const RADIUS: Kind = Kind::Number { least: Decimal::new(1, 4), most: Decimal::ne
 settings! {
     /// Makes a round primitive: circles, discs, rings, cones, cylinders, tori.
     pub struct MakePrimitive {
-        /// What it looks like.
         look: Look = Look::Circle, "Shape", Look::KIND, "";
-        /// Edges of a full circle.
         detail: Detail = Detail::Normal, "Edges of a full circle", Detail::KIND, "";
-        /// Edges of a full circle, if it is another number.
         divisions: u32 = 16, "Number of edges", EDGES, "", when "detail" = ["own"];
-        /// How much of the circle.
         part: Part = Part::Quarter, "Part of the circle", Part::KIND, "", when "look" != ["sphere"];
-        /// How many of the edges.
         segments: u32 = 4, "Edges of this part", Kind::Whole { least: 1, most: 360 }, "", when "part" = ["own"];
-        /// The inner radius.
         size: Decimal = Decimal::ONE, "Inner radius", RADIUS, "", when "look" = ["ring", "cone"];
-        /// From the inner to the outer radius.
         width: Decimal = Decimal::ONE, "Width", RADIUS, "", when "look" = ["ring", "cone"];
-        /// Which part of the tube.
         side: TorusSide = TorusSide::Outside, "Part of the tube", TorusSide::KIND, "", when "look" = ["torus"];
-        /// The radius of the torus.
         major: Decimal = Decimal::TWO, "Radius", RADIUS, "From the middle to the middle of the tube.",
             when "look" = ["torus"];
-        /// The radius of its tube.
         minor: Decimal = Decimal::ONE, "Radius of the tube", RADIUS, "", when "look" = ["torus"];
-        /// Whether the tube has another number of edges.
         mixed: bool = false, "Other number of edges for the tube", Kind::Switch, "", when "look" = ["torus"];
-        /// The edges of the tube.
         across: u32 = 16, "Edges around the tube", EDGES, "", when "mixed" = ["true"];
-        /// Whether corners go clockwise.
         clockwise: bool = false, "Clockwise", Kind::Switch, "For parts whose corners go clockwise around the front.";
     }
 }
@@ -189,11 +160,6 @@ impl MakePrimitive {
 }
 
 impl Operation for MakePrimitive {
-    const ID: &'static str = "primitive";
-    const TITLE: &'static str = "Primitive";
-    const SECTION: Section = Section::Make;
-    const FORMERLY: &'static [&'static str] = &["PrimGen2"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         if self.look == Look::Torus && self.side == TorusSide::Inside && self.major <= self.minor {
             return Err(Refusal::Impossible(

@@ -2,7 +2,7 @@ use ldraw::{Change, Fault, Line, Meaning};
 
 use crate::draft::Draft;
 use crate::settings::settings;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section};
+use crate::tool::{Count, Input, Operation, Output, Refusal};
 
 settings! {
     /// Removes shapes that are only a point or a line, and makes triangles of quads with only three corners.
@@ -10,11 +10,6 @@ settings! {
 }
 
 impl Operation for RemoveBroken {
-    const ID: &'static str = "remove-broken";
-    const TITLE: &'static str = "Remove broken shapes";
-    const SECTION: Section = Section::Clean;
-    const FORMERLY: &'static [&'static str] = &["Remove identical vertices"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         // A line that was written with both ends at the same point isn't even read as a shape.

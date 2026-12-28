@@ -7,18 +7,15 @@ use mesh::{Bounds, Vector};
 
 use crate::primitive::made;
 use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
-use crate::tool::{Input, Operation, Output, Refusal, Section};
+use crate::tool::{Input, Operation, Output, Refusal};
 use fonts::Letter;
 pub use fonts::{Fonts, Unreadable};
 
 choice! {
     /// What is behind the letters.
     pub enum Background {
-        /// A rectangle behind the whole text.
         One = "one", "One for the whole text";
-        /// A rectangle behind every letter.
         Each = "each", "One for each letter";
-        /// Nothing.
         None = "none", "None";
     }
 }
@@ -36,16 +33,11 @@ const CORNERS: usize = 200_000;
 settings! {
     /// Writes a text with triangles.
     pub struct MakeText {
-        /// What to write.
         text: String = String::new(), "Text", Kind::Text, "";
-        /// The font.
         font: String = Fonts::BUILT_IN.to_owned(), "Font", Kind::Font, "";
-        /// The size of the font.
         size: u32 = 32, "Font size", Kind::Whole { least: 1, most: 1000 },
             "Curves are divided at this size. The height says how large the text gets.";
-        /// The colour of the letters.
         colour: Colour = Colour::Direct([0x19, 0x19, 0x19]), "Colour", Kind::Colour, "";
-        /// The height of the letters.
         height: Decimal = Decimal::new(100, 0), "Height",
             Kind::Number { least: Decimal::new(1, 4), most: Decimal::new(10000, 0), unit: Unit::Length },
             "The height of the highest letter.";
@@ -53,9 +45,7 @@ settings! {
         flatness: Decimal = Decimal::new(2, 1), "Coarseness of curves",
             Kind::Number { least: Decimal::ZERO, most: Decimal::new(1000, 0), unit: Unit::None },
             "The largest distance from a curve to its straight lines, at the size of the font.";
-        /// What is behind the letters.
         background: Background = Background::One, "Background", Background::KIND, "";
-        /// Around the letters.
         margin: Decimal = Decimal::ONE, "Margin",
             Kind::Number { least: Decimal::ZERO, most: Decimal::new(100, 0), unit: Unit::Percent },
             "Of the width and the height of what is in front.", when "background" = ["one", "each"];
@@ -100,11 +90,6 @@ impl MakeText {
 }
 
 impl Operation for MakeText {
-    const ID: &'static str = "text";
-    const TITLE: &'static str = "Text";
-    const SECTION: Section = Section::Make;
-    const FORMERLY: &'static [&'static str] = &["Txt2Dat"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let text = self.text.trim();
         if text.is_empty() {

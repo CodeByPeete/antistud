@@ -6,17 +6,14 @@ use mesh::{Near, Vector};
 
 use crate::draft::{Corner, Draft, Extent, Piece};
 use crate::settings::{Kind, Unit, choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 use crate::{Selection, keyed};
 
 choice! {
     /// What points are joined with.
     pub enum Onto {
-        /// With each other, in the middle between them.
         Own = "own", "Each other";
-        /// With points of the files that the part uses, which stay where they are.
         Files = "files", "Points of used files";
-        /// First with each other, then with those of files.
         Both = "both", "Both";
     }
 }
@@ -26,13 +23,9 @@ const LENGTH: Kind = Kind::Number { least: Decimal::ZERO, most: Decimal::new(100
 settings! {
     /// Joins points that are nearly at the same place.
     pub struct JoinClosePoints {
-        /// What they are joined with.
         onto: Onto = Onto::Own, "Join with", Onto::KIND, "";
-        /// Points of the part that are nearer to each other are joined.
         distance: Decimal = Decimal::new(5, 3), "Nearer than", LENGTH, "", when "onto" = ["own", "both"];
-        /// Points that are nearer to one of a file go there.
         file_distance: Decimal = Decimal::new(5, 3), "Nearer to files than", LENGTH, "", when "onto" = ["files", "both"];
-        /// Which points count.
         scope: Extent = Extent::Part, "Work on", Extent::KIND, "";
     }
 }
@@ -73,11 +66,6 @@ fn groups(
 }
 
 impl Operation for JoinClosePoints {
-    const ID: &'static str = "unify";
-    const TITLE: &'static str = "Join close points";
-    const SECTION: Section = Section::Clean;
-    const FORMERLY: &'static [&'static str] = &["Unificator"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let chosen = self.scope.corners(&draft)?;

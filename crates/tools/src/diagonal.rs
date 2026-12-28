@@ -4,7 +4,7 @@ use ldraw::{Colour, Shape, ShapeKind};
 
 use crate::draft::{Draft, Extent, Pair, Piece, ShapeId};
 use crate::settings::settings;
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 settings! {
     /// Turns the common side of two triangles, so that it joins their other corners.
@@ -42,11 +42,6 @@ fn turn(draft: &mut Draft, pair: &Pair) -> Vec<ShapeId> {
 }
 
 impl Operation for TurnDiagonal {
-    const ID: &'static str = "turn-diagonal";
-    const TITLE: &'static str = "Turn diagonal";
-    const SECTION: Section = Section::Faces;
-    const FORMERLY: &'static [&'static str] = &["Flip/Rotate vertices"];
-
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let selected = Extent::Selection.shapes(&draft, |_| true);
