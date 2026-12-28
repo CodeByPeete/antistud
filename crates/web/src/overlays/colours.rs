@@ -3,7 +3,7 @@ use ldraw::Colour;
 
 use super::Dialog;
 use crate::app::use_app;
-use crate::controls::SearchField;
+use crate::controls::{Row, SearchField};
 
 /// All colours by name. One press takes a colour.
 #[component]
@@ -21,16 +21,15 @@ pub fn ColourTable() -> Element {
             SearchField { hint: "Name or number", words }
             div { class: "list",
                 for (code , paint) in found {
-                    button {
+                    Row {
                         key: "{code}",
-                        class: "row",
-                        onclick: move |_| {
+                        text: paint.name.clone(),
+                        note: "{code}",
+                        onclick: move |()| {
                             app.overlay.set(None);
                             app.take_colour(Colour::Code(code));
                         },
                         i { class: "sample", style: crate::panels::background(paint.surface, paint.opacity) }
-                        span { "{paint.name}" }
-                        small { "{code}" }
                     }
                 }
             }

@@ -12,6 +12,10 @@ table! {
     });
     "paste" "Paste" [] ["Ctrl+V"] |editor| editor.part().is_some() && !editor.clip().is_empty(),
         does!(|editor, viewing| editor.paste(&editor.clip().clone(), viewing));
+    "duplicate" "Duplicate" [] [] has_selection, does!(|editor, viewing| {
+        editor.paste(&editor.selected_lines()?, viewing)?;
+        Ok("Copy is on top, drag it away")
+    });
 }
 
 /// Copies what is selected, here and for other programs.

@@ -408,7 +408,7 @@ impl Places {
     /// The largest size of the letters of the text.
     pub const LARGEST_TEXT: u8 = 2;
     /// The smallest and the largest share of the room that the text can have.
-    const SHARES: [f64; 2] = [0.05, 0.95];
+    pub const SHARES: [f64; 2] = [0.05, 0.95];
 
     fn repaired(self) -> Self {
         let [least, most] = Self::SHARES;

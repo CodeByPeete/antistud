@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use editor::{PREFERENCES, Preference, Screen, Section, commands};
+use editor::{Command, PREFERENCES, Preference, Screen, Section, commands};
 
 use super::Dialog;
 use crate::app::{App, Overlay, use_app};
@@ -7,10 +7,10 @@ use crate::controls::Row;
 use crate::panels::Setting;
 
 /// What else has to do with settings, by heading.
-const MORE: &[(&str, &[&str])] = &[
+const MORE: [(&str, &[Command]); 2] = [
     (
         "Where files are",
-        &[
+        commands![
             "open-project",
             "new-project",
             "rename-project",
@@ -23,7 +23,7 @@ const MORE: &[(&str, &[&str])] = &[
             "usual-colours",
         ],
     ),
-    ("All settings", &["keys", "save-settings", "load-settings", "reset-settings"]),
+    ("All settings", commands!["keys", "save-settings", "load-settings", "reset-settings"]),
 ];
 
 /// One preference that can be changed. It counts at once.
@@ -52,7 +52,7 @@ pub fn Choose(id: &'static str) -> Element {
 /// All settings.
 #[component]
 pub fn AllSettings() -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let project = app.editor.read().project.clone();
     rsx! {
         Dialog { title: "Settings", is_wide: true,
@@ -68,18 +68,15 @@ pub fn AllSettings() -> Element {
                 for (title , items) in MORE {
                     section { key: "{title}",
                         h3 { "{title}" }
-                        if *title == "Where files are" {
+                        if title == "Where files are" {
                             p { class: "note", "This is the project {project}." }
                         }
-                        for command in items.iter().filter_map(|id| commands().find(|known| known.id == *id)) {
+                        for command in items.iter().copied() {
                             Row {
                                 key: "{command.id}",
                                 icon: command.id,
                                 text: command.title,
-                                onclick: move |()| {
-                                    app.overlay.set(None);
-                                    app.run(command.id);
-                                },
+                                onclick: move |()| app.choose_command(command),
                             }
                         }
                     }

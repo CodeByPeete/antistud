@@ -68,6 +68,23 @@ macro_rules! form {
     };
 }
 
+/// The [`Command`] with this name, or the first one whose name begins like this if it ends in `-`. It doesn't compile
+/// if there is none.
+#[macro_export]
+macro_rules! command {
+    ($name:literal) => {
+        const { $crate::Command::known($name) }
+    };
+}
+
+/// Several commands by their names, see [`command!`](crate::command).
+#[macro_export]
+macro_rules! commands {
+    [$($name:literal),* $(,)?] => {
+        const { &[$($crate::Command::known($name)),*] }
+    };
+}
+
 mod add;
 mod clipboard;
 mod edit;
@@ -171,7 +188,7 @@ pub struct Done {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
     /// Ask for the settings of a command, see [`Command::fields`], and give them to [`Editor::run_with`].
-    Ask(&'static str),
+    Ask(Command),
     /// Show something that lies over the page.
     Show(Screen),
     /// Let the user choose files and open them.
@@ -304,6 +321,16 @@ impl<T: Into<Self>> From<Option<T>> for Done {
     }
 }
 
+/// Whether a name is this one, or its beginning up to a `-`.
+const fn is_meant(name: &str, id: &str) -> bool {
+    let (name, id) = (name.as_bytes(), id.as_bytes());
+    let mut at = 0;
+    while at < name.len() && at < id.len() && name[at] == id[at] {
+        at += 1;
+    }
+    at == name.len() && (at == id.len() || name[at - 1] == b'-')
+}
+
 const fn always(_: &Editor) -> bool {
     true
 }
@@ -321,33 +348,68 @@ fn has_lines(editor: &Editor) -> bool {
     editor.part().is_some_and(|part| !part.selection().lines.is_empty())
 }
 
+const GROUPS: &[&[Command]] = &[
+    file::COMMANDS,
+    edit::COMMANDS,
+    text::COMMANDS,
+    clipboard::COMMANDS,
+    select::COMMANDS,
+    add::COMMANDS,
+    handles::COMMANDS,
+    moving::COMMANDS,
+    pictures::COMMANDS,
+    view::COMMANDS,
+];
+
 /// Everything the user can do.
 pub fn commands() -> impl Iterator<Item = Command> {
-    let tool = |tool: &'static Tool| Command {
-        id: tool.id,
-        title: tool.title,
-        formerly: tool.formerly,
-        group: Group::Tool,
-        keys: &[],
-        ready: has_part,
-        action: Action::Try(tool),
-    };
-    let groups = [
-        file::COMMANDS,
-        edit::COMMANDS,
-        text::COMMANDS,
-        clipboard::COMMANDS,
-        select::COMMANDS,
-        add::COMMANDS,
-        handles::COMMANDS,
-        moving::COMMANDS,
-        pictures::COMMANDS,
-        view::COMMANDS,
-    ];
-    groups.into_iter().flatten().copied().chain(TOOLS.iter().map(tool))
+    GROUPS.iter().copied().flatten().copied().chain(TOOLS.iter().map(Command::of_tool))
 }
 
+/// It is the same command if it has the same name.
+impl PartialEq for Command {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl Eq for Command {}
+
 impl Command {
+    /// The one that tries a tool.
+    pub const fn of_tool(tool: &'static Tool) -> Self {
+        Self {
+            id: tool.id,
+            title: tool.title,
+            formerly: tool.formerly,
+            group: Group::Tool,
+            keys: &[],
+            ready: has_part,
+            action: Action::Try(tool),
+        }
+    }
+
+    /// Finds a command while the program is compiled, see [`command!`](crate::command).
+    #[doc(hidden)]
+    pub const fn known(name: &str) -> Self {
+        let mut group = 0;
+        while group < GROUPS.len() {
+            let mut at = 0;
+            while at < GROUPS[group].len() {
+                if is_meant(name, GROUPS[group][at].id) {
+                    return GROUPS[group][at];
+                }
+                at += 1;
+            }
+            group += 1;
+        }
+        let mut at = 0;
+        while !is_meant(name, TOOLS[at].id) {
+            at += 1;
+        }
+        Self::of_tool(&TOOLS[at])
+    }
+
     /// The command with this name.
     pub fn named(id: &str) -> Result<Self, Problem> {
         commands().find(|command| command.id == id).ok_or_else(|| Problem::UnknownCommand(id.to_owned()))
@@ -398,7 +460,7 @@ impl Editor {
     pub fn run(&mut self, viewing: &mut Viewing, id: &str) -> Result<Done, Problem> {
         let command = Command::named(id)?;
         if command.asks() {
-            return Ok(Request::Ask(command.id).into());
+            return Ok(Request::Ask(command).into());
         }
         self.run_with(viewing, id, &Setup::new())
     }

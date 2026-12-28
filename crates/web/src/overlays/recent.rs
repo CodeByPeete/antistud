@@ -1,10 +1,9 @@
 use dioxus::prelude::*;
-use editor::Home;
+use editor::{Home, command};
 use ldraw::Layer;
-use wasm_bindgen_futures::spawn_local;
 
 use super::Dialog;
-use crate::app::use_app;
+use crate::app::{soon, use_app};
 use crate::controls::{Icon, Row};
 
 /// The files that were open before.
@@ -23,7 +22,7 @@ pub fn RecentFiles(#[props(default = usize::MAX)] most: usize) -> Element {
                     let (project, home) = (project.clone(), home.clone());
                     move |_| {
                         app.overlay.set(None);
-                        spawn_local(app.open_again(project.clone(), home.clone()));
+                        soon(app.open_again(project.clone(), home.clone()));
                     }
                 },
                 Icon { name: "file" }
@@ -45,33 +44,24 @@ pub fn Projects() -> Element {
     let mut app = use_app();
     let projects = use_resource(move || app.projects());
     let has_files = app.settings.read().recent_files().next().is_some();
-    let begin = move |()| {
-        app.overlay.set(None);
-        app.run("new-project");
-    };
     rsx! {
         Dialog { title: "Open again",
             div { class: "list",
                 h3 { "Projects" }
                 for name in projects.read().clone().unwrap_or_default() {
-                    button {
+                    Row {
                         key: "{name}",
-                        class: "row",
-                        onclick: {
-                            let name = name.clone();
-                            move |_| {
-                                app.overlay.set(None);
-                                spawn_local(app.switch_project(name.clone()));
-                            }
+                        icon: "folder",
+                        text: name.clone(),
+                        is_name: true,
+                        note: if name == app.editor.read().project { "open" } else { "" },
+                        onclick: move |()| {
+                            app.overlay.set(None);
+                            soon(app.switch_project(name.clone()));
                         },
-                        Icon { name: "folder" }
-                        span { translate: "no", "{name}" }
-                        if name == app.editor.read().project {
-                            small { "open" }
-                        }
                     }
                 }
-                Row { icon: "plus", text: "New project", onclick: begin }
+                Row { icon: "plus", text: "New project", onclick: move |()| app.choose_command(command!("new-project")) }
                 if has_files {
                     h3 { "Files" }
                 }

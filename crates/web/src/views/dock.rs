@@ -1,23 +1,20 @@
 use dioxus::prelude::*;
+use editor::{Command, command};
 
-use super::menus::{arrangement, command};
+use super::menus::arrangement;
 use crate::app::{use_app, use_viewing};
 use crate::controls::Icon;
 use crate::popover::{Menu, MenuButton};
 
 /// A button that lets the hand do what a command chooses. It isn't chosen as long as something is added.
 #[component]
-fn Choice(id: &'static str, icon: &'static str, onpress: EventHandler<(Modifiers, bool)>) -> Element {
-    let command = command(id);
-    let on = use_viewing(move |viewing| {
-        viewing.adding.is_none() && command.is_some_and(|command| command.is_on(viewing) == Some(true))
-    })();
-    let title = command.map(|command| command.title);
+fn Choice(command: Command, icon: &'static str, onpress: EventHandler<(Modifiers, bool)>) -> Element {
+    let on = use_viewing(move |viewing| viewing.adding.is_none() && command.is_on(viewing) == Some(true))();
     rsx! {
         button {
             class: if on { "on" },
-            title,
-            aria_label: title,
+            title: command.title,
+            aria_label: command.title,
             aria_pressed: on,
             onclick: move |event| onpress.call((event.modifiers(), on)),
             Icon { name: icon }
@@ -30,29 +27,34 @@ fn Choice(id: &'static str, icon: &'static str, onpress: EventHandler<(Modifiers
 pub fn Dock() -> Element {
     let app = use_app();
     let (is_adding, shift) = use_viewing(|viewing| (viewing.adding.is_some(), viewing.snap.steps().shift))();
-    let aims = [("aim-points", "point"), ("aim-edges", "line"), ("aim-faces", "face"), ("aim-subparts", "subpart")];
-    let acts = [("act-move", "move"), ("act-rotate", "rotate"), ("act-scale", "scale")];
+    let aims = [
+        (command!("aim-points"), "point"),
+        (command!("aim-edges"), "line"),
+        (command!("aim-faces"), "face"),
+        (command!("aim-subparts"), "subpart"),
+    ];
+    let acts = [(command!("act-move"), "move"), (command!("act-rotate"), "rotate"), (command!("act-scale"), "scale")];
     rsx! {
         div { class: "dock", role: "toolbar", aria_label: "Tools for the hand",
-            for (id, icon) in aims {
+            for (command, icon) in aims {
                 Choice {
-                    key: "{id}",
-                    id,
+                    key: "{icon}",
+                    command,
                     icon,
                     onpress: move |(keys, _): (Modifiers, _)| {
-                        app.run(id);
+                        app.run(command);
                         if keys.alt() {
                             let keeps = keys.ctrl() || keys.meta();
-                            app.run_at_once("deselect-kind", &[("keeps_subparts".to_owned(), keeps.to_string())].into());
+                            app.run_at_once(command!("deselect-kind"), &[("keeps_subparts".to_owned(), keeps.to_string())].into());
                         }
                     },
                 }
             }
             MenuButton { menu: Menu::Select, icon: "more" }
             i { class: "separator" }
-            for (id, icon) in acts {
+            for (command, icon) in acts {
                 // A second press leaves only the selecting.
-                Choice { key: "{id}", id, icon, onpress: move |(_, is_on)| app.run(if is_on { "act-select" } else { id }) }
+                Choice { key: "{icon}", command, icon, onpress: move |(_, is_on)| app.run(if is_on { command!("act-select") } else { command }) }
             }
             MenuButton { menu: Menu::Handles, icon: "more" }
             i { class: "separator" }

@@ -57,7 +57,7 @@ pub fn Over() -> Element {
         Some(Overlay::Popover(popover)) => rsx! { OpenPopover { popover } },
         Some(Overlay::Menu) => rsx! { menu::Menu {} },
         Some(Overlay::Question(question)) => rsx! { dialog::Ask { question } },
-        Some(Overlay::Form(command, reply)) => rsx! { form::Form { key: "{command}", command, reply } },
+        Some(Overlay::Form(command, reply)) => rsx! { form::Form { key: "{command.id}", command, reply } },
         Some(Overlay::Setting(id)) => rsx! { settings::OneSetting { id } },
         Some(Overlay::Text(title, name)) => rsx! { about::LibraryText { title, name } },
         Some(Overlay::Screen(screen)) => match screen {

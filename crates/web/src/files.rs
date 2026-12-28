@@ -4,7 +4,9 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use dioxus::prelude::{ReadableExt, WritableExt};
-use editor::{Copying, Errand, Home, News, Part, PartId, Recent, Saved, file_content, read_stl, shortcut_target, uses};
+use editor::{
+    Copying, Errand, Home, News, Part, PartId, Recent, Saved, command, file_content, read_stl, shortcut_target, uses,
+};
 use ldraw::{Document, FileKey, Found, Kind, Layer, Library};
 use store::{StoreError, entries};
 use wasm_bindgen::JsValue;
@@ -50,7 +52,7 @@ impl App {
 
     async fn open_chosen(self, file: Chosen) {
         let name = file.name.clone();
-        self.report(self.open_one(file).await.map_err(|error| format!("{name}: {error}")));
+        self.report_as(&name, self.open_one(file).await);
     }
 
     async fn open_one(mut self, file: Chosen) -> Result<(), StoreError> {
@@ -221,9 +223,9 @@ impl App {
     }
 
     /// Opens the file that a line of a part names.
-    pub async fn open_reference(self, name: &str) {
+    pub async fn open_reference(self, name: String) {
         self.places().await;
-        let found = self.editor.peek().library().find(name);
+        let found = self.editor.peek().library().find(&name);
         match found {
             Found::Here(file, _) | Found::NotLoaded(file) => self.open_file(file).await,
             Found::Missing => self.say(format!("{name} doesn't exist")),
@@ -238,13 +240,13 @@ impl App {
             let is_saved = if is_draft {
                 // Nobody has chosen its name yet.
                 self.editor.write().show(*part);
-                match self.fill("save-as").await {
+                match self.fill(command!("save-as")).await {
                     Some(done) => Box::pin(self.finish(done)).await,
                     None => false,
                 }
             } else {
                 let saved = self.save_one(*part).await;
-                self.report(saved.map_err(|error| format!("{} isn't saved: {error}", self.name(*part)))) == Some(true)
+                self.report_as(&format!("{} isn't saved", self.name(*part)), saved) == Some(true)
             };
             if !is_saved {
                 return false;

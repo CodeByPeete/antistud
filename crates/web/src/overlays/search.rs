@@ -1,12 +1,12 @@
 use dioxus::prelude::*;
-use editor::{PREFERENCES, commands, fit};
+use editor::{Command, PREFERENCES, commands, fit};
 use ldraw::{FileKey, Layer};
-use wasm_bindgen_futures::spawn_local;
 use web_sys::{ScrollIntoViewOptions, ScrollLogicalPosition};
 
 use super::Modal;
-use crate::app::{App, Overlay, use_app};
-use crate::controls::Icon;
+use crate::app::{App, Overlay, soon, use_app};
+use crate::controls::Row;
+use crate::page;
 use crate::words::said;
 
 /// How many files of the library the search shows.
@@ -24,7 +24,7 @@ struct Found {
 
 #[derive(Clone, Debug, PartialEq)]
 enum Goal {
-    Command(&'static str),
+    Command(Command),
     Setting(&'static str),
     File(FileKey),
 }
@@ -35,7 +35,7 @@ fn find(app: App, words: &str) -> Vec<Found> {
     let fitting = |title: &str, formerly: &[&str]| fit(words, &[&[&*said(title), title][..], formerly].concat());
     let commands = commands().filter_map(|command| {
         let found = Found {
-            goal: Goal::Command(command.id),
+            goal: Goal::Command(command),
             icon: command.id,
             name: command.title.to_owned(),
             note: settings.keys(&command).first().copied().unwrap_or_default().to_owned(),
@@ -85,9 +85,9 @@ pub fn Search() -> Element {
         }
         app.overlay.set(None);
         match &found.goal {
-            Goal::Command(id) => app.run(id),
+            Goal::Command(command) => app.run(*command),
             Goal::Setting(id) => app.overlay.set(Some(Overlay::Setting(id))),
-            Goal::File(file) => spawn_local(app.open_file(file.clone())),
+            Goal::File(file) => soon(app.open_file(file.clone())),
         }
     };
     let press = move |event: KeyboardEvent| {
@@ -119,14 +119,15 @@ pub fn Search() -> Element {
             }
             div { class: "list",
                 for (at , found) in found().into_iter().enumerate() {
-                    button {
-                        key: "{found.goal:?}",
-                        class: if at == chosen() { "row on" } else { "row" },
+                    Row {
+                        key: "{found.icon} {found.name} {found.note}",
+                        icon: found.icon,
+                        text: found.name.clone(),
+                        is_name: matches!(found.goal, Goal::File(_)),
+                        note: found.note.clone(),
+                        on: at == chosen(),
                         disabled: !found.is_ready,
-                        onclick: { let found = found.clone(); move |_| run(&found) },
-                        Icon { name: found.icon }
-                        span { translate: matches!(found.goal, Goal::File(_)).then_some("no"), "{found.name}" }
-                        small { "{found.note}" }
+                        onclick: move |()| run(&found),
                     }
                 }
             }
@@ -135,10 +136,10 @@ pub fn Search() -> Element {
 }
 
 /// Scrolls the list to the row that Enter would take.
-fn show_chosen() -> Option<()> {
-    let row = web_sys::window()?.document()?.query_selector(".commands .row.on").ok()??;
-    let options = ScrollIntoViewOptions::new();
-    options.set_block(ScrollLogicalPosition::Nearest);
-    row.scroll_into_view_with_scroll_into_view_options(&options);
-    Some(())
+fn show_chosen() {
+    if let Some(row) = page::find::<web_sys::Element>(".commands .row.on") {
+        let options = ScrollIntoViewOptions::new();
+        options.set_block(ScrollLogicalPosition::Nearest);
+        row.scroll_into_view_with_scroll_into_view_options(&options);
+    }
 }

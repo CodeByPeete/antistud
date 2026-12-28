@@ -82,7 +82,7 @@ impl App {
             }
             written = self.write_files(&files, "The project").await;
         }
-        if self.report(written.map_err(|error| format!("The files can't be kept: {error}"))).is_none() {
+        if self.report_as("The files can't be kept", written).is_none() {
             return;
         }
         let others = files.len() - 1;

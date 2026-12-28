@@ -15,7 +15,7 @@ use viewport::{Area, Direction, Layout, Viewpoint};
 use crate::app::{Overlay, use_app, use_viewing};
 use crate::controls::Splitter;
 use crate::popover::{Menu, Popover};
-pub use canvas::{Canvas, density, keep_graphics, next_frame, small_view};
+pub use canvas::{Canvas, density, keep_graphics, small_view};
 use dock::{Dock, ViewTools};
 pub use menus::{
     AddMenu, DisplayMenu, HandlesMenu, LayoutMenu, LengthFields, SelectMenu, SnapMenu, UnitsMenu, ViewMenu,

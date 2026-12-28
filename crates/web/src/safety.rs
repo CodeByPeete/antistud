@@ -8,11 +8,11 @@ use dioxus::prelude::*;
 use editor::{Home, Part, PartId, Problem, Safety, Unsaved};
 use ldraw::{Document, Kind, Layer};
 use store::StoreError;
-use wasm_bindgen_futures::spawn_local;
 
-use crate::app::App;
-use crate::device::{self, hear};
+use crate::app::{App, soon};
+use crate::device;
 use crate::folder::Folder;
+use crate::page::hear;
 
 /// Where the browser's own storage has the copies, in a folder for each window.
 const PLACE: &str = "safety";
@@ -50,10 +50,10 @@ pub fn use_safety(app: App) {
     let keeper = use_hook(|| {
         let keeper = app.keeper.peek().clone();
         for (event, rereads) in [("focus", false), ("fileschanged", true)] {
-            hear(event, move |_: web_sys::Event| spawn_local(async move { drop(app.synchronise(rereads).await) }));
+            hear(event, move |_: web_sys::Event| soon(app.synchronise(rereads)));
         }
         if !app.is_second {
-            spawn_local(begin(app, Rc::clone(&keeper)));
+            soon(begin(app, Rc::clone(&keeper)));
             listen(app, &keeper);
         }
         keeper
@@ -96,7 +96,7 @@ fn keep(app: App, keeper: &Shared) {
     }
     let Some((mut safety, folder)) = keeper.borrow_mut().safety.take() else { return };
     let keeper = Rc::clone(keeper);
-    spawn_local(async move {
+    soon(async move {
         while std::mem::take(&mut keeper.borrow_mut().is_behind) {
             let unsaved = app.editor.peek().unsaved();
             if let Err(error) = safety.keep(&unsaved, &folder).await {
@@ -125,9 +125,7 @@ fn autosave(app: App) {
         named.map(Part::id).collect()
     };
     if !parts.is_empty() {
-        spawn_local(async move {
-            app.save(parts).await;
-        });
+        soon(app.save(parts));
     }
 }
 
@@ -151,8 +149,7 @@ fn listen(app: App, keeper: &Shared) {
 /// Offers what earlier windows left behind.
 pub async fn offer(app: App) {
     let Ok(folder) = Folder::own(PLACE).await else { return };
-    let offered = offer_from(app, &folder).await;
-    app.report(offered.map_err(|error| format!("What wasn't saved the last time can't be read: {error}")));
+    app.report_as("What wasn't saved the last time can't be read", offer_from(app, &folder).await);
 }
 
 async fn offer_from(app: App, folder: &Folder) -> Result<(), StoreError> {

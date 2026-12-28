@@ -140,7 +140,7 @@ impl Mirror {
 
     fn tell_parts(&mut self, editor: &Editor) -> Option<Word> {
         let order: Vec<PartId> = editor.parts().iter().map(Part::id).collect();
-        let shown = editor.part().map(Part::id).filter(|id| !self.known.contains_key(id));
+        let shown = editor.current().filter(|id| !self.known.contains_key(id));
         let mut is_news = order != self.order || editor.project != self.project;
         let copy = |part: &Part| {
             let known = self.known.get(&part.id());
@@ -272,7 +272,7 @@ impl Editor {
 
     /// Changes a part as the other window did.
     fn follow(&mut self, change: Change, owns_past: bool) {
-        let shown = self.part().map(Part::id);
+        let shown = self.current();
         let Ok(part) = self.get_mut(change.part) else { return };
         let Ok(applied) = part.document().apply(&spliced(part.document(), &change.splices)) else { return };
         let document = applied.document;

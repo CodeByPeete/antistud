@@ -1,7 +1,9 @@
 use dioxus::prelude::*;
+use editor::command;
 
 use super::canvas::Canvas;
 use crate::app::{use_app, use_viewing};
+use crate::inputs::AXES;
 
 /// Where the pointer is, and what else is worth to know.
 #[component]
@@ -25,12 +27,12 @@ pub fn Status() -> Element {
     rsx! {
         div { class: if place.is_some() { "status" } else { "status idle" },
             span { class: "position",
-                for (at, axis) in ["X", "Y", "Z"].into_iter().enumerate() {
+                for (at, axis) in AXES.iter().enumerate() {
                     i { class: "axis {axis.to_lowercase()}", "{axis}" }
                     b { {place.map_or("–", |place| &place[at])} }
                 }
             }
-            button { title: "Change the unit", onclick: move |_| app.run("next-unit"), "{unit().name()}" }
+            button { title: "Change the unit", onclick: move |_| app.run(command!("next-unit")), "{unit().name()}" }
             span { class: "notes", role: "status", for note in &status.notes { span { "{note}" } } }
         }
         if !status.guide.is_empty() {

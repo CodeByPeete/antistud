@@ -9,12 +9,12 @@ use js_sys::Array;
 use ldraw::{Colour, Document, Issue, IssueKind, Line, LineId, Meaning, Reference};
 use mesh::Placement;
 use wasm_bindgen::prelude::*;
-use wasm_bindgen_futures::spawn_local;
 use web_sys::KeyboardEvent;
 
 use super::{looks, show};
-use crate::app::App;
-use crate::shell;
+use crate::app::{App, soon};
+use crate::keyboard;
+use crate::panels::chip;
 
 #[wasm_bindgen(module = "/js/text.js")]
 extern "C" {
@@ -82,7 +82,7 @@ impl Writer {
     pub fn follow(mut self, editor: &Editor, issues: &[Issue]) {
         let Some(text) = self.text.cloned() else { return };
         let part = editor.part();
-        let next = part.map(|part| part.id());
+        let next = editor.current();
         if next != self.shown.read().part {
             let state = text.keep();
             let state = self.shown.with_mut(|shown| {
@@ -251,12 +251,12 @@ impl Listener {
     /// Runs the command for the text that belongs to the pressed keys. Says whether there was one.
     pub fn press(&self, event: &KeyboardEvent) -> bool {
         let app = self.0.app;
-        let keys = shell::keys_of(event);
+        let keys = keyboard::keys_of(event);
         let command = app.settings.peek().text_command(&keys);
         // One that can't be done says why. Single keys may mean something else.
         let command = command.filter(|command| keys.contains('+') || command.is_ready(&app.editor.peek()));
         if let Some(command) = &command {
-            app.run(command.id);
+            app.run(*command);
         }
         command.is_some()
     }
@@ -312,15 +312,10 @@ impl Listener {
             .collect()
     }
 
-    /// The CSS colour of a colour number, if there is one.
+    /// The CSS for a colour that the palette knows.
     fn colour(&self, editor: &Editor, word: &str) -> Option<String> {
-        let main = self.0.app.viewing.peek().main;
-        let [red, green, blue] = match Colour::parse(word)? {
-            Colour::EDGE => editor.palette().edge(main),
-            Colour::MAIN => editor.palette().surface(main)?.first_chunk().copied()?,
-            colour => editor.palette().surface(colour)?.first_chunk().copied()?,
-        };
-        Some(format!("--chip: rgb({red} {green} {blue})"))
+        let (colour, main) = (Colour::parse(word)?, self.0.app.viewing.peek().main);
+        editor.palette().seen(colour, main).map(|_| chip(editor.palette(), colour, main))
     }
 
     /// What can be written at a place in a line: the column from which on the text gives way, then `[text, about]`.
@@ -345,8 +340,7 @@ impl Listener {
     /// Opens the file that a line refers to.
     pub fn follow(&self, line: u32) {
         if let Some(Meaning::Reference(reference)) = self.0.line(line).as_deref().map(Line::meaning) {
-            let (app, name) = (self.0.app, reference.name.to_string());
-            spawn_local(async move { app.open_reference(&name).await });
+            soon(self.0.app.open_reference(reference.name.to_string()));
         }
     }
 }

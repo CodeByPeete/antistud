@@ -1,0 +1,117 @@
+//! What is on the page and what happens to it, as the browser has it.
+
+use dioxus::prelude::*;
+use dioxus::web::WebEventExt;
+use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::Closure;
+use web_sys::{Element as Node, EventTarget, HtmlElement};
+
+/// Everything that keys go into.
+const TEXTS: &str = "input, textarea, select, [contenteditable=true]";
+
+/// The first element that a selector finds.
+pub fn find<T: JsCast>(selector: &str) -> Option<T> {
+    web_sys::window()?.document()?.query_selector(selector).ok()??.dyn_into().ok()
+}
+
+/// All elements in another one that a selector finds.
+pub fn all<T: JsCast>(within: &Node, selector: &str) -> Vec<T> {
+    let found = within.query_selector_all(selector).ok();
+    found.iter().flat_map(|found| (0..found.length()).filter_map(|at| found.item(at)?.dyn_into().ok())).collect()
+}
+
+/// Where the keys go.
+pub fn focused() -> Option<HtmlElement> {
+    web_sys::window()?.document()?.active_element()?.dyn_into().ok()
+}
+
+/// Whether the focus is on something that a selector matches.
+pub fn has_focus(selector: &str) -> bool {
+    focused().is_some_and(|element| element.matches(selector).unwrap_or(false))
+}
+
+/// Whether keys go into some text.
+pub fn is_typing() -> bool {
+    has_focus(TEXTS)
+}
+
+/// The element that an event is about, or the one around it, that a selector matches.
+pub fn around(target: Option<EventTarget>, selector: &str) -> Option<Node> {
+    target?.dyn_into::<Node>().ok()?.closest(selector).ok()?
+}
+
+/// Whether somebody can write in what an event is about.
+pub fn is_text(target: Option<EventTarget>) -> bool {
+    around(target, TEXTS).is_some()
+}
+
+/// What an event is about.
+pub fn target<T: JsCast, D>(event: &Event<D>) -> Option<T>
+where
+    D: WebEventExt<WebEvent: AsRef<web_sys::Event>>,
+{
+    event.try_as_web_event()?.as_ref().target()?.dyn_into().ok()
+}
+
+/// An element that is on the page from now on.
+pub fn mounted<T: JsCast>(event: &Event<MountedData>) -> Option<T> {
+    event.try_as_web_event()?.dyn_into().ok()
+}
+
+/// Lets an element hear a pointer that is pressed on it even outside of it.
+pub fn capture(event: &PointerEvent) {
+    if let Some(element) = target::<Node, _>(event) {
+        // Without it, only moves outside of the element are missed.
+        let _ = element.set_pointer_capture(event.pointer_id());
+    }
+}
+
+/// Lets a pointer that was pressed on an element reach others.
+pub fn release(event: &PointerEvent) {
+    if let Some(element) = target::<Node, _>(event).filter(|element| element.has_pointer_capture(event.pointer_id())) {
+        let _ = element.release_pointer_capture(event.pointer_id());
+    }
+}
+
+/// Hears something that happens to the whole window, as long as it is there.
+pub fn hear<E: JsCast + 'static>(name: &str, act: impl Fn(E) + 'static) {
+    if let Some(window) = web_sys::window() {
+        hear_at(&window, name, act);
+    }
+}
+
+/// Hears something that happens to a part of the page, as long as that is there.
+pub fn hear_at<E: JsCast + 'static>(target: &EventTarget, name: &str, act: impl Fn(E) + 'static) {
+    let act = Closure::<dyn Fn(web_sys::Event)>::new(move |event: web_sys::Event| act(event.unchecked_into()));
+    // It only fails for things that are no functions.
+    let _ = target.add_event_listener_with_callback(name, act.into_js_value().unchecked_ref());
+}
+
+/// Does something right before the browser draws the page the next time. It gets the time in milliseconds.
+pub fn next_frame(act: impl FnOnce(f64) + 'static) {
+    if let Some(window) = web_sys::window() {
+        let _ = window.request_animation_frame(Closure::once_into_js(act).unchecked_ref());
+    }
+}
+
+/// How wide and high the page is.
+pub fn size() -> Option<[f64; 2]> {
+    let window = web_sys::window()?;
+    Some([window.inner_width().ok()?.as_f64()?, window.inner_height().ok()?.as_f64()?])
+}
+
+/// What the address of the page says behind a name, for example `?open=parts/3001.dat`.
+pub fn addressed(name: &str) -> Option<String> {
+    let words = web_sys::window()?.location().search().ok()?;
+    web_sys::UrlSearchParams::new_with_str(&words).ok()?.get(name)
+}
+
+/// The answer to a media query, which can change.
+pub fn media(query: &str) -> Option<web_sys::MediaQueryList> {
+    web_sys::window()?.match_media(query).ok()?
+}
+
+/// Whether a media query is true now.
+pub fn matches(query: &str) -> bool {
+    media(query).is_some_and(|query| query.matches())
+}

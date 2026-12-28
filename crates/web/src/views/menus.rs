@@ -1,35 +1,31 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{Command, Editor, Group, TextSide, Viewing};
+use editor::{Command, Editor, Group, TextSide, Viewing, command, commands};
 use tools::adding::Rules;
 use tools::measure::Lengths;
 use tools::{SnapSize, SnapValue};
 use viewport::{Layout, ViewCount, Viewpoint};
-use wasm_bindgen::JsCast;
 use web_sys::HtmlCanvasElement;
 
 use super::canvas::{Canvas, Sample};
 use crate::app::{Overlay, use_app, use_viewing};
-use crate::controls::{Icon, IconButton, Row, Switch};
+use crate::controls::{ActionButton, IconButton, Row, Switch};
 use crate::inputs::Number;
+use crate::page;
 use crate::popover::Menu;
-
-pub fn command(id: &str) -> Option<Command> {
-    editor::commands().find(|command| command.id == id)
-}
 
 /// Rows of commands in a menu. Those that switch something stay open and show whether it is on. `plain` is a part of
 /// their titles that goes without saying here.
 #[component]
-fn Commands(ids: Vec<&'static str>, #[props(default)] plain: &'static str) -> Element {
+fn Commands(commands: Vec<Command>, #[props(default)] plain: &'static str) -> Element {
     let title = |command: &Command| capital(&command.title.replacen(plain, "", 1));
-    let mut app = use_app();
+    let app = use_app();
     let viewing = app.viewing.read();
     rsx! {
-        for command in ids.into_iter().filter_map(command) {
+        for command in commands {
             match command.is_on(&viewing) {
                 Some(on) => rsx! {
-                    Switch { key: "{command.id}", label: title(&command), on, onchange: move |_| app.run(command.id) }
+                    Switch { key: "{command.id}", label: title(&command), on, onchange: move |_| app.run(command) }
                 },
                 None => rsx! {
                     Row {
@@ -37,10 +33,7 @@ fn Commands(ids: Vec<&'static str>, #[props(default)] plain: &'static str) -> El
                         text: title(&command),
                         hint: command.title,
                         note: app.settings.read().keys(&command).first().copied().unwrap_or_default().to_owned(),
-                        onclick: move |()| {
-                            app.overlay.set(None);
-                            app.run(command.id);
-                        },
+                        onclick: move |()| app.choose_command(command),
                     }
                 },
             }
@@ -70,9 +63,9 @@ pub fn ViewMenu(eye: usize) -> Element {
             }
         }
         hr {}
-        Commands { ids: vec!["fit-view", "lock-direction", "keep-part", "share-position", "share-zoom"] }
+        Commands { commands: commands!["fit-view", "lock-direction", "keep-part", "share-position", "share-zoom"].to_vec() }
         hr {}
-        Commands { ids: vec!["split-beside", "split-below", "turn-split", "close-view"] }
+        Commands { commands: commands!["split-beside", "split-below", "turn-split", "close-view"].to_vec() }
     }
 }
 
@@ -93,26 +86,22 @@ pub fn arrangement(viewing: &Viewing) -> Option<&'static str> {
 pub fn LayoutMenu() -> Element {
     let mut app = use_app();
     let now = use_viewing(arrangement);
-    let mut run = move |id: &'static str| {
-        app.overlay.set(None);
-        app.run(id);
-    };
     let settings = app.settings.read();
     let layouts = [
-        ("view-1", "one-view", ""),
-        ("view-2", "two-views", ""),
-        ("view-4", "four-views", ""),
-        ("view-classic", "four-views-text-beside", "as before"),
+        ("view-1", command!("one-view"), ""),
+        ("view-2", command!("two-views"), ""),
+        ("view-4", command!("four-views"), ""),
+        ("view-classic", command!("four-views-text-beside"), "as before"),
     ];
     rsx! {
-        for (icon, id, note) in layouts {
+        for (icon, command, note) in layouts {
             Row {
-                key: "{id}",
+                key: "{icon}",
                 icon,
-                text: command(id).map(|command| command.title).unwrap_or_default(),
+                text: command.title,
                 note,
                 on: now() == Some(icon),
-                onclick: move |()| run(id),
+                onclick: move |()| app.choose_command(command),
             }
         }
         for (at, layout) in settings.layouts.iter().enumerate() {
@@ -135,7 +124,7 @@ pub fn LayoutMenu() -> Element {
                 }
             }
         }
-        Row { icon: "save", text: "Save this layout", onclick: move |()| run("save-layout") }
+        Row { icon: "save", text: "Save this layout", onclick: move |()| app.choose_command(command!("save-layout")) }
     }
 }
 
@@ -163,7 +152,7 @@ pub fn DisplayMenu() -> Element {
         h3 { "Also show" }
         div { class: "two",
             // Only what is on or off: other commands begin like this too, such as the one that shows everything again.
-            for (command, on) in editor::commands()
+            for (command, on) in commands()
                 .filter(|command| command.id.starts_with("show-"))
                 .filter_map(|command| Some((command, command.is_on(&app.viewing.read())?)))
             {
@@ -171,7 +160,7 @@ pub fn DisplayMenu() -> Element {
                     key: "{command.id}",
                     label: command.title,
                     on,
-                    onchange: move |_| app.run(command.id),
+                    onchange: move |_| app.run(command),
                 }
             }
         }
@@ -222,7 +211,7 @@ const STANDARD: &str = "faces-real";
 fn Modes(title: &'static str, kind: &'static str) -> Element {
     let mut app = use_app();
     let canvas = use_context::<Canvas>();
-    let modes = move || editor::commands().filter(move |command| command.id.starts_with(kind));
+    let modes = move || commands().filter(move |command| command.id.starts_with(kind));
     let mut places = use_signal(|| vec![None::<HtmlCanvasElement>; modes().count()]);
     // Turning the part turns the small pictures too.
     use_effect(move || {
@@ -249,7 +238,7 @@ fn Modes(title: &'static str, kind: &'static str) -> Element {
                     class: if mode.is_on(&app.viewing.read()) == Some(true) { "on" },
                     aria_pressed: mode.is_on(&app.viewing.read()),
                     onclick: move |_| {
-                        app.run(mode.id);
+                        app.run(mode);
                         if mode.id == STANDARD && !app.settings.peek().knows_standard {
                             app.say("Surfaces only look right here if the part says 0 BFC CERTIFY");
                             app.settings.write().knows_standard = true;
@@ -258,10 +247,7 @@ fn Modes(title: &'static str, kind: &'static str) -> Element {
                     canvas {
                         width,
                         height,
-                        onmounted: move |event| {
-                            let element = event.downcast::<web_sys::Element>();
-                            places.write()[at] = element.and_then(|element| element.dyn_ref().cloned());
-                        },
+                        onmounted: move |event| places.write()[at] = page::mounted(&event),
                     }
                     {mode.title.split_once(": ").map(|(_, name)| capital(name))}
                 }
@@ -279,10 +265,25 @@ fn capital(words: &str) -> String {
 /// ends in `-` stands for all commands that begin with it.
 type Section = (&'static str, &'static str, &'static [&'static str]);
 
+/// These sections, if there is a command for everything in them. Or else it doesn't compile.
+const fn checked<const N: usize>(sections: [Section; N]) -> [Section; N] {
+    let mut section = 0;
+    while section < N {
+        let (_, _, names) = sections[section];
+        let mut at = 0;
+        while at < names.len() {
+            Command::known(names[at]);
+            at += 1;
+        }
+        section += 1;
+    }
+    sections
+}
+
 /// What the pointer can take, and how a selection grows.
 #[component]
 pub fn SelectMenu() -> Element {
-    const SECTIONS: &[Section] = &[
+    const SECTIONS: &[Section] = &checked([
         ("The pointer takes", " can be selected", &["select-kind-", "select-through"]),
         ("", "", &["select-any-kind", "select-no-kind"]),
         (
@@ -297,14 +298,14 @@ pub fn SelectMenu() -> Element {
             &["select-touching", "select-connected", "select-alike", "select-only-colour", "select-options"],
         ),
         ("Hide", "", &["hide", "show-selected", "show-only", "show-until", "show-all"]),
-    ];
+    ]);
     rsx! { Sections { group: Group::Select, sections: SECTIONS } }
 }
 
 /// Where the handles are, which way they point, and what the arrow keys do.
 #[component]
 pub fn HandlesMenu() -> Element {
-    const SECTIONS: &[Section] = &[
+    const SECTIONS: &[Section] = &checked([
         ("", "", &["act-all", "handles-follow", "global-axes", "move-neighbours"]),
         (
             "Move the handles",
@@ -327,22 +328,22 @@ pub fn HandlesMenu() -> Element {
         ("Subpart", "Selected subpart ", &["subpart-", "unscaled-"]),
         ("View", "", &["look-along-", "turn-around-"]),
         ("With the pointer, without a button", "", &["move-now", "rotate-now", "scale-now"]),
-    ];
+    ]);
     rsx! { Sections { group: Group::Handles, sections: SECTIONS } }
 }
 
 #[component]
 fn Sections(group: Group, sections: &'static [Section]) -> Element {
-    let find = |wanted: &str| {
-        let is_wanted = |id: &str| id == wanted || (wanted.ends_with('-') && id.starts_with(wanted));
-        editor::commands().filter(move |command| command.group == group && is_wanted(command.id)).collect::<Vec<_>>()
+    let find = |wanted: &&str| {
+        let is_wanted = |id: &str| id == *wanted || (wanted.ends_with('-') && id.starts_with(wanted));
+        commands().filter(move |command| command.group == group && is_wanted(command.id)).collect::<Vec<_>>()
     };
     rsx! {
         for (title, plain, wanted) in sections {
             if !title.is_empty() {
                 h3 { "{title}" }
             }
-            Commands { ids: wanted.iter().flat_map(|wanted| find(wanted)).map(|command| command.id).collect::<Vec<_>>(), plain }
+            Commands { commands: wanted.iter().flat_map(find).collect::<Vec<_>>(), plain }
         }
     }
 }
@@ -357,20 +358,17 @@ pub fn AddMenu() -> Element {
         ("Merge near points", "pixels on the screen, 0 for none", Decimal::from(i32::from(on_screen.unwrap_or(0)))),
         ("Merge near points in the part", "LDU, 0 for none", in_part),
     ];
-    let of_group = || editor::commands().filter(|command| command.group == Group::Add);
+    let of_group = || commands().filter(|command| command.group == Group::Add);
     rsx! {
         div { class: "actions",
             for command in of_group() {
                 if command.id.starts_with("add-") {
-                    button {
+                    ActionButton {
                         key: "{command.id}",
-                        title: command.title,
-                        onclick: move |_| {
-                            app.overlay.set(None);
-                            app.run(command.id);
-                        },
-                        Icon { name: command.id.trim_start_matches("add-") }
-                        {addition(command.title)}
+                        icon: command.id.trim_start_matches("add-"),
+                        text: addition(command.title),
+                        hint: command.title,
+                        onclick: move |()| app.choose_command(command),
                     }
                 }
             }
@@ -382,7 +380,7 @@ pub fn AddMenu() -> Element {
                     key: "{command.id}",
                     label: command.title,
                     on: command.is_on(&app.viewing.read()).unwrap_or_default(),
-                    onchange: move |_| app.run(command.id),
+                    onchange: move |_| app.run(command),
                 }
             }
         }

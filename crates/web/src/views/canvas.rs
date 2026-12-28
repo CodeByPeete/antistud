@@ -9,11 +9,10 @@ use editor::{Appearance, Display, Hand, Hint, Stage, Stages, Theme, Viewing};
 use futures_channel::oneshot;
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{Clamped, JsCast, JsValue};
-use wasm_bindgen_futures::spawn_local;
-use web_sys::{CanvasRenderingContext2d, Element as Node, HtmlCanvasElement, ImageData};
+use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
 
-use crate::app::App;
-use crate::library;
+use crate::app::{App, soon};
+use crate::{library, page};
 
 /// Where all views are drawn. Every copy is the same canvas.
 #[derive(Clone, Copy)]
@@ -103,17 +102,12 @@ const DRIFT: f64 = 0.2;
 /// The longest time between two pictures that still counts as movement, in milliseconds.
 const LONGEST_FRAME: f64 = 50.0;
 
-/// Asks the browser whether something is so, in the words of a media query.
-fn matches(query: &str) -> bool {
-    web_sys::window().and_then(|window| window.match_media(query).ok()?).is_some_and(|query| query.matches())
-}
-
 const DARK: &str = "(prefers-color-scheme: dark)";
 
 /// Which of [`Viewing::themes`] fits the page as it is now.
 pub fn theme_in_use(app: App) -> usize {
     let is_dark = match app.settings.peek().appearance {
-        Appearance::System => matches(DARK),
+        Appearance::System => page::matches(DARK),
         Appearance::Light => false,
         Appearance::Dark | Appearance::Dracula => true,
     };
@@ -140,9 +134,7 @@ pub fn small_view(app: App, frame: Frame) -> View {
 /// Gets the graphics chip ready, and again whenever it went away, for example because the machine slept.
 pub fn keep_graphics(mut app: App, element: HtmlCanvasElement, take: impl Fn(Option<(Renderer, Screen)>) + 'static) {
     // The browser gives WebGL back only to pages that want it.
-    let want = Closure::<dyn Fn(web_sys::Event)>::new(|event: web_sys::Event| event.prevent_default()).into_js_value();
-    // It only fails for things that are no functions.
-    let _ = element.add_event_listener_with_callback("webglcontextlost", want.unchecked_ref());
+    page::hear_at(&element, "webglcontextlost", |event: web_sys::Event| event.prevent_default());
     // It ends with the canvas.
     spawn(async move {
         for _ in 0..MOST_LOSSES {
@@ -187,14 +179,6 @@ fn webgl_returned(element: &HtmlCanvasElement) -> oneshot::Receiver<()> {
     told
 }
 
-/// Does something right before the browser draws the page the next time. It gets the time in milliseconds.
-pub fn next_frame(act: impl FnOnce(f64) + 'static) {
-    if let Some(window) = web_sys::window() {
-        // It only fails for things that are no functions.
-        let _ = window.request_animation_frame(Closure::once_into_js(act).unchecked_ref());
-    }
-}
-
 impl Canvas {
     /// Makes the canvas for the components below this one, and draws it whenever something changes.
     pub fn provide(app: App) -> Self {
@@ -229,10 +213,8 @@ impl Canvas {
         });
         use_hook(|| {
             canvas.hear_keys();
-            let redraw = Closure::<dyn Fn()>::new(move || canvas.redraw()).into_js_value();
-            if let Some(dark) = web_sys::window().and_then(|window| window.match_media(DARK).ok()?) {
-                // It only fails for things that are no functions.
-                let _ = dark.add_event_listener_with_callback("change", redraw.unchecked_ref());
+            if let Some(dark) = page::media(DARK) {
+                page::hear_at(&dark, "change", move |_: web_sys::Event| canvas.redraw());
             }
         });
         canvas
@@ -240,20 +222,12 @@ impl Canvas {
 
     /// Takes the element on the page, as soon as it is there.
     pub fn mount(&self, event: &Event<MountedData>) {
-        let Some(element) = event.downcast::<Node>().and_then(|node| node.dyn_ref::<HtmlCanvasElement>()) else {
-            return;
-        };
+        let Some(element) = page::mounted(event) else { return };
         let canvas = *self;
-        keep_graphics(self.app, element.clone(), move |graphics| {
+        keep_graphics(self.app, element, move |graphics| {
             canvas.inner.write_unchecked().graphics = graphics;
             canvas.redraw();
         });
-    }
-
-    /// Notes how much room there is.
-    pub fn resize(&self, area: Area) {
-        let mut room = self.room;
-        room.set(area);
     }
 
     /// Draws soon, together with everything else that happens until then.
@@ -262,7 +236,7 @@ impl Canvas {
             return;
         }
         let canvas = *self;
-        next_frame(move |now| canvas.draw(now));
+        page::next_frame(move |now| canvas.draw(now));
     }
 
     /// Draws these small pictures with the next picture.
@@ -333,7 +307,7 @@ impl Canvas {
             let places: Vec<_> = places.into_iter().map(|(canvas, view)| (canvas, view.frame.area)).collect();
             inner.is_reading = true;
             let canvas = *self;
-            spawn_local(async move {
+            soon(async move {
                 let picture = picture.await;
                 canvas.inner.write_unchecked().is_reading = false;
                 let Some(picture) = picture else { return };
@@ -346,7 +320,7 @@ impl Canvas {
         let is_shown = renderer.show(screen, size, &shots);
         if is_turning || is_drifting || inner.is_reading || !is_shown {
             let canvas = *self;
-            spawn_local(async move { canvas.redraw() });
+            soon(async move { canvas.redraw() });
         }
     }
 
@@ -378,7 +352,7 @@ impl Canvas {
         let missing = inner.stages.refresh(&self.app.editor.peek(), &viewing);
         inner.is_complete = missing.is_empty();
         let mut made = self.made;
-        spawn_local(async move { made += 1 });
+        soon(async move { made += 1 });
         library::load(self.app, missing);
     }
 
@@ -402,7 +376,7 @@ impl Inner {
         }
         let seen = &mut self.seen[eye];
         let is_other = seen.turn.is_none() && seen.camera.orientation != wanted.orientation;
-        if is_other && Viewpoint::of(&wanted).is_some() && !matches("(prefers-reduced-motion: reduce)") {
+        if is_other && Viewpoint::of(&wanted).is_some() && !page::matches("(prefers-reduced-motion: reduce)") {
             seen.turn = Some(Turn { from: seen.camera, start: None });
         }
         seen.camera = match &mut seen.turn {

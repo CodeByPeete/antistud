@@ -57,6 +57,11 @@ impl Settings {
         }
     }
 
+    /// The first keys of a command as people read them, for example `Ctrl Shift S`.
+    pub fn first_keys(&self, command: &Command) -> Option<String> {
+        Some(self.keys(command).first()?.replace('+', " "))
+    }
+
     /// Which command these keys stand for outside of the text.
     pub fn command(&self, keys: &str, editor: &Editor) -> Option<Command> {
         let moving = self.commands(keys).find(|command| command.group == Group::Moving);

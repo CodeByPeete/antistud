@@ -105,6 +105,8 @@ async (page, url, pictures, start) => {
 
   // Help, what went wrong, and who made it.
   await page.keyboard.press('F1'); await dialog.getByText('The most important keys').waitFor(); await dialog.getByText('Ctrl S', { exact: true }).waitFor();
+  const keys = await dialog.locator('section', { hasText: 'Selecting' }).locator('kbd').allInnerTexts();
+  check('the keys for selecting are there', keys.join() === 'F2,F4,F3,F5,Ctrl A,Ctrl Shift A', keys);
   await page.evaluate(() => { window.print = () => (window.printed = true); }); await dialog.getByRole('button', { name: 'Print or save as PDF' }).click();
   check('it can be printed', await page.evaluate(() => window.printed)); await page.emulateMedia({ media: 'print' }); await shot('settings-print'); await page.emulateMedia({ media: null });
   await page.keyboard.press('Escape');

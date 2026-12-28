@@ -2,10 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use dioxus::prelude::*;
+use editor::command;
 use ldraw::{FileKey, Kind, Layer, Library, reference_name};
-use wasm_bindgen_futures::spawn_local;
 
-use crate::app::{Same, use_app};
+use crate::app::{Same, soon, use_app};
 use crate::controls::{Icon, IconButton, SearchField, walk_rows};
 
 /// How high every line of the tree is, in pixels.
@@ -163,15 +163,12 @@ fn Line(entry: Entry, unfolded: Signal<BTreeSet<Group>>) -> Element {
                     IconButton {
                         icon: "plus",
                         label: "Add {name} once more",
-                        onclick: move |()| app.run_at_once("add-subpart", &[("file".to_owned(), added.clone())].into()),
+                        onclick: move |()| app.run_at_once(command!("add-subpart"), &[("file".to_owned(), added.clone())].into()),
                     }
                     IconButton {
                         icon: "open",
                         label: "Open {name}",
-                        onclick: move |()| {
-                            let name = name.clone();
-                            spawn_local(async move { app.open_reference(&name).await });
-                        },
+                        onclick: move |()| soon(app.open_reference(name.clone())),
                     }
                 }
             }
@@ -185,7 +182,7 @@ fn FileLine(file: FileKey) -> Element {
     let app = use_app();
     let editor = app.editor.read();
     let open = editor.parts().iter().find(|part| part.file() == Some(&file));
-    let is_shown = open.is_some_and(|open| editor.part().map(|part| part.id()) == Some(open.id()));
+    let is_shown = open.is_some_and(|open| editor.current() == Some(open.id()));
     let title = open.map_or_else(|| editor.library().title(&file), |open| Some(ldraw::title(open.document())));
     let title = title.unwrap_or_default().to_owned();
     let name =
@@ -206,7 +203,7 @@ fn FileLine(file: FileKey) -> Element {
             title: hint,
             aria_current: is_shown,
             onpointerdown: move |event| app.pick_up(carried.clone(), &event),
-            onclick: move |_| spawn_local(app.open_file(file.clone())),
+            onclick: move |_| soon(app.open_file(file.clone())),
             Icon { name: if is_lost { "problem" } else { "file" } }
             span { translate: "no", "{name}" }
             small { translate: "no", "{title}" }

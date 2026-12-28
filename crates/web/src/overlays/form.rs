@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use editor::{Done, commands};
+use editor::{Command, Done};
 
 use super::Dialog;
 use crate::app::{Reply, use_app};
@@ -7,14 +7,13 @@ use crate::panels::Fields;
 
 /// Asks for what a command has to know. It stays open until the command can be done with it.
 #[component]
-pub fn Form(command: &'static str, reply: Reply<Done>) -> Element {
+pub fn Form(command: Command, reply: Reply<Done>) -> Element {
     let mut app = use_app();
-    let Some(command) = commands().find(|known| known.id == command) else { return rsx! {} };
     let mut setup = use_signal(|| command.usual_setup(&app.editor.peek(), &app.viewing.peek()));
     let mut problem = use_signal(String::new);
     let run = move |event: FormEvent| {
         event.prevent_default();
-        match app.run_with(command.id, &setup.read()) {
+        match app.run_with(command, &setup.read()) {
             Ok(done) => {
                 app.overlay.set(None);
                 reply.give(done);

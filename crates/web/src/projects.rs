@@ -1,17 +1,16 @@
 //! Which folder is worked in, what is in it, and what changed there meanwhile.
 
 use dioxus::prelude::{ReadableExt, WritableExt};
-use editor::{Editor, Errand, News, Part, PartId, Recent, Settings, Shelves};
+use editor::{Editor, Errand, News, Part, PartId, Recent, Settings, Shelves, command};
 use futures_channel::oneshot;
 use ldraw::{Content, Document, FileKey, Layer, Library};
 use store::{Memory, Store, StoreError};
-use wasm_bindgen_futures::spawn_local;
 use web_sys::FileSystemDirectoryHandle;
 
-use crate::app::App;
+use crate::app::{App, soon};
 use crate::device::{self, remembered_folder};
 use crate::folder::{Folder, Picked, Place};
-use crate::{library, safety, window};
+use crate::{library, page, safety, window};
 
 /// Where the browser's own storage has the projects.
 const PROJECTS: &str = "projects";
@@ -50,8 +49,8 @@ impl App {
         if !self.is_second {
             safety::offer(self).await;
             self.open_address().await;
-            device::hear("opened", move |event: web_sys::CustomEvent| {
-                spawn_local(async move { self.open_given(&event.detail()).await });
+            page::hear("opened", move |event: web_sys::CustomEvent| {
+                soon(async move { self.open_given(&event.detail()).await });
             });
             device::take_opened();
         }
@@ -73,10 +72,8 @@ impl App {
 
     /// Opens the file that the address names, for example `?open=parts/3001.dat`.
     async fn open_address(self) {
-        let address = web_sys::window().and_then(|window| window.location().search().ok()).unwrap_or_default();
-        let Ok(words) = web_sys::UrlSearchParams::new_with_str(&address) else { return };
-        if let Some(name) = words.get("open") {
-            self.open_reference(&name).await;
+        if let Some(name) = page::addressed("open") {
+            self.open_reference(name).await;
         }
     }
 
@@ -143,8 +140,7 @@ impl App {
     pub async fn show_project(mut self, name: &str, place: Place) -> bool {
         let before = self.editor.peek().project.clone();
         let place = Shelves::with(Layer::Project, place, true).await;
-        let place = place.map_err(|error| format!("The project {name} can't be read: {error}"));
-        let Some(place) = self.report(place) else { return false };
+        let Some(place) = self.report_as(&format!("The project {name} can't be read"), place) else { return false };
         if self.editor.peek().project != before {
             return false;
         }
@@ -225,7 +221,7 @@ impl App {
             let text = "Its files stay. You can go on in it or choose another name.";
             match self.ask(&title, text, &["Use it", "Another name", "Cancel"]).await {
                 Some(0) => {}
-                Some(1) => return self.run("new-project"),
+                Some(1) => return self.run(command!("new-project")),
                 _ => return,
             }
         }
@@ -259,7 +255,7 @@ impl App {
         };
         let copied = copied.await;
         let gone = if copied.is_ok() { &old } else { &name };
-        if let Some(copied) = self.report(copied.map_err(|error| format!("The project can't be renamed: {error}"))) {
+        if let Some(copied) = self.report_as("The project can't be renamed", copied) {
             self.shelves.write().clear(Layer::Project);
             name.clone_into(&mut self.editor.write().project);
             self.add(&copied);

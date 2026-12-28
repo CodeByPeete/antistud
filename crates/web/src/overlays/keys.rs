@@ -1,11 +1,11 @@
 use dioxus::prelude::*;
+use dioxus::web::WebEventExt;
 use editor::{Command, commands};
-use wasm_bindgen::JsCast;
 
 use super::Dialog;
 use crate::app::use_app;
 use crate::controls::{IconButton, SearchField};
-use crate::shell::keys_of;
+use crate::keyboard::keys_of;
 
 /// All commands with their keys. Press a command and then its new keys.
 #[component]
@@ -26,7 +26,7 @@ pub fn Keys() -> Element {
         }
         event.prevent_default();
         event.stop_propagation();
-        let Some(event) = event.downcast::<web_sys::KeyboardEvent>().cloned() else { return };
+        let Some(event) = event.try_as_web_event() else { return };
         if ["Control", "Shift", "Alt", "Meta"].contains(&event.key().as_str()) {
             return;
         }
@@ -34,7 +34,7 @@ pub fn Keys() -> Element {
         if event.key() == "Escape" {
             return;
         }
-        let keys = keys_of(event.unchecked_ref());
+        let keys = keys_of(&event);
         let result = app.settings.write().set_keys(&command, vec![keys]);
         if let Err(taken) = result {
             app.say(taken.to_string());

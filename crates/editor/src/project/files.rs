@@ -263,7 +263,7 @@ impl Editor {
 
     /// Moves a part to another position among the open ones.
     pub fn move_part(&mut self, id: PartId, to: usize) {
-        let shown = self.part().map(Part::id);
+        let shown = self.current();
         if let Some(at) = self.parts.iter().position(|part| part.id() == id) {
             let part = self.parts.remove(at);
             self.parts.insert(to.min(self.parts.len()), part);

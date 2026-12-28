@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use editor::Screen;
+use editor::{Screen, command};
 
 use crate::app::{Overlay, use_app};
 use crate::controls::Row;
@@ -37,9 +37,9 @@ pub fn Welcome() -> Element {
                     button { class: "push", onclick: move |_| app.settings.write().is_set_up = true, "Later" }
                 }
             }
-            Row { icon: "new", text: "New part", onclick: move |()| app.run("new") }
-            Row { icon: "open", text: "Open a file", onclick: move |()| app.run("open") }
-            Row { icon: "import", text: "Settings of LDPartEditor", onclick: move |()| app.run("load-settings") }
+            Row { icon: "new", text: "New part", onclick: move |()| app.run(command!("new")) }
+            Row { icon: "open", text: "Open a file", onclick: move |()| app.run(command!("open")) }
+            Row { icon: "import", text: "Settings of LDPartEditor", onclick: move |()| app.run(command!("load-settings")) }
             if settings.recent_files().next().is_some() {
                 h3 { "Open again" }
             }

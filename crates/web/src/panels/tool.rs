@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use editor::{Editor, Trial};
+use editor::{Command, Editor, Trial};
 use tools::{Section, TOOLS, Tool};
 
 use crate::app::use_app;
@@ -28,7 +28,7 @@ pub fn Tools() -> Element {
                         icon: tool.id,
                         text: tool.title,
                         hint: tool.formerly.join(", "),
-                        onclick: move |()| app.run(tool.id),
+                        onclick: move |()| app.run(Command::of_tool(tool)),
                     }
                 }
             }

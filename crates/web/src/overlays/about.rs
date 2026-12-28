@@ -1,18 +1,16 @@
 use dioxus::prelude::*;
-use editor::{Screen, commands};
-use store::Shelf;
+use editor::{Command, Screen, commands};
 
 use super::Dialog;
 use crate::app::{Overlay, use_app};
 use crate::controls::Row;
 use crate::device;
-use crate::settings::read_text;
+use crate::library::known_shelves;
 
 /// What this program is, who made it and what it is made of.
 #[component]
 pub fn About() -> Element {
     let mut app = use_app();
-    let packs = read_text("packs").and_then(|list| serde_json::from_str::<Vec<Shelf>>(&list).ok()).unwrap_or_default();
     rsx! {
         Dialog { title: web_sys::window().and_then(|window| window.document()).map(|page| page.title()).unwrap_or_default(),
             div { class: "words",
@@ -23,7 +21,7 @@ pub fn About() -> Element {
                 p {
                     "The parts library is by the LDraw community. Each file names its author and its licence, mostly CC BY 4.0. LDraw is a trademark of the Estate of James Jessiman, and LEGO one of the LEGO Group. Neither has to do with this program."
                 }
-                for pack in packs {
+                for pack in known_shelves() {
                     p { key: "{pack.folder}", class: "soft",
                         if pack.layer == ldraw::Layer::Official { "Released parts of " } else { "Unofficial parts of " }
                         "{pack.release}"
@@ -86,12 +84,12 @@ pub fn Messages() -> Element {
 }
 
 /// A heading, commands, and keys with what they do.
-type Cheats = (&'static str, &'static [&'static str], &'static [(&'static str, &'static str)]);
+type Cheats = (&'static str, &'static [Command], &'static [(&'static str, &'static str)]);
 
 /// What most people need first.
 const CHEATS: &[Cheats] = &[
-    ("Files", &["new", "open", "save", "save-as", "close", "next-part"], &[("Ctrl K", "Find everything")]),
-    ("Changing", &["undo", "redo", "copy", "cut", "paste", "delete", "duplicate"], &[]),
+    ("Files", commands!["new", "open", "save", "save-as", "close", "next-part"], &[("Ctrl K", "Find everything")]),
+    ("Changing", commands!["undo", "redo", "copy", "cut", "paste", "delete", "duplicate"], &[]),
     (
         "In the view",
         &[],
@@ -104,7 +102,11 @@ const CHEATS: &[Cheats] = &[
             ("Drag what is selected", "Move it"),
         ],
     ),
-    ("Selecting", &["points", "lines", "faces", "subparts", "select-all", "select-none"], &[]),
+    (
+        "Selecting",
+        commands!["aim-points", "aim-edges", "aim-faces", "aim-subparts", "select-all", "select-nothing"],
+        &[],
+    ),
 ];
 
 /// The most important keys on one page.
@@ -112,17 +114,14 @@ const CHEATS: &[Cheats] = &[
 pub fn Help() -> Element {
     let mut app = use_app();
     let settings = app.settings.read();
-    let keys_of = |id: &&str| {
-        let command = commands().find(|command| command.id == *id)?;
-        Some((settings.keys(&command).first()?.replace('+', " "), command.title))
-    };
+    let keys_of = |command: &Command| Some((settings.first_keys(command)?, command.title));
     rsx! {
         Dialog { title: "The most important keys", is_wide: true,
             div { class: "two cheats",
-                for (title , ids , others) in CHEATS {
+                for (title , commands , others) in CHEATS {
                     section { key: "{title}",
                         h3 { "{title}" }
-                        for (keys , what) in ids.iter().filter_map(keys_of).chain(others.iter().map(|(keys, what)| ((*keys).to_owned(), *what))) {
+                        for (keys , what) in commands.iter().filter_map(keys_of).chain(others.iter().map(|(keys, what)| ((*keys).to_owned(), *what))) {
                             div { key: "{what}", class: "row", span { "{what}" } kbd { "{keys}" } }
                         }
                     }

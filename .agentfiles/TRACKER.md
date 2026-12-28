@@ -1,5 +1,44 @@
 # Tracker
 
+## Buttons and the help named commands that don't exist
+
+"Duplicate" beside a selection only said that there is no such command, and the page with the most important keys left out points, lines, faces, subparts and "Select nothing".
+
+- **Tags:** bug
+- **Class:** a name that nobody checks
+- **Priority:** high
+- **Status:** fixed
+- **Area:** `crates/editor/src/command.rs`, `crates/web/src/panels/selection.rs`, `crates/web/src/overlays/about.rs`
+- **Opened:** 2026-12-28 at ce2c764
+- **Evidence:** the checks "a copy lies on top" in `walks/panel.js` and "the keys for selecting are there" in `walks/settings.js` failed
+- **Cause:** the page named commands by plain texts, and a wrong one was skipped or only failed when it was pressed
+- **Fix:** the page names them with `command!`, which doesn't compile if there is none; the command `duplicate` is there now, as the design has it, test `a_duplicate_lies_on_top_and_leaves_what_was_copied`
+
+## The panel showed another edge colour than the text and the views
+
+With a main colour other than 16, the panel showed the edge colour of 16 for a line with colour 24.
+
+- **Tags:** bug
+- **Class:** one thing worked out in two places
+- **Priority:** low
+- **Status:** fixed
+- **Area:** `crates/ldraw/src/colour.rs`, `crates/web/src/panels/colours.rs`
+- **Opened:** 2026-12-28 at ce2c764
+- **Evidence:** the check "one edge colour" in `walks/panel.js` failed: `rgb(51 51 51)` instead of `rgb(128 128 128)`
+- **Cause:** the panel and the text each found the colour by themselves
+- **Fix:** both ask `Palette::seen`
+
+## The help for the mouse says what another button does
+
+It says "Drag: Turn" and "Shift drag: Move the view". The left button draws a rectangle around what will be selected, and with Shift it moves what is selected; the middle one turns and the right one moves the view.
+
+- **Tags:** bug
+- **Priority:** medium
+- **Status:** open
+- **Area:** `crates/web/src/overlays/about.rs` (`CHEATS`)
+- **Opened:** 2026-12-28 at ce2c764
+- **Fix:** the words of the page are the user's to decide; proposed: "Middle drag: Turn", "Right drag: Move the view"
+
 ## Downloaded packages were partly committed
 
 The ignore rule came after the first commit of `crates/web`, so 223 files of `node_modules` got in. They are still in the history and must leave it before the repository is published.

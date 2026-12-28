@@ -190,6 +190,11 @@ impl Editor {
         self.parts.get(self.active)
     }
 
+    /// The id of the part that is worked on.
+    pub fn current(&self) -> Option<PartId> {
+        self.part().map(Part::id)
+    }
+
     /// An open part by its id.
     pub fn get(&self, id: PartId) -> Option<&Part> {
         self.parts.iter().find(|part| part.id() == id)

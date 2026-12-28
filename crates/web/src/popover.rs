@@ -1,10 +1,10 @@
 //! Menus that open beside a button.
 
 use dioxus::prelude::*;
-use wasm_bindgen::JsCast;
 
 use crate::app::{Overlay, use_app};
 use crate::controls::Icon;
+use crate::page;
 use crate::panels::{ColourMenu, OffersMenu};
 use crate::views::{
     AddMenu, DisplayMenu, HandlesMenu, LayoutMenu, SelectMenu, SnapMenu, TonesMenu, UnitsMenu, ViewMenu,
@@ -78,8 +78,7 @@ impl Popover {
 
     /// Beside the button that was pressed.
     pub fn beside(menu: Menu, event: &MouseEvent) -> Option<Self> {
-        let target = event.data().downcast::<web_sys::MouseEvent>()?.target()?;
-        Some(Self::at(menu, &target.dyn_into::<web_sys::Element>().ok()?.closest("button").ok()??))
+        Some(Self::at(menu, &page::around(page::target(event), "button")?))
     }
 
     /// Another menu in the same place.
@@ -89,7 +88,7 @@ impl Popover {
 
     /// Beside the element that a selector finds.
     pub fn over(menu: Menu, selector: &str) -> Option<Self> {
-        Some(Self::at(menu, &web_sys::window()?.document()?.query_selector(selector).ok()??))
+        Some(Self::at(menu, &page::find(selector)?))
     }
 
     /// At a point of the views.
@@ -101,8 +100,7 @@ impl Popover {
 
     /// On the side where there is more room, and never beyond the page.
     fn style(&self) -> Option<String> {
-        let window = web_sys::window()?;
-        let (page, height) = (window.inner_width().ok()?.as_f64()?, window.inner_height().ok()?.as_f64()?);
+        let [page, height] = page::size()?;
         let [left, top, right, bottom] = self.beside;
         let room = page - 2.0 * GAP;
         let width = if page < NARROW { room } else { self.menu.shape().1.min(room) };

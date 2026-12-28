@@ -17,6 +17,7 @@ LDPartEditor by Nils Schmidt (MIT). "The original" means that program, version 1
 - **Solid**: a body with a volume, for joining and cutting (`mesh`). The `!LPE CSG_…` lines of a part build them (`ldraw`);
   what a body looks like belongs to the line that puts it somewhere, and is never stored.
 - **Command**: everything a user can do, in one list. Buttons, search, keys, command line and agents are made from it.
+  A name in the program goes through `command!`, so one that doesn't exist fails to compile.
 - **Home**: the layer and the path of a part's file. Layers hide each other in this order: files beside the part, the
   project, the unofficial library, the official one. A part is changed as soon as its Home or its text differs from what
   its file last said; moving to another layer makes a version of its own there and leaves the old file.

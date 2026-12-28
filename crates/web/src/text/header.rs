@@ -6,6 +6,7 @@ use js_sys::Reflect;
 use ldraw::{Detail, Header, HeaderField, Issue, LICENCES, categories};
 
 use crate::app::use_app;
+use crate::page;
 
 /// The words for the licences, in the order of [`LICENCES`].
 const LICENCE_NAMES: [&str; 5] = ["CC BY 4.0", "CC BY 2.0 and 4.0", "CC0 1.0", "CCAL 2.0", "Not redistributable"];
@@ -77,7 +78,7 @@ fn FieldForm(field: HeaderField, label: &'static str, value: String, problem: St
         let values: Vec<String> =
             event.value().lines().map(str::trim).filter(|line| !line.is_empty()).map(str::to_owned).collect();
         // The part says what is shown from now on, also if that is what was shown before.
-        if let Some(field) = event.downcast::<web_sys::Event>().and_then(|event| event.target()) {
+        if let Some(field) = page::target::<web_sys::Element, _>(&event) {
             // It only fails for things that are no objects.
             let _ = Reflect::set(&field, &"value".into(), &(&*shown).into());
         }

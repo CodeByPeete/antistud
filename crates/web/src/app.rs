@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
-use editor::{Done, Editor, NarrowPlace, Problem, Request, Screen, Settings, Shelves, Viewing};
+use editor::{Command, Done, Editor, NarrowPlace, Problem, Request, Screen, Settings, Shelves, Viewing, command};
 use futures_channel::oneshot;
 use ldraw::{Colour, FileKey};
 use tools::Setup;
@@ -16,7 +16,7 @@ use crate::device;
 use crate::folder::Place;
 use crate::popover::{Menu, Popover};
 use crate::review::Review;
-use crate::{safety, settings, window};
+use crate::{page, safety, settings, window};
 
 /// Shared content that counts as different only if it is another one.
 #[derive(Clone)]
@@ -91,10 +91,10 @@ pub struct Message {
 }
 
 /// A command and the words on its button.
-pub type Offer = (&'static str, &'static str);
+pub type Offer = (Command, &'static str);
 
 /// The way to change a file that can only be looked at.
-pub const SAVE_A_COPY: Offer = ("save-as", "Save a copy");
+pub const SAVE_A_COPY: Offer = (command!("save-as"), "Save a copy");
 
 /// What can lie over the page.
 #[derive(Clone, Debug, PartialEq)]
@@ -114,7 +114,7 @@ pub enum Overlay {
     /// Something that has to be answered first.
     Question(Question),
     /// The settings of a command that has to know something first.
-    Form(&'static str, Reply<Done>),
+    Form(Command, Reply<Done>),
 }
 
 impl Overlay {
@@ -203,6 +203,11 @@ impl App {
     /// Changes the editor, and tells the user if that isn't possible.
     pub fn change<T>(mut self, change: impl FnOnce(&mut Editor) -> Result<T, Problem>) -> Option<T> {
         let result = change(&mut self.editor.write());
+        self.told(result)
+    }
+
+    /// Tells the user why something isn't possible.
+    pub fn told<T>(mut self, result: Result<T, Problem>) -> Option<T> {
         let tell = |problem: Problem| {
             let offer = (problem == Problem::ReadOnly).then_some(SAVE_A_COPY);
             self.message.set(Some(Message { text: problem.to_string(), offer }));
@@ -217,7 +222,7 @@ impl App {
 
     /// Tells the user what was done, with a way back.
     pub fn say_done(mut self, text: impl Into<String>) {
-        self.message.set(Some(Message { text: text.into(), offer: Some(("undo", "Undo")) }));
+        self.message.set(Some(Message { text: text.into(), offer: Some((command!("undo"), "Undo")) }));
     }
 
     /// Tells the user what went wrong, and keeps it to be read again.
@@ -233,11 +238,16 @@ impl App {
         result.map_err(|error| self.fail(error)).ok()
     }
 
+    /// The same with what the failure means for the user.
+    pub fn report_as<T>(self, meaning: &str, result: Result<T, impl fmt::Display>) -> Option<T> {
+        result.map_err(|error| self.fail(format!("{meaning}: {error}"))).ok()
+    }
+
     /// Begins to carry a file. The next view under the pointer shows it.
     pub fn pick_up(mut self, name: String, event: &PointerEvent) {
         if event.trigger_button() == Some(MouseButton::Primary) {
             // A finger would stay bound to where it began.
-            crate::controls::release_pointer(event);
+            page::release(event);
             self.carried.set(Some(name));
         }
     }
@@ -262,51 +272,51 @@ impl App {
     }
 
     /// Asks for what a command has to know and does it. Nothing if the user doesn't want to.
-    pub async fn fill(mut self, command: &'static str) -> Option<Done> {
+    pub async fn fill(mut self, command: Command) -> Option<Done> {
         let (reply, told) = Reply::new();
         self.overlay.set(Some(Overlay::Form(command, reply)));
         told.await.ok()
     }
 
     /// Does what a command says, after asking for what it wants to know.
-    pub fn run(self, id: &str) {
-        if let Some(done) = self.begin(id) {
-            // Whoever refused knows it.
-            spawn_local(async move {
-                self.finish(done).await;
-            });
+    pub fn run(self, command: Command) {
+        if let Some(done) = self.begin(command) {
+            soon(self.finish(done));
         }
     }
 
+    /// The same for what is chosen in something that lies over the page, which goes.
+    pub fn choose_command(mut self, command: Command) {
+        self.overlay.set(None);
+        self.run(command);
+    }
+
     /// Does a command, and gives what the page has to do for it. Nothing if it can't be done here.
-    pub fn begin(self, id: &str) -> Option<Done> {
-        if window::asks_for(self, id) {
+    pub fn begin(self, command: Command) -> Option<Done> {
+        if window::asks_for(self, command) {
             return None;
         }
         let mut viewing = self.viewing.peek().clone();
-        let done = self.change(|editor| editor.run(&mut viewing, id))?;
+        let done = self.change(|editor| editor.run(&mut viewing, command.id))?;
         self.look(viewing);
         Some(done)
     }
 
     /// The same with what the command has to know. Says why it couldn't be done.
-    pub fn run_with(mut self, id: &str, setup: &Setup) -> Result<Done, Problem> {
-        if window::asks_with(self, id, setup) {
+    pub fn run_with(mut self, command: Command, setup: &Setup) -> Result<Done, Problem> {
+        if window::asks_with(self, command, setup) {
             return Ok(Done::default());
         }
         let mut viewing = self.viewing.peek().clone();
-        let done = self.editor.write().run_with(&mut viewing, id, setup)?;
+        let done = self.editor.write().run_with(&mut viewing, command.id, setup)?;
         self.look(viewing);
         Ok(done)
     }
 
     /// The same for what is known already. Tells the user why it couldn't be done.
-    pub fn run_at_once(self, id: &str, setup: &Setup) {
-        match self.run_with(id, setup) {
-            Ok(done) => spawn_local(async move {
-                self.finish(done).await;
-            }),
-            Err(problem) => self.say(problem.to_string()),
+    pub fn run_at_once(self, command: Command, setup: &Setup) {
+        if let Some(done) = self.told(self.run_with(command, setup)) {
+            soon(self.finish(done));
         }
     }
 
@@ -384,7 +394,7 @@ impl App {
     /// Gives a text to other programs, and says so.
     pub fn copy(self, text: String) {
         self.say("Copied");
-        spawn_local(async move { self.give(&text).await });
+        soon(async move { self.give(&text).await });
     }
 
     /// Lets the user choose a picture and shows it behind the part.
@@ -400,6 +410,11 @@ impl App {
 pub fn use_viewing<T: Clone + PartialEq + 'static>(part: impl Fn(&Viewing) -> T + 'static) -> Memo<T> {
     let app = use_app();
     use_memo(move || part(&app.viewing.read()))
+}
+
+/// Goes on with something while the page is used. Whatever went wrong is told already.
+pub fn soon<T>(work: impl Future<Output = T> + 'static) {
+    spawn_local(async move { drop(work.await) });
 }
 
 /// The shared state.

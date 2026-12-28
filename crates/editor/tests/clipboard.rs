@@ -49,6 +49,19 @@ fn what_is_copied_can_be_pasted_as_often_as_wanted() {
     assert_eq!(bench.editor.run(&mut bench.viewing, "paste"), Err(Problem::NothingCopied));
 }
 
+#[test]
+fn a_duplicate_lies_on_top_and_leaves_what_was_copied() {
+    let mut bench = bench(TEXT);
+    bench.select(&[4]);
+    bench.run("copy");
+    bench.select(&[3]);
+    bench.run("duplicate");
+    assert_eq!(bench.text(), format!("{TEXT}\n2 24 0 0 0 10 0 0"));
+    assert_eq!(bench.selected(), [5]);
+    bench.run("paste");
+    assert_eq!(bench.text().lines().last(), TEXT.lines().last());
+}
+
 /// proves: GEB-054
 #[test]
 fn shapes_count_if_all_their_points_do_and_subparts_give_theirs() {

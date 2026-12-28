@@ -3,12 +3,11 @@
 use dioxus::prelude::*;
 use editor::{OwnColours, Settings};
 use serde_json::{Map, Value};
-use wasm_bindgen_futures::spawn_local;
 use web_sys::Storage;
 
-use crate::app::App;
+use crate::app::{App, soon};
 use crate::device;
-use crate::words;
+use crate::{page, words};
 
 /// What the names begin with under which the browser keeps the settings. Each has its own, so that windows never take
 /// back what another one chose.
@@ -58,7 +57,7 @@ pub fn load_failures() -> Vec<String> {
 pub fn use_kept(mut app: App) {
     let mut kept = use_hook(|| CopyValue::new(stored()));
     use_hook(|| {
-        device::hear("storage", move |event: web_sys::StorageEvent| {
+        page::hear("storage", move |event: web_sys::StorageEvent| {
             let name = event.key().and_then(|key| key.strip_prefix(SETTING).map(str::to_owned));
             let value = event.new_value().and_then(|value| serde_json::from_str::<Value>(&value).ok());
             if let Some((name, value)) = name.zip(value) {
@@ -93,7 +92,7 @@ pub fn use_kept(mut app: App) {
     });
     use_effect(move || {
         let settings = app.settings.read();
-        if let Some(root) = web_sys::window().and_then(|window| window.document()?.document_element()) {
+        if let Some(root) = page::find::<web_sys::Element>(":root") {
             let theme = tools::SettingValue::write(&settings.appearance);
             // These names and values are always allowed.
             let _ = root.set_attribute("data-theme", &theme);
@@ -101,7 +100,7 @@ pub fn use_kept(mut app: App) {
         }
     });
     let language = use_memo(move || app.settings.read().language.clone());
-    use_effect(move || spawn_local(words::use_language(app, language())));
+    use_effect(move || soon(words::use_language(app, language())));
     use_effect(move || {
         let failures = app.failures.read();
         let last = &failures[failures.len().saturating_sub(MOST_FAILURES)..];

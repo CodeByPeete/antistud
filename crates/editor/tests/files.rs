@@ -326,7 +326,7 @@ fn drafts_get_the_first_free_number() -> Outcome {
     let names: Vec<&str> = editor.parts().iter().map(Part::name).collect();
     assert_eq!(names, ["draft-1.dat", "draft-3.dat"]);
     // Nobody chose that name, so saving asks for one.
-    assert_eq!(editor.run(&mut viewing, "save")?.request, Some(Request::Ask("save-as")));
+    assert_eq!(editor.run(&mut viewing, "save")?.request, Some(Request::Ask(editor::command!("save-as"))));
     editor.update_library(|library| {
         (1..=1000).for_each(|at| library.list(FileKey::new(Layer::Project, &format!("parts/draft-{at}.dat"))));
     });

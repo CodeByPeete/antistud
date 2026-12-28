@@ -1,9 +1,9 @@
 use dioxus::prelude::*;
-use wasm_bindgen::JsCast;
-use web_sys::{Element as Node, HtmlDialogElement};
+use web_sys::HtmlDialogElement;
 
 use crate::app::{Question, use_app};
 use crate::controls::IconButton;
+use crate::page;
 
 /// Something over the page. As long as it is there, keys and pointer reach nothing else. Escape closes it, and where
 /// nothing has to be decided, also a press beside it.
@@ -17,15 +17,13 @@ pub fn Modal(
 ) -> Element {
     let mut app = use_app();
     let show = move |event: Event<MountedData>| {
-        let dialog = event.downcast::<Node>().and_then(|node| node.dyn_ref::<HtmlDialogElement>());
-        if let Some(dialog) = dialog.filter(|dialog| !dialog.open()) {
+        if let Some(dialog) = page::mounted::<HtmlDialogElement>(&event).filter(|dialog| !dialog.open()) {
             // It only fails for one that isn't on the page.
             let _ = dialog.show_modal();
         }
     };
     let press = move |event: MouseEvent| {
-        let target = event.downcast::<web_sys::MouseEvent>().and_then(|event| event.target());
-        if is_fleeting && target.is_some_and(|target| target.has_type::<HtmlDialogElement>()) {
+        if is_fleeting && page::target::<HtmlDialogElement, _>(&event).is_some() {
             app.overlay.set(None);
         }
     };

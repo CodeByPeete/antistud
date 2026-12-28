@@ -213,7 +213,7 @@ fn draft(editor: &mut Editor, _: &mut Viewing) -> Result<(), Problem> {
 fn save(editor: &mut Editor, _: &mut Viewing) -> Result<Request, Problem> {
     let part = editor.shown()?;
     // Nobody has chosen the name of a draft.
-    Ok(if part.is_draft() { Request::Ask("save-as") } else { Request::Save(vec![part.id()]) })
+    Ok(if part.is_draft() { Request::Ask(command!("save-as")) } else { Request::Save(vec![part.id()]) })
 }
 
 fn save_as(editor: &mut Editor, _: &mut Viewing, Place { kind, name }: Place) -> Result<Request, Problem> {

@@ -2,13 +2,12 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use dioxus::prelude::*;
-use editor::{Keys, Span, counted};
+use editor::{Keys, Span, command, counted};
 use ldraw::{Issue, IssueKind, Repair, Severity};
-use wasm_bindgen_futures::{JsFuture, spawn_local};
 
 use super::looks::level;
 use super::show;
-use crate::app::{App, use_app};
+use crate::app::use_app;
 use crate::controls::Icon;
 
 /// How many problems of a kind are shown at first, and how many more each time.
@@ -43,14 +42,14 @@ pub fn Problems(issues: Arc<[Issue]>) -> Element {
             } else {
                 div { class: "row problem-counts",
                     span { role: "status", "{counts}" }
-                    button { class: "text-action", title: "Everything that can be repaired without a loss", onclick: move |_| app.run("fix-all"), "Fix all" }
+                    button { class: "text-action", title: "Everything that can be repaired without a loss", onclick: move |_| app.run(command!("fix-all")), "Fix all" }
                     button { class: "text-action",
                         title: "The list as text, for other programs",
                         onclick: {
                             let issues = issues.clone();
                             move |_| {
                                 let text = app.editor.peek().describe(&issues);
-                                spawn_local(copy(app, text));
+                                app.copy(text);
                             }
                         },
                         "Copy"
@@ -140,10 +139,4 @@ fn FixButton(issues: Vec<Issue>) -> Element {
     rsx! {
         button { class: "text-action", title: hint, onclick: fix, "{label}" }
     }
-}
-
-async fn copy(app: App, text: String) {
-    let Some(window) = web_sys::window() else { return };
-    let written = JsFuture::from(window.navigator().clipboard().write_text(&text)).await;
-    app.say(if written.is_ok() { "Copied" } else { "The browser doesn't allow copying" });
 }

@@ -2,14 +2,11 @@ use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
 use editor::{Button, Deed, EditDeed, Hand, Hint, Part, Press, Sight};
 use viewport::{Area, Held};
-use wasm_bindgen::JsCast;
-use wasm_bindgen::prelude::Closure;
 
 use super::canvas::{Canvas, Doing};
 use crate::app::{App, Overlay};
-use crate::controls::capture;
+use crate::page;
 use crate::popover::{Menu, Popover};
-use crate::shell::is_typing;
 
 /// How many pixels a wheel gives for one notch.
 const NOTCH: f64 = 100.0;
@@ -18,7 +15,7 @@ const NOTCH: f64 = 100.0;
 #[component]
 pub fn Scene() -> Element {
     let canvas = use_context::<Canvas>();
-    let (mut overlay, mut pointer, mut pointer_id) = (canvas.app.overlay, canvas.pointer, canvas.pointer_id);
+    let Canvas { mut room, mut pointer, mut pointer_id, app: App { mut overlay, .. }, .. } = canvas;
     // Nothing is under a pointer that has nowhere to be, and nobody could let go of what it holds.
     use_drop(move || {
         pointer.set(None);
@@ -33,11 +30,11 @@ pub fn Scene() -> Element {
             onmounted: move |event| canvas.mount(&event),
             onresize: move |event| {
                 if let Ok(size) = event.get_content_box_size() {
-                    canvas.resize(Area { x: 0.0, y: 0.0, width: size.width, height: size.height });
+                    room.set(Area { width: size.width, height: size.height, ..Area::default() });
                 }
             },
             onpointerdown: move |event| {
-                capture(&event);
+                page::capture(&event);
                 overlay.set(None);
                 canvas.act(|hand, sight| hand.press(sight, press_of(&event)));
             },
@@ -166,7 +163,7 @@ impl Canvas {
         let hear = move |event: web_sys::KeyboardEvent| {
             let Some((_, button)) = KEYS.into_iter().find(|(code, _)| *code == event.code()) else { return };
             let is_down = event.type_() == "keydown";
-            if is_down && (event.repeat() || is_typing() || event.ctrl_key() || event.meta_key()) {
+            if is_down && (event.repeat() || page::is_typing() || event.ctrl_key() || event.meta_key()) {
                 return;
             }
             let (pointer, at) = (*self.pointer_id.read(), *self.pointer.peek());
@@ -176,13 +173,8 @@ impl Canvas {
                 None => Vec::new(),
             });
         };
-        let hear = Closure::<dyn Fn(_)>::new(hear).into_js_value();
-        for kind in ["keydown", "keyup"] {
-            if let Some(window) = web_sys::window() {
-                // It only fails for things that are no functions.
-                let _ = window.add_event_listener_with_callback(kind, hear.unchecked_ref());
-            }
-        }
+        page::hear("keydown", hear);
+        page::hear("keyup", hear);
     }
 }
 

@@ -5,10 +5,11 @@ mod looks;
 mod problems;
 
 use dioxus::prelude::*;
-use editor::{Keys, Show, Span, Tab, Writing, counted};
+use editor::{Command, Keys, Show, Span, Tab, Writing, command, counted};
 
 use crate::app::{App, SAVE_A_COPY, use_app, use_viewing};
 use crate::controls::{IconButton, Tabs};
+use crate::page;
 use finder::Finder;
 use header::HeaderForm;
 use lines::Writer;
@@ -42,8 +43,8 @@ pub fn TextPlace() -> Element {
         }
     });
     let mount = move |event: Event<MountedData>| {
-        if let Some(parent) = event.downcast::<web_sys::Element>() {
-            writer.mount(parent);
+        if let Some(parent) = page::mounted(&event) {
+            writer.mount(&parent);
             writer.follow(&app.editor.peek(), &issues.peek());
         }
     };
@@ -72,14 +73,12 @@ pub fn TextPlace() -> Element {
                 if tab == Tab::Text {
                     Place {}
                     div { class: "tabs", role: "toolbar", aria_label: "For the text",
-                        for (id, name) in BUTTONS {
-                            if let Some(command) = editor::commands().find(|command| command.id == id) {
-                                button { key: "{id}", title: command.title, onclick: move |_| app.run(id), "{name}" }
-                            }
+                        for (command, name) in BUTTONS {
+                            button { key: "{name}", title: command.title, onclick: move |_| app.run(command), "{name}" }
                         }
                     }
                 }
-                IconButton { icon: "panel-bottom", label: "Show or hide the text", onclick: move |()| app.run("text-panel") }
+                IconButton { icon: "panel-bottom", label: "Show or hide the text", onclick: move |()| app.run(command!("text-panel")) }
             }
             if let Some(search) = writing.read().search.filter(|_| tab == Tab::Text) {
                 Finder { key: "{search}" }
@@ -121,7 +120,8 @@ fn show(mut app: App, span: Span, keys: Keys) {
 }
 
 /// The commands beside the text and what is on their buttons.
-const BUTTONS: [(&str, &str); 3] = [("round", "Round"), ("sort", "Sort"), ("find", "Replace")];
+const BUTTONS: [(Command, &str); 3] =
+    [(command!("round"), "Round"), (command!("sort"), "Sort"), (command!("find"), "Replace")];
 
 /// Where the cursor is, and what else to know while typing.
 #[component]

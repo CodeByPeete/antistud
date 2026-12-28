@@ -8,7 +8,7 @@ use tools::{Motion, Selection};
 
 use crate::adding::{Pressed, Touch};
 use crate::stages::Shown;
-use crate::{Act, Adding, Addition, Combine, Editor, Handle, Handles, Part, PartId, Problem, Stages, Viewing, Zone};
+use crate::{Act, Adding, Addition, Combine, Editor, Handle, Handles, PartId, Problem, Stages, Viewing, Zone};
 
 /// What the pointer does in the views: a state machine from presses, movements and releases to [`Deed`]s. It never
 /// changes anything itself, and it doesn't matter where its events come from.
@@ -252,7 +252,7 @@ impl Hand {
             return Vec::new();
         }
         self.doing = Some(Doing::new(eye, press.at, What::Press(press.button)));
-        let part = sight.viewing.eyes[eye].part.filter(|part| sight.editor.part().map(Part::id) != Some(*part));
+        let part = sight.viewing.eyes[eye].part.filter(|part| sight.editor.current() != Some(*part));
         let enter = (eye != sight.viewing.active || part.is_some()).then_some(Deed::View(ViewDeed::Enter(eye)));
         enter.into_iter().chain(part.map(|part| Deed::Edit(Box::new(EditDeed::Show(part))))).collect()
     }

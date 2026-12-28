@@ -6,12 +6,11 @@ use tools::{Axes, Field, Kind, Meant, SettingValue, Setup, Start, Unit, directio
 
 use crate::app::{App, use_app, use_viewing};
 use crate::controls::{IconButton, Row, Select, Switch, Tabs};
-use crate::inputs::{Given, Grab, Input};
-use crate::panels::colours::{Swatches, described};
+use crate::inputs::{AXES, Given, Grab, Input, Numbers};
+use crate::panels::colours::{Swatches, chip, name};
 use crate::panels::tool::fonts::FontField;
 use crate::popover::{Menu, MenuButton};
 
-const AXES: [&str; 3] = ["X", "Y", "Z"];
 /// A slider has a place for every number up to here.
 const SLIDES: u32 = 100;
 
@@ -138,7 +137,7 @@ pub fn Setting(
                     label { "{label}" }
                     Offers { field }
                 }
-                Numbers { label, value: value.clone(), meant, onchange: set }
+                Three { label, value: value.clone(), meant, onchange: set }
                 if meant == Meant::Direction {
                     Spherical { label, value, onchange: set }
                 }
@@ -157,8 +156,8 @@ pub fn Setting(
                     Offers { field }
                 }
                 if !value.is_empty() {
-                    Numbers { label, value: value.clone(), onchange: set }
-                    Numbers { label, value, first: 3, onchange: set }
+                    Three { label, value: value.clone(), onchange: set }
+                    Three { label, value, first: 3, onchange: set }
                 }
             }
         },
@@ -201,36 +200,9 @@ fn OneNumber(field: Field, value: String, live: bool, onchange: EventHandler<Str
     }
 }
 
-/// Three numbers that belong together, each behind its letter. `onchange` gets the place of the one that has changed.
-#[component]
-fn Three(
-    label: String,
-    /// The letter and the name of each.
-    names: [(&'static str, &'static str); 3],
-    values: [String; 3],
-    step: Decimal,
-    onchange: EventHandler<(usize, String)>,
-) -> Element {
-    rsx! {
-        div { class: "xyz",
-            for (at, ((axis, name), value)) in names.into_iter().zip(values).enumerate() {
-                Input {
-                    key: "{axis}",
-                    axis,
-                    label: "{label} {name}",
-                    value,
-                    step,
-                    live: true,
-                    onchange: move |given: Given| onchange.call((at, given.text)),
-                }
-            }
-        }
-    }
-}
-
 /// Three of the numbers in a value, along the axes.
 #[component]
-fn Numbers(
+fn Three(
     label: String,
     value: String,
     /// Where they begin.
@@ -246,31 +218,39 @@ fn Numbers(
         _ => steps.read().shift,
     };
     let numbers = value.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
-    let values = [0, 1, 2].map(|at| numbers.get(first + at).cloned().unwrap_or_default());
-    let change = move |(at, number): (usize, String)| {
+    let values = [0, 1, 2].map(|at| numbers.get(first + at).cloned().unwrap_or_default()).to_vec();
+    let change = move |(at, given): (usize, Given)| {
         let mut numbers = numbers.clone();
         if let Some(old) = numbers.get_mut(first + at) {
-            *old = number;
+            *old = given.text;
         }
         onchange.call(numbers.join(" "));
     };
-    rsx! { Three { label, names: AXES.map(|axis| (axis, axis)), values, step, onchange: change } }
+    rsx! { Numbers { label, values, step, live: true, onchange: change } }
 }
 
 /// A direction as its length, its angle from the z axis and its angle around it.
 #[component]
 fn Spherical(label: String, value: String, onchange: EventHandler<String>) -> Element {
     let around = Point::read(&value, &Kind::Point(Meant::Direction)).map(spherical).unwrap_or_default();
-    let change = move |(at, number): (usize, String)| {
+    let change = move |(at, given): (usize, Given)| {
         let mut around = around;
-        if let Ok(number) = number.parse() {
+        if let Some(number) = given.number() {
             around[at] = number;
             onchange.call(direction(around).write());
         }
     };
-    let names = [("r", "length"), ("θ", "angle from Z"), ("φ", "angle around Z")];
-    let values = around.map(|number| number.to_string());
-    rsx! { Three { label: "{label},", names, values, step: Decimal::ONE, onchange: change } }
+    rsx! {
+        Numbers {
+            label: "{label},",
+            axes: &["r", "θ", "φ"],
+            names: &["length", "angle from Z", "angle around Z"],
+            values: around.map(|number| number.to_string()).to_vec(),
+            step: Decimal::ONE,
+            live: true,
+            onchange: change,
+        }
+    }
 }
 
 /// Which axes count.
@@ -282,7 +262,7 @@ fn SomeAxes(label: String, help: String, value: String, onchange: EventHandler<S
             div { class: "beside",
                 label { "{label}" }
                 div { class: "toggles", role: "group", aria_label: label,
-                    for (at, axis) in AXES.into_iter().enumerate() {
+                    for (at, axis) in AXES.iter().copied().enumerate() {
                         button {
                             key: "{axis}",
                             r#type: "button",
@@ -325,7 +305,7 @@ fn Origin(field: Field, value: String, onchange: EventHandler<String>) -> Elemen
                     onchoose: move |at: usize| onchange.call(offers[at].value.clone()),
                 }
             }
-            Numbers { label: field.label, value, onchange }
+            Three { label: field.label, value, onchange }
         }
     }
 }
@@ -399,13 +379,14 @@ fn OneColour(field: Field, value: String) -> Element {
     let app = use_app();
     let colour = Colour::parse(&value).unwrap_or(Colour::MAIN);
     let main = use_viewing(|viewing| viewing.main);
-    let (name, [red, green, blue]) = described(app.editor.read().palette(), main(), colour);
+    let editor = app.editor.read();
+    let palette = editor.palette();
     rsx! {
         div { class: "field", title: field.help,
             div { class: "beside",
                 label { "{field.label}" }
-                MenuButton { menu: Menu::Colour(field.id), text: name,
-                    i { class: "chip", style: "--chip: rgb({red} {green} {blue})" }
+                MenuButton { menu: Menu::Colour(field.id), text: name(palette, colour),
+                    i { class: "chip", style: chip(palette, colour, main()) }
                 }
             }
         }

@@ -6,9 +6,8 @@ use dioxus::prelude::{ReadableExt, WritableExt};
 use editor::Shelves;
 use ldraw::{FileKey, Layer, Palette};
 use store::{Packs, Shelf, Store, StoreError, all};
-use wasm_bindgen_futures::spawn_local;
 
-use crate::app::App;
+use crate::app::{App, soon};
 use crate::device;
 use crate::folder::{Folder, PACKS, Place, Site};
 use crate::settings::{read_text, write_text};
@@ -32,7 +31,7 @@ pub async fn open(app: App, layers: &[Layer]) {
             break;
         }
     }
-    if app.report(result.map_err(|error| format!("The parts library is missing: {error}"))).is_some() {
+    if app.report_as("The parts library is missing", result).is_some() {
         use_colours(app).await;
     }
 }
@@ -67,7 +66,7 @@ pub async fn use_colours(mut app: App) {
             shelves.read(&FileKey::new(Layer::Official, COLOURS)).await
         }
     };
-    if let Some(colours) = app.report(colours.map_err(|error| format!("The colours are missing: {error}"))) {
+    if let Some(colours) = app.report_as("The colours are missing", colours) {
         app.editor.write().set_palette(Palette::read(&String::from_utf8_lossy(&colours)));
     }
 }
@@ -79,7 +78,7 @@ pub fn load(mut app: App, mut files: BTreeSet<FileKey>) {
         return;
     }
     app.asked.write().extend(files.iter().cloned());
-    spawn_local(async move {
+    soon(async move {
         app.read(async |shelves, library| shelves.load(library, files.clone()).await).await;
         app.asked.write().retain(|file| !files.contains(file));
     });
@@ -123,7 +122,7 @@ impl App {
         for (at, some) in blocks.chunks(MANY).enumerate() {
             let kept: Result<(), _> =
                 all(some.iter().map(async |path| device::keep(path).await)).await.into_iter().collect();
-            if self.report(kept.map_err(|error| format!("The library isn't complete yet: {error}"))).is_none() {
+            if self.report_as("The library isn't complete yet", kept).is_none() {
                 return;
             }
             if at % 8 == 0 {

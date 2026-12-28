@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use editor::read_colour;
+use editor::{command, read_colour};
 use ldraw::{Colour, Finish, Paint, Palette, Rgb};
 
 use crate::app::{use_app, use_viewing};
@@ -28,7 +28,7 @@ pub fn Colours() -> Element {
             follows: is_held(),
             onchoose: move |colour| app.take_colour(colour),
         }
-        Row { icon: "search", text: "All colours by name", onclick: move |()| app.run("colour-table") }
+        Row { icon: "search", text: "All colours by name", onclick: move |()| app.run(command!("colour-table")) }
     }
 }
 
@@ -86,7 +86,7 @@ pub fn Swatches(
                     key: "{at}",
                     r#type: "button",
                     class: if changed() == Some(at) { "on" },
-                    style: background(described(palette, colour, colour).1, 255),
+                    style: background(palette.seen(colour, colour).unwrap_or(UNKNOWN), 255),
                     title: "{title(palette, colour)}. Ctrl and a press puts another colour here",
                     aria_label: title(palette, colour),
                     onclick: move |event| {
@@ -117,7 +117,7 @@ pub fn Swatches(
             for (colour , code) in [(Colour::MAIN, "16"), (Colour::EDGE, "24")] {
                 Row {
                     key: "{code}",
-                    text: described(palette, colour, colour).0,
+                    text: name(palette, colour),
                     note: code,
                     on: chosen == Some(colour),
                     onclick: move |()| take(colour),
@@ -133,25 +133,27 @@ pub fn Swatches(
     }
 }
 
-/// The name of a colour and how it looks where the main colour is `main`.
-pub fn described(palette: &Palette, main: Colour, colour: Colour) -> (String, Rgb) {
-    let name = match colour {
+/// The CSS for a small picture of a colour where the main colour is `main`.
+pub fn chip(palette: &Palette, colour: Colour, main: Colour) -> String {
+    let [red, green, blue] = palette.seen(colour, main).unwrap_or(UNKNOWN);
+    format!("--chip: rgb({red} {green} {blue})")
+}
+
+/// What stands for a colour that nobody knows.
+pub const UNKNOWN: Rgb = [128; 3];
+
+/// The name of a colour.
+pub fn name(palette: &Palette, colour: Colour) -> String {
+    match colour {
         Colour::MAIN => "Main colour".to_owned(),
         Colour::EDGE => "Edge colour".to_owned(),
         Colour::Code(code) => palette.get(code).map_or_else(|| format!("Colour {code}"), |paint| paint.name.clone()),
         other => other.to_string(),
-    };
-    let shown = match colour {
-        Colour::MAIN => palette.surface(main),
-        Colour::EDGE => palette.get(16).map(|paint| [paint.edge[0], paint.edge[1], paint.edge[2], 255]),
-        other => palette.surface(other),
-    };
-    let [red, green, blue, _] = shown.unwrap_or([128; 4]);
-    (name, [red, green, blue])
+    }
 }
 
 /// The name of a colour with its number, if it has one.
 fn title(palette: &Palette, colour: Colour) -> String {
-    let (name, _) = described(palette, colour, colour);
+    let name = name(palette, colour);
     if let Colour::Code(code) = colour { format!("{name}, {code}") } else { name }
 }

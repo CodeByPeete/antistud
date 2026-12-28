@@ -4,14 +4,13 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use editor::{Errand, Mirror, PartId, Request, Word, commands};
+use editor::{Command, Errand, Mirror, PartId, Request, Word};
 use tools::Setup;
 use wasm_bindgen::prelude::*;
-use wasm_bindgen_futures::spawn_local;
 use web_sys::{BroadcastChannel, MessageEvent};
 
-use crate::app::{App, Overlay};
-use crate::{device, safety};
+use crate::app::{App, Overlay, soon};
+use crate::{device, page, safety};
 
 /// What the address of a second window says before the name of the first one.
 const WITH: &str = "with";
@@ -29,8 +28,7 @@ pub type Shared = Rc<RefCell<Option<Link>>>;
 
 /// The name of the first window, if this is a second one.
 pub fn first() -> Option<String> {
-    let address = web_sys::window()?.location().search().ok()?;
-    web_sys::UrlSearchParams::new_with_str(&address).ok()?.get(WITH)
+    page::addressed(WITH)
 }
 
 /// Opens the second window, or shows it if it is there.
@@ -61,7 +59,7 @@ fn begin(app: App, mirror: Mirror) {
                 Err(error) => tracing::warn!(%error, "a message of the other window makes no sense"),
             },
             // Files can't be text.
-            None => spawn_local(async move { app.open_given(&message).await }),
+            None => soon(async move { app.open_given(&message).await }),
         }
     });
     channel.set_onmessage(Some(heard.into_js_value().unchecked_ref()));
@@ -83,7 +81,7 @@ pub fn use_link(app: App) {
         if app.is_second {
             begin(app, Mirror::second());
             say(app, &Word::Hello);
-            spawn_local(leave(app));
+            soon(leave(app));
         }
     });
     use_effect(move || {
@@ -95,9 +93,7 @@ pub fn use_link(app: App) {
         let message = app.message.read().as_ref().map(|message| message.text.clone());
         let question = match &*app.overlay.read() {
             Some(Overlay::Question(question)) => Some(question.title.clone()),
-            Some(Overlay::Form(command, _)) => {
-                commands().find(|known| known.id == *command).map(|command| command.title.to_owned())
-            }
+            Some(Overlay::Form(command, _)) => Some(command.title.to_owned()),
             _ => None,
         };
         let question = question.map(|title| format!("Go on in the first window: {title}"));
@@ -150,10 +146,10 @@ fn hear(mut app: App, word: Word) {
             if let Some(link) = &mut *link.borrow_mut() {
                 link.is_asked = true;
             }
-            spawn_local(run(app, errand));
+            soon(run(app, errand));
         }
         Some(Word::Say(text)) => app.say(text),
-        _ if is_parts => spawn_local(async move {
+        _ if is_parts => soon(async move {
             let project = app.editor.peek().project.clone();
             if project == before {
                 // There may be a file that wasn't there before.
@@ -170,13 +166,11 @@ fn hear(mut app: App, word: Word) {
 async fn run(app: App, errand: Errand) {
     match errand {
         Errand::Command(part, id, setup) => {
-            let before = app.editor.peek().part().map(|part| part.id());
+            let Some(command) = app.told(Command::named(&id)) else { return };
+            let before = app.editor.peek().current();
             show(app, part);
-            let done = match app.run_with(&id, &setup) {
-                Ok(done) => done,
-                Err(problem) => return app.say(problem.to_string()),
-            };
-            let is_same = app.editor.peek().part().map(|shown| shown.id()) == part;
+            let Some(done) = app.told(app.run_with(command, &setup)) else { return };
+            let is_same = app.editor.peek().current() == part;
             // Here the user still looks at another part, unless there is something to answer.
             if is_same && !matches!(done.request, Some(Request::Ask(_))) {
                 show(app, before);
@@ -191,7 +185,7 @@ async fn run(app: App, errand: Errand) {
 }
 
 fn show(mut app: App, part: Option<PartId>) {
-    if let Some(part) = part.filter(|part| app.editor.peek().part().map(|shown| shown.id()) != Some(*part)) {
+    if let Some(part) = part.filter(|part| app.editor.peek().current() != Some(*part)) {
         app.editor.write().show(part);
     }
 }
@@ -206,16 +200,14 @@ pub fn asks(app: App, errand: impl FnOnce() -> Errand) -> bool {
 }
 
 /// The same for a command that only the first window can do, once everything it has to know is there.
-pub fn asks_with(app: App, id: &str, setup: &Setup) -> bool {
-    let needs_first = commands().any(|command| command.id == id && command.needs_first_window());
-    needs_first
-        && asks(app, || Errand::Command(app.editor.peek().part().map(|part| part.id()), id.to_owned(), setup.clone()))
+pub fn asks_with(app: App, command: Command, setup: &Setup) -> bool {
+    command.needs_first_window()
+        && asks(app, || Errand::Command(app.editor.peek().current(), command.id.to_owned(), setup.clone()))
 }
 
 /// The same for a command that may have to ask something. The user answers that here.
-pub fn asks_for(app: App, id: &str) -> bool {
-    let has_questions = commands().any(|command| command.id == id && !command.fields().is_empty());
-    !has_questions && asks_with(app, id, &Setup::new())
+pub fn asks_for(app: App, command: Command) -> bool {
+    command.fields().is_empty() && asks_with(app, command, &Setup::new())
 }
 
 /// The same for files that somebody chose.

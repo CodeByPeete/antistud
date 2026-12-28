@@ -1,8 +1,9 @@
 use dioxus::html::geometry::ElementPoint;
 use dioxus::prelude::*;
-use wasm_bindgen::JsCast;
+use web_sys::HtmlElement;
 
 use crate::device::beside;
+use crate::page;
 
 /// A picture from `icons.svg`, in the colour of the text.
 #[component]
@@ -28,6 +29,23 @@ pub fn IconButton(
     rsx! {
         button { class: "icon-button", r#type: "button", aria_label: label, title, disabled, onclick: move |_| onclick.call(()),
             Icon { name: icon }
+        }
+    }
+}
+
+/// A button with a picture and a word below it.
+#[component]
+pub fn ActionButton(
+    icon: String,
+    text: String,
+    #[props(default)] hint: String,
+    #[props(default)] disabled: bool,
+    onclick: EventHandler,
+) -> Element {
+    rsx! {
+        button { r#type: "button", title: hint, disabled, onclick: move |_| onclick.call(()),
+            Icon { name: icon }
+            "{text}"
         }
     }
 }
@@ -62,15 +80,20 @@ pub fn Tabs(
     }
 }
 
-/// A line of a list that can be pressed.
+/// A line of a list that can be pressed. A picture can be in it in place of an icon.
 #[component]
 pub fn Row(
     #[props(default)] icon: String,
     text: String,
+    /// Whether the text is a name that somebody gave, which stays the same in every language.
+    #[props(default)]
+    is_name: bool,
     #[props(default)] note: String,
     #[props(default)] hint: String,
     #[props(default)] on: bool,
     onclick: EventHandler,
+    #[props(extends = GlobalAttributes, extends = button)] attributes: Vec<Attribute>,
+    children: Element,
 ) -> Element {
     rsx! {
         button {
@@ -78,10 +101,12 @@ pub fn Row(
             r#type: "button",
             title: hint,
             onclick: move |_| onclick.call(()),
+            ..attributes,
             if !icon.is_empty() {
                 Icon { name: icon }
             }
-            span { "{text}" }
+            {children}
+            span { translate: is_name.then_some("no"), "{text}" }
             if !note.is_empty() {
                 small { "{note}" }
             }
@@ -140,16 +165,6 @@ pub fn Slider(
                 },
             }
         }
-    }
-}
-
-/// Lets an element hear a pointer that is pressed on it even outside of it.
-pub fn capture(event: &PointerEvent) {
-    if let Some(pressed) = event.data().downcast::<web_sys::PointerEvent>()
-        && let Some(element) = pressed.target().and_then(|target| target.dyn_into::<web_sys::Element>().ok())
-    {
-        // Without it, only moves outside of the element are missed.
-        let _ = element.set_pointer_capture(pressed.pointer_id());
     }
 }
 
@@ -214,7 +229,7 @@ pub fn Splitter(
         [along, ((off - 8.0) * 0.7).clamp(-most, most)]
     };
     let press = move |event: PointerEvent| {
-        capture(&event);
+        page::capture(&event);
         let point = event.client_coordinates();
         start.set(Some(Start { pointer: across(point.x, point.y), value }));
     };
@@ -317,25 +332,13 @@ pub fn walk_rows(event: KeyboardEvent) {
     }
     event.prevent_default();
     event.stop_propagation();
-    let focused = web_sys::window().and_then(|window| window.document()?.active_element());
-    let Some(focused) = focused.and_then(|focused| focused.closest(".row, .with-button").ok()?) else { return };
-    let rows = focused.closest("[role=group], [role=menu]").ok().flatten();
-    let rows = rows.and_then(|list| list.query_selector_all(".row:not(:disabled)").ok());
-    let rows: Vec<web_sys::HtmlElement> =
-        rows.iter().flat_map(|rows| (0..rows.length()).filter_map(|at| rows.item(at)?.dyn_into().ok())).collect();
+    let Some(focused) = page::focused().and_then(|focused| focused.closest(".row, .with-button").ok()?) else { return };
+    let Some(list) = focused.closest("[role=group], [role=menu]").ok().flatten() else { return };
+    let rows: Vec<HtmlElement> = page::all(&list, ".row:not(:disabled)");
     let Some(at) = rows.iter().position(|row| focused.contains(Some(row))) else { return };
     let next = if is_down { rows.get(at + 1) } else { at.checked_sub(1).and_then(|at| rows.get(at)) };
     if let Some(next) = next {
         // It only fails for things that aren't on the page.
         let _ = next.focus();
-    }
-}
-
-/// Lets a pointer that was pressed on an element reach others.
-pub fn release_pointer(event: &PointerEvent) {
-    let pressed = event.downcast::<web_sys::PointerEvent>();
-    let element = pressed.and_then(|event| event.target()?.dyn_into::<web_sys::Element>().ok());
-    if let Some(element) = element.filter(|element| element.has_pointer_capture(event.pointer_id())) {
-        let _ = element.release_pointer_capture(event.pointer_id());
     }
 }

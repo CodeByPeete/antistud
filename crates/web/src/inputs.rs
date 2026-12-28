@@ -1,13 +1,14 @@
 //! Values that somebody types, drags or turns.
 
-use decimal::{Decimal, evaluate};
+use decimal::Decimal;
 use dioxus::prelude::*;
 use editor::Step;
 use tools::{Kind, Meant, stepped, typed};
-use wasm_bindgen::JsCast;
+use web_sys::HtmlInputElement;
 
-use crate::app::{App, use_app};
-use crate::controls::{Icon, capture};
+use crate::app::use_viewing;
+use crate::controls::Icon;
+use crate::page;
 
 /// A value that somebody gave.
 #[derive(Clone, Debug, PartialEq)]
@@ -16,6 +17,13 @@ pub struct Given {
     pub text: String,
     /// Whether it goes on with the same drag, so that all of it is one step for undo.
     pub step: Step,
+}
+
+impl Given {
+    /// The number that it is, if it is one.
+    pub fn number(&self) -> Option<Decimal> {
+        self.text.parse().ok()
+    }
 }
 
 /// How many pixels a drag goes for one step.
@@ -43,10 +51,9 @@ pub fn Grab(
     let mut drag = use_signal(|| None::<Drag>);
     let press = move |event: PointerEvent| {
         event.prevent_default();
-        capture(&event);
+        page::capture(&event);
         // What is being typed counts first, and the drag goes on from there.
-        let typing = web_sys::window().and_then(|window| window.document()?.active_element());
-        let _ = typing.and_then(|typing| typing.dyn_into::<web_sys::HtmlElement>().ok()?.blur().ok());
+        let _ = page::focused().map(|typing| typing.blur());
         drag.set(Some(Drag { pointer: event.client_coordinates().x, begun: None }));
     };
     let moved = move |event: PointerEvent| {
@@ -179,7 +186,7 @@ pub fn Input(
     // The first click takes all of it, the next one sets the cursor.
     let press = move |event: MouseEvent| {
         if !has_focus()
-            && let Some(input) = event.data().downcast::<web_sys::MouseEvent>().and_then(|event| text_field(event))
+            && let Some(input) = page::target::<HtmlInputElement, _>(&event)
         {
             event.prevent_default();
             let _ = input.focus();
@@ -200,8 +207,7 @@ pub fn Input(
                 onmousedown: press,
                 onfocus: move |event| {
                     has_focus.set(true);
-                    if let Some(input) = event.data().downcast::<web_sys::FocusEvent>().and_then(|event| text_field(event))
-                    {
+                    if let Some(input) = page::target::<HtmlInputElement, _>(&event) {
                         input.select();
                     }
                 },
@@ -226,11 +232,6 @@ pub fn Input(
     }
 }
 
-/// Where somebody types who caused this event.
-fn text_field(event: &web_sys::Event) -> Option<web_sys::HtmlInputElement> {
-    event.target()?.dyn_into().ok()
-}
-
 /// One number with its name above.
 #[component]
 pub fn Number(
@@ -240,7 +241,6 @@ pub fn Number(
     step: Decimal,
     onchange: EventHandler<(Decimal, Step)>,
 ) -> Element {
-    let app = use_app();
     rsx! {
         div { class: "field",
             label { "{label}" small { "{note}" } }
@@ -249,7 +249,7 @@ pub fn Number(
                 value: value.to_string(),
                 step,
                 onchange: move |given: Given| {
-                    if let Some(value) = number(app, &given.text) {
+                    if let Some(value) = given.number() {
                         onchange.call((value, given.step));
                     }
                 },
@@ -258,7 +258,51 @@ pub fn Number(
     }
 }
 
-/// What a typed formula gives.
-pub fn number(app: App, text: &str) -> Option<Decimal> {
-    evaluate(text, &|_| None).map_err(|error| app.say(error.to_string())).ok()
+/// The letters of the axes.
+pub const AXES: &[&str] = &["X", "Y", "Z"];
+
+/// Numbers side by side, each behind the letter of its axis. `onchange` is told which one is another now.
+#[component]
+pub fn Numbers(
+    /// What they are together.
+    label: String,
+    /// Whether that stands above them.
+    #[props(default)]
+    is_labelled: bool,
+    /// The letters. The numbers of a matrix have none, as they have to do with two axes.
+    #[props(default = AXES)]
+    axes: &'static [&'static str],
+    /// What the letters stand for, if they aren't axes.
+    #[props(default = axes)]
+    names: &'static [&'static str],
+    values: Vec<String>,
+    /// How far one step goes, if not as far as that of a movement.
+    #[props(default)]
+    step: Option<Decimal>,
+    /// Whether `onchange` is told about every letter, for something that isn't real yet.
+    #[props(default)]
+    live: bool,
+    onchange: EventHandler<(usize, Given)>,
+) -> Element {
+    let usual = use_viewing(|viewing| viewing.snap.steps().shift);
+    let name =
+        |at: usize| names.get(at).map_or_else(|| format!("{} {}", at / 3 + 1, at % 3 + 1), |name| name.to_string());
+    rsx! {
+        if is_labelled {
+            label { "{label}" }
+        }
+        div { class: "xyz",
+            for (at, value) in values.into_iter().enumerate() {
+                Input {
+                    key: "{at}",
+                    label: format!("{label} {}", name(at)).trim().to_owned(),
+                    axis: axes.get(at).copied().unwrap_or_default(),
+                    value,
+                    step: step.unwrap_or_else(&*usual),
+                    live,
+                    onchange: move |given| onchange.call((at, given)),
+                }
+            }
+        }
+    }
 }

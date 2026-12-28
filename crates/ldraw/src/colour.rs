@@ -158,6 +158,16 @@ impl Palette {
         }
     }
 
+    /// How a colour looks where the main colour is `main`, if the table knows it.
+    pub fn seen(&self, colour: Colour, main: Colour) -> Option<Rgb> {
+        let surface = match colour {
+            Colour::EDGE => return Some(self.edge(main)),
+            Colour::MAIN => main,
+            other => other,
+        };
+        self.surface(surface)?.first_chunk().copied()
+    }
+
     /// Whether the colour means anything. Without a table, every number may.
     pub fn knows(&self, colour: Colour) -> bool {
         self.paints.is_empty() || matches!(colour, Colour::MAIN | Colour::EDGE) || self.surface(colour).is_some()

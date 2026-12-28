@@ -5,17 +5,16 @@ use std::sync::Arc;
 
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
-use editor::{Cell, Gallery, commands};
+use editor::{Cell, Gallery, command};
 use ldraw::{Category, Colour, FileKey, Pattern, primitive_categories, reference_name};
 use mesh::Vector;
 use viewport::{Area, Camera, Frame, Renderer, Screen, Shot};
-use wasm_bindgen::JsCast;
 use web_sys::{Element as Node, HtmlCanvasElement};
 
 use crate::app::{App, Same, use_app};
 use crate::controls::{Icon, IconButton, Row, SearchField, Slider};
-use crate::library;
-use crate::views::{density, keep_graphics, next_frame, small_view};
+use crate::views::{density, keep_graphics, small_view};
+use crate::{library, page};
 
 /// What most parts are made of: the name behind the part of a circle, or the whole name, and how people call it.
 const COMMON: [(&str, &str); 10] = [
@@ -79,9 +78,7 @@ pub fn Primitives() -> Element {
             }
             Pictures { tiles: tiles.collect::<Vec<_>>(), onfold: |_| {},
                 h3 { "More" }
-                if commands().any(|command| command.id == "primitive") {
-                    Row { icon: "primitive", text: "Make your own size", onclick: move |()| app.run("primitive") }
-                }
+                Row { icon: "primitive", text: "Make your own size", onclick: move |()| app.run(command!("primitive")) }
                 Row { icon: "search", text: "Search all primitives", onclick: move |()| is_browsing.set(true) }
             }
         }
@@ -198,7 +195,7 @@ fn redraw(wall: &Shared) {
         return;
     }
     let wall = Rc::clone(wall);
-    next_frame(move |_| {
+    page::next_frame(move |_| {
         let is_shown = wall.borrow_mut().draw();
         if !is_shown {
             redraw(&wall);
@@ -210,12 +207,8 @@ impl Wall {
     /// The cells that can be seen, where the page has them.
     fn cells(&self, canvas: &HtmlCanvasElement) -> Vec<Cell> {
         let area = canvas.get_bounding_client_rect();
-        let Some(places) = canvas.parent_element().and_then(|wall| wall.query_selector_all("[data-picture]").ok())
-        else {
-            return Vec::new();
-        };
-        let cell = |at| {
-            let place = places.item(at)?.dyn_into::<Node>().ok()?;
+        let Some(wall) = canvas.parent_element() else { return Vec::new() };
+        let cell = |place: Node| {
             let picture = place.get_bounding_client_rect();
             let is_seen = picture.bottom() > area.top() && picture.top() < area.bottom();
             let name = self.names.get(place.get_attribute("data-picture")?.parse::<usize>().ok()?)?.clone();
@@ -225,7 +218,7 @@ impl Wall {
             ];
             is_seen.then(|| Cell { name, middle, size: picture.width().min(picture.height()) })
         };
-        (0..places.length()).filter_map(cell).collect()
+        page::all(&wall, "[data-picture]").into_iter().filter_map(cell).collect()
     }
 
     /// Answers whether everything there is to show is shown.
@@ -286,12 +279,10 @@ fn Pictures(
         again(());
     });
     let mount = move |event: Event<MountedData>| {
-        let Some(canvas) = event.downcast::<Node>().and_then(|node| node.dyn_ref::<HtmlCanvasElement>()) else {
-            return;
-        };
+        let Some(canvas) = page::mounted::<HtmlCanvasElement>(&event) else { return };
         wall.borrow_mut().canvas = Some(canvas.clone());
         let wall = Rc::clone(&wall);
-        keep_graphics(app, canvas.clone(), move |graphics| {
+        keep_graphics(app, canvas, move |graphics| {
             wall.borrow_mut().graphics = graphics;
             redraw(&wall);
         });
@@ -416,8 +407,8 @@ fn Axes() -> Element {
 }
 
 /// Puts a form into the middle of the part.
-fn put(app: App, name: &str) {
-    if app.change(|editor| editor.carry(name, Vector::ZERO.to_owned())).is_some() {
-        app.editor.clone().write().put_down(true);
+fn put(mut app: App, name: &str) {
+    if app.change(|editor| editor.carry(name, Vector::ZERO)).is_some() {
+        app.editor.write().put_down(true);
     }
 }

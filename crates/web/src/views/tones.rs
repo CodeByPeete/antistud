@@ -5,6 +5,7 @@ use ldraw::Colour;
 use super::canvas::theme_in_use;
 use crate::app::use_app;
 use crate::controls::Row;
+use crate::panels::UNKNOWN;
 
 /// The colours of the views, for the bright or the dark page that is there now. They are kept, and no file changes.
 #[component]
@@ -12,11 +13,11 @@ pub fn TonesMenu() -> Element {
     let mut app = use_app();
     let viewing = app.viewing.read();
     let which = theme_in_use(app);
-    let main = app.editor.read().palette().surface(viewing.main).unwrap_or([128; 4]);
+    let main = app.editor.read().palette().seen(viewing.main, viewing.main).unwrap_or(UNKNOWN);
     rsx! {
         ColourInput {
             label: "Main colour of the part",
-            value: [main[0], main[1], main[2]],
+            value: main,
             onchange: move |value: [u8; 3]| {
                 app.viewing.with_mut(|viewing| viewing.main = Colour::Direct(value));
             },

@@ -1,50 +1,43 @@
 use dioxus::prelude::*;
+use editor::{Command, command, commands};
 
 use super::Modal;
-use crate::app::{Overlay, use_app};
+use crate::app::use_app;
 use crate::controls::{Icon, walk_rows};
 
-/// What can be done with files, and with the program itself. A gap is `""`.
-const ITEMS: &[&str] =
-    &["new", "open", "recent", "save", "export", "review", "import", "", "theme", "settings", "keys", "help", "about"];
+/// What can be done with files, and with the program itself.
+const ITEMS: [&[Command]; 2] = [
+    commands!["new", "open", "recent", "save", "export", "review", "import"],
+    commands!["theme", "settings", "keys", "help", "about"],
+];
 
 /// The menu at the top left. Arrows go through it.
 #[component]
 pub fn Menu() -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let is_review = app.review.read().is_some();
     let editor = app.editor.read();
     let settings = app.settings.read();
-    let items: Vec<_> = ITEMS
-        .iter()
-        .map(|id| {
-            // A review ends where it began.
-            let id = if is_review && *id == "review" { "end-review" } else { id };
-            (id, editor::commands().find(|command| command.id == id))
-        })
-        .collect();
+    // A review ends where it began.
+    let now = |item: &Command| if is_review && *item == command!("review") { command!("end-review") } else { *item };
     rsx! {
         Modal { class: "popover menu", label: "Menu", role: "menu", is_fleeting: true,
-            for (at , (id , command)) in items.into_iter().enumerate() {
-                if let Some(command) = command {
+            for (at , items) in ITEMS.into_iter().enumerate() {
+                if at > 0 {
+                    div { class: "gap", role: "separator" }
+                }
+                for item in items.iter().map(now) {
                     button {
-                        key: "{id}",
+                        key: "{item.id}",
                         class: "row",
                         role: "menuitem",
-                        disabled: !command.is_ready(&editor),
+                        disabled: !item.is_ready(&editor),
                         onkeydown: walk_rows,
-                        onclick: move |_| {
-                            if app.overlay.peek().as_ref() == Some(&Overlay::Menu) {
-                                app.overlay.set(None);
-                            }
-                            app.run(id);
-                        },
-                        Icon { name: id }
-                        span { "{command.title}" }
-                        kbd { {settings.keys(&command).first().map(|keys| keys.replace('+', " ")).unwrap_or_default()} }
+                        onclick: move |_| app.choose_command(item),
+                        Icon { name: item.id }
+                        span { "{item.title}" }
+                        kbd { {settings.first_keys(&item)} }
                     }
-                } else {
-                    div { key: "gap {at}", class: "gap", role: "separator" }
                 }
             }
         }

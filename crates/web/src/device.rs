@@ -45,8 +45,6 @@ extern "C" {
     pub async fn watch(folder: Option<&FileSystemDirectoryHandle>) -> Result<(), Failed>;
     #[wasm_bindgen(js_name = isAllowed)]
     pub async fn is_allowed(handle: &FileSystemHandle, ask: bool) -> bool;
-    #[wasm_bindgen(js_name = canPickFiles)]
-    pub fn can_pick_files() -> bool;
     #[wasm_bindgen(js_name = canPickFolders)]
     pub fn can_pick_folders() -> bool;
     #[wasm_bindgen(catch)]
@@ -137,14 +135,5 @@ impl Chosen {
             })
         };
         files.dyn_ref::<Array>().into_iter().flat_map(Array::iter).filter_map(file).collect()
-    }
-}
-
-/// Hears something that happens to the whole window, as long as it is there.
-pub fn hear<E: JsCast + 'static>(name: &str, act: impl Fn(E) + 'static) {
-    let act = Closure::<dyn Fn(web_sys::Event)>::new(move |event: web_sys::Event| act(event.unchecked_into()));
-    if let Some(window) = web_sys::window() {
-        // It only fails for things that are no functions.
-        let _ = window.add_event_listener_with_callback(name, act.into_js_value().unchecked_ref());
     }
 }

@@ -6,7 +6,7 @@ mod primitives;
 mod selection;
 mod tool;
 
-pub use colours::{Colours, background};
+pub use colours::{Colours, UNKNOWN, background, chip};
 pub use parts::Parts;
 pub use primitives::Primitives;
 pub use selection::SelectionPanel;

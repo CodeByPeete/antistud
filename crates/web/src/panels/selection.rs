@@ -1,54 +1,19 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{Editor, Measured, NarrowPlace, Part, Problem, Step, kind_name};
+use editor::{Editor, Measured, NarrowPlace, Part, Problem, command, kind_name};
 use ldraw::{Backdrop, Colour, Drawn, LineId, Meaning, Point, Reference, Shape, ShapeKind};
 use mesh::Placement;
 use tools::measure;
 
 use crate::app::{App, Shelf, use_app, use_viewing};
-use crate::controls::{Icon, IconButton, Row, Switch};
-use crate::inputs::{Given, Input, Number, number};
-use crate::panels::colours::described;
+use crate::controls::{ActionButton, Icon, IconButton, Row, Switch};
+use crate::inputs::{AXES, Given, Input, Number, Numbers};
+use crate::panels::colours::{chip, name};
 use crate::views::{Canvas, LengthFields};
 
-/// The letters of the axes.
-const AXES: &[&str] = &["X", "Y", "Z"];
-
-/// Numbers side by side, each with the letter of its axis. A matrix has none, as its numbers have to do with two.
-/// `onchange` is told which one is another now. A step is as long as that of a movement if nothing else is said.
-#[component]
-fn Numbers(
-    #[props(default)] title: &'static str,
-    #[props(default = AXES)] axes: &'static [&'static str],
-    values: Vec<Decimal>,
-    #[props(default)] step: Option<Decimal>,
-    onchange: EventHandler<(usize, Decimal, Step)>,
-) -> Element {
-    let app = use_app();
-    let usual = use_viewing(|viewing| viewing.snap.steps().shift);
-    let name =
-        |at: usize| axes.get(at).map_or_else(|| format!("{} {}", at / 3 + 1, at % 3 + 1), |axis| axis.to_string());
-    rsx! {
-        if !title.is_empty() {
-            label { "{title}" }
-        }
-        div { class: "xyz",
-            for (at, value) in values.into_iter().enumerate() {
-                Input {
-                    key: "{at}",
-                    label: format!("{title} {}", name(at)).trim().to_owned(),
-                    axis: axes.get(at).copied().unwrap_or_default(),
-                    value: value.to_string(),
-                    step: step.unwrap_or_else(&*usual),
-                    onchange: move |given: Given| {
-                        if let Some(value) = number(app, &given.text) {
-                            onchange.call((at, value, given.step));
-                        }
-                    },
-                }
-            }
-        }
-    }
+/// These numbers as they are written.
+fn written<const N: usize>(numbers: [Decimal; N]) -> Vec<String> {
+    numbers.map(|number| number.to_string()).to_vec()
 }
 
 /// What is selected, with everything that can be typed about it. Without a selection, what the part is made of.
@@ -100,8 +65,8 @@ pub fn SelectionPanel() -> Element {
     rsx! {
         div { class: "heading",
             h3 { "{kind}, line {position}" }
-            IconButton { icon: "previous", label: "Previous line", onclick: move |()| app.run("select-previous") }
-            IconButton { icon: "next", label: "Next line", onclick: move |()| app.run("select-next") }
+            IconButton { icon: "previous", label: "Previous line", onclick: move |()| app.run(command!("select-previous")) }
+            IconButton { icon: "next", label: "Next line", onclick: move |()| app.run(command!("select-next")) }
         }
         {details}
         p { class: "source", translate: "no", "{line.text()}" }
@@ -134,20 +99,19 @@ fn Overview() -> Element {
             }
         }
         for (at, (name, number)) in kinds.iter().copied().enumerate() {
-            button {
+            Row {
                 key: "{name}",
-                class: "row",
-                title: "Select them",
-                onclick: move |_| {
+                text: "{name}s",
+                note: "{number}",
+                hint: "Select them",
+                onclick: move |()| {
                     app.change(|editor| editor.select_kind(name));
                 },
                 i { class: "dot o{at}" }
-                span { "{name}s" }
-                small { "{number}" }
             }
         }
         if hidden() > 0 {
-            Row { icon: "eye", text: "Show what is hidden", note: "{hidden}", onclick: move |()| app.run("show-all") }
+            Row { icon: "eye", text: "Show what is hidden", note: "{hidden}", onclick: move |()| app.run(command!("show-all")) }
         }
         if let Some([width, height, depth]) = size() {
             h3 { "Size" }
@@ -194,14 +158,11 @@ fn ColourRow(colours: Vec<Colour>) -> Element {
     if !others.is_empty() {
         return rsx! { Row { text: "Several colours", hint: "Show all colours", onclick: move |()| show_colours(app) } };
     }
-    let (name, [red, green, blue]) = described(editor.palette(), main(), colour);
+    let palette = editor.palette();
+    let note = if let Colour::Code(code) = colour { code.to_string() } else { String::new() };
     rsx! {
-        button { class: "row", title: "Show all colours", onclick: move |_| show_colours(app),
-            i { class: "chip", style: "--chip: rgb({red} {green} {blue})" }
-            span { "{name}" }
-            if let Colour::Code(code) = colour {
-                small { "{code}" }
-            }
+        Row { text: name(palette, colour), note, hint: "Show all colours", onclick: move |()| show_colours(app),
+            i { class: "chip", style: chip(palette, colour, main()) }
         }
     }
 }
@@ -216,7 +177,7 @@ fn Corners(line: LineId, shape: Shape) -> Element {
     let length =
         measure::length(&shape).filter(|_| matches!(shape.kind(), ShapeKind::Distance | ShapeKind::Protractor));
     let place = move |at: usize, axis: usize, given: Given| {
-        let Some(value) = number(app, &given.text) else { return };
+        let Some(value) = given.number() else { return };
         app.change(|editor| {
             let mut point = corner(editor, line, at)?;
             point[axis] = value;
@@ -284,30 +245,28 @@ fn corner(editor: &Editor, line: LineId, at: usize) -> Result<Point, Problem> {
 fn PlaceOf(line: LineId, reference: Reference) -> Element {
     let app = use_app();
     let placement = reference.placement;
-    let change = move |placement: Placement<Decimal>, step| {
-        app.change(|editor| editor.set_placement(line, &placement, step));
+    let change = move |given: Given, change: &dyn Fn(&mut Placement<Decimal>, Decimal)| {
+        let (mut placement, Some(value)) = (placement, given.number()) else { return };
+        change(&mut placement, value);
+        app.change(|editor| editor.set_placement(line, &placement, given.step));
     };
     rsx! {
         div { class: "row", Icon { name: "subpart" } span { translate: "no", "{reference.name}" } }
         div { class: "field",
             Numbers {
-                title: "Position",
-                values: placement.offset.0.to_vec(),
-                onchange: move |(at, value, step)| {
-                    let mut placement = placement;
-                    placement.offset[at] = value;
-                    change(placement, step);
-                },
+                label: "Position",
+                is_labelled: true,
+                values: written(placement.offset.0),
+                onchange: move |(at, given): (usize, Given)| change(given, &|placement, value| placement.offset[at] = value),
             }
             Numbers {
-                title: "Matrix",
+                label: "Matrix",
+                is_labelled: true,
                 axes: &[],
-                values: placement.matrix.0.map(|row| row.0).concat(),
+                values: placement.matrix.0.map(|row| written(row.0)).concat(),
                 step: Decimal::new(1, 1),
-                onchange: move |(at, value, step): (usize, _, _)| {
-                    let mut placement = placement;
-                    placement.matrix.0[at / 3][at % 3] = value;
-                    change(placement, step);
+                onchange: move |(at, given): (usize, Given)| {
+                    change(given, &|placement, value| placement.matrix.0[at / 3][at % 3] = value);
                 },
             }
         }
@@ -332,14 +291,16 @@ fn OnePoint() -> Element {
             join(to);
         }
     };
+    let copied = app.editor.read().clip().point();
     rsx! {
         h3 { "Point" }
         div { class: "field",
             Numbers {
-                values: point.read().0.to_vec(),
-                onchange: move |(axis, value, _): (usize, _, _)| {
+                label: "",
+                values: written(point.read().0),
+                onchange: move |(axis, given): (usize, Given)| {
                     let mut to = *point.peek();
-                    to[axis] = value;
+                    to[axis] = given.number().unwrap_or(to[axis]);
                     move_to(to);
                 },
             }
@@ -351,30 +312,16 @@ fn OnePoint() -> Element {
             }
         }
         div { class: "actions",
-            button { onclick: move |_| app.run("round"),
-                Icon { name: "round" }
-                "Round"
+            ActionButton { icon: "round", text: "Round", onclick: move |()| app.run(command!("round")) }
+            ActionButton { icon: "duplicate", text: "Copy", onclick: move |()| app.run(command!("copy")) }
+            ActionButton {
+                icon: "point",
+                text: "Paste",
+                hint: "Put it where the copied point is",
+                disabled: copied.is_none(),
+                onclick: move |()| copied.into_iter().for_each(&mut move_to),
             }
-            button { onclick: move |_| app.run("copy"),
-                Icon { name: "duplicate" }
-                "Copy"
-            }
-            button {
-                title: "Put it where the copied point is",
-                disabled: app.editor.read().clip().point().is_none(),
-                onclick: move |_| {
-                    let copied = app.editor.peek().clip().point();
-                    if let Some(to) = copied {
-                        move_to(to);
-                    }
-                },
-                Icon { name: "point" }
-                "Paste"
-            }
-            button { onclick: move |_| app.run("delete"),
-                Icon { name: "delete" }
-                "Delete"
-            }
+            ActionButton { icon: "delete", text: "Delete", onclick: move |()| app.run(command!("delete")) }
         }
     }
 }
@@ -387,9 +334,11 @@ fn Centre() -> Element {
     rsx! {
         div { class: "field",
             Numbers {
-                title: "Centre",
-                values: middle.read().0.map(|value| value.round_places(6).stripped()).to_vec(),
-                onchange: move |(axis, value, _): (usize, Decimal, _)| {
+                label: "Centre",
+                is_labelled: true,
+                values: written(middle.read().0.map(|value| value.round_places(6).stripped())),
+                onchange: move |(axis, given): (usize, Given)| {
+                    let Some(value) = given.number() else { return };
                     let mut by = Point::ZERO;
                     by[axis] = value - middle.peek()[axis];
                     app.change(|editor| editor.transform(&Placement::at(by), &app.viewing.peek()));
@@ -415,14 +364,16 @@ fn Neighbours() -> Element {
 #[component]
 fn Actions() -> Element {
     let app = use_app();
-    let actions = [("duplicate", "Duplicate"), ("flip", "Flip"), ("hide", "Hide"), ("delete", "Delete")];
+    let actions = [
+        (command!("duplicate"), "Duplicate"),
+        (command!("flip"), "Flip"),
+        (command!("hide"), "Hide"),
+        (command!("delete"), "Delete"),
+    ];
     rsx! {
         div { class: "actions",
-            for (id, name) in actions {
-                button { key: "{id}", onclick: move |_| app.run(id),
-                    Icon { name: id }
-                    "{name}"
-                }
+            for (command, text) in actions {
+                ActionButton { key: "{text}", icon: command.id, text, onclick: move |()| app.run(command) }
             }
         }
     }
@@ -433,16 +384,16 @@ fn Actions() -> Element {
 fn AlsoSelect() -> Element {
     let app = use_app();
     let ways = [
-        ("select-touching", "merge", "Touching"),
-        ("select-same-plane", "slanted-matrix", "Same plane"),
-        ("select-same-colour", "colour", "Same colour"),
-        ("select-same-kind", "duplicate", "Same kind"),
-        ("select-inverse", "swap-axes", "Everything else"),
+        (command!("select-touching"), "merge", "Touching"),
+        (command!("select-same-plane"), "slanted-matrix", "Same plane"),
+        (command!("select-same-colour"), "colour", "Same colour"),
+        (command!("select-same-kind"), "duplicate", "Same kind"),
+        (command!("select-inverse"), "swap-axes", "Everything else"),
     ];
     rsx! {
         h3 { "Also select" }
-        for (id, icon, text) in ways {
-            Row { key: "{id}", icon, text, onclick: move |()| app.run(id) }
+        for (command, icon, text) in ways {
+            Row { key: "{icon}", icon, text, onclick: move |()| app.run(command) }
         }
     }
 }
@@ -452,8 +403,9 @@ fn AlsoSelect() -> Element {
 fn Picture(picture: Backdrop) -> Element {
     let app = use_app();
     let count = app.editor.read().pictures().count();
-    let change = move |step, change: &dyn Fn(&mut Backdrop)| {
-        app.change(|editor| editor.change_picture(step, change));
+    let change = move |given: Given, change: &dyn Fn(&mut Backdrop, Decimal)| {
+        let Some(value) = given.number() else { return };
+        app.change(|editor| editor.change_picture(given.step, |picture| change(picture, value)));
     };
     rsx! {
         div { class: "field",
@@ -461,35 +413,40 @@ fn Picture(picture: Backdrop) -> Element {
             Input {
                 label: "File of the picture",
                 value: picture.path.clone(),
-                onchange: move |given: Given| change(given.step, &|picture| picture.path.clone_from(&given.text)),
+                onchange: move |given: Given| {
+                    app.change(|editor| editor.change_picture(given.step, |picture| picture.path.clone_from(&given.text)));
+                },
             }
             Numbers {
-                title: "Position",
-                values: picture.origin.0.to_vec(),
-                onchange: move |(at, value, step)| change(step, &|picture| picture.origin[at] = value),
+                label: "Position",
+                is_labelled: true,
+                values: written(picture.origin.0),
+                onchange: move |(at, given): (usize, _)| change(given, &|picture, value| picture.origin[at] = value),
             }
             Numbers {
-                title: "Turned around",
+                label: "Turned around",
+                is_labelled: true,
                 axes: &["Y", "X", "Z"],
-                values: picture.angles.0.to_vec(),
+                values: written(picture.angles.0),
                 step: Decimal::ONE,
-                onchange: move |(at, value, step)| change(step, &|picture| picture.angles[at] = value),
+                onchange: move |(at, given): (usize, _)| change(given, &|picture, value| picture.angles[at] = value),
             }
             Numbers {
-                title: "Half of the size",
+                label: "Half of the size",
+                is_labelled: true,
                 axes: &AXES[..2],
-                values: picture.scale.to_vec(),
+                values: written(picture.scale),
                 step: Decimal::ONE,
-                onchange: move |(at, value, step): (usize, _, _)| change(step, &|picture| picture.scale[at] = value),
+                onchange: move |(at, given): (usize, _)| change(given, &|picture, value| picture.scale[at] = value),
             }
         }
-        Row { icon: "open", text: "Choose its file", onclick: move |()| app.run("choose-picture") }
-        Row { icon: "eye", text: "Look straight at it", onclick: move |()| app.run("face-picture") }
-        Row { icon: "distance", text: "Set its size by a length", onclick: move |()| app.run("measure-picture") }
+        Row { icon: "open", text: "Choose its file", onclick: move |()| app.run(command!("choose-picture")) }
+        Row { icon: "eye", text: "Look straight at it", onclick: move |()| app.run(command!("face-picture")) }
+        Row { icon: "distance", text: "Set its size by a length", onclick: move |()| app.run(command!("measure-picture")) }
         if count > 1 {
-            Row { icon: "picture", text: "Next picture", onclick: move |()| app.run("next-picture") }
+            Row { icon: "picture", text: "Next picture", onclick: move |()| app.run(command!("next-picture")) }
         }
-        Row { icon: "delete", text: "Delete", onclick: move |()| app.run("delete") }
+        Row { icon: "delete", text: "Delete", onclick: move |()| app.run(command!("delete")) }
     }
 }
 
