@@ -9,7 +9,7 @@ use mesh::{Bounds, Placement, Vector};
 use viewport::{Camera, Layer, Look, Scene};
 
 use crate::painter::{Needs, Painter, Setup, Subject};
-use crate::{Editor, FaceStyle, Part, Viewing};
+use crate::{Editor, FaceStyle, Part, PartId, Viewing};
 
 /// The pictures of a part, and what is where in them.
 #[derive(Default)]
@@ -18,6 +18,8 @@ pub struct Stage {
     /// calculates them puts them here before [`refresh`](Self::refresh).
     pub bodies: BTreeMap<LineId, Arc<[Shape]>>,
     painter: Painter,
+    /// The part that is seen.
+    pub(crate) part: Option<PartId>,
     scene: Scene,
     range: Option<Bounds>,
     /// Where the handles are.
@@ -69,7 +71,7 @@ impl Stage {
             bodies: &self.bodies,
             setup: &setup,
         });
-        (self.scene, self.range) = (painting.scene, painting.range);
+        (self.part, self.scene, self.range) = (Some(part.id()), painting.scene, painting.range);
         self.pivot = editor.pivot_of(part);
         let [red, green, blue, _] = editor.palette().surface(viewing.main).unwrap_or_default();
         self.is_yellow = red > 200 && green > 150 && blue < 130;
@@ -113,7 +115,7 @@ impl Stage {
     /// The camera that shows the whole part in a picture of this size, looking in the same direction as another one.
     pub fn fitting(&self, camera: Camera, width: f64, height: f64) -> Camera {
         // A part without surfaces and edges is as large as its points.
-        let seen = [&Scene::SHAPES[..], &[Layer::Point]]
+        let seen = [&Scene::SHAPES[..], &[Layer::Distance, Layer::Angle, Layer::Point]]
             .into_iter()
             .find_map(|layers| Bounds::around(self.scene.points(layers).map(|point| camera.orientation * point)));
         let Some(seen) = seen else { return camera };

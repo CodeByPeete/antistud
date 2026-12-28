@@ -18,8 +18,6 @@ pub struct Editor {
     opened: u32,
     library: Arc<Library>,
     palette: Arc<Palette>,
-    /// Whether shapes follow when a point they share is moved.
-    pub moves_neighbours: bool,
     /// What was copied last, from any part.
     pub(crate) clip: Clip,
 }
@@ -74,7 +72,7 @@ impl From<WrongSetting> for Problem {
 impl Editor {
     /// An editor without parts.
     pub fn new() -> Self {
-        Self { moves_neighbours: true, ..Self::default() }
+        Self::default()
     }
 
     /// The files that parts can use.
@@ -151,6 +149,7 @@ impl Editor {
     /// Selects something else.
     pub fn select(&mut self, selection: Selection) -> Result<(), Problem> {
         let part = self.part_mut()?;
+        part.let_go();
         part.history.select(selection);
         // A tool may look at the selection.
         part.version += 1;

@@ -97,7 +97,7 @@ fn the_origin_and_the_pointer_have_lines() {
     let ends: Vec<_> = lines(&seen(&bench, Viewpoint::Top, None)).into_iter().map(|(points, _)| points).collect();
     assert_eq!(ends, [[[0.0, 150.0], [400.0, 150.0]], [[200.0, 0.0], [200.0, 300.0]]]);
     bench.run("show-origin");
-    bench.viewing.adding = Some(Adding::new(Addition::Line));
+    bench.viewing.adding = Some(Adding::new(Addition::Shape(ldraw::ShapeKind::Line)));
     let cross = lines(&seen(&bench, Viewpoint::Front, Some([100.0, 120.0])));
     let level = (vec![[50.0, 120.0], [150.0, 120.0]], Role::Axis(0));
     assert_eq!(cross, [level, (vec![[100.0, 70.0], [100.0, 170.0]], Role::Axis(2))]);

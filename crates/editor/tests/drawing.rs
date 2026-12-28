@@ -7,9 +7,8 @@ use std::collections::BTreeSet;
 use std::sync::{LazyLock, Mutex};
 
 use common::{Bench, at};
-use decimal::Tidy;
 use editor::{Adding, Addition, Display, Handle, Stage, Theme, Tone};
-use ldraw::{Colour, Document, FileKey, Layer, Palette, Shape};
+use ldraw::{Colour, Document, FileKey, Layer, Palette, Shape, ShapeKind};
 use mesh::{Placement, Vector};
 use tools::Selection;
 use viewport::{Area, Camera, Frame, Picture, Renderer};
@@ -275,7 +274,7 @@ fn files_without_content_are_boxes() {
     shot.is(-20.0, 5.0, bytes(THEME.ink));
     let held = easel.select(&[0]).draw();
     held.is(-20.0, 5.0, bytes(THEME.held));
-    easel.bench.editor.grab(Tidy::Usual).unwrap();
+    easel.bench.editor.grab(&easel.bench.viewing).unwrap();
     easel.bench.editor.drag(&Placement::at(at(20, 0, 0))).unwrap();
     easel.draw().is(40.0, 5.0, bytes(THEME.held));
     easel.bench.editor.release();
@@ -366,8 +365,8 @@ fn what_is_moved_is_shown_at_its_new_place_with_its_neighbours() {
                 4 0x20000FF 30 -8 0 30 8 0 40 8 0 40 -8 0";
     let mut easel = Easel::new(text);
     easel.draw().is(-10.0, 0.0, BLUE);
-    easel.select(&[0]).bench.editor.moves_neighbours = true;
-    easel.bench.editor.grab(Tidy::Usual).unwrap();
+    easel.select(&[0]).bench.viewing.handling.takes_neighbours = true;
+    easel.bench.editor.grab(&easel.bench.viewing).unwrap();
     easel.bench.editor.drag(&Placement::at(at(10, 0, 0))).unwrap();
     let shot = easel.draw();
     shot.is_empty(-35.0, 0.0);
@@ -386,8 +385,8 @@ fn what_is_moved_is_shown_at_its_new_place_with_its_neighbours() {
 fn a_shape_on_its_way_is_shown_between_its_points() {
     let points = [at(-30, -20, 0), at(-30, 20, 0), at(30, 20, 0), at(30, -20, 0)];
     let mut easel = Easel::new("");
-    let mut shown = |what: Addition, count: usize| {
-        let mut adding = Adding::new(what);
+    let mut shown = |kind: ShapeKind, count: usize| {
+        let mut adding = Adding::new(Addition::Shape(kind));
         adding.points = points[..count - 1].to_vec();
         adding.next = Some(points[count - 1]);
         easel.bench.viewing.adding = Some(adding);
@@ -396,14 +395,14 @@ fn a_shape_on_its_way_is_shown_between_its_points() {
         // Left, below, right, above, and across.
         [(-30.0, 0.0), (0.0, 20.0), (30.0, 0.0), (0.0, -20.0), (0.0, 0.0)].map(|(x, y)| shot.has(x, y))
     };
-    assert_eq!(shown(Addition::Point, 1), [false; 5]);
-    assert_eq!(shown(Addition::Line, 2), [true, false, false, false, false]);
-    assert_eq!(shown(Addition::Distance, 2), [true, false, false, false, false]);
-    assert_eq!(shown(Addition::Triangle, 3), [true, true, false, false, true]);
-    assert_eq!(shown(Addition::Quad, 3), [true, true, false, false, false]);
-    assert_eq!(shown(Addition::Quad, 4), [true, true, true, true, false]);
-    assert_eq!(shown(Addition::Angle, 3), [true, false, false, false, true]);
-    assert_eq!(shown(Addition::Conditional, 4), [true, false, false, true, true]);
+    assert_eq!(shown(ShapeKind::Vertex, 1), [false; 5]);
+    assert_eq!(shown(ShapeKind::Line, 2), [true, false, false, false, false]);
+    assert_eq!(shown(ShapeKind::Distance, 2), [true, false, false, false, false]);
+    assert_eq!(shown(ShapeKind::Triangle, 3), [true, true, false, false, true]);
+    assert_eq!(shown(ShapeKind::Quad, 3), [true, true, false, false, false]);
+    assert_eq!(shown(ShapeKind::Quad, 4), [true, true, true, true, false]);
+    assert_eq!(shown(ShapeKind::Protractor, 3), [true, false, false, false, true]);
+    assert_eq!(shown(ShapeKind::Conditional, 4), [true, false, false, true, true]);
 }
 
 const RED_PICTURE: &str =
@@ -661,7 +660,7 @@ fn a_view_of_another_part_shows_nothing_of_the_one_that_is_worked_on() {
     viewing.eyes[0].part = Some(first);
     viewing.eyes[1].part = Some(second);
     viewing.active = 1;
-    let mut adding = Adding::new(Addition::Line);
+    let mut adding = Adding::new(Addition::Shape(ShapeKind::Line));
     (adding.points, adding.next) = (vec![at(0, 0, 0)], Some(at(9, 9, 0)));
     viewing.adding = Some(adding);
     let mut stages = editor::Stages::default();

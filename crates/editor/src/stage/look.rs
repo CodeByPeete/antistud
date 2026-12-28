@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use ldraw::ShapeKind;
 use mesh::{Bounds, Vector};
 use viewport::{
     FaceMode, Frame, Ink, Instance, Layer, Look, Model, Pattern, Shadow, Stroke, StrokeColour, StrokeRule, StrokeStyle,
@@ -28,7 +29,7 @@ const GRID_LINES: i32 = 20;
 
 /// Whether everything is shown as if a conditional line was added, which has to be seen by its colour.
 fn shows_conditionals(display: &Display, viewing: &Viewing) -> bool {
-    let is_added = viewing.adding.as_ref().is_some_and(|adding| adding.what == Addition::Conditional);
+    let is_added = viewing.adding.as_ref().is_some_and(|adding| adding.what == Addition::Shape(ShapeKind::Conditional));
     display.lines == LineStyle::Conditional || is_added
 }
 
@@ -244,12 +245,13 @@ fn strokes(display: &Display, viewing: &Viewing, theme: &Theme, [held, on_held]:
 /// Draws what is there of a shape that is on its way into the part, as if the next point was pressed here.
 fn draw_adding(model: &mut Model, adding: &Adding) {
     let points: Vec<Vector<f32>> = adding.points.iter().chain(&adding.next).map(|point| point.drawn()).collect();
-    let pairs: &[[usize; 2]] = match (&adding.what, points.len()) {
-        (Addition::Point | Addition::Subpart(_), _) => &[],
-        (Addition::Triangle, 3) => &[[0, 1], [1, 2], [2, 0]],
-        (Addition::Quad, 3) => &[[0, 1], [1, 2]],
-        (Addition::Quad, 4) => &[[0, 1], [1, 2], [2, 3], [3, 0]],
-        (Addition::Angle, 3) => &[[0, 1], [0, 2]],
+    let Addition::Shape(kind) = adding.what else { return };
+    let pairs: &[[usize; 2]] = match (kind, points.len()) {
+        (ShapeKind::Vertex, _) => &[],
+        (ShapeKind::Triangle, 3) => &[[0, 1], [1, 2], [2, 0]],
+        (ShapeKind::Quad, 3) => &[[0, 1], [1, 2]],
+        (ShapeKind::Quad, 4) => &[[0, 1], [1, 2], [2, 3], [3, 0]],
+        (ShapeKind::Protractor, 3) => &[[0, 1], [0, 2]],
         (_, 2..) => &[[0, 1]],
         _ => &[],
     };
@@ -257,12 +259,10 @@ fn draw_adding(model: &mut Model, adding: &Adding) {
     for pair in pairs {
         model.draw(Layer::Preview, stroke(pair.map(|at| points[at])));
     }
-    if adding.what == Addition::Conditional {
+    if kind == ShapeKind::Conditional {
         for (layer, control) in [Layer::HeldControl, Layer::HeldSecondControl].into_iter().zip(points.iter().skip(2)) {
             model.draw(layer, stroke([points[0], *control]));
         }
     }
-    if !matches!(adding.what, Addition::Subpart(_)) {
-        points.iter().for_each(|point| model.draw(Layer::HeldPoint, stroke([*point; 2])));
-    }
+    points.iter().for_each(|point| model.draw(Layer::HeldPoint, stroke([*point; 2])));
 }

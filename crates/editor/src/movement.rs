@@ -1,43 +1,40 @@
 //! Moving what is selected, and the pivot around which that happens.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use decimal::{Decimal, Tidy};
 use ldraw::{LineId, Meaning, Placed, Point, flatten, flatten_lines};
-use mesh::{Matrix, Placement, Vector};
-use tools::{Grip, Kinds, Selection, pivot};
+use mesh::{Placement, Vector};
+use tools::{Grip, Kinds, Select, Selection, pivot};
 
 use crate::history::Step;
 use crate::part::{Drag, Part};
-use crate::{Editor, Problem};
+use crate::{Editor, Problem, Viewing};
 
 impl Editor {
-    /// Takes hold of what is selected, to move it. `tidy` tells how thoroughly traces of rounding are removed from
-    /// the coordinates, see [`Snap::tidy`](crate::Snap::tidy).
-    pub fn grab(&mut self, tidy: Tidy) -> Result<(), Problem> {
+    /// Takes hold of what is selected, to move it.
+    pub fn grab(&mut self, viewing: &Viewing) -> Result<(), Problem> {
         let part = self.part().ok_or(Problem::NoPart)?;
-        let (document, selection) = (part.document(), part.selection());
+        let (document, selection, tidy) = (part.document(), part.selection(), viewing.snap.tidy());
         if selection.is_empty() {
             return Err(Problem::NothingSelected);
         }
-        let grip = if self.moves_neighbours {
+        let grip = if viewing.handling.takes_neighbours {
             Grip::with_neighbours(document, part.file(), self.library(), selection, tidy)
         } else {
             Grip::new(document, selection, tidy)
         };
-        self.hold(grip)
-    }
-
-    fn hold(&mut self, grip: Grip) -> Result<(), Problem> {
         if grip.is_empty() {
             return Err(Problem::NothingMoves);
         }
         let pivot = self.pivot();
         let part = self.part_mut()?;
-        let own_pivot = part.pivot;
+        part.let_go();
         let start = part.history.now().clone();
         let followers = grip.shapes().filter(|line| !start.selection.lines.contains(line)).collect();
-        part.drag = Some(Drag { grip, start, pivot, own_pivot, followers, has_moved: false });
+        // Single shapes of used files stay where they are.
+        let middle = part.known_middle().filter(|_| start.selection.inside.is_empty());
+        part.drag = Some(Drag { grip, start, pivot, middle, followers, by: Placement::IDENTITY });
         Ok(())
     }
 
@@ -49,73 +46,56 @@ impl Editor {
     /// Puts what is held somewhere else, seen from where it was when it was grabbed. The pivot goes along.
     pub fn drag(&mut self, by: &Placement<Decimal>) -> Result<(), Problem> {
         let part = self.part_mut()?;
-        let Some(mut drag) = part.drag.take() else { return Err(Problem::NothingSelected) };
+        let drag = part.drag.as_mut().ok_or(Problem::NothingMoves)?;
         let start = &drag.start;
-        let (next, points) = if *by == Placement::IDENTITY {
+        // The place before goes first, so that the grip can use its memory for the next one.
+        part.history.adjust(start.document.clone(), BTreeMap::new());
+        let (document, points) = if *by == Placement::IDENTITY {
             // Not even traces of rounding are gone then.
-            (drag.has_moved.then(|| start.document.clone()), start.selection.points.clone())
+            (start.document.clone(), start.selection.points.clone())
         } else {
-            let applied = start.document.apply(&drag.grip.moved(by)).ok();
-            (applied.map(|applied| applied.document), drag.grip.moved_points(by))
+            // The grip was made from this document, so it always fits.
+            let (edit, points) = drag.grip.moved_with_points(by, by.matrix);
+            let Ok(applied) = start.document.apply(&edit) else { return Ok(()) };
+            (applied.document, points)
         };
-        if let Some(document) = next {
-            if !drag.has_moved {
-                part.history.change(start.clone(), Step::New);
-                drag.has_moved = true;
-            }
-            part.history.adjust(document, points);
-            part.version += 1;
-            let pivot = carried(&drag.pivot, by);
-            part.pivot = drag.own_pivot.map(|_| pivot);
-            part.middle.set(Some((part.version, pivot)));
-        }
-        part.drag = Some(drag);
+        drag.by = *by;
+        part.history.adjust(document, points);
+        part.version += 1;
+        part.middle.set(drag.middle.map(|middle| (part.version, (*by * middle).map(|value| value.tidy(Tidy::Usual)))));
         Ok(())
     }
 
     /// Lets go of what is held.
     pub fn release(&mut self) {
-        if let Ok(part) = self.part_mut()
-            && let Some(drag) = part.drag.take()
-        {
-            // Something that is where it was isn't a step for undo.
-            if drag.has_moved && part.document().is_same(&drag.start.document) {
-                part.history.withdraw();
-            }
-            part.middle.set(None);
+        if let Ok(part) = self.part_mut() {
+            part.let_go();
         }
     }
 
     /// Puts what is held back to where it was, and lets go of it. Says whether something was held.
     pub fn put_back(&mut self) -> bool {
-        let is_dragging = self.is_dragging();
-        // Something is held, so this can't fail.
-        let _ = self.drag(&Placement::IDENTITY);
+        let was_held = self.drag(&Placement::IDENTITY).is_ok();
         self.release();
-        is_dragging
+        was_held
     }
 
     /// Moves what is selected in one step.
-    pub fn transform(&mut self, by: &Placement<Decimal>, tidy: Tidy) -> Result<(), Problem> {
-        self.grab(tidy)?;
+    pub fn transform(&mut self, by: &Placement<Decimal>, viewing: &Viewing) -> Result<(), Problem> {
+        self.grab(viewing)?;
         let result = self.drag(by);
         self.release();
         result
     }
 
-    /// Copies what is selected and moves the copies, all in one step. Neighbours don't move from then on.
-    pub fn transform_copy(&mut self, by: &Placement<Decimal>, tidy: Tidy) -> Result<(), Problem> {
-        let lines = self.selected_lines()?.lines(&Kinds::ALL);
-        self.moves_neighbours = false;
-        self.insert(lines)?;
-        self.grab(tidy)?;
-        if let Some(drag) = &mut self.part_mut()?.drag {
-            // Goes on with the step that added the copies.
-            drag.has_moved = true;
-        }
-        let result = self.drag(by);
-        self.part_mut()?.drag = None;
-        result
+    /// Adds copies of what is selected that are moved, all in one step. Neighbours don't move from then on.
+    pub fn transform_copy(&mut self, by: &Placement<Decimal>, viewing: &mut Viewing) -> Result<(), Problem> {
+        let copies = self.selected_lines()?.moved(by, viewing.snap.tidy()).ok_or(Problem::NothingMoves)?;
+        viewing.handling.takes_neighbours = false;
+        self.insert(&copies, Kinds::ALL)?;
+        let part = self.part_mut()?;
+        part.pivot = part.pivot.map(|pivot| pivot::carried(&pivot, by));
+        Ok(())
     }
 
     /// Where the handles are and which way they point: where they were put, or else in the middle of what is selected
@@ -128,17 +108,8 @@ impl Editor {
     /// The same for the part that is worked on.
     pub fn pivot(&self) -> Placement<Decimal> {
         let Some(part) = self.part() else { return Placement::IDENTITY };
-        if let Some(pivot) = part.pivot {
-            return pivot;
-        }
-        match part.middle.get() {
-            Some((version, pivot)) if version == part.version => pivot,
-            _ => {
-                let pivot = Placement::at(self.middle());
-                part.middle.set(Some((part.version, pivot)));
-                pivot
-            }
-        }
+        let held = part.drag.as_ref().map(Drag::pivot);
+        held.or(part.pivot).unwrap_or_else(|| Placement::at(self.middle()))
     }
 
     /// Puts the handles somewhere. Without a pivot they follow what is selected.
@@ -150,10 +121,13 @@ impl Editor {
     /// The middle of all different points that are selected, those of used files too. The origin if there are none.
     pub fn middle(&self) -> Point {
         let Some(part) = self.part() else { return Point::ZERO };
-        let selection = part.selection();
-        let shapes = self.selected_shapes(part);
-        let points = shapes.iter().flat_map(|placed| placed.shape.points().iter().copied());
-        pivot::middle(points.chain(selection.points.values().copied())).unwrap_or(Point::ZERO)
+        part.known_middle().unwrap_or_else(|| {
+            let shapes = self.selected_shapes(part);
+            let points = shapes.iter().flat_map(|placed| placed.shape.points().iter().copied());
+            let middle = pivot::middle(points.chain(part.selection().points.values().copied())).unwrap_or(Point::ZERO);
+            part.middle.set(Some((part.version, middle)));
+            middle
+        })
     }
 
     /// Puts the pivot on something near it.
@@ -177,8 +151,8 @@ impl Editor {
     /// Puts the pivot where the first used file is that is selected.
     pub fn set_pivot_on_subpart(&mut self) -> Result<(), Problem> {
         let references = self.selected_references();
-        let pivot = references.first().and_then(|(_, placement)| pivot::on_reference(placement));
-        self.set_pivot(Some(pivot.ok_or(Problem::NothingSelected)?))
+        let (_, placement) = references.first().ok_or(Problem::NothingSelected)?;
+        self.set_pivot(Some(pivot::on_reference(placement).ok_or(Problem::NothingNear)?))
     }
 
     /// The surface that is seen first along a line, and where that is.
@@ -207,20 +181,16 @@ impl Editor {
     pub fn put_on_pivot(&mut self, line: LineId, keeps_scale: bool) -> Result<(), Problem> {
         let references = self.selected_references();
         let placement = references.iter().find(|(id, _)| *id == line).map(|(_, placement)| *placement);
-        let by = placement.and_then(|placement| pivot::onto(&self.pivot(), &placement, keeps_scale));
-        let by = by.ok_or(Problem::NothingSelected)?;
+        let by = pivot::onto(&self.pivot(), &placement.ok_or(Problem::NothingSelected)?, keeps_scale);
+        let by = by.ok_or(Problem::NothingMoves)?;
         let part = self.part().ok_or(Problem::NoPart)?;
         let selection = Selection { lines: references.iter().map(|(id, _)| *id).collect(), ..Selection::default() };
-        self.hold(Grip::new(part.document(), &selection, Tidy::Usual))?;
-        let pivot = self.part().and_then(|part| part.pivot);
-        let result = self.drag(&by);
-        self.release();
-        self.set_pivot(pivot)?;
-        result
+        let mut grip = Grip::new(part.document(), &selection, Tidy::Usual);
+        if by == Placement::IDENTITY { Ok(()) } else { self.edit(&grip.moved(&by), Select::Same, Step::New) }
     }
 
     /// The shapes that some lines of a part draw.
-    fn flattened(&self, part: &Part, wanted: &BTreeSet<LineId>) -> Vec<Placed> {
+    pub(crate) fn flattened(&self, part: &Part, wanted: &BTreeSet<LineId>) -> Vec<Placed> {
         if wanted.is_empty() {
             return Vec::new();
         }
@@ -230,19 +200,8 @@ impl Editor {
     /// The selected shapes, also those in used files.
     fn selected_shapes(&self, part: &Part) -> Vec<Placed> {
         let selection = part.selection();
-        let wanted = selection.lines.iter().copied().chain(selection.inside.iter().map(|(id, _)| *id)).collect();
-        let mut shapes = self.flattened(part, &wanted);
+        let mut shapes = self.flattened(part, &selection.touched().collect());
         shapes.retain(|placed| selection.holds(placed));
         shapes
     }
-}
-
-/// A pivot after a movement. It turns with what moves, but nothing can stretch it.
-fn carried(pivot: &Placement<Decimal>, by: &Placement<Decimal>) -> Placement<Decimal> {
-    const EXACT: f64 = 1e-9;
-    let real: Matrix = by.matrix.to();
-    let product = (real * real.transposed()).0;
-    let is_turn = product.iter().zip(Vector::AXES).all(|(row, axis)| (*row - axis).length() < EXACT);
-    let matrix = if is_turn { by.matrix * pivot.matrix } else { pivot.matrix };
-    Placement { matrix, offset: *by * pivot.offset }
 }

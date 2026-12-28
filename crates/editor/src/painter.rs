@@ -219,7 +219,7 @@ fn entries<'a>(
         Some(Entry {
             line: Same(Arc::clone(subject.document.line_at(item.position)?)),
             manner: Manner { clockwise: item.clockwise, clipped: item.clipped, mark: mark(subject, item.line) },
-            inverted: item.inverted,
+            inverted: item.inverted.is_some(),
             audience: item.audience,
             print: item.texture.and_then(|at| prints[at].clone()),
             singles: Singles::of(item.line, subject.selection, subject.hidden),

@@ -280,7 +280,7 @@ impl<'a> Maker<'a> {
         }
         for Child { piece, reference, item, print, first } in &piece.children {
             let Item { inverted, clipped, audience, .. } = *item;
-            if let Some(below) = place.below(reference, inverted, clipped, audience, print.as_ref()) {
+            if let Some(below) = place.below(reference, inverted.is_some(), clipped, audience, print.as_ref()) {
                 self.place(piece, &Use { first: place.first + first, ..below }, instances);
             }
         }

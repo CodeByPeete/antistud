@@ -27,10 +27,12 @@ enum Content {
 const FULL: usize = 6;
 
 impl Tree {
-    /// Puts things into boxes. Each one is given by its corners.
+    /// Puts things into boxes. Each one is given by its corners. One that is endlessly far away counts as very far away,
+    /// so that nobody has to calculate with it.
     pub fn new<'a>(things: impl Iterator<Item = &'a [Vector<f32>]>) -> Self {
         let nothing = Bounds { low: Vector::ZERO, high: Vector::ZERO };
-        let bounds = things.map(|corners| Bounds::around(corners.iter().copied()).unwrap_or(nothing));
+        let near = |corner: Vector<f32>| corner.map(|at| at.clamp(f32::MIN, f32::MAX));
+        let bounds = things.map(|corners| Bounds::around(corners.iter().copied().map(near)).unwrap_or(nothing));
         let bounds: Vec<_> = bounds.collect();
         let mut tree = Self { nodes: Vec::with_capacity(bounds.len() / 2), order: (0..bounds.len() as u32).collect() };
         if !bounds.is_empty() {

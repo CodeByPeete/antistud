@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 
 use ldraw::{Audience, Colour, Document, Drawn, FileKey, Library, LineId, Outline, Placed, Point, ShapeKind, flatten};
@@ -9,7 +9,9 @@ use crate::welding::Welding;
 
 /// Finds what belongs together in a part, starting from what is selected.
 ///
-/// Every answer is a new selection. A subpart is in it as a whole if all of its shapes are, else its single shapes.
+/// Every answer is a new selection. What spreads over points, edges or planes takes single shapes of a subpart, and
+/// only keeps it as a whole if it was selected so. Otherwise a subpart is in the answer as a whole if all of its shapes
+/// are.
 pub struct Selecting<'a> {
     selection: &'a Selection,
     shapes: Vec<Item>,
@@ -52,7 +54,7 @@ struct Taken {
     points: Vec<Point>,
 }
 
-/// Edges of a surface whose direction is almost the same as another one, for lying in one plane.
+/// The directions of surfaces that lie in one plane have at least this cosine.
 const PARALLEL: f64 = 0.999;
 /// How far corners may be from a plane they lie in.
 const FLAT: f64 = 0.01;
@@ -121,9 +123,7 @@ impl<'a> Selecting<'a> {
             let is_point = item.placed.shape.kind() == ShapeKind::Vertex;
             !is_point && kinds.has(item.placed.shape.kind()) && colours.contains(&item.placed.shape.colour)
         });
-        for (file, _) in self.files.iter().zip(&files).filter(|(_, is_taken)| **is_taken) {
-            shapes[file.shapes.clone()].fill(true);
-        }
+        self.fill(&mut shapes, &files);
         shapes.iter_mut().zip(&self.shapes).for_each(|(taken, item)| *taken &= sees(item.is_hidden));
         self.selected(Taken { shapes, files, points: Vec::new() })
     }
@@ -149,21 +149,33 @@ impl<'a> Selecting<'a> {
     }
 
     fn alike(&self, filter: &Filter<'_>) -> Taken {
-        let normals: Vec<Vector> = filter.starts().filter_map(|item| normal(&item.placed)).collect();
-        let is_parallel = |item: &Item| {
-            let faces = |normal: Vector| normals.iter().any(|other| folded(normal.angle(*other)) <= filter.angle());
-            normal(&item.placed).is_some_and(faces)
+        if !filter.growth.same_direction {
+            let shapes = self.which(|item| filter.fits(item));
+            return Taken { shapes, files: self.which_files(|file| filter.fits_file(file)), points: Vec::new() };
+        }
+        let normals = self.normals();
+        let starts = self.shapes.iter().zip(&normals).filter(|(item, _)| filter.is_start(item));
+        let starts: HashMap<_, _> =
+            starts.filter_map(|(_, normal)| Some((normal.as_ref()?.map(f64::to_bits).0, (*normal)?))).collect();
+        let starts: Vec<Vector> = starts.into_values().collect();
+        let limit = filter.angle();
+        // Most directions can be told apart without their angle.
+        let least = limit.to_radians().cos() - 1e-9;
+        let is_parallel = |normal: Vector| {
+            starts.iter().any(|start| normal.dot(*start).abs() > least && folded(normal.angle(*start)) <= limit)
         };
-        let directed = filter.growth.same_direction;
-        let shapes = self.which(|item| filter.fits(item) && (!directed || is_parallel(item)));
-        let files = self.which_files(|file| !directed && filter.fits_file(file));
-        Taken { shapes, files, points: Vec::new() }
+        let fits = |(item, normal): (&Item, &Option<Vector>)| filter.fits(item) && normal.is_some_and(is_parallel);
+        let shapes = self.shapes.iter().zip(&normals).map(fits).collect();
+        Taken { shapes, files: vec![false; self.files.len()], points: Vec::new() }
     }
 
-    /// Goes from shape to shape over shared points.
+    /// Goes from shape to shape over shared points or edges.
     fn spread(&self, filter: &Filter<'_>, is_endless: bool) -> Taken {
         let growth = filter.growth;
-        let net = Net::new(&self.shapes, if growth.joins { growth.distance.to_f64() } else { 0.0 });
+        let over_points = !growth.by_edges && !growth.stops_at_edges;
+        let over_edges = !over_points || growth.same_direction;
+        let net = Net::new(&self.shapes, if growth.joins { growth.distance.to_f64() } else { 0.0 }, over_edges);
+        let normals = if growth.same_direction { self.normals() } else { Vec::new() };
         let is_face = |at: usize| self.shapes[at].placed.shape.kind().is_face();
         let starts = |at: &usize| {
             let item = &self.shapes[*at];
@@ -171,34 +183,39 @@ impl<'a> Selecting<'a> {
         };
         let mut last: Vec<usize> = (0..self.shapes.len()).filter(starts).collect();
         let mut taken = vec![false; self.shapes.len()];
+        // Every point and edge leads on only once, however many shapes use it.
         let mut reached = vec![false; net.users.len()];
+        let mut crossed = HashSet::new();
         let mut is_first = true;
         loop {
+            let mut next: Vec<usize> = Vec::new();
             for &at in &last {
                 taken[at] = true;
-                net.ends(at).iter().for_each(|number| reached[*number] = true);
+                for &number in net.ends(at) {
+                    if !std::mem::replace(&mut reached[number], true) && over_points {
+                        next.extend(&net.users[number]);
+                    }
+                }
+                if over_edges {
+                    let edges = if growth.stops_at_edges { net.open_edges(at) } else { edges(net.ends(at)) };
+                    edges
+                        .into_iter()
+                        .filter(|edge| crossed.insert(*edge))
+                        .for_each(|edge| next.extend(net.beside(edge)));
+                }
             }
             if last.is_empty() || (!is_first && !is_endless) {
                 break;
             }
             is_first = false;
-            let mut next = BTreeSet::new();
-            for &from in &last {
-                let near = net.ends(from).iter().flat_map(|number| &net.users[*number]).copied();
-                next.extend(near.filter(|&to| {
-                    !taken[to]
-                        && filter.fits(&self.shapes[to])
-                        && if growth.stops_at_edges {
-                            is_face(to) && net.share_open_edge(from, to)
-                        } else {
-                            !growth.by_edges || net.share_edge(from, to)
-                        }
-                }));
-            }
+            let fits = |to: usize| filter.fits(&self.shapes[to]) && (!growth.stops_at_edges || is_face(to));
+            next.retain(|&to| !taken[to] && fits(to));
+            next.sort_unstable();
+            next.dedup();
             if growth.same_direction {
-                next.retain(|&to| !is_face(to) || self.continues(to, &net, &taken, filter));
+                next.retain(|&to| !is_face(to) || self.continues(to, &net, &taken, &normals, filter));
             }
-            last = next.into_iter().collect();
+            last = next;
         }
         if growth.stops_at_edges {
             for at in (0..taken.len()).filter(|at| !is_face(*at)) {
@@ -223,46 +240,45 @@ impl<'a> Selecting<'a> {
     }
 
     /// Whether a surface goes on in the direction of all surfaces it shares an edge with, and there is one.
-    fn continues(&self, at: usize, net: &Net, taken: &[bool], filter: &Filter<'_>) -> bool {
-        let face = &self.shapes[at].placed;
-        let mut beside = net.neighbours(at).filter(|other| taken[*other]).map(|other| &self.shapes[other].placed);
-        let mut beside = beside.by_ref().filter(|other| other.shape.kind().is_face()).peekable();
+    fn continues(&self, at: usize, net: &Net, taken: &[bool], normals: &[Option<Vector>], filter: &Filter<'_>) -> bool {
+        let limit = filter.growth.angle.abs().to_f64();
+        let clockwise = |at: usize| self.shapes[at].placed.clockwise;
+        let is_beside = |other: &usize| taken[*other] && self.shapes[*other].placed.shape.kind().is_face();
+        let mut beside = net.neighbours(at).filter(is_beside).peekable();
         beside.peek().is_some()
             && beside.all(|other| {
-                let (Some(a), Some(b)) = (normal(face), normal(other)) else { return false };
-                let knows_front = face.clockwise.and(other.clockwise).is_some() && !filter.growth.angle.is_negative();
+                let (Some(a), Some(b)) = (normals[at], normals[other]) else { return false };
+                let knows_front = clockwise(at).and(clockwise(other)).is_some() && !filter.growth.angle.is_negative();
                 let angle = a.angle(b);
-                (if knows_front { angle } else { folded(angle) }) <= filter.growth.angle.abs().to_f64()
+                (if knows_front { angle } else { folded(angle) }) <= limit
             })
     }
 
     /// What is selected and all shown surfaces of these kinds in the planes of selected ones.
     pub fn same_plane(&self, kinds: Kinds) -> Selection {
-        let plane = |item: &Item| {
-            let normal = normal(&item.placed)?;
-            Some((normal, normal.dot(item.placed.shape.points()[0].real())))
-        };
+        let normals = self.normals();
         // A large flat area has many surfaces, but only one plane.
-        let mut planes: Vec<(Vector, f64)> = Vec::new();
-        for (normal, way) in self.shapes.iter().filter(|item| item.is_held).filter_map(plane) {
-            let is_same =
-                |(other, there): &(Vector, f64)| normal.dot(*other) > 1.0 - 1e-9 && (way - there).abs() < FLAT / 10.0;
-            if !planes.iter().any(is_same) {
-                planes.push((normal, way));
+        let mut planes: HashMap<[i64; 4], (Vector, f64)> = HashMap::new();
+        for (item, normal) in self.shapes.iter().zip(&normals).filter(|(item, _)| item.is_held) {
+            if let Some(normal) = normal {
+                let way = normal.dot(item.placed.shape.points()[0].real());
+                let [x, y, z] = normal.map(|part| (part * 1e5).round() as i64).0;
+                planes.insert([x, y, z, (way / FLAT * 10.0).round() as i64], (*normal, way));
             }
         }
-        let lies_in = |item: &Item, (plane, way): &(Vector, f64)| {
-            normal(&item.placed).is_some_and(|normal| normal.dot(*plane).abs() > PARALLEL)
-                && item.placed.shape.points().iter().all(|point| (plane.dot(point.real()) - way).abs() < FLAT)
+        let planes: Vec<(Vector, f64)> = planes.into_values().collect();
+        let lies_in_one = |item: &Item, normal: Vector| {
+            let corners: Vec<Vector> = item.placed.shape.points().iter().map(|point| point.real()).collect();
+            planes.iter().any(|(plane, way)| {
+                normal.dot(*plane).abs() > PARALLEL && corners.iter().all(|at| (plane.dot(*at) - way).abs() < FLAT)
+            })
         };
-        let shapes = self.which(|item| {
-            item.is_held
-                || !item.is_hidden
-                    && kinds.has(item.placed.shape.kind())
-                    && planes.iter().any(|plane| lies_in(item, plane))
-        });
-        let points = self.selection.points.values().copied().collect();
-        self.selected(Taken { shapes, files: self.which_files(|file| file.is_held), points })
+        let is_taken = |(item, normal): (&Item, &Option<Vector>)| {
+            let can_be = !item.is_hidden && kinds.has(item.placed.shape.kind());
+            item.is_held || can_be && normal.is_some_and(|normal| lies_in_one(item, normal))
+        };
+        let shapes = self.shapes.iter().zip(&normals).map(is_taken).collect();
+        self.with_own_points(shapes)
     }
 
     /// Points that no shape uses.
@@ -277,10 +293,10 @@ impl<'a> Selecting<'a> {
 
     /// What is selected, and every shown shape that has all its points selected.
     pub fn completed(&self) -> Selection {
-        let has_all = |item: &Item| keys([item]).all(|key| self.selection.points.contains_key(&key));
+        let held: HashSet<_> = self.selection.points.keys().copied().collect();
+        let has_all = |item: &Item| keys([item]).all(|key| held.contains(&key));
         let shapes = self.which(|item| item.is_held || !item.is_hidden && has_all(item));
-        let points = self.selection.points.values().copied().collect();
-        self.selected(Taken { shapes, files: self.which_files(|file| file.is_held), points })
+        self.with_own_points(shapes)
     }
 
     /// What is selected without all shapes of these kinds. Subparts that are selected as a whole stay so if
@@ -289,10 +305,8 @@ impl<'a> Selecting<'a> {
         let is_kept = |item: &Item| item.is_held && !kinds.has(item.placed.shape.kind());
         let mut shapes = self.which(is_kept);
         let files = self.which_files(|file| file.is_held && keeps_files);
-        for (file, _) in self.files.iter().zip(&files).filter(|(_, is_kept)| **is_kept) {
-            shapes[file.shapes.clone()].fill(true);
-        }
-        let points = if kinds.points { Vec::new() } else { self.selection.points.values().copied().collect() };
+        self.fill(&mut shapes, &files);
+        let points = if kinds.points { Vec::new() } else { self.own_points() };
         self.selected(Taken { shapes, files, points })
     }
 
@@ -302,6 +316,28 @@ impl<'a> Selecting<'a> {
 
     fn which_files(&self, wanted: impl Fn(&File) -> bool) -> Vec<bool> {
         self.files.iter().map(wanted).collect()
+    }
+
+    /// Takes all shapes of some files.
+    fn fill(&self, shapes: &mut [bool], files: &[bool]) {
+        for (file, _) in self.files.iter().zip(files).filter(|(_, is_taken)| **is_taken) {
+            shapes[file.shapes.clone()].fill(true);
+        }
+    }
+
+    /// Some shapes, with the points and the whole files that are selected.
+    fn with_own_points(&self, shapes: Vec<bool>) -> Selection {
+        let files = self.which_files(|file| file.is_held);
+        self.selected(Taken { shapes, files, points: self.own_points() })
+    }
+
+    fn own_points(&self) -> Vec<Point> {
+        self.selection.points.values().copied().collect()
+    }
+
+    /// Where the front of every surface points to.
+    fn normals(&self) -> Vec<Option<Vector>> {
+        self.shapes.iter().map(|item| normal(&item.placed)).collect()
     }
 
     fn points(&self, wanted: impl Fn(&Item) -> bool) -> Vec<Point> {
@@ -349,7 +385,6 @@ impl<'a> Selecting<'a> {
 
 /// Which shapes a growing selection takes.
 struct Filter<'a> {
-    shapes: &'a [Item],
     growth: &'a Growth,
     kinds: Kinds,
     colours: HashSet<Colour>,
@@ -371,7 +406,7 @@ impl<'a> Filter<'a> {
         } else {
             kinds
         };
-        Self { shapes: &part.shapes, growth, kinds, colours: part.held_colours() }
+        Self { growth, kinds, colours: part.held_colours() }
     }
 
     /// Whether a shape can be taken or lead to others. Kinds that aren't wanted lead to others as well, unless the
@@ -392,10 +427,9 @@ impl<'a> Filter<'a> {
             && (!self.growth.same_colour || self.colours.contains(&file.colour))
     }
 
-    /// Selected surfaces that others are compared with.
-    fn starts(&self) -> impl Iterator<Item = &'a Item> {
-        let own_only = self.growth.without_subparts;
-        self.shapes.iter().filter(move |item| item.is_held && !(own_only && item.placed.inside.is_some()))
+    /// Whether others are compared with a shape.
+    fn is_start(&self, item: &Item) -> bool {
+        item.is_held && !(self.growth.without_subparts && item.placed.inside.is_some())
     }
 
     /// The largest angle, where front and back make no difference.
@@ -414,25 +448,32 @@ struct Net {
     users: Vec<Vec<usize>>,
     /// Points joined by an edge or a distance.
     lines: HashSet<[usize; 2]>,
+    /// The shapes that have two points in common, if anybody needs to know.
+    pairs: HashMap<[usize; 2], Vec<usize>>,
 }
 
 impl Net {
-    fn new(shapes: &[Item], distance: f64) -> Self {
+    fn new(shapes: &[Item], distance: f64, has_pairs: bool) -> Self {
         let welding = Welding::new(shapes.iter().map(|item| &item.placed), distance);
         let mut net = Self {
             corners: Vec::with_capacity(shapes.len()),
             ends: Vec::with_capacity(shapes.len()),
             users: vec![Vec::new(); welding.len()],
             lines: HashSet::new(),
+            pairs: HashMap::new(),
         };
         for (at, item) in shapes.iter().enumerate() {
             let corners = welding.corners(&item.placed);
             corners.iter().for_each(|number| net.users[*number].push(at));
             let kind = item.placed.shape.kind();
-            if let (true, [a, b]) = (Kinds { lines: true, ..Kinds::NONE }.has(kind), &corners[..]) {
-                net.lines.insert([*a.min(b), *a.max(b)]);
+            let ends = if kind == ShapeKind::Conditional { 2 } else { corners.len() };
+            if (Kinds { lines: true, ..Kinds::NONE }).has(kind) {
+                net.lines.extend(edges(&corners));
             }
-            net.ends.push(if kind == ShapeKind::Conditional { 2 } else { corners.len() });
+            if has_pairs {
+                edges(&corners[..ends]).into_iter().for_each(|edge| net.pairs.entry(edge).or_default().push(at));
+            }
+            net.ends.push(ends);
             net.corners.push(corners);
         }
         net
@@ -442,27 +483,30 @@ impl Net {
         &self.corners[at][..self.ends[at]]
     }
 
-    /// Whether two shapes have two points in common.
-    fn share_edge(&self, a: usize, b: usize) -> bool {
-        let common: BTreeSet<_> = self.ends(a).iter().filter(|number| self.ends(b).contains(number)).collect();
-        common.len() > 1
+    /// The shapes that have two points.
+    fn beside(&self, edge: [usize; 2]) -> &[usize] {
+        self.pairs.get(&edge).map_or(&[], Vec::as_slice)
     }
 
-    /// Whether a surface has an edge without a line, both ends of which belong to the other one too.
-    fn share_open_edge(&self, from: usize, to: usize) -> bool {
-        let (corners, other) = (self.ends(from), self.ends(to));
-        (0..corners.len()).any(|at| {
-            let (a, b) = (corners[at], corners[(at + 1) % corners.len()]);
-            a != b && other.contains(&a) && other.contains(&b) && !self.lines.contains(&[a.min(b), a.max(b)])
-        })
+    /// The edges around a surface where no line is.
+    fn open_edges(&self, at: usize) -> Vec<[usize; 2]> {
+        let corners = self.ends(at);
+        let around = corners.iter().zip(corners.iter().cycle().skip(1)).filter(|(a, b)| a != b);
+        around.map(|(a, b)| [*a.min(b), *a.max(b)]).filter(|edge| !self.lines.contains(edge)).collect()
     }
 
     /// The shapes that share an edge with one.
     fn neighbours(&self, at: usize) -> impl Iterator<Item = usize> {
-        let near = self.ends(at).iter().flat_map(|number| &self.users[*number]).copied();
-        let near: BTreeSet<usize> = near.filter(|other| *other != at && self.share_edge(at, *other)).collect();
-        near.into_iter()
+        let near = edges(self.ends(at)).into_iter().flat_map(|edge| self.beside(edge)).copied();
+        near.filter(|other| *other != at).collect::<BTreeSet<usize>>().into_iter()
     }
+}
+
+/// All pairs of different points, each with the smaller number first.
+fn edges(points: &[usize]) -> Vec<[usize; 2]> {
+    let from = |at: usize| points[at + 1..].iter().map(move |other| (points[at], *other));
+    let pairs = (0..points.len()).flat_map(from).filter(|(a, b)| a != b);
+    pairs.map(|(a, b)| [a.min(b), a.max(b)]).collect()
 }
 
 fn keys<'b>(items: impl IntoIterator<Item = &'b Item>) -> impl Iterator<Item = VertexKey> {

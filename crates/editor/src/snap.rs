@@ -65,15 +65,15 @@ pub struct Snap {
     pub size: SnapSize,
     /// The steps of each size, in the order of [`SnapSize`].
     pub steps: [Steps; 4],
-    /// A length that scaling changes by one shift at a time, or 0 to scale by a factor.
+    /// A length that scaling changes by one shift at a time. Without one it goes by a factor.
     #[serde(skip)]
-    pub length: Decimal,
+    pub length: Option<Decimal>,
 }
 
 impl Default for Snap {
     fn default() -> Self {
         let sizes = [SnapSize::Fine, SnapSize::Medium, SnapSize::Coarse, SnapSize::Plate];
-        Self { size: SnapSize::Medium, steps: sizes.map(SnapSize::usual), length: Decimal::ZERO }
+        Self { size: SnapSize::Medium, steps: sizes.map(SnapSize::usual), length: None }
     }
 }
 
@@ -114,7 +114,7 @@ impl Snap {
             SnapValue::Shift => steps.shift = value,
             SnapValue::Turn => steps.turn = value,
             SnapValue::Scale => steps.scale = value,
-            SnapValue::Length => self.length = value,
+            SnapValue::Length => self.length = Some(value).filter(|value| !value.is_zero()),
         }
     }
 
@@ -146,34 +146,35 @@ impl Snap {
 
     /// How many times as large something becomes by so many steps, or smaller if there are less than none.
     pub(crate) fn factor(&self, steps: i64) -> Decimal {
-        if self.length.is_zero() {
+        let Some(length) = self.length else {
             let power = power(self.steps().scale, steps.unsigned_abs());
             return if steps < 0 { Decimal::ONE.checked_div(power).unwrap_or(Decimal::ONE) } else { power };
-        }
+        };
         // A length never becomes nothing.
         const REST: f64 = 0.001;
         let shift = self.steps().shift;
-        let most = (self.length.to_f64() / shift.to_f64() - REST).ceil() as i64 - 1;
+        let most = (length.to_f64() / shift.to_f64() - REST).ceil() as i64 - 1;
         let steps = steps.max(-most.max(0));
-        (self.length + Decimal::new(steps.into(), 0) * shift).checked_div(self.length).unwrap_or(Decimal::ONE)
+        (length + Decimal::new(steps.into(), 0) * shift).checked_div(length).unwrap_or(Decimal::ONE)
     }
 
     /// How many steps make something about so many times as large, but not larger.
     pub(crate) fn steps_to(&self, ratio: f64) -> i64 {
         const SMALLEST: f64 = 0.01;
         let ratio = ratio.max(SMALLEST);
-        if self.length.is_zero() {
-            let scale = self.steps().scale.to_f64();
-            if self.steps().scale == Decimal::ONE { 0 } else { whole_steps(ratio.ln() / scale.ln()) }
-        } else {
-            whole_steps(self.length.to_f64() * (ratio - 1.0) / self.steps().shift.to_f64())
+        match self.length {
+            Some(length) => whole_steps(length.to_f64() * (ratio - 1.0) / self.steps().shift.to_f64()),
+            // A factor of nearly 1 never changes anything.
+            None => Some(self.steps().scale.to_f64().ln())
+                .filter(|rate| *rate != 0.0)
+                .map_or(0, |rate| whole_steps(ratio.ln() / rate)),
         }
     }
 
     /// Notes that something was moved: a length that scaling changes has another value then.
     pub fn follow(&mut self, motion: &Motion) {
         if let Motion::Scale(_, factor) = motion {
-            self.length = (self.length * *factor).tidy(Tidy::Usual);
+            self.length = self.length.map(|length| (length * *factor).tidy(Tidy::Usual));
         }
     }
 

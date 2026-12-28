@@ -1,34 +1,37 @@
 use std::cmp::Reverse;
 
 use decimal::Decimal;
-use ldraw::{Colour, Drawn, Point, flatten, flatten_lines};
+use ldraw::{Colour, Drawn, LineId, Point, flatten};
 use mesh::VertexKey;
 use tools::{Growth, Kind, Kinds, Reach, Selecting, Selection, Settings, Unit, settings};
 
-use super::view::{switches, view};
+use super::view::{choice, switches, view};
 use super::{Action, Command, Done, Form, Group, always, has_part, has_selection};
 use crate::picking::is_file;
-use crate::{Aim, Editor, Problem, Viewing};
+use crate::{Aim, Editor, Problem};
 
-/// A command that does something with the selection.
-const fn command(
-    ready: fn(&Editor) -> bool,
-    id: &'static str,
-    title: &'static str,
-    formerly: &'static [&'static str],
-    keys: &'static [&'static str],
-    action: Action,
-) -> Command {
-    Command { id, title, formerly, group: Group::Select, keys, ready, action }
+/// Commands around the selection.
+macro_rules! table {
+    ($(($ready:expr, $id:literal, $title:literal, [$($formerly:literal),*], [$($key:literal),*], $action:expr),)*) => {
+        pub(super) const COMMANDS: &[Command] = &[$(Command {
+            id: $id,
+            title: $title,
+            formerly: &[$($formerly),*],
+            group: Group::Select,
+            keys: &[$($key),*],
+            ready: $ready,
+            action: $action,
+            on: None,
+        },)*];
+    };
 }
 
-/// Selects what `$find` finds with a [`Selecting`] and a [`Viewing`].
-macro_rules! find {
-    (|$selecting:pat_param, $viewing:pat_param| $find:expr) => {
-        Action::Do(|editor, $viewing| {
-            let $selecting = editor.selecting()?;
-            let selection = $find;
-            editor.select_as_step(selection).map(|()| Done::default())
+/// Changes something without asking.
+macro_rules! does {
+    (|$editor:pat_param, $viewing:pat_param| $change:expr) => {
+        Action::Do(|$editor, $viewing| {
+            $change;
+            Ok(Done::default())
         })
     };
 }
@@ -43,133 +46,41 @@ macro_rules! grow {
                 $usual.write()
             },
             run: |editor, viewing, setup| {
-                let selection = editor.selecting()?.grown($reach, viewing.kinds, &Growth::read(setup)?);
-                editor.select_as_step(selection).map(|()| Done::default())
+                let growth = Growth::read(setup)?;
+                editor.select_as_step(editor.selecting()?.grown($reach, viewing.kinds, &growth))?;
+                Ok(Done::default())
             },
         })
     };
 }
 
-/// Changes what the pointer looks for, or which kinds it can take.
-macro_rules! choose {
-    (|$viewing:ident| $change:expr) => {
-        Action::Do(|_, $viewing| {
-            $change;
-            Ok(Done::default())
-        })
-    };
-}
-
-/// Changes what is hidden.
-macro_rules! conceal {
-    ($change:expr) => {
-        Action::Do(|editor, _| $change(editor).map(|()| Done::default()))
-    };
-}
-
-pub(super) const COMMANDS: &[Command] = &[
-    command(
-        has_part,
-        "select-all",
-        "Select everything",
-        &["Select All"],
-        &["Ctrl+A"],
-        find!(|selecting, viewing| selecting.all(viewing.kinds, true)),
-    ),
-    command(
-        has_part,
-        "select-shown",
-        "Select everything that is shown",
-        &["All Shown"],
-        &[],
-        find!(|selecting, viewing| selecting.all(viewing.kinds, false)),
-    ),
-    command(
-        has_selection,
-        "select-nothing",
-        "Select nothing",
-        &["Deselect All", "None"],
-        &["Ctrl+Shift+A"],
-        Action::Do(|editor, _| editor.select_as_step(Selection::default()).map(|()| Done::default())),
-    ),
-    command(
-        has_part,
-        "select-inverse",
-        "Select everything else",
-        &["Inverse (Shown)"],
-        &[],
-        find!(|selecting, viewing| selecting.inverse(viewing.kinds)),
-    ),
-    command(
-        has_selection,
-        "select-touching",
-        "Select what touches",
-        &["Touching"],
-        &["Alt+T"],
-        grow!(Reach::Touching, |growth| growth),
-    ),
-    command(
-        has_selection,
-        "select-connected",
-        "Select what is connected",
-        &["Connected"],
-        &["Alt+C"],
-        grow!(Reach::Connected, |growth| growth),
-    ),
-    command(
-        has_part,
-        "select-alike",
-        "Select everything that fits the options",
-        &["Everything"],
-        &[],
-        grow!(Reach::Alike, |growth| growth),
-    ),
-    command(
-        has_selection,
-        "select-same-kind",
-        "Select the same kind",
-        &["Everything", "with Same Type"],
-        &[],
-        grow!(Reach::Alike, |growth| Growth { same_kind: true, ..growth }),
-    ),
-    command(
-        has_selection,
-        "select-same-plane",
-        "Select the same plane",
-        &[],
-        &[],
-        find!(|selecting, viewing| selecting.same_plane(viewing.kinds)),
-    ),
-    command(
-        has_selection,
-        "select-same-colour",
-        "Select the same colour",
-        &["All Shown with Same Colours"],
-        &[],
-        find!(|selecting, viewing| selecting.same_colours(viewing.kinds, false)),
-    ),
-    command(
-        has_selection,
-        "select-same-colour-hidden",
-        "Select the same colour, also what is hidden",
-        &["All with Same Colours"],
-        &["Ctrl+Alt+C"],
-        find!(|selecting, viewing| selecting.same_colours(viewing.kinds, true)),
-    ),
-    command(
-        has_part,
-        "select-isolated",
-        "Select points that nothing uses",
-        &["Isolated Vertices"],
-        &[],
-        find!(|selecting, _| selecting.isolated()),
-    ),
-    command(
-        always,
-        "select-options",
-        "Options for selecting what touches, is connected or alike",
-        &["with Same Orientation", "with Specified Accuracy", "with Edge Adjacency", "Stop Selection at Edges"],
-        &[],
+table! {
+    (has_part, "select-all", "Select everything", ["Select All"], ["Ctrl+A"],
+        does!(|editor, viewing| editor.select_as_step(editor.selecting()?.all(viewing.kinds, true))?)),
+    (has_part, "select-shown", "Select everything that is shown", ["All Shown"], [],
+        does!(|editor, viewing| editor.select_as_step(editor.selecting()?.all(viewing.kinds, false))?)),
+    (has_selection, "select-nothing", "Select nothing", ["Deselect All", "None"], ["Ctrl+Shift+A"],
+        does!(|editor, _| editor.select_as_step(Selection::default())?)),
+    (has_part, "select-inverse", "Select everything else", ["Inverse (Shown)"], [],
+        does!(|editor, viewing| editor.select_as_step(editor.selecting()?.inverse(viewing.kinds))?)),
+    (has_selection, "select-touching", "Select what touches", ["Touching"], ["Alt+T"],
+        grow!(Reach::Touching, |growth| growth)),
+    (has_selection, "select-connected", "Select what is connected", ["Connected"], ["Alt+C"],
+        grow!(Reach::Connected, |growth| growth)),
+    (has_part, "select-alike", "Select everything that fits the options", ["Everything"], [],
+        grow!(Reach::Alike, |growth| growth)),
+    (has_selection, "select-same-kind", "Select the same kind", ["Everything", "with Same Type"], [],
+        grow!(Reach::Alike, |growth| Growth { same_kind: true, ..growth })),
+    (has_selection, "select-same-plane", "Select the same plane", [], [],
+        does!(|editor, viewing| editor.select_as_step(editor.selecting()?.same_plane(viewing.kinds))?)),
+    (has_selection, "select-same-colour", "Select the same colour", ["All Shown with Same Colours"], [],
+        does!(|editor, viewing| editor.select_as_step(editor.selecting()?.same_colours(viewing.kinds, false))?)),
+    (has_selection, "select-same-colour-hidden", "Select the same colour, also what is hidden", ["All with Same Colours"], ["Ctrl+Alt+C"],
+        does!(|editor, viewing| editor.select_as_step(editor.selecting()?.same_colours(viewing.kinds, true))?)),
+    (has_part, "select-isolated", "Select points that nothing uses", ["Isolated Vertices"], [],
+        does!(|editor, _| editor.select_as_step(editor.selecting()?.isolated())?)),
+    (always, "select-options", "Options for selecting what touches, is connected or alike",
+        ["with Same Orientation", "with Specified Accuracy", "with Edge Adjacency", "Stop Selection at Edges"], [],
         Action::Ask(Form {
             fields: Growth::FIELDS,
             usual: |_, viewing| viewing.growth.write(),
@@ -177,105 +88,38 @@ pub(super) const COMMANDS: &[Command] = &[
                 viewing.growth = Growth::read(setup)?;
                 Ok(Done::default())
             },
-        }),
-    ),
-    command(
-        has_part,
-        "select-point",
-        "Select a point by its coordinates",
-        &["Select Single Vertex"],
-        &[],
+        })),
+    (has_part, "select-point", "Select a point by its coordinates", ["Select Single Vertex"], [],
         Action::Ask(Form {
             fields: Coordinates::FIELDS,
             usual: |_, _| Coordinates::default().write(),
             run: |editor, _, setup| select_point(editor, &Coordinates::read(setup)?),
-        }),
-    ),
-    command(
-        has_part,
-        "select-next",
-        "Select the next line",
-        &["Next Item"],
-        &[],
-        Action::Do(|editor, _| select_beside(editor, true)),
-    ),
-    command(
-        has_part,
-        "select-previous",
-        "Select the previous line",
-        &["Previous Item"],
-        &[],
-        Action::Do(|editor, _| select_beside(editor, false)),
-    ),
-    command(
-        has_selection,
-        "deselect-kind",
-        "Deselect what the pointer looks for",
-        &[],
-        &[],
+        })),
+    (has_part, "select-next", "Select the next line", ["Next Item"], [], does!(|editor, _| select_beside(editor, true)?)),
+    (has_part, "select-previous", "Select the previous line", ["Previous Item"], [], does!(|editor, _| select_beside(editor, false)?)),
+    (has_selection, "deselect-kind", "Deselect what the pointer looks for", [], [],
         Action::With(Form {
             fields: Dropping::FIELDS,
             usual: |_, _| Dropping::default().write(),
             run: |editor, viewing, setup| deselect(editor, viewing.aim, &Dropping::read(setup)?),
-        }),
-    ),
-    command(
-        has_selection,
-        "take-colour",
-        "Take the colour of the selection for new shapes",
-        &["Take Colour from Selection"],
-        &[],
-        Action::Do(|editor, viewing| {
-            viewing.rules.colour = editor.selected_colour().unwrap_or(viewing.rules.colour);
-            Ok(Done::default())
-        }),
-    ),
-    command(
-        always,
-        "aim-points",
-        "Select points",
-        &["Vertices"],
-        &["F2"],
-        choose!(|viewing| viewing.aim = Aim::Points),
-    ),
-    command(always, "aim-faces", "Select faces", &["Surfaces"], &["F3"], choose!(|viewing| viewing.aim = Aim::Faces)),
-    command(always, "aim-edges", "Select lines", &["Lines"], &["F4"], choose!(|viewing| viewing.aim = Aim::Edges)),
-    command(
-        always,
-        "aim-subparts",
-        "Select subparts",
-        &["Subfiles"],
-        &["F5"],
-        choose!(|viewing| viewing.aim = Aim::Subparts),
-    ),
-    command(
-        always,
-        "select-any-kind",
-        "Any kind can be selected",
-        &["All Types"],
-        &[],
-        choose!(|viewing| viewing.kinds = Kinds::ALL),
-    ),
-    command(
-        always,
-        "select-no-kind",
-        "No kind can be selected",
-        &["Nothing"],
-        &[],
-        choose!(|viewing| viewing.kinds = Kinds::NONE),
-    ),
-    command(has_selection, "hide", "Hide", &["Hide Selection"], &["Alt+H"], conceal!(Editor::hide)),
-    command(has_selection, "show-selected", "Show again", &["Show"], &["Alt+Shift+H"], conceal!(Editor::show_selected)),
-    command(has_hidden, "show-all", "Show everything", &["Show All"], &[], conceal!(Editor::show_all)),
-    command(has_selection, "show-only", "Show only this", &["Draw Selection"], &[], conceal!(Editor::show_only)),
-    command(
-        has_selection,
-        "show-until",
-        "Show only up to this line",
-        &["Draw Until Selection"],
-        &[],
-        conceal!(Editor::show_until),
-    ),
+        })),
+    (has_selection, "take-colour", "Take the colour of the selection for new shapes", ["Take Colour from Selection"], [],
+        does!(|editor, viewing| viewing.rules.colour = editor.selected_colour().unwrap_or(viewing.rules.colour))),
+    (always, "select-any-kind", "Any kind can be selected", ["All Types"], [], does!(|_, viewing| viewing.kinds = Kinds::ALL)),
+    (always, "select-no-kind", "No kind can be selected", ["Nothing"], [], does!(|_, viewing| viewing.kinds = Kinds::NONE)),
+    (has_selection, "hide", "Hide", ["Hide Selection"], ["Alt+H"], does!(|editor, _| editor.hide()?)),
+    (has_selection, "show-selected", "Show again", ["Show"], ["Alt+Shift+H"], does!(|editor, _| editor.show_selected()?)),
+    (has_hidden, "show-all", "Show everything", ["Show All"], [], does!(|editor, _| editor.show_all()?)),
+    (has_selection, "show-only", "Show only this", ["Draw Selection"], [], does!(|editor, _| editor.show_only()?)),
+    (has_selection, "show-until", "Show only up to this line", ["Draw Until Selection"], [], does!(|editor, _| editor.show_until()?)),
+}
+
+/// What the pointer looks for.
+pub(super) const AIMS: &[Command] = &[
+    choice!(Group::Select, "aim-points", "Select points", ["Vertices"], ["F2"], |viewing| viewing.aim => Aim::Points),
+    choice!(Group::Select, "aim-faces", "Select faces", ["Surfaces"], ["F3"], |viewing| viewing.aim => Aim::Faces),
+    choice!(Group::Select, "aim-edges", "Select lines", ["Lines"], ["F4"], |viewing| viewing.aim => Aim::Edges),
+    choice!(Group::Select, "aim-subparts", "Select subparts", ["Subfiles"], ["F5"], |viewing| viewing.aim => Aim::Subparts),
 ];
 
 switches! {
@@ -287,18 +131,6 @@ switches! {
     ("select-kind-conditionals", "Conditional lines can be selected", ["Conditional Lines"], [], |viewing| viewing.kinds.conditionals),
     ("select-only-colour", "Only touching or connected things in the same colour", ["with Same Colour"], ["Alt+S"], |viewing| viewing.growth.same_colour),
     ("select-through", "Select through transparent surfaces", ["Toggle Selection through transparent Subfiles/Objects"], [], |viewing| viewing.sees_through),
-}
-
-/// Whether the pointer looks for what a command chooses, or nothing for other commands.
-pub(super) fn is_aim(id: &str, viewing: &Viewing) -> Option<bool> {
-    let aim = match id {
-        "aim-points" => Aim::Points,
-        "aim-faces" => Aim::Faces,
-        "aim-edges" => Aim::Edges,
-        "aim-subparts" => Aim::Subparts,
-        _ => return None,
-    };
-    Some(viewing.aim == aim)
 }
 
 fn has_hidden(editor: &Editor) -> bool {
@@ -344,11 +176,10 @@ fn select_point(editor: &mut Editor, at: &Coordinates) -> Result<Done, Problem> 
 }
 
 /// Selects the shown line after the last selected one, or before the first one. The first line follows the last one.
-fn select_beside(editor: &mut Editor, forward: bool) -> Result<Done, Problem> {
+fn select_beside(editor: &mut Editor, forward: bool) -> Result<(), Problem> {
     let part = editor.part().ok_or(Problem::NoPart)?;
     let (document, hidden, selection) = (part.document(), part.hidden(), part.selection());
-    let selected = selection.lines.iter().chain(selection.inside.iter().map(|(line, _)| line));
-    let selected = selected.filter_map(|line| document.position(*line));
+    let selected = selection.touched().filter_map(|line| document.position(line));
     let from = if forward { selected.max() } else { selected.min() };
     let shown = document
         .lines()
@@ -361,8 +192,7 @@ fn select_beside(editor: &mut Editor, forward: bool) -> Result<Done, Problem> {
         shown.min_by_key(|(at, _)| (from.is_some_and(|from| *at >= from), Reverse(*at)))
     };
     let lines = next.map(|(_, line)| line).into_iter().collect();
-    editor.select_as_step(Selection { lines, ..Selection::default() })?;
-    Ok(Done::default())
+    editor.select_as_step(Selection { lines, ..Selection::default() })
 }
 
 /// Lets go of the kind that the pointer looks for.
@@ -392,19 +222,22 @@ impl Editor {
         Ok(Selecting::new(part.document(), part.file(), self.library(), part.selection(), part.hidden()))
     }
 
-    /// The colour of the first selected line or shape, in the order of the text.
+    /// The colour of the first selected line or shape that has one, in the order of the text.
     fn selected_colour(&self) -> Option<Colour> {
         let part = self.part()?;
         let (document, selection) = (part.document(), part.selection());
-        let lines = selection.lines.iter().chain(selection.inside.iter().map(|(line, _)| line));
-        let first = *lines.min_by_key(|line| document.position(**line))?;
-        if let Some(place) = selection.inside.range((first, 0)..).find(|(line, _)| *line == first) {
-            let shapes = flatten_lines(document, part.file(), self.library(), &|line| line == first).shapes;
-            return shapes.iter().find(|placed| placed.inside == Some(place.1)).map(|placed| placed.shape.colour);
-        }
-        match Drawn::of(document.line(first)?.meaning())? {
-            Drawn::Shape(shape) => Some(shape.colour),
-            Drawn::Reference(reference) => Some(reference.colour),
-        }
+        let colour = |line: LineId| {
+            if !selection.lines.contains(&line) {
+                let shapes = self.flattened(part, &[line].into());
+                return shapes.iter().find(|placed| selection.holds(placed)).map(|placed| placed.shape.colour);
+            }
+            match Drawn::of(document.line(line)?.meaning())? {
+                Drawn::Shape(shape) => Some(shape.colour),
+                Drawn::Reference(reference) => Some(reference.colour),
+            }
+        };
+        let mut lines: Vec<_> = selection.touched().collect();
+        lines.sort_by_key(|line| document.position(*line));
+        lines.into_iter().find_map(colour)
     }
 }

@@ -654,7 +654,9 @@ fn some_things_are_seen_in_some_looks_only() {
         scene.instances[0].occasion = occasion;
         let view = view(Camera::turned(yaw, 0.0), Look { faces, ..look() });
         let is_drawn = pixel(&drawn(&scene, &view), 50, 40) == RED;
-        assert_eq!(scene.face_at(&view, 50.0, 40.0, Covering::Every).is_some(), is_drawn, "pointing agrees");
+        let is_found = scene.face_at(&view, 50.0, 40.0, Covering::Every).is_some();
+        // A picture behind the part must not be in the way of the part.
+        assert_eq!(is_found, is_drawn && !matches!(occasion, Occasion::Backdrop(_)), "pointing agrees");
         is_drawn
     };
     let (own, real) = (FaceMode::Own, FaceMode::Real);
@@ -720,6 +722,14 @@ fn a_rectangle_finds_what_is_all_inside_and_not_behind_something() {
     assert_eq!(found([[31.0, 0.0], [100.0, 80.0]], HitKind::Face, Covering::Every), [0.0; 0]);
     assert_eq!(scene.at_point(&view, Vector([10.0, 0.0, 5.0]), &[point, edge]).len(), 2);
     assert!(scene.face_at(&view, 50.0, 40.0, Covering::Opaque).is_none(), "one can see through it");
+}
+
+#[test]
+fn a_conditional_line_without_controls_is_decided_by_its_ends() {
+    let model = scene(vec![], vec![(Layer::Conditional, line([-5.0, 0.0, 0.0], [5.0, 0.0, 0.0]))]);
+    let controls =
+        model.within(&view(Camera::FRONT, look()), [[0.0; 2], [100.0; 2]], &[HitKind::Control], Covering::Every);
+    assert_eq!(controls.len(), 2);
 }
 
 #[test]

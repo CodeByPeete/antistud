@@ -48,6 +48,9 @@ Arrows only point down.
   the standard, `!LPE` lines the original. Every difference on purpose is in `oracle/fixes.tsv`.
 - **Drawing caches by chunk**: `Painter` cuts a part where the ids of its lines say so, so that a change draws one chunk
   again, wherever it happens.
+- **Pointing reads the same scene that is drawn**: every `Model` makes one tree of its own when it is first asked, which
+  all its uses share. So a change costs only the tree of its chunk, and nothing is found that can't be seen.
+- **What is hidden belongs to the history, not to the Document**, so undo brings it back and no file ever says it.
 - **One scene serves all views.** A model holds what any view may need; the `Look` of a view chooses from it (`Occasion`,
   `Layer`, modes of faces and strokes). So a change is painted once, however many views show it differently. A use of a
   file gets a model of its own only where single shapes of it are held or hidden, or where it bulges differently.

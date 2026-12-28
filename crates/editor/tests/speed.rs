@@ -5,11 +5,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use decimal::Decimal;
-use editor::{Editor, Stage, Step, Theme, Viewing};
+use editor::{Aim, Combine, Editor, Stage, Step, Theme, Viewing, Zone};
 use ldraw::Document;
 use mesh::{Matrix, Placement, Vector};
 use tools::{Selection, keyed};
-use viewport::{Area, Covering, Frame, HitKind, Instance, Layer, Scene, Shot};
+use viewport::{Area, Camera, Covering, Frame, HitKind, Instance, Layer, Scene, Shot};
 
 /// The quickest of some tries, as others may use the machine too.
 fn best(name: &str, limit: Duration, mut work: impl FnMut()) {
@@ -23,6 +23,52 @@ fn best(name: &str, limit: Duration, mut work: impl FnMut()) {
     assert!(time < limit, "{name} took {time:?}");
 }
 
+/// Curved parts, where every surface has a plane of its own, and parts where everything meets in one point.
+#[test]
+#[ignore = "only fast with --release"]
+fn selecting_takes_no_time_in_unusual_parts() {
+    use std::f64::consts::{PI, TAU};
+    let quads = (0..170 * 168).map(|at| {
+        let corner = |down: i32, around: i32| {
+            let (down, around) =
+                (PI * (f64::from(at / 168 + down) + 0.5) / 171.0, TAU * f64::from(at + around) / 168.0);
+            let [x, y, z] = [down.sin() * around.cos(), down.cos(), down.sin() * around.sin()].map(|part| 100.0 * part);
+            format!("{x:.3} {y:.3} {z:.3}")
+        };
+        format!("4 16 {} {} {} {}\n", corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1))
+    });
+    let fan = (0..28_499).map(|at| {
+        let [from, to] = [at, at + 1].map(|at| TAU * f64::from(at) / 28_499.0);
+        let corner = |angle: f64| format!("{:.4} {:.4} 0", 10_000.0 * angle.cos(), 10_000.0 * angle.sin());
+        format!("3 16 0 0 0 {} {}\n", corner(from), corner(to))
+    });
+    let limit = Duration::from_millis(600);
+    for (name, text) in [("sphere", quads.collect::<String>()), ("fan", fan.collect())] {
+        let mut editor = Editor::new();
+        editor.open("a.dat", None, Document::parse(&text));
+        let lines: Vec<_> = editor.part().unwrap().document().lines().map(|line| line.id()).collect();
+        for held in [1, 1_000, lines.len() / 2] {
+            let selection = Selection { lines: lines[..held].iter().copied().collect(), ..Selection::default() };
+            for (id, setup) in [
+                ("select-same-plane", &[][..]),
+                ("select-alike", &[("same_direction", "true"), ("angle", "10")]),
+                ("select-connected", &[]),
+                ("select-connected", &[("stops_at_edges", "true")]),
+                ("select-connected", &[("same_direction", "true"), ("angle", "10")]),
+            ] {
+                let setup = setup.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
+                editor.select(selection.clone()).unwrap();
+                let start = Instant::now();
+                editor.run_with(&mut Viewing::default(), id, &setup).unwrap();
+                let time = start.elapsed();
+                println!("{name}, {held:5} selected, {id} {setup:?} {time:.2?}");
+                assert!(time < limit);
+            }
+        }
+    }
+}
+
+/// proves: GEA-009
 #[test]
 #[ignore = "needs oracle/setup"]
 fn large_parts_answer_within_a_frame() {
@@ -36,7 +82,8 @@ fn large_parts_answer_within_a_frame() {
     oracle::load(&mut library, &document);
     editor.update_library(|own| *own = library);
     editor.open("4510086c.dat", None, document);
-    let viewing = Viewing::default();
+    let mut viewing = Viewing::default();
+    viewing.handling.takes_neighbours = true;
     best("paint all", Duration::from_millis(250), || {
         let mut stage = Stage::default();
         assert!(stage.refresh(&editor, &viewing).is_empty());
@@ -45,6 +92,7 @@ fn large_parts_answer_within_a_frame() {
     stage.refresh(&editor, &viewing);
     let frame = Duration::from_millis(8);
     let quick = Duration::from_millis(1);
+    let limit = Duration::from_millis(250);
     best("paint without a change", frame, || drop(stage.refresh(&editor, &viewing)));
 
     let mut at = 14_000;
@@ -72,6 +120,11 @@ fn large_parts_answer_within_a_frame() {
         assert!(!hover(&Scene { instances: stage.scene().instances.iter().map(copy).collect() }).is_empty());
     });
     best("point under the pointer", quick, || drop(hover(stage.scene())));
+    best("point under the pointer, all of the part near it", frame, || {
+        let far = Frame { camera: Camera { scale: 0.01, ..frame_of_view.camera }, ..frame_of_view };
+        let far = stage.view(far, viewing.active, &viewing, &Theme::default());
+        assert!(stage.scene().strokes_at(&far, [x, y], 8.0, &points, Covering::Every).len() > 10_000);
+    });
     best("surface under the pointer", quick, || {
         std::hint::black_box(stage.scene().face_at(&view, x, y, Covering::Every));
     });
@@ -80,12 +133,30 @@ fn large_parts_answer_within_a_frame() {
             assert!(stage.scene().within(&view, [[0.0; 2], [width, height]], &[kind], Covering::Every).len() > 20_000);
         });
     }
+    // Nothing takes long enough to need a way to cancel it.
+    for (aim, zone) in [Aim::Points, Aim::Edges, Aim::Faces, Aim::Subparts]
+        .into_iter()
+        .flat_map(|aim| [Zone::At(x, y), Zone::Within([[0.0; 2], [width, height]])].map(|zone| (aim, zone)))
+    {
+        viewing.aim = aim;
+        best(&format!("select {aim:?} by hand"), limit, || {
+            let picked = stage.pick(&editor, &viewing, viewing.active, &view, zone).unwrap();
+            editor.select_by_hand(&viewing, picked, Combine::Replace).unwrap();
+        });
+    }
+    for id in ["select-all", "select-inverse", "select-touching", "select-connected", "select-same-plane", "hide"] {
+        best(id, limit, || {
+            editor.run(&mut viewing, "select-next").unwrap();
+            editor.run(&mut viewing, id).unwrap();
+            editor.run(&mut viewing, "undo").unwrap();
+        });
+    }
     let point = editor.part().unwrap().document().lines().find_map(|line| match line.meaning() {
         ldraw::Meaning::Shape(shape) => Some(shape.points()[0]),
         _ => None,
     });
     editor.select(Selection { points: keyed(point), ..Selection::default() }).unwrap();
-    best("grab a point", frame, || editor.grab(viewing.snap.tidy()).unwrap());
+    best("grab a point", frame, || editor.grab(&viewing).unwrap());
     let mut moved = 0;
     best("drag a point and paint", frame, || {
         moved += 1;
@@ -99,7 +170,7 @@ fn large_parts_answer_within_a_frame() {
     });
 
     editor.run(&mut Viewing::default(), "select-all").unwrap();
-    best("grab everything", Duration::from_millis(100), || editor.grab(viewing.snap.tidy()).unwrap());
+    best("grab everything", Duration::from_millis(100), || editor.grab(&viewing).unwrap());
     let quarter = Matrix::rotation(Vector::AXES[2], 11.25).to();
     for (name, matrix) in [("move everything", Matrix::IDENTITY), ("turn everything", quarter)] {
         best(name, frame, || {

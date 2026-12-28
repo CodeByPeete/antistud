@@ -2,12 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use ldraw::{Drawn, LineId, ShapeKind, flatten_lines};
+use ldraw::{Drawn, LineId, ShapeKind};
 use mesh::{Bounds, Placement, Vector};
 use tools::Selection;
 use viewport::Frame;
 
-use crate::{Editor, Form, Role, Sketch};
+use crate::{Editor, Form, PartId, Role, Sketch};
 
 /// Outlines of what a press would select.
 #[derive(Clone, Debug, PartialEq)]
@@ -22,13 +22,12 @@ pub struct Hint {
 const MOST: usize = 64;
 
 impl Hint {
-    /// Shapes are shown by their lines, and used files by a box around them.
-    pub fn new(editor: &Editor, picked: Selection) -> Self {
+    /// Shapes of one of the open parts are shown by their lines, and used files by a box around them.
+    pub fn new(editor: &Editor, part: PartId, picked: Selection) -> Self {
         let mut outlines: Vec<_> = picked.points.values().map(|point| vec![point.real()]).collect();
-        if let Some(part) = editor.part() {
-            let wanted = |line| picked.lines.contains(&line) || picked.inside.iter().any(|(other, _)| *other == line);
+        if let Some(part) = editor.parts().iter().find(|open| open.id() == part) {
             let mut boxes: BTreeMap<LineId, Vec<Vector>> = BTreeMap::new();
-            for placed in flatten_lines(part.document(), part.file(), editor.library(), &wanted).shapes {
+            for placed in editor.flattened(part, &picked.touched().collect()) {
                 let points = placed.shape.points().iter().map(|point| point.real());
                 if placed.inside.is_some() && picked.lines.contains(&placed.line) {
                     boxes.entry(placed.line).or_default().extend(points);
@@ -92,8 +91,9 @@ mod tests {
         let mut editor = Editor::default();
         let document = Document::read(b"3 16 0 0 0 10 0 0 10 10 0\n5 24 0 0 0 1 0 0 2 0 0 3 0 0");
         let lines = document.lines().map(|line| line.id()).collect();
-        editor.open("a.dat", None, document);
-        let hint = Hint::new(&editor, Selection { lines, ..Selection::default() });
+        let part = editor.open("a.dat", None, document);
+        editor.open("b.dat", None, Document::default());
+        let hint = Hint::new(&editor, part, Selection { lines, ..Selection::default() });
         assert_eq!(hint.outlines.iter().map(Vec::len).collect::<Vec<_>>(), [4, 2]);
     }
 

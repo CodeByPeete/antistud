@@ -2,6 +2,7 @@ use mesh::{Matrix, Placement, Vector};
 use tools::Axes;
 use tools::pivot::Spot;
 
+use super::view::{choice, switches, view};
 use super::{Action, Command, Done, Group, always, has_part, has_selection};
 use crate::{Act, Editor, Handle, Motion, Problem, SnapSize, Viewing};
 
@@ -15,54 +16,85 @@ macro_rules! handles {
             group: Group::Handles,
             keys: &[$($key),*],
             ready: $ready,
-            action: Action::Do(|$editor, $viewing| {
-                let result: Result<(), Problem> = $change;
-                result.map(|()| Done::default())
-            }),
+            action: Action::Do(|$editor, $viewing| $change.map(|()| Done::default())),
+            on: None,
         }
     };
 }
 
+/// Chooses what dragging does.
+macro_rules! act {
+    ($id:literal, $title:literal, $formerly:literal, $key:literal, $act:ident) => {
+        Command {
+            on: Some(|viewing| viewing.act == Act::$act),
+            ..handles!(always, $id, $title, [$formerly], [$key], |editor, viewing| act(editor, viewing, Act::$act))
+        }
+    };
+}
+
+/// Lets what follows the pointer move only on some axes.
+macro_rules! only {
+    ($id:literal, $title:literal, $key:literal, $axes:expr) => {
+        handles!(Editor::is_dragging, $id, $title, [], [$key], |_, viewing| limit(viewing, $axes))
+    };
+}
+
+/// Chooses the axes for the arrow keys.
+macro_rules! keys {
+    ($id:literal, $title:literal, $formerly:literal, $key:literal, $axes:expr) => {
+        choice!(Group::Handles, $id, $title, [$formerly], [$key], |viewing| viewing.handling.axes => $axes)
+    };
+}
+
+/// Chooses how far steps go.
+macro_rules! snap {
+    ($id:literal, $title:literal, $formerly:literal, $size:ident) => {
+        choice!(Group::Handles, $id, $title, [$formerly], [], |viewing| viewing.snap.size => SnapSize::$size)
+    };
+}
+
+/// Puts the pivot on something near it.
+macro_rules! near {
+    ($id:literal, $title:literal, $formerly:literal, $spot:ident) => {
+        handles!(has_part, $id, $title, [$formerly], [], |editor, _| editor.move_pivot(Spot::$spot))
+    };
+}
+
+/// Exchanges the axes of the pivot.
+macro_rules! turn {
+    ($id:literal, $title:literal, $formerly:literal, $change:expr) => {
+        handles!(has_part, $id, $title, [$formerly], [], |editor, _| turn(editor, $change))
+    };
+}
+
 pub(super) const COMMANDS: &[Command] = &[
-    handles!(always, "act-select", "Select", ["Select Mode"], ["1"], |editor, viewing| act(
-        editor,
-        viewing,
-        Act::Select
-    )),
-    handles!(always, "act-move", "Move", ["Move Mode"], ["2"], |editor, viewing| act(editor, viewing, Act::Move)),
-    handles!(always, "act-rotate", "Rotate", ["Rotate Mode"], ["3"], |editor, viewing| act(
-        editor,
-        viewing,
-        Act::Rotate
-    )),
-    handles!(always, "act-scale", "Scale", ["Scale Mode"], ["4"], |editor, viewing| act(editor, viewing, Act::Scale)),
-    handles!(always, "act-all", "Move, rotate and scale", ["Combined Mode"], ["C"], |editor, viewing| {
-        act(editor, viewing, Act::All)
-    }),
+    act!("act-select", "Select", "Select Mode", "1", Select),
+    act!("act-move", "Move", "Move Mode", "2", Move),
+    act!("act-rotate", "Rotate", "Rotate Mode", "3", Rotate),
+    act!("act-scale", "Scale", "Scale Mode", "4", Scale),
+    act!("act-all", "Move, rotate and scale", "Combined Mode", "C", All),
     handles!(has_selection, "move-now", "Move with the pointer", [], ["G"], |editor, viewing| {
         follow_pointer(editor, viewing, Act::Move, Handle::Move(Axes::ALL))
     }),
     handles!(has_selection, "rotate-now", "Rotate with the pointer", [], ["R"], |editor, viewing| {
-        follow_pointer(editor, viewing, Act::Rotate, Handle::Roll)
+        follow_pointer(editor, viewing, Act::Rotate, Handle::Turn(Axes::ALL))
     }),
     handles!(has_selection, "scale-now", "Scale with the pointer", [], ["S"], |editor, viewing| {
         follow_pointer(editor, viewing, Act::Scale, Handle::Scale(Axes::ALL))
     }),
-    handles!(Editor::is_dragging, "only-x", "Only along x", [], ["X"], |_, viewing| limit(viewing, X)),
-    handles!(Editor::is_dragging, "only-y", "Only along y", [], ["Y"], |_, viewing| limit(viewing, Y)),
-    handles!(Editor::is_dragging, "only-z", "Only along z", [], ["Z"], |_, viewing| limit(viewing, Z)),
-    handles!(Editor::is_dragging, "not-x", "Along y and z", [], ["Ctrl+Shift+X"], |_, viewing| limit(viewing, YZ)),
-    handles!(Editor::is_dragging, "not-y", "Along x and z", [], ["Ctrl+Shift+Y"], |_, viewing| limit(viewing, XZ)),
-    handles!(Editor::is_dragging, "not-z", "Along x and y", [], ["Ctrl+Shift+Z"], |_, viewing| limit(viewing, XY)),
-    handles!(always, "step-x", "Arrow keys along x", ["Mode X"], ["F6"], |_, viewing| choose(viewing, X)),
-    handles!(always, "step-y", "Arrow keys along y", ["Mode Y"], ["F7"], |_, viewing| choose(viewing, Y)),
-    handles!(always, "step-z", "Arrow keys along z", ["Mode Z"], ["F8"], |_, viewing| choose(viewing, Z)),
-    handles!(always, "step-xy", "Arrow keys along x and y", ["Mode XY"], ["F9"], |_, viewing| choose(viewing, XY)),
-    handles!(always, "step-xz", "Arrow keys along x and z", ["Mode XZ"], ["F10"], |_, viewing| choose(viewing, XZ)),
-    handles!(always, "step-yz", "Arrow keys along y and z", ["Mode YZ"], ["F11"], |_, viewing| choose(viewing, YZ)),
-    handles!(always, "step-xyz", "Arrow keys along all axes", ["Mode XYZ"], ["F12"], |_, viewing| {
-        choose(viewing, Axes::ALL)
-    }),
+    only!("only-x", "Only along x", "X", X),
+    only!("only-y", "Only along y", "Y", Y),
+    only!("only-z", "Only along z", "Z", Z),
+    only!("not-x", "Along y and z", "Ctrl+Shift+X", YZ),
+    only!("not-y", "Along x and z", "Ctrl+Shift+Y", XZ),
+    only!("not-z", "Along x and y", "Ctrl+Shift+Z", XY),
+    keys!("step-x", "Arrow keys along x", "Mode X", "F6", X),
+    keys!("step-y", "Arrow keys along y", "Mode Y", "F7", Y),
+    keys!("step-z", "Arrow keys along z", "Mode Z", "F8", Z),
+    keys!("step-xy", "Arrow keys along x and y", "Mode XY", "F9", XY),
+    keys!("step-xz", "Arrow keys along x and z", "Mode XZ", "F10", XZ),
+    keys!("step-yz", "Arrow keys along y and z", "Mode YZ", "F11", YZ),
+    keys!("step-xyz", "Arrow keys along all axes", "Mode XYZ", "F12", Axes::ALL),
     handles!(has_selection, "step-forward", "One step forward", [], ["ArrowUp", "ArrowRight"], |editor, viewing| {
         step(editor, viewing, true, false)
     }),
@@ -85,36 +117,10 @@ pub(super) const COMMANDS: &[Command] = &[
         ["Ctrl+ArrowDown", "Ctrl+ArrowLeft"],
         |editor, viewing| { step(editor, viewing, false, true) }
     ),
-    handles!(always, "move-neighbours", "Neighbours follow", ["Move Adjacent Data"], ["B"], |editor, _| {
-        editor.moves_neighbours = !editor.moves_neighbours;
-        Ok(())
-    }),
-    handles!(
-        always,
-        "keep-neighbours",
-        "Neighbours also follow after pasting",
-        ["Automatically disable \"Move Adjacent Data\" on paste"],
-        [],
-        |_, viewing| {
-            viewing.handling.keeps_neighbours = !viewing.handling.keeps_neighbours;
-            Ok(())
-        }
-    ),
-    handles!(always, "global-axes", "Handles along the axes of the part", ["Global", "Local"], [], |_, viewing| {
-        viewing.handling.is_global = !viewing.handling.is_global;
-        Ok(())
-    }),
-    handles!(always, "snap-fine", "Fine steps", ["Fine"], [], |_, viewing| snap(viewing, SnapSize::Fine)),
-    handles!(always, "snap-medium", "Medium steps", ["Medium"], [], |_, viewing| snap(viewing, SnapSize::Medium)),
-    handles!(always, "snap-coarse", "Coarse steps", ["Coarse"], [], |_, viewing| snap(viewing, SnapSize::Coarse)),
-    handles!(
-        always,
-        "snap-plate",
-        "Steps from plate to plate",
-        ["Plate (Y = 8 LDU, XZ = 10 LDU)"],
-        [],
-        |_, viewing| { snap(viewing, SnapSize::Plate) }
-    ),
+    snap!("snap-fine", "Fine steps", "Fine", Fine),
+    snap!("snap-medium", "Medium steps", "Medium", Medium),
+    snap!("snap-coarse", "Coarse steps", "Coarse", Coarse),
+    snap!("snap-plate", "Steps from plate to plate", "Plate (Y = 8 LDU, XZ = 10 LDU)", Plate),
     handles!(always, "usual-steps", "Usual steps of this size", ["Default Values for"], [], |_, viewing| {
         viewing.snap.reset(viewing.snap.size);
         Ok(())
@@ -151,79 +157,38 @@ pub(super) const COMMANDS: &[Command] = &[
         [],
         |editor, _| put(editor, |_, pivot| Placement::at(pivot.offset))
     ),
-    handles!(has_part, "reverse-x", "Turn the x handle round", ["Reverse the Manipulator X Axis"], [], |editor, _| {
-        turn(editor, |[x, y, z]| [-x, y, z])
-    }),
-    handles!(has_part, "reverse-y", "Turn the y handle round", ["Reverse the Manipulator Y Axis"], [], |editor, _| {
-        turn(editor, |[x, y, z]| [x, -y, z])
-    }),
-    handles!(has_part, "reverse-z", "Turn the z handle round", ["Reverse the Manipulator Z Axis"], [], |editor, _| {
-        turn(editor, |[x, y, z]| [x, y, -z])
-    }),
-    handles!(has_part, "swap-xy", "Swap the x and y handles", ["Swap the Manipulator X/Y Axes"], [], |editor, _| {
-        turn(editor, |[x, y, z]| [y, x, z])
-    }),
-    handles!(has_part, "swap-xz", "Swap the x and z handles", ["Swap the Manipulator X/Z Axes"], [], |editor, _| {
-        turn(editor, |[x, y, z]| [z, y, x])
-    }),
-    handles!(has_part, "swap-yz", "Swap the y and z handles", ["Swap the Manipulator Y/Z Axes"], [], |editor, _| {
-        turn(editor, |[x, y, z]| [x, z, y])
-    }),
-    handles!(
-        has_part,
-        "handles-to-point",
-        "Handles to the nearest point",
-        ["Move the Manipulator to the Nearest Vertex"],
-        [],
-        |editor, _| editor.move_pivot(Spot::Point)
-    ),
-    handles!(
-        has_part,
-        "handles-to-edge",
-        "Handles to the nearest edge",
-        ["Move the Manipulator to the Nearest Edge"],
-        [],
-        |editor, _| editor.move_pivot(Spot::Edge)
-    ),
-    handles!(
-        has_part,
-        "handles-to-face",
-        "Handles to the nearest surface",
-        ["Move the Manipulator to the Nearest Face"],
-        [],
-        |editor, _| editor.move_pivot(Spot::Face)
-    ),
-    handles!(
-        has_part,
+    turn!("reverse-x", "Turn the x handle round", "Reverse the Manipulator X Axis", |[x, y, z]| [-x, y, z]),
+    turn!("reverse-y", "Turn the y handle round", "Reverse the Manipulator Y Axis", |[x, y, z]| [x, -y, z]),
+    turn!("reverse-z", "Turn the z handle round", "Reverse the Manipulator Z Axis", |[x, y, z]| [x, y, -z]),
+    turn!("swap-xy", "Swap the x and y handles", "Swap the Manipulator X/Y Axes", |[x, y, z]| [y, x, z]),
+    turn!("swap-xz", "Swap the x and z handles", "Swap the Manipulator X/Z Axes", |[x, y, z]| [z, y, x]),
+    turn!("swap-yz", "Swap the y and z handles", "Swap the Manipulator Y/Z Axes", |[x, y, z]| [x, z, y]),
+    near!("handles-to-point", "Handles to the nearest point", "Move the Manipulator to the Nearest Vertex", Point),
+    near!("handles-to-edge", "Handles to the nearest edge", "Move the Manipulator to the Nearest Edge", Edge),
+    near!("handles-to-face", "Handles to the nearest surface", "Move the Manipulator to the Nearest Face", Face),
+    near!(
         "handles-like-point",
         "Turn the handles like the surfaces at the nearest point",
-        ["Adjust the Manipulator to the Nearest Vertex Normal"],
-        [],
-        |editor, _| editor.move_pivot(Spot::PointNormal)
+        "Adjust the Manipulator to the Nearest Vertex Normal",
+        PointNormal
     ),
-    handles!(
-        has_part,
+    near!(
         "handles-toward-point",
         "Turn the handles from the origin to the nearest point",
-        ["Adjust the Manipulator to the Nearest Vertex Position Normal"],
-        [],
-        |editor, _| editor.move_pivot(Spot::PointDirection)
+        "Adjust the Manipulator to the Nearest Vertex Position Normal",
+        PointDirection
     ),
-    handles!(
-        has_part,
+    near!(
         "handles-like-edge",
         "Turn the handles like the surfaces at the nearest edge",
-        ["Adjust the Manipulator to the Nearest Edge Normal"],
-        [],
-        |editor, _| editor.move_pivot(Spot::EdgeNormal)
+        "Adjust the Manipulator to the Nearest Edge Normal",
+        EdgeNormal
     ),
-    handles!(
-        has_part,
+    near!(
         "handles-like-face",
         "Turn the handles like the nearest surface",
-        ["Adjust the Manipulator to the Nearest Face Normal"],
-        [],
-        |editor, _| editor.move_pivot(Spot::FaceNormal)
+        "Adjust the Manipulator to the Nearest Face Normal",
+        FaceNormal
     ),
     handles!(
         has_subpart,
@@ -267,6 +232,13 @@ pub(super) const COMMANDS: &[Command] = &[
     ),
 ];
 
+switches! {
+    Group::Handles;
+    ("move-neighbours", "Neighbours follow", ["Move Adjacent Data"], ["B"], |viewing| viewing.handling.takes_neighbours),
+    ("keep-neighbours", "Neighbours also follow after pasting", ["Automatically disable \"Move Adjacent Data\" on paste"], [], |viewing| viewing.handling.keeps_neighbours),
+    ("global-axes", "Handles along the axes of the part", ["Global", "Local"], [], |viewing| viewing.handling.is_global),
+}
+
 const X: Axes = Axes([true, false, false]);
 const Y: Axes = Axes([false, true, false]);
 const Z: Axes = Axes([false, false, true]);
@@ -276,33 +248,6 @@ const YZ: Axes = Axes([false, true, true]);
 
 fn has_subpart(editor: &Editor) -> bool {
     !editor.selected_references().is_empty()
-}
-
-/// Whether what a command switches or chooses is so, or nothing for other commands.
-pub(super) fn is_on(id: &str, editor: &Editor, viewing: &Viewing) -> Option<bool> {
-    let (handling, size) = (&viewing.handling, viewing.snap.size);
-    Some(match id {
-        "act-select" => viewing.act == Act::Select,
-        "act-move" => viewing.act == Act::Move,
-        "act-rotate" => viewing.act == Act::Rotate,
-        "act-scale" => viewing.act == Act::Scale,
-        "act-all" => viewing.act == Act::All,
-        "step-x" => handling.axes == X,
-        "step-y" => handling.axes == Y,
-        "step-z" => handling.axes == Z,
-        "step-xy" => handling.axes == XY,
-        "step-xz" => handling.axes == XZ,
-        "step-yz" => handling.axes == YZ,
-        "step-xyz" => handling.axes == Axes::ALL,
-        "move-neighbours" => editor.moves_neighbours,
-        "keep-neighbours" => handling.keeps_neighbours,
-        "global-axes" => handling.is_global,
-        "snap-fine" => size == SnapSize::Fine,
-        "snap-medium" => size == SnapSize::Medium,
-        "snap-coarse" => size == SnapSize::Coarse,
-        "snap-plate" => size == SnapSize::Plate,
-        _ => return None,
-    })
 }
 
 /// Lets dragging do something else. What is held stays where it is now.
@@ -321,7 +266,7 @@ fn follow_pointer(editor: &mut Editor, viewing: &mut Viewing, what: Act, handle:
         editor.set_pivot(Some(viewing.handling.pivot(editor.pivot())))?;
         viewing.handling.is_global = false;
     }
-    editor.grab(viewing.snap.tidy())?;
+    editor.grab(viewing)?;
     viewing.handling.instant = Some(handle);
     Ok(())
 }
@@ -330,20 +275,10 @@ fn follow_pointer(editor: &mut Editor, viewing: &mut Viewing, what: Act, handle:
 fn limit(viewing: &mut Viewing, axes: Axes) -> Result<(), Problem> {
     let instant = &mut viewing.handling.instant;
     if let Some(handle) = *instant
-        && (axes.each().count() == 1 || !matches!(handle, Handle::Turn(_) | Handle::Roll))
+        && (axes.each().count() == 1 || !matches!(handle, Handle::Turn(_)))
     {
         *instant = Some(handle.on(axes));
     }
-    Ok(())
-}
-
-fn choose(viewing: &mut Viewing, axes: Axes) -> Result<(), Problem> {
-    viewing.handling.axes = axes;
-    Ok(())
-}
-
-fn snap(viewing: &mut Viewing, size: SnapSize) -> Result<(), Problem> {
-    viewing.snap.size = size;
     Ok(())
 }
 
@@ -354,9 +289,9 @@ fn step(editor: &mut Editor, viewing: &mut Viewing, forward: bool, copies: bool)
     let Some(motion) = motion.filter(|motion| !motion.is_nothing()) else { return Ok(()) };
     let by = motion.placement(&viewing.handling.pivot(editor.pivot()));
     if copies {
-        editor.transform_copy(&by, viewing.snap.tidy())?;
+        editor.transform_copy(&by, viewing)?;
     } else {
-        editor.transform(&by, viewing.snap.tidy())?;
+        editor.transform(&by, viewing)?;
     }
     viewing.snap.follow(&motion);
     Ok(())

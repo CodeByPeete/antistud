@@ -14,17 +14,34 @@ const NEIGHBOURS: &str = "4 16 0 0 0 10 0 0 10 10 0 0 10 0\n2 24 10 10 0 20 10 0
 fn a_point_moves_alone_or_with_everything_that_uses_it() {
     let mut bench = Bench::new(NEIGHBOURS);
     let quad = bench.line(0);
-    bench.editor.set_point(quad, 2, at(11, 10, 0), Step::New).unwrap();
+    bench.editor.set_point(&bench.viewing, quad, 2, at(11, 10, 0), Step::New).unwrap();
     assert_eq!(bench.text(), NEIGHBOURS.replacen("10 0 0 10 10 0 0", "10 0 0 11 10 0 0", 1));
     bench.run("undo");
-    bench.editor.moves_neighbours = true;
+    bench.viewing.handling.takes_neighbours = true;
     bench.select_points(&[at(10, 10, 0)]);
-    bench.editor.set_point(quad, 2, at(11, 10, 0), Step::New).unwrap();
-    bench.editor.set_point(quad, 2, at(12, 10, 0), Step::Same).unwrap();
+    bench.editor.set_point(&bench.viewing, quad, 2, at(11, 10, 0), Step::New).unwrap();
+    bench.editor.set_point(&bench.viewing, quad, 2, at(12, 10, 0), Step::Same).unwrap();
     assert_eq!(bench.text(), NEIGHBOURS.replace("10 10 0", "12 10 0"));
     assert_eq!(bench.editor.part().unwrap().selection().points.values().collect::<Vec<_>>(), [&at(12, 10, 0)]);
     bench.run("undo");
     assert_eq!(bench.text(), NEIGHBOURS, "dragging a number is one step");
+    // On the way to another place it can be on a neighbour, which must not lose anything by that.
+    bench.editor.set_point(&bench.viewing, quad, 2, at(10, 0, 0), Step::New).unwrap();
+    bench.editor.set_point(&bench.viewing, quad, 2, at(10, 5, 0), Step::Same).unwrap();
+    assert!(bench.text().starts_with("4 16 0 0 0 10 5 0 10 5 0 0 10 0"), "{}", bench.text());
+}
+
+/// proves: GEA-070
+#[test]
+fn a_single_point_goes_exactly_where_it_is_told_to() {
+    let mut bench = Bench::new("2 24 1.00000001 0 0 3 3 0\n3 16 1.00000001 0 0 7 0 0 7 7 0\n2 24 7 7 0 9 9 0");
+    bench.select_points(&[Vector([number("1.00000001"), number("0"), number("0")])]);
+    bench.editor.move_point(at(5, 0, 0)).unwrap();
+    assert_eq!(bench.text(), "2 24 5 0 0 3 3 0\n3 16 5 0 0 7 0 0 7 7 0\n2 24 7 7 0 9 9 0");
+    bench.editor.move_point(at(7, 0, 0)).unwrap();
+    assert_eq!(bench.text(), "2 24 7 0 0 3 3 0\n2 24 7 7 0 9 9 0", "nothing is left of the triangle");
+    bench.select(&[0]);
+    assert_eq!(bench.editor.move_point(at(0, 0, 0)), Err(Problem::NothingSelected));
 }
 
 /// proves: GEA-070 GEA-070a
@@ -45,21 +62,25 @@ fn a_subpart_gets_exactly_the_matrix_that_was_typed() {
 fn lengths_and_angles_move_the_last_point() {
     let mut bench = Bench::new("0 !LPE DISTANCE 24 1 0 0 4 4 0\n0 !LPE PROTRACTOR 24 0 0 0 10 0 0 0 5 0");
     let [distance, angle] = [0, 1].map(|at| bench.line(at));
-    bench.editor.set_length(distance, number("10"), Step::New).unwrap();
-    bench.editor.set_length(angle, number("2"), Step::New).unwrap();
+    bench.editor.set_length(&bench.viewing, distance, number("10"), Step::New).unwrap();
+    bench.editor.set_length(&bench.viewing, angle, number("2"), Step::New).unwrap();
     assert_eq!(bench.text(), "0 !LPE DISTANCE 24 1 0 0 7 8 0\n0 !LPE PROTRACTOR 24 0 0 0 10 0 0 0 2 0");
-    bench.editor.set_length(angle, number("10"), Step::New).unwrap();
-    bench.editor.set_angle(angle, number("30"), false, Step::New).unwrap();
+    for exact in ["10.00001", "9.99999", "0.00000001"] {
+        bench.editor.set_length(&bench.viewing, angle, number(exact), Step::New).unwrap();
+        assert_eq!(bench.text().split(' ').rev().nth(1).map(number), Some(number(exact)), "as it was typed");
+    }
+    bench.editor.set_length(&bench.viewing, angle, number("10"), Step::New).unwrap();
+    bench.editor.set_angle(&bench.viewing, angle, number("30"), false, Step::New).unwrap();
     assert!(
         bench.text().contains("0 0 0 10 0 0 8.660254037844386") && bench.text().ends_with(" 5 0"),
         "{}",
         bench.text()
     );
-    bench.editor.set_angle(angle, number("90"), false, Step::New).unwrap();
-    bench.editor.set_angle(angle, number("45"), true, Step::New).unwrap();
+    bench.editor.set_angle(&bench.viewing, angle, number("90"), false, Step::New).unwrap();
+    bench.editor.set_angle(&bench.viewing, angle, number("45"), true, Step::New).unwrap();
     assert!(bench.text().ends_with("0 0 0 10 0 0 5 5 0"), "the angle at the second point stays: {}", bench.text());
     for wrong in ["0", "180"] {
-        assert!(bench.editor.set_angle(angle, number(wrong), false, Step::New).is_err());
+        assert!(bench.editor.set_angle(&bench.viewing, angle, number(wrong), false, Step::New).is_err());
     }
-    assert!(bench.editor.set_length(distance, number("0"), Step::New).is_err());
+    assert!(bench.editor.set_length(&bench.viewing, distance, number("0"), Step::New).is_err());
 }

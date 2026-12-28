@@ -10,8 +10,8 @@ async (page, url, pictures, table) => {
   check('nothing is selected any more', !(await table.notes()).includes('quads'), await table.notes());
   // proves: INT-121a RND-088d
   await click(at(40, 0)); await page.mouse.move(...at(60, 0)); await soon(60); await shot('line');
-  check('how long the line is', (await table.notes()).includes('20 LDU'), await table.notes());
-  check('what Control and Shift do', (await table.notes()).includes('Ctrl'), await table.notes());
+  check('how long the line is', (await table.guide()).includes('20 LDU'), await table.guide());
+  check('what Control and Shift do', (await table.guide()).includes('Ctrl'), await table.guide());
   await click(at(60, 0)); same('a line', await added(), ['2 24 40 0 0 60 0 0']);
   await click(at(60, 20)); same('the next one starts at its end', (await added())[1], '2 24 60 0 0 60 20 0');
   // proves: GEA-059 INT-124 INT-125: Escape drops the points first, and then ends it

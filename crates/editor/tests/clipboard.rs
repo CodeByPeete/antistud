@@ -4,7 +4,7 @@
 mod common;
 
 use common::{Bench, at};
-use editor::{Clip, Problem, Request};
+use editor::{Clip, Handling, Problem, Request, Settings};
 use mesh::Placement;
 use tools::Selection;
 
@@ -23,18 +23,27 @@ fn what_is_copied_can_be_pasted_as_often_as_wanted() {
     assert_eq!(bench.press("Ctrl+C"), "copy");
     let copied = "0 BFC INVERTNEXT\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat\n2 24 0 0 0 10 0 0";
     assert_eq!(bench.run("copy").request, Some(Request::Copy(format!("{copied}\n"))));
-    bench.editor.moves_neighbours = true;
+    bench.viewing.handling.takes_neighbours = true;
     bench.press("Ctrl+V");
     assert_eq!(bench.text(), format!("{TEXT}\n{copied}"));
-    assert_eq!((bench.selected(), bench.editor.moves_neighbours), (vec![6, 7], false), "they can be pulled off");
+    assert_eq!(
+        (bench.selected(), bench.viewing.handling.takes_neighbours),
+        (vec![6, 7], false),
+        "they can be pulled off"
+    );
     bench.run("undo");
     assert_eq!(bench.text(), TEXT);
     bench.run("keep-neighbours");
-    bench.editor.moves_neighbours = true;
+    bench.viewing.handling.takes_neighbours = true;
     bench.viewing.kinds.lines = false;
     bench.press("Ctrl+V");
-    assert!(bench.editor.moves_neighbours);
+    assert!(bench.viewing.handling.takes_neighbours);
     assert_eq!(bench.text().lines().count(), 7, "kinds that can't be selected are left out");
+    bench.run("undo");
+    bench.select(&[4]);
+    bench.run("copy");
+    bench.viewing.kinds.triangles = false;
+    assert_eq!(bench.editor.run(&mut bench.viewing, "paste"), Err(Problem::NothingCopied));
     bench.run("select-nothing");
     assert_eq!(bench.run("copy").request, None);
     assert_eq!(bench.editor.run(&mut bench.viewing, "paste"), Err(Problem::NothingCopied));
@@ -47,7 +56,7 @@ fn shapes_count_if_all_their_points_do_and_subparts_give_theirs() {
     let box_ = bench.line(2);
     let selection = Selection { inside: [(box_, 0)].into(), ..Selection::default() };
     bench.editor.select(selection).unwrap();
-    assert_eq!(bench.run("copy").request, Some(Request::Copy("4 16 0 0 0 5 0 0 5 5 0 0 5 0\n".into())));
+    assert_eq!(bench.run("copy").request, Some(Request::Copy("4 16 0 0 0 0 5 0 5 5 0 5 0 0\n".into())));
     bench.select_points(&[at(0, 0, 0), at(10, 0, 0), at(7, 7, 7)]);
     let text = "2 24 0 0 0 10 0 0\n0 !LPE VERTEX 7 7 7\n";
     assert_eq!(bench.run("copy").request, Some(Request::Copy(text.into())));
@@ -70,7 +79,7 @@ fn measures_tell_other_programs_what_they_show() {
     assert_eq!(notes(&mut bench), ["0 //~  DIST: 5 DX: 0 DY: -3 DZ: -4", angle]);
     let Some(Request::Copy(text)) = bench.run("copy").request else { panic!("a text") };
     let clip = Clip::read(&text).unwrap();
-    bench.editor.paste(&clip, &bench.viewing).unwrap();
+    bench.editor.paste(&clip, &mut bench.viewing).unwrap();
     assert_eq!(bench.text().lines().count(), 4, "the notes don't come back");
 }
 
@@ -83,9 +92,7 @@ fn a_single_point_is_copied_as_coordinates() {
     let point = bench.editor.clip().point();
     assert_eq!(point, Some(at(10, 0, 0)));
     bench.select_points(&[at(0, 10, 0)]);
-    let by = Placement::at(point.unwrap() - at(0, 10, 0));
-    bench.editor.moves_neighbours = true;
-    bench.editor.transform(&by, decimal::Tidy::Usual).unwrap();
+    bench.editor.move_point(point.unwrap()).unwrap();
     assert!(!bench.text().contains("3 16"), "on the other point nothing is left of the triangle");
     bench.run("undo");
     bench.select(&[3]);
@@ -108,7 +115,7 @@ fn deleting_and_cutting_take_the_same() {
         assert!(!bench.text().contains("2 24") && bench.text().contains("3 16"), "a shape with all its points");
         bench.run("undo");
         bench.select_points(&[at(0, 10, 0)]);
-        bench.editor.moves_neighbours = true;
+        bench.viewing.handling.takes_neighbours = true;
         bench.run(id);
         assert!(bench.text().contains("2 24") && !bench.text().contains("3 16"), "one point is enough for neighbours");
     }
@@ -117,24 +124,71 @@ fn deleting_and_cutting_take_the_same() {
     bench.select(&[2]);
     bench.press("Delete");
     assert_eq!(bench.text(), "0 BFC INVERTNEXT\n2 24 0 0 0 1 0 0", "a line that belongs to nothing stays");
+    let file = "1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat";
+    let mut bench = Bench::new(&format!("0 BFC INVERTNEXT\n\n{file}\n{file}"));
+    bench.select(&[2]);
+    bench.press("Delete");
+    assert_eq!(bench.text().trim_start(), file, "across an empty line, so that the next file isn't turned");
+}
+
+/// proves: GEB-054 GEB-057
+#[test]
+fn copies_say_the_same_in_another_part() {
+    let front = "3 16 0 0 0 0 10 0 10 0 0";
+    let back = "3 16 0 10 0 0 0 0 10 0 0";
+    let copy = |from: &str, line: usize| {
+        let mut bench = bench(from);
+        bench.select(&[line]);
+        bench.run("copy");
+        bench
+    };
+    let paste = |bench: &mut Bench, into: &str| {
+        let clip = bench.editor.clip().clone();
+        let mut other = Bench::new(into);
+        other.editor.paste(&clip, &mut other.viewing).unwrap();
+        other.text().lines().last().unwrap().to_owned()
+    };
+    let mut clockwise = copy(&format!("0 BFC CERTIFY CW\n{front}"), 1);
+    assert_eq!(paste(&mut clockwise, "0 BFC CERTIFY CCW"), back, "its front stays the front");
+    assert_eq!(paste(&mut clockwise, "0 BFC CERTIFY CW"), front);
+    let mut named = copy("0 !LPE CONST a = 5\n2 24 a 0 0 9 0 0", 1);
+    assert_eq!(paste(&mut named, ""), "2 24 5 0 0 9 0 0", "a name means nothing there");
+    let mut inverted = Bench::new(TEXT);
+    inverted.select(&[1, 2]);
+    assert!(
+        matches!(inverted.run("copy").request, Some(Request::Copy(text)) if text.matches("INVERTNEXT").count() == 1)
+    );
+}
+
+#[test]
+fn only_lines_of_parts_can_be_pasted() {
+    assert!(Clip::read("0 a note\n\n2 24 0 0 0 1 0 0\n").is_some());
+    for text in ["Try this:\n2 24 0 0 0 1 0 0", "2 24 0 0 0 1 0 0\n4 16 nonsense", "0 only a note", ""] {
+        assert!(Clip::read(text).is_none(), "{text}");
+    }
 }
 
 /// proves: GEA-074 INT-191a GEB-061
 #[test]
 fn neighbours_follow_or_stay() {
     let mut bench = Bench::new(TEXT);
+    let usual = Settings::default().viewing.handling;
+    assert!(!usual.takes_neighbours);
+    let chosen = Handling { takes_neighbours: true, ..usual };
+    let stored = serde_json::to_string(&chosen).unwrap();
+    assert_eq!(serde_json::from_str::<Handling>(&stored).unwrap(), chosen, "it is still so the next time");
     bench.select(&[3]);
     let by = Placement::at(at(0, 0, 1));
     bench.press("B");
     assert_eq!(bench.is_on("move-neighbours"), Some(true));
-    bench.editor.transform(&by, decimal::Tidy::Usual).unwrap();
+    bench.editor.transform(&by, &bench.viewing).unwrap();
     assert!(bench.text().ends_with("2 24 0 0 1 10 0 1\n3 16 0 0 1 10 0 1 0 10 0"), "{}", bench.text());
     bench.run("undo");
     bench.press("B");
-    bench.editor.transform(&by, decimal::Tidy::Usual).unwrap();
+    bench.editor.transform(&by, &bench.viewing).unwrap();
     assert!(bench.text().ends_with("2 24 0 0 1 10 0 1\n3 16 0 0 0 10 0 0 0 10 0"), "{}", bench.text());
     bench.run("undo");
     bench.press("B");
-    bench.editor.transform_copy(&by, decimal::Tidy::Usual).unwrap();
+    bench.editor.transform_copy(&by, &mut bench.viewing).unwrap();
     assert_eq!(bench.text(), format!("{TEXT}\n2 24 0 0 1 10 0 1"), "copies come off");
 }

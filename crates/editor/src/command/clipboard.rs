@@ -10,6 +10,7 @@ pub(super) const COMMANDS: &[Command] = &[
         keys: &["Ctrl+C"],
         ready: |editor| editor.part().is_some(),
         action: Action::Do(copy),
+        on: None,
     },
     Command {
         id: "cut",
@@ -20,9 +21,10 @@ pub(super) const COMMANDS: &[Command] = &[
         ready: |editor| editor.part().is_some_and(|part| !part.selection().is_empty()),
         action: Action::Do(|editor, viewing| {
             let done = copy(editor, viewing)?;
-            editor.delete()?;
+            editor.delete(viewing)?;
             Ok(done)
         }),
+        on: None,
     },
     Command {
         id: "paste",
@@ -32,6 +34,7 @@ pub(super) const COMMANDS: &[Command] = &[
         keys: &["Ctrl+V"],
         ready: |editor| editor.part().is_some() && !editor.clip().is_empty(),
         action: Action::Do(|editor, viewing| editor.paste(&editor.clip().clone(), viewing).map(|()| Done::default())),
+        on: None,
     },
 ];
 

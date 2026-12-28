@@ -31,6 +31,7 @@
     press: async (button, within = page) => { await within.getByRole('button', { name: button, exact: true }).first().click(); await soon(); },
     box: (selector, nth = 0) => page.locator(selector).nth(nth).boundingBox(),
     notes: () => page.locator('.status .notes').innerText(),
+    guide: () => page.locator('.guide').innerText(),
     position: async () => (await page.locator('.status .position b').allTextContents()).map(Number),
     // Looks from the front, with room around the part, and answers with a function that finds whole numbers x and y of the
     // part on the page.
