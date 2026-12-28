@@ -28,6 +28,33 @@ With a main colour other than 16, the panel showed the edge colour of 16 for a l
 - **Cause:** the panel and the text each found the colour by themselves
 - **Fix:** both ask `Palette::seen`
 
+## Pictures can't be put into a part as text, nor taken out
+
+The original turns a PNG into `!DATA` lines and writes such lines back as a PNG. Both conversions exist and are tested, but no command leads to them, on the page or the command line. The list of behaviours counts them as proven.
+
+- **Tags:** missing
+- **Class:** a test that proves a function and not what a user can do
+- **Priority:** medium
+- **Status:** open
+- **Area:** `crates/ldraw/src/texture/data.rs`, `crates/editor/src/command.rs`
+- **Opened:** 2026-12-28 at 458d968
+- **Evidence:** TXT-043 and TXT-044 are proven only by `crates/ldraw/tests/texture.rs`; the search on the page finds no such command
+- **Fix:** two commands, with proofs that run them
+
+## Search results with the same name crashed the page
+
+`p/2-8sphe.dat` and `p/8/2-8sphe.dat` have the same title. Builds with checks stopped as soon as the search showed both.
+
+- **Tags:** bug
+- **Class:** things told apart by what they are called
+- **Priority:** medium
+- **Status:** fixed
+- **Area:** `crates/web/src/overlays/search.rs`
+- **Opened:** 2026-12-28 at 458d968
+- **Evidence:** the check "the same name and title in other folders" in `walks/files.js` failed: 0 rows instead of 3
+- **Cause:** the rows were told apart by icon, name and note, since f9e1815
+- **Fix:** they are told apart by where they lead
+
 ## The help for the mouse says what another button does
 
 It says "Drag: Turn" and "Shift drag: Move the view". The left button draws a rectangle around what will be selected, and with Shift it moves what is selected; the middle one turns and the right one moves the view.
