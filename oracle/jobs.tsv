@@ -411,6 +411,593 @@ nocertify.edger2-full	nocertify.dat	edger2	extendedRange=true	ac=30	ae=100
 subdivision.edger2-full	subdivision.txt	edger2	extendedRange=true	ac=30	ae=100
 slicerpro.edger2-full	slicerpro.txt	edger2	extendedRange=true	ac=30	ae=100
 cw.point.round	cw.dat	round	coordinates=1	select=none	points=.692925 -.225 -.287025	adjacent=true
+# Tools that improve what is there.
+mirror.rectifier	mirror.txt	rectifier
+rectifierAndUnrectifier.rectifier	rectifierAndUnrectifier.txt	rectifier
+rectifierSameEdges.rectifier	rectifierSameEdges.txt	rectifier
+subdivision.rectifier	subdivision.txt	rectifier
+tjunctionfinder.rectifier	tjunctionfinder.txt	rectifier
+meshreduce.rectifier	meshreduce.txt	rectifier
+slicerpro.rectifier	slicerpro.txt	rectifier
+slicerpro2.rectifier	slicerpro2.txt	rectifier
+symsplitter.rectifier	symsplitter.txt	rectifier
+fulltest.rectifier	fulltest.txt	rectifier
+winding.rectifier	winding.txt	rectifier
+flipper.rectifier	flipper.txt	rectifier
+cw.rectifier	cw.dat	rectifier
+ccw.rectifier	ccw.dat	rectifier
+nocertify.rectifier	nocertify.dat	rectifier
+2654a.rectifier	library/parts/2654a.dat	rectifier
+97790.rectifier	library/parts/97790.dat	rectifier
+3626bpaa.rectifier	library/parts/3626bpaa.dat	rectifier
+165985g.rectifier	library/parts/165985g.dat	rectifier
+mirror.rects.rectifier	mirror.txt	rectifier	noBorderedQuadToRectConversation=false
+rectifierAndUnrectifier.rects.rectifier	rectifierAndUnrectifier.txt	rectifier	noBorderedQuadToRectConversation=false
+rectifierSameEdges.rects.rectifier	rectifierSameEdges.txt	rectifier	noBorderedQuadToRectConversation=false
+subdivision.rects.rectifier	subdivision.txt	rectifier	noBorderedQuadToRectConversation=false
+tjunctionfinder.rects.rectifier	tjunctionfinder.txt	rectifier	noBorderedQuadToRectConversation=false
+meshreduce.rects.rectifier	meshreduce.txt	rectifier	noBorderedQuadToRectConversation=false
+slicerpro.rects.rectifier	slicerpro.txt	rectifier	noBorderedQuadToRectConversation=false
+slicerpro2.rects.rectifier	slicerpro2.txt	rectifier	noBorderedQuadToRectConversation=false
+symsplitter.rects.rectifier	symsplitter.txt	rectifier	noBorderedQuadToRectConversation=false
+fulltest.rects.rectifier	fulltest.txt	rectifier	noBorderedQuadToRectConversation=false
+winding.rects.rectifier	winding.txt	rectifier	noBorderedQuadToRectConversation=false
+flipper.rects.rectifier	flipper.txt	rectifier	noBorderedQuadToRectConversation=false
+cw.rects.rectifier	cw.dat	rectifier	noBorderedQuadToRectConversation=false
+ccw.rects.rectifier	ccw.dat	rectifier	noBorderedQuadToRectConversation=false
+nocertify.rects.rectifier	nocertify.dat	rectifier	noBorderedQuadToRectConversation=false
+2654a.rects.rectifier	library/parts/2654a.dat	rectifier	noBorderedQuadToRectConversation=false
+97790.rects.rectifier	library/parts/97790.dat	rectifier	noBorderedQuadToRectConversation=false
+3626bpaa.rects.rectifier	library/parts/3626bpaa.dat	rectifier	noBorderedQuadToRectConversation=false
+165985g.rects.rectifier	library/parts/165985g.dat	rectifier	noBorderedQuadToRectConversation=false
+rectifierAndUnrectifier.angle5.rectifier	rectifierAndUnrectifier.txt	rectifier	maximumAngle=5
+rectifierAndUnrectifier.angle0.rectifier	rectifierAndUnrectifier.txt	rectifier	maximumAngle=0
+rectifierAndUnrectifier.colours.rectifier	rectifierAndUnrectifier.txt	rectifier	noBorderedQuadToRectConversation=false	colourise=true
+rectifierAndUnrectifier.only-rects.rectifier	rectifierAndUnrectifier.txt	rectifier	noBorderedQuadToRectConversation=false	noQuadConversation=true
+rectifierAndUnrectifier.beside-conditional.rectifier	rectifierAndUnrectifier.txt	rectifier	noBorderedQuadToRectConversation=false	noRectConversationOnAdjacentCondlines=false
+rectifierAndUnrectifier.any-matrix.rectifier	rectifierAndUnrectifier.txt	rectifier	noBorderedQuadToRectConversation=false	noDecimalsInRectPrims=false
+mirror.angle5.rectifier	mirror.txt	rectifier	maximumAngle=5
+mirror.angle0.rectifier	mirror.txt	rectifier	maximumAngle=0
+mirror.colours.rectifier	mirror.txt	rectifier	noBorderedQuadToRectConversation=false	colourise=true
+mirror.only-rects.rectifier	mirror.txt	rectifier	noBorderedQuadToRectConversation=false	noQuadConversation=true
+mirror.beside-conditional.rectifier	mirror.txt	rectifier	noBorderedQuadToRectConversation=false	noRectConversationOnAdjacentCondlines=false
+mirror.any-matrix.rectifier	mirror.txt	rectifier	noBorderedQuadToRectConversation=false	noDecimalsInRectPrims=false
+97790.angle5.rectifier	library/parts/97790.dat	rectifier	maximumAngle=5
+97790.angle0.rectifier	library/parts/97790.dat	rectifier	maximumAngle=0
+97790.colours.rectifier	library/parts/97790.dat	rectifier	noBorderedQuadToRectConversation=false	colourise=true
+97790.only-rects.rectifier	library/parts/97790.dat	rectifier	noBorderedQuadToRectConversation=false	noQuadConversation=true
+97790.beside-conditional.rectifier	library/parts/97790.dat	rectifier	noBorderedQuadToRectConversation=false	noRectConversationOnAdjacentCondlines=false
+97790.any-matrix.rectifier	library/parts/97790.dat	rectifier	noBorderedQuadToRectConversation=false	noDecimalsInRectPrims=false
+rectifierAndUnrectifier.selection.rectifier	rectifierAndUnrectifier.txt	rectifier	scope=1	select=200-330
+mirror.selection.rectifier	mirror.txt	rectifier	scope=1	select=400-700
+subdivision.selection.rectifier	subdivision.txt	rectifier	scope=1	select=100-700
+97790.selection.rectifier	library/parts/97790.dat	rectifier	scope=1	select=100-180
+mirror.splitquads	mirror.txt	splitquads
+rectifierAndUnrectifier.splitquads	rectifierAndUnrectifier.txt	splitquads
+rectifierSameEdges.splitquads	rectifierSameEdges.txt	splitquads
+subdivision.splitquads	subdivision.txt	splitquads
+tjunctionfinder.splitquads	tjunctionfinder.txt	splitquads
+meshreduce.splitquads	meshreduce.txt	splitquads
+slicerpro.splitquads	slicerpro.txt	splitquads
+slicerpro2.splitquads	slicerpro2.txt	splitquads
+symsplitter.splitquads	symsplitter.txt	splitquads
+fulltest.splitquads	fulltest.txt	splitquads
+winding.splitquads	winding.txt	splitquads
+flipper.splitquads	flipper.txt	splitquads
+cw.splitquads	cw.dat	splitquads
+ccw.splitquads	ccw.dat	splitquads
+nocertify.splitquads	nocertify.dat	splitquads
+2654a.splitquads	library/parts/2654a.dat	splitquads
+97790.splitquads	library/parts/97790.dat	splitquads
+3626bpaa.splitquads	library/parts/3626bpaa.dat	splitquads
+165985g.splitquads	library/parts/165985g.dat	splitquads
+mirror.selection.splitquads	mirror.txt	splitquads	select=3-20	result=selection
+mirror.unrectifier	mirror.txt	unrectifier
+rectifierAndUnrectifier.unrectifier	rectifierAndUnrectifier.txt	unrectifier
+rectifierSameEdges.unrectifier	rectifierSameEdges.txt	unrectifier
+subdivision.unrectifier	subdivision.txt	unrectifier
+tjunctionfinder.unrectifier	tjunctionfinder.txt	unrectifier
+meshreduce.unrectifier	meshreduce.txt	unrectifier
+slicerpro.unrectifier	slicerpro.txt	unrectifier
+slicerpro2.unrectifier	slicerpro2.txt	unrectifier
+symsplitter.unrectifier	symsplitter.txt	unrectifier
+fulltest.unrectifier	fulltest.txt	unrectifier
+winding.unrectifier	winding.txt	unrectifier
+flipper.unrectifier	flipper.txt	unrectifier
+cw.unrectifier	cw.dat	unrectifier
+ccw.unrectifier	ccw.dat	unrectifier
+nocertify.unrectifier	nocertify.dat	unrectifier
+2654a.unrectifier	library/parts/2654a.dat	unrectifier
+97790.unrectifier	library/parts/97790.dat	unrectifier
+3626bpaa.unrectifier	library/parts/3626bpaa.dat	unrectifier
+165985g.unrectifier	library/parts/165985g.dat	unrectifier
+rectifierAndUnrectifier.inline.unrectifier	rectifierAndUnrectifier.txt	unrectifier	split=false
+97790.inline.unrectifier	library/parts/97790.dat	unrectifier	split=false
+cw.inline.unrectifier	cw.dat	unrectifier	split=false
+mirror.splitlines	mirror.txt	splitlines
+rectifierAndUnrectifier.splitlines	rectifierAndUnrectifier.txt	splitlines
+rectifierSameEdges.splitlines	rectifierSameEdges.txt	splitlines
+subdivision.splitlines	subdivision.txt	splitlines
+tjunctionfinder.splitlines	tjunctionfinder.txt	splitlines
+meshreduce.splitlines	meshreduce.txt	splitlines
+slicerpro.splitlines	slicerpro.txt	splitlines
+slicerpro2.splitlines	slicerpro2.txt	splitlines
+symsplitter.splitlines	symsplitter.txt	splitlines
+winding.splitlines	winding.txt	splitlines
+flipper.splitlines	flipper.txt	splitlines
+cw.splitlines	cw.dat	splitlines
+ccw.splitlines	ccw.dat	splitlines
+nocertify.splitlines	nocertify.dat	splitlines
+2654a.splitlines	library/parts/2654a.dat	splitlines
+97790.splitlines	library/parts/97790.dat	splitlines
+3626bpaa.splitlines	library/parts/3626bpaa.dat	splitlines
+165985g.splitlines	library/parts/165985g.dat	splitlines
+mirror.three.splitlines	mirror.txt	splitlines	parts=3
+rectifierAndUnrectifier.three.splitlines	rectifierAndUnrectifier.txt	splitlines	parts=3
+rectifierSameEdges.three.splitlines	rectifierSameEdges.txt	splitlines	parts=3
+subdivision.three.splitlines	subdivision.txt	splitlines	parts=3
+tjunctionfinder.three.splitlines	tjunctionfinder.txt	splitlines	parts=3
+meshreduce.three.splitlines	meshreduce.txt	splitlines	parts=3
+slicerpro.three.splitlines	slicerpro.txt	splitlines	parts=3
+slicerpro2.three.splitlines	slicerpro2.txt	splitlines	parts=3
+symsplitter.three.splitlines	symsplitter.txt	splitlines	parts=3
+winding.three.splitlines	winding.txt	splitlines	parts=3
+flipper.three.splitlines	flipper.txt	splitlines	parts=3
+cw.three.splitlines	cw.dat	splitlines	parts=3
+ccw.three.splitlines	ccw.dat	splitlines	parts=3
+nocertify.three.splitlines	nocertify.dat	splitlines	parts=3
+2654a.three.splitlines	library/parts/2654a.dat	splitlines	parts=3
+97790.three.splitlines	library/parts/97790.dat	splitlines	parts=3
+3626bpaa.three.splitlines	library/parts/3626bpaa.dat	splitlines	parts=3
+165985g.three.splitlines	library/parts/165985g.dat	splitlines	parts=3
+rectifierAndUnrectifier.parts5.splitlines	rectifierAndUnrectifier.txt	splitlines	parts=5
+97790.parts5.splitlines	library/parts/97790.dat	splitlines	parts=5
+rectifierAndUnrectifier.parts8.splitlines	rectifierAndUnrectifier.txt	splitlines	parts=8
+97790.parts8.splitlines	library/parts/97790.dat	splitlines	parts=8
+flipper.faces.splitlines	flipper.txt	splitlines	parts=4	select=9-11
+flipper.face.splitlines	flipper.txt	splitlines	parts=5	select=13
+flipper.conditional.splitlines	flipper.txt	splitlines	parts=3	select=19
+mirror.quad-two.splitlines	mirror.txt	splitlines	parts=3	select=6,8
+mirror.quad-corner.splitlines	mirror.txt	splitlines	parts=3	select=none	points=-5.6568 0 -5.6568;-4.2426 0 -4.2426;-2.2962 0 -5.5434
+mirror.quad-three.splitlines	mirror.txt	splitlines	parts=3	select=6,8	points=-4.2426 0 -4.2426;-2.2962 0 -5.5434
+mirror.faces.splitlines	mirror.txt	splitlines	parts=2	select=6-9
+mirror.faces5.splitlines	mirror.txt	splitlines	parts=5	select=6-9
+flipper.points.splitlines	flipper.txt	splitlines	select=none	points=-4 -10 14;2.43 -.45 3.08;-10.62 -6.09 19.5
+mirror.flip	mirror.txt	flip
+rectifierAndUnrectifier.flip	rectifierAndUnrectifier.txt	flip
+rectifierSameEdges.flip	rectifierSameEdges.txt	flip
+subdivision.flip	subdivision.txt	flip
+tjunctionfinder.flip	tjunctionfinder.txt	flip
+slicerpro.flip	slicerpro.txt	flip
+symsplitter.flip	symsplitter.txt	flip
+fulltest.flip	fulltest.txt	flip
+winding.flip	winding.txt	flip
+cw.flip	cw.dat	flip
+ccw.flip	ccw.dat	flip
+nocertify.flip	nocertify.dat	flip
+2654a.flip	library/parts/2654a.dat	flip
+97790.flip	library/parts/97790.dat	flip
+flipper.two.flip	flipper.txt	flip	select=9-10	result=selection
+flipper.pair.flip	flipper.txt	flip	select=9-10
+flipper.pair-in-two-colours.flip	flipper.txt	flip	select=9,11
+flipper.pairs.flip	flipper.txt	flip	select=9-12
+flipper.conditional.flip	flipper.txt	flip	select=19-22
+slicerpro2.pairs.flip	slicerpro2.txt	flip	select=9-14
+meshreduce.pairs.flip	meshreduce.txt	flip	select=20-23
+3626bpaa.pairs.flip	library/parts/3626bpaa.dat	flip	select=60-120
+mirror.unificator	mirror.txt	unificator
+rectifierAndUnrectifier.unificator	rectifierAndUnrectifier.txt	unificator
+rectifierSameEdges.unificator	rectifierSameEdges.txt	unificator
+subdivision.unificator	subdivision.txt	unificator
+tjunctionfinder.unificator	tjunctionfinder.txt	unificator
+meshreduce.unificator	meshreduce.txt	unificator
+slicerpro.unificator	slicerpro.txt	unificator
+slicerpro2.unificator	slicerpro2.txt	unificator
+symsplitter.unificator	symsplitter.txt	unificator
+fulltest.unificator	fulltest.txt	unificator
+winding.unificator	winding.txt	unificator
+flipper.unificator	flipper.txt	unificator
+cw.unificator	cw.dat	unificator
+ccw.unificator	ccw.dat	unificator
+nocertify.unificator	nocertify.dat	unificator
+2654a.unificator	library/parts/2654a.dat	unificator
+97790.unificator	library/parts/97790.dat	unificator
+3626bpaa.unificator	library/parts/3626bpaa.dat	unificator
+165985g.unificator	library/parts/165985g.dat	unificator
+mirror.files.unificator	mirror.txt	unificator	snapOn=1
+rectifierAndUnrectifier.files.unificator	rectifierAndUnrectifier.txt	unificator	snapOn=1
+rectifierSameEdges.files.unificator	rectifierSameEdges.txt	unificator	snapOn=1
+subdivision.files.unificator	subdivision.txt	unificator	snapOn=1
+tjunctionfinder.files.unificator	tjunctionfinder.txt	unificator	snapOn=1
+meshreduce.files.unificator	meshreduce.txt	unificator	snapOn=1
+slicerpro.files.unificator	slicerpro.txt	unificator	snapOn=1
+slicerpro2.files.unificator	slicerpro2.txt	unificator	snapOn=1
+symsplitter.files.unificator	symsplitter.txt	unificator	snapOn=1
+fulltest.files.unificator	fulltest.txt	unificator	snapOn=1
+winding.files.unificator	winding.txt	unificator	snapOn=1
+flipper.files.unificator	flipper.txt	unificator	snapOn=1
+cw.files.unificator	cw.dat	unificator	snapOn=1
+ccw.files.unificator	ccw.dat	unificator	snapOn=1
+nocertify.files.unificator	nocertify.dat	unificator	snapOn=1
+2654a.files.unificator	library/parts/2654a.dat	unificator	snapOn=1
+97790.files.unificator	library/parts/97790.dat	unificator	snapOn=1
+3626bpaa.files.unificator	library/parts/3626bpaa.dat	unificator	snapOn=1
+165985g.files.unificator	library/parts/165985g.dat	unificator	snapOn=1
+mirror.both.unificator	mirror.txt	unificator	snapOn=2
+rectifierAndUnrectifier.both.unificator	rectifierAndUnrectifier.txt	unificator	snapOn=2
+rectifierSameEdges.both.unificator	rectifierSameEdges.txt	unificator	snapOn=2
+subdivision.both.unificator	subdivision.txt	unificator	snapOn=2
+tjunctionfinder.both.unificator	tjunctionfinder.txt	unificator	snapOn=2
+slicerpro.both.unificator	slicerpro.txt	unificator	snapOn=2
+slicerpro2.both.unificator	slicerpro2.txt	unificator	snapOn=2
+symsplitter.both.unificator	symsplitter.txt	unificator	snapOn=2
+fulltest.both.unificator	fulltest.txt	unificator	snapOn=2
+winding.both.unificator	winding.txt	unificator	snapOn=2
+flipper.both.unificator	flipper.txt	unificator	snapOn=2
+cw.both.unificator	cw.dat	unificator	snapOn=2
+ccw.both.unificator	ccw.dat	unificator	snapOn=2
+nocertify.both.unificator	nocertify.dat	unificator	snapOn=2
+2654a.both.unificator	library/parts/2654a.dat	unificator	snapOn=2
+97790.both.unificator	library/parts/97790.dat	unificator	snapOn=2
+3626bpaa.both.unificator	library/parts/3626bpaa.dat	unificator	snapOn=2
+165985g.both.unificator	library/parts/165985g.dat	unificator	snapOn=2
+mirror.far.unificator	mirror.txt	unificator	vertexThreshold=.6
+subdivision.far.unificator	subdivision.txt	unificator	vertexThreshold=.4
+fulltest.far.unificator	fulltest.txt	unificator	vertexThreshold=5
+symsplitter.far.unificator	symsplitter.txt	unificator	vertexThreshold=.6
+2654a.files-far.unificator	library/parts/2654a.dat	unificator	snapOn=1	subvertexThreshold=4
+3626bpaa.files-far.unificator	library/parts/3626bpaa.dat	unificator	snapOn=1	subvertexThreshold=.5
+97790.files-far.unificator	library/parts/97790.dat	unificator	snapOn=1	subvertexThreshold=1
+97790.both-far.unificator	library/parts/97790.dat	unificator	snapOn=2	vertexThreshold=.5	subvertexThreshold=1
+165985g.both-far.unificator	library/parts/165985g.dat	unificator	snapOn=2	vertexThreshold=.1	subvertexThreshold=.25
+subdivision.selection.unificator	subdivision.txt	unificator	scope=1	vertexThreshold=.4	select=20-400
+97790.selection.unificator	library/parts/97790.dat	unificator	scope=1	snapOn=1	subvertexThreshold=1	select=10-90
+3626bpaa.selection-both.unificator	library/parts/3626bpaa.dat	unificator	scope=1	snapOn=2	vertexThreshold=.05	subvertexThreshold=.5	select=10-300
+4510086c.big.unificator	library/parts/4510086c.dat	unificator
+mirror.meshreduce	mirror.txt	meshreduce
+rectifierSameEdges.meshreduce	rectifierSameEdges.txt	meshreduce
+subdivision.meshreduce	subdivision.txt	meshreduce
+tjunctionfinder.meshreduce	tjunctionfinder.txt	meshreduce
+meshreduce.meshreduce	meshreduce.txt	meshreduce
+slicerpro.meshreduce	slicerpro.txt	meshreduce
+slicerpro2.meshreduce	slicerpro2.txt	meshreduce
+symsplitter.meshreduce	symsplitter.txt	meshreduce
+fulltest.meshreduce	fulltest.txt	meshreduce
+winding.meshreduce	winding.txt	meshreduce
+flipper.meshreduce	flipper.txt	meshreduce
+2654a.meshreduce	library/parts/2654a.dat	meshreduce
+97790.meshreduce	library/parts/97790.dat	meshreduce
+3626bpaa.meshreduce	library/parts/3626bpaa.dat	meshreduce
+165985g.meshreduce	library/parts/165985g.dat	meshreduce
+mirror.colours.meshreduce	mirror.txt	meshreduce	mode=1
+rectifierSameEdges.colours.meshreduce	rectifierSameEdges.txt	meshreduce	mode=1
+subdivision.colours.meshreduce	subdivision.txt	meshreduce	mode=1
+tjunctionfinder.colours.meshreduce	tjunctionfinder.txt	meshreduce	mode=1
+meshreduce.colours.meshreduce	meshreduce.txt	meshreduce	mode=1
+slicerpro.colours.meshreduce	slicerpro.txt	meshreduce	mode=1
+slicerpro2.colours.meshreduce	slicerpro2.txt	meshreduce	mode=1
+symsplitter.colours.meshreduce	symsplitter.txt	meshreduce	mode=1
+fulltest.colours.meshreduce	fulltest.txt	meshreduce	mode=1
+winding.colours.meshreduce	winding.txt	meshreduce	mode=1
+flipper.colours.meshreduce	flipper.txt	meshreduce	mode=1
+2654a.colours.meshreduce	library/parts/2654a.dat	meshreduce	mode=1
+97790.colours.meshreduce	library/parts/97790.dat	meshreduce	mode=1
+3626bpaa.colours.meshreduce	library/parts/3626bpaa.dat	meshreduce	mode=1
+165985g.colours.meshreduce	library/parts/165985g.dat	meshreduce	mode=1
+u9411-f1.big.meshreduce	library/parts/u9411-f1.dat	meshreduce
+mirror.catmull	mirror.txt	catmull
+rectifierAndUnrectifier.catmull	rectifierAndUnrectifier.txt	catmull
+rectifierSameEdges.catmull	rectifierSameEdges.txt	catmull
+subdivision.catmull	subdivision.txt	catmull
+tjunctionfinder.catmull	tjunctionfinder.txt	catmull
+meshreduce.catmull	meshreduce.txt	catmull
+slicerpro.catmull	slicerpro.txt	catmull
+slicerpro2.catmull	slicerpro2.txt	catmull
+fulltest.catmull	fulltest.txt	catmull
+winding.catmull	winding.txt	catmull
+flipper.catmull	flipper.txt	catmull
+cw.catmull	cw.dat	catmull
+ccw.catmull	ccw.dat	catmull
+nocertify.catmull	nocertify.dat	catmull
+2654a.catmull	library/parts/2654a.dat	catmull
+97790.catmull	library/parts/97790.dat	catmull
+3626bpaa.catmull	library/parts/3626bpaa.dat	catmull
+rectifierSameEdges.loop	rectifierSameEdges.txt	loop
+winding.loop	winding.txt	loop
+2654a.loop	library/parts/2654a.dat	loop
+mirror.some.catmull	mirror.txt	catmull	select=30-60
+subdivision.some.catmull	subdivision.txt	catmull	select=20-60
+symsplitter.some.loop	symsplitter.txt	loop	select=700-703
+mirror.some.loop	mirror.txt	loop	select=6-9
+3626bpaa.some.loop	library/parts/3626bpaa.dat	loop	select=67-69
+fulltest.some.loop	fulltest.txt	loop	select=40-41
+symsplitter.some.catmull	symsplitter.txt	catmull	select=695-706
+165985g.some.catmull	library/parts/165985g.dat	catmull	select=78-80
+mirror.smooth	mirror.txt	smooth
+rectifierAndUnrectifier.smooth	rectifierAndUnrectifier.txt	smooth
+rectifierSameEdges.smooth	rectifierSameEdges.txt	smooth
+subdivision.smooth	subdivision.txt	smooth
+tjunctionfinder.smooth	tjunctionfinder.txt	smooth
+meshreduce.smooth	meshreduce.txt	smooth
+slicerpro.smooth	slicerpro.txt	smooth
+slicerpro2.smooth	slicerpro2.txt	smooth
+symsplitter.smooth	symsplitter.txt	smooth
+fulltest.smooth	fulltest.txt	smooth
+winding.smooth	winding.txt	smooth
+flipper.smooth	flipper.txt	smooth
+cw.smooth	cw.dat	smooth
+ccw.smooth	ccw.dat	smooth
+nocertify.smooth	nocertify.dat	smooth
+2654a.smooth	library/parts/2654a.dat	smooth
+97790.smooth	library/parts/97790.dat	smooth
+3626bpaa.smooth	library/parts/3626bpaa.dat	smooth
+165985g.smooth	library/parts/165985g.dat	smooth
+mirror.half.smooth	mirror.txt	smooth	factor=.5	times=3
+rectifierAndUnrectifier.half.smooth	rectifierAndUnrectifier.txt	smooth	factor=.5	times=3
+rectifierSameEdges.half.smooth	rectifierSameEdges.txt	smooth	factor=.5	times=3
+subdivision.half.smooth	subdivision.txt	smooth	factor=.5	times=3
+tjunctionfinder.half.smooth	tjunctionfinder.txt	smooth	factor=.5	times=3
+meshreduce.half.smooth	meshreduce.txt	smooth	factor=.5	times=3
+slicerpro.half.smooth	slicerpro.txt	smooth	factor=.5	times=3
+slicerpro2.half.smooth	slicerpro2.txt	smooth	factor=.5	times=3
+symsplitter.half.smooth	symsplitter.txt	smooth	factor=.5	times=3
+fulltest.half.smooth	fulltest.txt	smooth	factor=.5	times=3
+winding.half.smooth	winding.txt	smooth	factor=.5	times=3
+flipper.half.smooth	flipper.txt	smooth	factor=.5	times=3
+cw.half.smooth	cw.dat	smooth	factor=.5	times=3
+ccw.half.smooth	ccw.dat	smooth	factor=.5	times=3
+nocertify.half.smooth	nocertify.dat	smooth	factor=.5	times=3
+2654a.half.smooth	library/parts/2654a.dat	smooth	factor=.5	times=3
+97790.half.smooth	library/parts/97790.dat	smooth	factor=.5	times=3
+3626bpaa.half.smooth	library/parts/3626bpaa.dat	smooth	factor=.5	times=3
+165985g.half.smooth	library/parts/165985g.dat	smooth	factor=.5	times=3
+subdivision.x.smooth	subdivision.txt	smooth	axes=X
+subdivision.yz.smooth	subdivision.txt	smooth	axes=YZ	factor=-.25	times=2
+symsplitter.often.smooth	symsplitter.txt	smooth	times=200	factor=.7
+mirror.condlinetoline	mirror.txt	condlinetoline
+rectifierAndUnrectifier.condlinetoline	rectifierAndUnrectifier.txt	condlinetoline
+rectifierSameEdges.condlinetoline	rectifierSameEdges.txt	condlinetoline
+subdivision.condlinetoline	subdivision.txt	condlinetoline
+tjunctionfinder.condlinetoline	tjunctionfinder.txt	condlinetoline
+meshreduce.condlinetoline	meshreduce.txt	condlinetoline
+slicerpro.condlinetoline	slicerpro.txt	condlinetoline
+slicerpro2.condlinetoline	slicerpro2.txt	condlinetoline
+symsplitter.condlinetoline	symsplitter.txt	condlinetoline
+fulltest.condlinetoline	fulltest.txt	condlinetoline
+winding.condlinetoline	winding.txt	condlinetoline
+flipper.condlinetoline	flipper.txt	condlinetoline
+cw.condlinetoline	cw.dat	condlinetoline
+ccw.condlinetoline	ccw.dat	condlinetoline
+nocertify.condlinetoline	nocertify.dat	condlinetoline
+2654a.condlinetoline	library/parts/2654a.dat	condlinetoline
+97790.condlinetoline	library/parts/97790.dat	condlinetoline
+3626bpaa.condlinetoline	library/parts/3626bpaa.dat	condlinetoline
+165985g.condlinetoline	library/parts/165985g.dat	condlinetoline
+mirror.linetocondline	mirror.txt	linetocondline
+rectifierAndUnrectifier.linetocondline	rectifierAndUnrectifier.txt	linetocondline
+rectifierSameEdges.linetocondline	rectifierSameEdges.txt	linetocondline
+subdivision.linetocondline	subdivision.txt	linetocondline
+tjunctionfinder.linetocondline	tjunctionfinder.txt	linetocondline
+meshreduce.linetocondline	meshreduce.txt	linetocondline
+slicerpro.linetocondline	slicerpro.txt	linetocondline
+slicerpro2.linetocondline	slicerpro2.txt	linetocondline
+symsplitter.linetocondline	symsplitter.txt	linetocondline
+fulltest.linetocondline	fulltest.txt	linetocondline
+winding.linetocondline	winding.txt	linetocondline
+flipper.linetocondline	flipper.txt	linetocondline
+cw.linetocondline	cw.dat	linetocondline
+ccw.linetocondline	ccw.dat	linetocondline
+nocertify.linetocondline	nocertify.dat	linetocondline
+2654a.linetocondline	library/parts/2654a.dat	linetocondline
+97790.linetocondline	library/parts/97790.dat	linetocondline
+3626bpaa.linetocondline	library/parts/3626bpaa.dat	linetocondline
+165985g.linetocondline	library/parts/165985g.dat	linetocondline
+mirror.some.linetocondline	mirror.txt	linetocondline	result=selection
+mirror.some.condlinetoline	mirror.txt	condlinetoline	result=selection
+flipper.chain.unificator	flipper.txt	unificator	vertexThreshold=8
+cw.chain.unificator	cw.dat	unificator	vertexThreshold=5
+mirror.find.tjunction	mirror.txt	tjunction	mode=0	result=selection
+rectifierAndUnrectifier.find.tjunction	rectifierAndUnrectifier.txt	tjunction	mode=0	result=selection
+rectifierSameEdges.find.tjunction	rectifierSameEdges.txt	tjunction	mode=0	result=selection
+subdivision.find.tjunction	subdivision.txt	tjunction	mode=0	result=selection
+tjunctionfinder.find.tjunction	tjunctionfinder.txt	tjunction	mode=0	result=selection
+meshreduce.find.tjunction	meshreduce.txt	tjunction	mode=0	result=selection
+slicerpro.find.tjunction	slicerpro.txt	tjunction	mode=0	result=selection
+slicerpro2.find.tjunction	slicerpro2.txt	tjunction	mode=0	result=selection
+symsplitter.find.tjunction	symsplitter.txt	tjunction	mode=0	result=selection
+winding.find.tjunction	winding.txt	tjunction	mode=0	result=selection
+flipper.find.tjunction	flipper.txt	tjunction	mode=0	result=selection
+cw.find.tjunction	cw.dat	tjunction	mode=0	result=selection
+ccw.find.tjunction	ccw.dat	tjunction	mode=0	result=selection
+nocertify.find.tjunction	nocertify.dat	tjunction	mode=0	result=selection
+2654a.find.tjunction	library/parts/2654a.dat	tjunction	mode=0	result=selection
+97790.find.tjunction	library/parts/97790.dat	tjunction	mode=0	result=selection
+3626bpaa.find.tjunction	library/parts/3626bpaa.dat	tjunction	mode=0	result=selection
+mirror.normal.tjunction	mirror.txt	tjunction	mode=1
+rectifierAndUnrectifier.normal.tjunction	rectifierAndUnrectifier.txt	tjunction	mode=1
+rectifierSameEdges.normal.tjunction	rectifierSameEdges.txt	tjunction	mode=1
+subdivision.normal.tjunction	subdivision.txt	tjunction	mode=1
+meshreduce.normal.tjunction	meshreduce.txt	tjunction	mode=1
+slicerpro.normal.tjunction	slicerpro.txt	tjunction	mode=1
+slicerpro2.normal.tjunction	slicerpro2.txt	tjunction	mode=1
+winding.normal.tjunction	winding.txt	tjunction	mode=1
+flipper.normal.tjunction	flipper.txt	tjunction	mode=1
+cw.normal.tjunction	cw.dat	tjunction	mode=1
+ccw.normal.tjunction	ccw.dat	tjunction	mode=1
+nocertify.normal.tjunction	nocertify.dat	tjunction	mode=1
+97790.normal.tjunction	library/parts/97790.dat	tjunction	mode=1
+165985g.normal.tjunction	library/parts/165985g.dat	tjunction	mode=1
+subdivision.aggressive.tjunction	subdivision.txt	tjunction	mode=2
+meshreduce.aggressive.tjunction	meshreduce.txt	tjunction	mode=2
+winding.aggressive.tjunction	winding.txt	tjunction	mode=2
+flipper.aggressive.tjunction	flipper.txt	tjunction	mode=2
+97790.aggressive.tjunction	library/parts/97790.dat	tjunction	mode=2
+tjunctionfinder.points.tjunction	tjunctionfinder.txt	tjunction	mode=1	select=none	points=-7.391 -5 -3.062;-7.391 5 -3.062;-5.657 -5 -5.657;-5.657 1.5 -5.657;-5.657 1.5 5.657;-5.657 3.5 -5.657;-5.657 3.5 5.657;-5.657 5 -5.657;-3.062 -5 -7.391;-3.062 5 -7.391;-2 -5 -7.602;2 -5 -7.602;3.062 -5 -7.391;3.062 5 -7.391;5.657 -5 -5.657;5.657 1.5 -5.657;5.657 1.5 5.657;5.657 3.5 -5.657;5.657 3.5 5.657;5.657 5 -5.657;7.391 -5 -3.062;7.391 5 -3.062
+symsplitter.points.tjunction	symsplitter.txt	tjunction	mode=1	select=none	points=-40 -22 -40;-40 -22 -23;-40 -20.364 -40;-40 -10.3625 -50;-40 -8.125 -40;-40 -7.636 -40;-37.5 -24 -42.5;-37.5 -24 42.5;-33.5871 -8 45.2202;-26.4129 -8 45.2201;-22 -8 -15.7795;-22 -8 -4.2205;-22 -8 4.2205;-20 -8 -16.125;-20 -8 -4.2205;-20 -8 4.2205;-20 -8 16.125;-13.5871 -8 45.2202;-6.4129 -8 45.2202;0 -24 -56.75;0 -24 56.75;13 -8 -6;33 -8 -6;120 -44.725 -40;128.75 -30.5472 4.2099;130 -48 3.875;131.334 -48 -4.2289;131.334 -48 -1.25;131.334 -48 1.25;131.334 -31.8435 -1.25;131.334 -31.8435 1.25;131.334 -31.8435 4.2324;135.777 -34.0724 8.7;135.781 -34.0746 11.2838;136.125 -48 10
+3626bpaa.points.tjunction	library/parts/3626bpaa.dat	tjunction	mode=1	select=none	points=-12.619 2.469 0;-12.01 4 -4.975;-12.01 17 -4.975;-11.535 1.172 0;-9.914 .305 0;-9.192 17 -9.193;-7.391 0 -3.062;-5.657 0 -5.657;-4.975 17 -12.01;-3.062 0 -7.391;3.062 0 -7.391;4.975 17 -12.01;5.657 0 -5.657;7.391 0 -3.062;9.193 17 -9.192;9.914 .305 0;11.535 1.172 0;12.01 4 -4.975;12.01 17 -4.974;12.619 2.469 0
+mirror.far1.tjunction	mirror.txt	tjunction	mode=2	select=none	points=-.19 1.43 21.44
+mirror.far2.tjunction	mirror.txt	tjunction	mode=2	select=none	points=0 0 -6
+mirror.far3.tjunction	mirror.txt	tjunction	mode=2	select=none	points=.01 -.48 -14.55
+mirror.far4.tjunction	mirror.txt	tjunction	mode=2	select=none	points=.68 20.32 -12.87
+rectifierAndUnrectifier.far1.tjunction	rectifierAndUnrectifier.txt	tjunction	mode=2	select=none	points=-20 0 -40
+rectifierAndUnrectifier.far2.tjunction	rectifierAndUnrectifier.txt	tjunction	mode=2	select=none	points=-18 16 -15
+rectifierAndUnrectifier.far3.tjunction	rectifierAndUnrectifier.txt	tjunction	mode=2	select=none	points=0 3 -38
+rectifierAndUnrectifier.far4.tjunction	rectifierAndUnrectifier.txt	tjunction	mode=2	select=none	points=18 16 -15
+slicerpro.far1.tjunction	slicerpro.txt	tjunction	mode=2	select=none	points=-373.55 1.29 -10
+slicerpro.far2.tjunction	slicerpro.txt	tjunction	mode=2	select=none	points=-243.38 .15 -10
+slicerpro.far3.tjunction	slicerpro.txt	tjunction	mode=2	select=none	points=-109 -7 -10
+slicerpro.far4.tjunction	slicerpro.txt	tjunction	mode=2	select=none	points=114.7 -21.34 0
+slicerpro2.far1.tjunction	slicerpro2.txt	tjunction	mode=2	select=none	points=-40 -117.73 -40
+slicerpro2.far2.tjunction	slicerpro2.txt	tjunction	mode=2	select=none	points=-31.736 0 24.362
+slicerpro2.far3.tjunction	slicerpro2.txt	tjunction	mode=2	select=none	points=0 -117.73 40
+slicerpro2.far4.tjunction	slicerpro2.txt	tjunction	mode=2	select=none	points=30 -117.73 -40
+cw.far1.tjunction	cw.dat	tjunction	mode=2	select=none	points=-1 0 0
+cw.far2.tjunction	cw.dat	tjunction	mode=2	select=none	points=-.7071 0 .7071
+tjunctionfinder.far1.tjunction	tjunctionfinder.txt	tjunction	mode=2	select=none	points=-7.391 -5 -3.062
+tjunctionfinder.far2.tjunction	tjunctionfinder.txt	tjunction	mode=2	select=none	points=-5.657 3.5 -5.657
+tjunctionfinder.far3.tjunction	tjunctionfinder.txt	tjunction	mode=2	select=none	points=-2 -5 -7.602
+tjunctionfinder.far4.tjunction	tjunctionfinder.txt	tjunction	mode=2	select=none	points=5.657 1.5 -5.657
+symsplitter.far1.tjunction	symsplitter.txt	tjunction	mode=2	select=none	points=-40 -24 -60
+symsplitter.far2.tjunction	symsplitter.txt	tjunction	mode=2	select=none	points=-22 -8 4.2205
+symsplitter.far4.tjunction	symsplitter.txt	tjunction	mode=2	select=none	points=135.781 -34.0746 -11.2803
+3626bpaa.far1.tjunction	library/parts/3626bpaa.dat	tjunction	mode=2	select=none	points=-12.619 2.469 0
+3626bpaa.far2.tjunction	library/parts/3626bpaa.dat	tjunction	mode=2	select=none	points=-9.192 17 -9.193
+3626bpaa.far3.tjunction	library/parts/3626bpaa.dat	tjunction	mode=2	select=none	points=3.062 0 -7.391
+3626bpaa.far4.tjunction	library/parts/3626bpaa.dat	tjunction	mode=2	select=none	points=9.914 .305 0
+165985g.far1.tjunction	library/parts/165985g.dat	tjunction	mode=2	select=none	points=-19 -.25 -7
+165985g.far2.tjunction	library/parts/165985g.dat	tjunction	mode=2	select=none	points=0 -.25 -19
+165985g.far3.tjunction	library/parts/165985g.dat	tjunction	mode=2	select=none	points=6 -.25 19
+165985g.far4.tjunction	library/parts/165985g.dat	tjunction	mode=2	select=none	points=19 -.25 -7
+mirror.average.merge	mirror.txt	merge	to=AVERAGE	select=none	points=-8.65 23.27 11.9;-14.3 6.76 -1.5;-14.98 13.27 -5.31
+mirror.last.merge	mirror.txt	merge	to=LAST_SELECTED	select=none	points=-2.2962 0 -5.5434;-8.65 23.27 11.9;-14.3 6.76 -1.5;-14.98 13.27 -5.31;-11.49 1.18 -6.55	place=-11.49 1.18 -6.55
+mirror.vertex0.merge	mirror.txt	merge	to=NEAREST_VERTEX	select=none	points=-2.2962 0 -5.5434
+mirror.vertex2.merge	mirror.txt	merge	to=NEAREST_VERTEX	select=none	points=-14.3 6.76 -1.5
+mirror.vertex4.merge	mirror.txt	merge	to=NEAREST_VERTEX	select=none	points=-11.49 1.18 -6.55
+mirror.vertex6.merge	mirror.txt	merge	to=NEAREST_VERTEX	select=none	points=-10.21 1.84 -5.9
+mirror.edge.merge	mirror.txt	merge	to=NEAREST_EDGE	select=none	points=-2.2962 0 -5.5434;-8.65 23.27 11.9;-14.3 6.76 -1.5;-14.98 13.27 -5.31;-11.49 1.18 -6.55
+mirror.split0.merge	mirror.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-2.2962 0 -5.5434
+mirror.split1.merge	mirror.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-8.65 23.27 11.9
+mirror.split3.merge	mirror.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-14.98 13.27 -5.31
+mirror.split5.merge	mirror.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-4.78 21.22 -13.47
+mirror.face.merge	mirror.txt	merge	to=NEAREST_FACE	select=none	points=-2.2962 0 -5.5434;-8.65 23.27 11.9;-14.3 6.76 -1.5;-14.98 13.27 -5.31;-11.49 1.18 -6.55
+mirror.ahead-up.merge	mirror.txt	merge	to=NEAREST_FACE	direction=0 -1 0	select=none	points=-2.2962 0 -5.5434;-8.65 23.27 11.9;-14.3 6.76 -1.5;-14.98 13.27 -5.31;-11.49 1.18 -6.55
+mirror.ahead-down.merge	mirror.txt	merge	to=NEAREST_FACE	direction=0 1 0	select=none	points=-2.2962 0 -5.5434;-8.65 23.27 11.9;-14.3 6.76 -1.5;-14.98 13.27 -5.31;-11.49 1.18 -6.55
+mirror.ahead-x.merge	mirror.txt	merge	to=NEAREST_FACE	direction=1 0 0	select=none	points=-2.2962 0 -5.5434;-8.65 23.27 11.9;-14.3 6.76 -1.5;-14.98 13.27 -5.31;-11.49 1.18 -6.55
+mirror.ahead-skew.merge	mirror.txt	merge	to=NEAREST_FACE	direction=.3 1 -.2	select=none	points=-2.2962 0 -5.5434;-8.65 23.27 11.9;-14.3 6.76 -1.5;-14.98 13.27 -5.31;-11.49 1.18 -6.55
+subdivision.average.merge	subdivision.txt	merge	to=AVERAGE	select=none	points=-11.94 21.72 8.28;-14.94 13.4 -3.33;-7.87 1.05 -12.36
+subdivision.last.merge	subdivision.txt	merge	to=LAST_SELECTED	select=none	points=-2.2962 0 -5.5434;-11.94 21.72 8.28;-14.94 13.4 -3.33;-7.87 1.05 -12.36;14.96 18.53 -3.06	place=14.96 18.53 -3.06
+subdivision.vertex0.merge	subdivision.txt	merge	to=NEAREST_VERTEX	select=none	points=-2.2962 0 -5.5434
+subdivision.vertex2.merge	subdivision.txt	merge	to=NEAREST_VERTEX	select=none	points=-14.94 13.4 -3.33
+subdivision.vertex4.merge	subdivision.txt	merge	to=NEAREST_VERTEX	select=none	points=14.96 18.53 -3.06
+subdivision.vertex6.merge	subdivision.txt	merge	to=NEAREST_VERTEX	select=none	points=-5.9 1.84 -10.21
+subdivision.edge.merge	subdivision.txt	merge	to=NEAREST_EDGE	select=none	points=-2.2962 0 -5.5434;-11.94 21.72 8.28;-14.94 13.4 -3.33;-7.87 1.05 -12.36;14.96 18.53 -3.06
+subdivision.split0.merge	subdivision.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-2.2962 0 -5.5434
+subdivision.split1.merge	subdivision.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-11.94 21.72 8.28
+subdivision.split3.merge	subdivision.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-7.87 1.05 -12.36
+subdivision.split5.merge	subdivision.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=13.79 19.36 -7.49
+subdivision.face.merge	subdivision.txt	merge	to=NEAREST_FACE	select=none	points=-2.2962 0 -5.5434;-11.94 21.72 8.28;-14.94 13.4 -3.33;-7.87 1.05 -12.36;14.96 18.53 -3.06
+subdivision.ahead-up.merge	subdivision.txt	merge	to=NEAREST_FACE	direction=0 -1 0	select=none	points=-2.2962 0 -5.5434;-11.94 21.72 8.28;-14.94 13.4 -3.33;-7.87 1.05 -12.36;14.96 18.53 -3.06
+subdivision.ahead-down.merge	subdivision.txt	merge	to=NEAREST_FACE	direction=0 1 0	select=none	points=-2.2962 0 -5.5434;-11.94 21.72 8.28;-14.94 13.4 -3.33;-7.87 1.05 -12.36;14.96 18.53 -3.06
+subdivision.ahead-x.merge	subdivision.txt	merge	to=NEAREST_FACE	direction=1 0 0	select=none	points=-2.2962 0 -5.5434;-11.94 21.72 8.28;-14.94 13.4 -3.33;-7.87 1.05 -12.36;14.96 18.53 -3.06
+subdivision.ahead-skew.merge	subdivision.txt	merge	to=NEAREST_FACE	direction=.3 1 -.2	select=none	points=-2.2962 0 -5.5434;-11.94 21.72 8.28;-14.94 13.4 -3.33;-7.87 1.05 -12.36;14.96 18.53 -3.06
+tjunctionfinder.average.merge	tjunctionfinder.txt	merge	to=AVERAGE	select=none	points=5.141 2.5 5.141;-9 -5 -28;6 -2 -24.5
+tjunctionfinder.last.merge	tjunctionfinder.txt	merge	to=LAST_SELECTED	select=none	points=-9 -5 -10;5.141 2.5 5.141;-9 -5 -28;6 -2 -24.5	place=11 -2 -28
+tjunctionfinder.vertex0.merge	tjunctionfinder.txt	merge	to=NEAREST_VERTEX	select=none	points=-9 -5 -10
+tjunctionfinder.vertex2.merge	tjunctionfinder.txt	merge	to=NEAREST_VERTEX	select=none	points=-9 -5 -28
+tjunctionfinder.vertex4.merge	tjunctionfinder.txt	merge	to=NEAREST_VERTEX	select=none	points=11 -2 -28
+tjunctionfinder.vertex6.merge	tjunctionfinder.txt	merge	to=NEAREST_VERTEX	select=none	points=20.3 -5 -23.5
+tjunctionfinder.edge.merge	tjunctionfinder.txt	merge	to=NEAREST_EDGE	select=none	points=-9 -5 -10;5.141 2.5 5.141;-9 -5 -28;6 -2 -24.5
+tjunctionfinder.split0.merge	tjunctionfinder.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-9 -5 -10
+tjunctionfinder.split1.merge	tjunctionfinder.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=5.141 2.5 5.141
+tjunctionfinder.split3.merge	tjunctionfinder.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=6 -2 -24.5
+tjunctionfinder.split5.merge	tjunctionfinder.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-5.5 -2 -23.5
+tjunctionfinder.face.merge	tjunctionfinder.txt	merge	to=NEAREST_FACE	select=none	points=-9 -5 -10;5.141 2.5 5.141;-9 -5 -28;6 -2 -24.5
+tjunctionfinder.ahead-up.merge	tjunctionfinder.txt	merge	to=NEAREST_FACE	direction=0 -1 0	select=none	points=-9 -5 -10;5.141 2.5 5.141;-9 -5 -28;6 -2 -24.5
+tjunctionfinder.ahead-down.merge	tjunctionfinder.txt	merge	to=NEAREST_FACE	direction=0 1 0	select=none	points=-9 -5 -10;5.141 2.5 5.141;-9 -5 -28;6 -2 -24.5
+tjunctionfinder.ahead-x.merge	tjunctionfinder.txt	merge	to=NEAREST_FACE	direction=1 0 0	select=none	points=-9 -5 -10;5.141 2.5 5.141;-9 -5 -28;6 -2 -24.5
+tjunctionfinder.ahead-skew.merge	tjunctionfinder.txt	merge	to=NEAREST_FACE	direction=.3 1 -.2	select=none	points=-9 -5 -10;5.141 2.5 5.141;-9 -5 -28;6 -2 -24.5
+symsplitter.average.merge	symsplitter.txt	merge	to=AVERAGE	select=none	points=-40 -20.725 60;131.334 -48 1.25;144.704 -52.45 13.0625
+symsplitter.last.merge	symsplitter.txt	merge	to=LAST_SELECTED	select=none	points=-2.5 -20.725 57.5;-40 -20.725 60;131.334 -48 1.25;144.704 -52.45 13.0625;-20 -6.75 0	place=-20 -6.75 0
+symsplitter.vertex0.merge	symsplitter.txt	merge	to=NEAREST_VERTEX	select=none	points=-2.5 -20.725 57.5
+symsplitter.vertex2.merge	symsplitter.txt	merge	to=NEAREST_VERTEX	select=none	points=131.334 -48 1.25
+symsplitter.vertex4.merge	symsplitter.txt	merge	to=NEAREST_VERTEX	select=none	points=-20 -6.75 0
+symsplitter.vertex6.merge	symsplitter.txt	merge	to=NEAREST_VERTEX	select=none	points=-8 -9.3634 46.5359
+symsplitter.edge.merge	symsplitter.txt	merge	to=NEAREST_EDGE	select=none	points=-2.5 -20.725 57.5;-40 -20.725 60;131.334 -48 1.25;144.704 -52.45 13.0625;-20 -6.75 0
+symsplitter.split0.merge	symsplitter.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-2.5 -20.725 57.5
+symsplitter.split1.merge	symsplitter.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-40 -20.725 60
+symsplitter.split3.merge	symsplitter.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=144.704 -52.45 13.0625
+symsplitter.split5.merge	symsplitter.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=80 -44.725 -60
+symsplitter.face.merge	symsplitter.txt	merge	to=NEAREST_FACE	select=none	points=-2.5 -20.725 57.5;-40 -20.725 60;131.334 -48 1.25;144.704 -52.45 13.0625;-20 -6.75 0
+symsplitter.ahead-up.merge	symsplitter.txt	merge	to=NEAREST_FACE	direction=0 -1 0	select=none	points=-2.5 -20.725 57.5;-40 -20.725 60;131.334 -48 1.25;144.704 -52.45 13.0625;-20 -6.75 0
+symsplitter.ahead-down.merge	symsplitter.txt	merge	to=NEAREST_FACE	direction=0 1 0	select=none	points=-2.5 -20.725 57.5;-40 -20.725 60;131.334 -48 1.25;144.704 -52.45 13.0625;-20 -6.75 0
+symsplitter.ahead-x.merge	symsplitter.txt	merge	to=NEAREST_FACE	direction=1 0 0	select=none	points=-2.5 -20.725 57.5;-40 -20.725 60;131.334 -48 1.25;144.704 -52.45 13.0625;-20 -6.75 0
+symsplitter.ahead-skew.merge	symsplitter.txt	merge	to=NEAREST_FACE	direction=.3 1 -.2	select=none	points=-2.5 -20.725 57.5;-40 -20.725 60;131.334 -48 1.25;144.704 -52.45 13.0625;-20 -6.75 0
+meshreduce.average.merge	meshreduce.txt	merge	to=AVERAGE	select=none	points=.019 .696 -.838;-1 -.268 .647;1 0 .887
+meshreduce.last.merge	meshreduce.txt	merge	to=LAST_SELECTED	select=none	points=.647 -.268 .829;.019 .696 -.838;-1 -.268 .647;1 0 .887;.339 1 -.819	place=.339 1 -.819
+meshreduce.vertex0.merge	meshreduce.txt	merge	to=NEAREST_VERTEX	select=none	points=.647 -.268 .829
+meshreduce.vertex2.merge	meshreduce.txt	merge	to=NEAREST_VERTEX	select=none	points=-1 -.268 .647
+meshreduce.vertex4.merge	meshreduce.txt	merge	to=NEAREST_VERTEX	select=none	points=.339 1 -.819
+meshreduce.vertex6.merge	meshreduce.txt	merge	to=NEAREST_VERTEX	select=none	points=.925 -.207 -.925
+meshreduce.edge.merge	meshreduce.txt	merge	to=NEAREST_EDGE	select=none	points=.647 -.268 .829;.019 .696 -.838;-1 -.268 .647;1 0 .887;.339 1 -.819
+meshreduce.split0.merge	meshreduce.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=.647 -.268 .829
+meshreduce.split1.merge	meshreduce.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=.019 .696 -.838
+meshreduce.split3.merge	meshreduce.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=1 0 .887
+meshreduce.split5.merge	meshreduce.txt	merge	to=NEAREST_EDGE_SPLIT	select=none	points=.932 .159 .932
+meshreduce.face.merge	meshreduce.txt	merge	to=NEAREST_FACE	select=none	points=.647 -.268 .829;.019 .696 -.838;-1 -.268 .647;1 0 .887;.339 1 -.819
+meshreduce.ahead-up.merge	meshreduce.txt	merge	to=NEAREST_FACE	direction=0 -1 0	select=none	points=.647 -.268 .829;.019 .696 -.838;-1 -.268 .647;1 0 .887;.339 1 -.819
+meshreduce.ahead-down.merge	meshreduce.txt	merge	to=NEAREST_FACE	direction=0 1 0	select=none	points=.647 -.268 .829;.019 .696 -.838;-1 -.268 .647;1 0 .887;.339 1 -.819
+meshreduce.ahead-x.merge	meshreduce.txt	merge	to=NEAREST_FACE	direction=1 0 0	select=none	points=.647 -.268 .829;.019 .696 -.838;-1 -.268 .647;1 0 .887;.339 1 -.819
+meshreduce.ahead-skew.merge	meshreduce.txt	merge	to=NEAREST_FACE	direction=.3 1 -.2	select=none	points=.647 -.268 .829;.019 .696 -.838;-1 -.268 .647;1 0 .887;.339 1 -.819
+97790.average.merge	library/parts/97790.dat	merge	to=AVERAGE	select=none	points=-26.25 -7.65 -2.5;-24.341 -7.65 5.476;-26.25 -7.876 -3.14
+97790.last.merge	library/parts/97790.dat	merge	to=LAST_SELECTED	select=none	points=-19.9529 0 -0.237;-26.25 -7.65 -2.5;-24.341 -7.65 5.476;-26.25 -7.876 -3.14;-46.45 -14.875 1.247	place=-46.45 -14.875 1.247
+97790.vertex0.merge	library/parts/97790.dat	merge	to=NEAREST_VERTEX	select=none	points=-19.9529 0 -0.237
+97790.vertex2.merge	library/parts/97790.dat	merge	to=NEAREST_VERTEX	select=none	points=-24.341 -7.65 5.476
+97790.vertex4.merge	library/parts/97790.dat	merge	to=NEAREST_VERTEX	select=none	points=-46.45 -14.875 1.247
+97790.vertex6.merge	library/parts/97790.dat	merge	to=NEAREST_VERTEX	select=none	points=-36.383 -8.615 3.707
+97790.edge.merge	library/parts/97790.dat	merge	to=NEAREST_EDGE	select=none	points=-19.9529 0 -0.237;-26.25 -7.65 -2.5;-24.341 -7.65 5.476;-26.25 -7.876 -3.14;-46.45 -14.875 1.247
+97790.split0.merge	library/parts/97790.dat	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-19.9529 0 -0.237
+97790.split1.merge	library/parts/97790.dat	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-26.25 -7.65 -2.5
+97790.split3.merge	library/parts/97790.dat	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-26.25 -7.876 -3.14
+97790.split5.merge	library/parts/97790.dat	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-28.008 -4.129 -3.375
+97790.face.merge	library/parts/97790.dat	merge	to=NEAREST_FACE	select=none	points=-19.9529 0 -0.237;-26.25 -7.65 -2.5;-24.341 -7.65 5.476;-26.25 -7.876 -3.14;-46.45 -14.875 1.247
+97790.ahead-up.merge	library/parts/97790.dat	merge	to=NEAREST_FACE	direction=0 -1 0	select=none	points=-19.9529 0 -0.237;-26.25 -7.65 -2.5;-24.341 -7.65 5.476;-26.25 -7.876 -3.14;-46.45 -14.875 1.247
+97790.ahead-down.merge	library/parts/97790.dat	merge	to=NEAREST_FACE	direction=0 1 0	select=none	points=-19.9529 0 -0.237;-26.25 -7.65 -2.5;-24.341 -7.65 5.476;-26.25 -7.876 -3.14;-46.45 -14.875 1.247
+97790.ahead-x.merge	library/parts/97790.dat	merge	to=NEAREST_FACE	direction=1 0 0	select=none	points=-19.9529 0 -0.237;-26.25 -7.65 -2.5;-24.341 -7.65 5.476;-26.25 -7.876 -3.14;-46.45 -14.875 1.247
+97790.ahead-skew.merge	library/parts/97790.dat	merge	to=NEAREST_FACE	direction=.3 1 -.2	select=none	points=-19.9529 0 -0.237;-26.25 -7.65 -2.5;-24.341 -7.65 5.476;-26.25 -7.876 -3.14;-46.45 -14.875 1.247
+2654a.average.merge	library/parts/2654a.dat	merge	to=AVERAGE	select=none	points=-11.0868 3.7 4.5924;-9.1923 3.075 -9.1923;4.9751 3.075 12.0107
+2654a.last.merge	library/parts/2654a.dat	merge	to=LAST_SELECTED	select=none	points=-8.4853 3.7 8.4853;-11.0868 3.7 4.5924;-9.1923 3.075 -9.1923;4.9751 3.075 12.0107;0 3.7 12	place=0 3.7 12
+2654a.vertex0.merge	library/parts/2654a.dat	merge	to=NEAREST_VERTEX	select=none	points=-8.4853 3.7 8.4853
+2654a.vertex2.merge	library/parts/2654a.dat	merge	to=NEAREST_VERTEX	select=none	points=-9.1923 3.075 -9.1923
+2654a.vertex4.merge	library/parts/2654a.dat	merge	to=NEAREST_VERTEX	select=none	points=0 3.7 12
+2654a.vertex6.merge	library/parts/2654a.dat	merge	to=NEAREST_VERTEX	select=none	points=0 3.075 -13
+2654a.edge.merge	library/parts/2654a.dat	merge	to=NEAREST_EDGE	select=none	points=-8.4853 3.7 8.4853;-11.0868 3.7 4.5924;-9.1923 3.075 -9.1923;4.9751 3.075 12.0107;0 3.7 12
+2654a.split0.merge	library/parts/2654a.dat	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-8.4853 3.7 8.4853
+2654a.split1.merge	library/parts/2654a.dat	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-11.0868 3.7 4.5924
+2654a.split3.merge	library/parts/2654a.dat	merge	to=NEAREST_EDGE_SPLIT	select=none	points=4.9751 3.075 12.0107
+2654a.split5.merge	library/parts/2654a.dat	merge	to=NEAREST_EDGE_SPLIT	select=none	points=8.4852 3.7 8.4852
+2654a.face.merge	library/parts/2654a.dat	merge	to=NEAREST_FACE	select=none	points=-8.4853 3.7 8.4853;-11.0868 3.7 4.5924;-9.1923 3.075 -9.1923;4.9751 3.075 12.0107;0 3.7 12
+2654a.ahead-up.merge	library/parts/2654a.dat	merge	to=NEAREST_FACE	direction=0 -1 0	select=none	points=-8.4853 3.7 8.4853;-11.0868 3.7 4.5924;-9.1923 3.075 -9.1923;4.9751 3.075 12.0107;0 3.7 12
+2654a.ahead-down.merge	library/parts/2654a.dat	merge	to=NEAREST_FACE	direction=0 1 0	select=none	points=-8.4853 3.7 8.4853;-11.0868 3.7 4.5924;-9.1923 3.075 -9.1923;4.9751 3.075 12.0107;0 3.7 12
+2654a.ahead-x.merge	library/parts/2654a.dat	merge	to=NEAREST_FACE	direction=1 0 0	select=none	points=-8.4853 3.7 8.4853;-11.0868 3.7 4.5924;-9.1923 3.075 -9.1923;4.9751 3.075 12.0107;0 3.7 12
+2654a.ahead-skew.merge	library/parts/2654a.dat	merge	to=NEAREST_FACE	direction=.3 1 -.2	select=none	points=-8.4853 3.7 8.4853;-11.0868 3.7 4.5924;-9.1923 3.075 -9.1923;4.9751 3.075 12.0107;0 3.7 12
+3626bpaa.average.merge	library/parts/3626bpaa.dat	merge	to=AVERAGE	select=none	points=-.114 5.184 -12.977;9.685 4.072 -8.455;8.971 13.843 -9.341
+3626bpaa.last.merge	library/parts/3626bpaa.dat	merge	to=LAST_SELECTED	select=none	points=10.114 6.602 -7.813;-.114 5.184 -12.977;9.685 4.072 -8.455;8.971 13.843 -9.341;-1.45 16.52 -12.711	place=-1.45 16.52 -12.711
+3626bpaa.vertex0.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_VERTEX	select=none	points=10.114 6.602 -7.813
+3626bpaa.vertex2.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_VERTEX	select=none	points=9.685 4.072 -8.455
+3626bpaa.vertex4.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_VERTEX	select=none	points=-1.45 16.52 -12.711
+3626bpaa.vertex6.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_VERTEX	select=none	points=-9.192 17 -9.193
+3626bpaa.edge.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_EDGE	select=none	points=10.114 6.602 -7.813;-.114 5.184 -12.977;9.685 4.072 -8.455;8.971 13.843 -9.341;-1.45 16.52 -12.711
+3626bpaa.split0.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_EDGE_SPLIT	select=none	points=10.114 6.602 -7.813
+3626bpaa.split1.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-.114 5.184 -12.977
+3626bpaa.split3.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_EDGE_SPLIT	select=none	points=8.971 13.843 -9.341
+3626bpaa.split5.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_EDGE_SPLIT	select=none	points=-8.975 13.843 -9.338
+3626bpaa.face.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_FACE	select=none	points=10.114 6.602 -7.813;-.114 5.184 -12.977;9.685 4.072 -8.455;8.971 13.843 -9.341;-1.45 16.52 -12.711
+3626bpaa.ahead-up.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_FACE	direction=0 -1 0	select=none	points=10.114 6.602 -7.813;-.114 5.184 -12.977;9.685 4.072 -8.455;8.971 13.843 -9.341;-1.45 16.52 -12.711
+3626bpaa.ahead-down.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_FACE	direction=0 1 0	select=none	points=10.114 6.602 -7.813;-.114 5.184 -12.977;9.685 4.072 -8.455;8.971 13.843 -9.341;-1.45 16.52 -12.711
+3626bpaa.ahead-x.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_FACE	direction=1 0 0	select=none	points=10.114 6.602 -7.813;-.114 5.184 -12.977;9.685 4.072 -8.455;8.971 13.843 -9.341;-1.45 16.52 -12.711
+3626bpaa.ahead-skew.merge	library/parts/3626bpaa.dat	merge	to=NEAREST_FACE	direction=.3 1 -.2	select=none	points=10.114 6.602 -7.813;-.114 5.184 -12.977;9.685 4.072 -8.455;8.971 13.843 -9.341;-1.45 16.52 -12.711
+mirror.average-lines.merge	mirror.txt	merge	to=AVERAGE	select=30-33
+mirror.nowhere.merge	mirror.txt	merge	to=NEAREST_FACE	direction=0 0 0	select=30-33
 intersector.intersector	intersector.txt	intersector	select=4,7,8
 surface.intersector	surface_intersection.txt	intersector	select=6-8
 intersector-colours.intersector	intersector.txt	intersector	select=4,7,8	colourise=true

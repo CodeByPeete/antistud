@@ -34,6 +34,11 @@ pub(crate) fn is_line(corners: &[Point]) -> bool {
     known.into_iter().chain([last]).any(|angle| !CORNER.contains(&angle))
 }
 
+/// A point without the traces of calculation in its coordinates.
+pub(crate) fn tidied(point: Point) -> Point {
+    point.map(|value| value.tidy(Tidy::Usual))
+}
+
 /// A coordinate with so many places, after its traces of calculation are removed.
 pub(crate) fn rounded(value: Decimal, places: i32) -> Decimal {
     value.round_places(places).tidy(Tidy::Usual)

@@ -124,7 +124,7 @@ fn normals([a, b, c, d]: &[Point; 4]) -> [Vector; 4] {
 }
 
 /// Which corners of a quad point the other way than the second one, beginning with that, and how many there are.
-fn turned(corners: &[Point; 4]) -> ([bool; 4], usize) {
+pub(crate) fn turned(corners: &[Point; 4]) -> ([bool; 4], usize) {
     let normals = normals(corners);
     let turned = normals.map(|normal| normals[0].dot(normal) < 0.0);
     (turned, turned.iter().filter(|is_turned| **is_turned).count())
