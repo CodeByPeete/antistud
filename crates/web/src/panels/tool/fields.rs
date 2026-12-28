@@ -24,7 +24,7 @@ pub fn Fields(
 ) -> Element {
     // The angle that is shown as a picture is the one that somebody has changed last.
     let mut last = use_signal(|| None::<&'static str>);
-    let fields = fields.iter().filter(|field| field.counts(&setup));
+    let fields = fields.iter().filter(|field| field.counts(fields, &setup));
     let bends = fields.clone().filter(|field| is_bend(&field.kind)).collect::<Vec<_>>();
     let shown = bends.iter().find(|field| Some(field.id) == last()).or(bends.last()).map(|field| field.id);
     let value = |id: &str| setup.get(id).cloned().unwrap_or_default();

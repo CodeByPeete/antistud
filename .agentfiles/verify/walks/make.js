@@ -1,5 +1,5 @@
 // Makes primitives, rings and cones, and a text on the page, and checks the lines they give.
-// proves: GEB-118 GEB-119 GEB-120 GEB-121 GEB-122 GEB-123 GEB-124 GEB-126 GEB-126A GEB-133 GEA-154
+// proves: GEB-118 GEB-119 GEB-120 GEB-121 GEB-122 GEB-123 GEB-124 GEB-126 GEB-126A GEB-133 GEA-154 GEA-157
 async (page, url, pictures) => {
   const out = []; const shot = (name) => page.screenshot({ path: `${pictures}/make-${name}.png` });
   const is = (what, found, wanted) => { const same = JSON.stringify(found) === JSON.stringify(wanted); out.push(`${same ? 'ok' : 'WRONG'} ${what}: ${JSON.stringify(found)}${same ? '' : ', not ' + JSON.stringify(wanted)}`); };
@@ -27,6 +27,7 @@ async (page, url, pictures) => {
   await pick('Part of the circle', 'Other'); await type('Edges of this part', '3'); is('some edges', await path(), ['p/3-16edge.dat', 'Official size']);
   await pick('Shape', 'Ring'); await type('Inner radius', '7'); await type('Width', '2'); is('ring', await said(), '3 surfaces.'); out.push('ring ' + await path());
   await pick('Shape', 'Torus'); await pick('Part of the circle', 'All of it'); await pick('Part of the tube', 'Whole tube'); await type('Radius', '5'); await type('Radius of the tube', '2');
+  await pick('Part of the tube', 'Inside'); await type('Radius', '2'); is('no inside in a narrow torus', await said(), 'The inside of a torus needs a radius larger than that of its tube.'); await type('Radius', '5'); await pick('Part of the tube', 'Whole tube');
   out.push('torus ' + await path() + ' ' + await said()); await shot('torus');
   await right.getByRole('switch', { name: 'Other number of edges for the tube' }).click(); await type('Edges around the tube', '8'); out.push('coarser tube ' + await path() + ' ' + await said());
   // from above, as the original could show it
@@ -41,5 +42,11 @@ async (page, url, pictures) => {
 
   await tool('Text'); is('no text yet', await said(), 'There is no text yet.'); await type('Text', 'LEGO'); await page.waitForTimeout(300); out.push('text ' + await said()); await shot('text');
   await page.locator('.apply').click(); await page.waitForTimeout(400); out.push('lines ' + (await lines()).slice(0, 7).join(' / ')); await shot('written');
+
+  // Work that takes long shows that, and ends as soon as nobody wants it any more.
+  const before = (await lines()).length; await tool('Text'); await type('Font size', '1000'); await type('Coarseness of curves', '0'); await type('Text', '8SOG&@'.repeat(60)); await page.waitForSelector('.busy');
+  is('it says that it works', await page.locator('.apply').isDisabled(), true); await shot('busy'); await right.getByRole('button', { name: 'All tools' }).click(); is('stopped', await page.locator('.busy').count(), 0);
+  await tool('Text'); await type('Text', 'I'); await page.waitForFunction(() => /surface/.test(document.querySelector('.result')?.innerText)); is('ready for other work', await page.locator('.busy').count(), 0);
+  await page.getByRole('button', { name: 'All tools' }).click(); is('nothing was written', (await lines()).length, before);
   return out;
 }

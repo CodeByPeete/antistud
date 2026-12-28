@@ -1,4 +1,4 @@
-use super::{Action, Command, Done, Group, Request};
+use super::{Action, Command, Done, Group, Request, has_part, has_selection};
 use crate::{Editor, Problem, Viewing};
 
 pub(super) const COMMANDS: &[Command] = &[
@@ -8,8 +8,9 @@ pub(super) const COMMANDS: &[Command] = &[
         formerly: &[],
         group: Group::Edit,
         keys: &["Ctrl+C"],
-        ready: |editor| editor.part().is_some(),
+        ready: has_part,
         action: Action::Do(copy),
+        on: None,
     },
     Command {
         id: "cut",
@@ -17,12 +18,13 @@ pub(super) const COMMANDS: &[Command] = &[
         formerly: &[],
         group: Group::Edit,
         keys: &["Ctrl+X"],
-        ready: |editor| editor.part().is_some_and(|part| !part.selection().is_empty()),
+        ready: has_selection,
         action: Action::Do(|editor, viewing| {
             let done = copy(editor, viewing)?;
-            editor.delete()?;
+            editor.delete(viewing)?;
             Ok(done)
         }),
+        on: None,
     },
     Command {
         id: "paste",
@@ -32,6 +34,7 @@ pub(super) const COMMANDS: &[Command] = &[
         keys: &["Ctrl+V"],
         ready: |editor| editor.part().is_some() && !editor.clip().is_empty(),
         action: Action::Do(|editor, viewing| editor.paste(&editor.clip().clone(), viewing).map(|()| Done::default())),
+        on: None,
     },
 ];
 

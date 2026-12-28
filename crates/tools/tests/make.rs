@@ -433,6 +433,7 @@ fn added(tool: &str, setup: &[(&str, &str)], names: &[&str]) -> Result<(Document
         library: &library,
         palette: &Palette::default(),
         selection: &Selection::default(),
+        hidden: &Selection::default(),
         place: Place::End,
         fonts: &Fonts::default(),
         progress: &|_| {},
@@ -490,7 +491,9 @@ fn rings_that_do_not_fit_are_refused() {
     let refused = |setup: &[(&str, &str)], names: &[&str]| {
         matches!(added("rings-and-cones", setup, names), Err(Refusal::Impossible(_)))
     };
-    assert!(refused(&[("radius1", "5"), ("radius2", "5")], &["4-4ring1.dat"]));
+    for radius2 in ["5", "5.000000001"] {
+        assert!(refused(&[("radius1", "5"), ("radius2", radius2)], &["4-4ring1.dat"]), "{radius2}");
+    }
     let nothing = [("radius1", "0"), ("radius2", "5"), ("allowed", "any"), ("otherwise", "nothing")];
     assert!(refused(&nothing, &[]) && !refused(&nothing, &["4-4disc.dat"]));
     let part = [("part", "own"), ("segments", "17")];
@@ -529,6 +532,20 @@ fn no_other_stack_is_better() {
     assert!(found > 4, "{found}");
 }
 
+/// With few sizes and radii far apart, stacks need many pieces and hardly any of them fits.
+#[test]
+#[ignore = "needs a release build"]
+fn stacks_of_few_sizes_are_found() {
+    let names = [2, 3, 4, 5, 9, 10, 11, 19, 29, 32, 39, 79].map(|size| format!("4-4ring{size}.dat"));
+    let names = names.each_ref().map(String::as_str);
+    for (radius1, radius2) in [("100", "4321.5"), ("9.87654321", "4321.5"), ("4321.5", "10000")] {
+        let setup = [("radius1", radius1), ("radius2", radius2), ("otherwise", "nothing")];
+        let (part, _) = added("rings-and-cones", &setup, &names).unwrap();
+        let end = Stack::read(part.text().lines()).unwrap().end(number(radius1).to_f64());
+        assert!((-1e-7..=0.001).contains(&(end - number(radius2).to_f64())), "{radius1} {radius2}: {end}");
+    }
+}
+
 /// Every pair of radii gets its answer quickly, also where all numbers of primitives have to be ruled out.
 #[test]
 #[ignore = "needs a release build"]
@@ -543,8 +560,11 @@ fn rings_are_found_quickly() {
         vec![8, 13, 52],
         (10..=99).collect(),
         (30..=99).collect(),
+        vec![1, 2, 3, 4, 6, 8, 9, 11, 18, 19],
+        vec![1, 2, 3, 4, 5, 6, 9, 12, 14, 15, 19, 25, 39],
     ];
-    let radii = ["0.1", "0.35", "1", "3.3", "9.87654321", "10", "57.3", "100", "333.333", "1000", "4321.5", "9990"];
+    let radii =
+        ["0.1", "0.35", "1", "3.3", "9.87654321", "10", "57.3", "100", "333.333", "1000", "1094", "4321.5", "9990"];
     let mut slowest = (std::time::Duration::ZERO, String::new());
     for library in &libraries {
         let names = sizes(library);
@@ -591,7 +611,7 @@ impl Picture {
         let mut sides: BTreeMap<(String, [String; 2]), i32> = BTreeMap::new();
         for line in text.lines().filter(|line| line.starts_with('3')) {
             let words: Vec<&str> = line.split_whitespace().collect();
-            let corners = [2, 5, 8].map(|at| [words[at], words[at + 1]].map(|word| number(word).to_f64()));
+            let corners = [2, 5, 8].map(|at| Vector([words[at], words[at + 1], "0"].map(|word| number(word).to_f64())));
             assert!(mesh::plane::area(&corners) <= 0.0, "a triangle turns its back: {line}");
             for at in 0..3 {
                 let [from, to] =
@@ -684,7 +704,9 @@ fn texts() {
 fn a_text_needs_letters_and_a_font_that_is_there() {
     let built_in = "0 !LPE Font         : JetBrains Mono Regular";
     assert!(added("text", &[("text", " A ")], &[]).unwrap().0.text().contains(built_in));
-    assert!(matches!(added("text", &[("text", " ")], &[]), Err(Refusal::Impossible(_))));
+    for nothing in [[("text", " "), ("height", "100")], [("text", "A"), ("height", "0.0001")]] {
+        assert!(matches!(added("text", &nothing, &[]), Err(Refusal::Impossible(_))), "{nothing:?}");
+    }
     let wrong = |setup: &[(&str, &str)]| match added("text", setup, &[]) {
         Err(Refusal::Setting(wrong)) => wrong.id,
         other => panic!("{:?}", other.map(|_| ())),
@@ -710,14 +732,19 @@ fn triangles_of_crossing_outlines_have_an_area() {
     }
 }
 
-/// The finest curves of a long text would be tens of millions of corners. Nobody waits for them to be refused.
+/// The time to write a text grows with its corners, not with their square. The finest curves of a long text would be tens
+/// of millions of corners. Nobody waits for them to be refused.
 #[test]
 #[ignore = "needs a release build"]
-fn texts_that_are_too_fine_are_refused_quickly() {
-    let start = std::time::Instant::now();
-    let setup = [("text", &*"abcdefg@&%".repeat(100)), ("size", "1000"), ("flatness", "0")];
-    assert!(matches!(added("text", &setup, &[]), Err(Refusal::Impossible(_))));
-    assert!(start.elapsed() < std::time::Duration::from_millis(500), "{:?}", start.elapsed());
+fn fine_texts_are_written_or_refused_quickly() {
+    let within = |milliseconds, text: &str, size| {
+        let start = std::time::Instant::now();
+        let answer = added("text", &[("text", text), ("size", size), ("flatness", "0")], &[]);
+        assert!(start.elapsed() < std::time::Duration::from_millis(milliseconds), "{text:.5}: {:?}", start.elapsed());
+        answer
+    };
+    assert!(within(5000, "@@@@@", "32").is_ok());
+    assert!(matches!(within(500, &"abcdefg@&%".repeat(100), "1000"), Err(Refusal::Impossible(_))));
 }
 
 /// proves: DLG-135
@@ -729,6 +756,11 @@ fn fonts_are_added_by_name() {
     fonts.add("My font", &file[..]).unwrap();
     fonts.add("A font", &file[..]).unwrap();
     assert_eq!(fonts.add("Broken", &file[..100]), Err(Unreadable));
+    // Without its table of outlines a font has at most pictures.
+    let mut pictures = file.to_vec();
+    let table = pictures.windows(4).position(|name| name == b"glyf").unwrap();
+    pictures[table..table + 4].copy_from_slice(b"none");
+    assert_eq!(fonts.add("Pictures", pictures), Err(Unreadable));
     assert_eq!(fonts.names().collect::<Vec<_>>(), ["A font", Fonts::BUILT_IN, "My font"]);
     let input = Input {
         document: &Document::parse(""),
@@ -736,6 +768,7 @@ fn fonts_are_added_by_name() {
         library: &Library::default(),
         palette: &Palette::default(),
         selection: &Selection::default(),
+        hidden: &Selection::default(),
         place: Place::End,
         fonts: &fonts,
         progress: &|_| {},
@@ -753,4 +786,20 @@ fn long_texts_are_written_quickly() {
     let (text, _) = added("text", &[("text", &"abcdefg@&%".repeat(20))], &[]).unwrap();
     println!("{} lines in {:?}", text.len(), start.elapsed());
     assert!(start.elapsed() < std::time::Duration::from_millis(500), "{:?}", start.elapsed());
+}
+
+/// A setting that depends on one that doesn't count doesn't count either.
+#[test]
+fn only_settings_that_count_are_shown() {
+    let tool = Tool::named("primitive").unwrap();
+    let shown = |look: &str| {
+        let mut setup = tool.usual_setup();
+        let words = [("look", look), ("part", "own"), ("mixed", "true")];
+        setup.extend(words.map(|(name, value)| (name.to_owned(), value.to_owned())));
+        let counts = tool.fields.iter().filter(|field| field.counts(tool.fields, &setup));
+        counts.map(|field| field.id).collect::<Vec<_>>()
+    };
+    assert_eq!(shown("sphere"), ["look", "detail", "clockwise"]);
+    assert_eq!(shown("circle"), ["look", "detail", "part", "segments", "clockwise"]);
+    assert!(shown("torus").contains(&"across"));
 }

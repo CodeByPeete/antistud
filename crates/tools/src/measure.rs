@@ -81,7 +81,7 @@ fn far_end(shape: &Shape) -> Option<(usize, Point)> {
 pub fn with_length(shape: &Shape, length: Decimal) -> Option<Shape> {
     let (at, direction) = far_end(shape).filter(|_| (LENGTHS[0]..=LENGTHS[1]).contains(&length))?;
     let mut shape = shape.clone();
-    shape.points_mut()[at] = tidied(shape.points()[0] + direction * length);
+    shape.points_mut()[at] = exact(shape.points()[0] + direction * length);
     Some(shape)
 }
 
@@ -111,19 +111,21 @@ pub fn with_angle(shape: &Shape, degrees: Decimal, locked: bool) -> Option<Shape
     };
     let angle = radians(degrees);
     let mut shape = shape.clone();
-    shape.points_mut()[2] = tidied(*corner + (along * angle.cos() + across * angle.sin()) * length);
+    shape.points_mut()[2] = exact(*corner + (along * angle.cos() + across * angle.sin()) * length);
     Some(shape)
 }
 
-fn tidied(point: Point) -> Point {
-    point.map(|value| value.tidy(Tidy::Usual))
+/// A calculated point without the last places, where rounding leaves its traces. Everything that people type stays.
+pub fn exact(point: Point) -> Point {
+    const PLACES: i32 = 15;
+    point.map(|value| value.round_places(PLACES).stripped())
 }
 
 /// A line for people that tells what a measuring line shows. Distances along the axes are seen in `axes`.
 pub fn comment(shape: &Shape, axes: &Matrix<Decimal>) -> Option<String> {
     match (shape.kind(), shape.points()) {
         (ShapeKind::Distance, [a, b]) => {
-            let [x, y, z] = tidied(axes.transposed() * (*a - *b)).0;
+            let [x, y, z] = exact(axes.transposed() * (*a - *b)).0;
             Some(format!("0 //~  DIST: {} DX: {x} DY: {y} DZ: {z}", length(shape)?))
         }
         (ShapeKind::Protractor, _) => Some(format!(

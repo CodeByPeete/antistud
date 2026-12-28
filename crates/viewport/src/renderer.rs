@@ -1,5 +1,5 @@
 use std::fmt;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use futures_channel::oneshot;
 use wgpu::{BufferUsages, CurrentSurfaceTexture, TextureFormat, TextureUsages};
@@ -111,7 +111,11 @@ impl Renderer {
     async fn on(adapter: &wgpu::Adapter, format: TextureFormat) -> Result<(Self, Lost), SetupError> {
         let info = adapter.get_info();
         tracing::debug!(name = info.name, backend = %info.backend, ?format, "using graphics chip");
-        let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
+        let most = adapter.limits();
+        let limits = wgpu::Limits {
+            max_buffer_size: most.max_buffer_size,
+            ..wgpu::Limits::downlevel_webgl2_defaults().using_resolution(most)
+        };
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor { required_limits: limits, ..Default::default() })
             .await
@@ -125,6 +129,9 @@ impl Renderer {
                 let _ = lose.send(());
             }
         });
+
+        // Something that is too large is missing in the picture. Without this, everything would end.
+        device.on_uncaptured_error(Arc::new(|error| tracing::error!(%error, "something can't be drawn")));
 
         let chip = Chip { device, queue };
         let drawing = Drawing::new(&chip, format);
@@ -158,14 +165,25 @@ impl Renderer {
         true
     }
 
-    /// Makes a picture without showing it. Nothing comes back if the graphics chip went away meanwhile.
-    pub async fn picture(&mut self, scene: &Scene, view: &View) -> Option<Picture> {
-        let most = self.chip.device.limits().max_texture_dimension_2d;
-        let area = view.frame.area;
-        let [width, height] = [area.x + area.width, area.y + area.height].map(|size| (size as u32).clamp(1, most));
+    /// Makes a picture of this size in pixels without showing it. It is drawn at once, only reading it takes a while:
+    /// on a page with WebGL2 until something else was drawn after it. Nothing comes back if the size is zero or too large for the graphics chip, or if that went away meanwhile.
+    pub fn picture(&mut self, size: [u32; 2], shots: &[Shot<'_>]) -> impl Future<Output = Option<Picture>> + use<> {
+        let drawn = self.drawn(size, shots);
+        let (device, format) = (self.chip.device.clone(), self.format);
+        async move {
+            let (buffer, row) = drawn?;
+            read(&device, &buffer, format, size, row).await
+        }
+    }
+
+    /// Draws a picture into a buffer that can be read, and tells how many bytes a row of it has there.
+    fn drawn(&mut self, [width, height]: [u32; 2], shots: &[Shot<'_>]) -> Option<(wgpu::Buffer, u32)> {
+        if width.min(height) == 0 || width.max(height) > self.chip.device.limits().max_texture_dimension_2d {
+            return None;
+        }
         let usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC;
         let texture = self.chip.texture([width, height], [1, 1], self.format, usage);
-        self.drawing.draw(&self.chip, &texture, &[Shot { scene, view }]);
+        self.drawing.draw(&self.chip, &texture, shots);
 
         let row = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let buffer = self.chip.device.create_buffer(&wgpu::BufferDescriptor {
@@ -182,22 +200,34 @@ impl Renderer {
             texture.size(),
         );
         self.chip.queue.submit([commands.finish()]);
-        let (done, ready) = oneshot::channel();
-        buffer.map_async(wgpu::MapMode::Read, .., move |result| {
-            // Whoever waited may have left.
-            let _ = done.send(result);
-        });
-        // Browsers do this by themselves.
-        self.chip.device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
-        ready.await.ok()?.ok()?;
-        let bytes = buffer.get_mapped_range(..).ok()?;
-        let mut pixels: Vec<u8> =
-            bytes.chunks_exact(row as usize).flat_map(|line| &line[..width as usize * 4]).copied().collect();
-        if self.format == TextureFormat::Bgra8Unorm {
-            pixels.as_chunks_mut::<4>().0.iter_mut().for_each(|pixel| pixel.swap(0, 2));
-        }
-        Some(Picture { width, height, pixels })
+        Some((buffer, row))
     }
+}
+
+/// Reads a picture from a buffer as soon as the graphics chip is done with it.
+async fn read(
+    device: &wgpu::Device,
+    buffer: &wgpu::Buffer,
+    format: TextureFormat,
+    [width, height]: [u32; 2],
+    row: u32,
+) -> Option<Picture> {
+    let (done, ready) = oneshot::channel();
+    buffer.map_async(wgpu::MapMode::Read, .., move |result| {
+        // Whoever waited may have left.
+        let _ = done.send(result);
+    });
+    // A page must not block. WebGPU tells by itself there, and WebGL2 when something else is drawn.
+    let wait = if cfg!(target_arch = "wasm32") { wgpu::PollType::Poll } else { wgpu::PollType::wait_indefinitely() };
+    device.poll(wait).ok()?;
+    ready.await.ok()?.ok()?;
+    let bytes = buffer.get_mapped_range(..).ok()?;
+    let mut pixels: Vec<u8> =
+        bytes.chunks_exact(row as usize).flat_map(|line| &line[..width as usize * 4]).copied().collect();
+    if format == TextureFormat::Bgra8Unorm {
+        pixels.as_chunks_mut::<4>().0.iter_mut().for_each(|pixel| pixel.swap(0, 2));
+    }
+    Some(Picture { width, height, pixels })
 }
 
 async fn instance() -> wgpu::Instance {

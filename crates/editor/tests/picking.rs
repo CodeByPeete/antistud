@@ -50,7 +50,7 @@ fn pick(job: &Job, case: &Case, library: &Library) -> Selection {
         Some("faces") => Aim::Faces,
         Some(_) => Aim::Subparts,
     };
-    table.bench.editor.moves_neighbours = is_on("adjacent");
+    table.bench.viewing.handling.takes_neighbours = is_on("adjacent");
     let from = pair(job, "from").unwrap();
     table.held = Held { control: is_on("ctrl"), alt: is_on("alt"), ..Held::default() };
     table.drag(from, pair(job, "to").unwrap_or(from));

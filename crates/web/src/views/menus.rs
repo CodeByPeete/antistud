@@ -3,14 +3,16 @@ use dioxus::prelude::*;
 use editor::{
     Command, FaceStyle, Group, Layout, LineStyle, SnapSize, SnapValue, TextSide, ViewCount, Viewing, Viewpoint,
 };
+use tools::adding::Rules;
 use tools::measure::Lengths;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlCanvasElement;
 
 use super::canvas::{Canvas, Sample};
-use crate::app::{use_app, use_viewing};
+use crate::app::{Overlay, use_app, use_viewing};
 use crate::controls::{Icon, IconButton, Row, Switch};
 use crate::inputs::Number;
+use crate::popover::Menu;
 
 fn command(id: &str) -> Option<Command> {
     editor::commands().find(|command| command.id == id)
@@ -25,7 +27,7 @@ fn Commands(ids: Vec<&'static str>, #[props(default)] plain: &'static str) -> El
     let viewing = app.viewing.read();
     rsx! {
         for command in ids.into_iter().filter_map(command) {
-            match command.is_on(&app.editor.read(), &viewing) {
+            match command.is_on(&viewing) {
                 Some(on) => rsx! {
                     Switch { key: "{command.id}", label: title(&command), on, onchange: move |_| app.run(command.id) }
                 },
@@ -157,11 +159,15 @@ pub fn DisplayMenu() -> Element {
         }
         h3 { "Also show" }
         div { class: "two",
-            for command in editor::commands().filter(|command| command.id.starts_with("show-")) {
+            // Only what is on or off: other commands begin like this too, such as the one that shows everything again.
+            for (command, on) in editor::commands()
+                .filter(|command| command.id.starts_with("show-"))
+                .filter_map(|command| Some((command, command.is_on(&app.viewing.read())?)))
+            {
                 Switch {
                     key: "{command.id}",
                     label: command.title,
-                    on: command.is_on(&app.editor.read(), &app.viewing.read()).unwrap_or_default(),
+                    on,
                     onchange: move |_| app.run(command.id),
                 }
             }
@@ -177,6 +183,15 @@ pub fn DisplayMenu() -> Element {
                     app.viewing.with_mut(|viewing| viewing.eye_mut().display.grid_scale = scale.max(0.1));
                 },
             }
+        }
+        Row {
+            icon: "colour",
+            text: "Colours of the views",
+            onclick: move |()| app.overlay.with_mut(|overlay| {
+                if let Some(Overlay::Popover(popover)) = overlay {
+                    *popover = popover.then(Menu::Tones);
+                }
+            }),
         }
     }
 }
@@ -349,11 +364,11 @@ fn Sections(group: Group, sections: &'static [Section]) -> Element {
 #[component]
 pub fn AddMenu() -> Element {
     let mut app = use_app();
-    let rules = use_viewing(|viewing| viewing.rules.clone());
-    let rules = rules.read();
+    let near = use_viewing(|viewing| (viewing.merge_distance, viewing.rules.apart));
+    let (on_screen, in_part) = *near.read();
     let near = [
-        ("Merge near points", "pixels on the screen", decimal(rules.apart_on_screen)),
-        ("Merge near points in the part", "LDU", rules.apart),
+        ("Merge near points", "pixels on the screen, 0 for none", Decimal::from(i32::from(on_screen.unwrap_or(0)))),
+        ("Merge near points in the part", "LDU, 0 for none", in_part),
     ];
     let of_group = || editor::commands().filter(|command| command.group == Group::Add);
     rsx! {
@@ -379,7 +394,7 @@ pub fn AddMenu() -> Element {
                 Switch {
                     key: "{command.id}",
                     label: command.title,
-                    on: command.is_on(&app.editor.read(), &app.viewing.read()).unwrap_or_default(),
+                    on: command.is_on(&app.viewing.read()).unwrap_or_default(),
                     onchange: move |_| app.run(command.id),
                 }
             }
@@ -392,12 +407,10 @@ pub fn AddMenu() -> Element {
                 value,
                 step: if at == 0 { Decimal::ONE } else { Decimal::new(1, 3) },
                 onchange: move |(value, _): (Decimal, _)| app.viewing.with_mut(|viewing| {
-                    let mut rules = viewing.rules.clone();
                     match at {
-                        0 => rules.apart_on_screen = value.to_f64().round(),
-                        _ => rules.apart = value,
+                        0 => viewing.merge_distance = Some(value.to_f64() as u16).filter(|pixels| *pixels > 0),
+                        _ => viewing.rules = Rules { apart: value, ..viewing.rules.clone() }.repaired(),
                     }
-                    viewing.rules = rules.repaired();
                 }),
             }
         }
@@ -454,7 +467,7 @@ pub fn SnapMenu() -> Element {
         (SnapValue::Shift, "Move", steps.shift),
         (SnapValue::Turn, "Turn °", steps.turn),
         (SnapValue::Scale, "Scale ×", steps.scale),
-        (SnapValue::Length, "Scale this length step by step, 0 for none", shown.length),
+        (SnapValue::Length, "Scale this length step by step, 0 for none", shown.length.unwrap_or_default()),
     ];
     rsx! {
         for (size, name) in sizes {

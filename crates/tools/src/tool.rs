@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::fmt;
 
 use decimal::Tidy;
@@ -23,6 +24,8 @@ pub struct Input<'a> {
     pub palette: &'a Palette,
     /// What is selected.
     pub selection: &'a Selection,
+    /// What isn't shown. Without the word for it, a tool takes it like everything else.
+    pub hidden: &'a Selection,
     /// Where new lines go.
     pub place: Place,
     /// The fonts for texts, besides the one that is always there.
@@ -103,6 +106,15 @@ pub enum Select {
     These(Selection),
 }
 
+/// What isn't shown afterwards. Everything else is.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hidden {
+    /// Lines the part had before.
+    pub lines: BTreeSet<LineId>,
+    /// New lines, by their positions among all lines the tool added.
+    pub added: BTreeSet<usize>,
+}
+
 /// What a tool answers.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Output {
@@ -110,6 +122,8 @@ pub struct Output {
     pub edit: Edit,
     /// What is selected afterwards.
     pub select: Select,
+    /// What isn't shown afterwards, if the tool changes that.
+    pub hide: Option<Hidden>,
     /// What was made or found, the most important first.
     pub counts: Vec<Count>,
     /// A text to take along, such as a line that isn't complete yet.
@@ -125,13 +139,23 @@ impl Output {
         let line = |id: &LineId| input.document.line(*id);
         edit.changes.retain(|change| match change {
             Change::Replace(id, text) => line(id).is_none_or(|line| line.text() != text),
-            Change::Reshape(id, new) => {
-                line(id).is_none_or(|line| !matches!(line.meaning(), Meaning::Shape(old) if old == new))
-            }
+            Change::Reshape(new) => line(&new.id()).is_none_or(|line| line.meaning() != new.meaning()),
             Change::Remove(_) | Change::Insert(..) => true,
         });
         let counts = vec![Count::new(edit.changes.len(), one, several)];
         Self { edit, counts, ..Self::default() }
+    }
+
+    /// New lines at a place instead of some others. Nothing is selected afterwards.
+    pub fn replacing<T: ToString>(
+        others: impl IntoIterator<Item = LineId>,
+        place: Place,
+        new: impl IntoIterator<Item = T>,
+    ) -> Self {
+        let new: Vec<String> = new.into_iter().map(|line| line.to_string()).collect();
+        let new = (!new.is_empty()).then_some(Change::Insert(place, new));
+        let edit = others.into_iter().map(Change::Remove).chain(new).collect();
+        Self { edit, select: Select::These(Selection::default()), ..Self::default() }
     }
 }
 
@@ -286,6 +310,15 @@ impl Tool {
 
     /// Does the work.
     pub fn run(&self, input: &Input<'_>, setup: &Setup) -> Result<Output, Refusal> {
-        (self.run)(input, setup)
+        let mut output = (self.run)(input, setup)?;
+        let removed = output.edit.changes.iter().filter_map(|change| match change {
+            Change::Remove(line) => Some(*line),
+            _ => None,
+        });
+        let removed: BTreeSet<_> = removed.collect();
+        // What is written before a line only for it goes with it.
+        let all = input.document.with_statements(removed.iter().copied());
+        output.edit.changes.extend(all.difference(&removed).copied().map(Change::Remove));
+        Ok(output)
     }
 }

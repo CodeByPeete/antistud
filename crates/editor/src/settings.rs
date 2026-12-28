@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::{Command, Editor, Viewing};
+use ldraw::{Author, Limits};
+
+use crate::{Command, Editor, Group, Viewing};
 
 /// What the user has chosen and what is still there the next time. Whatever a stored version doesn't know gets its
 /// usual value.
@@ -18,6 +20,10 @@ pub struct Settings {
     pub layouts: Vec<SavedLayout>,
     /// Whether the user was told what the look of the LDraw standard needs.
     pub knows_standard: bool,
+    /// How much a quad may be bent.
+    pub limits: Limits,
+    /// Who makes the parts.
+    pub author: Author,
 }
 
 /// An arrangement of the page that was kept.
@@ -50,11 +56,20 @@ impl Settings {
         }
     }
 
-    /// Which command these keys stand for. Some keys do something else while something is held, so the first one that
-    /// would do something now counts.
+    /// Which command these keys stand for outside of the text. Some keys do something else while something is held, so
+    /// the first one that would do something now counts.
     pub fn command(&self, keys: &str, editor: &Editor) -> Option<Command> {
-        let mut all = crate::commands().filter(|command| self.keys(command).contains(&keys)).peekable();
+        let mut all = self.commands(keys).filter(|command| command.group != Group::Text).peekable();
         let first = all.peek().copied();
         all.find(|command| command.is_ready(editor)).or(first)
+    }
+
+    /// Which command for the text these keys stand for.
+    pub fn text_command(&self, keys: &str) -> Option<Command> {
+        self.commands(keys).find(|command| command.group == Group::Text)
+    }
+
+    fn commands(&self, keys: &str) -> impl Iterator<Item = Command> {
+        crate::commands().filter(move |command| self.keys(command).contains(&keys))
     }
 }

@@ -48,8 +48,11 @@ pub fn Search() -> Element {
     let editor = app.editor.read();
     let files = editor.library().files().filter(|file| !wanted.is_empty() && file.path.contains(&*wanted));
     let mut commands: Vec<_> = editor::commands().filter(is_wanted).collect();
-    // What begins with the wanted words is meant more often than what only has them somewhere.
-    commands.sort_by_key(|command| !command.title.to_lowercase().starts_with(&wanted));
+    // What is called just so comes first, then what begins with the wanted words.
+    commands.sort_by_key(|command| {
+        let title = command.title.to_lowercase();
+        (title != wanted, !title.starts_with(&wanted))
+    });
     let found: Vec<Found> =
         commands.into_iter().map(Found::Command).chain(files.take(MOST_FILES).cloned().map(Found::File)).collect();
     let mut run = move |found: &Found| {
@@ -126,7 +129,8 @@ pub fn Ask(id: String) -> Element {
         command.map(|command| command.usual_setup(&app.editor.peek(), &app.viewing.peek())).unwrap_or_default()
     });
     let Some(command) = command else { return rsx! {} };
-    let mut run = move || {
+    let run = move |event: FormEvent| {
+        event.prevent_default();
         app.overlay.set(None);
         app.run_with(command.id, &setup.read());
     };
@@ -138,28 +142,23 @@ pub fn Ask(id: String) -> Element {
     };
     rsx! {
         div { class: "palette on", onclick: move |_| app.overlay.set(None),
-            div {
+            form {
                 class: "palette-box ask",
                 role: "dialog",
                 aria_label: command.title,
                 onclick: |event| event.stop_propagation(),
                 onkeydown: press,
+                onsubmit: run,
                 onmounted: |event| focus_first(&event),
                 tabindex: -1,
-                form {
-                    onsubmit: move |event| {
-                        event.prevent_default();
-                        run();
-                    },
-                    h3 { class: "title", "{command.title}" }
-                    Fields {
-                        fields: command.fields(),
-                        setup: setup.read().clone(),
-                        onchange: move |(field, value): (&str, String)| drop(setup.write().insert(field.to_owned(), value)),
-                    }
-                    div { class: "field",
-                        button { class: "apply", r#type: "submit", "{command.title}" }
-                    }
+                h3 { class: "title", "{command.title}" }
+                Fields {
+                    fields: command.fields(),
+                    setup: setup.read().clone(),
+                    onchange: move |(field, value): (&str, String)| drop(setup.write().insert(field.to_owned(), value)),
+                }
+                div { class: "field",
+                    button { class: "apply", r#type: "submit", "{command.title}" }
                 }
             }
         }

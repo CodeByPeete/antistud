@@ -1,12 +1,13 @@
 //! Finding what is under the pointer or in a rectangle, and selecting it.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-use ldraw::{Drawn, LineId, Meaning, Placed, Point, Shape, ShapeKind, flatten_lines};
+use ldraw::{Drawn, LineId, Meaning, Point, Shape, ShapeKind};
 use mesh::Vector;
 use tools::{Kinds, Selecting, Selection, keyed};
 use viewport::{Covering, Hit, HitKind, Layer, Scene, View};
 
+use crate::contents::kind_name;
 use crate::history::{Moment, Step};
 use crate::{Aim, Editor, Part, Problem, Stage, Viewing};
 
@@ -51,9 +52,7 @@ impl Stage {
     /// What a place of a view holds, as the pointer looks for it. Nothing if none of its kinds can be selected, so that
     /// the selection stays as it is. `eye` is the place of the view in [`Viewing::eyes`].
     pub fn pick(&self, editor: &Editor, viewing: &Viewing, eye: usize, view: &View, zone: Zone) -> Option<Selection> {
-        let kinds = viewing.kinds;
-        let search =
-            Search { scene: self.scene(), part: editor.part()?, editor, view, covering: covering(viewing, eye), kinds };
+        let (kinds, search) = (viewing.kinds, self.search(editor, viewing, eye, view, viewing.kinds)?);
         let zone = zone.settled();
         match viewing.aim {
             Aim::Points => kinds.points.then(|| search.points(zone, viewing.eyes[eye].display.control_points)),
@@ -66,17 +65,27 @@ impl Stage {
     /// Where a solid body is under the pointer, if it is in front of everything else. No line has its surfaces.
     pub(crate) fn body_at(&self, part: &Part, view: &View, [x, y]: [f64; 2]) -> Option<Vector> {
         let hit = self.scene().face_at(view, x, y, Covering::Every)?;
-        let (line, place) = of(&hit);
+        let (line, place) = line_of(&hit);
         (place.is_none() && !matches!(meaning(part, &line)?, Meaning::Shape(_))).then_some(hit.at)
     }
 
     /// The points in a place of a view, whatever the pointer looks for.
     pub fn points(&self, editor: &Editor, viewing: &Viewing, eye: usize, view: &View, zone: Zone) -> Vec<Point> {
-        let Some(part) = editor.part() else { return Vec::new() };
-        let search =
-            Search { scene: self.scene(), part, editor, view, covering: covering(viewing, eye), kinds: Kinds::ALL };
+        let Some(search) = self.search(editor, viewing, eye, view, Kinds::ALL) else { return Vec::new() };
         let found = search.points(zone.settled(), viewing.eyes[eye].display.control_points);
         found.points.into_values().collect()
+    }
+
+    fn search<'a>(
+        &'a self,
+        editor: &'a Editor,
+        viewing: &Viewing,
+        eye: usize,
+        view: &'a View,
+        kinds: Kinds,
+    ) -> Option<Search<'a>> {
+        let part = editor.parts().iter().find(|part| Some(part.id()) == self.part)?;
+        Some(Search { scene: self.scene(), part, editor, view, covering: covering(viewing, eye), kinds })
     }
 }
 
@@ -108,18 +117,26 @@ const ANGLE: HitKind = HitKind::Stroke(Layer::Angle);
 impl Search<'_> {
     /// Where the zone is a rectangle, everything that is all inside; else what is nearest, with all that is right there.
     fn hits(&self, zone: Zone, reach: f64, kinds: &[HitKind]) -> Vec<Hit> {
+        let kinds = self.drawn(kinds);
+        match zone {
+            Zone::Within(corners) => self.scene.within(self.view, corners, &kinds, self.covering),
+            Zone::At(x, y) => self.nearest(self.scene.strokes_at(self.view, [x, y], reach, &kinds, self.covering)),
+        }
+    }
+
+    /// Those of some kinds that the view shows. Points can also be found where they aren't drawn.
+    fn drawn(&self, kinds: &[HitKind]) -> Vec<HitKind> {
         let is_drawn = |kind: &HitKind| match kind {
             HitKind::Stroke(layer @ (Layer::Edge | Layer::Conditional | Layer::Distance | Layer::Angle)) => {
                 self.view.look.strokes.iter().any(|style| style.layer == *layer)
             }
             _ => true,
         };
-        let kinds: Vec<_> = kinds.iter().copied().filter(is_drawn).collect();
-        let [x, y] = match zone {
-            Zone::Within(corners) => return self.scene.within(self.view, corners, &kinds, self.covering),
-            Zone::At(x, y) => [x, y],
-        };
-        let mut hits = self.scene.strokes_at(self.view, [x, y], reach, &kinds, self.covering);
+        kinds.iter().copied().filter(is_drawn).collect()
+    }
+
+    /// The first of some hits, with all that are at the same place on the screen.
+    fn nearest(&self, mut hits: Vec<Hit>) -> Vec<Hit> {
         if let Some(first) = hits.first().map(|hit| self.place(hit)) {
             hits.retain(|hit| (self.place(hit) - first).length() <= SAME);
         }
@@ -135,64 +152,92 @@ impl Search<'_> {
     fn points(&self, zone: Zone, with_controls: bool) -> Selection {
         let kinds = [POINT, HitKind::Control];
         let hits = self.hits(zone, REACH, if with_controls { &kinds } else { &kinds[..1] });
-        let shapes = self.exact(&hits);
+        let inner = self.inner(&hits);
         let points = hits.iter().filter_map(|hit| {
             // The picture only knows rounded coordinates.
             let distance = |point: &&Point| (point.real() - hit.at).length();
-            shapes.get(&of(hit))?.points().iter().min_by(|a, b| distance(a).total_cmp(&distance(b)))
+            let point = self.shape(hit, &inner)?.points().iter().min_by(|a, b| distance(a).total_cmp(&distance(b)))?;
+            // A tool that shows what it would do shows points where the part has none yet.
+            let is_changed = self.part.answer().is_some_and(|answer| answer.changed.contains(&line_of(hit).0));
+            (!is_changed || hit.is_at(point.real())).then_some(point)
         });
         Selection { points: keyed(points.copied()), ..Selection::default() }
     }
 
     /// Edges or surfaces.
     fn shapes(&self, zone: Zone, are_faces: bool) -> Selection {
-        let meeting = self.hits(zone, ON, &[POINT]);
-        let is_one = meeting.windows(2).all(|pair| (pair[0].at - pair[1].at).length() < 0.001);
-        let hits = match (&meeting[..], zone) {
-            ([first, ..], _) if is_one => {
-                let edges = [EDGE, CONDITIONAL, HitKind::Control, DISTANCE];
-                self.scene.at_point(self.view, first.at, if are_faces { &[HitKind::Face, ANGLE] } else { &edges })
-            }
-            ([], Zone::Within(_)) => Vec::new(),
-            _ if !are_faces => self.hits(zone, REACH, &[EDGE, CONDITIONAL, DISTANCE]),
-            (_, Zone::Within(_)) => self.hits(zone, REACH, &[HitKind::Face, ANGLE]),
-            (_, Zone::At(x, y)) => {
+        let kinds: &[HitKind] = if are_faces { &[HitKind::Face, ANGLE] } else { &[EDGE, CONDITIONAL, DISTANCE] };
+        let hits = match zone {
+            Zone::At(x, y) => self.meeting(zone, are_faces).unwrap_or_else(|| {
+                if !are_faces {
+                    return self.hits(zone, REACH, kinds);
+                }
                 let face = self.scene.face_at(self.view, x, y, self.covering);
                 face.map_or_else(|| self.hits(zone, REACH, &[ANGLE]), |face| vec![face])
+            }),
+            Zone::Within([a, b]) => {
+                let is_inside = |point: &Point| {
+                    let place = self.view.frame.project(point.real());
+                    [0, 1].iter().all(|&axis| (a[axis].min(b[axis])..=a[axis].max(b[axis])).contains(&place[axis]))
+                };
+                let mut hits = self.hits(zone, REACH, kinds);
+                // An angle is drawn as several strokes, but is only inside with all three points.
+                hits.retain(|hit| match meaning(self.part, &line_of(hit).0) {
+                    Some(Meaning::Shape(shape)) if hit.kind == ANGLE => shape.points().iter().all(is_inside),
+                    _ => true,
+                });
+                if hits.is_empty() { self.meeting(zone, are_faces).unwrap_or_default() } else { hits }
             }
         };
-        let shapes = self.exact(&hits);
-        let mut found = Selection::default();
-        for hit in &hits {
-            let Some(kind) = shapes.get(&of(hit)).map(|shape| shape.kind()) else { continue };
-            let is_face = kind.is_face() || kind == ShapeKind::Protractor;
-            if is_face == are_faces && self.kinds.has(kind) {
-                match of(hit) {
-                    (line, None) => found.lines.insert(line),
-                    (line, Some(place)) => found.inside.insert((line, place)),
-                };
-            }
+        let inner = self.inner(&hits);
+        let takes = |hit: &&Hit| {
+            let Some(kind) = self.shape(hit, &inner).map(|shape| shape.kind()) else { return false };
+            (kind.is_face() || kind == ShapeKind::Protractor) == are_faces && self.kinds.has(kind)
+        };
+        let found: Vec<_> = hits.iter().filter(takes).map(line_of).collect();
+        Selection {
+            lines: found.iter().filter(|(_, place)| place.is_none()).map(|(line, _)| *line).collect(),
+            inside: found.iter().filter_map(|(line, place)| Some((*line, (*place)?))).collect(),
+            ..Selection::default()
         }
-        found
+    }
+
+    /// Everything that meets in the only point that is there.
+    fn meeting(&self, zone: Zone, are_faces: bool) -> Option<Vec<Hit>> {
+        let points = self.hits(zone, ON, &[POINT]);
+        let first = points.first()?.at;
+        let mut kinds = self.drawn(if are_faces { &[HitKind::Face, ANGLE] } else { &[EDGE, CONDITIONAL, DISTANCE] });
+        if kinds.contains(&CONDITIONAL) {
+            kinds.push(HitKind::Control);
+        }
+        let is_one = points.iter().all(|point| point.is_at(first));
+        is_one.then(|| self.scene.at_point(self.view, first, &kinds))
     }
 
     /// A rectangle takes files of which it holds a whole shape, or their points if they have nothing else.
     fn subparts(&self, zone: Zone) -> Selection {
         let kinds = [HitKind::Face, EDGE, CONDITIONAL, POINT];
         let files = |hits: Vec<Hit>| -> BTreeSet<LineId> {
-            hits.iter().map(|hit| of(hit).0).filter(|line| is_whole(self.part, line)).collect()
+            hits.iter().map(|hit| line_of(hit).0).filter(|line| is_whole(self.part, line)).collect()
         };
         let lines = match zone {
             Zone::At(x, y) => {
+                let near = |reach| {
+                    let kinds = self.drawn(&kinds[1..]);
+                    let mut hits = self.scene.strokes_at(self.view, [x, y], reach, &kinds, self.covering);
+                    hits.retain(|hit| is_whole(self.part, &line_of(hit).0));
+                    self.nearest(hits)
+                };
                 let face = self.scene.face_at(self.view, x, y, self.covering);
-                let hits: Vec<_> = self.hits(zone, ON, &kinds[1..]).into_iter().chain(face).collect();
-                files(if hits.is_empty() { self.hits(zone, REACH, &kinds[1..]) } else { hits })
+                let lines = files(near(ON).into_iter().chain(face).collect());
+                if lines.is_empty() { files(near(REACH)) } else { lines }
             }
             Zone::Within(_) => {
                 let mut lines = files(self.hits(zone, REACH, &kinds[..3]));
                 let mut others = files(self.hits(zone, REACH, &kinds[3..]));
                 others.retain(|line| !lines.contains(line));
-                for placed in self.behind(&others).iter().filter(|placed| placed.shape.kind() != ShapeKind::Vertex) {
+                let shapes = self.editor.flattened(self.part, &others);
+                for placed in shapes.iter().filter(|placed| placed.shape.kind() != ShapeKind::Vertex) {
                     others.remove(&placed.line);
                 }
                 lines.append(&mut others);
@@ -202,31 +247,29 @@ impl Search<'_> {
         Selection { lines, ..Selection::default() }
     }
 
-    /// All shapes that come with some lines.
-    fn behind(&self, lines: &BTreeSet<LineId>) -> Vec<Placed> {
-        if lines.is_empty() {
-            return Vec::new();
-        }
-        flatten_lines(self.part.document(), self.part.file(), self.editor.library(), &|line| lines.contains(&line))
-            .shapes
+    /// The shapes behind lines of the part that were hit.
+    fn inner(&self, hits: &[Hit]) -> HashMap<(LineId, u32), Shape> {
+        let hits = hits.iter().map(line_of);
+        let hits: HashSet<_> = hits.filter_map(|(line, place)| Some((line, place?))).collect();
+        let shapes = self.editor.flattened(self.part, &hits.iter().map(|(line, _)| *line).collect());
+        let shapes = shapes.into_iter().filter_map(|placed| Some(((placed.line, placed.inside?), placed.shape)));
+        shapes.filter(|(key, _)| hits.contains(key)).collect()
     }
 
-    /// The shapes that were hit, with exact coordinates. What a tool only shows isn't there.
-    fn exact(&self, hits: &[Hit]) -> HashMap<(LineId, Option<u32>), Shape> {
-        let hits: BTreeSet<_> = hits.iter().map(of).collect();
-        let own =
-            hits.iter().filter(|(_, place)| place.is_none()).filter_map(|key| match meaning(self.part, &key.0)? {
-                Meaning::Shape(shape) => Some((*key, Shape::clone(shape))),
+    /// The shape that was hit, with exact coordinates. Nothing if it is only shown by a tool.
+    fn shape<'b>(&'b self, hit: &Hit, inner: &'b HashMap<(LineId, u32), Shape>) -> Option<&'b Shape> {
+        match line_of(hit) {
+            (line, Some(place)) => inner.get(&(line, place)),
+            (line, None) => match meaning(self.part, &line)? {
+                Meaning::Shape(shape) => Some(shape),
                 _ => None,
-            });
-        let files: BTreeSet<_> = hits.iter().filter(|(_, place)| place.is_some()).map(|(line, _)| *line).collect();
-        let shapes = self.behind(&files).into_iter().map(|placed| ((placed.line, placed.inside), placed.shape));
-        own.chain(shapes.filter(|(key, _)| hits.contains(key))).collect()
+            },
+        }
     }
 }
 
 /// The line that something belongs to, and which of the shapes behind that line it is.
-fn of(hit: &Hit) -> (LineId, Option<u32>) {
+fn line_of(hit: &Hit) -> (LineId, Option<u32>) {
     (LineId::from_number(hit.tag.0), hit.inside.and_then(|tag| u32::try_from(tag.0).ok()))
 }
 
@@ -242,7 +285,7 @@ pub(crate) fn is_whole(part: &Part, line: &LineId) -> bool {
 
 impl Editor {
     /// Selects what was picked in a view. That is a step for undo, unless something was undone that would be lost.
-    pub fn select_by_hand(&mut self, picked: Selection, combine: Combine) -> Result<(), Problem> {
+    pub fn select_by_hand(&mut self, viewing: &Viewing, picked: Selection, combine: Combine) -> Result<(), Problem> {
         let part = self.part().ok_or(Problem::NoPart)?;
         let mut before = if combine == Combine::Replace { Selection::default() } else { part.selection().clone() };
         // A picture behind the part is only worked on until something else is done.
@@ -250,15 +293,16 @@ impl Editor {
         if combine != Combine::Add {
             self.divide(&mut before, &picked);
         }
-        let mut gone = if combine == Combine::Replace { Selection::default() } else { before.common(&picked) };
+        let mut gone = before.common(&picked);
         if combine == Combine::Add {
             gone.lines.retain(|line| is_whole(part, line));
             gone = Selection { lines: gone.lines, ..Selection::default() };
         }
-        let has_points = !picked.points.is_empty();
+        // No shape has only one point.
+        let has_new_points = !picked.points.is_empty() && picked.points.len() + before.points.len() > 1;
         before.add(picked);
         before.remove(&gone);
-        if self.moves_neighbours && has_points {
+        if viewing.handling.takes_neighbours && has_new_points {
             let selecting = Selecting::new(part.document(), part.file(), self.library(), &before, part.hidden());
             before = selecting.completed();
         }
@@ -270,13 +314,17 @@ impl Editor {
         let Some(part) = self.part() else { return };
         let lines: BTreeSet<_> = picked.inside.iter().map(|(line, _)| *line).collect();
         let lines: BTreeSet<_> = lines.intersection(&selection.lines).copied().collect();
-        if !lines.is_empty() {
-            let shapes =
-                flatten_lines(part.document(), part.file(), self.library(), &|line| lines.contains(&line)).shapes;
-            let shapes = shapes.iter().filter(|placed| placed.shape.kind() != ShapeKind::Vertex);
-            selection.lines.retain(|line| !lines.contains(line));
-            selection.inside.extend(shapes.filter_map(|placed| Some((placed.line, placed.inside?))));
-        }
+        let shapes = self.flattened(part, &lines);
+        let shapes = shapes.iter().filter(|placed| placed.shape.kind() != ShapeKind::Vertex);
+        selection.lines.retain(|line| !lines.contains(line));
+        selection.inside.extend(shapes.filter_map(|placed| Some((placed.line, placed.inside?))));
+    }
+
+    /// Selects all lines of a kind, see [`Contents::kinds`](crate::Contents::kinds).
+    pub fn select_kind(&mut self, name: &str) -> Result<(), Problem> {
+        let lines = self.part().ok_or(Problem::NoPart)?.document().lines();
+        let lines = lines.filter(|line| kind_name(line.meaning()) == name).map(|line| line.id()).collect();
+        self.select(Selection { lines, ..Selection::default() })
     }
 
     /// Selects something else as a step for undo, unless something was undone that would be lost.
@@ -287,6 +335,7 @@ impl Editor {
         }
         if *part.selection() != selection {
             part.change(Moment { selection, ..part.history.now().clone() }, Step::New);
+            part.follow_selection();
         }
         Ok(())
     }

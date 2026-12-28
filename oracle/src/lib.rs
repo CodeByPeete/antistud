@@ -40,6 +40,8 @@ pub struct Job {
 pub enum Shows {
     /// The text of the part.
     Part,
+    /// The text of the part without the lines that aren't shown.
+    Shown,
     /// What is selected, but for solid bodies.
     Selection,
     /// Which solid bodies are selected. The original keeps them apart.
@@ -110,9 +112,10 @@ pub fn jobs(tool: &str) -> Vec<Job> {
     let line = |line: &str| {
         let mut words = line.split('\t');
         let (name, file) = (words.next()?.to_owned(), words.next()?);
-        let input = match file.strip_prefix("library/") {
-            Some(file) => reference().join("library").join(file),
-            None => reference().join("original/test").join(file),
+        let input = match file.split_once('/') {
+            Some(("library", file)) => reference().join("library").join(file),
+            Some(("samples", _)) => Path::new(env!("CARGO_MANIFEST_DIR")).join(file),
+            _ => reference().join("original/test").join(file),
         };
         let tool = words.next()?.to_owned();
         let settings = words.filter_map(|word| word.split_once('=')).map(|(a, b)| (a.into(), b.into()));
@@ -127,6 +130,7 @@ pub fn jobs(tool: &str) -> Vec<Job> {
         let points = points.collect();
         let shows = match settings.remove("result").as_deref() {
             None => Shows::Part,
+            Some("shown") => Shows::Shown,
             Some("selection") => Shows::Selection,
             Some("bodies") => Shows::Bodies,
             Some("handle") => Shows::Handle,

@@ -6,7 +6,7 @@ mod common;
 use common::Bench;
 use decimal::Decimal;
 use editor::{Act, Adding, Addition, Held, SnapSize, SnapValue, Step, Touch, Viewing};
-use ldraw::{Colour, Document, Drawn, Point};
+use ldraw::{Colour, Document, Drawn, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
 use oracle::Job;
 use tools::{Axes, Selection, keyed};
@@ -164,7 +164,7 @@ fn steps_move_everything_to_the_same_places() {
         bench.viewing.snap.set(SnapValue::Scale, snap[3]);
         bench.viewing.handling.axes = Axes(['X', 'Y', 'Z'].map(|axis| setting("axes", "").contains(axis)));
         bench.viewing.handling.is_global = is_set(job, "global");
-        bench.editor.moves_neighbours = is_set(job, "adjacent");
+        bench.viewing.handling.takes_neighbours = is_set(job, "adjacent");
         let id = ["step-forward", "step-back", "copy-forward", "copy-back"];
         let id = id[usize::from(is_set(job, "back")) + 2 * usize::from(is_set(job, "copy"))];
         for _ in 0..setting("times", "1").parse().unwrap() {
@@ -176,13 +176,13 @@ fn steps_move_everything_to_the_same_places() {
 /// What a job adds.
 fn addition(job: &Job) -> Addition {
     match job.settings["kind"].as_str() {
-        "point" => Addition::Point,
-        "line" => Addition::Line,
-        "distance" => Addition::Distance,
-        "triangle" => Addition::Triangle,
-        "angle" => Addition::Angle,
-        "quad" => Addition::Quad,
-        _ => Addition::Conditional,
+        "point" => Addition::Shape(ShapeKind::Vertex),
+        "line" => Addition::Shape(ShapeKind::Line),
+        "distance" => Addition::Shape(ShapeKind::Distance),
+        "triangle" => Addition::Shape(ShapeKind::Triangle),
+        "angle" => Addition::Shape(ShapeKind::Protractor),
+        "quad" => Addition::Shape(ShapeKind::Quad),
+        _ => Addition::Shape(ShapeKind::Conditional),
     }
 }
 
@@ -210,7 +210,7 @@ fn pressed_points_make_the_same_shapes() {
         bench.viewing.rules.colour = colour.unwrap_or(Colour::MAIN);
         for point in points(&job.settings["at"]) {
             let camera = Camera { scale: 10.0, centre: point.real(), ..bench.viewing.eye().camera };
-            let is_point = addition(job) == Addition::Point;
+            let is_point = addition(job) == Addition::Shape(ShapeKind::Vertex);
             press(bench, camera, &[point], is_point.then_some([0.0; 2]));
         }
     });
@@ -226,7 +226,8 @@ fn rectangles_use_the_same_points() {
         let (from, to, scale) = (numbers("from"), numbers("to"), numbers("scale")[0]);
         bench.viewing.adding = Some(Adding::new(addition(job)));
         if let Some(pixels) = job.settings.get("pixels") {
-            bench.viewing.rules.apart_on_screen = pixels.parse().unwrap();
+            // One pixel stands for none in the original.
+            bench.viewing.merge_distance = Some(pixels.parse().unwrap()).filter(|pixels| *pixels > 1);
         }
         if let Some(apart) = job.settings.get("apart") {
             bench.viewing.rules.apart = apart.parse().unwrap();
@@ -248,8 +249,8 @@ fn rectangles_use_the_same_points() {
 #[ignore = "needs oracle/setup"]
 fn the_same_lines_are_deleted() {
     compare_parts("delete", 1e-6, |bench, job| {
-        bench.editor.moves_neighbours = is_set(job, "adjacent");
-        bench.editor.delete().unwrap();
+        bench.viewing.handling.takes_neighbours = is_set(job, "adjacent");
+        bench.editor.delete(&bench.viewing).unwrap();
     });
 }
 
@@ -267,25 +268,25 @@ fn the_same_lines_are_copied() {
 #[test]
 #[ignore = "needs oracle/setup"]
 fn typed_numbers_change_lines_in_the_same_way() {
-    compare_parts("fields", 5e-5, |bench, job| {
+    compare("fields", |bench, job| {
         let document = bench.editor.part().unwrap().document().clone();
         let at = job.settings.get("line").map_or(document.len(), |number| number.parse().unwrap()) - 1;
         let line = bench.line(at);
-        bench.editor.moves_neighbours = is_set(job, "adjacent");
+        bench.viewing.handling.takes_neighbours = is_set(job, "adjacent");
         let number = |name: &str| job.settings.get(name).map(|value| value.parse::<Decimal>().unwrap());
         let result = if let Some(degrees) = number("angle") {
-            bench.editor.set_angle(line, degrees, is_set(job, "locked"), Step::New)
+            bench.editor.set_angle(&bench.viewing, line, degrees, is_set(job, "locked"), Step::New)
         } else if let Some(length) = number("length") {
-            bench.editor.set_length(line, length, Step::New)
+            bench.editor.set_length(&bench.viewing, line, length, Step::New)
         } else {
             let numbers = points(&job.settings["numbers"]);
-            let shape = tools::drawn(document.line(line).unwrap().meaning()).map(|(shape, _)| shape.points().to_vec());
+            let shape = document.line(line).unwrap().meaning().shape().map(|shape| shape.points().to_vec());
             match shape {
                 Some(before) => {
                     let mut changed = (0..before.len()).filter(|at| before[*at] != numbers[*at]);
                     let at = changed.next().unwrap();
                     assert_eq!(changed.next(), None, "only one point changes at a time");
-                    bench.editor.set_point(line, at, numbers[at], Step::New)
+                    bench.editor.set_point(&bench.viewing, line, at, numbers[at], Step::New)
                 }
                 None => {
                     let matrix = Matrix([numbers[1], numbers[2], numbers[3]]);
@@ -295,5 +296,45 @@ fn typed_numbers_change_lines_in_the_same_way() {
         };
         // What can't be done leaves the part as it was.
         let _refused = result.is_err();
+        // Its sines are 32-bit floats.
+        job.differences(&bench.text(), if job.settings.contains_key("angle") { 5e-5 } else { 1e-9 })
     });
+}
+
+/// Lets a tool work on the lines that are marked in the text, or on the point that is selected alone.
+fn apply_to_text(bench: &mut Bench, job: &Job, tool: &str, settings: &[(&str, &str)]) {
+    if let Some(lines) = job.lines.as_ref().filter(|lines| !lines.is_empty()) {
+        let [first, last] = [lines.first(), lines.last()].map(|number| *number.unwrap());
+        bench.editor.put_cursor(first - 1..last, 0).unwrap();
+    } else if job.points.is_empty() {
+        let all = bench.editor.part().unwrap().document().len();
+        bench.editor.put_cursor(0..all, 0).unwrap();
+    }
+    let tool = tools::TOOLS.iter().find(|own| own.id == tool).unwrap();
+    let mut setup = tool.usual_setup();
+    let given = settings.iter().filter_map(|(name, own)| Some(((*own).to_owned(), job.settings.get(*name)?.clone())));
+    setup.extend(given);
+    bench.editor.apply_now(tool, setup).unwrap();
+}
+
+/// proves: GEA-173 GEA-174 GEA-176
+#[test]
+#[ignore = "needs oracle/setup"]
+fn marked_lines_of_the_text_are_rounded_and_turned_around() {
+    // Marked lines are neighbours of each other.
+    let is_marked = |job: &Job| {
+        let lines = job.lines.iter().flatten().collect::<Vec<_>>();
+        lines.windows(2).all(|pair| pair[0] + 1 == *pair[1])
+    };
+    let names =
+        [("coordinates", "coordinates"), ("matrices", "matrices"), ("axes", "axes"), ("adjacent", "neighbours")];
+    for (theirs, tool, settings) in [("round", "round", &names[..]), ("winding", "flip", &[])] {
+        compare(theirs, |bench, job| {
+            if !is_marked(job) {
+                return Vec::new();
+            }
+            apply_to_text(bench, job, tool, settings);
+            job.differences(&bench.text(), 0.0)
+        });
+    }
 }

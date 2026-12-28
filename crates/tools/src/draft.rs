@@ -3,7 +3,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use ldraw::{Change, Edit, LineId, Place, Point, Shape, ShapeKind};
 use mesh::VertexKey;
 
-use crate::reshaped;
 use crate::settings::choice;
 use crate::sound::{rounded_point, sound};
 use crate::tool::{Input, Refusal};
@@ -283,8 +282,8 @@ impl Draft {
     }
 
     /// Makes the shapes of files the part's own, in the place of the lines that use them. The part may count its corners
-    /// `clockwise` where the file doesn't. Tells which of the lines had shapes.
-    pub fn take_apart(&mut self, files: &HashMap<LineId, Option<bool>>) -> BTreeSet<LineId> {
+    /// `clockwise` where the file doesn't. Tells how many of the lines had shapes.
+    pub fn take_apart(&mut self, files: &HashMap<LineId, Option<bool>>) -> usize {
         let mut apart = BTreeSet::new();
         for id in 0..self.pieces.len() {
             let piece = &mut self.pieces[id];
@@ -297,8 +296,9 @@ impl Draft {
             }
             apart.insert(line);
         }
-        self.others.extend(apart.iter().map(|line| Change::Remove(*line)));
-        apart
+        let count = apart.len();
+        self.others.extend(apart.into_iter().map(Change::Remove));
+        count
     }
 
     /// Changes a shape. It keeps its line.
@@ -372,7 +372,7 @@ impl Draft {
     pub fn finish(self) -> Edit {
         let shapes = self.pieces.into_iter().filter_map(|piece| match piece.source {
             Source::Line(line) if piece.gone => Some(Change::Remove(line)),
-            Source::Line(line) if piece.changed => Some(reshaped(line, piece.shape, false)),
+            Source::Line(line) if piece.changed => Some(Change::Replace(line, piece.shape.to_string())),
             Source::Tool(line) if !piece.gone => {
                 Some(Change::Insert(Place::After(line), vec![piece.shape.to_string()]))
             }

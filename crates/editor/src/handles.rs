@@ -4,13 +4,13 @@ use decimal::Decimal;
 use mesh::{Placement, Vector};
 use serde::{Deserialize, Serialize};
 use tools::Axes;
+use tools::measure::exact;
 use viewport::Frame;
 
 use crate::snap::whole;
 use crate::{Act, Editor, Form, Role, Sketch, Snap, Viewing};
 
 pub use motion::Motion;
-use motion::exact;
 
 /// How things are moved by hand.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -19,7 +19,9 @@ pub struct Handling {
     /// Whether the axes of the part count, and not those of the pivot.
     #[serde(skip)]
     pub is_global: bool,
-    /// Whether neighbours still move after something was pasted.
+    /// Whether shapes follow when a point they share is moved.
+    pub takes_neighbours: bool,
+    /// Whether they still do after something was pasted.
     pub keeps_neighbours: bool,
     /// The axes that were chosen for the arrow keys. Without any, those of the handle that was touched last count.
     #[serde(skip)]
@@ -67,6 +69,16 @@ pub struct HandleLook {
     pub all: f64,
 }
 
+impl HandleLook {
+    /// The same with numbers that make sense. For what comes from outside.
+    pub(crate) fn repaired(self) -> Self {
+        let Self { line, head, box_size, middle, outer, ring, all } = self;
+        let [line, head, box_size, middle, outer, ring, all] =
+            [line, head, box_size, middle, outer, ring, all].map(|size| size.clamp(0.1, 10.0));
+        Self { line, head, box_size, middle, outer, ring, all }
+    }
+}
+
 impl Default for HandleLook {
     fn default() -> Self {
         Self { line: 1.0, head: 1.0, box_size: 1.0, middle: 1.0, outer: 1.0, ring: 1.0, all: 1.0 }
@@ -78,10 +90,8 @@ impl Default for HandleLook {
 pub enum Handle {
     /// Moves along one, two or three axes.
     Move(Axes),
-    /// Turns around an axis.
-    Turn(usize),
-    /// Turns around the direction to the viewer.
-    Roll,
+    /// Turns around an axis, or with all of them around the direction to the viewer.
+    Turn(Axes),
     /// Scales along one, two or three axes.
     Scale(Axes),
     /// Moves across the picture, straight or diagonally. It has no picture: it can be dragged anywhere.
@@ -100,12 +110,10 @@ impl Handle {
 
     /// The same kind of movement on other axes. Around several axes at once means around the direction to the viewer.
     pub fn on(self, axes: Axes) -> Self {
-        let mut each = axes.each();
-        match (self, each.next(), each.next()) {
-            (Self::Turn(_) | Self::Roll, Some(axis), None) => Self::Turn(axis),
-            (Self::Turn(_) | Self::Roll, ..) => Self::Roll,
-            (Self::Scale(_), ..) => Self::Scale(axes),
-            (Self::Move(_) | Self::Pan, ..) => Self::Move(axes),
+        match self {
+            Self::Turn(_) => Self::Turn(if axes.each().count() == 1 { axes } else { Axes::ALL }),
+            Self::Scale(_) => Self::Scale(axes),
+            Self::Move(_) | Self::Pan => Self::Move(axes),
         }
     }
 
@@ -117,9 +125,7 @@ impl Handle {
     /// The axes it works on.
     pub fn axes(self) -> Axes {
         match self {
-            Self::Move(axes) | Self::Scale(axes) => axes,
-            Self::Turn(axis) => Axes::only(axis),
-            Self::Roll => Axes::ALL,
+            Self::Move(axes) | Self::Scale(axes) | Self::Turn(axes) => axes,
             Self::Pan => Axes::NONE,
         }
     }
@@ -234,13 +240,8 @@ impl Handles {
     /// All handles that can be seen, those that win where several are at the same place first, and what is touched to
     /// hold them.
     fn all(&self) -> Vec<(Handle, Vec<[f64; 2]>)> {
-        let (moves, turns, scales) = match self.act {
-            Act::Select => (false, false, false),
-            Act::Move => (true, false, false),
-            Act::Rotate => (false, true, false),
-            Act::Scale => (false, false, true),
-            Act::All => (true, true, true),
-        };
+        let does = |act| self.act == act || self.act == Act::All;
+        let (moves, turns, scales) = (does(Act::Move), does(Act::Rotate), does(Act::Scale));
         let mut all = Vec::new();
         if moves != scales {
             let handle = if moves { Handle::Move } else { Handle::Scale };
@@ -259,8 +260,8 @@ impl Handles {
             }
         }
         if turns {
-            all.extend((0..3).map(|axis| (Handle::Turn(axis), self.ring(self.axes[axis], RING))));
-            all.push((Handle::Roll, self.ring(self.frame.away(), OUTER_RING)));
+            all.extend((0..3).map(|axis| (Handle::Turn(Axes::only(axis)), self.ring(self.axes[axis], RING))));
+            all.push((Handle::Turn(Axes::ALL), self.ring(self.frame.away(), OUTER_RING)));
         }
         all
     }
@@ -280,13 +281,11 @@ impl Handles {
     /// Whether the arrow keys do what a handle does, if some axes are chosen for them.
     fn has_keys(&self, handle: Handle, keys: Axes) -> bool {
         match handle {
-            Handle::Move(axes) => keys.with(axes) == keys,
-            // With all handles they only move.
-            _ if self.act == Act::All => false,
-            Handle::Scale(axes) => keys.with(axes) == keys,
-            Handle::Turn(axis) => keys != Axes::ALL && keys.0[axis],
-            Handle::Roll => keys == Axes::ALL,
             Handle::Pan => false,
+            // With all handles they only move.
+            Handle::Turn(_) | Handle::Scale(_) if self.act == Act::All => false,
+            Handle::Turn(_) if keys == Axes::ALL => handle.axes() == keys,
+            _ => keys.with(handle.axes()) == keys,
         }
     }
 
@@ -308,7 +307,7 @@ impl Handles {
             let (role, is_held) = match handle {
                 _ if self.has_keys(handle, keys) => (Role::Held, true),
                 _ if is_touched => (if keys == Axes::NONE { Role::Held } else { Role::Quiet }, true),
-                Handle::Roll | Handle::Pan => (Role::Quiet, false),
+                Handle::Turn(Axes::ALL) | Handle::Pan => (Role::Quiet, false),
                 _ => (Role::Axis(self.colour(handle)), false),
             };
             let line = |points, factor| {
@@ -316,8 +315,8 @@ impl Handles {
                 Sketch { form: Form::Line { points, width }, role }
             };
             match (handle, &points[..]) {
+                (Handle::Turn(Axes::ALL) | Handle::Pan, _) => sketches.push(line(points, look.outer)),
                 (Handle::Turn(_), _) => sketches.push(line(points, look.ring)),
-                (Handle::Roll | Handle::Pan, _) => sketches.push(line(points, look.outer)),
                 (Handle::Move(_) | Handle::Scale(_), [_, _, _, ..]) => {
                     sketches.push(Sketch { form: Form::Area(points), role });
                 }
@@ -369,28 +368,34 @@ impl Handles {
             Handle::Pan => {
                 let [right, up, _] = self.frame.camera.orientation.0;
                 let scale = self.frame.camera.scale;
-                let way = [(to[0] - from[0]) / scale, (from[1] - to[1]) / scale];
+                let [x, y] = way(from, to);
+                let way = [x / scale, -y / scale];
                 // Nearly diagonal ways count in both directions, all others only in the larger one.
                 const DIAGONAL: f64 = 0.2;
                 let difference = way[0].abs() - way[1].abs();
                 let is_diagonal = difference.abs() < DIAGONAL * way[0].hypot(way[1]);
-                let step = snap.steps().shift;
-                let across = if is_diagonal || difference > 0.0 { whole(way[0], step) } else { Decimal::ZERO };
-                let along = if is_diagonal || difference < 0.0 { whole(way[1], step) } else { Decimal::ZERO };
-                Motion::Pan(exact(right) * across + exact(up) * along)
+                // Along the axis that a direction is nearest to.
+                let step = |along: Vector| {
+                    let axis = (0..3).max_by(|a, b| along[*a].abs().total_cmp(&along[*b].abs()));
+                    snap.shifts()[axis.unwrap_or(0)]
+                };
+                let across = if is_diagonal || difference > 0.0 { whole(way[0], step(right)) } else { Decimal::ZERO };
+                let along = if is_diagonal || difference < 0.0 { whole(way[1], step(up)) } else { Decimal::ZERO };
+                Motion::Pan(exact(right.to()) * across + exact(up.to()) * along)
             }
-            Handle::Turn(axis) => {
-                let degrees = self.degrees(self.axes[axis], from, to);
-                Motion::Turn(Axes::only(axis), whole(degrees, snap.steps().turn))
-            }
-            Handle::Roll => {
-                let toward = -self.frame.away();
-                Motion::Roll(exact(toward), whole(self.degrees(toward, from, to), snap.steps().turn))
+            Handle::Turn(axes) => {
+                let step = snap.steps().turn;
+                // To the nearest step, as nobody could reach the half turn otherwise.
+                let turn =
+                    |around| Decimal::new((self.degrees(around, from, to) / step.to_f64()).round() as i128, 0) * step;
+                match axes.each().next().filter(|_| axes != Axes::ALL) {
+                    Some(axis) => Motion::Turn(axes, turn(self.axes[axis])),
+                    None => Motion::Roll(exact((-self.frame.away()).to()), turn(-self.frame.away())),
+                }
             }
             Handle::Scale(axes) => {
                 let grown = if axes == Axes::ALL {
-                    let far = |[x, y]: [f64; 2]| (x - self.middle[0]).hypot(y - self.middle[1]);
-                    far(to) - far(from)
+                    length(way(self.middle, to)) - length(way(self.middle, from))
                 } else {
                     let ways = self.ways(axes, from, to);
                     ways.0.iter().sum::<f64>() / axes.each().count().max(1) as f64 * self.frame.camera.scale
@@ -403,7 +408,7 @@ impl Handles {
     /// How far the pointer moved along some axes, in units. What it moved beside them doesn't count.
     fn ways(&self, axes: Axes, from: [f64; 2], to: [f64; 2]) -> Vector {
         let scale = self.frame.camera.scale;
-        let way = [(to[0] - from[0]) / scale, (to[1] - from[1]) / scale];
+        let way = way(from, to).map(|pixels| pixels / scale);
         let shown: Vec<_> = axes.each().map(|axis| self.shown(self.axes[axis])).collect();
         // The shortest combination of the axes that looks like the way: its parts are found along the two directions
         // in which the axes reach farthest and least far on the screen.
@@ -439,15 +444,20 @@ impl Handles {
             // The ring is seen from its edge, so its front follows the pointer.
             let front = self.shown(around.cross(-away));
             let radius = self.arrow * RING;
-            return (dot([to[0] - from[0], to[1] - from[1]], front) / radius).to_degrees();
+            return (dot(way(from, to), front) / radius).to_degrees();
         }
-        let arm = |[x, y]: [f64; 2]| {
-            let flat = right * (x - self.middle[0]) - up * (y - self.middle[1]);
+        let arm = |at| {
+            let [x, y] = way(self.middle, at);
+            let flat = right * x - up * y;
             flat - away * (flat.dot(around) / facing)
         };
         let (from, to) = (arm(from), arm(to));
         around.dot(from.cross(to)).atan2(from.dot(to)).to_degrees()
     }
+}
+
+fn way(from: [f64; 2], to: [f64; 2]) -> [f64; 2] {
+    [to[0] - from[0], to[1] - from[1]]
 }
 
 fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {

@@ -1,21 +1,7 @@
 use std::collections::BTreeMap;
 
 use decimal::Decimal;
-use ldraw::{Document, Found, Library, LineId, Meaning, flatten};
-
-/// The line that turns a reference inside out, if there is one.
-pub(crate) fn inverting_line(document: &Document, reference: LineId) -> Option<LineId> {
-    let position = document.position(reference)?;
-    let before = (0..position).rev().filter_map(|at| document.line_at(at));
-    for line in before {
-        match line.meaning() {
-            Meaning::InvertNext => return Some(line.id()),
-            Meaning::Reference(_) => return None,
-            _ => {}
-        }
-    }
-    None
-}
+use ldraw::{Found, Library, flatten};
 
 /// Knows which files are flat. It looks at each file once.
 pub(crate) struct Flatness<'a> {

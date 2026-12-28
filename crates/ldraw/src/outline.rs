@@ -33,8 +33,8 @@ pub struct Item {
     pub clockwise: Option<bool>,
     /// Whether the back may be left out.
     pub clipped: bool,
-    /// Whether a line before it turns this reference inside out.
-    pub inverted: bool,
+    /// The line before it that turns this reference inside out, if one does.
+    pub inverted: Option<LineId>,
     /// The picture on it.
     pub texture: Option<usize>,
     /// Which programs should draw it.
@@ -119,7 +119,7 @@ impl Outline {
     pub fn new(document: &Document) -> Self {
         let mut outline = Self::default();
         let mut facing = Facing { certified: None, clipped: Some(true), clockwise: None };
-        let (mut inverted, mut reach) = (false, Reach::Nothing);
+        let (mut inverted, mut reach) = (None, Reach::Nothing);
         let mut picture: Option<&str> = None;
         for (position, line) in document.lines().enumerate() {
             let meaning = line.meaning();
@@ -160,7 +160,7 @@ impl Outline {
                     line: line.id(),
                     clockwise: facing.clockwise,
                     clipped: facing.clipped == Some(true),
-                    inverted: inverted && matches!(meaning, Meaning::Reference(_)),
+                    inverted: inverted.filter(|_| matches!(meaning, Meaning::Reference(_))),
                     texture,
                     audience,
                 });
@@ -169,7 +169,7 @@ impl Outline {
             if matches!(reach, Reach::Next(_)) && !statement {
                 reach = Reach::Nothing;
             }
-            inverted = matches!(meaning, Meaning::InvertNext);
+            inverted = matches!(meaning, Meaning::InvertNext).then(|| line.id());
             picture = if let Meaning::PictureData(name) = meaning { Some(name) } else { None };
         }
         outline

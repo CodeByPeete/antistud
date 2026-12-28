@@ -2,6 +2,8 @@
 
 #![allow(clippy::unwrap_used, clippy::panic, reason = "a test may stop")]
 
+use std::sync::Arc;
+
 use ldraw::{Change, Colour, Document, Edit, Fault, Meaning, Place, ShapeKind};
 
 fn meaning(line: &str) -> Meaning {
@@ -174,13 +176,40 @@ fn any_text_is_accepted() {
 
 #[test]
 fn a_reshaped_line_says_the_same_as_a_written_one() {
-    let document = Document::read(b"3 4 0 0 0 1 0 0 0 1 0\r\n0 !LPE CONST a = 5\n2 24 $a 0 0 0 0 0");
+    let document = Document::read(b"3 4 0 0 0 1 0 0 0 1 0\r\n0 !LPE CONST a = 5\n2 24 a 0 0 0 0 0");
     let Meaning::Shape(shape) = meaning("4 1 0 0 0 1.50 0 0 1 1 0 0 1 0") else { panic!("not a shape") };
     let ids: Vec<_> = document.lines().map(|line| line.id()).collect();
-    let lone = document.apply(&[Change::Reshape(ids[0], shape.clone())].into_iter().collect()).unwrap().document;
-    assert_eq!(lone.text(), "4 1 0 0 0 1.5 0 0 1 1 0 0 1 0\r\n0 !LPE CONST a = 5\n2 24 $a 0 0 0 0 0");
+    let reshaped = |at: usize| {
+        let mut line = document.line_at(at).unwrap().clone();
+        *Arc::make_mut(&mut line).shape_mut().unwrap() = (*shape).clone();
+        Change::Reshape(line)
+    };
+    let lone = document.apply(&[reshaped(0)].into_iter().collect()).unwrap().document;
+    assert_eq!(lone.text(), "4 1 0 0 0 1.5 0 0 1 1 0 0 1 0\r\n0 !LPE CONST a = 5\n2 24 a 0 0 0 0 0");
     assert_eq!(lone.difference(&document).changed, [ids[0]]);
-    let mixed = [Change::Reshape(ids[2], shape), Change::Remove(ids[1])].into_iter().collect();
+    let mixed = [reshaped(2), Change::Remove(ids[1])].into_iter().collect();
     let mixed = document.apply(&mixed).unwrap().document;
     assert_eq!(mixed.text(), "3 4 0 0 0 1 0 0 0 1 0\r\n4 1 0 0 0 1.5 0 0 1 1 0 0 1 0");
+}
+
+/// What the text on the page changes, so that its cursor and its place stay.
+#[test]
+fn only_what_changed_is_told() {
+    let before = Document::parse("0 a\n0 b\n0 c\n0 d\n0 e");
+    let id = |at: usize| before.line_at(at).unwrap().id();
+    let ranges = |changes: Vec<Change>| {
+        let now = before.apply(&changes.into_iter().collect()).unwrap().document;
+        (now.changed_ranges(&before), before.changed_ranges(&now))
+    };
+    let insert = |place| Change::Insert(place, vec!["0 x".into(), "0 y".into()]);
+    let replace = |at| Change::Replace(id(at), "0 z".into());
+
+    assert_eq!(ranges(vec![]), (vec![], vec![]));
+    assert_eq!(
+        ranges(vec![insert(Place::Start), replace(4)]),
+        (vec![(0..0, 0..2), (4..5, 6..7)], vec![(0..2, 0..0), (6..7, 4..5)])
+    );
+    assert_eq!(ranges(vec![Change::Remove(id(1)), replace(2)]).0, [(1..3, 1..2)]);
+    assert_eq!(ranges(vec![Change::Remove(id(0)), Change::Remove(id(4))]).0, [(0..1, 0..0), (4..5, 3..3)]);
+    assert_eq!(ranges(vec![insert(Place::After(id(4)))]).0, [(5..5, 5..7)]);
 }

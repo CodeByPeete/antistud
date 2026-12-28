@@ -4,7 +4,7 @@ use decimal::{Decimal, Tidy};
 use ldraw::{Change, Colour, Place, Point, Reference, Shape, ShapeKind};
 use mesh::{Matrix, Placement, Vector, VertexKey};
 
-use crate::adding::dents;
+use crate::adding::turned;
 use crate::draft::{Draft, Extent, Pair, ShapeId};
 use crate::settings::{Kind, Unit, settings};
 use crate::sound::{is_line, tidied};
@@ -69,7 +69,7 @@ fn unevenness(draft: &Draft, pair: &Pair, angle: Decimal) -> Option<Decimal> {
         || one.clockwise != other.clockwise
         || bends([a, b, d], [b, c, d], true)
         || bends([a, b, c], [c, d, a], false)
-        || dents(&pair.points) % 2 == 1
+        || turned(&pair.points).1 % 2 == 1
         || is_line(&pair.points)
     {
         return None;

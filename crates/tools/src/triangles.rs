@@ -1,8 +1,7 @@
-use ldraw::{Change, Meaning, Outline, Shape, ShapeKind};
+use ldraw::{Meaning, Outline, Shape, ShapeKind};
 
 use crate::adding::uncrossed;
 use crate::draft::{Draft, Extent, ShapeId};
-use crate::files::inverting_line;
 use crate::rectangles::RECTANGLES;
 use crate::settings::{Kind, settings};
 use crate::sound::is_line;
@@ -57,10 +56,7 @@ impl Operation for SplitTriangles {
             let items = Outline::new(input.document).items.into_iter();
             let wanted = items.filter(|item| is_wanted(item.line) && is_rectangle(item.line));
             let files = wanted.map(|item| (item.line, item.clockwise)).collect();
-            let apart = draft.take_apart(&files);
-            let inverting = apart.iter().filter_map(|line| inverting_line(input.document, *line));
-            draft.others.extend(inverting.map(Change::Remove));
-            primitives = apart.len();
+            primitives = draft.take_apart(&files);
         }
         let faces = self.scope.shapes(&draft, |piece| self.quads && piece.is_face());
         let before = faces.len();

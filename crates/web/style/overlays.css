@@ -43,6 +43,31 @@
   width: 330px;
 }
 
+.popover.tones {
+  width: 330px;
+}
+
+.row.colour input {
+  appearance: none;
+  width: 28px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+
+.row.colour input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.row.colour input::-webkit-color-swatch,
+.row.colour input::-moz-color-swatch {
+  border: 0;
+  border-radius: 4px;
+}
+
 .popover.units {
   width: 200px;
 }
@@ -242,10 +267,10 @@
 .toast.on {
   opacity: 1;
   transform: translate(-50%, 0);
-  pointer-events: auto;
 }
 
 .toast button {
+  pointer-events: auto;
   padding: 0 9px;
   height: 26px;
   border-radius: 7px;

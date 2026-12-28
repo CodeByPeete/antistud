@@ -3,11 +3,11 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use editor::{Hint, Stage, Stages, Theme, Viewing, Viewpoint, between, border};
-use viewport::{Area, Camera, Frame, Renderer, Screen, Shot, SurfaceTarget, View};
+use viewport::{Area, Camera, Frame, Picture, Renderer, Screen, Shot, SurfaceTarget, View};
 use wasm_bindgen::prelude::Closure;
-use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen::{Clamped, JsCast, JsValue};
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{CanvasRenderingContext2d, Element as Node, HtmlCanvasElement};
+use web_sys::{CanvasRenderingContext2d, Element as Node, HtmlCanvasElement, ImageData};
 
 use crate::app::App;
 use crate::library;
@@ -43,8 +43,6 @@ pub struct Doing {
 /// What is needed to draw.
 #[derive(Default)]
 struct Inner {
-    /// The canvas on the page, once it is there.
-    element: Option<HtmlCanvasElement>,
     graphics: Option<(Renderer, Screen)>,
     stages: Stages,
     /// Whether the scenes have to be made again.
@@ -59,6 +57,8 @@ struct Inner {
     last: f64,
     /// Small pictures that are wanted as well.
     samples: Vec<Sample>,
+    /// Whether they are drawn but not on the page yet, which may need more drawing.
+    is_reading: bool,
 }
 
 /// What a view showed last.
@@ -99,9 +99,16 @@ fn matches(query: &str) -> bool {
     web_sys::window().and_then(|window| window.match_media(query).ok()?).is_some_and(|query| query.matches())
 }
 
+const DARK: &str = "(prefers-color-scheme: dark)";
+
+/// Which of [`Viewing::themes`] fits the page as it is now.
+pub fn theme_in_use() -> usize {
+    usize::from(matches(DARK))
+}
+
 /// The colours for the page as it is now.
-pub fn theme(viewing: &Viewing) -> Theme {
-    viewing.themes[usize::from(matches("(prefers-color-scheme: dark)"))]
+fn theme(viewing: &Viewing) -> Theme {
+    viewing.themes[theme_in_use()]
 }
 
 impl Canvas {
@@ -140,6 +147,14 @@ impl Canvas {
                 canvas.redraw();
             }
         });
+        use_hook(|| {
+            let canvas = canvas.clone();
+            let redraw = Closure::<dyn Fn()>::new(move || canvas.redraw()).into_js_value();
+            if let Some(dark) = web_sys::window().and_then(|window| window.match_media(DARK).ok()?) {
+                // It only fails for things that are no functions.
+                let _ = dark.add_event_listener_with_callback("change", redraw.unchecked_ref());
+            }
+        });
         canvas
     }
 
@@ -148,7 +163,6 @@ impl Canvas {
         let Some(element) = event.downcast::<Node>().and_then(|node| node.dyn_ref::<HtmlCanvasElement>()) else {
             return;
         };
-        self.inner.borrow_mut().element = Some(element.clone());
         spawn_local(self.clone().keep_graphics(element.clone()));
     }
 
@@ -195,6 +209,8 @@ impl Canvas {
         // The last wish for a place counts.
         inner.samples.retain(|before| samples.iter().all(|sample| sample.canvas != before.canvas));
         inner.samples.extend(samples);
+        // They may show what no view does.
+        inner.is_stale = true;
         drop(inner);
         self.redraw();
     }
@@ -246,22 +262,27 @@ impl Canvas {
         shown.iter_mut().for_each(|shown| shown.view.look.density = ratio as f32);
         let size = [room.width * ratio, room.height * ratio].map(|size| size.round() as u32);
         let samples = std::mem::take(&mut inner.samples);
-        let (Some((renderer, screen)), Some(element)) = (&mut inner.graphics, &inner.element) else { return };
-        if let Some(stage) = viewing.eye().part.and_then(|part| inner.stages.get(part)) {
-            for page in sheets(&samples, stage, viewing.eye().camera, size) {
-                let shots: Vec<_> = page.iter().map(|(_, view)| Shot { scene: stage.scene(), view }).collect();
-                renderer.show(screen, size, &shots);
-                // The browser never shows this, as the real picture follows at once.
-                for (canvas, view) in page {
-                    if let Err(error) = copied(element, view.frame.area, canvas) {
-                        tracing::warn!(?error, "no small picture");
-                    }
+        let Some((renderer, screen)) = &mut inner.graphics else { return };
+        let stage = viewing.eye().part.and_then(|part| inner.stages.get(part)).filter(|_| !samples.is_empty());
+        if let Some(stage) = stage {
+            let (size, places) = sheet(&samples, stage, viewing.eye().camera, ratio as f32);
+            let shots: Vec<_> = places.iter().map(|(_, view)| Shot { scene: stage.scene(), view }).collect();
+            let picture = renderer.picture(size, &shots);
+            let places: Vec<_> = places.into_iter().map(|(canvas, view)| (canvas, view.frame.area)).collect();
+            inner.is_reading = true;
+            let canvas = self.clone();
+            spawn_local(async move {
+                let picture = picture.await;
+                canvas.inner.borrow_mut().is_reading = false;
+                let Some(picture) = picture else { return };
+                if let Err(error) = cut(&picture, &places) {
+                    tracing::warn!(?error, "no small pictures");
                 }
-            }
+            });
         }
         let shots: Vec<_> = shown.iter().map(|shown| Shot { scene: shown.stage.scene(), view: &shown.view }).collect();
-        renderer.show(screen, size, &shots);
-        if is_turning || is_drifting {
+        let is_shown = renderer.show(screen, size, &shots);
+        if is_turning || is_drifting || inner.is_reading || !is_shown {
             let canvas = self.clone();
             spawn_local(async move { canvas.redraw() });
         }
@@ -289,7 +310,9 @@ impl Canvas {
 
     /// Makes the scenes again. Parts are only fitted into their views once all of their files are there.
     fn refresh(&self, inner: &mut Inner) {
-        let missing = inner.stages.refresh(&self.app.editor.peek(), &self.app.viewing.peek());
+        let mut viewing = self.app.viewing.peek().clone();
+        viewing.eyes.extend(inner.samples.iter().map(|sample| sample.viewing.eye().clone()));
+        let missing = inner.stages.refresh(&self.app.editor.peek(), &viewing);
         inner.is_complete = missing.is_empty();
         let mut made = self.made;
         spawn_local(async move { made += 1 });
@@ -342,34 +365,38 @@ fn scaled(Frame { camera, area }: Frame, ratio: f64) -> Frame {
     }
 }
 
-/// Small pictures side by side, as many at once as fit into the big canvas.
-fn sheets<'a>(
-    samples: &'a [Sample],
+/// How many small pictures stand side by side in a [`sheet`].
+const COLUMNS: u32 = 4;
+
+/// Small pictures of the same size in one picture: its size, and what goes where.
+fn sheet(
+    samples: &[Sample],
     stage: &Stage,
     camera: Camera,
-    [width, height]: [u32; 2],
-) -> Vec<Vec<(&'a HtmlCanvasElement, View)>> {
-    let Some(first) = samples.first() else { return Vec::new() };
-    let [wide, high] = [first.canvas.width(), first.canvas.height()].map(|size| size.max(1));
-    let (columns, rows) = ((width / wide).max(1), (height / high).max(1));
-    let view = |(at, Sample { canvas, viewing }): (u32, &'a Sample)| {
-        let [x, y, width, height] = [at % columns * wide, at / columns * high, wide, high].map(f64::from);
+    density: f32,
+) -> ([u32; 2], Vec<(HtmlCanvasElement, View)>) {
+    let [wide, high] = samples.first().map_or([0; 2], |Sample { canvas, .. }| [canvas.width(), canvas.height()]);
+    let place = |(at, Sample { canvas, viewing }): (u32, &Sample)| {
+        let [x, y, width, height] = [at % COLUMNS * wide, at / COLUMNS * high, wide, high].map(f64::from);
         let camera = stage.fitting(camera, width, height);
         let frame = Frame { camera, area: Area { x, y, width, height } };
-        (canvas, stage.view(frame, &viewing.eye().display, viewing, &theme(viewing)))
+        let mut view = stage.view(frame, viewing.active, viewing, &theme(viewing));
+        view.look.density = density;
+        (canvas.clone(), view)
     };
-    let pages = samples.chunks((columns * rows) as usize);
-    pages.map(|page| (0..).zip(page).map(view).collect()).collect()
+    let rows = (samples.len() as u32).div_ceil(COLUMNS);
+    ([COLUMNS * wide, rows * high], (0..).zip(samples).map(place).collect())
 }
 
-/// Takes a part of one canvas into another one.
-fn copied(from: &HtmlCanvasElement, Area { x, y, width, height }: Area, to: &HtmlCanvasElement) -> Result<(), JsValue> {
-    if let Some(context) = to.get_context("2d")?.and_then(|context| context.dyn_into::<CanvasRenderingContext2d>().ok())
-    {
-        context.clear_rect(0.0, 0.0, width, height);
-        context.draw_image_with_html_canvas_element_and_sw_and_sh_and_dx_and_dy_and_dw_and_dh(
-            from, x, y, width, height, 0.0, 0.0, width, height,
-        )?;
+/// Cuts a sheet into the canvases of its small pictures.
+fn cut(sheet: &Picture, places: &[(HtmlCanvasElement, Area)]) -> Result<(), JsValue> {
+    let pixels: Vec<u8> = sheet.straight().collect();
+    let image = ImageData::new_with_u8_clamped_array_and_sh(Clamped(&pixels), sheet.width, sheet.height)?;
+    for (canvas, Area { x, y, width, height }) in places {
+        let context = canvas.get_context("2d")?.and_then(|context| context.dyn_into::<CanvasRenderingContext2d>().ok());
+        let Some(context) = context else { continue };
+        let put = CanvasRenderingContext2d::put_image_data_with_dirty_x_and_dirty_y_and_dirty_width_and_dirty_height;
+        put(&context, &image, -x, -y, *x, *y, *width, *height)?;
     }
     Ok(())
 }

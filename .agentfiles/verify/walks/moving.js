@@ -9,7 +9,7 @@ async (page, url, pictures, table) => {
   await press('Place of the handles'); await page.getByRole('switch', { name: 'Neighbours follow' }).click(); await key('Escape', 'F3');
   await click(at(10, 10)); same('selected', (await table.notes()).split(' · ')[0], '1 quad');
 
-  // proves: GEB-062 INT-038: what dragging does
+  // proves: GEB-062: what dragging does
   const mode = async () => page.locator('.dock button.on').last().getAttribute('title');
   for (const [k, name] of [['2', 'Move'], ['3', 'Rotate'], ['4', 'Scale']]) { await key(k); same(`${k} is ${name}`, await mode(), name); await shot(`handles-${name}`); }
   await key('c'); check('all at once', await page.locator('.sketches').count() === 1); await shot('handles-all'); await key('1'); same('no handles', await page.locator('.sketches .x').count(), 0);
@@ -30,7 +30,7 @@ async (page, url, pictures, table) => {
   await follow('r', at(-30, 10)); check('it turned', await quad() !== yellow, await quad()); same('Rotate stays', await mode(), 'Rotate'); await back();
   await follow('s', at(90, 50)); check('it got larger or smaller', await quad() !== yellow, await quad()); same('Scale stays', await mode(), 'Scale'); await back();
 
-  // proves: GEB-068 INT-044 GEB-067 GEB-061: arrow keys
+  // proves: GEB-068 GEB-067 GEB-061: arrow keys
   await key('2', 'F6', 'ArrowRight'); same('one step along x', await quad(), by(1, 0, 0)); await back();
   await key('F11', 'ArrowUp', 'ArrowUp'); same('two steps along y and z', await quad(), by(0, 2, 2)); await key('Control+z'); await back();
   await key('F6', 'Control+ArrowRight'); same('a copy', (await table.lines()).filter((text) => text.startsWith('4 14')).length, 2); await back();
@@ -52,7 +52,7 @@ async (page, url, pictures, table) => {
   for (const name of ['Like the nearest surface', 'Like the surfaces at the nearest edge', 'Like the surfaces at the nearest point']) { await place(name); await key('F8', 'ArrowRight'); const now = await quad(); check(name, name.endsWith('edge') ? now !== yellow : now === by(0, 0, 1) || now === by(0, 0, -1), now); await back(); }
   await key('Shift+R');
 
-  // proves: INT-081 INT-082 INT-083 INT-084 INT-077: steps
+  // proves: INT-081 INT-082 INT-083 INT-084 GEB-073: steps
   const field = (name) => page.locator('.popover').getByRole('textbox', { name });
   const set = async (name, value) => { await press('Snap'); await field(name).fill(value); await page.keyboard.press('Enter'); await soon(60); await key('Escape'); };
   await set('Move', '2.5'); await key('F6', 'ArrowRight'); same('a step of 2.5', await quad(), by(2.5, 0, 0)); await back();
@@ -64,7 +64,7 @@ async (page, url, pictures, table) => {
   const count = (await table.lines()).length; await key('Control+c', 'Control+v'); await soon(200); same('pasted', (await table.lines()).length, count + 1);
   await key('Control+x'); await soon(); same('cut', (await table.lines()).length, count); await key('Control+z', 'Control+z'); same('as before', (await table.lines()).length, count);
 
-  // proves: INT-067 INT-068: a file goes to the handles, and loses its scale if wanted
+  // proves: GEB-053 INT-068: a file goes to the handles, and loses its scale if wanted
   const file = () => line(5); await key('Escape', 'Escape', '1', 'F5'); await click(at(2, -2)); same('a file is selected', (await table.notes()).split(' · ')[0], 'stud.dat');
   await page.getByRole('textbox', { name: 'Matrix 1 1' }).fill('2'); await page.keyboard.press('Enter'); await soon(); same('twice as wide', await file(), '1 16 0 0 0 2 0 0 0 1 0 0 0 1 stud.dat');
   await run('Handles to the nearest point'); await place('To the handles'); const there = await file(); check('it is at the handles', !there.startsWith('1 16 0 0 0 ') && there.includes(' 2 0 0 0 1 0 0 0 1 stud'), there);

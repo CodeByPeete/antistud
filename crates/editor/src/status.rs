@@ -1,9 +1,8 @@
-use std::collections::BTreeSet;
-
 use decimal::Decimal;
-use ldraw::{Document, Drawn, LineId, Meaning, Point, ShapeKind};
+use ldraw::{Meaning, Point, ShapeKind};
 use viewport::Frame;
 
+use crate::contents::kind_name;
 use crate::{Addition, Aim, Editor, Part, Unit, Viewing};
 
 /// What a line below the views tells: where the pointer is, and what else is worth to know right now.
@@ -13,6 +12,8 @@ pub struct Status {
     pub place: Option<[String; 3]>,
     /// Everything else, the most important first.
     pub notes: Vec<String>,
+    /// How something goes on that was begun.
+    pub guide: Vec<String>,
 }
 
 /// Steps below this are so small that numbers must not be tidied up.
@@ -20,7 +21,7 @@ const TINY: Decimal = Decimal::new(1, 3);
 
 impl Status {
     /// The status for the view under the pointer, or for the one that was used last. `pointer` is measured in it, and
-    /// `selected` is what [`selected`] tells, which only changes with the part.
+    /// `selected` is what [`Part::selected`] tells.
     pub fn new(
         editor: &Editor,
         viewing: &Viewing,
@@ -29,11 +30,9 @@ impl Status {
         pointer: Option<[f64; 2]>,
     ) -> Self {
         let mut notes = Vec::new();
-        notes.extend(adding(viewing));
-        notes.extend(adding_keys(viewing));
-        if viewing.measuring.is_some() {
-            notes.push("Draw or select a line on the picture whose real length you know".to_owned());
-        }
+        let measuring = "Draw or select a line on the picture whose real length you know";
+        let measuring = viewing.measuring.map(|_| measuring.to_owned());
+        let guide = [measuring, adding(viewing), adding_keys(viewing)].into_iter().flatten().collect();
         notes.extend(selected);
         if let Some((part, frame)) = editor.part().zip(frame) {
             notes.extend(selected_points(part, frame, viewing.unit));
@@ -46,7 +45,7 @@ impl Status {
             notes.push(format!("{} %", rounded(frame.camera.scale / 10.0, 2)));
         }
         let place = frame.zip(pointer).map(|(frame, [x, y])| place(viewing, frame.unproject(x, y).0));
-        Self { place, notes }
+        Self { place, notes, guide }
     }
 }
 
@@ -65,41 +64,8 @@ pub fn count(number: usize, word: &str) -> String {
     if number == 1 { format!("1 {word}") } else { format!("{number} {word}s") }
 }
 
-/// What a line of a part is called.
-pub fn kind_name(meaning: &Meaning) -> &'static str {
-    match meaning {
-        Meaning::Reference(_) => "Subpart",
-        Meaning::Backdrop(_) => "Picture",
-        Meaning::Shape(shape) => match shape.kind() {
-            ShapeKind::Line => "Line",
-            ShapeKind::Triangle => "Triangle",
-            ShapeKind::Quad => "Quad",
-            ShapeKind::Conditional => "Conditional line",
-            ShapeKind::Vertex => "Point",
-            ShapeKind::Distance => "Distance",
-            ShapeKind::Protractor => "Angle",
-        },
-        _ if Drawn::of(meaning).is_some() => "Solid",
-        _ => "Text",
-    }
-}
-
-/// The lines of a part by what they are, those with the most work in them first. Lines that draw nothing are left out.
-pub fn overview(document: &Document) -> Vec<(&'static str, BTreeSet<LineId>)> {
-    const ORDER: [&str; 9] =
-        ["Quad", "Triangle", "Line", "Conditional line", "Subpart", "Solid", "Point", "Distance", "Angle"];
-    let mut found = ORDER.map(|name| (name, BTreeSet::new()));
-    for line in document.lines().filter(|line| Drawn::of(line.meaning()).is_some()) {
-        let name = kind_name(line.meaning());
-        if let Some((_, lines)) = found.iter_mut().find(|(other, _)| *other == name) {
-            lines.insert(line.id());
-        }
-    }
-    found.into_iter().filter(|(_, lines)| !lines.is_empty()).collect()
-}
-
 /// What is selected, by kind. A single subpart comes with its name.
-pub fn selected(part: &Part) -> Option<String> {
+pub(crate) fn selected(part: &Part) -> Option<String> {
     let selection = part.selection();
     let mut names: Vec<(&str, usize)> = Vec::new();
     let mut file = None;
@@ -163,14 +129,15 @@ const fn filter(viewing: &Viewing) -> Option<&'static str> {
 /// Which keys help while something is added, except for what needs only one place.
 fn adding_keys(viewing: &Viewing) -> Option<String> {
     let adding = viewing.adding.as_ref()?;
-    let is_single = matches!(adding.what, Addition::Point | Addition::Subpart(_));
+    let is_single = matches!(adding.what, Addition::Shape(ShapeKind::Vertex) | Addition::Subpart(_));
     (!is_single).then(|| "Shift starts at the nearest edge, Ctrl keeps the start".to_owned())
 }
 
 /// How long the line is that is being added.
 fn adding(viewing: &Viewing) -> Option<String> {
     let adding = viewing.adding.as_ref()?;
-    let (Addition::Line | Addition::Distance, [first], Some(next)) = (&adding.what, &adding.points[..], adding.next)
+    let (Addition::Shape(ShapeKind::Line | ShapeKind::Distance), [first], Some(next)) =
+        (&adding.what, &adding.points[..], adding.next)
     else {
         return None;
     };
@@ -181,6 +148,7 @@ fn adding(viewing: &Viewing) -> Option<String> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, reason = "a test may stop")]
 mod tests {
+    use ldraw::Document;
     use tools::{Kinds, Selection, keyed};
     use viewport::Area;
 
@@ -200,7 +168,7 @@ mod tests {
         let mut viewing = Viewing::default();
         viewing.eye_mut().look_from(Viewpoint::Front);
         change(&mut viewing);
-        Status::new(&editor, &viewing, selected(editor.part().unwrap()), Some(&FRAME), None).notes
+        Status::new(&editor, &viewing, editor.part().unwrap().selected(), Some(&FRAME), None).notes
     }
 
     fn points(points: &[[&str; 3]]) -> Selection {
@@ -233,7 +201,7 @@ mod tests {
         );
         let lines = editor.part().unwrap().document().lines().map(|line| line.id()).collect();
         editor.select(Selection { lines, ..Selection::default() }).unwrap();
-        assert_eq!(selected(editor.part().unwrap()).as_deref(), Some("stud.dat, 2 lines"));
+        assert_eq!(editor.part().unwrap().selected().as_deref(), Some("stud.dat, 2 lines"));
     }
 
     /// proves: INT-109a INT-109b

@@ -5,23 +5,25 @@ mod folds;
 mod images;
 mod pieces;
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use ldraw::{
-    Audience, Backdrop, Colour, DataLimit, Detail, Document, Drawn, FileKey, Library, Line, LineId, Meaning, Outline,
-    Palette, flatten,
+    Audience, Backdrop, Colour, DataLimit, Document, Drawn, FileKey, Item, Library, Line, LineId, Meaning, Outline,
+    Palette, Point, SolidDetail, flatten,
 };
-use mesh::{Matrix, Placement, Vector, VertexKey};
+use mesh::{Bounds, Matrix, Placement, Vector, VertexKey};
 use tools::Selection;
 use viewport::{Decal, Face, Ink, Instance, Layer, Mark, Model, Occasion, Projection, Scene, Side, Tag};
 
+use crate::carrying::{Carried, Carry};
 use bodies::Bodies;
-use brush::{Manner, Tones, UNKNOWN, border, dot, line, turned};
+
+use brush::{Manner, Tones, UNKNOWN, border, dot, line, marked, turned};
 use bulges::bulges;
 use folds::{Fold, Folds};
 use images::{Images, Print};
-use pieces::{Brushes, Maker, Pieces, Singles, Use, is_drawn, mark_edges, occasion};
+use pieces::{Brushes, Maker, Piece, Pieces, Singles, Use, is_drawn, mark_edges, occasion};
 
 /// What is to be drawn of a part.
 #[derive(Clone, Copy)]
@@ -30,12 +32,6 @@ pub struct Subject<'a> {
     pub document: &'a Document,
     /// Where it is in the library, so that it doesn't draw itself.
     pub file: Option<&'a FileKey>,
-    /// The files it uses.
-    pub library: &'a Arc<Library>,
-    /// The colours.
-    pub palette: &'a Arc<Palette>,
-    /// What the main colour looks like.
-    pub main: Colour,
     /// What is selected.
     pub selection: &'a Selection,
     /// What is not shown.
@@ -43,13 +39,36 @@ pub struct Subject<'a> {
     /// Lines that a tool would add or change.
     pub preview: &'a BTreeSet<LineId>,
     /// How exactly its solid bodies are calculated.
-    pub detail: Detail,
+    pub detail: SolidDetail,
+    /// What only changes its place at the moment.
+    pub carry: Option<Carry<'a>>,
+    /// What everything depends on.
+    pub setup: &'a Setup,
+}
+
+/// What everything that is painted depends on. With another one, all is painted again.
+#[derive(Clone)]
+pub struct Setup {
+    /// The files that parts use.
+    pub library: Arc<Library>,
+    /// The colours.
+    pub palette: Arc<Palette>,
+    /// What the main colour looks like.
+    pub main: Colour,
     /// How large pictures inside of files may be.
     pub limit: DataLimit,
     /// Whether what comes from other files is dark and can be seen through.
     pub dims: bool,
     /// What some view shows.
     pub needs: Needs,
+}
+
+impl PartialEq for Setup {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.library, &other.library)
+            && Arc::ptr_eq(&self.palette, &other.palette)
+            && (self.main, self.limit, self.dims, self.needs) == (other.main, other.limit, other.dims, other.needs)
+    }
 }
 
 /// What costs time and is only made if some view shows it.
@@ -69,34 +88,31 @@ pub struct Needs {
 /// appears.
 #[derive(Default)]
 pub struct Painter {
-    base: Option<Base>,
+    setup: Option<Setup>,
     images: Images,
     pieces: Pieces,
-    chunks: HashMap<LineId, Chunk>,
-    folds: Folds,
     bodies: Bodies,
+    still: Group,
+    /// What is carried, as it was when it was grabbed.
+    carried: Group,
+    /// Which lines that are, and whether nothing is marked that comes along.
+    carries: Option<(Arc<Carried>, bool)>,
+    bulged: Bulged,
+    /// The selected points of the last picture.
+    points: Option<Arc<Model>>,
 }
 
-/// What all pieces depend on.
-#[derive(Clone)]
-struct Base {
-    library: Arc<Library>,
-    palette: Arc<Palette>,
-    main: Colour,
-    limit: DataLimit,
-    dims: bool,
-    borders: bool,
-    logos: bool,
+/// Lines that give light to each other, in chunks.
+#[derive(Default)]
+struct Group {
+    chunks: Vec<Arc<Chunk>>,
+    folds: Folds,
+    /// Folds that belong to lines of other groups.
+    beside: Vec<Fold>,
 }
 
-impl Base {
-    fn is_same(&self, subject: &Subject<'_>) -> bool {
-        Arc::ptr_eq(&self.library, subject.library)
-            && Arc::ptr_eq(&self.palette, subject.palette)
-            && (self.main, self.limit, self.dims) == (subject.main, subject.limit, subject.dims)
-            && (self.borders, self.logos) == (subject.needs.borders, subject.needs.logos)
-    }
-}
+/// The models that show how much they bulge, by the ones they are made from and the values at their corners.
+type Bulged = HashMap<(usize, Vec<[u32; 4]>), [Arc<Model>; 2]>;
 
 /// Lines of the part that are drawn together.
 struct Chunk {
@@ -104,7 +120,7 @@ struct Chunk {
     /// The points of its shapes.
     points: HashSet<VertexKey>,
     scene: Scene,
-    range: Option<[Vector; 2]>,
+    range: Option<Bounds>,
     /// Files that have to be loaded for the rest.
     missing: BTreeSet<FileKey>,
 }
@@ -140,7 +156,7 @@ pub struct Painting {
     /// What can be drawn.
     pub scene: Scene,
     /// The lowest and the highest place of the part, unless it is empty.
-    pub range: Option<[Vector; 2]>,
+    pub range: Option<Bounds>,
     /// Files that have to be loaded for the rest.
     pub not_loaded: BTreeSet<FileKey>,
 }
@@ -148,62 +164,47 @@ pub struct Painting {
 impl Painter {
     /// The picture of a part.
     pub fn paint(&mut self, subject: &Subject<'_>) -> Painting {
-        if !self.base.as_ref().is_some_and(|base| base.is_same(subject)) {
-            *self = Self {
-                base: Some(Base {
-                    library: Arc::clone(subject.library),
-                    palette: Arc::clone(subject.palette),
-                    main: subject.main,
-                    limit: subject.limit,
-                    dims: subject.dims,
-                    borders: subject.needs.borders,
-                    logos: subject.needs.logos,
-                }),
-                images: std::mem::take(&mut self.images),
-                ..Self::default()
-            };
+        let setup = subject.setup;
+        if self.setup.as_ref() != Some(setup) {
+            *self = Self { setup: Some(setup.clone()), images: std::mem::take(&mut self.images), ..Self::default() };
         }
         let mut painting = Painting::default();
         let outline = Outline::new(subject.document);
-        let prints = self.images.prints(&outline, subject.library, subject.limit, &mut painting.not_loaded);
+        let prints = self.images.prints(&outline, &setup.library, setup.limit, &mut painting.not_loaded);
         self.bodies.refresh(subject.document, subject.detail);
-        let chunks: Vec<_> = chunks(entries(subject, &outline, &prints, &self.bodies)).collect();
-
-        // A chunk can stay if its lines and the folds around its points are the same.
-        let mut old = std::mem::take(&mut self.chunks);
-        let mut stays: HashSet<LineId> = HashSet::new();
-        for (id, entries) in &chunks {
-            if old.get(id).is_some_and(|chunk| chunk.entries == *entries) {
-                stays.insert(*id);
+        let items = outline.items.iter().filter(|item| is_drawn(item) && !subject.hidden.lines.contains(&item.line));
+        let (carried, still): (Vec<_>, Vec<_>) =
+            items.partition(|item| subject.carry.is_some_and(|carry| carry.takes(item)));
+        let mut maker = Maker { setup, images: &mut self.images, pieces: &mut self.pieces };
+        let entry = |item: &&Item, line: &Arc<Line>| entry(subject, item, line, &prints, &self.bodies);
+        let still = still.iter().filter_map(|item| Some(entry(item, subject.document.line_at(item.position)?)));
+        if let Some(Carry { what, start, .. }) = subject.carry {
+            // Nothing but its place changes while it is carried, except for the mark of what comes along.
+            let key = (Arc::clone(what), subject.preview.is_empty());
+            if !self
+                .carries
+                .as_ref()
+                .is_some_and(|(before, is_unmarked)| Arc::ptr_eq(before, what) && *is_unmarked == key.1)
+            {
+                let entries = carried.iter().filter_map(|item| Some(entry(item, start.line(item.line)?)));
+                self.carried.paint(&mut maker, subject, entries, Vec::new(), &self.still);
+                self.carries = Some(key);
             }
+            let beside = carried.iter().filter(|item| what.beside.contains(&item.line));
+            let beside = beside.filter_map(|item| Some(subject.document.line_at(item.position)?.meaning()));
+            self.still.paint(&mut maker, subject, still, Fold::all(beside).collect(), &self.carried);
+        } else {
+            self.still.paint(&mut maker, subject, still, Vec::new(), &self.carried);
+            (self.carried, self.carries) = (Group::default(), None);
         }
-        let gone = old.iter().filter(|(id, _)| !stays.contains(id)).flat_map(|(_, chunk)| folds_of(&chunk.entries));
-        let come = chunks.iter().filter(|(id, _)| !stays.contains(id)).flat_map(|(_, entries)| folds_of(entries));
-        let touched = self.folds.exchange(&gone.collect::<Vec<_>>(), &come.collect::<Vec<_>>());
-        let mut maker = Maker {
-            library: subject.library,
-            tones: Tones { palette: subject.palette, is_dim: subject.dims },
-            needs: subject.needs,
-            limit: subject.limit,
-            images: &mut self.images,
-            pieces: &mut self.pieces,
-        };
-        for (id, entries) in chunks {
-            let stays =
-                |chunk: &Chunk| stays.contains(&id) && !touched.iter().any(|point| chunk.points.contains(point));
-            let chunk =
-                old.remove(&id).filter(stays).unwrap_or_else(|| chunk(&mut maker, subject, &self.folds, entries));
-            painting.scene.instances.extend(chunk.scene.instances.iter().cloned());
-            painting.range = joined(painting.range, chunk.range);
-            painting.not_loaded.extend(chunk.missing.iter().cloned());
-            self.chunks.insert(id, chunk);
-        }
-        if subject.needs.bulges {
-            show_bulges(subject, &mut painting.scene);
+        self.still.show(&mut painting, None);
+        self.carried.show(&mut painting, subject.carry.map(|carry| carry.by));
+        if setup.needs.bulges {
+            self.bulged = show_bulges(subject, &mut painting.scene, &std::mem::take(&mut self.bulged));
         }
         for line in subject.document.lines().filter(|line| !subject.hidden.lines.contains(&line.id())) {
             if let Meaning::Backdrop(backdrop) = line.meaning() {
-                let picture = self.images.find(subject.library, &backdrop.path, &mut painting.not_loaded);
+                let picture = self.images.find(&setup.library, &backdrop.path, &mut painting.not_loaded);
                 let shown = picture.map(|picture| {
                     let [width, height] = picture.size().map(f64::from);
                     let decal = Decal { picture, gloss: None, projection: Projection::Planar, is_material: false };
@@ -212,22 +213,104 @@ impl Painter {
                 painting.scene.instances.extend(shown);
             }
         }
-        painting.scene.instances.extend(held_points(subject));
+        // While all of them are carried, they are the same ones in another place.
+        let held = subject.carry.map_or(&subject.selection.points, |carry| &carry.selection.points);
+        let points = held_points(held).map(|model| match self.points.take() {
+            Some(before) if *before == model => before,
+            _ => Arc::new(model),
+        });
+        self.points.clone_from(&points);
+        painting.scene.instances.extend(points.map(|points| Instance {
+            placement: subject.carry.map_or(Placement::IDENTITY, |carry| carry.by).to(),
+            ..Instance::plain(points, UNKNOWN, UNKNOWN)
+        }));
         self.images.clean();
         painting
     }
 }
 
-fn joined(a: Option<[Vector; 2]>, b: Option<[Vector; 2]>) -> Option<[Vector; 2]> {
-    let (Some([low, high]), Some([lower, higher])) = (a, b) else { return a.or(b) };
-    Some([low.zip(lower, f64::min), high.zip(higher, f64::max)])
+impl Group {
+    /// Brings the chunks up to date. A chunk can stay if its lines and the folds around its points are the same, and one
+    /// of another group can be taken over then.
+    fn paint(
+        &mut self,
+        maker: &mut Maker<'_>,
+        subject: &Subject<'_>,
+        entries: impl Iterator<Item = Entry>,
+        beside: Vec<Fold>,
+        other: &Self,
+    ) {
+        let old = std::mem::take(&mut self.chunks);
+        let (own, others) = (by_name(&old), by_name(&other.chunks));
+        let chunks = chunks(entries).map(|(id, entries)| {
+            let same = |chunk: &&&Arc<Chunk>| chunk.entries == entries;
+            let [stays, taken] = [&own, &others].map(|chunks| chunks.get(&id).filter(same).copied());
+            (entries, stays, taken)
+        });
+        let chunks: Vec<_> = chunks.collect();
+        let stays: HashSet<_> = chunks.iter().filter_map(|(_, stays, _)| stays.map(Arc::as_ptr)).collect();
+        let gone = old.iter().filter(|chunk| !stays.contains(&Arc::as_ptr(chunk)));
+        let gone = gone.flat_map(|chunk| folds_of(&chunk.entries)).chain(self.beside.iter().copied());
+        let come = chunks.iter().filter(|(_, stays, _)| stays.is_none()).flat_map(|(entries, ..)| folds_of(entries));
+        let touched = self.folds.exchange(gone, come.chain(beside.iter().copied()));
+        self.beside = beside;
+        let folds = &self.folds;
+        let chunks = chunks.into_iter().map(|(entries, stays, taken)| {
+            let stays = stays.filter(|chunk| !touched.iter().any(|point| chunk.points.contains(point)));
+            let is_lit_alike =
+                |chunk: &&Arc<Chunk>| chunk.points.iter().all(|point| folds.is_same_at(&other.folds, point));
+            let known = stays.or_else(|| taken.filter(is_lit_alike));
+            known.cloned().unwrap_or_else(|| Arc::new(chunk(maker, subject, folds, entries)))
+        });
+        self.chunks = chunks.collect();
+    }
+
+    /// Adds everything to a painting, in its own place or somewhere else.
+    fn show(&self, painting: &mut Painting, by: Option<Placement>) {
+        for chunk in &self.chunks {
+            let instances = chunk.scene.instances.iter().cloned();
+            painting.scene.instances.extend(instances.map(|instance| match &by {
+                Some(by) => carried(instance, by),
+                None => instance,
+            }));
+            let range = match &by {
+                Some(by) => chunk.range_at(by),
+                None => chunk.range,
+            };
+            painting.range = painting.range.into_iter().chain(range).reduce(Bounds::joined);
+            painting.not_loaded.extend(chunk.missing.iter().cloned());
+        }
+    }
+}
+
+impl Chunk {
+    /// The box around it in another place.
+    fn range_at(&self, by: &Placement) -> Option<Bounds> {
+        let is_diagonal = (0..3).all(|row| (0..3).all(|column| row == column || by.matrix[row][column] == 0.0));
+        if is_diagonal {
+            self.range.map(|range| range.placed(by))
+        } else {
+            Bounds::around(self.scene.points(&Scene::SHAPES).map(|point| *by * point))
+        }
+    }
+}
+
+/// The same somewhere else.
+fn carried(instance: Instance, by: &Placement) -> Instance {
+    // Pictures on shapes of the part stay where they are, and files take theirs along.
+    let decal = instance
+        .decal
+        .map(|(decal, on)| if instance.tag.is_none() { (decal, (on.to() * *by).to()) } else { (decal, on) });
+    Instance { placement: (*by * instance.placement.to()).to(), decal, ..instance }
+}
+
+/// Chunks by the names of their first lines, which stay when others change.
+fn by_name(chunks: &[Arc<Chunk>]) -> HashMap<LineId, &Arc<Chunk>> {
+    chunks.iter().filter_map(|chunk| Some((chunk.entries.first()?.line.0.id(), chunk))).collect()
 }
 
 fn folds_of(entries: &[Entry]) -> impl Iterator<Item = Fold> {
-    entries.iter().filter_map(|entry| match Drawn::of(entry.line.0.meaning())? {
-        Drawn::Shape(shape) => Fold::of(shape),
-        Drawn::Reference(_) | Drawn::Solid { .. } => None,
-    })
+    Fold::all(entries.iter().map(|entry| entry.line.0.meaning()))
 }
 
 fn mark(subject: &Subject<'_>, line: LineId) -> Mark {
@@ -241,26 +324,25 @@ fn mark(subject: &Subject<'_>, line: LineId) -> Mark {
     }
 }
 
-/// Everything that is visible, line by line.
-fn entries<'a>(
-    subject: &'a Subject<'_>,
-    outline: &'a Outline,
-    prints: &'a [Option<Arc<Print>>],
-    bodies: &'a Bodies,
-) -> impl Iterator<Item = Entry> + 'a {
-    let items = outline.items.iter().filter(|item| is_drawn(item) && !subject.hidden.lines.contains(&item.line));
-    items.filter_map(move |item| {
-        Some(Entry {
-            line: Same(Arc::clone(subject.document.line_at(item.position)?)),
-            manner: Manner { clockwise: item.clockwise, clipped: item.clipped, mark: mark(subject, item.line) },
-            inverted: item.inverted,
-            audience: item.audience,
-            print: item.texture.and_then(|at| prints[at].clone()),
-            singles: Singles::of(item.line, subject.selection, subject.hidden),
-            body: bodies.by_line.get(&item.line).map(|body| Same(Arc::clone(body))),
-        })
-    })
+/// A line that is drawn, as it is or was, with everything that decides how it looks now.
+fn entry(
+    subject: &Subject<'_>,
+    item: &Item,
+    line: &Arc<Line>,
+    prints: &[Option<Arc<Print>>],
+    bodies: &Bodies,
+) -> Entry {
+    Entry {
+        line: Same(Arc::clone(line)),
+        manner: Manner { clockwise: item.clockwise, clipped: item.clipped, mark: mark(subject, item.line) },
+        inverted: item.inverted.is_some(),
+        audience: item.audience,
+        print: item.texture.and_then(|at| prints[at].clone()),
+        singles: Singles::of(item.line, subject.selection, subject.hidden),
+        body: bodies.by_line.get(&item.line).map(|body| Same(Arc::clone(body))),
+    }
 }
+
 /// Cuts lines into groups. Where a group begins depends only on the lines themselves, so that a new line changes only
 /// the group it is in.
 fn chunks(mut entries: impl Iterator<Item = Entry>) -> impl Iterator<Item = (LineId, Vec<Entry>)> {
@@ -284,7 +366,7 @@ fn chunks(mut entries: impl Iterator<Item = Entry>) -> impl Iterator<Item = (Lin
 fn chunk(maker: &mut Maker<'_>, subject: &Subject<'_>, folds: &Folds, entries: Vec<Entry>) -> Chunk {
     let whole = |line, mark| Use {
         placement: Placement::IDENTITY,
-        main: subject.main,
+        main: subject.setup.main,
         inverted: false,
         clipped: true,
         mark,
@@ -293,8 +375,8 @@ fn chunk(maker: &mut Maker<'_>, subject: &Subject<'_>, folds: &Folds, entries: V
         audience: Audience::Everyone,
         print: None,
     };
-    let tones = Tones { is_dim: false, ..maker.tones };
-    let mut brushes = Brushes::new(tones, folds, maker.needs.borders.then_some(Layer::Border));
+    let tones = Tones { palette: &subject.setup.palette, is_dim: false };
+    let mut brushes = Brushes::new(tones, folds, subject.setup.needs.borders.then_some(Layer::Border));
     let (mut instances, mut missing) = (Vec::new(), BTreeSet::new());
     for Entry { line, manner, inverted, audience, print, singles, body } in &entries {
         let id = line.0.id();
@@ -325,17 +407,21 @@ fn chunk(maker: &mut Maker<'_>, subject: &Subject<'_>, folds: &Folds, entries: V
         missing.extend(piece.missing.iter().cloned());
         let whole = whole(id, manner.mark);
         let mut placed = Vec::new();
-        if let Some(place) = whole.below(reference, *inverted, manner.clipped, *audience, print.as_ref()) {
+        let place = whole.below(reference, *inverted, manner.clipped, *audience, print.as_ref());
+        let is_too_large = piece.uses > Piece::MOST_USES;
+        if is_too_large {
+            tracing::warn!(uses = piece.uses, "a file uses others too often to be drawn");
+        } else if let Some(place) = place {
             maker.place(&piece, &place, &mut placed);
         }
-        if piece.is_empty() {
+        if piece.is_empty || is_too_large {
             placed.push(empty_box(reference.placement.to(), &whole));
         }
         placed.iter_mut().for_each(|instance| singles.apply(instance));
         mark_edges(&mut placed);
         instances.append(&mut placed);
     }
-    let [main, edge] = tones.of(subject.main);
+    let [main, edge] = tones.of(subject.setup.main);
     let mut points = HashSet::new();
     for (audience, print, brush) in brushes.done() {
         let (model, mut own) = brush.done();
@@ -345,47 +431,40 @@ fn chunk(maker: &mut Maker<'_>, subject: &Subject<'_>, folds: &Folds, entries: V
             points.extend(own.drain());
         }
         instances.push(Instance {
-            finish: tones.finish(subject.main),
+            finish: tones.finish(subject.setup.main),
             decal: print.map(|print| (Arc::clone(&print.decal), print.placement.to())),
             occasion: occasion(audience),
             ..Instance::plain(Arc::new(model), main, edge)
         });
     }
     let scene = Scene { instances };
-    let range = scene.points().fold(None, |range, point| joined(range, Some([point; 2])));
+    let range = Bounds::around(scene.points(&Scene::SHAPES));
     Chunk { entries, points, scene, range, missing }
 }
 
-/// Stands for a file in which there is nothing to see.
+/// Stands for a file in which there is nothing to see, or far too much.
 fn empty_box(placement: Placement<f32>, place: &Use) -> Instance {
     let mut model = Model::default();
     // There is a place where it can be taken, even if boxes aren't shown.
     model.draw(Layer::Point, dot(Vector::ZERO, Tag::default()));
-    let corner = |at: usize| Vector([0, 1, 2].map(|axis| if at >> axis & 1 == 0 { -1.0 } else { 1.0 }));
-    let layer = match place.mark {
-        Mark::None => Layer::Empty,
-        Mark::Held => Layer::Held,
-        Mark::Preview => Layer::Preview,
-    };
-    for at in 0..8 {
-        for other in [1, 2, 4].map(|axis| at | axis).into_iter().filter(|other| *other != at) {
-            model.draw(layer, line([corner(at), corner(other)], Tag::default()));
-        }
-    }
+    let layer = marked(place.mark).unwrap_or(Layer::Empty);
+    let around = Bounds { low: Vector([-1.0; 3]), high: Vector([1.0; 3]) };
+    around.edges().for_each(|ends| model.draw(layer, line(ends, Tag::default())));
     let plain = Instance::plain(Arc::new(model), UNKNOWN, UNKNOWN);
     Instance { placement, tag: Some(Tag(place.line.number())), occasion: Occasion::Working, ..plain }
 }
 
 /// Bulges depend on the neighbours in other files, so that uses of a file only share a model if theirs are the same.
-fn show_bulges(subject: &Subject<'_>, scene: &mut Scene) {
-    let shapes = flatten(subject.document, subject.file, subject.library).shapes;
+/// Answers with the models that are used now, for the next time.
+fn show_bulges(subject: &Subject<'_>, scene: &mut Scene, before: &Bulged) -> Bulged {
+    let shapes = flatten(subject.document, subject.file, &subject.setup.library).shapes;
     let faces = shapes.iter().zip(bulges(&shapes)).filter(|(placed, _)| placed.shape.kind().is_face());
     let values: HashMap<_, _> = faces
         .map(|(placed, bulges)| {
             ((placed.line.number(), placed.inside.map(u64::from)), (placed.clockwise == Some(true), bulges))
         })
         .collect();
-    let mut models: HashMap<(*const Model, Vec<[u32; 4]>), Arc<Model>> = HashMap::new();
+    let mut models = Bulged::new();
     for instance in scene.instances.iter_mut().filter(|instance| !instance.model.faces.is_empty()) {
         let bulges = instance.model.faces.iter().map(|face| {
             let place = |tag: Tag| (tag.0, Some(instance.first + face.tag.0));
@@ -400,13 +479,16 @@ fn show_bulges(subject: &Subject<'_>, scene: &mut Scene) {
         });
         let bulges: Vec<_> = bulges.collect();
         let bits = bulges.iter().map(|values| values.map(f32::to_bits)).collect();
-        let model = models.entry((Arc::as_ptr(&instance.model), bits)).or_insert_with(|| {
-            let mut model = Model::clone(&instance.model);
-            model.faces.iter_mut().zip(bulges).for_each(|(face, bulges)| face.bulges = bulges);
-            Arc::new(model)
+        let [_, model] = models.entry((Arc::as_ptr(&instance.model).addr(), bits)).or_insert_with_key(|key| {
+            before.get(key).cloned().unwrap_or_else(|| {
+                let mut model = Model::clone(&instance.model);
+                model.faces.iter_mut().zip(bulges).for_each(|(face, bulges)| face.bulges = bulges);
+                [Arc::clone(&instance.model), Arc::new(model)]
+            })
         });
         instance.model = Arc::clone(model);
     }
+    models
 }
 
 /// A picture behind the part. It is only seen by who looks straight at it, unless it is selected.
@@ -443,10 +525,10 @@ fn backdrop_of(backdrop: &Backdrop, decal: Decal, aspect: f64, line_id: LineId, 
     }
 }
 
-fn held_points(subject: &Subject<'_>) -> Option<Instance> {
+fn held_points(points: &BTreeMap<VertexKey, Point>) -> Option<Model> {
     let mut model = Model::default();
-    for point in subject.selection.points.values() {
+    for point in points.values() {
         model.draw(Layer::HeldPoint, dot(point.drawn(), Tag::default()));
     }
-    (!model.is_empty()).then(|| Instance::plain(Arc::new(model), UNKNOWN, UNKNOWN))
+    (!model.is_empty()).then_some(model)
 }

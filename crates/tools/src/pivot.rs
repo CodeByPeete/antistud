@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use decimal::Decimal;
-use ldraw::{Placed, Point, Shape, ShapeKind};
+use ldraw::{Placed, Point, ShapeKind};
 use mesh::{Matrix, Placement, Scalar, Vector, VertexKey, nearest_on_segment, nearest_on_triangle};
 
 use crate::Selection;
@@ -44,7 +44,7 @@ impl<'a> Surroundings<'a> {
 
     /// The nearest edge: a line or a side of a surface.
     pub fn edge(&self, to: Point) -> Option<[Point; 2]> {
-        let edges = EDGED.into_iter().flat_map(|kinds| self.of(kinds)).flat_map(|placed| sides(&placed.shape));
+        let edges = EDGED.into_iter().flat_map(|kinds| self.of(kinds)).flat_map(|placed| placed.shape.sides());
         let real = to.real();
         nearest(edges.map(|edge| (edge, nearest_on_segment(real, edge.map(Vector::real)))), to)
     }
@@ -73,17 +73,6 @@ fn nearest<T, S: Scalar>(things: impl Iterator<Item = (T, Vector<S>)>, to: Point
     let to = to.real();
     let measured = things.map(|(thing, at)| (thing, (at.real() - to).length()));
     measured.min_by(|(_, a), (_, b)| a.total_cmp(b)).map(|(thing, _)| thing)
-}
-
-/// The edges around a shape, or the edge it is.
-fn sides(shape: &Shape) -> impl Iterator<Item = [Point; 2]> {
-    let points = shape.points().to_vec();
-    let count = match shape.kind() {
-        ShapeKind::Vertex => 0,
-        ShapeKind::Line | ShapeKind::Distance | ShapeKind::Conditional => 1,
-        _ => points.len(),
-    };
-    (0..count).map(move |at| [points[at], points[(at + 1) % points.len()]])
 }
 
 /// The nearest point on a surface.
@@ -191,7 +180,7 @@ impl Spot {
 /// A pivot on a surface: z like the surface, x along its shortest side.
 pub fn on_surface(surface: &Placed, at: Point) -> Option<Placement<Decimal>> {
     let z = normal(surface)?;
-    let shortest = sides(&surface.shape).min_by(|a, b| {
+    let shortest = surface.shape.sides().min_by(|a, b| {
         let length = |[from, to]: &[Point; 2]| (*to - *from).real().length();
         length(a).total_cmp(&length(b))
     });
@@ -207,6 +196,16 @@ pub fn on_reference(placement: &Placement<Decimal>) -> Option<Placement<Decimal>
     let y = (y - x * x.dot(y)).unit()?;
     let z = (z - x * x.dot(z) - y * y.dot(z)).unit()?;
     Some(Placement { matrix: Matrix::from_columns([x, y, z]), offset: placement.offset })
+}
+
+/// A pivot after a movement. It turns with what moves, but nothing can stretch it.
+pub fn carried(pivot: &Placement<Decimal>, by: &Placement<Decimal>) -> Placement<Decimal> {
+    const EXACT: f64 = 1e-9;
+    let real: Matrix = by.matrix.to();
+    let product = (real * real.transposed()).0;
+    let is_turn = product.iter().zip(Vector::AXES).all(|(row, axis)| (*row - axis).length() < EXACT);
+    let matrix = if is_turn { by.matrix * pivot.matrix } else { pivot.matrix };
+    Placement { matrix, offset: *by * pivot.offset }
 }
 
 /// The movement that puts a used file on a pivot, its axes on those of the pivot. It keeps its size only if asked to.

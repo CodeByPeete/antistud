@@ -11,6 +11,15 @@
     cube: ['0 Test cube', '0 Name: cube.dat', '0 BFC CERTIFY CCW', '4 4 -20 0 -20 20 0 -20 20 0 20 -20 0 20', '4 14 -20 0 20 20 0 20 20 24 20 -20 24 20',
       '1 16 0 0 0 1 0 0 0 1 0 0 0 1 stud.dat', '0 !LPE DISTANCE 24 0 0 0 30 0 0', '2 24 -20 0 -20 20 0 -20'],
     shot: (what) => page.screenshot({ path: `${pictures}/${name}-${what}.png` }),
+    // The colours on the page in a place of this size around a point, in rows from the top.
+    async pixels(x, y, width, height) {
+      const picture = await page.screenshot({ clip: { x: Math.round(x - width / 2), y: Math.round(y - height / 2), width, height } });
+      return page.evaluate(async (data) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+        const canvas = new OffscreenCanvas(image.width, image.height), context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
+        const { data: all } = context.getImageData(0, 0, image.width, image.height); return Array.from({ length: all.length / 4 }, (_, i) => [...all.slice(i * 4, i * 4 + 3)]);
+      }, picture.toString('base64'));
+    },
     check(what, ok, found) { out.push(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : ': ' + JSON.stringify(found)}`); },
     same(what, found, wanted) { table.check(what, JSON.stringify(found) === JSON.stringify(wanted), { found, wanted }); },
     // Starts the page like the first time.
@@ -26,11 +35,12 @@
     },
     lines: async () => (await page.locator('.cm-content').innerText()).split('\n'),
     line: async (at) => (await table.lines())[at],
-    // Runs a command by its name, as somebody without a mouse does.
-    async run(command) { await page.keyboard.press('Control+k'); await page.keyboard.type(command); await page.keyboard.press('Enter'); await soon(200); },
+    // Runs a command by its name, as somebody without a mouse does. In the text the keys mean something else.
+    async run(command) { await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+k'); await page.keyboard.type(command); await page.keyboard.press('Enter'); await soon(200); },
     press: async (button, within = page) => { await within.getByRole('button', { name: button, exact: true }).first().click(); await soon(); },
     box: (selector, nth = 0) => page.locator(selector).nth(nth).boundingBox(),
     notes: () => page.locator('.status .notes').innerText(),
+    guide: () => page.locator('.guide').innerText(),
     position: async () => (await page.locator('.status .position b').allTextContents()).map(Number),
     // Looks from the front, with room around the part, and answers with a function that finds whole numbers x and y of the
     // part on the page.

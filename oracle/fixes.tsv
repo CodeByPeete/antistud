@@ -728,6 +728,132 @@ mirror.some.catmull	only theirs: 4 16 -1.510833 20.893333 17.5475 -1.315 22.225 
 symsplitter.some.catmull	only theirs: 2 24 -30 -28.425 43.875 -26.9375 -28.425 44.6956	of two lines at the same edge only one was divided
 symsplitter.some.catmull	only theirs: 2 24 -26.9375 -28.425 44.6956 -24.6956 -28.425 46.9375	of two lines at the same edge only one was divided
 symsplitter.some.catmull	only theirs: 2 24 -24.6956 -28.425 46.9375 -23.875 -28.425 50	of two lines at the same edge only one was divided
+tjunction.isecalc	only theirs: 2 24 -2 -5.02 9.02 -2 -7.785532 4.881624	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+tjunction.isecalc	only theirs: 2 24 -2 -7.785532 4.881624 -2 -8.756084 0	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+tjunction.isecalc	only theirs: 2 24 -2 -7.785532 -4.881624 -2 -8.756084 0	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+tjunction.isecalc	only theirs: 2 24 -2 -5.02 -9.02 -2 -7.785532 -4.881624	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+tjunction.isecalc	only theirs: 2 24 2 -5.02 9.02 2 -7.785532 4.881624	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+tjunction.isecalc	only theirs: 2 24 2 -8.756084 0 2 -7.785532 4.881624	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+tjunction.isecalc	only theirs: 2 24 2 -7.785532 -4.881624 2 -8.756084 0	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+tjunction.isecalc	only theirs: 2 24 2 -7.785532 -4.881624 2 -5.02 -9.02	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+973p1b.isecalc	only theirs: 2 24 -16.313315 13.431208 1.9135 -16.378 13.806 0	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+973p1b.isecalc	only theirs: 2 24 -16.378 13.806 0 -16.313315 13.431208 -1.9135	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+973p1b.isecalc	only theirs: 2 24 -16.313315 13.431208 1.9135 -16.129035 12.363468 3.5355	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+973p1b.isecalc	only theirs: 2 24 -16.129035 12.363468 -3.5355 -16.313315 13.431208 -1.9135	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+973p1b.isecalc	only theirs: 2 24 16.313315 13.431208 1.9135 16.129035 12.363468 3.5355	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+973p1b.isecalc	only theirs: 2 24 16.129035 12.363468 -3.5355 16.313315 13.431208 -1.9135	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+973p1b.isecalc	only theirs: 2 24 16.378 13.806 0 16.313315 13.431208 1.9135	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+973p1b.isecalc	only theirs: 2 24 16.378 13.806 0 16.313315 13.431208 -1.9135	the shared corners differ by less than 32-bit floats hold, so the original doesn't see that the surfaces share this side
+symsplitter.intersector	only theirs: 3 16 -37.5 -8 45.2201 -35.30439 -9.779644 46.93749 -36.125 -12.95315 50	the original makes these pieces twice, 0.00001 apart
+symsplitter.intersector	only theirs: 3 16 -37.5 -8 45.2201 -33.587 -8 45.2201 -35.3044 -9.779653 46.9375	the original makes these pieces twice, 0.00001 apart
+symsplitter.intersector	only theirs: 3 16 -37.5 -8 45.2201 -33.587 -8 45.2201 -35.30439 -9.779644 46.93749	the original makes these pieces twice, 0.00001 apart
+symsplitter.intersector	only theirs: 3 16 -37.5 -8 45.2201 -35.3044 -9.779653 46.9375 -36.125 -12.95315 50	the original makes these pieces twice, 0.00001 apart
+symsplitter.intersector	only theirs: 3 16 -36.125 -12.95315 50 -35.30439 -9.779644 46.93749 -33.587 -8 45.2201	the original makes these pieces twice, 0.00001 apart
+symsplitter.intersector	only theirs: 3 16 -36.125 -12.95315 50 -35.3044 -9.779653 46.9375 -33.587 -8 45.2201	the original makes these pieces twice, 0.00001 apart
+u9328ap02.intersector	only ours:   3 20000 -121.659 -.5 -35.671 -113.523 -.5 -41.737 -112.243604 -.5 -41.716913	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 20000 -121.659 -.5 -35.671 -114.274922 -.5 -42.061996 -113.523 -.5 -41.737	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 20000 -121.659 -.5 -35.671 -109.87338 -.5 -41.897663 -107.5 -.5 -42.839	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 20000 -121.659 -.5 -35.671 -107.498939 -.5 -42.839174 -75.17 -.5 -48.128	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 20004 -43.95 -.5 -29.897 -67.705 -.5 -14.544 -66.271 -.5 -45.252	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 20004 -43.95 -.5 -29.897 -66.271 -.5 -45.252 -43.359 -.5 -32.383	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 20000 -3.801 -.5 -133.103 -21.331 -.5 -106.02 -5.657 -.5 -134.343	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 16 -19.752 -.5 -98.896 -3.062 -.5 -132.609 0 -.5 -132	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 16 0 -.5 -129.12 0 -.5 -132 3.062 -.5 -132.609	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 16 0 -.5 -129.12 3.062 -.5 -132.609 19.752 -.5 -98.896	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 20000 21.331 -.5 -106.02 3.801 -.5 -133.103 5.657 -.5 -134.343	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 20004 66.271 -.5 -45.252 43.95 -.5 -29.897 43.359 -.5 -32.383	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 20004 66.271 -.5 -45.252 67.705 -.5 -14.544 43.95 -.5 -29.897	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 20000 75.17 -.5 -48.128 107.498939 -.5 -42.839174 109.043631 -.5 -42.226549	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 20000 121.659 -.5 -35.671 112.213778 -.5 -41.716452 113.523 -.5 -41.737	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only ours:   3 20000 121.659 -.5 -35.671 113.523 -.5 -41.737 114.540625 -.5 -42.176866	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20000 -121.659 -.5 -35.671 -107.4996 -.5 -42.83857 -75.17 -.5 -48.128	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20000 -121.659 -.5 -35.671 -109.8734 -.5 -41.89766 -107.4996 -.5 -42.83857	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20000 -121.659 -.5 -35.671 -113.5225 -.5 -41.73671 -112.2436 -.5 -41.71691	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20000 -121.659 -.5 -35.671 -114.2749 -.5 -42.062 -113.5231 -.5 -41.73695	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20000 -113.5231 -.5 -41.73695 -113.523 -.5 -41.737 -113.5225 -.5 -41.73671	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20000 -107.5 -.5 -42.839 -107.4989 -.5 -42.83917 -107.4996 -.5 -42.83857	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20004 -67.705 -.5 -14.544 -67.70489 -.5 -14.54415 -67.70479 -.5 -14.54414	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20004 -43.95022 -.5 -29.89686 -43.95015 -.5 -29.89711 -43.95 -.5 -29.897	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 16 -19.752 -.5 -98.896 -3.0616 -.5 -132.6088 0 -.5 -132	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 16 0 -.5 -132 3.0616 -.5 -132.6088 0 -.5 -129.12	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 16 3.0616 -.5 -132.6088 3.061857 -.5 -132.609 3.062 -.5 -132.609	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20000 3.801 -.5 -133.103 4.047277 -.5 -133.2675 21.331 -.5 -106.02	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20000 4.047277 -.5 -133.2675 5.657 -.5 -134.343 21.331 -.5 -106.02	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20004 43.95 -.5 -29.897 43.95015 -.5 -29.89711 43.95022 -.5 -29.89686	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20004 67.70479 -.5 -14.54414 67.70489 -.5 -14.54415 67.705 -.5 -14.544	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20000 75.17 -.5 -48.128 107.4996 -.5 -42.83857 109.0436 -.5 -42.22655	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20000 107.4989 -.5 -42.83917 107.5 -.5 -42.839 107.4996 -.5 -42.83857	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20000 112.2138 -.5 -41.71645 113.5225 -.5 -41.73671 121.659 -.5 -35.671	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20000 113.5225 -.5 -41.73671 113.523 -.5 -41.737 113.5231 -.5 -41.73695	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+u9328ap02.intersector	only theirs: 3 20000 113.5231 -.5 -41.73695 114.5406 -.5 -42.17687 121.659 -.5 -35.671	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+symsplitter-colours.intersector	only ours:   3 7 -40 0 -40 -40 -10.3625 -50 -40 -7.63604 -40	a cut that ends on a side divides it; the original left the surface as it was
+symsplitter-colours.intersector	only ours:   3 7 -40 -10.3625 -50 -40 -8.125 -40 -40 -7.63604 -40	a cut that ends on a side divides it; the original left the surface as it was
+symsplitter-colours.intersector	only ours:   3 7 -33.0625 -8 44.6956 -35.3044 -9.7796 46.9375 -33.5871 -8 45.2202	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+symsplitter-colours.intersector	only ours:   3 7 -33.0625 -18.4498 55.3044 -30 -28.425 56.125 -32.095544 -18.718306 55.563497	the original leaves this part out
+symsplitter-colours.intersector	only ours:   3 7 -30 -28.425 56.125 -30 -19.3002 56.125 -32.095544 -18.718306 55.563497	the original leaves this part out
+symsplitter-colours.intersector	only ours:   3 7 134.384779 -33.374125 6.017909 126 -29.16753 10 132 -32.177696 6.5359	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only ours:   3 7 126 -29.16753 10 130 -31.174307 6 132 -32.177696 6.5359	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only ours:   3 7 133.582224 -32.971488 11.558867 132 -32.177696 13.4641 128 -30.170919 13.4641	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only ours:   3 7 130 -31.174307 14 128 -30.170919 13.4641 132 -32.177696 13.4641	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only ours:   3 11 131.334 -31.843567 -1.25 131.334 -31.843567 1.25 128.75 -30.547189 -4.2065	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only ours:   3 11 131.334 -31.843567 -1.25 128.75 -30.547189 -4.2065 130 -31.174307 -4	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only ours:   3 11 130 -31.174307 16.125 132 -32.177696 13.4641 133.582224 -32.971488 11.558867	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only ours:   3 11 130 -31.174307 16.125 130 -31.174307 14 132 -32.177696 13.4641	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only ours:   3 11 134.384779 -33.374125 6.017909 132 -32.177696 6.5359 130 -31.174307 6	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only ours:   3 7 131.334 -31.843567 -1.25 133.75 -33.055661 -1.25 133.75 -33.055661 1.25	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only ours:   3 7 131.334 -31.843567 -1.25 131.334 -31.843567 -4.2289 133.75 -33.055661 -1.25	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only ours:   3 14 144.232 -48 8.7 136.125 -48 10 135.777 -48 8.7	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+symsplitter-colours.intersector	only ours:   3 14 144.232 -48 8.7 143.883 -48 10 136.125 -48 10	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+symsplitter-colours.intersector	only ours:   3 7 144.232 -38.3142 8.7 144.232 -48 8.7 141.25 -48 8.7	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+symsplitter-colours.intersector	only ours:   3 7 144.232 -38.3142 8.7 141.25 -48 8.7 141.25 -36.8183 8.7	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+symsplitter-colours.intersector	only theirs: 3 16 -40 0 -40 -40 -10.3625 -50 -40 -8.125 -40	a cut that ends on a side divides it; the original left the surface as it was
+symsplitter-colours.intersector	only theirs: 3 14 -35.3044 -9.7796 46.9375 -33.587 -8 45.2201 -33.0625 -8 44.6956	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+symsplitter-colours.intersector	only theirs: 3 14 -35.3044 -28.425 46.9375 -35.3044 -9.7796 46.9375 -33.0625 -28.425 44.6956	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+symsplitter-colours.intersector	only theirs: 3 14 126 -29.16753 10 131.25 -31.80142 6.334937 134.3848 -33.37413 6.017909	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only theirs: 3 14 126 -29.16753 10 130 -31.17431 6 131.25 -31.80142 6.334937	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only theirs: 3 14 128 -30.17092 13.4641 133.5822 -32.97149 11.55887 131.25 -31.80143 13.66506	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only theirs: 3 14 128 -30.17092 13.4641 131.25 -31.80143 13.66506 130 -31.17431 14	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only theirs: 3 11 130 -31.17431 16.125 131.25 -31.80143 13.66506 133.5822 -32.97149 11.55887	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only theirs: 3 11 130 -31.17431 14 131.25 -31.80143 13.66506 130 -31.17431 16.125	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only theirs: 3 11 130 -31.17431 6 134.3848 -33.37413 6.017909 131.25 -31.80142 6.334937	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only theirs: 3 11 130 -31.17431 3.875 131.334 -31.84357 1.25 131.334 -31.84357 4.232388	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only theirs: 3 14 131.334 -31.84357 1.25 133.75 -33.05566 -1.25 133.75 -33.05566 1.25	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only theirs: 3 14 131.334 -31.84357 1.25 133.063 -32.711 4.6956 131.334 -31.84357 4.232388	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only theirs: 3 14 131.334 -31.84357 1.25 157.5 -44.9708 -17.5 133.75 -33.05566 1.25	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only theirs: 3 11 131.334 -31.84357 1.25 141.25 -36.81835 -6.25 133.75 -33.05566 1.25	the original takes the part of the cut on one half of this bent quad for all of it, so its pieces lie on each other
+symsplitter-colours.intersector	only theirs: 3 11 135.777 -48 8.7 144.231506 -48 8.7 143.883 -48 10	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+symsplitter-colours.intersector	only theirs: 3 11 135.777 -48 8.7 143.883 -48 10 136.125 -48 10	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+symsplitter-colours.intersector	only theirs: 3 14 141.25 -48 8.7 141.25 -36.8183 8.7 144.2315 -38.31416 8.7	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+symsplitter-colours.intersector	only theirs: 3 14 141.25 -48 8.7 144.2315 -38.31416 8.7 144.231506 -48 8.7	points less than 0.001 apart are one point; the original leaves holes or narrow pieces there
+symsplitter.linepiercing	only theirs: 0 !LPE VERTEX -32.82840000000000000000000000000000362841352146390117982157916716750989800169577283584 -15.88590553203600000000000000000000268477793761343556132226194145332020557245421887488 -52.82839999999999999999999999999999685176220329426750447276420689728169569789911564288	a line that uses a corner of the surface; they differ by less than 32-bit floats hold, so the original doesn't see that
+symsplitter.linepiercing	only theirs: 0 !LPE VERTEX -27.171599999999999999999999999999995240836725457867240202719014755143059345507262957568 -15.885905532035999999999999999999990012784141717591511152085694325231342732741708775424 -52.828399999999999999999999999999987758114378821402602816640292405077640719873728319488	a line that uses a corner of the surface; they differ by less than 32-bit floats hold, so the original doesn't see that
+symsplitter.linepiercing	only theirs: 0 !LPE VERTEX -12.82840000000000000000000000000000362841352146390117982157916716750989800169577283584 -15.88590553203600000000000000000000268477793761343556132226194145332020557245421887488 -52.82839999999999999999999999999999685176220329426750447276420689728169569789911564288	a line that uses a corner of the surface; they differ by less than 32-bit floats hold, so the original doesn't see that
+symsplitter.linepiercing	only theirs: 0 !LPE VERTEX -7.171599999999999999999999999999995240836725457867240202719014755143059345507262957568 -15.885905532035999999999999999999990012784141717591511152085694325231342732741708775424 -52.828399999999999999999999999999987758114378821402602816640292405077640719873728319488	a line that uses a corner of the surface; they differ by less than 32-bit floats hold, so the original doesn't see that
+symsplitter.linepiercing	only theirs: 0 !LPE VERTEX 145.99999999999999999999999999999999649119514478080415133323065173038326770977686308384 -39.2040466100000000000000000000000015392758344824428029932551151203167044871452300471328 -9.999999999999999999999999999999983148465748932154278845165448127451948943724446250496	a line that uses a corner of the surface; they differ by less than 32-bit floats hold, so the original doesn't see that
+symsplitter.linepiercing	only theirs: 0 !LPE VERTEX 152.8283999999999999999999999999999492975652837058116276811925091034891402243362126848 -42.6315336350689999999999999999999658083064283520465256643274420097797558482597521408 -12.8284000000000000000000000000000388896500439512025456404981567730294251592796350464	a line that uses a corner of the surface; they differ by less than 32-bit floats hold, so the original doesn't see that
+symsplitter.linepiercing	only theirs: 0 !LPE VERTEX 152.82839999999999999999999999999999949416491544582942291893609878538947775638337405184 -42.63153363506899999999999999999999580999628630147593188287377094560311209518759888384 -7.17160000000000000000000000000001499740536242619307078802370913709161480731310590208	a line that uses a corner of the surface; they differ by less than 32-bit floats hold, so the original doesn't see that
+surface.slicerpro	only ours:   4 9 -5.04 -19.65 0 -5.12 -24.98 0 -10.2 -24.98 0 -10.12 -19.97 0	a surface that is seen from the side has no area to cut; the original removed it
+surface.slicerpro	only ours:   3 4 -10.2 -24.98 0 -5.12 -24.98 0 -7.79 -29.87 0	a surface that is seen from the side has no area to cut; the original removed it
+surface.slicerpro	only ours:   3 11 .03 -17.51 0 -4.48 -17.67 0 2.42 -11.47 0	a surface that is seen from the side has no area to cut; the original removed it
+surface.slicerpro	only ours:   3 5 2.62 -17.84 0 -1.49 -19.4 0 .03 -17.51 0	a surface that is seen from the side has no area to cut; the original removed it
+surface.slicerpro	only ours:   3 72 12.44 -25.75 0 .39 -20.2 0 16.72 -5.46 0	a surface that is seen from the side has no area to cut; the original removed it
+surface.slicerpro	only ours:   3 15 7.32 -29.42 0 2.31 -26.06 0 8.22 -20.5 0	a surface that is seen from the side has no area to cut; the original removed it
+surface.slicerpro	only ours:   3 1 4.81 -29.52 0 3.16 -28.17 0 9.67 -26.26 0	a surface that is seen from the side has no area to cut; the original removed it
+surface.slicerpro	only ours:   3 7 10.53 -21.31 0 6.1 -18.62 0 13.39 -11.17 0	a surface that is seen from the side has no area to cut; the original removed it
+surface.slicerpro	only ours:   3 6 23.69 42.8 -6.4 18.99 42.8 -11.1 18.99 46 -11.1	a surface that is seen from the side has no area to cut; the original removed it
+winding-x.symsplitter	only theirs: 0 !: 1 1 24 0 0 1 0 0 0 1 0 0 0 1 ccw.dat	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
+winding-x.symsplitter	only theirs: 0 !: 1 2 26 0 0 1 0 0 0 1 0 0 0 1 cw.dat	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
+winding-x.symsplitter	only theirs: 0 !: 1 3 28 0 0 1 0 0 0 -1 0 0 0 1 ccw.dat	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
+winding-x.symsplitter	only theirs: 0 !: 1 4 30 0 0 1 0 0 0 -1 0 0 0 1 cw.dat	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
+winding-x.symsplitter	only theirs: 0 !: 0 BFC INVERTNEXT	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
+winding-x.symsplitter	only theirs: 0 !: 1 6 32 0 0 1 0 0 0 1 0 0 0 1 ccw.dat	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
+winding-x.symsplitter	only theirs: 0 !: 1 7 34 0 0 1 0 0 0 1 0 0 0 1 cw.dat	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
+winding-x.symsplitter	only theirs: 0 !: 1 14 36 0 0 1 0 0 0 -1 0 0 0 1 ccw.dat	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
+winding-x.symsplitter	only theirs: 0 !: 1 10 38 0 0 1 0 0 0 -1 0 0 0 1 cw.dat	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
+texmap-x.symsplitter	only theirs: 0 !: 4 16 0 0 0 10 0 0 10 10 0 0 10 0	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
+texmap-x.symsplitter	only theirs: 0 !: 1 16 15 0 0 5 0 0 0 10 0 0 0 5 48\4-4cyli.dat	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
+texmap-x.symsplitter	only theirs: 0 !: 1 16 25 5 0 5 0 0 0 5 0 0 0 5 48\8-8sphe.dat	lines for programs that show pictures are sorted like all others; the original copies them into all three sections
+symsplitter-cut.symsplitter	only ours:   4 16 -6 -8 6 -20 -8 23.875 -20 -8 -23.875 -6 -8 -6	it only touches the plane, so it stays whole; the original loses half of it
 3001.line2.hand	only theirs: 2 24 1 2 3 1 2 3	an edge between two equal points is nothing
 3001.line2-colour.hand	only theirs: 2 2 1 2 3 1 2 3	an edge between two equal points is nothing
 cw.triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
@@ -1105,3 +1231,54 @@ full-edges-toggled.select-pick	only ours: line 30	a solid body that can be seen 
 full-edges-toggled.select-pick	only theirs: line 38	a solid body that can be seen covers what is behind it, like every surface
 full-faces.select-pick	only theirs: line 44	a solid body that can be seen covers what is behind it, like every surface
 full-faces-toggled.select-pick	only ours: line 44	a solid body that can be seen covers what is behind it, like every surface
+views.texture-places	corner 1 of 3 16 -4 -2 0 -3 5 0 6 -1 0	before the first corner of a flat picture its border goes on; the original shows it mirrored there
+views.texture-places	corner 2 of 3 16 -4 -2 0 -3 5 0 6 -1 0	before the first corner of a flat picture its border goes on; the original shows it mirrored there
+views.texture-places	corner 3 of 3 16 -4 -2 0 -3 5 0 6 -1 0	before the first corner of a flat picture its border goes on; the original shows it mirrored there
+views.texture-problems	only ours: 0 !TEXMAP	it does nothing; the original takes it for a comment and says nothing
+views.texture-problems	only theirs: 0 !TEXMAP NEXT CYLINDRICAL 15 10 0 15 0 0 15 10 -5 720 a.png	720 degrees are the largest angle that is meant to be allowed; a rounding error refuses them
+views.measures	2.0001 instead of 2.0000 in line 111	2.00005 is rounded up as everywhere else; Java rounds halves to the even digit
+views.conditionals	line 121	a control point on the line itself is on neither side, so the other one decides nothing; the original divides by zero there
+views.conditionals	line 120	seen from exactly behind, a control point lies on the line; the original shows it from the front, but hides it here by a rounding error
+empty-subparts-more.select-pick	only theirs: line 17	a file that was picked once more is let go, though it has only one point
+3001.quad4.hand	only ours:   3 16 2 2 0 0 10 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4.hand	only ours:   3 16 2 2 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4.hand	only theirs: 3 16 10 0 0 2 2 0 0 10 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4.hand	only theirs: 3 16 0 10 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-side.hand	only ours:   3 4 2 2 0 0 10 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-side.hand	only ours:   3 4 2 2 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-side.hand	only theirs: 3 4 10 0 0 2 2 0 0 10 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-side.hand	only theirs: 3 4 0 10 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-turned.hand	only ours:   3 16 0 10 0 2 2 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-turned.hand	only ours:   3 16 0 0 0 2 2 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-turned.hand	only theirs: 3 16 10 0 0 0 0 0 0 10 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-turned.hand	only theirs: 3 16 0 10 0 2 2 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-invalid.hand	only ours:   3 16 2 2 0 0 10 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-invalid.hand	only ours:   3 16 2 2 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-invalid.hand	only theirs: 3 16 10 0 0 2 2 0 0 10 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-invalid.hand	only theirs: 3 16 0 10 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5.hand	only ours:   3 16 0 10 0 2 2 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5.hand	only ours:   3 16 10 0 0 2 2 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5.hand	only theirs: 3 16 2 2 0 0 10 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5.hand	only theirs: 3 16 10 0 0 0 0 0 2 2 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-turned.hand	only ours:   3 16 2 2 0 0 10 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-turned.hand	only ours:   3 16 2 2 0 10 0 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-turned.hand	only theirs: 3 16 2 2 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-turned.hand	only theirs: 3 16 10 0 0 0 10 0 2 2 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-invalid.hand	only ours:   3 16 0 10 0 2 2 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-invalid.hand	only ours:   3 16 10 0 0 2 2 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-invalid.hand	only theirs: 3 16 2 2 0 0 10 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-invalid.hand	only theirs: 3 16 10 0 0 0 0 0 2 2 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+empty_subfiles.problems	only theirs: 19 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+fulltest.problems	only theirs: 89 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+fulltest.problems	only theirs: 89 W03	a missing file isn't empty too; the line says already that the file doesn't exist
+fulltest.problems	only theirs: 92 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+fulltest.problems	only theirs: 92 W03	a missing file isn't empty too; the line says already that the file doesn't exist
+mirror.problems	only theirs: 4 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+non-existent-files.problems	only theirs: 10 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+non-existent-files.problems	only theirs: 10 W03	a missing file isn't empty too; the line says already that the file doesn't exist
+subfilecompile.problems	only theirs: 25 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+texmap_example.problems	only theirs: 22 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
+symsplitter.problems	only theirs: 445 E24	the quad is flat, but three corners lie on a line; the missing angle there counted as a bend
+symsplitter.problems	only ours: 445 E34	the quad is flat, but three corners lie on a line; the missing angle there counted as a bend
+symsplitter.problems	only theirs: 501 E24	the quad is flat, but three corners lie on a line; the missing angle there counted as a bend
+symsplitter.problems	only ours: 501 E34	the quad is flat, but three corners lie on a line; the missing angle there counted as a bend

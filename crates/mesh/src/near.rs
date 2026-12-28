@@ -1,4 +1,4 @@
-use crate::Vector;
+use crate::{Bounds, Vector};
 
 /// Finds which of many things are near a point, without a look at all of them. More things can be added at any time.
 ///
@@ -16,30 +16,19 @@ struct Node<T> {
     all: Bounds,
 }
 
-/// The least and the greatest coordinates.
-#[derive(Clone, Copy)]
-struct Bounds([Vector; 2]);
-
-impl Bounds {
-    fn around(all: impl Iterator<Item = Self>) -> Self {
-        let nothing = Self([f64::INFINITY, f64::NEG_INFINITY].map(|value| Vector([value; 3])));
-        all.fold(nothing, |Self([a, b]), Self([c, d])| Self([a.zip(c, f64::min), b.zip(d, f64::max)]))
-    }
-
-    fn distance(self, to: Vector) -> f64 {
-        let Self([least, most]) = self;
-        (least - to).zip(to - most, |below, above| below.max(above).max(0.0)).length()
-    }
+/// How far a point is from a box.
+fn distance(Bounds { low, high }: Bounds, to: Vector) -> f64 {
+    (low - to).zip(to - high, |below, above| below.max(above).max(0.0)).length()
 }
 
 impl<T> Near<T> {
     /// Adds things with the points that span them.
     pub fn extend<P: IntoIterator<Item = Vector>>(&mut self, things: impl IntoIterator<Item = (P, T)>) {
         let node = |(points, thing): (P, T)| {
-            let own = Bounds::around(points.into_iter().map(|point| Bounds([point; 2])));
-            Node { thing, own, all: own }
+            let own = Bounds::around(points)?;
+            Some(Node { thing, own, all: own })
         };
-        let mut tree: Vec<_> = things.into_iter().map(node).collect();
+        let mut tree: Vec<_> = things.into_iter().filter_map(node).collect();
         while let Some(last) = self.trees.pop_if(|last| last.len() <= 2 * tree.len()) {
             tree.extend(last);
         }
@@ -75,15 +64,12 @@ impl<T> Near<T> {
 
 /// Sorts things into a tree.
 fn arrange<T>(nodes: &mut [Node<T>]) {
-    let all = Bounds::around(nodes.iter().map(|node| node.own));
-    let Bounds([least, most]) = all;
-    let size = most - least;
+    let Some(all) = nodes.iter().map(|node| node.own).reduce(Bounds::joined) else { return };
+    let size = all.size();
     let axis = (0..3).max_by(|a, b| size[*a].total_cmp(&size[*b])).unwrap_or(0);
-    let place = |node: &Node<T>| node.own.0[0][axis] + node.own.0[1][axis];
+    let place = |node: &Node<T>| node.own.low[axis] + node.own.high[axis];
     let middle = nodes.len() / 2;
-    if middle > 0 {
-        nodes.select_nth_unstable_by(middle, |a, b| place(a).total_cmp(&place(b)));
-    }
+    nodes.select_nth_unstable_by(middle, |a, b| place(a).total_cmp(&place(b)));
     let (before, rest) = nodes.split_at_mut(middle);
     if let [node, behind @ ..] = rest {
         node.all = all;
@@ -95,13 +81,13 @@ fn arrange<T>(nodes: &mut [Node<T>]) {
 fn search<T>(nodes: &[Node<T>], to: Vector, reach: &mut f64, visit: &mut impl FnMut(&T) -> f64) {
     let (before, rest) = nodes.split_at(nodes.len() / 2);
     let [node, behind @ ..] = rest else { return };
-    if node.all.distance(to) > *reach {
+    if distance(node.all, to) > *reach {
         return;
     }
-    if node.own.distance(to) <= *reach {
+    if distance(node.own, to) <= *reach {
         *reach = visit(&node.thing);
     }
-    let distance = |half: &[Node<T>]| half.get(half.len() / 2).map_or(f64::INFINITY, |node| node.all.distance(to));
-    let halves = if distance(behind) < distance(before) { [behind, before] } else { [before, behind] };
+    let nearest = |half: &[Node<T>]| half.get(half.len() / 2).map_or(f64::INFINITY, |node| distance(node.all, to));
+    let halves = if nearest(behind) < nearest(before) { [behind, before] } else { [before, behind] };
     halves.into_iter().for_each(|half| search(half, to, reach, visit));
 }

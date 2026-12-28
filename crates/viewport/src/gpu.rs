@@ -1,10 +1,11 @@
 //! How models lie in the memory of the graphics chip.
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::{Arc, Weak};
 
 use bytemuck::{Pod, Zeroable};
-use mesh::Vector;
+use mesh::{Bounds, Vector};
 use wgpu::{
     BufferUsages, TextureFormat, TextureUsages, VertexAttribute, VertexBufferLayout, VertexStepMode, vertex_attr_array,
 };
@@ -73,16 +74,30 @@ impl FaceVertex {
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct StrokeVertex {
     ends: [[f32; 3]; 2],
-    controls: [[f32; 3]; 2],
     colour: [u8; 4],
     flags: [u32; 2],
+    /// Last, so that strokes without them can be sent without this.
+    controls: [[f32; 3]; 2],
 }
 
 impl StrokeVertex {
     const ATTRIBUTES: [VertexAttribute; 6] = vertex_attr_array![
-        0 => Float32x3, 1 => Float32x3, 2 => Float32x3, 3 => Float32x3, 4 => Unorm8x4, 5 => Uint32x2
+        0 => Float32x3, 1 => Float32x3, 4 => Unorm8x4, 5 => Uint32x2, 2 => Float32x3, 3 => Float32x3
     ];
     pub const LAYOUT: VertexBufferLayout<'static> = layout::<Self>(VertexStepMode::Vertex, &Self::ATTRIBUTES);
+
+    /// The size without controls.
+    const PLAIN: usize = std::mem::offset_of!(Self, controls);
+    /// Without controls. Nobody looks at them then, and the ends stand in for them.
+    const PLAIN_ATTRIBUTES: [VertexAttribute; 6] = {
+        let [start, end, colour, flags, a, b] = Self::ATTRIBUTES;
+        let [a, b] = [VertexAttribute { offset: start.offset, ..a }, VertexAttribute { offset: end.offset, ..b }];
+        [start, end, colour, flags, a, b]
+    };
+    pub const PLAIN_LAYOUT: VertexBufferLayout<'static> = VertexBufferLayout {
+        array_stride: Self::PLAIN as u64,
+        ..layout::<Self>(VertexStepMode::Vertex, &Self::PLAIN_ATTRIBUTES)
+    };
 
     fn of(stroke: &Stroke) -> [Self; 4] {
         let (colour, ink) = split(stroke.ink);
@@ -176,56 +191,81 @@ fn marked(mark: Mark) -> u32 {
     }
 }
 
-/// Rectangles in the memory of the graphics chip: four corners each, in the order of [`corner_indices`].
+/// Rectangles in the buffer of a model: four corners each, in the order of [`corner_indices`].
 pub struct Rectangles {
-    pub buffer: wgpu::Buffer,
+    /// Where they are in it.
+    pub place: Range<u64>,
     pub count: u32,
+    /// Whether they are strokes with controls.
+    pub has_controls: bool,
 }
 
 impl Rectangles {
-    fn new<V: Pod>(chip: &Chip, corners: &[[V; 4]]) -> Option<Self> {
-        if corners.is_empty() {
-            return None;
-        }
-        let bytes = bytemuck::cast_slice(corners.as_flattened());
-        Some(Self { buffer: chip.filled(bytes, BufferUsages::VERTEX), count: corners.len() as u32 })
+    /// Puts something at the end of what will be sent.
+    fn new(bytes: &mut Vec<u8>, count: usize, has_controls: bool, add: impl FnOnce(&mut Vec<u8>)) -> Option<Self> {
+        let start = bytes.len() as u64;
+        add(bytes);
+        (count > 0).then_some(Self { place: start..bytes.len() as u64, count: count as u32, has_controls })
+    }
+
+    fn of_faces(bytes: &mut Vec<u8>, faces: &[Face]) -> Option<Self> {
+        Self::new(bytes, faces.len(), false, |bytes| {
+            faces.iter().for_each(|face| bytes.extend_from_slice(bytemuck::bytes_of(&FaceVertex::of(face))));
+        })
+    }
+
+    fn of_strokes(bytes: &mut Vec<u8>, strokes: &[Stroke]) -> Option<Self> {
+        let has_controls = strokes.iter().any(|stroke| stroke.controls.is_some());
+        let size = if has_controls { size_of::<StrokeVertex>() } else { StrokeVertex::PLAIN };
+        Self::new(bytes, strokes.len(), has_controls, |bytes| {
+            let corners = strokes.iter().flat_map(StrokeVertex::of);
+            corners.for_each(|corner| bytes.extend_from_slice(&bytemuck::bytes_of(&corner)[..size]));
+        })
     }
 }
 
 /// A model in the memory of the graphics chip.
 pub struct Uploaded {
+    /// All of its rectangles, as sending one large thing is quicker than many small ones.
+    pub buffer: wgpu::Buffer,
     pub faces: Option<Rectangles>,
     pub strokes: [Option<Rectangles>; Layer::COUNT],
-    /// The lowest and highest corner of the box around everything, unless it is empty.
-    pub bounds: Option<[Vector<f32>; 2]>,
-    /// The lowest opacity a surface has by itself.
-    pub opacity: u8,
-    /// Whether some surface has the main colour, which may be transparent.
-    pub has_main: bool,
+    /// The box around everything, unless it is empty.
+    pub bounds: Option<Bounds<f32>>,
+    /// The inks of its surfaces: the most transparent one with a colour of its own, and those that uses give one.
+    inks: Vec<Ink>,
     /// How long the strokes of each layer are together, and how many dots it has.
     pub lengths: [(f32, u32); Layer::COUNT],
 }
 
 impl Uploaded {
     pub fn new(chip: &Chip, model: &Model) -> Self {
-        let faces: Vec<_> = model.faces.iter().map(FaceVertex::of).collect();
-        let strokes = model.strokes.each_ref().map(|strokes| {
-            let corners: Vec<_> = strokes.iter().map(StrokeVertex::of).collect();
-            Rectangles::new(chip, &corners)
-        });
-        let opacity = |face: &Face| if let Ink::Fixed([.., opacity]) = face.ink { opacity } else { 255 };
+        let mut bytes = Vec::new();
+        let faces = Rectangles::of_faces(&mut bytes, &model.faces);
+        let strokes = model.strokes.each_ref().map(|strokes| Rectangles::of_strokes(&mut bytes, strokes));
+        let corners = model.faces.iter().flat_map(|face| face.corners);
+        let ends = model.strokes.iter().flatten().flat_map(|stroke| stroke.ends);
+        let inks = || model.faces.iter().map(|face| face.ink);
+        let own = inks().filter_map(|ink| if let Ink::Fixed(colour) = ink { Some(colour) } else { None });
+        let own = own.min_by_key(|[.., opacity]| *opacity).map(Ink::Fixed);
+        let others = [Ink::Main, Ink::Edge].into_iter().filter(|ink| inks().any(|other| other == *ink));
         let lengths = model.strokes.each_ref().map(|strokes| {
             let of = |stroke: &Stroke| (stroke.ends[1] - stroke.ends[0]).length();
             strokes.iter().map(of).fold((0.0, 0), |(sum, dots), length| (sum + length, dots + u32::from(length == 0.0)))
         });
         Self {
-            faces: Rectangles::new(chip, &faces),
+            buffer: chip.filled(&bytes, BufferUsages::VERTEX),
+            faces,
             strokes,
-            bounds: bounds(model),
-            opacity: model.faces.iter().map(opacity).min().unwrap_or(255),
-            has_main: model.faces.iter().any(|face| face.ink == Ink::Main),
+            bounds: Bounds::around(corners.chain(ends)),
+            inks: own.into_iter().chain(others).collect(),
             lengths,
         }
+    }
+
+    /// The lowest opacity that a surface has in this use.
+    pub fn opacity(&self, instance: &Instance) -> u8 {
+        self.inks.iter().map(|ink| instance.colour(*ink)[3]).min().unwrap_or(u8::MAX)
     }
 
     /// The number of rectangles in the largest group.
@@ -233,18 +273,6 @@ impl Uploaded {
         let strokes = self.strokes.iter().flatten().map(|group| group.count);
         strokes.chain(self.faces.as_ref().map(|group| group.count)).max().unwrap_or(0)
     }
-}
-
-fn bounds(model: &Model) -> Option<[Vector<f32>; 2]> {
-    let corners = model.faces.iter().flat_map(|face| face.corners);
-    let ends = model.strokes.iter().flatten().flat_map(|stroke| stroke.ends);
-    corners.chain(ends).fold(None, |bounds, point| {
-        let [low, high] = bounds.unwrap_or([point; 2]);
-        let pick = |choose: fn(f32, f32) -> f32, with: Vector<f32>| {
-            Vector(std::array::from_fn(|axis| choose(with[axis], point[axis])))
-        };
-        Some([pick(f32::min, low), pick(f32::max, high)])
-    })
 }
 
 /// Two triangles for each of this many rectangles.
@@ -255,7 +283,7 @@ pub fn corner_indices(count: u32) -> Vec<u32> {
 /// What the graphics chip has got. It keeps everything as long as somebody holds what it was made from.
 pub struct Stock<T, U> {
     /// By address, which the Weak keeps taken.
-    kept: HashMap<usize, (Weak<T>, U)>,
+    kept: HashMap<usize, (Weak<T>, Arc<U>)>,
 }
 
 impl<T, U> Default for Stock<T, U> {
@@ -271,13 +299,8 @@ impl<T, U> Stock<T, U> {
     }
 
     /// What was made from this, made now if it is new.
-    pub fn of(&mut self, from: &Arc<T>, make: impl FnOnce(&T) -> U) -> &U {
-        &self.kept.entry(address(from)).or_insert_with(|| (Arc::downgrade(from), make(from))).1
-    }
-
-    /// What was made from the thing with this address.
-    pub fn get(&self, address: usize) -> Option<&U> {
-        self.kept.get(&address).map(|(_, made)| made)
+    pub fn of(&mut self, from: &Arc<T>, make: impl FnOnce(&T) -> U) -> Arc<U> {
+        self.kept.entry(address(from)).or_insert_with(|| (Arc::downgrade(from), Arc::new(make(from)))).1.clone()
     }
 }
 

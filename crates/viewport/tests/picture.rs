@@ -6,8 +6,8 @@ use std::sync::{Arc, LazyLock, Mutex};
 use mesh::{Matrix, Placement, Vector};
 use viewport::{
     Area, Camera, Covering, Decal, Face, FaceMode, Finish, Frame, Grain, HitKind, Image, Ink, Instance, Layer, Look,
-    Mark, Model, Occasion, Picture, Projection, Renderer, Scene, Shadow, Sheet, Side, Stroke, StrokeColour, StrokeRule,
-    StrokeStyle, Tag, View,
+    Mark, Model, Occasion, Pattern, Picture, Projection, Renderer, Scene, Shadow, Shot, Side, Stroke, StrokeColour,
+    StrokeRule, StrokeStyle, Tag, View,
 };
 
 const RED: [u8; 4] = [255, 0, 0, 255];
@@ -29,7 +29,7 @@ fn look() -> Look {
         bends: [1.0, 3.0],
         seen_from: Vec::new(),
         backdrops: true,
-        sheets: Vec::new(),
+        patterns: Vec::new(),
         stereo: false,
         density: 1.0,
     }
@@ -77,8 +77,12 @@ fn scene(faces: Vec<Face>, strokes: Vec<(Layer, Stroke)>) -> Scene {
 static RENDERER: LazyLock<Mutex<Renderer>> = LazyLock::new(|| Mutex::new(pollster::block_on(Renderer::new()).unwrap()));
 
 fn drawn(scene: &Scene, view: &View) -> Picture {
+    all_drawn([100, 80], &[Shot { scene, view }]).unwrap()
+}
+
+fn all_drawn(size: [u32; 2], shots: &[Shot<'_>]) -> Option<Picture> {
     let mut renderer = RENDERER.lock().unwrap_or_else(|failed| failed.into_inner());
-    pollster::block_on(renderer.picture(scene, view)).unwrap()
+    pollster::block_on(renderer.picture(size, shots))
 }
 
 fn pixel(picture: &Picture, x: u32, y: u32) -> [u8; 4] {
@@ -434,7 +438,7 @@ fn many_lines_get_thinner_when_there_is_little_room() {
 /// proves: RND-034
 #[test]
 fn a_grid_lies_behind_everything_and_a_floor_has_a_shadow_and_fades() {
-    let sheet = Sheet {
+    let sheet = Pattern {
         origin: Vector::ZERO,
         axes: [Vector([1.0, 0.0, 0.0]), Vector([0.0, 1.0, 0.0])],
         step: 10.0,
@@ -446,10 +450,10 @@ fn a_grid_lies_behind_everything_and_a_floor_has_a_shadow_and_fades() {
         is_before: false,
     };
     let scene = scene(vec![square([0.0, 0.0, 9.0], 5.0, RED, 1)], vec![]);
-    let shown = |camera: Camera, sheet: Sheet| {
+    let shown = |camera: Camera, sheet: Pattern| {
         // The middle of a pixel and not its border.
         let camera = Camera { centre: Vector([-0.5, -0.5, 0.0]), ..camera };
-        drawn(&scene, &view(camera, Look { sheets: vec![sheet], ..look() }))
+        drawn(&scene, &view(camera, Look { patterns: vec![sheet], ..look() }))
     };
     let picture = shown(Camera::FRONT, sheet);
     let row: Vec<u32> = (0..100).filter(|x| pixel(&picture, *x, 25) == BLUE).collect();
@@ -457,13 +461,13 @@ fn a_grid_lies_behind_everything_and_a_floor_has_a_shadow_and_fades() {
     assert!(places.iter().all(|x| row.contains(x)), "a line every 10 units: {row:?}");
     assert!(pixel(&picture, 21, 25)[3] == 0 && pixel(&picture, 31, 25)[3] > 100, "every second one is wider");
     assert_eq!(pixel(&picture, 50, 40), RED, "the surface covers it");
-    let before = shown(Camera::FRONT, Sheet { is_before: true, ..sheet });
+    let before = shown(Camera::FRONT, Pattern { is_before: true, ..sheet });
     assert_eq!(pixel(&before, 50, 40), BLUE);
 
     // Seen from above, as a floor.
     let shadow = Some(Shadow { range: [[-15.0, 15.0], [-15.0, 15.0]], softness: 6.0, strength: 0.6 });
     let axes = [Vector([1.0, 0.0, 0.0]), Vector([0.0, 0.0, 1.0])];
-    let floor = Sheet { axes, circles: 3.0, strong: 0, fade: Some(40.0), shadow, ..sheet };
+    let floor = Pattern { axes, circles: 3.0, strong: 0, fade: Some(40.0), shadow, ..sheet };
     let picture = shown(Camera::turned(0.0, 90.0), floor);
     let circle = [(58, 45), (52, 45), (55, 42), (55, 45)].map(|(x, y)| pixel(&picture, x, y)[2]);
     assert!(circle[..3].iter().all(|blue| *blue > 90) && circle[3] == 0, "circles between the lines: {circle:?}");
@@ -650,7 +654,9 @@ fn some_things_are_seen_in_some_looks_only() {
         scene.instances[0].occasion = occasion;
         let view = view(Camera::turned(yaw, 0.0), Look { faces, ..look() });
         let is_drawn = pixel(&drawn(&scene, &view), 50, 40) == RED;
-        assert_eq!(scene.face_at(&view, 50.0, 40.0, Covering::Every).is_some(), is_drawn, "pointing agrees");
+        let is_found = scene.face_at(&view, 50.0, 40.0, Covering::Every).is_some();
+        // A picture behind the part must not be in the way of the part.
+        assert_eq!(is_found, is_drawn && !matches!(occasion, Occasion::Backdrop(_)), "pointing agrees");
         is_drawn
     };
     let (own, real) = (FaceMode::Own, FaceMode::Real);
@@ -670,6 +676,21 @@ fn some_things_are_seen_in_some_looks_only() {
     let [flat, smooth] = [round(false), round(true)];
     assert!(flat[0] == flat[1] && flat[1] == flat[2], "{flat:?}");
     assert!(smooth[1] > smooth[0] + 8 && smooth[1] > smooth[2] + 8, "{smooth:?}");
+
+    // The dark foot of a round mirror. Past its edge, which goes through a pixel, it would show the bright sky.
+    let foot = [0.05, 0.35, 0.65, 0.95].map(|part: f32| {
+        let mut face = square([0.0; 3], 4.0, [255; 4], 1);
+        face.finish = Finish::Chrome;
+        face.corners = face.corners.map(|corner| corner + Vector([0.0, part, 0.0]));
+        face.normals =
+            Some(face.corners.map(|corner| Vector(if corner[1] > 0.0 { [0.0, 1.0, 0.0] } else { [0.0, 1.0, -0.8] })));
+        let picture = drawn(
+            &scene(vec![face], vec![]),
+            &view(Camera::FRONT, Look { faces: FaceMode::Real, smooth: true, lit: true, ..look() }),
+        );
+        (30..50).map(|y| pixel(&picture, 50, y)[0]).max()
+    });
+    assert!(foot.iter().all(|brightest| *brightest < Some(60)), "{foot:?}");
 }
 
 /// Points before, on and behind a square, and a line that leaves it.
@@ -701,4 +722,85 @@ fn a_rectangle_finds_what_is_all_inside_and_not_behind_something() {
     assert_eq!(found([[31.0, 0.0], [100.0, 80.0]], HitKind::Face, Covering::Every), [0.0; 0]);
     assert_eq!(scene.at_point(&view, Vector([10.0, 0.0, 5.0]), &[point, edge]).len(), 2);
     assert!(scene.face_at(&view, 50.0, 40.0, Covering::Opaque).is_none(), "one can see through it");
+}
+
+#[test]
+fn a_conditional_line_without_controls_is_decided_by_its_ends() {
+    let model = scene(vec![], vec![(Layer::Conditional, line([-5.0, 0.0, 0.0], [5.0, 0.0, 0.0]))]);
+    let controls =
+        model.within(&view(Camera::FRONT, look()), [[0.0; 2], [100.0; 2]], &[HitKind::Control], Covering::Every);
+    assert_eq!(controls.len(), 2);
+}
+
+#[test]
+fn views_side_by_side_show_their_own_scene_in_their_own_way() {
+    let glass =
+        scene(vec![square([0.0; 3], 100.0, [0, 0, 255, 128], 1), square([0.0, 0.0, 5.0], 100.0, RED, 2)], vec![]);
+    let solid = scene(vec![square([0.0; 3], 100.0, GREEN, 1)], vec![]);
+    let at = |x: f64, width: f64, faces: FaceMode| {
+        let look = Look { faces, ..look() };
+        View {
+            frame: Frame { camera: Camera::FRONT, area: Area { x, y: 0.0, width, height: 80.0 } },
+            look,
+            own: vec![],
+        }
+    };
+    let views = [
+        at(0.0, 20.0, FaceMode::Own),
+        at(20.0, 20.0, FaceMode::Hidden),
+        at(40.0, 20.0, FaceMode::Own),
+        View { look: Look { stereo: true, ..look() }, ..at(60.0, 20.0, FaceMode::Own) },
+        // One reaches out of the picture, one is beside it, and one has no size.
+        at(90.0, 20.0, FaceMode::Own),
+        at(200.0, 20.0, FaceMode::Own),
+        at(85.0, 0.0, FaceMode::Own),
+    ];
+    let scenes = [&glass, &glass, &solid, &solid, &glass, &solid, &solid];
+    let shots: Vec<_> = scenes.into_iter().zip(&views).map(|(scene, view)| Shot { scene, view }).collect();
+    let picture = all_drawn([100, 80], &shots).unwrap();
+    let found = [10, 30, 50, 70, 85, 95].map(|x| pixel(&picture, x, 40));
+    let mixed = [127, 0, 128, 255];
+    assert!(is_near(found[0], mixed) && is_near(found[4 + 1], mixed), "{found:?}");
+    assert_eq!([found[1], found[2], found[4]], [NOTHING, GREEN, NOTHING]);
+    assert!(is_near(found[3], [150, 255, 0, 255]), "green for one eye, its brightness for the other: {found:?}");
+}
+
+#[test]
+fn a_size_that_no_chip_has_and_an_empty_scene_do_no_harm() {
+    let view = view(Camera::FRONT, look());
+    let shot = [Shot { scene: &Scene::default(), view: &view }];
+    assert_eq!(all_drawn([1_000_000, 80], &shot), None);
+    assert_eq!(all_drawn([0, 80], &shot), None);
+    assert_eq!(pixel(&all_drawn([100, 80], &shot).unwrap(), 50, 40), NOTHING);
+    // A view larger than the chip can take is left out; the renderer goes on.
+    let mut large = view.clone();
+    large.frame.area.width = 1e6;
+    let square = scene(vec![square([0.0; 3], 20.0, RED, 1)], vec![]);
+    all_drawn([100, 80], &[Shot { scene: &square, view: &large }]);
+    assert_eq!(pixel(&drawn(&square, &view), 50, 40), RED);
+}
+
+#[test]
+fn surfaces_in_the_edge_colour_may_be_transparent_too() {
+    for ink in [Ink::Main, Ink::Edge] {
+        let mut scene = scene(vec![Face { ink, ..square([0.0; 3], 20.0, RED, 1) }], vec![]);
+        (scene.instances[0].main, scene.instances[0].edge) = ([0, 255, 0, 128], [0, 255, 0, 128]);
+        let found = pixel(&drawn(&scene, &view(Camera::FRONT, look())), 50, 40);
+        assert!(is_near(found, [0, 128, 0, 128]), "{ink:?}: {found:?}");
+    }
+}
+
+#[test]
+fn only_what_a_view_shows_counts_for_the_width_of_lines_and_everything_it_shows_for_depth() {
+    let lines = (-20..=20).map(|x| (Layer::Edge, line([x as f32, -20.0, 0.0], [x as f32, 20.0, 0.0])));
+    let mut scene = scene(vec![], lines.collect());
+    let mut view = view(Camera::FRONT, Look { strokes: vec![style(Layer::Edge, 4.0)], ..look() });
+    let before = drawn(&scene, &view);
+    let far = |z: f32| square([0.0, 0.0, z], 900.0, RED, 1);
+    let model = Arc::new(Model { faces: vec![far(-900.0), far(900.0)], ..Model::default() });
+    let hidden = Instance { occasion: Occasion::Real, ..Instance::plain(model, RED, RED) };
+    scene.instances.push(hidden.clone());
+    assert_eq!(drawn(&scene, &view), before, "what isn't shown changes nothing");
+    view.own = vec![Instance { occasion: Occasion::Always, ..hidden }];
+    assert_eq!(pixel(&drawn(&scene, &view), 95, 5), RED, "what only this view shows is not cut off");
 }

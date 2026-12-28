@@ -121,16 +121,31 @@ pub struct Field {
     pub help: &'static str,
     /// Which values it can have.
     pub kind: Kind,
-    /// It only counts while the setting with this name has one of these values.
-    pub when: Option<(&'static str, &'static [&'static str])>,
+    /// When it counts, if not always.
+    pub when: Option<When>,
     /// What it begins with, if not with its usual value.
     pub start: Option<Start>,
 }
 
+/// What another setting has to be so that one counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct When {
+    /// The name of the other one.
+    pub field: &'static str,
+    /// Some of its values.
+    pub values: &'static [&'static str],
+    /// Whether it has to be one of them, or must not be.
+    pub holds: bool,
+}
+
 impl Field {
-    /// Whether it counts with these settings.
-    pub fn counts(&self, setup: &Setup) -> bool {
-        self.when.is_none_or(|(field, values)| setup.get(field).is_none_or(|value| values.contains(&value.as_str())))
+    /// Whether it counts with these settings. All `fields` that belong to it are needed, as the one it depends on may not
+    /// count itself.
+    pub fn counts(&self, fields: &[Self], setup: &Setup) -> bool {
+        self.when.is_none_or(|When { field, values, holds }| {
+            setup.get(field).is_none_or(|value| values.contains(&value.as_str()) == holds)
+                && fields.iter().filter(|other| other.id == field).all(|other| other.counts(fields, setup))
+        })
     }
 }
 
@@ -207,7 +222,8 @@ impl SettingValue for String {
     }
 
     fn read(text: &str, _: &Kind) -> Option<Self> {
-        Some(text.to_owned())
+        // It may become a part of a line, which a break would cut in two.
+        (!text.contains(char::is_control)).then(|| text.to_owned())
     }
 }
 
@@ -310,10 +326,12 @@ impl SettingValue for Axes {
 }
 
 /// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`. Behind the help there may be
-/// `when "field" = ["value"]` for a setting that doesn't always count, and `start Start::…` for one that begins with
+/// `when "field" = ["value"]` or `!=` for a setting that doesn't always count, and `start Start::…` for one that begins with
 /// something else than its usual value.
 #[macro_export]
 macro_rules! settings {
+    (@holds =) => { true };
+    (@holds !=) => { false };
     ($(#[$about:meta])* pub struct $name:ident {}) => {
         $(#[$about])*
         #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -334,7 +352,7 @@ macro_rules! settings {
     };
     ($(#[$about:meta])* pub struct $name:ident {
         $($(#[$doc:meta])* $field:ident: $type:ty = $value:expr, $label:literal, $kind:expr, $help:expr
-            $(, when $when:literal = $values:expr)? $(, start $start:expr)?;)*
+            $(, when $when:literal $is:tt $values:expr)? $(, start $start:expr)?;)*
     }) => {
         $(#[$about])*
         #[derive(Clone, Debug, PartialEq)]
@@ -353,7 +371,9 @@ macro_rules! settings {
                     let mut field = $crate::Field {
                         id: stringify!($field), label: $label, help: $help, kind: $kind, when: None, start: None,
                     };
-                    $(field.when = Some(($when, &$values));)?
+                    $(field.when = Some($crate::When {
+                        field: $when, values: &$values, holds: $crate::settings!(@holds $is),
+                    });)?
                     $(field.start = Some($start);)?
                     field
                 },)*];

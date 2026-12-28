@@ -1,20 +1,35 @@
-// How long the page works for each action on a big part, in milliseconds.
-async (page, url, pictures) => {
+// How long the page works for each action on a big part, in milliseconds. Every action but opening has to stay below 16.
+// It counts the time of the processor, so that other programs don't change much.
+async (page, url, pictures, table) => {
   // Needs a full build; `build quick` is slower.
-  const cdp = await page.context().newCDPSession(page); await cdp.send('Performance.enable');
+  const cdp = await page.context().newCDPSession(page); await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
   const read = async () => { const { metrics } = await cdp.send('Performance.getMetrics'); const at = (n) => metrics.find((m) => m.name === n).value * 1000; return [at('TaskDuration'), at('ScriptDuration'), at('LayoutDuration') + at('RecalcStyleDuration')]; };
-  const measure = async (name, times, action) => { const before = await read(); for (let i = 0; i < times; i++) await action(i); await page.waitForTimeout(100); const after = await read(); out[name] = after.map((v, i) => +((v - before[i]) / times).toFixed(2)).join(' / '); };
-  const out = { _: 'task / script / layout, each action' };
-  await page.goto(url); await page.waitForTimeout(1500);
-  await page.evaluate(async () => { const c = await (await fetch('library/parts/4510086c.dat')).arrayBuffer(); const root = await navigator.storage.getDirectory(); const f = await root.getFileHandle('big.dat', { create: true }); const w = await f.createWritable(); await w.write(c); await w.close(); window.showOpenFilePicker = async () => [f]; });
-  await measure('open', 1, async () => { await page.keyboard.press('Control+o'); await page.waitForTimeout(2500); });
-  await page.screenshot({ path: `${pictures}/big.png` });
-  await page.mouse.move(600, 300); await page.mouse.down(); await measure('turn', 60, async (i) => { await page.mouse.move(600 + i * 3, 300 + i); await page.waitForTimeout(16); }); await page.mouse.up();
+  const out = { _: 'task / script / layout, each action' }, frame = () => page.waitForTimeout(16);
+  const measure = async (name, times, action) => {
+    await page.waitForTimeout(200); const before = await read(); for (let i = 0; i < times; i++) await action(i); await page.waitForTimeout(200); const after = await read();
+    const each = after.map((v, i) => (v - before[i]) / times); out[name] = each.map((v) => v.toFixed(2)).join(' / ') + (name !== 'open' && each[0] >= 16 ? '  TOO SLOW' : '');
+  };
+  const move = (x, y) => async (i) => { await page.mouse.move(x + i * 3, y + i); await frame(); };
+  const drag = async (name, x, y, options = {}) => {
+    await page.mouse.move(x, y); await frame(); await page.mouse.down(options); await page.mouse.move(x + 6, y + 6); await measure(name, 50, move(x + 6, y + 6));
+    await measure(`${name}, let go`, 1, async () => { await page.mouse.up(options); await page.waitForTimeout(100); });
+  };
+  await table.fresh();
+  await measure('open', 1, async () => { await table.open('big.dat', 'parts/4510086c.dat'); await page.waitForTimeout(2500); });
+  await table.shot('big');
+  await drag('turn', 600, 250, { button: 'middle' }); await drag('move the picture', 600, 250, { button: 'right' });
+  await measure('zoom', 10, async (i) => { await page.mouse.wheel(0, i < 5 ? 100 : -100); await frame(); });
+  for (const [key, name] of [['F2', 'points'], ['F3', 'surfaces'], ['F4', 'lines'], ['F5', 'subparts']]) {
+    await page.keyboard.press(key); await measure(`pointer over ${name}`, 50, move(560, 230));
+    await measure(`press on ${name}`, 5, async (i) => { await page.mouse.click(620 + i * 20, 250); await page.waitForTimeout(50); });
+    await drag(`rectangle around ${name}`, 420, 150);
+  }
+  await page.keyboard.press('F2'); await page.mouse.click(620, 250); await page.keyboard.press('g'); await page.mouse.move(640, 240); await measure('move a point', 50, move(640, 240)); await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+a'); await page.waitForTimeout(300); await page.keyboard.press('g'); await page.mouse.move(640, 240); await measure('move everything', 50, move(640, 240)); await table.shot('all'); await page.keyboard.press('Escape');
+  await table.run('Four views'); await page.waitForTimeout(800); await table.shot('four'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await drag('turn one of four views', 400, 150, { button: 'middle' }); await page.keyboard.press('F3'); await measure('pointer over surfaces in four views', 50, move(400, 150));
   await page.locator('.cm-line').nth(2).click(); await page.keyboard.press('End');
-  await measure('type', 30, async () => { await page.keyboard.type('x'); await page.waitForTimeout(16); });
+  await measure('type', 30, async () => { await page.keyboard.type('x'); await frame(); });
   await measure('undo', 1, async () => { await page.keyboard.press('Control+z'); await page.waitForTimeout(50); });
-  await page.getByRole('button', { name: 'Select points' }).click(); await page.waitForTimeout(500);
-  await page.mouse.wheel(0, -1200); await page.waitForTimeout(300); await page.screenshot({ path: `${pictures}/big-points.png` });
-  await measure('press', 5, async (i) => { await page.mouse.click(620 + i * 20, 330); await page.waitForTimeout(50); });
-  return out;
+  return JSON.stringify([table.out, out], null, 1);
 }

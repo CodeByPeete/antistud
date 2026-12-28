@@ -270,6 +270,7 @@ fn repaired(
         palette: &Palette::default(),
         selection: &Selection { lines, points: keyed(points.iter().map(point)), ..Selection::default() },
         place: Place::End,
+        hidden: &Selection::default(),
         fonts: &Fonts::default(),
         progress: &|_| {},
     };

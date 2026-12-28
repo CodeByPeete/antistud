@@ -146,8 +146,9 @@ pub fn Input(
         let mut go = go.clone();
         move |event: KeyboardEvent| match event.key() {
             Key::Enter if draft.peek().is_some() => {
-                // What was typed is a value already, so Enter may do more.
-                let is_known = live && draft.peek().as_deref().is_some_and(|text| text.parse::<Decimal>().is_ok());
+                // What was typed is a value already, unless it is still a formula, so Enter may do more.
+                let is_value = |text: &str| step.is_none() || text.parse::<Decimal>().is_ok();
+                let is_known = live && draft.peek().as_deref().is_some_and(is_value);
                 if !is_known {
                     event.prevent_default();
                 }
