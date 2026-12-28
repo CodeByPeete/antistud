@@ -83,24 +83,16 @@ impl Area {
     /// The largest rectangle in this one that is at least `gap` away from another one.
     pub fn beside(self, other: &Self, gap: f64) -> Self {
         let [right, bottom] = [self.x + self.width, self.y + self.height];
-        let [from_left, from_top] = [other.x - gap - self.x, other.y - gap - self.y];
-        let [from_right, from_bottom] = [right - other.x - other.width - gap, bottom - other.y - other.height - gap];
-        if [from_left - self.width, from_right - self.width, from_top - self.height, from_bottom - self.height]
-            .iter()
-            .any(|beyond| *beyond >= 0.0)
-        {
-            return self;
-        }
-        let [left, top, right_side, below] = [from_left, from_top, from_right, from_bottom].map(|room| room.max(0.0));
+        let across = |room: f64| (room - gap).min(self.width).max(0.0);
+        let down = |room: f64| (room - gap).min(self.height).max(0.0);
+        let (after, below) = (across(right - other.x - other.width), down(bottom - other.y - other.height));
         let rooms = [
-            Self { width: left, ..self },
-            Self { height: top, ..self },
-            Self { x: right - right_side, width: right_side, ..self },
             Self { y: bottom - below, height: below, ..self },
+            Self { x: right - after, width: after, ..self },
+            Self { height: down(other.y - self.y), ..self },
+            Self { width: across(other.x - self.x), ..self },
         ];
-        rooms.into_iter().fold(Self { width: 0.0, height: 0.0, ..self }, |best, room| {
-            if room.width * room.height > best.width * best.height { room } else { best }
-        })
+        rooms.into_iter().max_by(|a, b| (a.width * a.height).total_cmp(&(b.width * b.height))).unwrap_or(self)
     }
 }
 

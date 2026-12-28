@@ -96,6 +96,15 @@ impl Piece {
         (0..edges).map(move |at| pair(corners[at], corners[(at + 1) % count]))
     }
 
+    /// Its shape with some points elsewhere.
+    pub fn moved(&self, moves: &BTreeMap<Corner, Point>) -> Shape {
+        let mut shape = self.shape.clone();
+        for (point, corner) in shape.points_mut().iter_mut().zip(self.corners()) {
+            *point = moves.get(corner).copied().unwrap_or(*point);
+        }
+        shape
+    }
+
     /// Whether it is a surface.
     pub fn is_face(&self) -> bool {
         self.shape.kind().is_face()
@@ -354,11 +363,7 @@ impl Draft {
         let users: BTreeSet<_> = users.map(|(id, _)| id).collect();
         for id in &users {
             let piece = &self.pieces[*id];
-            let mut shape = piece.shape.clone();
-            for (point, corner) in shape.points_mut().iter_mut().zip(piece.corners()) {
-                *point = moves.get(corner).copied().unwrap_or(*point);
-            }
-            self.change(*id, shape);
+            self.change(*id, piece.moved(moves));
         }
         users
     }

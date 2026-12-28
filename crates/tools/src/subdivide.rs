@@ -72,10 +72,7 @@ fn settle(draft: &mut Draft, faces: &BTreeSet<ShapeId>, mut moves: BTreeMap<Corn
     loop {
         let spoils = |id: &ShapeId| {
             let face = draft.get(*id)?;
-            let mut after = face.shape.clone();
-            for (point, corner) in after.points_mut().iter_mut().zip(face.corners()) {
-                *point = moves.get(corner).copied().unwrap_or(*point);
-            }
+            let after = face.moved(&moves);
             (after != face.shape && !keeps_front(&face.shape, &after)).then(|| face.corners())
         };
         let stay: BTreeSet<Corner> = faces.iter().filter_map(spoils).flatten().copied().collect();

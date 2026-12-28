@@ -90,13 +90,7 @@ impl Value {
     }
 
     /// Applies an operation in the narrowest kind of number that holds both sides.
-    fn with(
-        self,
-        other: Self,
-        whole: impl Fn(i32, i32) -> Option<i32>,
-        long: impl Fn(i64, i64) -> Option<i64>,
-        real: impl Fn(f64, f64) -> f64,
-    ) -> Result<Self, FormulaError> {
+    fn with(self, other: Self, (_, whole, long, real): &Operation) -> Result<Self, FormulaError> {
         let result = match (self, other) {
             (Self::Whole(a), Self::Whole(b)) => whole(a, b).map(Self::Whole),
             (Self::Whole(a), Self::Long(b)) => long(a.into(), b).map(Self::Long),
@@ -107,6 +101,9 @@ impl Value {
         result.ok_or(FormulaError::NoNumber)
     }
 }
+
+/// The sign between two values, and what it does to each kind of number.
+type Operation = (&'static str, fn(i32, i32) -> Option<i32>, fn(i64, i64) -> Option<i64>, fn(f64, f64) -> f64);
 
 struct Reader<'a> {
     text: &'a str,
@@ -168,46 +165,29 @@ impl Reader<'_> {
     }
 
     fn sum(&mut self) -> Result<Value, FormulaError> {
-        let mut value = self.product()?;
-        loop {
-            value = if self.take("+") {
-                value.with(
-                    self.product()?,
-                    |a, b| Some(a.wrapping_add(b)),
-                    |a, b| Some(a.wrapping_add(b)),
-                    |a, b| a + b,
-                )?
-            } else if self.take("-") {
-                value.with(
-                    self.product()?,
-                    |a, b| Some(a.wrapping_sub(b)),
-                    |a, b| Some(a.wrapping_sub(b)),
-                    |a, b| a - b,
-                )?
-            } else {
-                return Ok(value);
-            };
-        }
+        const SUMS: [Operation; 2] = [
+            ("+", |a, b| Some(a.wrapping_add(b)), |a, b| Some(a.wrapping_add(b)), |a, b| a + b),
+            ("-", |a, b| Some(a.wrapping_sub(b)), |a, b| Some(a.wrapping_sub(b)), |a, b| a - b),
+        ];
+        const PRODUCTS: [Operation; 3] = [
+            ("*", |a, b| Some(a.wrapping_mul(b)), |a, b| Some(a.wrapping_mul(b)), |a, b| a * b),
+            ("/", i32::checked_div, i64::checked_div, |a, b| a / b),
+            ("%", i32::checked_rem, i64::checked_rem, |a, b| a % b),
+        ];
+        self.chain(&SUMS, |reader| reader.chain(&PRODUCTS, Self::signed))
     }
 
-    fn product(&mut self) -> Result<Value, FormulaError> {
-        let mut value = self.signed()?;
-        loop {
-            value = if self.take("*") {
-                value.with(
-                    self.signed()?,
-                    |a, b| Some(a.wrapping_mul(b)),
-                    |a, b| Some(a.wrapping_mul(b)),
-                    |a, b| a * b,
-                )?
-            } else if self.take("/") {
-                value.with(self.signed()?, i32::checked_div, i64::checked_div, |a, b| a / b)?
-            } else if self.take("%") {
-                value.with(self.signed()?, i32::checked_rem, i64::checked_rem, |a, b| a % b)?
-            } else {
-                return Ok(value);
-            };
+    /// Values with some operations between them, from the left to the right.
+    fn chain(
+        &mut self,
+        operations: &[Operation],
+        value: fn(&mut Self) -> Result<Value, FormulaError>,
+    ) -> Result<Value, FormulaError> {
+        let mut result = value(self)?;
+        while let Some(operation) = operations.iter().find(|(sign, ..)| self.take(sign)) {
+            result = result.with(value(self)?, operation)?;
         }
+        Ok(result)
     }
 
     fn signed(&mut self) -> Result<Value, FormulaError> {

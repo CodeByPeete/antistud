@@ -188,17 +188,13 @@ fn move_lines(editor: &mut Editor, viewing: &mut Viewing, up: bool) -> Result<()
     let document = part.document();
     let marked: BTreeSet<usize> = part.marked.iter().filter_map(|line| document.position(*line)).collect();
     let (Some(first), Some(last)) = (marked.first(), marked.last()) else { return Ok(()) };
-    let (first, last) = (*document.whole(*first..=*first).start(), *document.whole(*last..=*last).end());
-    let start = first.checked_sub(1).map_or(first, |before| *document.whole(before..=before).start());
-    let end = document.line_at(last + 1).map_or(last, |_| *document.whole(last + 1..=last + 1).end());
-    let mut groups: Vec<RangeInclusive<usize>> = Vec::new();
-    let mut next = start;
-    while next <= end {
-        groups.push(next..=*document.whole(next..=next).end());
-        next = groups[groups.len() - 1].end() + 1;
-    }
-    let mut groups: Vec<_> =
-        groups.into_iter().map(|group| (marked.range(group.clone()).next().is_some(), group)).collect();
+    let whole = |at: usize| document.whole(at..=at);
+    let (first, last) = (*whole(*first).start(), *whole(*last).end());
+    let start = first.checked_sub(1).map_or(first, |before| *whole(before).start());
+    let end = document.line_at(last + 1).map_or(last, |_| *whole(last + 1).end());
+    let next = |group: &RangeInclusive<usize>| (*group.end() < end).then(|| whole(group.end() + 1));
+    let groups = std::iter::successors(Some(whole(start)), next);
+    let mut groups: Vec<_> = groups.map(|group| (marked.range(group.clone()).next().is_some(), group)).collect();
     let pairs = 0..groups.len() - 1;
     let pairs: Vec<usize> = if up { pairs.collect() } else { pairs.rev().collect() };
     for pair in pairs {
