@@ -50,7 +50,8 @@ impl Operation for Smooth {
             }
             (input.progress)((step + 1) as f32 / self.times as f32);
         }
-        let moves: BTreeMap<_, _> = rings.iter().map(|(corner, _)| (*corner, tidied(points[*corner]))).collect();
+        let place = |corner: usize| self.axes.choose(tidied(points[corner]), points[corner]);
+        let moves: BTreeMap<_, _> = rings.iter().map(|(corner, _)| (*corner, place(*corner))).collect();
         draft.move_corners(&moves);
         let counts = vec![Count::new(moves.len(), "point", "points")];
         let select = Select::These(Selection { points: keyed(moves.into_values()), ..Selection::default() });

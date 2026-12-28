@@ -66,6 +66,8 @@ enum Source {
 pub(crate) struct Piece {
     /// Its line, for reading. Only the [`Draft`] changes it.
     pub shape: Shape,
+    /// Whether its corners go clockwise around the front, if that is known.
+    pub clockwise: Option<bool>,
     corners: [Corner; 4],
     source: Source,
     /// Whether it was selected when the tool began, by itself or with the file it is in.
@@ -127,7 +129,7 @@ pub(crate) struct Draft {
     pieces: Vec<Piece>,
     numbers: BTreeMap<VertexKey, Corner>,
     points: Vec<Point>,
-    uses: Vec<Vec<ShapeId>>,
+    uses: Vec<BTreeSet<ShapeId>>,
     /// The points that are selected by themselves.
     pub selected_points: Vec<Corner>,
     /// Changes of lines that aren't shapes.
@@ -141,17 +143,17 @@ impl Draft {
         for placed in input.flattened().shapes {
             let selected = input.selection.holds(&placed);
             let source = if placed.inside.is_some() { Source::File } else { Source::Line(placed.line) };
-            draft.put(placed.shape, source, selected);
+            draft.put(placed.shape, source, selected, placed.clockwise);
         }
         let points = input.selection.points.values();
         draft.selected_points = points.filter_map(|point| draft.corner(*point)).collect();
         draft
     }
 
-    fn put(&mut self, shape: Shape, source: Source, selected: bool) -> ShapeId {
+    fn put(&mut self, shape: Shape, source: Source, selected: bool, clockwise: Option<bool>) -> ShapeId {
         let id = self.pieces.len();
         let corners = self.enter(id, &shape);
-        self.pieces.push(Piece { shape, corners, source, selected, changed: false, gone: false });
+        self.pieces.push(Piece { shape, clockwise, corners, source, selected, changed: false, gone: false });
         id
     }
 
@@ -161,16 +163,14 @@ impl Draft {
         for (corner, point) in corners.iter_mut().zip(shape.points()) {
             *corner = *self.numbers.entry(VertexKey::new(*point)).or_insert_with(|| {
                 self.points.push(*point);
-                self.uses.push(Vec::new());
+                self.uses.push(BTreeSet::new());
                 self.points.len() - 1
             });
             let uses = &mut self.uses[*corner];
             if uses.is_empty() {
                 self.points[*corner] = *point;
             }
-            if uses.last() != Some(&id) {
-                uses.push(id);
-            }
+            uses.insert(id);
         }
         corners
     }
@@ -178,7 +178,7 @@ impl Draft {
     /// Forgets that a shape uses its points.
     fn leave(&mut self, id: ShapeId) {
         for corner in self.pieces[id].corners().to_vec() {
-            self.uses[corner].retain(|user| *user != id);
+            self.uses[corner].remove(&id);
         }
     }
 
@@ -234,17 +234,24 @@ impl Draft {
         self.at(corner).filter(|(_, piece)| piece.is_face())
     }
 
+    /// The shapes that use both points.
+    pub fn between(&self, [a, b]: [Corner; 2]) -> impl Iterator<Item = (ShapeId, &Piece)> {
+        // Thousands of shapes may use one of them, but seldom both.
+        let (few, many) = if self.uses[a].len() < self.uses[b].len() { (a, b) } else { (b, a) };
+        self.at(few).filter(move |(_, piece)| piece.corners().contains(&many))
+    }
+
     /// The surfaces that have both points as corners.
-    pub fn faces_between(&self, [a, b]: [Corner; 2]) -> Vec<ShapeId> {
-        self.faces_at(a).filter(|(_, piece)| piece.corners().contains(&b)).map(|(id, _)| id).collect()
+    pub fn faces_between(&self, ends: [Corner; 2]) -> Vec<ShapeId> {
+        self.between(ends).filter(|(_, piece)| piece.is_face()).map(|(id, _)| id).collect()
     }
 
     /// The part's own lines of a kind with both ends there.
     pub fn lines_between(&self, [a, b]: [Corner; 2], kind: ShapeKind) -> Vec<ShapeId> {
         let is_there = |piece: &Piece| {
-            piece.shape.kind() == kind && piece.is_own() && piece.ends().contains(&a) && piece.ends().contains(&b)
+            piece.shape.kind() == kind && piece.is_own() && piece.edges().any(|edge| edge == [a.min(b), a.max(b)])
         };
-        self.at(a).filter(|(_, piece)| a != b && is_there(piece)).map(|(id, _)| id).collect()
+        self.between([a, b]).filter(|(_, piece)| a != b && is_there(piece)).map(|(id, _)| id).collect()
     }
 
     /// Two triangles, if they have exactly one side in common.
@@ -270,9 +277,10 @@ impl Draft {
 
     /// Puts other shapes in the place of one.
     pub fn swap(&mut self, id: ShapeId, shapes: impl IntoIterator<Item = Shape>) -> Vec<ShapeId> {
-        let (Source::Line(line) | Source::Tool(line)) = self.pieces[id].source else { return Vec::new() };
+        let Piece { source, clockwise, .. } = self.pieces[id];
+        let (Source::Line(line) | Source::Tool(line)) = source else { return Vec::new() };
         self.remove(id);
-        shapes.into_iter().map(|shape| self.put(shape, Source::Tool(line), false)).collect()
+        shapes.into_iter().map(|shape| self.put(shape, Source::Tool(line), false, clockwise)).collect()
     }
 
     /// Puts a line of text in the place of a shape.
@@ -286,7 +294,7 @@ impl Draft {
     /// Puts shapes in the place of a line that isn't a shape. They count as selected.
     pub fn swap_line(&mut self, line: LineId, shapes: impl IntoIterator<Item = Shape>) {
         self.others.push(Change::Remove(line));
-        shapes.into_iter().for_each(|shape| _ = self.put(shape, Source::Tool(line), true));
+        shapes.into_iter().for_each(|shape| _ = self.put(shape, Source::Tool(line), true, None));
     }
 
     /// Changes a shape. It keeps its line.
@@ -314,10 +322,11 @@ impl Draft {
         users
     }
 
-    /// Rounds points in all shapes of the part itself, and gives where they are then.
+    /// Rounds points in all shapes of the part itself, and gives where those that something uses are then.
     pub fn round_corners(&mut self, corners: impl IntoIterator<Item = Corner>, places: i32) -> Vec<Point> {
         let round = |corner: Corner| (corner, rounded_point(self.points[corner], places));
-        let moves: BTreeMap<_, _> = corners.into_iter().map(round).collect();
+        let used = corners.into_iter().filter(|corner| !self.uses[*corner].is_empty());
+        let moves: BTreeMap<_, _> = used.map(round).collect();
         self.move_corners(&moves);
         moves.into_values().collect()
     }

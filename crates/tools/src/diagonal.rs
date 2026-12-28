@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use ldraw::{Colour, Shape, ShapeKind};
 
-use crate::draft::{Draft, Extent, Pair, ShapeId};
+use crate::draft::{Draft, Extent, Pair, Piece, ShapeId};
 use crate::settings::settings;
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
 
@@ -62,9 +62,11 @@ impl Operation for TurnDiagonal {
         let mut done = BTreeSet::new();
         let mut pairs = Vec::new();
         for one in &triangles {
-            let free = triangles.iter().rev().filter(|other| ![*one, **other].iter().any(|id| done.contains(id)));
-            let mut found = free.filter(|other| belong(*one, **other)).filter_map(|other| draft.pair([*one, *other]));
-            if let Some(pair) = found.next() {
+            let edges = draft.get(*one).into_iter().flat_map(Piece::edges);
+            let beside: BTreeSet<_> = edges.flat_map(|edge| draft.faces_between(edge)).collect();
+            let is_free = |id: &ShapeId| triangles.binary_search(id).is_ok() && !done.contains(id);
+            let free = beside.into_iter().rev().filter(|other| is_free(one) && is_free(other) && belong(*one, *other));
+            if let Some(pair) = free.filter_map(|other| draft.pair([*one, other])).next() {
                 done.extend(pair.triangles);
                 pairs.push(pair);
             }
@@ -75,10 +77,10 @@ impl Operation for TurnDiagonal {
         let mut turned = 0;
         for id in selected.into_iter().filter(|id| !done.contains(id)) {
             let Some(mut shape) = draft.get(id).map(|piece| piece.shape.clone()) else { continue };
-            if shape.kind().is_face() {
-                shape.points_mut().rotate_right(1);
-            } else if let [a, b, ..] = shape.points_mut() {
-                std::mem::swap(a, b);
+            match shape.kind() {
+                ShapeKind::Triangle | ShapeKind::Quad => shape.points_mut().rotate_right(1),
+                ShapeKind::Line | ShapeKind::Conditional => shape.points_mut().swap(0, 1),
+                _ => continue,
             }
             draft.swap(id, [shape]);
             turned += 1;

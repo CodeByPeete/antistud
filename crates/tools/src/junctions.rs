@@ -31,7 +31,7 @@ impl Operation for CloseTJunctions {
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
-        let mut edges = Edges::new(&draft);
+        let mut edges = Edges::new(&draft, |_| false);
         let mut found = Vec::new();
         for corner in self.scope.corners(&draft)? {
             if draft.ring(corner).is_some() {

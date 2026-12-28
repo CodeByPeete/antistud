@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 
 use common::{Given, change, compare, compare_some, run};
 use decimal::Decimal;
-use ldraw::{Document, Library, Meaning, Palette, Place, Placed, flatten};
+use ldraw::{Document, FileKey, Layer, Library, Meaning, Palette, Place, Placed, flatten};
 use mesh::{Vector, VertexKey};
-use tools::{Fonts, Input, Refusal, Select, Selection, SettingValue, Setup, Tool, keyed};
+use tools::{Fonts, Input, Output, Refusal, Select, Selection, SettingValue, Setup, Tool, keyed};
 
 /// A choice that the original knows as a number.
 fn choice(of: &[&str], value: &str) -> String {
@@ -246,27 +246,158 @@ fn moves_points_to_edges_and_surfaces() {
     compare_some("join-points", "merge", 1e-4, |given| is_near(given) && !given.contains_key("direction"), joining);
 }
 
+/// What a tool makes of a part with these points selected, or else with everything. The files are ones that it uses.
+fn repaired(
+    tool: &str,
+    part: &str,
+    points: &[&str],
+    files: &[(&str, &str)],
+    setup: &[(&str, &str)],
+) -> (Vec<String>, Output) {
+    let document = Document::read(part.as_bytes());
+    let mut library = Library::default();
+    for (name, text) in files {
+        library.insert(FileKey::new(Layer::Official, name), Document::read(text.as_bytes()));
+    }
+    let lines = document.lines().map(|line| line.id()).filter(|_| points.is_empty()).collect();
+    let point = |text: &&str| {
+        Vector(text.split(' ').map(|number| number.parse().unwrap()).collect::<Vec<_>>().try_into().unwrap())
+    };
+    let input = Input {
+        document: &document,
+        file: None,
+        library: &library,
+        palette: &Palette::default(),
+        selection: &Selection { lines, points: keyed(points.iter().map(point)), ..Selection::default() },
+        place: Place::End,
+        fonts: &Fonts::default(),
+        progress: &|_| {},
+    };
+    let setup = setup.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
+    let output = Tool::named(tool).unwrap().run(&input, &setup).unwrap_or_default();
+    let text = document.apply(&output.edit).unwrap().document.text();
+    (text.lines().map(str::to_owned).collect(), output)
+}
+
 /// Only the first of several points comes nearer than all before it, but each goes to its own nearest point.
 ///
 /// proves: GEB-013
 #[test]
 fn every_point_goes_to_its_own_nearest_one() {
-    let part = "2 24 0 0 0 10 0 0\n2 24 0 5 0 10 7 0\n";
-    let document = Document::read(part.as_bytes());
-    let points = keyed([[0, 0, 0], [10, 0, 0]].map(|point| Vector(point.map(Decimal::from))));
-    let input = Input {
-        document: &document,
-        file: None,
-        library: &Library::default(),
-        palette: &Palette::default(),
-        selection: &Selection { points, ..Selection::default() },
-        place: Place::End,
-        fonts: &Fonts::default(),
-        progress: &|_| {},
-    };
-    let setup = [("to".to_owned(), "point".to_owned())].into();
-    let output = Tool::named("join-points").unwrap().run(&input, &setup).unwrap();
-    assert_eq!(document.apply(&output.edit).unwrap().document.text(), "2 24 0 5 0 10 7 0\n2 24 0 5 0 10 7 0\n");
+    let part = "2 24 0 0 0 10 0 0\n2 24 0 5 0 10 7 0";
+    let (lines, _) = repaired("join-points", part, &["0 0 0", "10 0 0"], &[], &[("to", "point")]);
+    assert_eq!(lines, ["2 24 0 5 0 10 7 0"; 2]);
+}
+
+/// The edge that the first point cuts gets new ones beside it, but the second point goes where it would go alone.
+///
+/// proves: GEB-015
+#[test]
+fn every_point_goes_to_the_edge_that_was_there() {
+    let part = "3 16 0 0 0 10 0 0 5 0 10\n3 16 5 0 1 20 0 1 20 0 3\n3 16 5 0 -1 20 0 -1 20 0 -3";
+    let setup = [("to", "edge"), ("split", "true")];
+    let (lines, _) = repaired("join-points", part, &["5 0 1", "5 0 -1"], &[], &setup);
+    assert!(lines.contains(&"3 16 5 0 0 20 0 1 20 0 3".to_owned()), "{lines:?}");
+    assert!(lines.contains(&"3 16 5 0 0 20 0 -1 20 0 -3".to_owned()), "{lines:?}");
+}
+
+const RECT1: (&str, &str) = ("p/rect1.dat", "0 BFC CERTIFY CCW\n2 24 1 0 -1 1 0 1\n4 16 -1 0 1 -1 0 -1 1 0 -1 1 0 1");
+
+/// Where the front of the only surface is, by the longest coordinate of its normal.
+fn front(part: &str) -> Decimal {
+    let mut library = Library::default();
+    library.insert(FileKey::new(Layer::Official, RECT1.0), Document::read(RECT1.1.as_bytes()));
+    let shapes = flatten(&Document::read(part.as_bytes()), None, &library).shapes;
+    let face = shapes.iter().find(|placed| placed.shape.kind().is_face()).unwrap();
+    let normal = Vector::normal(face.shape.points()[..3].try_into().unwrap());
+    if face.clockwise.unwrap() { -normal[1] } else { normal[1] }
+}
+
+/// proves: GEA-110
+#[test]
+fn rect_primitives_keep_the_front() {
+    for winding in ["CW", "CCW"] {
+        let part = format!("0 BFC CERTIFY {winding}\n4 16 0 0 0 20 0 0 20 0 10 0 0 10\n2 24 0 0 0 20 0 0");
+        let (lines, _) = repaired("join-rectangles", &part, &[], &[RECT1], &[("rectangles", "true")]);
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert_eq!(front(&part).is_negative(), front(&lines.join("\n")).is_negative(), "{winding}: {lines:?}");
+    }
+}
+
+/// No matrix that a file can have puts a primitive exactly there.
+///
+/// proves: GEA-110
+#[test]
+fn quads_without_a_matrix_are_no_rect_primitives() {
+    let narrow = "4 16 0 0 0 4 0 0 4 0 .00008 0 0 .00008\n2 24 0 0 0 4 0 0";
+    let flat = "4 16 0 0 0 4 0 0 6 0 0 2 0 0\n2 24 0 0 0 4 0 0";
+    let fine = "4 16 0 0 0 20.0001 0 0 20.0001 0 10 0 0 10\n2 24 0 0 0 20.0001 0 0";
+    for part in [narrow, flat, fine] {
+        assert_eq!(repaired("join-rectangles", part, &[], &[RECT1], &[("rectangles", "true")]).0.join("\n"), part);
+    }
+}
+
+/// proves: GEA-110
+#[test]
+fn triangles_that_count_the_other_way_round_stay() {
+    let part = "0 BFC CERTIFY CCW\n3 16 0 0 0 10 0 0 10 0 10\n0 BFC CW\n3 16 0 0 0 0 0 10 10 0 10";
+    assert_eq!(repaired("join-rectangles", part, &[], &[], &[]).0.join("\n"), part);
+}
+
+/// proves: GEA-121
+#[test]
+fn what_turned_a_primitive_inside_out_goes_with_it() {
+    let part = "0 BFC CERTIFY CCW\n0 BFC INVERTNEXT\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 rect1.dat\n2 24 0 0 0 1 0 0";
+    let (lines, _) = repaired("split-triangles", part, &[], &[RECT1], &[("primitives", "true"), ("quads", "false")]);
+    assert_eq!(front(part).is_negative(), front(&lines.join("\n")).is_negative());
+    assert!(!lines.iter().any(|line| line.contains("INVERTNEXT")), "{lines:?}");
+}
+
+/// proves: GEB-005
+#[test]
+fn measured_angles_stay() {
+    let part = "0 !LPE PROTRACTOR 14 0 0 0 10 0 0 0 10 0";
+    let part = format!("{part}\n2 24 0 0 0 1 0 0");
+    let (lines, _) = repaired("turn-diagonal", &part, &[], &[], &[]);
+    assert_eq!(lines, [part.lines().next().unwrap(), "2 24 1 0 0 0 0 0"]);
+}
+
+/// A quad that counts as a line can't become triangles, so it stays as it is and tears no hole.
+///
+/// proves: GEB-007
+#[test]
+fn quads_that_can_not_be_split_are_not_subdivided() {
+    let part = "4 16 0 0 0 10 0 0 0 0 10 2 0 2\n3 16 0 0 50 10 0 50 0 0 60";
+    let (lines, _) = repaired("subdivide", part, &[], &[], &[("into", "triangles")]);
+    assert_eq!(lines[0], part.lines().next().unwrap());
+    assert_eq!(lines.len(), 5);
+}
+
+/// Four triangles around a point.
+const ROOF: [&str; 4] = [
+    "3 16 0 -5 .00001 10 0 0 0 0 10",
+    "3 16 0 -5 .00001 0 0 10 -10 0 0",
+    "3 16 0 -5 .00001 -10 0 0 0 0 -10",
+    "3 16 0 -5 .00001 0 0 -10 10 0 0",
+];
+
+/// proves: GEB-008 DLG-122
+#[test]
+fn smoothing_changes_only_the_chosen_axes() {
+    let (lines, _) = repaired("smooth", &ROOF.join("\n"), &[], &[], &[("axes", "Y")]);
+    assert_eq!(lines, ROOF.map(|line| line.replace("-5", "0")));
+}
+
+/// proves: GEB-018
+#[test]
+fn a_point_that_is_joined_twice_counts_once() {
+    let part = "1 16 0 0 0 1 0 0 0 1 0 0 0 1 edge.dat\n2 24 10.2 0 0 30 0 0\n2 24 10.6 0 0 30 0 5";
+    let setup = [("onto", "both"), ("distance", "1"), ("file_distance", "1")];
+    let (lines, output) = repaired("unify", part, &[], &[("parts/edge.dat", "2 24 10 0 0 0 0 0")], &setup);
+    assert_eq!(lines[1..], ["2 24 10 0 0 30 0 0", "2 24 10 0 0 30 0 5"]);
+    assert_eq!(output.counts[0].number, 2);
+    let Select::These(selection) = output.select else { panic!("nothing is selected") };
+    assert_eq!(selection.points.len(), 1, "only where a point is");
 }
 
 /// proves: GEB-025

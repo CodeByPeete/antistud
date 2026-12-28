@@ -108,7 +108,7 @@ impl Cut {
 /// Cuts edges in all shapes of the part itself. Tells how many shapes that were.
 pub(crate) fn cut_edges(draft: &mut Draft, edges: &HashSet<[Corner; 2]>, cut: &Cut) -> usize {
     let is_cut = |piece: &Piece| -> Vec<bool> { piece.edges().map(|edge| edges.contains(&edge)).collect() };
-    let users = edges.iter().flat_map(|edge| draft.at(edge[0]));
+    let users = edges.iter().flat_map(|edge| draft.between(*edge));
     let users = users.filter(|(_, piece)| piece.is_own() && is_cut(piece).contains(&true));
     // Triangles go first, as the order decides which ones are joined.
     let users: BTreeSet<(ShapeKind, ShapeId)> = users.map(|(id, piece)| (piece.shape.kind(), id)).collect();

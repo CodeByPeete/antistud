@@ -52,10 +52,10 @@ const SAME: f64 = 1e-9;
 pub(crate) struct Edges(Near<[Corner; 2]>);
 
 impl Edges {
-    /// All edges of a part.
-    pub fn new(draft: &Draft) -> Self {
+    /// All edges of a part, but for those that only shapes have which are left out.
+    pub fn new(draft: &Draft, is_left_out: impl Fn(ShapeId) -> bool) -> Self {
         let mut edges = Self(Near::default());
-        edges.add(draft, draft.pieces().map(|(_, piece)| piece));
+        edges.add(draft, draft.pieces().filter(|(id, _)| !is_left_out(*id)).map(|(_, piece)| piece));
         edges
     }
 
@@ -78,7 +78,7 @@ impl Edges {
         let (_, edge) = self.0.nearest(real, reach, |edge| {
             let place = nearest_on_segment(real, edge.map(|corner| draft.point(corner).real()));
             let has_edge = |piece: &Piece| piece.edges().any(|own| own == *edge);
-            let users = draft.at(edge[0]).filter(|(id, piece)| has_edge(piece) && !is_left_out(*id, piece));
+            let users = draft.between(*edge).filter(|(id, piece)| has_edge(piece) && !is_left_out(*id, piece));
             // Of edges in the same distance, that of the first line counts, then of the first triangle and so on.
             let first = users.map(|(id, piece)| (piece.shape.kind(), id)).min()?;
             // Smaller differences come from calculating.
@@ -129,15 +129,17 @@ impl JoinPoints {
                 points.into_iter().filter_map(|corner| Some((corner, draft.point(nearest(corner)?.1)))).collect()
             }
             Target::Edge => {
-                let mut edges = Edges::new(draft);
-                let mut moves = BTreeMap::new();
-                for corner in points {
-                    let found = edges.nearest(draft, draft.point(corner), f64::INFINITY, |id, _| own.contains(&id));
-                    let Some((edge, place)) = found else { continue };
-                    if self.split {
-                        edges.attach(draft, corner, edge, place);
+                let mut edges = Edges::new(draft, |id| own.contains(&id));
+                let nearest = |edges: &Edges, draft: &Draft, to: Point| {
+                    edges.nearest(draft, to, f64::INFINITY, |id, _| own.contains(&id))
+                };
+                let target = |corner| Some((corner, nearest(&edges, draft, draft.point(corner))?.1));
+                let moves: BTreeMap<_, _> = points.into_iter().filter_map(target).collect();
+                for (corner, place) in moves.iter().filter(|_| self.split) {
+                    // The points before may have cut the edge there already.
+                    if let Some((edge, _)) = nearest(&edges, draft, *place) {
+                        edges.attach(draft, *corner, edge, *place);
                     }
-                    moves.insert(corner, place);
                 }
                 moves
             }

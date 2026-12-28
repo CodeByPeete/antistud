@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use ldraw::{Meaning, Outline, Placed, Shape, ShapeKind};
 
 use crate::draft::{Draft, Extent, ShapeId};
+use crate::files::inverting_line;
 use crate::rectangles::{RECTANGLES, turns};
 use crate::settings::{Kind, settings};
 use crate::sound::is_line;
@@ -74,6 +75,9 @@ impl Operation for SplitTriangles {
                     if turns(placed) { shape.flipped() } else { shape }
                 };
                 draft.swap_line(inside[0].line, inside.iter().map(shape));
+                if let Some(line) = inverting_line(input.document, inside[0].line) {
+                    draft.swap_line(line, []);
+                }
                 primitives += 1;
             }
         }

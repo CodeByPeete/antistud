@@ -95,7 +95,7 @@ impl Operation for JoinClosePoints {
         let mut joined = BTreeSet::new();
         let mut count = 0;
         let mut join = |draft: &mut Draft, moves: &BTreeMap<Corner, Point>| {
-            count += moves.len();
+            count += moves.keys().filter(|corner| !joined.contains(*corner)).count();
             draft.move_corners(moves);
             joined.extend(moves.values().filter_map(|place| draft.corner(*place)));
         };

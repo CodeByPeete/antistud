@@ -97,6 +97,8 @@ impl Operation for Subdivide {
         conditional.iter().for_each(|id| draft.remove(*id));
         if self.into == Division::Triangles {
             faces = split_quads(&mut draft, faces);
+            // A quad that counts as a line has no triangles, so it stays.
+            faces.retain(|id| draft.get(*id).is_some_and(|face| face.shape.kind() == ShapeKind::Triangle));
         }
         let divided: BTreeSet<_> = faces.into_iter().collect();
         let moved = match self.into {

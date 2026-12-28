@@ -2,11 +2,11 @@ use std::collections::BTreeSet;
 
 use decimal::{Decimal, Tidy};
 use ldraw::{Colour, Point, Reference, Shape, ShapeKind};
-use mesh::{Matrix, Placement, Vector};
+use mesh::{Matrix, Placement, Vector, VertexKey};
 
 use crate::draft::{Draft, Extent, Pair, ShapeId};
 use crate::settings::{Kind, Unit, settings};
-use crate::sound::is_line;
+use crate::sound::{is_line, tidied};
 use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
 
 /// Joined triangles and what became of them while showing the result.
@@ -72,6 +72,7 @@ fn unevenness(draft: &Draft, pair: &Pair, angle: Decimal) -> Option<Decimal> {
     if !one.is_own()
         || !other.is_own()
         || one.shape.colour != other.shape.colour
+        || one.clockwise != other.clockwise
         || bends([a, b, d], [b, c, d], true)
         || bends([a, b, c], [c, d, a], false)
         || turns(pair.points).into_iter().filter(|is_against| *is_against).count() % 2 == 1
@@ -121,7 +122,7 @@ impl JoinRectangles {
     /// The rect primitive that can stand for a quad and lines at its edges, with those lines.
     fn rectangle(&self, draft: &Draft, quad: ShapeId) -> Option<(Reference, Vec<ShapeId>)> {
         let piece = draft.get(quad)?;
-        let (Ok(corners), true) = (<[Point; 4]>::try_from(piece.shape.points()), piece.is_own()) else { return None };
+        let mut corners = <[Point; 4]>::try_from(piece.shape.points()).ok()?;
         let [a, b, c, d] = corners;
         if a + c != b + d {
             return None;
@@ -130,37 +131,46 @@ impl JoinRectangles {
         if !self.beside_conditional && between(ShapeKind::Conditional).any(|line| line.is_some()) {
             return None;
         }
-        let lines: Vec<_> = between(ShapeKind::Line).collect();
+        let mut lines: Vec<_> = between(ShapeKind::Line).collect();
+        if piece.clockwise == Some(true) {
+            // The corners of the primitives go the other way round.
+            corners[1..].reverse();
+            lines.reverse();
+        }
         // The first corner of the primitive may be any corner of the quad.
         let fits = |edges: &[bool; 4], first: usize| (0..4).all(|at| edges[at] == lines[(first + at) % 4].is_some());
         let first = |(name, edges)| Some((name, (0..4).find(|first| fits(&edges, *first))?));
         let (name, first) = RECTANGLES.into_iter().find_map(first)?;
         let half = Decimal::new(5, 1);
         let [a, b, d] = [0, 1, 3].map(|step| corners[(first + step) % 4]);
-        let (x, z) = (b - a, d - a);
-        let matrix = with_thickness([x, z.cross(x), z].map(|axis| axis * half));
-        if !self.any_matrix && !is_straight(&matrix) && has_decimals(&matrix) {
+        // As a file has them. The corners have to be at the same places still.
+        let [x, z] = [b - a, d - a].map(|side| tidied(side * half));
+        let offset = (corners[0] + corners[2]) * half;
+        let is_there = |corner, way| VertexKey::new(corner) == VertexKey::new(offset + way);
+        let matrix = with_thickness([x, z.cross(x) * Decimal::TWO, z])?;
+        let is_even = is_straight(&matrix) || !has_decimals(&matrix);
+        if !is_there(a, -x - z) || !is_there(b, x - z) || !self.any_matrix && !is_even {
             return None;
         }
-        let placement = Placement { matrix, offset: (corners[0] + corners[2]) * half };
+        let placement = Placement { matrix, offset };
         let colour = if self.coloured { RECTANGLE } else { piece.shape.colour };
         Some((Reference { colour, placement, name: name.into() }, lines.into_iter().flatten().collect()))
     }
 }
 
 /// The matrix with these columns. As the primitives are flat, the second one may be any that isn't in their plane; the
-/// first axis for which that is so makes the shortest text.
-fn with_thickness(columns: [Point; 3]) -> Matrix<Decimal> {
+/// first axis for which that is so makes the shortest text. There is none for a surface without height.
+fn with_thickness(columns: [Point; 3]) -> Option<Matrix<Decimal>> {
     let [x, y, z] = columns;
     if (y.length() - Decimal::ONE).abs() <= Decimal::new(1, 6) {
-        return Matrix::from_columns(columns);
+        return Some(Matrix::from_columns(columns));
     }
     let along = |axis: usize| {
         let is_negative = y[axis].tidy(Tidy::Usual).is_negative();
         Matrix::from_columns([x, Vector::AXES[axis] * if is_negative { -Decimal::ONE } else { Decimal::ONE }, z])
     };
     let is_solid = |matrix: &Matrix<Decimal>| matrix.determinant().abs() >= Decimal::new(1, 6);
-    [1, 0].map(along).into_iter().find(is_solid).unwrap_or_else(|| along(2))
+    [1, 0, 2].map(along).into_iter().find(is_solid)
 }
 
 /// Whether every row has only one value, each in another column.
