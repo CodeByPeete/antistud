@@ -490,7 +490,9 @@ fn rings_that_do_not_fit_are_refused() {
     let refused = |setup: &[(&str, &str)], names: &[&str]| {
         matches!(added("rings-and-cones", setup, names), Err(Refusal::Impossible(_)))
     };
-    assert!(refused(&[("radius1", "5"), ("radius2", "5")], &["4-4ring1.dat"]));
+    for radius2 in ["5", "5.000000001"] {
+        assert!(refused(&[("radius1", "5"), ("radius2", radius2)], &["4-4ring1.dat"]), "{radius2}");
+    }
     let nothing = [("radius1", "0"), ("radius2", "5"), ("allowed", "any"), ("otherwise", "nothing")];
     assert!(refused(&nothing, &[]) && !refused(&nothing, &["4-4disc.dat"]));
     let part = [("part", "own"), ("segments", "17")];
@@ -529,6 +531,20 @@ fn no_other_stack_is_better() {
     assert!(found > 4, "{found}");
 }
 
+/// With few sizes and radii far apart, stacks need many pieces and hardly any of them fits.
+#[test]
+#[ignore = "needs a release build"]
+fn stacks_of_few_sizes_are_found() {
+    let names = [2, 3, 4, 5, 9, 10, 11, 19, 29, 32, 39, 79].map(|size| format!("4-4ring{size}.dat"));
+    let names = names.each_ref().map(String::as_str);
+    for (radius1, radius2) in [("100", "4321.5"), ("9.87654321", "4321.5"), ("4321.5", "10000")] {
+        let setup = [("radius1", radius1), ("radius2", radius2), ("otherwise", "nothing")];
+        let (part, _) = added("rings-and-cones", &setup, &names).unwrap();
+        let end = Stack::read(part.text().lines()).unwrap().end(number(radius1).to_f64());
+        assert!((-1e-7..=0.001).contains(&(end - number(radius2).to_f64())), "{radius1} {radius2}: {end}");
+    }
+}
+
 /// Every pair of radii gets its answer quickly, also where all numbers of primitives have to be ruled out.
 #[test]
 #[ignore = "needs a release build"]
@@ -543,8 +559,11 @@ fn rings_are_found_quickly() {
         vec![8, 13, 52],
         (10..=99).collect(),
         (30..=99).collect(),
+        vec![1, 2, 3, 4, 6, 8, 9, 11, 18, 19],
+        vec![1, 2, 3, 4, 5, 6, 9, 12, 14, 15, 19, 25, 39],
     ];
-    let radii = ["0.1", "0.35", "1", "3.3", "9.87654321", "10", "57.3", "100", "333.333", "1000", "4321.5", "9990"];
+    let radii =
+        ["0.1", "0.35", "1", "3.3", "9.87654321", "10", "57.3", "100", "333.333", "1000", "1094", "4321.5", "9990"];
     let mut slowest = (std::time::Duration::ZERO, String::new());
     for library in &libraries {
         let names = sizes(library);
