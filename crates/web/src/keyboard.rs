@@ -16,9 +16,19 @@ use crate::page::{self, focused, hear, is_text, is_typing};
 pub fn listen(app: App) {
     let typed = RefCell::default();
     hear("keydown", move |event| press(app, &event, &typed));
-    hear("paste", move |event: ClipboardEvent| paste(app, &event));
-    hear("copy", move |event: ClipboardEvent| copy(app, &event, "Ctrl+C"));
-    hear("cut", move |event: ClipboardEvent| copy(app, &event, "Ctrl+X"));
+    // Somebody may work with a text of the page, or be asked something.
+    let is_elsewhere =
+        move |event: &Event| is_typing() || event.default_prevented() || app.overlays.peek().is_covering();
+    let clipboard = |name, act: fn(App, &ClipboardEvent)| {
+        hear(name, move |event: ClipboardEvent| {
+            if !is_elsewhere(&event) {
+                act(app, &event)
+            }
+        });
+    };
+    clipboard("paste", paste);
+    clipboard("copy", |app, event| copy(app, event, "Ctrl+C"));
+    clipboard("cut", |app, event| copy(app, event, "Ctrl+X"));
     hear("focusin", move |_: Event| begin_writing(app));
     // On Linux the middle button pastes what was selected last. That is meant for texts, not for turning a view.
     for name in ["mouseup", "auxclick"] {
@@ -157,12 +167,8 @@ fn begin_writing(mut app: App) {
 /// Keys for which browsers have events of their own. Only those give the clipboard at once.
 const BY_BROWSER: [(&str, &str); 3] = [("Ctrl+C", "copy"), ("Ctrl+X", "cut"), ("Ctrl+V", "paste")];
 
-/// Gives what is selected in the part to other programs, unless somebody copies a text of the page.
+/// Gives what is selected in the part to other programs.
 fn copy(app: App, event: &ClipboardEvent, keys: &str) {
-    let is_covered = app.overlays.peek().is_covering();
-    if is_typing() || is_covered || event.default_prevented() {
-        return;
-    }
     let command = app.settings.peek().command(keys, &app.editor.peek());
     let done = command.and_then(|command| app.begin(command));
     let Some(Done { request: Some(Request::Copy(text)), .. }) = done else { return };
@@ -174,9 +180,6 @@ fn copy(app: App, event: &ClipboardEvent, keys: &str) {
 
 /// Puts what was copied into the part: lines from any program, or else what was copied last here.
 fn paste(mut app: App, event: &ClipboardEvent) {
-    if is_typing() || event.default_prevented() {
-        return;
-    }
     let text = event.clipboard_data().and_then(|data| data.get_data("text/plain").ok());
     match text.map(|text| Clip::read(&text)) {
         Some(Ok(clip)) => {

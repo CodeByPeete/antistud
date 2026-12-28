@@ -23,6 +23,7 @@ async (page, url, pictures, start) => {
 
   // What can't be pasted says which line is wrong.
   await put('2 24 0 0 0 1 0 0\nnot a line'); await says('names the line', 'line 2 of what was copied'); same('adds nothing', (await lines()).length, 5);
+  await run('Keys'); await page.locator('dialog').waitFor(); await put('2 24 0 0 0 1 0 0'); same('nothing gets behind a dialog', (await lines()).length, 5); await page.keyboard.press('Escape');
 
   // Names and explanations of tools.
   await page.keyboard.press('Control+k'); await page.getByRole('combobox', { name: 'Search' }).fill('rotate'); await soon();
