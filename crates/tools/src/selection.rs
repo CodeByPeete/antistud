@@ -60,6 +60,11 @@ impl Selection {
         self.lines.is_empty() && self.inside.is_empty() && self.points.is_empty()
     }
 
+    /// Whether single shapes of used files are all that is selected. They belong to those files.
+    pub fn is_all_inside(&self) -> bool {
+        !self.inside.is_empty() && self.lines.is_empty() && self.points.is_empty()
+    }
+
     /// The one line that is selected, if nothing else is.
     pub fn single(&self) -> Option<LineId> {
         self.lines.first().copied().filter(|_| self.len() == 1)

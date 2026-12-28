@@ -117,6 +117,9 @@ pub fn Search() -> Element {
                 },
                 onkeydown: press,
             }
+            if found.read().is_empty() {
+                p { role: "status", "Nothing found" }
+            }
             div { class: "list",
                 for (at , found) in found().into_iter().enumerate() {
                     Row {

@@ -13,7 +13,7 @@ use web_sys::{Element as Node, HtmlCanvasElement};
 
 use crate::app::{App, Same, use_app};
 use crate::controls::{Icon, IconButton, Row, SearchField, Slider};
-use crate::views::{density, keep_graphics, small_view};
+use crate::views::{density, keep_graphics, theme};
 use crate::{library, page};
 
 /// What most parts are made of: the name behind the part of a circle, or the whole name, and how people call it.
@@ -241,7 +241,8 @@ impl Wall {
         let ratio = density(self.app);
         let Some((renderer, screen)) = &mut self.graphics else { return true };
         let size = [width * ratio, height * ratio].map(|size| size.round() as u32);
-        let view = small_view(self.app, frame(ratio));
+        let mut view = self.gallery.view(frame(ratio), &theme(self.app));
+        view.look.density = ratio as f32;
         renderer.show(screen, size, &[Shot { scene: self.gallery.scene(), view: &view }])
     }
 }

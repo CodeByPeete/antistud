@@ -1,6 +1,6 @@
 //! Copying lines, also out of used files, and putting them into a part.
 
-use ldraw::{Change, Drawn, Line};
+use ldraw::{Change, Drawn, Edit, Line};
 use mesh::Matrix;
 use tools::{Clip, Kinds, Select, Selection};
 
@@ -22,6 +22,7 @@ impl Editor {
 
     /// Deletes what is selected, and shapes of which all points are selected, or even one if neighbours follow.
     pub fn delete(&mut self, viewing: &Viewing) -> Result<(), Problem> {
+        self.writable()?;
         let part = self.shown()?;
         let (document, selection) = (part.document(), part.selection());
         if selection.is_empty() {
@@ -36,7 +37,10 @@ impl Editor {
                 })
         };
         let lines = document.lines().filter(|line| is_deleted(line)).map(|line| line.id());
-        let edit = document.with_statements(lines).into_iter().map(Change::Remove).collect();
+        let edit: Edit = document.with_statements(lines).into_iter().map(Change::Remove).collect();
+        if edit.is_empty() {
+            return Err(if selection.is_all_inside() { Problem::InSubpart } else { Problem::OnlyPoints });
+        }
         self.edit(&edit, Select::These(Selection::default()), Step::New)
     }
 

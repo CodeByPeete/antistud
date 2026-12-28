@@ -75,6 +75,24 @@ fn shapes_count_if_all_their_points_do_and_subparts_give_theirs() {
     assert_eq!(bench.run("copy").request, Some(Request::Copy(text.into())));
 }
 
+#[test]
+fn what_cannot_be_deleted_or_moved_says_why() {
+    let mut bench = bench(TEXT);
+    let selection = Selection { inside: [(bench.line(2), 0)].into(), ..Selection::default() };
+    bench.editor.select(selection).unwrap();
+    for command in ["delete", "cut", "move-now"] {
+        let refused = bench.editor.run(&mut bench.viewing, command);
+        assert_eq!(refused, Err(Problem::InSubpart), "{command}");
+    }
+    bench.run("subdivide");
+    bench.editor.answer(bench.editor.job().unwrap().run(&|_| {})).unwrap();
+    let told = bench.editor.part().unwrap().told().unwrap();
+    assert_eq!(told.sentence, "This belongs to a subpart. Open the subpart to change it.");
+    bench.select_points(&[at(7, 7, 7)]);
+    assert_eq!(bench.editor.run(&mut bench.viewing, "delete"), Err(Problem::OnlyPoints));
+    assert_eq!(bench.text(), TEXT);
+}
+
 /// proves: GEB-055
 #[test]
 fn measures_tell_other_programs_what_they_show() {

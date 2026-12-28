@@ -4,9 +4,9 @@ use std::sync::Arc;
 use ldraw::{Colour, Definition, FileKey, Found, Palette, SolidDetail};
 use mesh::{Bounds, Matrix, Placement, Vector};
 use tools::Selection;
-use viewport::{Frame, Instance, Scene};
+use viewport::{Frame, Instance, Scene, View};
 
-use crate::Editor;
+use crate::{Editor, Stage, Theme, Viewing};
 use painter::{Needs, Painter, Setup, Subject};
 
 /// Small pictures of many files side by side, all seen from the same direction.
@@ -45,6 +45,13 @@ impl Gallery {
     /// Everything that can be seen.
     pub const fn scene(&self) -> &Scene {
         &self.scene
+    }
+
+    /// How the pictures look: the usual way, with nothing around them.
+    pub fn view(&self, frame: Frame, theme: &Theme) -> View {
+        let mut viewing = Viewing::default();
+        viewing.eyes[0].display.floor = false;
+        Stage::default().view(frame, 0, &viewing, theme)
     }
 
     /// Puts pictures into cells. Answers with the files that have to be loaded to show the rest.

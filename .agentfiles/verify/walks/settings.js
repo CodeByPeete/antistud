@@ -27,6 +27,12 @@ async (page, url, pictures, start) => {
   await until('both are in the header', async () => (await text()).split('\n').slice(2, 5).filter((_, at) => at !== 1), ['0 Author: Ann Example', '0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt']);
 
   // How it looks. Every choice counts at once.
+  // Whatever the device wants, the command shows the other one at once.
+  for (const [colorScheme, wanted] of [['light', ['dark', 'light']], ['dark', ['light', 'dark']]]) {
+    await page.emulateMedia({ colorScheme }); await page.keyboard.press('Control+,'); await dialog.getByLabel('Colours', { exact: true }).selectOption({ label: 'Like the device' }); await page.keyboard.press('Escape');
+    for (const next of wanted) { await find('Light or dark'); await until('the other colours', () => page.evaluate(() => document.documentElement.dataset.theme), next); }
+  }
+  await page.emulateMedia({ colorScheme: null }); await page.keyboard.press('Control+,'); await dialog.getByLabel('Colours', { exact: true }).selectOption({ label: 'Like the device' }); await page.keyboard.press('Escape');
   await page.keyboard.press('Control+,');
   await dialog.getByLabel('Colours', { exact: true }).selectOption('light'); const light = await background();
   await dialog.getByLabel('Colours', { exact: true }).selectOption('dark'); const dark = await background();

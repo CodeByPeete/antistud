@@ -59,21 +59,6 @@ impl Preference {
         let wrong = || WrongSetting { id: self.field.id.to_owned() };
         (self.write)(settings, value, &self.field.kind).ok_or_else(wrong)
     }
-
-    /// Goes on to its next value: from yes to no, or to the next choice.
-    pub fn toggle(&self, settings: &mut Settings) {
-        let now = self.read(settings);
-        let next = match self.field.kind {
-            Kind::Switch => (now != "true").to_string(),
-            Kind::Choice(choices) => {
-                let at = choices.iter().position(|choice| choice.id == now).map_or(0, |at| at + 1);
-                choices[at % choices.len()].id.to_owned()
-            }
-            _ => return,
-        };
-        // It is one of its own values.
-        let _ = self.write(settings, &next);
-    }
 }
 
 pub(crate) const fn whole(least: i128, most: i128) -> Kind {

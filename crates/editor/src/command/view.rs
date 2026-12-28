@@ -29,7 +29,7 @@ table! {
         Look(|viewing| viewing.look_from(Viewpoint::Top));
     "view-bottom" "Look from below" ["Bottom", "Viewing Angles"] ["Ctrl+Num0"] always,
         Look(|viewing| viewing.look_from(Viewpoint::Bottom));
-    "view-corner" "Look from the next corner" ["2/3", "Camera 2/3-Perspective", "Viewing Angles"] ["Ctrl+Num3"]
+    "view-corner" "Look from the next corner, three quarters" ["2/3", "Camera 2/3-Perspective", "Viewing Angles"] ["Ctrl+Num3"]
         always, Look(|viewing| viewing.look_from(Viewpoint::next_corner(Viewpoint::of(&viewing.eye().camera))));
     "zoom-in" "Larger" ["Zoom-In"] ["+", "="] always, Look(|viewing| viewing.zoom(viewing.active, 1.0));
     "zoom-out" "Smaller" ["Zoom-Out"] ["-"] always, Look(|viewing| viewing.zoom(viewing.active, -1.0));

@@ -54,7 +54,7 @@ table! {
         Page(&Request::Synchronise);
     "review" "Review someone's part" ["Part Review"] [] always, Ask(form!(Review, review));
     "end-review" "End the review" ["End Review"] [] always, Page(&Request::EndReview);
-    "theme" "Light or dark" ["Theme"] [] in Program always, Page(&Request::Toggle("theme"));
+    "theme" "Light or dark" ["Theme"] [] in Program always, Page(&Request::SwitchLight);
     "settings" "Settings" ["Options"] ["Ctrl+,"] in Program always, Page(&Request::Show(Screen::Settings));
     "keys" "Keys" ["Shortkeys"] [] in Program always, Page(&Request::Show(Screen::Keys));
     "help" "The most important keys" ["Show Help (Infographic)", "Cheat sheet"] ["F1", "?"] in Program always,

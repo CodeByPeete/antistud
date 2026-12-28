@@ -125,6 +125,10 @@ dialog {
   border-bottom: 1px solid var(--line);
 }
 
+.commands > p {
+  padding: 14px 18px 8px;
+}
+
 .commands .list {
   max-height: 360px;
   overflow: auto;

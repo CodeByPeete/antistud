@@ -14,7 +14,7 @@
 }
 
 /* Without room beside the tools of the hand, what is told stands above them, and higher if they take two rows. */
-@container views (max-width: 780px) {
+@container views (max-width: 900px) {
   .status {
     bottom: 60px;
     max-width: calc(100% - 32px);

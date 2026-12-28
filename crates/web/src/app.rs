@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
-use editor::{Command, Done, Editor, NarrowPlace, Problem, Request, Screen, Settings, Shelves, Viewing, command};
+use editor::{
+    Appearance, Command, Done, Editor, NarrowPlace, Problem, Request, Screen, Settings, Shelves, Viewing, command,
+};
 use futures_channel::oneshot;
 use ldraw::{Colour, FileKey};
 use tools::Setup;
@@ -16,6 +18,7 @@ use crate::device;
 use crate::folder::Place;
 use crate::popover::{Menu, Popover};
 use crate::review::Review;
+use crate::views::theme_in_use;
 use crate::{page, safety, settings, window};
 
 /// Shared content that counts as different only if it is another one.
@@ -376,8 +379,12 @@ impl App {
             Request::UsualLibraries => self.usual_libraries().await,
             Request::KeepLibrary => self.keep_library().await,
             Request::SecondWindow => window::open(self).await,
+            Request::SwitchLight => {
+                let appearance = if theme_in_use(self) == 0 { Appearance::Dark } else { Appearance::Light };
+                self.settings.write().appearance = appearance;
+            }
             Request::ResetSettings => settings::reset(self).await,
-            Request::Set(..) | Request::Toggle(_) | Request::ResizePalette(_) => {
+            Request::Set(..) | Request::ResizePalette(_) => {
                 let answered = self.settings.write().answer(&request);
                 if let Err(wrong) = answered {
                     self.say(wrong.to_string());

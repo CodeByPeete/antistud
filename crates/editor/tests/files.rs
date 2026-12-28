@@ -558,6 +558,8 @@ fn settings_of_the_original_are_taken_over() -> Outcome {
     assert!(settings.is_set_up);
     // The program that wrote the file had another key for undo.
     assert_eq!(settings.command("Ctrl+Shift+X", &Editor::new()).map(|command| command.id), Some("undo"));
+    // It names some keys in the language of its user, the page always like browsers do.
+    assert_eq!(settings.command("Delete", &Editor::new()).map(|command| command.id), Some("delete"));
     // What only that program has is left out: the places of its windows and buttons, its cache of basic forms, and a
     // choice that nothing ever looked at.
     let own = settings.write();
@@ -591,16 +593,8 @@ fn settings_only_take_what_fits() -> Outcome {
     assert_eq!(settings.autosave, 0);
     let paste = Preference::named("pasted-free")?;
     assert_eq!(paste.read(&settings), "true");
-    paste.toggle(&mut settings);
+    paste.write(&mut settings, "false")?;
     assert!(!settings.pasted_is_free);
-    let theme = Preference::named("theme")?;
-    let seen: Vec<String> = (0..4)
-        .map(|_| {
-            theme.toggle(&mut settings);
-            theme.read(&settings)
-        })
-        .collect();
-    assert_eq!(seen, ["light", "dark", "dracula", "system"]);
     // A stored value that can't be right becomes the usual one, whatever is new stays.
     let stored = br#"{"autosave": 77, "icon_size": 24, "from_the_future": [1]}"#;
     let settings = Settings::read(stored).ok_or("unreadable")?;

@@ -219,7 +219,6 @@ impl Settings {
     pub fn answer(&mut self, request: &Request) -> Result<bool, WrongSetting> {
         match request {
             Request::Set(name, value) => Preference::named(name)?.write(self, value)?,
-            Request::Toggle(name) => Preference::named(name)?.toggle(self),
             Request::ResizePalette(size) => self.palette.resize(usize::from(*size)),
             Request::ResetSettings => *self = Self::default(),
             _ => return Ok(false),

@@ -1,6 +1,7 @@
 /* Colours, letters and what every element starts from. */
 :root {
   color-scheme: light dark;
+  scrollbar-color: var(--fill2) transparent;
   --bg: light-dark(#f3f3f2, #08090a);
   --panel: light-dark(#fdfdfc, #101113);
   --menu: light-dark(#fffffffa, #1b1c1ffa);

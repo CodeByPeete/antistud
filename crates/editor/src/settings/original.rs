@@ -65,10 +65,10 @@ pub fn read(file: &[u8]) -> Option<Settings> {
     if !palette.is_empty() {
         settings.palette = OwnColours(palette);
     }
-    for (keys, tasks) in [("key3DStrings", "key3DTasks"), ("keyTextStrings", "keyTextTasks")] {
+    for (keys, tasks) in [("key3DKeys", "key3DTasks"), ("keyTextKeys", "keyTextTasks")] {
         for (key, task) in from.items(field(keys)).iter().zip(from.items(field(tasks))) {
-            if let (Some(key), Some(task)) = (from.text(*key), from.text(*task)) {
-                take_key(&mut settings, &key, &task);
+            if let (Some(keys), Some(task)) = (from.text(*key).and_then(|key| keys_of(&key)), from.text(*task)) {
+                take_keys(&mut settings, keys, &task);
             }
         }
     }
@@ -76,27 +76,48 @@ pub fn read(file: &[u8]) -> Option<Settings> {
 }
 
 /// Finds the command that does the same as a task of the original, by its name.
-fn take_key(settings: &mut Settings, key: &str, task: &str) {
+fn take_keys(settings: &mut Settings, keys: String, task: &str) {
     let words = |text: &str| text.to_lowercase().replace(|c: char| !c.is_alphanumeric(), " ");
     let task = words(task.strip_prefix("EDITORTEXT_").unwrap_or(task));
     let same = |name: &str| words(name).split_whitespace().eq(task.split_whitespace());
     let command = commands()
         .find(|command| same(command.id) || same(command.title) || command.formerly.iter().any(|name| same(name)));
-    let Some(command) = command else { return };
-    let mut keys: Vec<&str> = key.split('+').map(str::trim).filter(|key| !key.is_empty()).collect();
-    let Some(last) = keys.pop() else { return };
-    let mut keys: Vec<&str> =
-        keys.into_iter().map(|key| if matches!(key, "Cmd" | "Command") { "Ctrl" } else { key }).collect();
-    keys.sort_unstable_by_key(|key| ["Ctrl", "Alt", "Shift"].iter().position(|known| known.eq_ignore_ascii_case(key)));
-    let last = match last.to_uppercase().strip_prefix("NUMPAD_").or_else(|| last.strip_prefix("Keypad_")) {
-        Some(digit) => format!("Num{digit}"),
-        None if last.chars().count() == 1 => last.to_uppercase(),
-        None => last.to_owned(),
-    };
-    let key = keys.into_iter().map(str::to_owned).chain([last]).collect::<Vec<_>>().join("+");
-    if !command.keys.contains(&&*key) {
-        settings.keys.insert(command.id.to_owned(), vec![key]);
+    if let Some(command) = command.filter(|command| !command.keys.contains(&&*keys)) {
+        settings.keys.insert(command.id.to_owned(), vec![keys]);
     }
+}
+
+/// The keys as commands name them, from the number of a key and the names of those that are held, for example
+/// `127+Ctrl`. The original also has names for all of them, but in the language of its user.
+fn keys_of(stored: &str) -> Option<String> {
+    /// What stands before the numbers of keys without a sign, as SWT counts them.
+    const NO_SIGN: u32 = 1 << 24;
+    let mut stored = stored.split('+');
+    let code: u32 = stored.next()?.parse().ok()?;
+    let held: Vec<&str> = stored.map(|name| if name == "Cmd" { "Ctrl" } else { name }).collect();
+    let key = match code.checked_sub(NO_SIGN) {
+        Some(at @ 1..=9) => {
+            let names =
+                ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", "Insert"];
+            names[at as usize - 1].to_owned()
+        }
+        Some(at @ 10..=29) => format!("F{}", at - 9),
+        // The number block has its signs and digits where ASCII has them.
+        Some(at @ 48..=57) => format!("Num{}", at - 48),
+        Some(at @ 42..=61) => char::from_u32(at)?.to_string(),
+        Some(_) => return None,
+        None => match code {
+            8 => "Backspace".to_owned(),
+            9 => "Tab".to_owned(),
+            13 => "Enter".to_owned(),
+            27 => "Escape".to_owned(),
+            127 => "Delete".to_owned(),
+            // Keys that are only held have larger numbers than any sign on a key.
+            _ => char::from_u32(code).filter(|sign| code < 1 << 16 && !sign.is_control())?.to_uppercase().collect(),
+        },
+    };
+    let held = ["Ctrl", "Alt", "Shift"].into_iter().filter(|name| held.contains(name));
+    Some(held.map(str::to_owned).chain([key]).collect::<Vec<_>>().join("+"))
 }
 
 fn unzip(file: &[u8]) -> Option<Vec<u8>> {
@@ -305,6 +326,33 @@ impl<'a> Reader<'a> {
             self.take(1)?;
             let length = self.number(bytes)?;
             self.take(length)?;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::keys_of;
+
+    #[test]
+    fn keys_of_the_original_are_named_like_browsers_do() {
+        for (stored, keys) in [
+            ("127", Some("Delete")),
+            ("8+Cmd", Some("Ctrl+Backspace")),
+            ("122+Shift+Ctrl", Some("Ctrl+Shift+Z")),
+            ("99+Ctrl+Alt", Some("Ctrl+Alt+C")),
+            ("43", Some("+")),
+            ("228", Some("Ä")),
+            ("16777217+Alt", Some("Alt+ArrowUp")),
+            ("16777222", Some("PageDown")),
+            ("16777226", Some("F1")),
+            ("16777237", Some("F12")),
+            ("16777264+Ctrl", Some("Ctrl+Num0")),
+            ("16777259", Some("+")),
+            ("131072+Ctrl", None),
+            ("Strg", None),
+        ] {
+            assert_eq!(keys_of(stored).as_deref(), keys, "{stored}");
         }
     }
 }

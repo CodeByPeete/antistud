@@ -235,8 +235,8 @@ pub enum Request {
     EndReview,
     /// Give a preference this value.
     Set(&'static str, String),
-    /// Give a preference its next value.
-    Toggle(&'static str),
+    /// Make a dark page light and a light one dark. Only the page knows what the device wants.
+    SwitchLight,
     /// Give all preferences their usual values.
     ResetSettings,
     /// Write all settings to a file.

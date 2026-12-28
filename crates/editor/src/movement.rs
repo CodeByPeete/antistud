@@ -27,7 +27,7 @@ impl Editor {
             Grip::new(document, selection, tidy)
         };
         if grip.is_empty() {
-            return Err(Problem::NothingMoves);
+            return Err(if selection.is_all_inside() { Problem::InSubpart } else { Problem::NothingMoves });
         }
         let pivot = self.pivot();
         let part = self.part_mut()?;

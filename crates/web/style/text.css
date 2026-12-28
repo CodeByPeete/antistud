@@ -83,7 +83,6 @@
 .text .cm-scroller,
 .text-panel {
   scrollbar-width: thin;
-  scrollbar-color: var(--fill2) transparent;
 }
 
 .text .cm-content {

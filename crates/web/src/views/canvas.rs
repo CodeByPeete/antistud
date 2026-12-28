@@ -115,20 +115,13 @@ pub fn theme_in_use(app: App) -> usize {
 }
 
 /// The colours for the page as it is now.
-fn theme(app: App) -> Theme {
+pub fn theme(app: App) -> Theme {
     app.viewing.peek().themes[theme_in_use(app)]
 }
 
 /// How many points of a drawing there are for one of the page.
 pub fn density(app: App) -> f64 {
     web_sys::window().map_or(1.0, |window| window.device_pixel_ratio()) * app.settings.peek().sharpness
-}
-
-/// Small pictures of files in a frame that is measured in points of the drawing.
-pub fn small_view(app: App, frame: Frame) -> View {
-    let mut view = Stage::default().view(frame, 0, &Viewing::default(), &theme(app));
-    view.look.density = density(app) as f32;
-    view
 }
 
 /// Gets the graphics chip ready, and again whenever it went away, for example because the machine slept.

@@ -93,11 +93,12 @@
   display: flex;
   /* What doesn't fit beside the place stands above it. */
   flex-wrap: wrap-reverse;
-  gap: 2px 12px;
+  gap: 2px 8px;
   pointer-events: none;
   align-items: end;
   white-space: nowrap;
-  max-width: calc(50% - 230px);
+  /* Up to the tools of the hand in the middle. */
+  max-width: calc(50% - 289px);
 }
 
 .status .notes {

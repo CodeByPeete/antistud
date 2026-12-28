@@ -107,6 +107,20 @@ Sending new shapes to a lost chip ended the whole program; it should set the gra
 - **Evidence:** `Invalid import kind 127, enable with --wasm-compact-imports`
 - **Fix:** only the features that the Rust compiler names in the file
 
+## Delete did nothing after settings of the original were taken over
+
+The key was stored as `Del`, which no browser sends. In other languages every key would have had a wrong name.
+
+- **Tags:** bug
+- **Class:** a text for people read as data
+- **Priority:** high
+- **Status:** fixed
+- **Area:** `crates/editor/src/settings/original.rs`
+- **Opened:** 2026-12-28 at 8aa76d3
+- **Evidence:** the settings walk left `delete: Del` in the stored keys, and pressing Delete started no command
+- **Cause:** keys were taken from the names the original shows in the language of its user
+- **Fix:** they come from the numbers beside those names (`key3DKeys`, `keyTextKeys`); tests `settings_of_the_original_are_taken_over`, `keys_of_the_original_are_named_like_browsers_do`
+
 ## Pictures can't be put into a part as text, nor taken out
 
 The original turns a PNG into `!DATA` lines and writes such lines back as a PNG. Both conversions exist and are tested, but no command leads to them, on the page or the command line. The list of behaviours counts them as proven.
@@ -263,6 +277,48 @@ Opening a file that is gone said "A requested file or directory could not be fou
 - **Cause:** a build only removed what it makes itself today, and the list for the time without a net has whatever is there
 - **Fix:** a build begins with nothing but the packs and what links in, and fails if the first visit gets larger than 3 MB
 
+## Shapes inside of subparts couldn't be changed, and nothing said why
+
+Delete did nothing and tools asked to select something, although a shape was selected.
+
+- **Tags:** bug
+- **Class:** an action that ends without a word
+- **Priority:** medium
+- **Status:** fixed
+- **Area:** `crates/editor/src/clipboard.rs`, `form.rs`, `movement.rs`
+- **Opened:** 2026-12-28 at 8aa76d3
+- **Evidence:** seen in part 3001.dat
+- **Cause:** an edit without changes counted as done
+- **Fix:** `Problem::InSubpart` and `Problem::OnlyPoints` say it; test `what_cannot_be_deleted_or_moved_says_why`
+
+## “Light or dark” had no effect when the look follows the device
+
+It went through three choices, of which two looked the same.
+
+- **Tags:** bug
+- **Class:** a switch of the stored value instead of what is seen
+- **Priority:** medium
+- **Status:** fixed
+- **Area:** `crates/web/src/app.rs`, `crates/editor/src/command/file.rs`
+- **Opened:** 2026-12-28 at 8aa76d3
+- **Evidence:** `walks/settings.js` checks it for both schemes of the device
+- **Cause:** only the page knows what the device wants, but the editor chose
+- **Fix:** `Request::SwitchLight`: the page chooses the opposite of what is seen
+
+## Of points behind each other the hidden one was taken
+
+The original does the same: it takes the one with the lowest coordinates.
+
+- **Tags:** bug
+- **Class:** a choice by order instead of by meaning
+- **Priority:** medium
+- **Status:** fixed
+- **Area:** `crates/editor/src/adding.rs` (`press`)
+- **Opened:** 2026-12-28 at 8aa76d3
+- **Evidence:** edges drawn over a box ended at its back
+- **Cause:** points that fall together on the screen were merged in the order of their keys
+- **Fix:** the nearest comes first; test `of_points_behind_each_other_the_one_in_front_is_taken`
+
 ## The panel showed another edge colour than the text and the views
 
 With a main colour other than 16, the panel showed the edge colour of 16 for a line with colour 24.
@@ -346,3 +402,31 @@ The list of its libraries pointed into the checkout in which `oracle/setup` had 
 - **Opened:** 2026-12-28 at 2a62772
 - **Cause:** paths were written as seen through the link `.reference`
 - **Fix:** they are written as where the files really are
+
+## Four views could show the same direction twice
+
+Two corners were different directions, but both looked like and were named “Three quarters”.
+
+- **Tags:** bug
+- **Class:** two names for the same
+- **Priority:** low
+- **Status:** fixed
+- **Area:** `crates/editor/src/viewing.rs` (`arrange`)
+- **Opened:** 2026-12-28 at 8aa76d3
+- **Evidence:** seen after a corner view
+- **Cause:** directions were compared by themselves and not by their names
+- **Fix:** test `new_views_look_from_where_no_other_does`
+
+## Small flaws of the look
+
+A stray baseplate in the pictures of basic forms, coordinates and their unit under the toolbar, an empty search that said nothing, and “Three quarters” that the search didn't know.
+
+- **Tags:** bug
+- **Class:** only seen by eye
+- **Priority:** low
+- **Status:** fixed
+- **Area:** `crates/editor/src/gallery.rs`, `crates/web/style/views.css`, `crates/web/src/overlays/search.rs`
+- **Opened:** 2026-12-28 at 8aa76d3
+- **Evidence:** seen while making a part by hand
+- **Cause:** each its own
+- **Fix:** test `every_picture_stays_in_its_cell_however_it_is_turned` and the walks

@@ -562,9 +562,9 @@ impl Viewing {
         self.eyes.rotate_left(self.active);
         self.eyes.truncate(count as usize);
         while self.eyes.len() < count as usize {
-            let is_taken =
-                |viewpoint: &Viewpoint| self.eyes.iter().any(|eye| Viewpoint::of(&eye.camera) == Some(*viewpoint));
-            let viewpoint = DIRECTIONS.into_iter().find(|viewpoint| !is_taken(viewpoint));
+            // One corner tells as much as another.
+            let taken: Vec<_> = self.eyes.iter().filter_map(|eye| Some(Viewpoint::of(&eye.camera)?.name())).collect();
+            let viewpoint = DIRECTIONS.into_iter().find(|viewpoint| !taken.contains(&viewpoint.name()));
             self.eyes.push(self.new_eye(viewpoint.unwrap_or(Viewpoint::Front)));
         }
         self.active = 0;
@@ -867,5 +867,15 @@ mod tests {
         viewing.follow(&editor);
         assert_eq!(viewing.measuring, None);
         assert!(!viewing.adding.unwrap().has_begun(), "it goes on without the points of the other part");
+    }
+
+    #[test]
+    fn new_views_look_from_where_no_other_does() {
+        for corner in [Viewpoint::FrontTopRight, Viewpoint::BackBottomLeft] {
+            let mut viewing = Viewing { eyes: vec![Eye::from(corner)], ..Viewing::default() };
+            viewing.arrange(ViewCount::Four);
+            let names = viewing.eyes.iter().map(|eye| Viewpoint::of(&eye.camera).unwrap().name());
+            assert_eq!(names.collect::<Vec<_>>(), ["Three quarters", "Front", "Top", "Left"]);
+        }
     }
 }

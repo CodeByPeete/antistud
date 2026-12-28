@@ -58,6 +58,10 @@ pub enum Problem {
     NothingSelected,
     /// What is selected can't be moved, for example a corner of a used file.
     NothingMoves,
+    /// All that is selected are shapes inside of used files, which only those files can change.
+    InSubpart,
+    /// All that is selected are points, but no shape with all of its points.
+    OnlyPoints,
     /// Nothing was copied that could be pasted.
     NothingCopied,
     /// There is no point, edge or surface to go to.
@@ -90,6 +94,8 @@ impl fmt::Display for Problem {
             Self::NoPoint => out.write_str("Put the text cursor into the numbers of a point first"),
             Self::NothingSelected => out.write_str("Select something first"),
             Self::NothingMoves => out.write_str("Nothing of this can be moved alone. “Move neighbours too” helps"),
+            Self::InSubpart => out.write_str("This belongs to a subpart. Open the subpart to change it"),
+            Self::OnlyPoints => out.write_str("Points go with their shapes. Select the shapes"),
             Self::NothingCopied => out.write_str("Copy something first"),
             Self::NothingNear => out.write_str("There is nothing to go to"),
             Self::NoFont => out.write_str("This is no font that can be read"),

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use editor::{Cell, Editor, Gallery, Problem, Settings, TypedColour, Viewing, colour_table, read_colour};
+use editor::{Cell, Editor, Gallery, Problem, Settings, Theme, TypedColour, Viewing, colour_table, read_colour};
 use ldraw::{Colour, Document, FileKey, Layer, Palette};
 use tools::Selection;
 use viewport::{Area, Camera, Frame, Scene};
@@ -136,5 +136,7 @@ fn every_picture_stays_in_its_cell_however_it_is_turned() {
             let reach = points.iter().map(|point| (point[0] - middle).hypot(point[1] - 40.0)).fold(0.0, f64::max);
             assert!(reach < 30.0, "{turn:?}: picture {at} reaches {reach}");
         }
+        let view = gallery.view(frame, &Theme::LIGHT);
+        assert!(view.look.patterns.is_empty() && view.own.is_empty(), "nothing is around the pictures");
     }
 }

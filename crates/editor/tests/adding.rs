@@ -9,7 +9,7 @@ use editor::{Adding, Addition, Status, Touch};
 use ldraw::{Point, ShapeKind};
 use mesh::Vector;
 use tools::{SnapSize, SnapValue};
-use viewport::{Area, Camera, Frame, Held};
+use viewport::{Area, Camera, Frame, Held, Viewpoint};
 
 /// Seen from the front, ten pixels for one unit, with the origin at 500, 500.
 const FRAME: Frame = Frame {
@@ -310,6 +310,20 @@ fn a_rectangle_gives_all_points_in_it_at_once() {
     bench.viewing.merge_distance = Some(7);
     press(&mut bench, None, &row);
     assert_eq!(bench.viewing.adding.as_ref().unwrap().points, [at(0, 0, 0)], "one takes the next one with it");
+}
+
+/// From below, the corners of a plate hide those of its top.
+#[test]
+fn of_points_behind_each_other_the_one_in_front_is_taken() {
+    let bench = bench("", "add-line");
+    let points = [at(1, 1, 0), at(1, 1, 9)];
+    for (viewpoint, front) in [(Viewpoint::Front, points[0]), (Viewpoint::Back, points[1])] {
+        let frame = Frame { camera: viewpoint.camera(10.0), ..FRAME };
+        let at = Some(frame.place(front.real()));
+        let touch =
+            Touch { editor: &bench.editor, viewing: &bench.viewing, frame: &frame, points: &points, at, held: NOTHING };
+        assert_eq!(bench.viewing.adding.as_ref().unwrap().press(&touch).adding.points, [front], "{viewpoint:?}");
+    }
 }
 
 #[test]

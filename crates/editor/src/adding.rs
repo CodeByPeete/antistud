@@ -158,7 +158,11 @@ impl Adding {
         let unchanged = |adding: &Self| Pressed { adding: adding.clone(), lines: Vec::new(), refusal: None };
         let mut new: Vec<_> = keyed(touch.points.iter().copied()).into_values().collect();
         if let Some(pixels) = touch.viewing.merge_distance {
-            new = distinct(new, f64::from(pixels), |point| Vector::flat(touch.shown(point)));
+            // Of those behind each other, people see the one in front.
+            let depth = |point: &Point| point.real().dot(touch.frame.away());
+            new.sort_by(|a, b| depth(a).total_cmp(&depth(b)));
+            let seen = distinct(new, f64::from(pixels), |point| Vector::flat(touch.shown(point)));
+            new = keyed(seen).into_values().collect();
         }
         new = distinct(new, rules.apart, |point| point);
         if new.is_empty() || self.what == Addition::Shape(ShapeKind::Vertex) {

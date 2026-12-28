@@ -3,7 +3,7 @@
 use decimal::Decimal;
 use ldraw::{Change, Colour, Drawn, Meaning, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
-use tools::{Axes, Field, Kind, Meant, NewFile, Select, Selection, SettingValue, Setup, Start, Tool, counted};
+use tools::{Axes, Field, Kind, Meant, NewFile, Refusal, Select, Selection, SettingValue, Setup, Start, Tool, counted};
 
 use crate::{Answer, Editor, Part, Problem, Viewing};
 
@@ -49,6 +49,9 @@ impl Part {
                     None => nothing(sentence),
                 };
                 Told { text: answer.output.text.clone(), file: answer.output.file.clone(), ..told }
+            }
+            Err(Refusal::NeedsSelection(_)) if self.selection().is_all_inside() => {
+                nothing(format!("{}.", Problem::InSubpart))
             }
             Err(refusal) => nothing(format!("{refusal}.")),
         })
