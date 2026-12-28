@@ -46,6 +46,20 @@ A repair can bring up the next problem, for example a copy that only became one,
 - **Opened:** 2026-12-28 at d0376f7
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, row "open"
 
+## Pasting right after copying can bring what was copied before
+
+Ctrl+V within a few milliseconds of Ctrl+C, as a macro sends it, inserts the lines that were in the clipboard before.
+
+- **Tags:** bug
+- **Class:** a deed counts as done before it is
+- **Priority:** low
+- **Status:** open
+- **Area:** `crates/web/src/app.rs` (`give`), `crates/web/src/shell.rs` (`press`, `paste`)
+- **Opened:** 2026-12-28 at 4b9cf3d
+- **Evidence:** `walks/moving.js` with both keys at once and LDraw lines in the clipboard: 2 of about 12 runs failed
+- **Cause:** `navigator.clipboard.writeText` ends some time after the key
+- **Fix:** write into the browser's own `copy` and `cut` events, which are done at once; belongs to the owner `view`
+
 ## Background workers pile up and a dead one goes unnoticed
 
 After every answer the busy worker became the spare one, and the spare one that was already waiting was dropped without being ended. A worker that died never answered, so the tool seemed to run forever.
