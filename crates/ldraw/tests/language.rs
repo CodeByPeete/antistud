@@ -132,6 +132,32 @@ fn files_go_down_only_so_far() {
     assert_eq!((shapes(DEEPEST - 1), shapes(DEEPEST)), (1, 0));
 }
 
+#[test]
+fn numbers_too_large_to_be_drawn_take_nothing_else_along() {
+    let far = "1e39";
+    for line in [
+        format!("2 24 0 0 0 {far} 0 0"),
+        format!("3 16 0 8 0 {far} 8 0 0 8 {far}"),
+        format!("1 16 0 -{far} 0 1 0 0 0 1 0 0 0 1 0.dat"),
+        format!("1 16 0 0 0 1 0 0 0 {far} 0 0 0 1 0.dat"),
+        format!("0 !: 2 24 0 0 0 {far} 0 0"),
+        format!("0 !LPE VERTEX {far} 0 0"),
+        format!("0 !LPE CSG_CUBOID a 4 0 0 0 {far} 0 0 0 10 0 0 0 10"),
+    ] {
+        assert!(matches!(meaning(&line), Meaning::Faulty(Fault::TooFar)), "{line}");
+        assert_eq!(Document::parse(&line).text(), line);
+    }
+    assert!(matches!(meaning("2 24 0 0 0 -1000000 0 1e6"), Meaning::Shape(_)));
+    // Files that make each other larger end where their content would be too far away.
+    let mut files = library(&[(Layer::Official, "parts/0.dat", FACE)]);
+    for depth in 1..4 {
+        let text = format!("1 16 0 0 0 1000 0 0 0 1000 0 0 0 1000 {}.dat", depth - 1);
+        files.insert(FileKey::new(Layer::Official, &format!("parts/{depth}.dat")), Document::parse(&text));
+    }
+    let shapes = |depth: usize| flat(&format!("1 16 0 0 0 1 0 0 0 1 0 0 0 1 {depth}.dat"), &files).shapes.len();
+    assert_eq!((shapes(2), shapes(3)), (1, 0));
+}
+
 /// proves: FMT-006 FMT-007 FMT-008 FMT-009
 #[test]
 fn shapes_have_as_many_points_as_their_type_says() {
@@ -158,8 +184,8 @@ fn shapes_have_as_many_points_as_their_type_says() {
 /// proves: FMT-010 FMT-010a FMT-010b FMT-016a
 #[test]
 fn numbers_are_read_exactly_and_written_short() {
-    let line = "4 0x2ff00aa .5 1. +1.5 1e2 -3E-4 0.50 -0.5 -0 007 1.2300 12345678901234567890.125 -.0";
-    assert_eq!(written(line, 0), "4 0x2FF00AA .5 1 1.5 100 -.0003 .5 -.5 0 7 1.23 12345678901234567890.125 0");
+    let line = "4 0x2ff00aa .5 1. +1.5 1e2 -3E-4 0.50 -0.5 -0 007 1.2300 123456.78901234567890125 -.0";
+    assert_eq!(written(line, 0), "4 0x2FF00AA .5 1 1.5 100 -.0003 .5 -.5 0 7 1.23 123456.78901234567890125 0");
     // Every digit of a reference stays, and its matrix loses what rounding left there.
     let line = "1 16 1.123456789012345678901234567890123456 0 0 1.99990001 0 0 0 .99995 0 0 0 1.2345000012 a.dat";
     assert!(written(line, 0).ends_with("0 0 2 0 0 0 1 0 0 0 1.2345 a.dat"), "{}", written(line, 0));

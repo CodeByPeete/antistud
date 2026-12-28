@@ -73,7 +73,7 @@ impl Answer {
         let lines = |number| counted(number, "line", "lines");
         Some(match (added, removed, replaced) {
             (0, 0, 0) => match &self.output.select {
-                Select::These(selection) if selection != selected => "Select them".to_owned(),
+                Select::These(selection) if selection != selected && !selection.is_empty() => "Select them".to_owned(),
                 _ => return None,
             },
             (_, 0, 0) => format!("Add {}", lines(added)),

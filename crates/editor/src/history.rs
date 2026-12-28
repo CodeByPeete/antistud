@@ -24,6 +24,13 @@ impl Moment {
     }
 }
 
+/// Which moment of all that a part had. Undo and every step lead to another one, redo leads back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct When {
+    steps: u64,
+    behind: usize,
+}
+
 /// Whether a change is a step of its own for undo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -71,6 +78,11 @@ impl History {
     /// How many steps were made since the part was opened, also those that were undone.
     pub const fn steps(&self) -> u64 {
         self.steps
+    }
+
+    /// How to know the present again.
+    pub fn when(&self) -> When {
+        When { steps: self.steps, behind: self.past.len() }
     }
 
     /// Selects something else, which is no step of its own.

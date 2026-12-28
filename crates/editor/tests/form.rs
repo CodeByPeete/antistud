@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, reason = "a test may stop")]
 
 use decimal::Decimal;
-use editor::{Editor, Problem, Viewing};
+use editor::{Editor, Problem, Step, Viewing};
 use ldraw::{Document, FileKey, Layer, Point};
 use mesh::{Matrix, Placement, Vector};
 use tools::{Field, Selection, Tool};
@@ -143,6 +143,9 @@ fn a_tool_says_what_it_would_do() {
     let same = said("Nothing here to change.", "Nothing to do", false);
     assert_eq!(told(&mut editor, "move"), same, "what stays the same isn't a change");
     assert_eq!(told(&mut editor, "colour"), said("2 coloured lines.", "Change 2 lines", true));
+    let mut editor = self::editor("3 16 0 0 0 10 0 0 0 0 10\n3 16 10 0 0 10 0 10 0 0 10");
+    select(&mut editor, &[0, 1]);
+    assert_eq!(told(&mut editor, "unify"), said("Nothing here to change.", "Nothing to do", false));
 }
 
 #[test]
@@ -232,4 +235,39 @@ fn a_tried_tool_is_only_a_picture() {
     assert!(part.trial().is_none() && !part.selection().lines.is_empty());
     editor.run(&mut viewing, "cancel").unwrap();
     assert!(editor.part().unwrap().selection().lines.is_empty());
+}
+
+#[test]
+fn a_tool_makes_nothing_that_is_too_far_away() {
+    let mut editor = editor("4 16 0 0 0 9 0 0 9 9 0 0 9 0");
+    let mut viewing = Viewing::default();
+    select(&mut editor, &[0]);
+    editor.run(&mut viewing, "move").unwrap();
+    editor.set(&mut viewing, "by", "999995 0 0").unwrap();
+    let result = editor.job().unwrap().run(&|_| {});
+    editor.answer(result).unwrap();
+    assert!(matches!(editor.apply_tool(), Err(Problem::Tool(tools::Refusal::Impossible(_)))));
+    assert_eq!(editor.part().unwrap().document().text(), "4 16 0 0 0 9 0 0 9 9 0 0 9 0");
+}
+
+#[test]
+fn what_was_said_about_a_moment_is_only_true_then() {
+    let (mut editor, mut viewing) = (editor("0 a"), Viewing::default());
+    let write = |editor: &mut Editor| editor.write(&[(0..0, vec!["0 b"])], Step::New).unwrap();
+    let before = editor.now();
+    write(&mut editor);
+    let then = editor.now();
+    assert_ne!(before, then, "a step leads on");
+    let first = editor.part().unwrap().id();
+    editor.open("other.dat", None, Document::parse("0 a"));
+    assert_ne!(editor.now(), then, "another part has other moments");
+    editor.show(first);
+    assert_eq!(editor.now(), then);
+    editor.run(&mut viewing, "undo").unwrap();
+    assert_ne!(editor.now(), then);
+    editor.run(&mut viewing, "redo").unwrap();
+    assert_eq!(editor.now(), then);
+    editor.run(&mut viewing, "undo").unwrap();
+    write(&mut editor);
+    assert_ne!(editor.now(), then, "another step in the place of the one before");
 }

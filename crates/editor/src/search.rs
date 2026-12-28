@@ -1,6 +1,7 @@
+use std::collections::HashSet;
 use std::ops::Range;
 
-use ldraw::{Change, Document, Edit};
+use ldraw::{Change, Document, Edit, LineId};
 
 /// A place in the text: a line, and a byte in it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -50,8 +51,8 @@ pub struct Query {
     pub exact_case: bool,
     /// Whether to look towards the beginning.
     pub backward: bool,
-    /// The only lines to look at.
-    pub within: Option<Range<usize>>,
+    /// The only lines to look at, with everything that is written between them later.
+    pub within: Option<HashSet<LineId>>,
 }
 
 impl Query {
@@ -104,8 +105,9 @@ impl Query {
     }
 
     fn lines(&self, document: &Document) -> Range<usize> {
-        let all = 0..document.len();
-        self.within.as_ref().map_or(all.clone(), |own| own.start.min(all.end)..own.end.min(all.end))
+        let Some(within) = &self.within else { return 0..document.len() };
+        let places = || within.iter().filter_map(|line| document.position(*line));
+        places().min().zip(places().max()).map_or(0..0, |(first, last)| first..last + 1)
     }
 
     /// All matches in some lines that don't overlap.
@@ -125,8 +127,11 @@ impl Query {
         })
     }
 
-    /// The length of a match at the beginning of a text.
+    /// The length of a match at the beginning of a text. Nothing is no match for nothing.
     fn match_at(&self, text: &str) -> Option<usize> {
+        if self.find.is_empty() {
+            return None;
+        }
         if self.exact_case {
             return text.starts_with(&self.find).then_some(self.find.len());
         }

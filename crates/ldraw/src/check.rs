@@ -257,7 +257,7 @@ impl Checks {
         match line.meaning() {
             Meaning::Faulty(fault) => {
                 found.fault(*fault);
-                if matches!(fault, Fault::Number | Fault::Slash | Fault::Flattened) && words[0] == "1" {
+                if matches!(fault, Fault::Number | Fault::Slash | Fault::Flattened | Fault::TooFar) && words[0] == "1" {
                     let name = words[14..].join(" ");
                     found.note(*fault == Fault::Number && name.contains('/'), IssueKind::Slash);
                     found.note(matches!(subject.library.find(&name), Found::Missing), IssueKind::MissingFile);
@@ -303,7 +303,9 @@ impl Checks {
         let is_own = matches!(words[..], ["0", "!LPE" | "!DATA", ..]);
         let has_own_issue = matches!(line.meaning(), Meaning::Constant(_) | Meaning::Faulty(Fault::Unnamed));
         found.note(is_own && !has_own_issue, IssueKind::OwnCommand);
-        found.note(!text.trim_start().starts_with('0') && without_exponents(text) != text, IssueKind::Exponent);
+        // Writing out a number that is too large helps nobody.
+        let is_usable = !text.trim_start().starts_with('0') && *line.meaning() != Meaning::Faulty(Fault::TooFar);
+        found.note(is_usable && without_exponents(text) != text, IssueKind::Exponent);
         found
     }
 
@@ -397,6 +399,7 @@ impl Findings {
             }
             Fault::Colour => IssueKind::Colour,
             Fault::Number => IssueKind::Number,
+            Fault::TooFar => IssueKind::TooFar,
             Fault::SameEnds => IssueKind::SamePoints,
             Fault::Flattened => IssueKind::Flattened,
             Fault::Slash => IssueKind::Slash,

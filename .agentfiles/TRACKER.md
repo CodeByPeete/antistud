@@ -1,33 +1,5 @@
 # Tracker
 
-## Replacing changes text that was not meant
-
-“In selection” keeps old line numbers, also in another part, and Enter replaces although nothing is searched.
-
-- **Tags:** bug
-- **Class:** a choice by order instead of by meaning
-- **Priority:** critical
-- **Status:** open
-- **Area:** `crates/web/src/text/finder.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: text-1, text-2, text-4
-- **Cause:** the range is made of line numbers, and the key goes round the check of the buttons
-- **Fix:** the range is made of the ids of lines of one part; an empty search matches nothing
-
-## “Undo” in a message takes back something else
-
-The button undoes the last step of whatever part is shown, not the step the message is about.
-
-- **Tags:** bug
-- **Class:** a choice by order instead of by meaning
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/web/src/app.rs` (`say_done`)
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: tools-7, tools-12, whole-12
-- **Cause:** it runs the command `undo`
-- **Fix:** the message names the part and the step, and goes as soon as that isn't the last one
-
 ## Typed numbers are changed without a word
 
 `10,5` becomes 10, `1/2` becomes 0, values beyond a limit are replaced and applied at once.
@@ -174,6 +146,34 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Area:** `.gitignore`, history
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
+
+## “Undo” in a message takes back something else
+
+The button undoes the last step of whatever part is shown, not the step the message is about.
+
+- **Tags:** bug
+- **Class:** a choice by order instead of by meaning
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/web/src/app.rs` (`say_done`)
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: tools-7, tools-12, whole-12
+- **Cause:** it runs the command `undo`
+- **Fix:** the message names the part and the step, and goes as soon as that isn't the last one
+
+## Replacing changes text that was not meant
+
+“In selection” keeps old line numbers, also in another part, and Enter replaces although nothing is searched.
+
+- **Tags:** bug
+- **Class:** a choice by order instead of by meaning
+- **Priority:** critical
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/web/src/text/finder.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: text-1, text-2, text-4
+- **Cause:** the range is made of line numbers, and the key goes round the check of the buttons
+- **Fix:** the range is made of the ids of lines of one part; an empty search matches nothing
 
 ## The way back from an inlined subfile isn't the way there
 

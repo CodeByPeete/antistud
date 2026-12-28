@@ -39,7 +39,7 @@ pub fn Notice() -> Element {
                 }
             },
             span { "{message.text}" }
-            if let Some((command, words)) = message.offer {
+            if let Some((command, words)) = message.offer.filter(|_| app.editor.read().now() == message.when) {
                 button { onclick: move |_| app.run(command), "{words}" }
             }
         }

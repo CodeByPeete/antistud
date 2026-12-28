@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use editor::{Keys, Query, Span};
+use editor::{Keys, Part, PartId, Query, Span};
 use ldraw::Document;
 
 use super::lines::Writer;
@@ -20,16 +20,21 @@ pub fn Finder() -> Element {
         let text = line.and_then(|line| line.text().get(start.column..end.column)).unwrap_or_default();
         Query { find: text.to_owned(), ..Query::default() }
     });
+    // The part with the lines that the search stays in. In another part they mean nothing.
+    let mut chosen = use_signal(|| None::<PartId>);
+    let is_within = move || chosen().is_some_and(|part| app.editor.read().current() == Some(part));
+    let asked = move || {
+        let mut query = query();
+        query.within = query.within.filter(|_| is_within());
+        query
+    };
     let count = use_memo(move || {
         let editor = app.editor.read();
-        editor.part().map_or(0, |part| query.read().count(part.document()))
+        editor.part().map_or(0, |part| asked().count(part.document()))
     });
-    let mut go = move |backward: bool| {
-        query.write().backward = backward;
-        next(app, &query.peek(), writer.selection());
-    };
+    let go = move |backward: bool| next(app, &Query { backward, ..asked() }, writer.selection());
     let replace = move |goes_on: bool| {
-        let query = Query { backward: false, ..query.peek().clone() };
+        let query = asked();
         let from = writer.selection();
         match app.change(|editor| editor.replace(&query, from)) {
             Some(Some(new)) if goes_on => next(app, &query, new),
@@ -39,9 +44,8 @@ pub fn Finder() -> Element {
         }
     };
     let replace_all = move |_| {
-        if let Some(count) = app.change(|editor| editor.replace_all(&query.peek())) {
-            app.say_done(format!("{count} replaced"));
-        }
+        let query = asked();
+        app.change_saying(|count| format!("{count} replaced"), |editor| editor.replace_all(&query));
     };
     let mut close = move || {
         app.viewing.write().writing.search = None;
@@ -63,9 +67,9 @@ pub fn Finder() -> Element {
                     value: "{query.read().find}",
                     onmounted: move |event| async move { drop(event.set_focus(true).await) },
                     oninput: move |event| {
-                        query.with_mut(|query| (query.find, query.backward) = (event.value(), false));
+                        query.write().find = event.value();
                         let start = writer.selection().start;
-                        next(app, &query.peek(), Span { start, end: start });
+                        next(app, &asked(), Span { start, end: start });
                     },
                     onkeydown: move |event| if event.key() == Key::Enter { go(event.modifiers().shift()) },
                 }
@@ -83,13 +87,17 @@ pub fn Finder() -> Element {
             div { class: "tabs",
                 button { class: if query.read().exact_case { "on" }, aria_pressed: query.read().exact_case, title: "Capital and small letters are different",
                     onclick: move |_| query.write().exact_case ^= true, "Aa" }
-                button { class: if query.read().within.is_some() { "on" }, aria_pressed: query.read().within.is_some(), title: "Only in the lines that are selected now",
+                button { class: if is_within() { "on" }, aria_pressed: is_within(), title: "Only in the lines that are selected now",
                     onclick: move |_| {
-                        let lines = writer.selection().lines();
-                        query.with_mut(|query| query.within = match query.within {
-                            Some(_) => None,
-                            None => Some(lines),
-                        });
+                        let editor = app.editor.peek();
+                        let part = editor.part().filter(|_| !is_within());
+                        let lines = |part: &Part| {
+                            let lines = part.document().lines().enumerate();
+                            let own = writer.selection().lines();
+                            lines.filter(|(at, _)| own.contains(at)).map(|(_, line)| line.id()).collect()
+                        };
+                        query.write().within = part.map(lines);
+                        chosen.set(part.map(Part::id));
                     }, "In selection" }
                 button { disabled: is_empty, title: "Shift+Enter", onclick: move |_| go(true), "Previous" }
                 button { disabled: is_empty, title: "Enter", onclick: move |_| go(false), "Next" }

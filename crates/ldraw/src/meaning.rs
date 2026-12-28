@@ -2,13 +2,27 @@ use std::fmt::{self, Write as _};
 use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
-use mesh::{Matrix, Placement, Vector};
+use mesh::{Matrix, Placement, Scalar, Vector};
 use serde::{Deserialize, Serialize};
 
 use crate::{Colour, solid::Solid, texture::TextureLine};
 
 /// An exact point of a part.
 pub type Point = Vector<Decimal>;
+
+/// Nothing is farther from the middle than this, and nothing is stretched more. Larger numbers can't be drawn, and what
+/// is calculated with them is wrong.
+pub const REACH: f64 = 1e6;
+
+/// Whether all numbers of a placement are within [`REACH`].
+pub fn is_in_reach<S: Scalar>(placement: &Placement<S>) -> bool {
+    let Placement { matrix: Matrix([x, y, z]), offset } = placement;
+    [x, y, z, offset].into_iter().all(is_near)
+}
+
+fn is_near<S: Scalar>(point: &Vector<S>) -> bool {
+    point.0.iter().all(|number| number.real().abs() <= REACH)
+}
 
 /// What a line says.
 #[derive(Clone, Debug, PartialEq)]
@@ -63,6 +77,23 @@ impl Meaning {
         }
     }
 
+    /// Whether it has only numbers within [`REACH`].
+    pub(crate) fn is_in_reach(&self) -> bool {
+        match self {
+            Self::Shape(shape) => shape.points().iter().all(is_near),
+            Self::Reference(reference) => is_in_reach(&reference.placement),
+            Self::Solid(solid) => match &**solid {
+                Solid::Body { placement, .. } | Solid::Copy { placement, .. } => is_in_reach(placement),
+                _ => true,
+            },
+            Self::Backdrop(picture) => {
+                is_near(&picture.origin) && picture.scale.iter().all(|size| size.real().abs() <= REACH)
+            }
+            Self::Textured(inner) => inner.is_in_reach(),
+            _ => true,
+        }
+    }
+
     pub(crate) fn shape_mut(&mut self) -> Option<&mut Arc<Shape>> {
         match self {
             Self::Shape(shape) => Some(shape),
@@ -99,6 +130,8 @@ pub enum Fault {
     Colour,
     /// Something is not a number.
     Number,
+    /// A number is beyond [`REACH`].
+    TooFar,
     /// Both ends are the same point.
     SameEnds,
     /// The matrix flattens the file.

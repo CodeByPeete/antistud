@@ -450,7 +450,7 @@ impl Document {
                 following = at + 1;
                 let Some(before) = near.get(at) else { return Err(Outdated(*id)) };
                 let line = match change {
-                    Change::Reshape(line) => line.clone(),
+                    Change::Reshape(line) => line.in_reach(),
                     Change::Replace(_, text) => Arc::new(before.saying(text)),
                     _ => continue,
                 };
@@ -481,7 +481,7 @@ impl Document {
                         let at = known(*id)?;
                         say(&mut fates, at, Arc::new(self.lines[at].saying(text)));
                     }
-                    Change::Reshape(line) => say(&mut fates, known(line.id)?, line.clone()),
+                    Change::Reshape(line) => say(&mut fates, known(line.id)?, line.in_reach()),
                     Change::Remove(id) => {
                         fates.insert(known(*id)?, None);
                     }
@@ -714,6 +714,11 @@ impl Line {
     /// Whether it defines or uses names for numbers, so that it means something else among other lines.
     pub const fn names_constants(&self) -> bool {
         self.names_constants
+    }
+
+    /// The line as it is read: one with numbers that are too large can't be used.
+    fn in_reach(self: &Arc<Self>) -> Arc<Self> {
+        if self.meaning.is_in_reach() { self.clone() } else { Arc::new(self.saying(self.text())) }
     }
 
     pub(crate) fn saying(&self, text: &str) -> Self {

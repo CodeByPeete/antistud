@@ -55,6 +55,7 @@ table! {
     WordCount "The line has {} values", "E47", Error, Loses("Make it fit");
     Colour "There is no such colour", "E99", Error, Nothing;
     Number "Something here isn't a number", "E99", Error, Nothing;
+    TooFar "A number here is larger than 1,000,000, so it can't be drawn", "E99", Error, Nothing;
     Slash "File names have \\ and not /", "E05", Error, Safe("Use \\");
     Circular "This file uses itself", "E01", Error, Loses("Remove");
     Flattened "The matrix leaves nothing of the subpart", "E02", Error, Safe("Restore the lost axis");

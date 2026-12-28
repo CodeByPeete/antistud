@@ -51,7 +51,7 @@ pub use gallery::{Cell, Gallery};
 pub use hand::{Button, Deed, EditDeed, Hand, Press, Sight, ViewDeed};
 pub use handles::{Handle, HandleLook, Handles, Handling};
 pub use hint::Hint;
-pub use history::Step;
+pub use history::{Step, When};
 pub use job::{Job, JobResult, Work};
 pub use naming::{Fit, fit};
 pub use part::{Answer, Part, PartId, Trial};

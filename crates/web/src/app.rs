@@ -7,7 +7,8 @@ use std::sync::Arc;
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
 use editor::{
-    Appearance, Command, Done, Editor, NarrowPlace, Problem, Request, Screen, Settings, Shelves, Viewing, command,
+    Appearance, Command, Done, Editor, NarrowPlace, PartId, Problem, Request, Screen, Settings, Shelves, Viewing, When,
+    command,
 };
 use futures_channel::oneshot;
 use ldraw::{Colour, FileKey};
@@ -89,8 +90,10 @@ pub enum Shelf {
 pub struct Message {
     /// The words.
     pub text: String,
-    /// What helps now.
+    /// What helps as long as the shown part is what it was then: a command and the words on its button.
     pub offer: Option<Offer>,
+    /// What was shown when it was told.
+    pub when: Option<(PartId, When)>,
 }
 
 /// A command and the words on its button.
@@ -209,23 +212,37 @@ impl App {
         self.told(result)
     }
 
+    /// Changes the editor and tells the user what was done, with a way back if the part is different now.
+    pub fn change_saying<T>(
+        self,
+        words: impl FnOnce(&T) -> String,
+        change: impl FnOnce(&mut Editor) -> Result<T, Problem>,
+    ) {
+        let now = || self.editor.peek().now();
+        let before = now();
+        if let Some(done) = self.change(change) {
+            self.tell(words(&done), (now() != before).then_some((command!("undo"), "Undo")));
+        }
+    }
+
+    /// Tells the user something, with something that helps.
+    fn tell(mut self, text: String, offer: Option<Offer>) {
+        let when = self.editor.peek().now();
+        self.message.set(Some(Message { text, offer, when }));
+    }
+
     /// Tells the user why something isn't possible.
-    pub fn told<T>(mut self, result: Result<T, Problem>) -> Option<T> {
+    pub fn told<T>(self, result: Result<T, Problem>) -> Option<T> {
         let tell = |problem: Problem| {
             let offer = (problem == Problem::ReadOnly).then_some(SAVE_A_COPY);
-            self.message.set(Some(Message { text: problem.to_string(), offer }));
+            self.tell(problem.to_string(), offer);
         };
         result.map_err(tell).ok()
     }
 
     /// Tells the user something.
-    pub fn say(mut self, text: impl Into<String>) {
-        self.message.set(Some(Message { text: text.into(), offer: None }));
-    }
-
-    /// Tells the user what was done, with a way back.
-    pub fn say_done(mut self, text: impl Into<String>) {
-        self.message.set(Some(Message { text: text.into(), offer: Some((command!("undo"), "Undo")) }));
+    pub fn say(self, text: impl Into<String>) {
+        self.tell(text.into(), None);
     }
 
     /// Tells the user what went wrong, and keeps it to be read again.

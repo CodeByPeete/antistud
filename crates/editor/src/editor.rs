@@ -4,13 +4,14 @@ use std::sync::Arc;
 
 use decimal::Decimal;
 use ldraw::{
-    Author, Change, Colour, DataLimit, Document, Edit, FileKey, Layer, Library, Limits, LineId, Palette, Reference,
+    Author, Change, Colour, DataLimit, Document, Edit, Fault, FileKey, Layer, Library, Limits, LineId, Meaning,
+    Palette, Reference,
 };
 use mesh::{Placement, Vector};
 use store::StoreError;
 use tools::{Clip, Fonts, Kind, Refusal, Select, Selection, Setup, Tool, WrongSetting};
 
-use crate::history::{History, Moment, Step};
+use crate::history::{History, Moment, Step, When};
 use crate::part::{Answer, Part, PartId, Trial};
 use crate::{Home, Job, JobResult, Viewing, Work, WrongName};
 
@@ -343,6 +344,11 @@ impl Editor {
         Ok(())
     }
 
+    /// Which part is shown, and at which moment.
+    pub fn now(&self) -> Option<(PartId, When)> {
+        self.part().map(|part| (part.id(), part.history.when()))
+    }
+
     /// Shows a file of the library in the part while somebody carries it over a view. Everything until
     /// [`Editor::put_down`] is one step for undo.
     pub fn carry(&mut self, name: &str, to: Vector<Decimal>) -> Result<(), Problem> {
@@ -428,8 +434,14 @@ impl Editor {
         let answer = match result.output {
             Ok(output) => {
                 let Ok(applied) = before.apply(&output.edit) else { return Ok(()) };
-                let changed = applied.document.difference(&before).changed.into_iter().collect();
-                Ok(Answer { output, document: applied.document, changed, added: applied.inserted })
+                let changed = applied.document.difference(&before).changed;
+                let mut lines = changed.iter().filter_map(|line| applied.document.line(*line));
+                if lines.any(|line| matches!(line.meaning(), Meaning::Faulty(Fault::TooFar))) {
+                    Err(Refusal::Impossible("Something would become too large or too far away to be drawn".into()))
+                } else {
+                    let changed = changed.into_iter().collect();
+                    Ok(Answer { output, document: applied.document, changed, added: applied.inserted })
+                }
             }
             Err(refusal) => Err(refusal),
         };

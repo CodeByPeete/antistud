@@ -34,7 +34,9 @@ pub use library::{
     title,
 };
 pub use linked::{Spread, restore, spread};
-pub use meaning::{Backdrop, Constant, Facing, Fault, Meaning, Point, Reference, Shape, ShapeKind, with_all_axes};
+pub use meaning::{
+    Backdrop, Constant, Facing, Fault, Meaning, Point, REACH, Reference, Shape, ShapeKind, is_in_reach, with_all_axes,
+};
 pub use mend::straight_corners;
 pub use outline::{Audience, Drawn, Item, Outline};
 pub use parse::is_flat;

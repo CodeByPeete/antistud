@@ -269,7 +269,8 @@ fn text_is_found_and_replaced() {
     query.exact_case = true;
     assert_eq!(query.next(&document, Span::default()), Some(Span::within(1, 2..5)));
     query.exact_case = false;
-    query.within = Some(1..2);
+    let second = document.line_at(1).unwrap().id();
+    query.within = Some([second].into());
     assert_eq!(query.next(&document, Span::default()), Some(Span::within(1, 2..5)));
 
     // Only a match in these lines is replaced, and what was put there isn't found again.
@@ -288,6 +289,19 @@ fn text_is_found_and_replaced() {
     assert_eq!(editor.replace_all(&same), Ok(1));
     editor.run(&mut Viewing::default(), "redo").unwrap();
     assert!(text(&editor).ends_with("twotwotwotwo ätwotwo\n0 three"));
+    // The lines to look at are the same ones wherever they are, with what was written between them.
+    let mut moving = crate::editor("0 x\n0 first x\n0 second x\n0 third x\n0 x");
+    let lines = moving.part().unwrap().document().lines().map(|line| line.id()).collect::<Vec<_>>();
+    let query = Query { find: "x".into(), within: Some([lines[1], lines[3]].into()), ..Query::default() };
+    moving.write(&[(0..0, vec!["0 x"]), (3..3, vec!["0 new x"])], Step::New).unwrap();
+    assert_eq!(moving.replace_all(&query).unwrap(), 4);
+    assert_eq!(text(&moving), "0 x\n0 x\n0 first \n0 second \n0 new \n0 third \n0 x");
+    moving.write(&[(2..6, vec![])], Step::New).unwrap();
+    assert_eq!(query.next(moving.part().unwrap().document(), Span::default()), None);
+    // Nothing is found by looking for nothing.
+    let nothing = Query { replacement: "123".into(), ..Query::default() };
+    assert_eq!((moving.replace(&nothing, Span::at(0, 2)), moving.replace_all(&nothing)), (Ok(None), Ok(0)));
+
     // A match that only appears by removing another one stays.
     let mut other = crate::editor("0 aabb");
     let query = Query { find: "ab".into(), ..Query::default() };
@@ -317,7 +331,7 @@ fn library_files_can_only_be_looked_at() {
 
 fn suggestions(editor: &Editor, line: &str) -> (usize, Vec<String>) {
     let found = editor.complete(1, line, line.len());
-    (found.start, found.suggestions.into_iter().map(|suggestion| suggestion.text).collect())
+    (found.place.start, found.suggestions.into_iter().map(|suggestion| suggestion.text).collect())
 }
 
 /// proves: TXT-115 TXT-116 TXT-117 TXT-118 TXT-119 TXT-120 TXT-121 TXT-122 TXT-123 TXT-124 TXT-127
@@ -361,6 +375,24 @@ fn every_line_can_be_composed() {
     assert_eq!(suggestions(&editor, "2 24 wi"), (5, vec!["width".into()]));
     let twice = self::editor("0 !LPE CONST w = 5\n0 !LPE CONST w = 7\n").complete(2, "2 24 w", 6).suggestions;
     assert_eq!(twice.iter().map(|constant| &*constant.about).collect::<Vec<_>>(), ["7"]);
+    // All of the word or line at the cursor gives way, wherever in it the cursor is.
+    let written = |text: &str, wanted: &str| {
+        let (before, after) = text.split_once('|').unwrap();
+        let text = [before, after].concat();
+        let found = editor.complete(1, &text, before.len());
+        let chosen = found.suggestions.iter().find(|suggestion| suggestion.text.starts_with(wanted)).unwrap();
+        let mut text = text;
+        text.replace_range(found.place, &chosen.text);
+        text
+    };
+    let reference = "1 16 0 0 0 1 0 0 0 1 0 0 0 1 ";
+    assert_eq!(written(&format!("{reference}bo|xes.dat"), "box"), format!("{reference}box.dat"));
+    assert_eq!(written(&format!("{reference}|boxes.dat"), "box"), format!("{reference}box.dat"));
+    assert_eq!(written("2 |24 0 0 0 1 0 0", "4"), "2 4 0 0 0 1 0 0");
+    assert_eq!(written("0 BFC CERTIFY |CCW", "0 BFC CERTIFY CCW"), "0 BFC CERTIFY CCW");
+    assert_eq!(written("0 BFC CERT|IFY CCW", "0 BFC CERTIFY CW"), "0 BFC CERTIFY CW");
+    assert_eq!(written("0 // |what is said", "0 // Needs"), "0 // Needs work: what is said");
+    assert_eq!(written("0 !KEYW|ORDS tyre", "0 !KEYWORDS"), "0 !KEYWORDS tyre");
     let reference = "1 16 0 0 0 1 0 0 0 1 0 0 0 1 bo";
     assert_eq!(
         suggestions(&editor, reference),

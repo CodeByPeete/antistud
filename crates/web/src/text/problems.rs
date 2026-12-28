@@ -133,9 +133,7 @@ fn FixButton(issues: Vec<Issue>) -> Element {
     let label = if count == 1 { words.to_owned() } else { format!("{words}, all {count}") };
     let hint = if matches!(repair, Repair::Loses(_)) { "Something of the part is gone then" } else { "" };
     let fix = move |_| {
-        if let Some(count) = app.change(|editor| editor.fix(&issues)) {
-            app.say_done(counted(count, "problem fixed", "problems fixed"));
-        }
+        app.change_saying(|count| counted(*count, "problem fixed", "problems fixed"), |editor| editor.fix(&issues));
     };
     rsx! {
         button { class: "text-action", title: hint, onclick: fix, "{label}" }

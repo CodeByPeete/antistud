@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use ldraw::{HeaderField, LICENCES, Meaning, categories};
 
 use crate::Editor;
@@ -20,8 +22,8 @@ impl Suggestion {
 /// What can be written at a place in a line.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Completion {
-    /// The byte from which on the text up to the cursor gives way.
-    pub start: usize,
+    /// The bytes that give way: all of the word at the cursor, or of the line.
+    pub place: Range<usize>,
     /// The best first.
     pub suggestions: Vec<Suggestion>,
 }
@@ -120,6 +122,8 @@ impl Editor {
     pub fn complete(&self, position: usize, text: &str, column: usize) -> Completion {
         let before = text.get(..column).unwrap_or(text);
         let start = before.rfind(|c: char| c.is_ascii_whitespace()).map_or(0, |at| at + 1);
+        let end =
+            text[before.len()..].find(|c: char| c.is_ascii_whitespace()).map_or(text.len(), |at| before.len() + at);
         let word = before[start..].to_lowercase();
         let count = before[..start].split_ascii_whitespace().count();
         let first = text.split_ascii_whitespace().next().filter(|_| count > 0);
@@ -157,11 +161,17 @@ impl Editor {
                     is_begun || first != Some("0") && is_named
                 });
                 lines.truncate(MOST);
-                return Completion { start: before.len() - before.trim_start().len(), suggestions: lines };
+                // What is only the beginning of a line keeps what is written behind it.
+                let rest = text[if word.is_empty() { before.len() } else { end }..].trim_start();
+                for line in lines.iter_mut().filter(|line| line.text.ends_with(' ')) {
+                    line.text.push_str(rest);
+                }
+                let place = before.len() - before.trim_start().len()..text.len();
+                return Completion { place, suggestions: lines };
             }
         };
         suggestions.truncate(MOST);
-        Completion { start, suggestions }
+        Completion { place: start..end, suggestions }
     }
 
     /// Files whose name contains a text, those that begin with it first.

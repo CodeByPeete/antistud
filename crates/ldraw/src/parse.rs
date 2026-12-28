@@ -59,7 +59,8 @@ pub(crate) fn parse(line: &str, constants: &Constants) -> Meaning {
             _ => Err(Fault::NoType),
         },
     };
-    result.unwrap_or_else(Meaning::Faulty)
+    let meaning = result.unwrap_or_else(Meaning::Faulty);
+    if meaning.is_in_reach() { meaning } else { Meaning::Faulty(Fault::TooFar) }
 }
 
 /// Whether a line defines constants or depends on them.

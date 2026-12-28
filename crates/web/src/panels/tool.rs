@@ -128,8 +128,8 @@ fn Trying(tool: &'static str) -> Element {
 /// Makes what the tool shows real.
 fn apply(app: App) {
     let tool = app.editor.peek().part().and_then(Part::trial).map(|trial| trial.tool);
-    if let Some(tool) = tool.filter(|_| app.change(Editor::apply_tool).is_some()) {
-        app.say_done(tool.title);
+    if let Some(tool) = tool {
+        app.change_saying(|_| tool.title.to_owned(), Editor::apply_tool);
     }
 }
 

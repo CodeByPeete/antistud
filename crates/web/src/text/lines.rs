@@ -298,13 +298,14 @@ impl Listener {
         editor.palette().seen(colour, main).map(|_| chip(editor.palette(), colour, main))
     }
 
-    /// What can be written at a place in a line: the column from which on the text gives way, then `[text, about]`.
+    /// What can be written at a place in a line: the columns between which the text gives way, then `[text, about]`.
     pub fn complete(&self, line: u32, text: &str, column: u32) -> Array {
         let completion = self.0.app.editor.peek().complete(line as usize, text, byte(text, column));
         let suggestions = completion.suggestions.iter();
         let suggestions =
             suggestions.map(|suggestion| Array::of2(&(&*suggestion.text).into(), &(&*suggestion.about).into()).into());
-        std::iter::once(JsValue::from(units(text, completion.start) as u32)).chain(suggestions).collect()
+        let Range { start, end } = completion.place;
+        [start, end].map(|at| JsValue::from(units(text, at) as u32)).into_iter().chain(suggestions).collect()
     }
 
     /// What is wrong with a line, or an empty text.

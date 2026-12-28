@@ -202,6 +202,12 @@ fn a_reshaped_line_says_the_same_as_a_written_one() {
     let mixed = [reshaped(2), Change::Remove(ids[1])].into_iter().collect();
     let mixed = document.apply(&mixed).unwrap().document;
     assert_eq!(mixed.text(), "3 4 0 0 0 1 0 0 0 1 0\r\n4 1 0 0 0 1.5 0 0 1 1 0 0 1 0");
+    // Also if it can't be used anymore.
+    let mut line = document.line_at(0).unwrap().clone();
+    let shape = Arc::make_mut(&mut line).shape_mut().unwrap();
+    *shape = shape.clone().map(|point| point.map(|number| number * 2_000_000.into()));
+    let far = document.apply(&Change::Reshape(line).into()).unwrap().document;
+    assert_eq!(far.line_at(0).unwrap().meaning(), &Meaning::Faulty(Fault::TooFar));
 }
 
 /// What the text on the page changes, so that its cursor and its place stay.

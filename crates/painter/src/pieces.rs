@@ -1,7 +1,9 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use ldraw::{Audience, Colour, DEEPEST, Definition, Drawn, FileKey, Found, Item, LineId, Reference, SolidDetail};
+use ldraw::{
+    Audience, Colour, DEEPEST, Definition, Drawn, FileKey, Found, Item, LineId, Reference, SolidDetail, is_in_reach,
+};
 use mesh::{Folds, Placement, Vector, VertexKey};
 use tools::Selection;
 use viewport::{Instance, Layer, Mark, Model, Occasion, Tag};
@@ -73,15 +75,16 @@ impl Use {
         audience: Audience,
         print: Option<&Arc<Print>>,
     ) -> Option<Self> {
-        let placement: Placement = reference.placement.to();
+        let own: Placement = reference.placement.to();
+        let placement = Some(self.placement * own).filter(is_in_reach)?;
         let mirrored = reference.placement.matrix.determinant().is_negative();
         // The picture that is nearest to a surface wins.
         let print = print
             .cloned()
             .or_else(|| self.print.clone())
-            .map(|print| Arc::new(Print { decal: Arc::clone(&print.decal), placement: print.placement * placement }));
+            .map(|print| Arc::new(Print { decal: Arc::clone(&print.decal), placement: print.placement * own }));
         Some(Self {
-            placement: self.placement * placement,
+            placement,
             main: if reference.colour == Colour::MAIN { self.main } else { reference.colour },
             inverted: self.inverted ^ inverted ^ mirrored,
             clipped: self.clipped && clipped,

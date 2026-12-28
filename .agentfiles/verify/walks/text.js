@@ -143,6 +143,29 @@ async (page, url, pictures, start) => {
   await page.evaluate(() => { window.showOpenFilePicker = async () => [{ name: 'gone.dat', getFile: async () => { throw new DOMException('It is gone', 'NotFoundError'); } }]; });
   await press('Control+o'); await page.waitForTimeout(200); is('says that it is gone', await page.locator('.toast').innerText(), "gone.dat doesn't exist"); is('and opens nothing', (await names()).length, 2);
 
+  // Search only in some lines, wherever they go, and in no other part. proves: TXT-098 TXT-101
+  await open('search.dat', ['0 first x', '0 second x', '0 third x'].join('\n')); await go(2, 'Home'); await press('Shift+End');
+  const finder = page.locator('.finder'); const within = finder.getByRole('button', { name: 'In selection' }); const all = finder.getByRole('button', { name: 'Replace all' });
+  await press('Control+f'); await within.click(); await finder.getByLabel('Find').fill(''); await finder.getByLabel('Replace with').click(); await page.keyboard.type('123'); await press('Enter');
+  is('nothing takes the place of nothing', await lines(), ['0 first x', '0 second x', '0 third x']);
+  await finder.getByLabel('Find').fill('x'); await go(1, 'Home'); await press('Enter'); await all.click(); await settle();
+  is('the chosen line, not its old place', await lines(), ['', '0 first x', '0 second 123', '0 third x']);
+  // A message takes back only what it tells about.
+  const back = page.locator('.toast').getByRole('button', { name: 'Undo' }); await back.click(); await settle();
+  is('taken back', (await lines())[2], '0 second x'); is('once', await back.count(), 0);
+  await all.click(); await settle(); is('offered again', await back.count(), 1);
+  await page.getByRole('tab', { name: 'lines.dat' }).click(); await settle();
+  is('another part is searched in all lines', await within.getAttribute('aria-pressed'), 'false'); is('and has nothing to take back', await back.count(), 0);
+  await page.getByRole('tab', { name: 'search.dat' }).click(); await settle(); is('back in its lines', await within.getAttribute('aria-pressed'), 'true'); await press('Escape');
+
+  // A suggestion takes the place of the whole word.
+  await go(1); await type('1 16 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat'); await press('Escape'); for (let i = 0; i < 6; i++) await press('ArrowLeft');
+  await press('Control+Space'); await page.locator('.cm-tooltip-autocomplete').waitFor(); await press('Tab');
+  is('nothing of the word is left', /^1 16 0 0 0 1 0 0 0 1 0 0 0 1 \S*30\S*\.dat$/.test((await lines())[0]) && !/dat.+dat/.test((await lines())[0]), true);
+  // A number that is too large blanks nothing.
+  await go(1, 'Home'); await press('Shift+End'); await type('2 24 0 0 0 1e39 0 0'); await until('it says why', () => page.locator('.cm-line').first().evaluate((line) => line.getAttribute('class')).then((all) => all !== 'cm-line'), true);
+  await page.getByRole('button', { name: 'Close search.dat' }).click(); await page.getByRole('button', { name: "Don't save" }).click(); await settle();
+
   // Leaving with changes: it asks only as long as no copy of them is on the device. proves: TXT-084
   await page.evaluate(() => { const real = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = async function () { await new Promise((go) => (window.write = go)); FileSystemFileHandle.prototype.createWritable = real; return real.call(this); }; });
   await go(1); await type('!'); await until('a copy is on its way', () => page.evaluate(() => Boolean(window.write)), true); is('asks before leaving', await asks(), true);

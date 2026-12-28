@@ -178,10 +178,10 @@ function extensions(label, listener, locked) {
   const complete = ({ state, pos, explicit }) => {
     const line = state.doc.lineAt(pos);
     const column = pos - line.from;
-    const [start, ...found] = listener.complete(line.number - 1, line.text, column);
+    const [start, end, ...found] = listener.complete(line.number - 1, line.text, column);
     if (!found.length || (!explicit && start === column)) return null;
     const options = found.map(([label, detail]) => ({ label, detail }));
-    return { from: line.from + start, options, filter: false };
+    return { from: line.from + start, to: line.from + end, options, filter: false };
   };
 
   const showLinks = (event, view) => {

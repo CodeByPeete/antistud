@@ -181,6 +181,7 @@ const LINES: &[(&str, &[IssueKind], &str)] = {
         ("1 24 0 0 0 1 0 0 0 1 0 0 0 1 box.dat", &[FaceColour], "1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat"),
         // TXT-224 TXT-216
         ("2 24 1 1 1 1 1 1", &[SamePoints], ""),
+        ("3 16 0 8 0 1e400 8 0 0 8 1e400", &[TooFar], "3 16 0 8 0 1e400 8 0 0 8 1e400"),
         ("3 16 0 0 0 0 0 0 0 1 0", &[SamePoints, CornersInLine], ""),
         ("3 16 0 0 0 1 0 0 2 0 0", &[CornersInLine], ""),
         // TXT-220 FMT-086a
