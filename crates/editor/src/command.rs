@@ -1,9 +1,11 @@
 mod edit;
 mod file;
 mod select;
+mod text;
 mod view;
 
 use ldraw::Layer;
+pub use text::counted;
 use tools::{Field, Setup, TOOLS, Tool, WrongSetting};
 
 use crate::{Editor, PartId, Problem, Viewing};
@@ -33,6 +35,8 @@ pub enum Group {
     File,
     /// The program itself: its windows, settings, colours and help.
     Program,
+    /// What is written. The keys of these count only while somebody writes in the text, and there before all others.
+    Text,
     /// Changes in general.
     Edit,
     /// What is selected.
@@ -184,7 +188,7 @@ pub fn commands() -> impl Iterator<Item = Command> {
         let command = Command::new(Group::Tool, tool.id, tool.title, Action::Try(tool));
         command.was(tool.formerly).when(|editor| editor.part().is_some())
     };
-    let groups = [file::COMMANDS, edit::COMMANDS, select::COMMANDS, view::COMMANDS];
+    let groups = [file::COMMANDS, edit::COMMANDS, text::COMMANDS, select::COMMANDS, view::COMMANDS];
     groups.into_iter().flatten().copied().chain(TOOLS.iter().map(tool))
 }
 

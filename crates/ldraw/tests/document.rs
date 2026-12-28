@@ -183,3 +183,25 @@ fn any_text_is_accepted() {
     }
     assert_eq!(Document::read(text.as_bytes()).write(), text.as_bytes());
 }
+
+/// What the text on the page changes, so that its cursor and its place stay.
+#[test]
+fn only_what_changed_is_told() {
+    let before = Document::parse("0 a\n0 b\n0 c\n0 d\n0 e");
+    let id = |at: usize| before.line_at(at).unwrap().id();
+    let ranges = |changes: Vec<Change>| {
+        let now = before.apply(&changes.into_iter().collect()).unwrap().document;
+        (now.changed_ranges(&before), before.changed_ranges(&now))
+    };
+    let insert = |place| Change::Insert(place, vec!["0 x".into(), "0 y".into()]);
+    let replace = |at| Change::Replace(id(at), "0 z".into());
+
+    assert_eq!(ranges(vec![]), (vec![], vec![]));
+    assert_eq!(
+        ranges(vec![insert(Place::Start), replace(4)]),
+        (vec![(0..0, 0..2), (4..5, 6..7)], vec![(0..2, 0..0), (6..7, 4..5)])
+    );
+    assert_eq!(ranges(vec![Change::Remove(id(1)), replace(2)]).0, [(1..3, 1..2)]);
+    assert_eq!(ranges(vec![Change::Remove(id(0)), Change::Remove(id(4))]).0, [(0..1, 0..0), (4..5, 3..3)]);
+    assert_eq!(ranges(vec![insert(Place::After(id(4)))]).0, [(5..5, 5..7)]);
+}

@@ -41,10 +41,14 @@ impl Job {
     /// How our result differs from the original's, apart from what `fixes.tsv` lists. Lines may be in any order.
     /// Numbers may differ by `tolerance`, and it makes no difference from which end an edge is written.
     pub fn differences(&self, ours: &str, tolerance: f64) -> Vec<String> {
+        self.unexplained(differences(ours, &self.result(), tolerance))
+    }
+
+    /// The differences that `fixes.tsv` doesn't list.
+    pub fn unexplained(&self, mut found: Vec<String>) -> Vec<String> {
         let fixes = include_str!("../fixes.tsv").lines().filter_map(|line| line.split_once('\t'));
         let own = fixes.filter(|(name, _)| *name == self.name);
         let fixes: Vec<&str> = own.map(|(_, fix)| fix.split('\t').next().unwrap_or(fix)).collect();
-        let mut found = differences(ours, &self.result(), tolerance);
         found.retain(|difference| !fixes.contains(&difference.as_str()));
         found
     }

@@ -73,7 +73,7 @@ fn edited(path: &str, old: &str, new: &str) -> Result<(Editor, PartId), Problem>
     let mut editor = Editor::new();
     let part = editor.open_at(home(path), Document::parse(old));
     let lines: Vec<&str> = new.lines().collect();
-    editor.write(0..old.lines().count(), &lines, Step::New)?;
+    editor.write(&[(0..old.lines().count(), lines.clone())], Step::New)?;
     Ok((editor, part))
 }
 
@@ -115,7 +115,7 @@ fn a_file_that_another_program_wrote_is_not_replaced_unasked() -> Outcome {
 
     // One way: theirs, and undo brings back mine.
     let mut first = editor;
-    first.replace(part, &theirs)?;
+    first.replace_document(part, &theirs)?;
     first.note_saved(part, home("parts/a.dat"), theirs.clone());
     assert!(!first.parts()[0].is_changed());
     first.run(&mut Viewing::default(), "undo")?;
@@ -148,7 +148,7 @@ fn an_unchanged_part_follows_its_file() -> Outcome {
     // Lines that say the same are the same ones, so that what is selected stays.
     let kept = lines.iter().filter(|line| now.document().position(**line).is_some()).count();
     assert_eq!((now.document().len(), kept), (6, 4));
-    editor.write(0..1, &["0 mine"], Step::New)?;
+    editor.write(&[(0..1, vec!["0 mine"])], Step::New)?;
     // What was read before the file changed says nothing about it now.
     assert!(!editor.note_file(&seen[0], None)?);
     assert!(!editor.parts()[0].is_new());
@@ -182,22 +182,22 @@ fn whatever_was_written_is_there_after_a_crash() -> Outcome {
         let acts: [Act<'_>; 9] = [
             &|editor| {
                 editor.show(first);
-                editor.write(1..2, &["0 bb", "0 new"], Step::New)
+                editor.write(&[(1..2, vec!["0 bb", "0 new"])], Step::New)
             },
-            &|editor| editor.write(0..1, &["0 aa"], Step::New),
+            &|editor| editor.write(&[(0..1, vec!["0 aa"])], Step::New),
             &|editor| {
                 editor.show(second);
-                editor.write(0..1, &["0 y", "", "0 ü"], Step::New)
+                editor.write(&[(0..1, vec!["0 y", "", "0 ü"])], Step::New)
             },
             &|editor| editor.run(&mut Viewing::default(), "undo").map(drop),
             &|editor| {
                 editor.show(first);
                 editor.rename(first, home("parts/s/c.dat"))
             },
-            &|editor| editor.write(1..3, &[], Step::New),
+            &|editor| editor.write(&[(1..3, vec![])], Step::New),
             &|editor| editor.create(home("parts/new.dat"), Document::parse("0 empty")).map(drop),
-            &|editor| editor.write(0..1, &["0 full"], Step::New),
-            &|editor| editor.write(1..1, &["0 more"], Step::New),
+            &|editor| editor.write(&[(0..1, vec!["0 full"])], Step::New),
+            &|editor| editor.write(&[(1..1, vec!["0 more"])], Step::New),
         ];
         for act in acts {
             if act(&mut editor).is_err() {
@@ -252,7 +252,7 @@ fn copies_of_saved_and_closed_parts_go_away() -> Outcome {
     let (mut editor, part) = edited("parts/a.dat", "0 a", "0 b")?;
     block_on(safety.keep(&editor.unsaved(), &store))?;
     for at in 0..1000 {
-        editor.write(0..1, &[&format!("0 {at}")], Step::Same)?;
+        editor.write(&[(0..1, vec![&format!("0 {at}")])], Step::Same)?;
         block_on(safety.keep(&editor.unsaved(), &store))?;
     }
     // Old changes are put together now and then.
@@ -310,7 +310,7 @@ fn a_change_that_was_never_written_ends_the_row() -> Outcome {
     let mut safety = Safety::new("one");
     let (mut editor, _) = edited("parts/a.dat", "0 a", "0 b")?;
     block_on(safety.keep(&editor.unsaved(), &store))?;
-    editor.write(0..1, &["0 c"], Step::New)?;
+    editor.write(&[(0..1, vec!["0 c"])], Step::New)?;
     block_on(safety.keep(&editor.unsaved(), &store))?;
     block_on(store.write("one/1-0-2", b""))?;
     block_on(store.write("one/7-0-0", b""))?;

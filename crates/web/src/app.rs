@@ -12,6 +12,7 @@ use ldraw::{Colour, FileKey};
 use tools::Setup;
 use wasm_bindgen_futures::spawn_local;
 
+use crate::device;
 use crate::folder::Place;
 use crate::review::Review;
 use crate::{safety, settings, window};
@@ -138,7 +139,7 @@ impl App {
             let settings = settings::load();
             let mut editor = Editor::new();
             let first = window::first();
-            (editor.author, editor.project) = (settings.author.clone(), settings.project.clone());
+            (editor.today, editor.project) = (device::today, settings.project.clone());
             Self {
                 editor: Signal::new(editor),
                 viewing: Signal::new(Viewing { places: settings.places, ..Viewing::default() }),

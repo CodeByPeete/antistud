@@ -1,5 +1,6 @@
 /* The text of the part and the panels in its place. */
 .text {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -8,10 +9,14 @@
   border-top: 1px solid var(--line);
 }
 
-.text .tabs-line {
+.text .tabs-line,
+.finder,
+.problem-go {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+}
+
+.text .tabs-line {
   padding-right: 8px;
 }
 
@@ -19,8 +24,33 @@
   padding: 0 8px;
 }
 
-.text .push {
-  margin-left: auto;
+.text .tabs-line > .tabs:first-child {
+  margin-right: auto;
+}
+
+.place,
+.finder small {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.place b {
+  font-weight: 500;
+  color: var(--ink);
+  margin-right: 10px;
+}
+
+.lines {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Behind a panel it keeps its size, and so the place it shows. */
+.lines[hidden] {
+  display: block;
+  visibility: hidden;
+  position: absolute;
+  inset: 36px 0 0;
 }
 
 .text .lines {
@@ -31,24 +61,32 @@
 }
 
 .text .cm-editor {
-  flex: 1;
-  min-height: 0;
-  font:
-    12px/20px "JetBrains Mono Variable",
-    monospace;
-  letter-spacing: 0;
+  height: 100%;
   outline: 0;
 }
 
-.text .cm-scroller {
-  font: inherit;
+.text .cm-scroller,
+.text .cm-tooltip.cm-tooltip-autocomplete > ul {
+  font: calc(12px * var(--size)) / calc(20px * var(--size)) "JetBrains Mono Variable", monospace;
+  letter-spacing: 0;
+}
+
+.text .cm-scroller,
+.text-panel {
   scrollbar-width: thin;
   scrollbar-color: var(--fill2) transparent;
 }
 
 .text .cm-content {
   padding: 0 0 8px;
-  caret-color: var(--ink);
+}
+
+.text .cm-cursor {
+  border-color: var(--ink);
+}
+
+.text .cm-selectionBackground {
+  background: light-dark(#d7d4f0, #3d4163) !important;
 }
 
 .text .cm-line {
@@ -65,6 +103,16 @@
 .text .cm-lineNumbers .cm-gutterElement {
   min-width: 36px;
   padding: 0 14px 0 0;
+  cursor: default;
+}
+
+.text .line-current,
+.text .cm-line:where(:hover) {
+  background: var(--fill);
+}
+
+.text .line-hidden {
+  opacity: 0.45;
 }
 
 .text .line-held {
@@ -79,21 +127,51 @@
   color: light-dark(#7a5f00, #fac80a);
 }
 
-.text .number-problem {
-  color: var(--bad);
-  text-decoration: underline wavy;
+.token-warning,
+.level-warning {
+  --level: light-dark(#9a7400, #fac80a);
+}
+
+.token-hint {
+  --level: var(--word);
+}
+
+.level-hint {
+  --level: var(--soft);
+}
+
+.token-error,
+.token-warning,
+.token-hint {
+  text-decoration: underline wavy 1px var(--level, var(--bad));
   text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
+}
+
+.problem .icon,
+.problem:hover .icon,
+.text .cm-gutterElement:is(.token-error, .token-warning, .token-hint) {
+  color: var(--level, var(--bad));
 }
 
 .token-comment {
   color: var(--soft);
 }
 
-.token-type {
+.token-type,
+.token-quad {
   font-weight: 600;
 }
 
+.token-other-point {
+  color: color-mix(in srgb, var(--ink) 68%, var(--panel));
+}
+
+.token-tied {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.token-quad,
 .token-word {
   color: var(--word);
 }
@@ -102,14 +180,73 @@
   color: var(--ref);
 }
 
-.chip {
+.follows .token-file {
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.chip::before {
+  content: "";
   display: inline-block;
   width: 9px;
   height: 9px;
   border-radius: 3px;
   margin-right: 5px;
   vertical-align: -1px;
+  background: var(--chip);
   box-shadow: inset 0 0 0 1px light-dark(#0002, #fff3);
+}
+
+.text .cm-tooltip {
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--menu);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.text .tip {
+  max-width: 420px;
+  padding: 6px 10px;
+  white-space: pre-line;
+}
+
+.text .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  padding: 3px 10px;
+}
+
+.text .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--fill2);
+  color: var(--ink);
+}
+
+.text .cm-completionDetail {
+  color: var(--soft);
+  font-style: normal;
+  margin-left: 14px;
+}
+
+.finder {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 8px 8px 16px;
+}
+
+.finder .input {
+  flex: 1 1 160px;
+  max-width: 320px;
+  padding-right: 8px;
+}
+
+.finder .tabs {
+  flex-wrap: wrap;
+  height: auto;
+  padding: 0;
+}
+
+.finder button:disabled {
+  opacity: 0.4;
 }
 
 .text-panel {
@@ -119,39 +256,80 @@
 }
 
 .form {
+  border: 0;
+  min-width: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px 12px;
-  padding: 4px 8px;
+  align-items: start;
+  padding: 0;
 }
 
-.form .field {
-  padding: 0;
+.form label {
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+.form em {
+  color: var(--bad);
+  font-style: normal;
+}
+
+.form .input {
+  height: auto;
+  min-height: 28px;
+}
+
+.form textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  outline: 0;
+  resize: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--ink);
+  field-sizing: content;
 }
 
 .problem {
   min-height: 32px;
-  cursor: pointer;
 }
 
-.problem .icon,
-.problem:hover .icon {
-  color: var(--bad);
+.problem-counts {
+  color: var(--soft);
+}
+
+.problem-group {
+  padding-left: 18px;
+}
+
+.problem-go {
+  flex: 1;
+  gap: 9px;
+  min-width: 0;
+}
+
+.problem-go span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .problem small {
-  width: 16px;
+  min-width: 16px;
   text-align: right;
 }
 
-.problem button {
+.text-action {
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--fill2);
   font-size: 12px;
 }
 
-.problem button:hover {
+.text-action:hover {
   background: var(--ink);
   color: var(--panel);
 }

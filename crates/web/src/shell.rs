@@ -6,7 +6,7 @@ use editor::{Editor, Home, PartId, TypedColour};
 use ldraw::{Colour, Document, Layer};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
-use web_sys::KeyboardEvent as Press;
+use web_sys::{HtmlElement, KeyboardEvent as Press};
 
 use crate::app::{App, Overlay, use_viewing};
 use crate::controls::{Icon, IconButton, Tabs};
@@ -96,21 +96,26 @@ fn listen(app: App) {
     device::hear("keydown", move |event| press(app, &event, &typed));
 }
 
+/// Keys that every place to type in has a use for.
+const KEYS_FOR_TYPING: [&str; 4] = ["Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X"];
+
 /// The keys of an event as commands name them, for example `Ctrl+Shift+S`.
 pub fn keys_of(event: &Press) -> String {
     let mut keys = String::new();
     let control = event.ctrl_key() || event.meta_key();
-    for (is_held, name) in [(control, "Ctrl+"), (event.alt_key(), "Alt+"), (event.shift_key(), "Shift+")] {
+    let key = event.key();
+    let is_letter = key.chars().count() == 1;
+    // A sign that needs Shift says so itself.
+    let shift = event.shift_key() && (!is_letter || key.chars().all(char::is_alphabetic));
+    for (is_held, name) in [(control, "Ctrl+"), (event.alt_key(), "Alt+"), (shift, "Shift+")] {
         if is_held {
             keys.push_str(name);
         }
     }
-    let key = event.key();
-    if event.location() == Press::DOM_KEY_LOCATION_NUMPAD {
+    if event.location() == Press::DOM_KEY_LOCATION_NUMPAD && key.chars().all(|sign| sign.is_ascii_digit()) {
         keys.push_str(NUMBER_BLOCK);
     }
-    keys.push_str(&if key.chars().count() == 1 { key.to_uppercase() } else { key });
-    keys
+    keys + &if is_letter { key.to_uppercase() } else { key }
 }
 
 /// What stands before a key of the number block.
@@ -142,10 +147,11 @@ fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
         app.overlay.set(Some(Overlay::Search));
         return;
     }
-    let is_typing = web_sys::window()
+    let field = web_sys::window()
         .and_then(|window| window.document()?.active_element())
-        .is_some_and(|element| element.matches("input, select, [contenteditable=true]").unwrap_or(false));
-    if is_typing && !(event.ctrl_key() || event.meta_key() || event.alt_key()) {
+        .filter(|element| element.matches("input, textarea, select, [contenteditable=true]").unwrap_or(false));
+    let is_typed = !(event.ctrl_key() || event.meta_key() || event.alt_key()) || KEYS_FOR_TYPING.contains(&&*keys);
+    if field.is_some() && is_typed {
         return;
     }
     if keys == "Escape" && app.carried.peek().is_some() {
@@ -157,6 +163,11 @@ fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
     }
     if let Some(command) = app.settings.peek().command(&keys) {
         event.prevent_default();
+        // What is typed in a field counts only once it is left. The text is no field.
+        let is_field = |field: &HtmlElement| !field.is_content_editable();
+        if let Some(field) = field.and_then(|field| field.dyn_into().ok()).filter(is_field) {
+            let _ = field.blur().and_then(|()| field.focus());
+        }
         app.run(command.id);
     }
 }

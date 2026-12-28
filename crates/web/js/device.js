@@ -219,6 +219,9 @@ export async function keepOnly(beginnings) {
 /** Asks the browser not to throw anything away when it runs out of space. */
 export const persist = async () => void (await navigator.storage.persist?.());
 
+/** The address of a file that belongs to this version of the page. */
+export const beside = (file) => new URL(file, import.meta.url).href;
+
 // Windows of this program. Browsers do other work while they open or print one, which Rust can't take while it waits, so
 // both begin after it is done.
 

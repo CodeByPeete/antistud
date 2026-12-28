@@ -292,3 +292,44 @@ fn the_server_gives_out_its_folder_and_nothing_else() -> Outcome {
     assert!(foreign.starts_with("HTTP/1.1 403") && !foreign.contains("Hello"), "{foreign}");
     Ok(())
 }
+
+const FAULTY: &str = "0 Faulty\n0 Name: a.dat\n2 4 0 0 0 1 0 0\n2 7 0 0 0 5 0 0\n";
+
+#[test]
+fn files_of_the_library_are_never_changed() -> Outcome {
+    let folder = Folder::with_files("library")?;
+    folder.write("library/parts/a.dat", FAULTY)?;
+    folder.write("own/b.dat", FAULTY)?;
+    for words in ["fix library/parts/a.dat", "fix library/parts/a.dat EdgeColour"] {
+        assert!(folder.refusal(words)?.contains("can't be changed"), "{words}");
+    }
+    assert_eq!(folder.text("library/parts/a.dat")?, FAULTY);
+    let answer = folder.ask("fix own/b.dat EdgeColour MissingFile")?;
+    assert!(answer["changed"] == true && answer["fixed"] == 1, "{answer}");
+    assert!(folder.text("own/b.dat")?.contains("2 24 0 0 0 1 0 0"));
+    // A version of its own goes into the project, and the library stays as it is.
+    folder.ask("run save-as library/parts/a.dat name=a")?;
+    assert_eq!(folder.text("library/parts/a.dat")?, FAULTY);
+    assert!(folder.text("project/parts/a.dat")?.starts_with("0 Faulty"));
+    Ok(())
+}
+
+#[test]
+fn everything_is_answered() -> Outcome {
+    let folder = Folder::with_files("answers")?;
+    folder.write("own/b.dat", FAULTY)?;
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("..", folder.0.join("own/around"))?;
+    let answer = folder.ask("check own")?;
+    assert!(answer["parts"] == 1 && answer["problems"].as_array().is_some_and(|all| !all.is_empty()), "{answer}");
+    for words in [
+        "run fix-all own/b.dat colour=4",
+        "picture own/b.dat b.png --size 1e9",
+        "picture own/b.dat b.png --size NaN",
+        "check gone",
+    ] {
+        folder.refusal(words)?;
+    }
+    assert_eq!(folder.text("own/b.dat")?, FAULTY);
+    Ok(())
+}

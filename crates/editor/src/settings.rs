@@ -9,11 +9,12 @@ mod thumbnails;
 
 use std::collections::BTreeMap;
 
+use ldraw::{Author, Limits};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tools::WrongSetting;
 
-use crate::{Author, Home, Places, Request, check_name};
+use crate::{Home, Places, Request, check_name};
 
 pub use appearance::Appearance;
 pub use keys::KeyInUse;
@@ -32,6 +33,8 @@ pub struct Settings {
     pub places: Places,
     /// Who makes the parts.
     pub author: Author,
+    /// How much a quad may be bent.
+    pub limits: Limits,
     /// Whether the first questions were answered.
     pub is_set_up: bool,
     /// The language of all texts.
@@ -86,6 +89,7 @@ impl Default for Settings {
             keys: BTreeMap::new(),
             places: Places::default(),
             author: Author::default(),
+            limits: Limits::default(),
             is_set_up: false,
             language: "en".into(),
             appearance: Appearance::System,

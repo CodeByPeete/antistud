@@ -156,6 +156,25 @@ impl Operation {
 }
 
 impl Solid {
+    /// The body that a line makes.
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::Body { name, .. } | Self::Copy { name, .. } | Self::Combine { name, .. } => Some(name),
+            Self::Compile(_) | Self::Setting(_) => None,
+        }
+    }
+
+    /// Which word of a line with this command is its first number, if it has any. The colour stands in front of it.
+    pub(crate) fn first_number(command: &str) -> Option<usize> {
+        let begins = |word: &str| command.starts_with(word);
+        match () {
+            () if begins("COMPILE") || Operation::ALL.iter().any(|(_, word)| begins(word)) => None,
+            () if Form::ALL.iter().any(|(_, word)| begins(word)) => Some(5),
+            () if begins("TRANSFORM") => Some(6),
+            () => Some(3),
+        }
+    }
+
     /// Reads the words after `0 !LPE CSG_`. Commands are known by their beginning; a wrong line says nothing.
     pub(crate) fn parse(words: &[&str], number: impl Fn(&str) -> Option<Decimal>) -> Option<Self> {
         let (command, rest) = words.split_first()?;

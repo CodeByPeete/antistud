@@ -1,8 +1,8 @@
 use std::fmt::Display;
 
-use ldraw::{Document, Kind};
+use ldraw::{Author, Document, Kind};
 
-use super::Author;
+use super::header::header;
 
 /// What came out of an STL file.
 #[derive(Clone, Debug)]
@@ -17,7 +17,7 @@ pub struct Imported {
 
 /// Reads an STL file, as text or as numbers.
 pub fn read_stl(bytes: &[u8], name: &str, author: &Author) -> Imported {
-    let mut lines = author.header(Kind::Part, name, "STL-Import");
+    let mut lines = header(author, Kind::Part, name, "STL-Import");
     lines.extend(["0 BFC CERTIFY CCW", ""].map(str::to_owned));
     let before = lines.len();
     let count = bytes.get(80..84).and_then(|count| count.try_into().ok()).map_or(0, u32::from_le_bytes);

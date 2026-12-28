@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::Document;
 use crate::outline::Outline;
 
-pub use categories::{Category, categories, reference_name};
+pub use categories::{Category, primitive_categories, reference_name};
 pub use kind::Kind;
 pub use pattern::Pattern;
 

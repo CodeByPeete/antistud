@@ -95,7 +95,7 @@ pub(super) const COMMANDS: &[Command] = &[
         .was(&["Revert All Changes / Reload"])
         .when(|editor| editor.part().is_some_and(|part| part.is_changed() && !part.is_new())),
     file("close", "Close", Do(|editor, _| page(Request::Close(editor.shown()?.id()))))
-        .was(&["Close"])
+        .was(&["Close", "Close tab"])
         .on(&["Alt+W"])
         .when(has_part),
     program("next-part", "Next open part", Do(|editor, _| step(editor, 1))).on(&["Alt+PageDown"]).when(has_part),
@@ -145,7 +145,7 @@ pub(super) const COMMANDS: &[Command] = &[
     program("keys", "Keys", Page(&Request::Show(Screen::Keys))).was(&["Shortkeys"]),
     program("help", "The most important keys", Page(&Request::Show(Screen::Help)))
         .was(&["Show Help (Infographic)", "Cheat sheet"])
-        .on(&["F1", "Shift+?"]),
+        .on(&["F1", "?"]),
     program("about", "About this program", Page(&Request::Show(Screen::About))).was(&["Splash screen"]),
     program("messages", "What went wrong", Page(&Request::Show(Screen::Messages))).was(&["Show Error Logs"]),
     program("save-settings", "Save the settings to a file", Page(&Request::SaveSettings)).was(&["Save User Settings"]),
@@ -292,9 +292,10 @@ fn save_as(editor: &mut Editor, _: &mut Viewing, setup: &Setup) -> Outcome {
         return page(Request::Export { part: id, name: Some(name.to_owned()) });
     }
     let home = read_home(setup)?;
-    let id = if home.key().path == part.home().key().path {
+    let is_same = home.key().path == part.home().key().path;
+    let id = if is_same && !part.is_read_only() {
         id
-    } else if part.is_new() {
+    } else if is_same || part.is_new() {
         editor.rename(id, home).map(|()| id)?
     } else {
         editor.copy_as(id, home)?

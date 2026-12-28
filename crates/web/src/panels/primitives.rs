@@ -6,7 +6,7 @@ use std::sync::Arc;
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
 use editor::{Cell, Gallery, commands};
-use ldraw::{Category, Colour, FileKey, Pattern, categories, reference_name};
+use ldraw::{Category, Colour, FileKey, Pattern, primitive_categories, reference_name};
 use mesh::Vector;
 use viewport::{Area, Camera, Frame, Renderer, Screen};
 use wasm_bindgen::JsCast;
@@ -102,7 +102,7 @@ fn Browser(library: Memo<Same<ldraw::Library>>, onclose: EventHandler) -> Elemen
     let known = use_memo(move || library.read().0.files().count());
     let categories = use_memo(move || {
         known();
-        Same(Arc::new(categories(&library.peek().0)))
+        Same(Arc::new(primitive_categories(&library.peek().0)))
     });
     let tiles = use_memo(move || {
         let (library, categories) = (library.peek(), categories.read());
@@ -150,7 +150,7 @@ fn found(library: &ldraw::Library, categories: &[Category], pattern: &Pattern) -
     tiles.filter(|tile| pattern.finds(&format!("{} - {}", tile.name, tile.title))).take(MOST).collect()
 }
 
-/// The categories, and what is in those that are unfolded.
+/// The primitive_categories, and what is in those that are unfolded.
 fn folded(library: &ldraw::Library, categories: &[Category], unfolded: &BTreeSet<Vec<String>>) -> Vec<Tile> {
     let mut tiles = Vec::new();
     for category in categories {

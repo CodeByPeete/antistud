@@ -19,10 +19,15 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
 - A walk is a function `async (page, url, pictures)` in `walks/`. Look at the pictures it makes.
 - A walk begins with `start.js`: an empty browser, helpers for commands, waiting and checks. It must check something.
 - A file window can't be used in a walk. Files come from the browser's own storage, or `showOpenFilePicker` and an input's
-  `click` are replaced, see `walks/files.js` and `walks/folders.js`. Lists that load are waited for, never read at once.
+  `click` are replaced, see `openFile` in `start.js`, `walks/files.js` and `walks/folders.js`. Lists that load are waited
+  for, never read at once.
+- Each walk gets a new page. A page that would ask before it closes blocks `playwright-cli`; test that question with an
+  event, as `walks/text.js` does.
 - `dist/cases` are the example files of the editor's tests.
 - A second visit gets the kept page: `start.js` removes it, a page opened by hand needs "Empty cache" after a build. The
   change to a new version can't be walked, as the browser that is driven keeps the old service worker.
 - `walks/speed.js` measures the largest part (28,499 lines). An action must stay below 16 ms.
+- The picture can't take the focus. To press a key outside of the text, call `blur()` on `document.activeElement` first.
+- Moving the cursor while a tool is tried out starts the tool again; wait for its answer before the next step.
 - Only one graphics device may open at a time in a test program: NVIDIA's driver hangs otherwise. Share one `Renderer`.
 - Chrome without a window draws on the processor and loses the graphics chip after each picture; `browser` avoids that.

@@ -1,8 +1,8 @@
 use decimal::Decimal;
+use ldraw::LICENCES;
 use tools::{Choice, Field, Kind, SettingValue, Unit, WrongSetting};
 
 use super::{Appearance, Settings};
-use crate::LICENCES;
 
 /// Where a preference stands on the screen with all settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,8 +100,8 @@ const LANGUAGES: Kind = Kind::Choice(&[Choice { id: "en", label: "English" }]);
 
 const LICENCE: Kind = Kind::Choice(&[
     Choice { id: LICENCES[0], label: "Free for everyone who names you (CC BY 4.0)" },
-    Choice { id: LICENCES[1], label: "Free for everyone (CC0)" },
-    Choice { id: LICENCES[2], label: "Free for everyone who names you (CC BY 2.0 and 4.0)" },
+    Choice { id: LICENCES[2], label: "Free for everyone (CC0)" },
+    Choice { id: LICENCES[1], label: "Free for everyone who names you (CC BY 2.0 and 4.0)" },
     Choice { id: LICENCES[3], label: "The old licence of LDraw.org (CCAL 2.0)" },
     Choice { id: LICENCES[4], label: "Not to be given away" },
 ]);
@@ -120,11 +120,15 @@ pub const PREFERENCES: &[Preference] = preferences! {
     Work, pasted_is_free, "pasted-free", "Pasted shapes don't move their neighbours", Kind::Switch, "", "Disable Move Adjacent Data on paste (3D)";
     Work, pasted_text_is_free, "pasted-text-free", "Neither does pasted text", Kind::Switch, "", "Disable Move Adjacent Data on paste (text)";
     Work, compiles_subfiles, "live-subfiles", "Changed blocks of subfiles go to their files at once", Kind::Switch, "", "Automatic !LPE INLINE Parsing";
+    Work, limits.warning, "quad-warning", "Bend of a quad that is worth a warning", BEND, "", "Coplanarity Warning Threshold";
+    Work, limits.error, "quad-error", "Bend of a quad that is an error", BEND, "", "Coplanarity Error Threshold";
     Work, keeps_reviews, "keep-reviews", "Keep the files of a review", Kind::Switch, "", "Part Review: store locally";
     Work, review_views, "review-views", "Views for a review", whole(1, 4), "", "Part Review: number of 3D views";
 };
 
 const SHARPNESS: Kind = Kind::Number { least: Decimal::new(1, 1), most: Decimal::new(10, 0), unit: Unit::None };
+
+const BEND: Kind = Kind::Number { least: Decimal::new(1, 2), most: Decimal::new(1_799_999, 4), unit: Unit::Angle };
 
 const ICONS: Kind = Kind::Choice(&[
     Choice { id: "12", label: "12" },

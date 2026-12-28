@@ -108,7 +108,7 @@ async (page, url, pictures, start) => {
   // The text and the pictures always belong to the same part. The text can be put away and shown again.
   await page.getByRole('tab', { name: 'bell.dat', exact: true }).click(); await until('its text', async () => (await text()).split('\n')[0], '0 Bell');
   await page.locator('.cm-line', { hasText: '4 16' }).click(); await page.locator('.side.right').getByText(/line 2/).waitFor();
-  const lines = page.locator('.lines'); await page.getByRole('button', { name: 'Text', exact: true }).click(); await until('put away', () => lines.isVisible(), false);
+  const lines = page.locator('.lines'); await page.getByRole('button', { name: 'Show or hide the text', exact: true }).click(); await until('put away', () => lines.isVisible(), false);
   await find('Text'); await until('shown again', () => lines.isVisible(), true); same('the same part', (await text()).split('\n')[0], '0 Bell');
   return done();
 }

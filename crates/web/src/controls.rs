@@ -1,12 +1,15 @@
 use dioxus::prelude::*;
 use wasm_bindgen::JsCast;
 
+use crate::device::beside;
+
 /// A picture from `icons.svg`, in the colour of the text.
 #[component]
 pub fn Icon(name: String) -> Element {
+    let icons = beside("icons.svg");
     rsx! {
         svg { class: "icon", "aria-hidden": "true",
-            r#use { href: "icons.svg#{name}" }
+            r#use { href: "{icons}#{name}" }
         }
     }
 }
@@ -30,7 +33,15 @@ pub fn IconButton(
 
 /// Choices side by side, one of which is taken.
 #[component]
-pub fn Tabs(label: String, names: Vec<String>, chosen: usize, onchoose: EventHandler<usize>) -> Element {
+pub fn Tabs(
+    label: String,
+    names: Vec<String>,
+    /// How many things wait there, where it matters.
+    #[props(default)]
+    counts: Vec<usize>,
+    chosen: usize,
+    onchoose: EventHandler<usize>,
+) -> Element {
     rsx! {
         div { class: "tabs", role: "tablist", aria_label: label,
             for (at, name) in names.into_iter().enumerate() {
@@ -40,6 +51,9 @@ pub fn Tabs(label: String, names: Vec<String>, chosen: usize, onchoose: EventHan
                     aria_selected: at == chosen,
                     onclick: move |_| onchoose.call(at),
                     "{name}"
+                    if let Some(count) = counts.get(at).filter(|count| **count > 0) {
+                        sup { "{count}" }
+                    }
                 }
             }
         }
@@ -57,7 +71,10 @@ pub fn Row(
     onclick: EventHandler,
 ) -> Element {
     rsx! {
-        button { class: if on { "row on" } else { "row" }, title: hint, onclick: move |_| onclick.call(()),
+        button {
+            class: if on { "row on" } else { "row" },
+            title: hint,
+            onclick: move |_| onclick.call(()),
             if !icon.is_empty() {
                 Icon { name: icon }
             }

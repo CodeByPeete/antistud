@@ -22,7 +22,7 @@ const RULES: &str = include_str!("categories.txt");
 
 /// All basic forms of a library and some bricks by category. What fits nowhere comes last, in a category without a
 /// name. Files whose title starts with `~` are for other files only and left out.
-pub fn categories(library: &Library) -> Vec<Category> {
+pub fn primitive_categories(library: &Library) -> Vec<Category> {
     let rules: Vec<Rules> = RULES.lines().filter_map(Rules::read).collect();
     let mut found: Vec<Vec<Named>> = vec![Vec::new(); rules.len() + 1];
     let is_brick = |path: &str| {

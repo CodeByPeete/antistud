@@ -34,7 +34,7 @@ impl Window {
     }
 
     fn write(&mut self, at: usize, text: &str) -> Outcome {
-        Ok(self.editor.write(at..at, &[text], Step::New)?)
+        Ok(self.editor.write(&[(at..at, vec![text])], Step::New)?)
     }
 }
 

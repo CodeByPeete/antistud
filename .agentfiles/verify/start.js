@@ -41,6 +41,15 @@
     find: async (words) => { await page.keyboard.press('Control+k'); await page.getByRole('textbox', { name: 'Search' }).fill(words); await page.keyboard.press('Enter'); },
     // The lines of the text, however many of them are on the screen.
     text: () => page.locator('.cm-content').evaluate((element) => element.cmTile?.view?.state.doc.toString() ?? element.innerText),
+    // Opens a file that lies in the browser's own storage, as if somebody had picked it.
+    openFile: async (name, content) => {
+      await page.evaluate(async ([name, content]) => {
+        const file = await (await navigator.storage.getDirectory()).getFileHandle(name, { create: true });
+        const writer = await file.createWritable(); await writer.write(content); await writer.close();
+        window.showOpenFilePicker = async () => [file];
+      }, [name, content]);
+      await page.keyboard.press('Control+o'); await page.getByRole('tab', { name, exact: true }).waitFor();
+    },
     // The files in the browser's own storage by path.
     stored: () => page.evaluate(async () => {
       const found = {};

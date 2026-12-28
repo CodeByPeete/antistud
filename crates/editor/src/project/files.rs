@@ -18,6 +18,9 @@ pub struct Filed {
 /// What drafts are called: `draft-1.dat`, `draft-2.dat` and so on.
 const DRAFT: &str = "draft-";
 
+/// So many closed parts can be brought back.
+const MOST_CLOSED: usize = 10;
+
 /// Whether the program made up this name.
 pub fn is_draft(name: &str) -> bool {
     let number = name.strip_prefix(DRAFT).and_then(|name| name.strip_suffix(".dat"));
@@ -93,18 +96,24 @@ impl Editor {
         if home == *part.home() {
             return Ok(());
         }
-        let (old, new) = (part.home().key(), home.key());
         // Some systems take names that differ only in capitals for the same file.
-        if new == old {
+        if home.key() == part.home().key() {
             return Err(Problem::NameTaken(home.name().to_owned()));
         }
+        let edit = renamed(part.document(), home.kind(), home.name());
+        self.place_at(id, home, &edit)
+    }
+
+    /// Changes a part together with where its file is, as one step.
+    fn place_at(&mut self, id: PartId, home: Home, edit: &Edit) -> Result<(), Problem> {
+        let part = self.get(id).ok_or(Problem::NoPart)?;
+        let old = part.home().key();
         // An own version of a library's file may have its name.
-        if new.path != old.path {
+        if home.key().path != old.path {
             self.check_free(&home, part.saved())?;
         }
         let part = self.get_mut(id)?;
-        let edit = renamed(part.document(), home.kind(), home.name());
-        let document = part.document().apply(&edit).map_or_else(|_| part.document().clone(), |new| new.document);
+        let document = part.document().apply(edit).map_or_else(|_| part.document().clone(), |new| new.document);
         let selection = part.selection().clone();
         part.move_to(home);
         part.change(Moment { document, selection }, Step::New);
@@ -143,8 +152,7 @@ impl Editor {
         let part = self.get(id).ok_or(Problem::NoPart)?;
         let saved = part.saved().cloned().zip(part.saved_document().cloned());
         let (home, document) = saved.ok_or(Problem::Nothing("saved version"))?;
-        self.rename(id, home)?;
-        self.replace(id, &document)
+        self.place_at(id, home, &difference(part.document(), &document))
     }
 
     /// Opens a copy of a part under another name. The part itself stays as it is.
@@ -168,7 +176,7 @@ impl Editor {
     }
 
     /// Lets a part say what another document says, as one step that can be undone.
-    pub fn replace(&mut self, id: PartId, document: &Document) -> Result<(), Problem> {
+    pub fn replace_document(&mut self, id: PartId, document: &Document) -> Result<(), Problem> {
         let edit = difference(self.get_mut(id)?.document(), document);
         self.edit_part(id, &edit, Step::New)
     }
@@ -192,7 +200,7 @@ impl Editor {
             }
             let open = self.find_open(&file);
             match open.or_else(|| known.map(|known| self.add(home.clone(), true, known))) {
-                Some(open) => self.replace(open, &document)?,
+                Some(open) => self.replace_document(open, &document)?,
                 None if makes_new => drop(self.add(home, false, document)),
                 None => continue,
             }
@@ -202,7 +210,7 @@ impl Editor {
         Ok((changed, wrong))
     }
 
-    /// Closes a part, with everything in it that isn't saved.
+    /// Closes a part, with everything in it that isn't saved. [`Editor::reopen`] brings it back.
     pub fn close(&mut self, id: PartId) {
         let Some(at) = self.parts.iter().position(|part| part.id() == id) else { return };
         let part = self.parts.remove(at);
@@ -220,6 +228,31 @@ impl Editor {
         if at < self.active || self.active == self.parts.len() {
             self.active = self.active.saturating_sub(1);
         }
+        if part.is_changed() {
+            self.closed.push(part);
+            let too_many = self.closed.len().saturating_sub(MOST_CLOSED);
+            self.closed.drain(..too_many);
+        }
+    }
+
+    /// Whether a part was closed with changes.
+    pub fn can_reopen(&self) -> bool {
+        !self.closed.is_empty()
+    }
+
+    /// Brings back the part that was closed last with changes, together with its past. If its file was opened again
+    /// meanwhile, that one gets the changes.
+    pub fn reopen(&mut self) -> Result<(), Problem> {
+        let Some(part) = self.closed.pop() else { return Ok(()) };
+        let id = part.id();
+        if let Some(open) = part.file().and_then(|file| self.find_open(file)) {
+            self.show(open);
+            return self.replace_document(open, part.document());
+        }
+        self.parts.push(part);
+        self.show(id);
+        self.publish(id);
+        Ok(())
     }
 
     /// Moves a part to another position among the open ones.
@@ -293,7 +326,7 @@ impl Editor {
         if part.is_changed() {
             return Ok(true);
         }
-        self.replace(file.part, there)?;
+        self.replace_document(file.part, there)?;
         let part = self.get_mut(file.part)?;
         part.note_saved(file.home.clone(), part.document().clone());
         Ok(false)

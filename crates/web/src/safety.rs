@@ -120,7 +120,7 @@ fn autosave(app: App) {
     }
     let parts: Vec<PartId> = {
         let editor = app.editor.peek();
-        let named = editor.changed().filter(|part| !part.is_draft() && part.home().layer != Layer::Official);
+        let named = editor.changed().filter(|part| !part.is_draft());
         named.map(Part::id).collect()
     };
     if !parts.is_empty() {
@@ -216,7 +216,7 @@ async fn bring_back(mut app: App, part: Unsaved) -> Result<(), Problem> {
         _ if editor.find_open(&home.key()).is_some() => Err(Problem::NameTaken(home.name().to_owned())),
         Some(there) => {
             let part = editor.open_at(home, there);
-            editor.replace(part, &document)
+            editor.replace_document(part, &document)
         }
         None => {
             // Without its file it is a new part. One that was alone somewhere goes into the project.

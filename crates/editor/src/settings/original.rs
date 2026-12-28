@@ -35,7 +35,7 @@ pub fn read(file: &[u8]) -> Option<Settings> {
     let values = [
         ("name", text("realUserName")),
         ("user", text("ldrawUserName")),
-        ("licence", text("license").filter(|line| !line.is_empty())),
+        ("licence", text("license").and_then(|line| Some(line.strip_prefix("0 !LICENSE")?.trim().to_owned()))),
         ("theme", theme.or_else(|| Some(Appearance::System.write()))),
         ("icons", number("iconSize", |size| if size < 0.0 { 12.0 } else { 16.0 + 4.0 * size })),
         ("sharpness", number("viewportScaleFactor", |factor| if factor < 0.001 { 1.0 } else { factor })),
@@ -46,6 +46,8 @@ pub fn read(file: &[u8]) -> Option<Settings> {
             "live-subfiles",
             from.field(field("syncWithLpeInline"), "value").number().map(|is_on| (is_on != 0.0).to_string()),
         ),
+        ("quad-warning", number("coplanarityAngleWarning", |angle| if angle < 0.001 { 1.0 } else { angle })),
+        ("quad-error", number("coplanarityAngleError", |angle| if angle < 0.001 { 3.0 } else { angle })),
         ("keep-reviews", switch("partReviewStoreLocalFiles")),
         ("review-views", number("partReview3dViewCount", |views| if views <= 0.0 { 4.0 } else { views })),
     ];

@@ -61,8 +61,13 @@ pub fn use_kept(mut app: App) {
     use_effect(move || {
         let settings = app.settings.read();
         write_text(NAME, &settings.write());
-        if app.editor.peek().author != settings.author {
-            app.editor.write().author = settings.author.clone();
+        let is_known = {
+            let editor = app.editor.peek();
+            editor.author == settings.author && editor.limits == settings.limits
+        };
+        if !is_known {
+            let mut editor = app.editor.write();
+            (editor.author, editor.limits) = (settings.author.clone(), settings.limits);
         }
         if let Some(root) = web_sys::window().and_then(|window| window.document()?.document_element()) {
             let theme = tools::SettingValue::write(&settings.appearance);

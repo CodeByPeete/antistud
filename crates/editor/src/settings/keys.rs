@@ -1,7 +1,7 @@
 use std::fmt;
 
 use super::Settings;
-use crate::{Command, commands};
+use crate::{Command, Group, commands};
 
 /// These keys already do something else.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,11 +23,27 @@ impl fmt::Display for KeyInUse {
 
 impl std::error::Error for KeyInUse {}
 
-/// Whether these keys always do the same: they move what is selected, type a colour number or leave a place.
-fn is_reserved(keys: &str) -> bool {
-    keys.strip_prefix("Alt+").unwrap_or(keys).starts_with("Arrow")
+/// Whether these keys always do the same: they move what is selected, type a colour number or leave a place. While
+/// somebody writes in the text, only what is written and the cursor need their keys.
+fn is_reserved(group: Group, keys: &str) -> bool {
+    let everywhere = ["Ctrl+C", "Ctrl+X", "Ctrl+V", "Ctrl+K"].contains(&keys);
+    if group == Group::Text {
+        let plain = keys.strip_prefix("Shift+").unwrap_or(keys);
+        return everywhere || plain.chars().count() == 1 || plain.starts_with("Arrow") || is_for_writing(plain);
+    }
+    everywhere
+        || keys.strip_prefix("Alt+").unwrap_or(keys).starts_with("Arrow")
         || keys.strip_prefix("Num").is_some_and(|key| matches!(key.as_bytes(), [b'0'..=b'9']))
-        || ["Escape", "Tab", "Enter", "Ctrl+K", "Ctrl+C", "Ctrl+X", "Ctrl+V"].contains(&keys)
+        || ["Escape", "Tab", "Enter"].contains(&keys)
+}
+
+fn is_for_writing(keys: &str) -> bool {
+    ["Tab", "Enter", "Space", " ", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown"].contains(&keys)
+}
+
+/// Whether two commands would hear the same keys. In the text, those of its own commands count first.
+fn compete(one: &Command, other: &Command) -> bool {
+    one.id != other.id && (one.group == Group::Text) == (other.group == Group::Text)
 }
 
 impl Settings {
@@ -39,16 +55,25 @@ impl Settings {
         }
     }
 
-    /// Which command these keys stand for.
+    /// Which command these keys stand for outside of the text.
     pub fn command(&self, keys: &str) -> Option<Command> {
-        commands().find(|command| self.keys(command).contains(&keys))
+        self.commands(keys).find(|command| command.group != Group::Text)
+    }
+
+    /// Which command for the text these keys stand for.
+    pub fn text_command(&self, keys: &str) -> Option<Command> {
+        self.commands(keys).find(|command| command.group == Group::Text)
+    }
+
+    fn commands(&self, keys: &str) -> impl Iterator<Item = Command> {
+        commands().filter(move |command| self.keys(command).contains(&keys))
     }
 
     /// Lets a command have these keys and no others.
     pub fn set_keys(&mut self, command: &Command, keys: Vec<String>) -> Result<(), KeyInUse> {
         for key in &keys {
-            let other = self.command(key).filter(|other| other.id != command.id);
-            if other.is_some() || is_reserved(key) {
+            let other = self.commands(key).find(|other| compete(command, other));
+            if other.is_some() || is_reserved(command.group, key) {
                 return Err(KeyInUse { keys: key.clone(), by: other.map(|other| other.title) });
             }
         }
@@ -76,7 +101,7 @@ impl Settings {
         self.keys.retain(|id, _| own.iter().any(|command| command.id == id));
         for command in own {
             let is_wrong = |key: &str| {
-                is_reserved(key) || commands().any(|other| other.id != command.id && self.keys(&other).contains(&key))
+                is_reserved(command.group, key) || self.commands(key).any(|other| compete(&command, &other))
             };
             if self.keys(&command).into_iter().any(is_wrong) {
                 self.keys.remove(command.id);

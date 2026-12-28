@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use editor::{
     Editor, Home, Packs, PartId, Saved, Settings, Shelf, Shelves, Store, StoreError, file_content, read_stl,
@@ -15,6 +16,10 @@ pub struct Desk {
     pub settings: Settings,
     pub shelves: Shelves<Place>,
     pub project: Option<PathBuf>,
+    /// The folders of the libraries.
+    libraries: Vec<(Layer, PathBuf)>,
+    /// The folder whose files parts can use without a project.
+    beside: Option<PathBuf>,
 }
 
 impl Desk {
@@ -22,12 +27,15 @@ impl Desk {
     pub async fn new(request: &Request<'_>) -> Result<Self, Failure> {
         let settings = read_settings(&request.settings()?)?;
         let mut editor = Editor::new();
-        editor.author = settings.author.clone();
+        (editor.author, editor.limits, editor.today) = (settings.author.clone(), settings.limits, today);
         let place = |name: &str| request.option(name).map(PathBuf::from);
-        let mut desk = Self { editor, settings, shelves: Shelves::default(), project: place("project") };
         let library = place("library").or_else(|| std::env::var_os("LDRAWDIR").map(Into::into));
-        for (layer, folder) in [(Layer::Official, library), (Layer::Unofficial, place("unofficial"))] {
-            let Some(disk) = folder.map(Disk::new) else { continue };
+        let libraries = [(Layer::Official, library), (Layer::Unofficial, place("unofficial"))];
+        let libraries: Vec<_> = libraries.into_iter().filter_map(|(layer, folder)| Some((layer, folder?))).collect();
+        let (shelves, project) = (Shelves::default(), place("project"));
+        let mut desk = Self { editor, settings, shelves, project, libraries: libraries.clone(), beside: None };
+        for (layer, folder) in libraries {
+            let disk = Disk::new(folder);
             let Ok(list) = disk.read(PACKS).await else {
                 desk.put(layer, Place::Disk(disk), layer == Layer::Unofficial).await?;
                 continue;
@@ -50,6 +58,13 @@ impl Desk {
         Ok(desk)
     }
 
+    /// The same for work that makes no sense without the library.
+    pub async fn with_library(request: &Request<'_>) -> Result<Self, Failure> {
+        let desk = Self::new(request).await?;
+        let is_there = desk.libraries.iter().any(|(layer, _)| *layer == Layer::Official);
+        if is_there { Ok(desk) } else { Err("Say where the library is: --library PLACE".into()) }
+    }
+
     async fn put(&mut self, layer: Layer, place: Place, is_writable: bool) -> Result<(), StoreError> {
         let news = self.shelves.append(&Shelves::with(layer, place, is_writable).await?);
         self.editor.note_news(&news);
@@ -63,11 +78,14 @@ impl Desk {
             let target = shortcut_target(&std::fs::read(&path)?).ok_or("The shortcut leads nowhere")?;
             path.set_file_name(target.replace('\\', "/"));
         }
-        let home = match self.project.as_deref().and_then(|project| inside(project, &path)) {
-            Some(path) => Home { layer: Layer::Project, path },
+        let home = match self.place_of(&path) {
+            Some(home) => home,
             None => {
                 let (folder, name) = split(&path)?;
-                self.put(Layer::Beside, Place::Disk(Disk::flat(folder)), true).await?;
+                if self.beside.as_deref() != Some(folder) {
+                    self.put(Layer::Beside, Place::Disk(Disk::flat(folder)), true).await?;
+                    self.beside = Some(folder.to_owned());
+                }
                 Home { layer: Layer::Beside, path: name }
             }
         };
@@ -86,6 +104,26 @@ impl Desk {
         };
         self.load().await;
         Ok(part)
+    }
+
+    /// Where a file is in the project or a library, if it is there.
+    fn place_of(&self, path: &Path) -> Option<Home> {
+        let project = self.project.iter().map(|folder| (Layer::Project, folder, folder.join(path)));
+        let project = project.map(|(layer, folder, direct)| {
+            (layer, folder, if path.is_relative() && direct.is_file() { direct } else { path.to_owned() })
+        });
+        let libraries = self.libraries.iter().map(|(layer, folder)| (*layer, folder, path.to_owned()));
+        project.chain(libraries).find_map(|(layer, folder, path)| {
+            let (folder, path) = (folder.canonicalize().ok()?, path.canonicalize().ok()?);
+            let path = path.strip_prefix(folder).ok()?.to_string_lossy().replace('\\', "/");
+            Some(Home { layer, path })
+        })
+    }
+
+    /// Writes what changed, see [`Desk::save`]. Says whether something did, and which files were written.
+    pub async fn finish(&mut self, out: Option<&Path>) -> Result<(bool, Vec<String>), Failure> {
+        let changed = self.editor.parts().iter().any(|part| part.is_changed());
+        Ok((changed, if changed || out.is_some() { self.save(out).await? } else { Vec::new() }))
     }
 
     /// Gets all files that the shown part needs.
@@ -119,14 +157,6 @@ impl Desk {
     }
 }
 
-/// The path of a file as seen from a folder, if it is in there.
-fn inside(folder: &Path, path: &Path) -> Option<String> {
-    let direct = folder.join(path);
-    let path = if path.is_relative() && direct.is_file() { direct } else { path.to_owned() };
-    let (folder, path) = (folder.canonicalize().ok()?, path.canonicalize().ok()?);
-    Some(path.strip_prefix(folder).ok()?.to_string_lossy().replace('\\', "/"))
-}
-
 fn has_ending(path: &Path, ending: &str) -> bool {
     path.extension().is_some_and(|known| known.eq_ignore_ascii_case(ending))
 }
@@ -149,5 +179,31 @@ pub fn read_settings(path: &Path) -> Result<Settings, Failure> {
         Ok(bytes) => Settings::read(&bytes).ok_or_else(|| format!("{} holds no settings", path.display()).into()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
         Err(error) => Err(error.into()),
+    }
+}
+
+/// The date of today in Greenwich, as `2024-12-31`.
+fn today() -> String {
+    let days = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs() / 86_400);
+    date(days)
+}
+
+/// The date so many days after 1970-01-01. Years begin in March here, so that a leap day is their last.
+fn date(days: u64) -> String {
+    let days = days + 719_468;
+    let (era, day) = (days / 146_097, days % 146_097);
+    let year = (day - day / 1_460 + day / 36_524 - day / 146_096) / 365;
+    let day = day - (365 * year + year / 4 - year / 100);
+    let month = (5 * day + 2) / 153;
+    let (day, month) = (day - (153 * month + 2) / 5 + 1, (month + 2) % 12 + 1);
+    format!("{:04}-{month:02}-{day:02}", year + era * 400 + u64::from(month < 3))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn dates_know_leap_years() {
+        let dates = [0, 11_016, 11_017, 19_782, 20_088, 20_089].map(super::date);
+        assert_eq!(dates, ["1970-01-01", "2000-02-29", "2000-03-01", "2024-02-29", "2024-12-31", "2025-01-01"]);
     }
 }

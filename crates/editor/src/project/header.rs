@@ -1,53 +1,22 @@
-use ldraw::{Change, Document, Edit, Kind};
-use serde::{Deserialize, Serialize};
+use ldraw::{Author, Change, Document, Edit, HeaderField, Kind, LICENCES};
 
-/// Who makes parts, for the header of new ones.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Author {
-    /// The real name.
-    pub name: String,
-    /// The name at LDraw.org.
-    pub user: String,
-    /// The line that says what others may do with a part.
-    pub licence: String,
-}
-
-/// The usual lines about what others may do with a part, the best one first.
-pub const LICENCES: [&str; 5] = [
-    "0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt",
-    "0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt",
-    "0 !LICENSE Licensed under CC BY 2.0 and CC BY 4.0 : see CAreadme.txt",
-    "0 !LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt",
-    "0 !LICENSE Not redistributable : see NonCAreadme.txt",
-];
-
-impl Default for Author {
-    fn default() -> Self {
-        Self { name: String::new(), user: String::new(), licence: LICENCES[0].to_owned() }
-    }
-}
-
-impl Author {
-    /// The first lines of a new file. A title of a subpart gets the `~` that keeps it out of lists of parts.
-    pub(super) fn header(&self, kind: Kind, name: &str, title: &str) -> Vec<String> {
-        let mark = if kind == Kind::Subpart && !title.starts_with('~') { "~" } else { "" };
-        let user = if self.user.is_empty() { String::new() } else { format!(" [{}]", self.user) };
-        let licence = if self.licence.trim().is_empty() { LICENCES[0] } else { self.licence.trim() };
-        vec![
-            format!("0 {mark}{title}"),
-            format!("0 Name: {}{name}", kind.prefix()),
-            format!("0 Author: {}{user}", self.name),
-            format!("0 !LDRAW_ORG {}", kind.header()),
-            licence.to_owned(),
-            String::new(),
-        ]
-    }
+/// The first lines of a new file. A title of a subpart gets the `~` that keeps it out of lists of parts.
+pub(super) fn header(author: &Author, kind: Kind, name: &str, title: &str) -> Vec<String> {
+    let mark = if kind == Kind::Subpart && !title.starts_with('~') { "~" } else { "" };
+    let licence = if author.licence.is_empty() { LICENCES[0] } else { &author.licence };
+    vec![
+        format!("0 {mark}{title}"),
+        HeaderField::Name.line(&format!("{}{name}", kind.prefix())),
+        HeaderField::Author.line(&author.to_string()),
+        HeaderField::Kind.line(kind.header()),
+        HeaderField::Licence.line(licence),
+        String::new(),
+    ]
 }
 
 /// A part with nothing but its header.
 pub fn new_part(author: &Author, kind: Kind, name: &str, title: &str) -> Document {
-    let mut lines = author.header(kind, name, title);
+    let mut lines = header(author, kind, name, title);
     lines.extend(["0 BFC CERTIFY CCW", "", ""].map(str::to_owned));
     Document::parse(&lines.join("\r\n"))
 }

@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
-use ldraw::{Change, Colour, Document, Edit, Kind, LineId, Meaning, Place, Reference};
+use ldraw::{Author, Change, Colour, Document, Edit, Kind, LineId, Meaning, Place, Reference};
 use mesh::Placement;
 
-use super::Author;
+use super::header::header;
 
 /// A piece of a part as a file of its own.
 #[derive(Clone, Debug)]
@@ -52,7 +52,7 @@ pub fn extract(
         Meaning::Facing(facing) => facing.clockwise.filter(|_| facing.certified != Some(false)),
         _ => None,
     });
-    let mut text = author.header(kind, name, "");
+    let mut text = header(author, kind, name, "");
     text.push(match facing {
         Some(true) => "0 BFC CERTIFY CW".into(),
         Some(false) => "0 BFC CERTIFY CCW".into(),

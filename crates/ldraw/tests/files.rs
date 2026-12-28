@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used, reason = "a test may stop")]
 
-use ldraw::{Document, FileKey, Kind, Layer, Library, Pattern, categories, reference_name, title};
+use ldraw::{Document, FileKey, Kind, Layer, Library, Pattern, primitive_categories, reference_name, title};
 
 #[test]
 fn the_folder_decides_the_kind() {
@@ -64,7 +64,7 @@ fn an_endless_expression_ends() {
 
 /// proves: FMT-099a FMT-099b
 #[test]
-fn basic_forms_are_in_categories() {
+fn basic_forms_are_in_primitive_categories() {
     let mut library = Library::default();
     for (layer, path, text) in [
         (Layer::Official, "p/4-4cyli.dat", "Cylinder 1.0"),
@@ -81,7 +81,7 @@ fn basic_forms_are_in_categories() {
     ] {
         library.list_titled(FileKey::new(layer, path), text.into());
     }
-    let found = categories(&library);
+    let found = primitive_categories(&library);
     let names = |path: &[&str]| -> Vec<&str> {
         let category = found.iter().find(|category| category.path == path).unwrap();
         category.files.iter().map(|file| &*file.path).collect()

@@ -13,7 +13,7 @@ use std::process::ExitCode;
 
 use desk::{Desk, read_settings, write};
 use editor::{FaceStyle, PREFERENCES, Preference, Request as Asked, Stage, Theme, Viewing, commands};
-use ldraw::{Kind, Layer};
+use ldraw::{IssueKind, Kind, Layer};
 use serde_json::{Value, json};
 use tools::{Field, Selection, Setup};
 use viewport::{Area, Camera, Frame, Renderer};
@@ -23,6 +23,8 @@ Usage:
   cli help                                 this
   cli commands                             all commands and their settings, as JSON
   cli run COMMAND [PART] [NAME=VALUE]...   does something with a part and writes what it changed
+  cli check PATH...                        what is wrong with parts, or with all parts in folders
+  cli fix PART [KIND]...                   repairs these kinds of problems, or all that need no decision
   cli find WORDS...                        files whose name or title has all words
   cli picture PART PICTURE.png             draws a part
   cli settings [NAME=VALUE]...             shows the stored settings, or changes them
@@ -43,10 +45,13 @@ Options:
   --wireframe          only edges and borders of surfaces
   --port NUMBER        where `serve` listens (any free one)";
 
+/// Pixels that a picture can be wide and high; every graphics chip can draw these.
+const SIZES: RangeInclusive<f64> = 1.0..=8192.0;
+
 type Failure = Box<dyn std::error::Error>;
 
 fn main() -> ExitCode {
-    let words: Vec<String> = std::env::args().skip(1).collect();
+    let words: Vec<String> = std::env::args_os().skip(1).map(|word| word.to_string_lossy().into_owned()).collect();
     let answer = pollster::block_on(answer(&words));
     let is_done = answer.is_ok();
     let answer = answer.unwrap_or_else(|error| json!({ "error": error.to_string() }));
@@ -103,6 +108,8 @@ async fn answer(words: &[String]) -> Result<Value, Failure> {
         ["help"] => Ok(json!({ "help": HELP.lines().collect::<Vec<_>>() })),
         ["commands"] => Ok(list()),
         ["run", command, words @ ..] => run(&request, command, words).await,
+        ["check", first, rest @ ..] => check(&request, &[&[*first], rest].concat()).await,
+        ["fix", part, kinds @ ..] => fix(&request, part, kinds).await,
         ["find", words @ ..] => find(&request, &words.join(" ")).await,
         ["picture", part, picture] => draw(&request, Path::new(part), Path::new(picture)).await,
         ["settings", changes @ ..] => settings(&request, changes).await,
@@ -232,16 +239,72 @@ async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Val
             return keep(request, &desk.settings).await;
         }
     }
-    let changed = desk.editor.parts().iter().any(|part| part.is_changed());
-    if changed || out.is_some() {
-        written.extend(desk.save(out).await?);
-    }
+    let (changed, files) = desk.finish(out).await?;
+    written.extend(files);
     Ok(json!({ "changed": changed, "message": done.message, "result": counts, "files": written }))
 }
 
 /// A path that nobody has yet.
 fn free(path: PathBuf) -> Result<PathBuf, Failure> {
     if path.exists() { Err(format!("There is another {}", path.display()).into()) } else { Ok(path) }
+}
+
+/// All parts at some places, by folder. Folders that are only linked have to be named themselves.
+fn parts_at(paths: &[&str]) -> Result<BTreeSet<PathBuf>, Failure> {
+    let mut found = BTreeSet::new();
+    let mut open: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+    while let Some(path) = open.pop() {
+        if !path.is_dir() {
+            found.insert(path);
+            continue;
+        }
+        for entry in std::fs::read_dir(path)? {
+            let entry = entry?;
+            let path = entry.path();
+            // Links to folders may lead in circles.
+            let is_part = || path.extension().is_some_and(|end| end.eq_ignore_ascii_case("dat")) && !path.is_dir();
+            if entry.file_type()?.is_dir() || is_part() {
+                open.push(path);
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// What is wrong with parts.
+async fn check(request: &Request<'_>, paths: &[&str]) -> Result<Value, Failure> {
+    let mut desk = Desk::with_library(request).await?;
+    let mut problems = Vec::new();
+    let paths = parts_at(paths)?;
+    for path in &paths {
+        let id = desk.open(path).await?;
+        let Some(part) = desk.editor.part() else { continue };
+        problems.extend(desk.editor.issues().iter().map(|issue| {
+            json!({ "file": path, "line": issue.line.and_then(|line| part.document().position(line)).map(|at| at + 1),
+                "severity": issue.kind.severity(), "kind": issue.kind, "problem": issue.words(part.document()),
+                "fix": issue.kind.repair().words() })
+        }));
+        desk.editor.close(id);
+    }
+    Ok(json!({ "parts": paths.len(), "problems": problems }))
+}
+
+/// Repairs some kinds of problems of a part, or all that need no decision.
+async fn fix(request: &Request<'_>, part: &str, kinds: &[&str]) -> Result<Value, Failure> {
+    if kinds.is_empty() {
+        return run(request, "fix-all", &[part]).await;
+    }
+    let known =
+        |kind: &&str| serde_json::from_value(json!(kind)).map_err(|_| format!("There is no kind of problem {kind}"));
+    let kinds: Vec<IssueKind> = kinds.iter().map(known).collect::<Result<_, _>>()?;
+    let mut desk = Desk::with_library(request).await?;
+    desk.open(Path::new(part)).await?;
+    let mut issues = desk.editor.issues().to_vec();
+    issues.retain(|issue| kinds.contains(&issue.kind));
+    let fixed = desk.editor.fix(&issues)?;
+    let left = desk.editor.issues().len();
+    let (changed, files) = desk.finish(request.out()).await?;
+    Ok(json!({ "changed": changed, "fixed": fixed, "left": left, "files": files }))
 }
 
 async fn find(request: &Request<'_>, words: &str) -> Result<Value, Failure> {
@@ -282,6 +345,9 @@ async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Valu
     let mut desk = Desk::new(request).await?;
     desk.open(path).await?;
     let size: f64 = request.option("size").unwrap_or("1024").parse()?;
+    if !SIZES.contains(&size) {
+        return Err(format!("--size goes from {} to {}", SIZES.start(), SIZES.end()).into());
+    }
     let (yaw, pitch) = request.option("view").unwrap_or("30,25").split_once(',').ok_or("--view needs YAW,PITCH")?;
     let mut stage = Stage::default();
     if request.option("wireframe").is_some() {

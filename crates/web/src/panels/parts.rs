@@ -158,13 +158,18 @@ fn Line(entry: Entry, unfolded: Signal<BTreeSet<Group>>) -> Element {
         Entry::File(file) => rsx! { FileLine { file } },
         Entry::Used(name, lines) => {
             let count = lines.len();
+            let carried = name.clone();
             let select = move |_| {
                 let selection = Selection { lines: lines.iter().copied().collect(), ..Selection::default() };
                 app.change(|editor| editor.select(selection));
             };
             rsx! {
                 div { class: "with-button",
-                    button { class: "row", title: "Select it", onclick: select,
+                    button {
+                        class: "row",
+                        title: "Select it",
+                        onpointerdown: move |event| app.pick_up(carried.clone(), &event),
+                        onclick: select,
                         Icon { name: "subpart" }
                         span { translate: "no", "{name}" }
                         if count > 1 {

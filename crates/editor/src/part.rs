@@ -1,9 +1,10 @@
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use ldraw::{Document, Drawn, FileKey, Line, LineId};
+use ldraw::{Checks, Document, Drawn, FileKey, Layer, Line, LineId};
 use serde::{Deserialize, Serialize};
-use tools::{Grip, Output, Selection, Setup, Tool};
+use tools::{Grip, Output, Select, Selection, Setup, Tool};
 
 use crate::Home;
 use crate::history::{History, Moment, Step};
@@ -28,6 +29,16 @@ pub struct Part {
     pub(crate) carried: Option<Document>,
     /// Whether it can go back and forward, if another window has its past.
     pub(crate) travels: Option<[bool; 2]>,
+    /// The lines that commands for lines work on.
+    pub(crate) marked: Vec<LineId>,
+    /// The line with the text cursor, and the byte in it.
+    pub(crate) cursor: Option<(LineId, usize)>,
+    /// Where the point is written that changes in all lines together: in which line, as which point of its shape.
+    pub(crate) together: Vec<(LineId, usize)>,
+    /// The selected line that the text showed last.
+    pub(crate) shown: Option<LineId>,
+    /// They follow the part whenever somebody asks for its issues.
+    pub(crate) checks: RefCell<Checks>,
 }
 
 /// Where a part is, and what is saved of it.
@@ -95,6 +106,11 @@ impl Part {
             drag: None,
             carried: None,
             travels: None,
+            marked: Vec::new(),
+            cursor: None,
+            together: Vec::new(),
+            shown: None,
+            checks: RefCell::default(),
         }
     }
 
@@ -158,6 +174,26 @@ impl Part {
         self.is_new() && crate::project::is_draft(self.name())
     }
 
+    /// Whether it can only be looked at, like all files of the official library.
+    pub fn is_read_only(&self) -> bool {
+        self.file.layer == Layer::Official
+    }
+
+    /// The lines that commands for lines work on: those of the text cursor, or what was selected after that.
+    pub fn marked(&self) -> &[LineId] {
+        &self.marked
+    }
+
+    /// Whether a point changes in all lines together, see [`Editor::tie_point`](crate::Editor::tie_point).
+    pub fn ties_point(&self) -> bool {
+        !self.together.is_empty()
+    }
+
+    /// The lines with that point, and as which point of their shape.
+    pub fn tied_points(&self) -> &[(LineId, usize)] {
+        &self.together
+    }
+
     /// The part as it is now.
     pub const fn document(&self) -> &Document {
         &self.history.now().document
@@ -208,21 +244,56 @@ impl Part {
         }
     }
 
+    /// Makes a change that says itself what is selected after it.
+    pub(crate) fn change_to(&mut self, document: Document, added: &[LineId], select: Select, step: Step) {
+        let selection = match select {
+            Select::Same => self.selection().clone(),
+            Select::Added => Selection { lines: added.iter().copied().collect(), ..Selection::default() },
+            Select::These(selection) => {
+                self.marked = selection.lines.iter().copied().collect();
+                selection
+            }
+        };
+        self.change(Moment { document, selection }, step);
+    }
+
     /// The one way in which a part changes. Whoever is moving something in it takes hold again.
     pub(crate) fn change(&mut self, mut next: Moment, step: Step) {
         let Moment { document, selection } = &mut next;
         selection.lines.retain(|id| document.position(*id).is_some());
         selection.inside.retain(|(id, _)| document.position(*id).is_some());
         (self.drag, self.carried) = (None, None);
+        let before = self.document().clone();
         self.history.change(next, self.filing.home.clone(), step);
-        self.version += 1;
+        self.settle(&before);
     }
 
     /// Goes to another moment that was there before, also with its file.
     pub(crate) fn travel(&mut self, go: impl FnOnce(&mut History) -> bool) -> bool {
         (self.drag, self.carried) = (None, None);
+        let before = self.document().clone();
         let went = go(&mut self.history);
-        self.version += u64::from(went);
+        if went {
+            self.settle(&before);
+        }
         went
+    }
+
+    /// Lets everything that belongs to lines fit the part as it is now.
+    fn settle(&mut self, before: &Document) {
+        let now = &self.history.now().document;
+        self.marked.retain(|line| now.position(*line).is_some());
+        // Without its line, the text cursor goes to what is there instead, or else to the line before, as in the text.
+        let lost = self.cursor.filter(|(line, _)| now.position(*line).is_none());
+        if let Some(at) = lost.and_then(|(line, _)| before.position(line)) {
+            let instead = now.changed_ranges(before).into_iter().find(|(old, _)| old.contains(&at));
+            let at = instead.map_or(0, |(_, new)| new.start.saturating_sub(usize::from(new.is_empty())));
+            self.cursor = now.line_at(at).map(|line| (line.id(), 0));
+            if self.marked.is_empty() {
+                self.marked.extend(self.cursor.map(|(line, _)| line));
+            }
+        }
+        self.check_tie();
+        self.version += 1;
     }
 }

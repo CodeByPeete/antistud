@@ -5,8 +5,15 @@ use js_sys::{Array, Reflect, Uint8Array};
 use wasm_bindgen::prelude::*;
 use web_sys::{FileSystemDirectoryHandle, FileSystemFileHandle, FileSystemHandle};
 
+/// The date of today, as `2024-12-31`.
+pub fn today() -> String {
+    let now = js_sys::Date::new_0();
+    format!("{:04}-{:02}-{:02}", now.get_full_year(), now.get_month() + 1, now.get_date())
+}
+
 #[wasm_bindgen(module = "/js/device.js")]
 extern "C" {
+    pub fn beside(file: &str) -> String;
     #[wasm_bindgen(catch)]
     pub async fn files(folder: &FileSystemDirectoryHandle) -> Result<Vec<String>, Failed>;
     #[wasm_bindgen(catch)]

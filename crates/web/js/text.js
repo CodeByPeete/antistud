@@ -1,209 +1,301 @@
-// The text editor: shows the lines of a part and tells what somebody types. The part itself lives in the editor; this
-// never changes anything by itself, and its own undo is off.
-import { Annotation, EditorState, RangeSet, StateEffect, StateField } from "@codemirror/state";
-import { Decoration, EditorView, GutterMarker, ViewPlugin, WidgetType, drawSelection } from "@codemirror/view";
-import { gutterLineClass, keymap, lineNumbers } from "@codemirror/view";
+// The text editor: shows the lines of a part and tells what somebody does there. The part itself lives in the editor;
+// this never changes anything by itself, and its own undo is off.
+import { Annotation, Compartment, EditorState, Prec } from "@codemirror/state";
+import { Decoration, EditorView, GutterMarker, ViewPlugin, drawSelection } from "@codemirror/view";
+import { gutter, hoverTooltip, keymap } from "@codemirror/view";
+import { acceptCompletion, autocompletion, completionStatus } from "@codemirror/autocomplete";
+import { moveCompletionSelection, selectedCompletion, startCompletion } from "@codemirror/autocomplete";
 import { defaultKeymap } from "@codemirror/commands";
 
 /** Marks changes that come from the editor and not from the person who types. */
 const outside = Annotation.define();
 
-/** One byte of marks for each line, see the constants below. */
-const setMarks = StateEffect.define();
-const HELD = 1;
-const NEW = 2;
-const PROBLEM = 4;
+const isControl = (event) => event.ctrlKey || event.metaKey;
 
-const marks = StateField.define({
-  create: () => new Uint8Array(),
-  update(value, transaction) {
-    for (const effect of transaction.effects) if (effect.is(setMarks)) value = effect.value;
-    return value;
-  },
-});
-
-/** Calls `visit` with every line on the screen. */
-function visibleLines(view, visit) {
-  for (const { from, to } of view.visibleRanges) {
-    for (let at = from; at <= to; ) {
-      const line = view.state.doc.lineAt(at);
-      visit(line);
-      at = line.to + 1;
-    }
-  }
-}
-
-const lineMarks = [
-  [HELD, Decoration.line({ class: "line-held" })],
-  [NEW, Decoration.line({ class: "line-new" })],
-];
-
-class Swatch extends WidgetType {
-  constructor(colour) {
+/** The number of a line. */
+class LineNumber extends GutterMarker {
+  constructor(number, elementClass = "") {
     super();
-    this.colour = colour;
+    Object.assign(this, { number, elementClass });
   }
   eq(other) {
-    return other.colour === this.colour;
+    return other.number === this.number && other.elementClass === this.elementClass;
   }
   toDOM() {
-    const chip = document.createElement("i");
-    chip.className = "chip";
-    chip.style.background = this.colour;
-    return chip;
+    return document.createTextNode(this.number);
   }
 }
 
-const token = (name) => Decoration.mark({ class: `token-${name}` });
-const [COMMENT, TYPE, WORD, FILE] = ["comment", "type", "word", "file"].map(token);
-
-/** Which words of a line look different: `[from, to, look]`. `colour` gives the CSS colour of a colour number. */
-function* tokens(text, colour) {
-  const words = [...text.matchAll(/\S+/g)].map((word) => [word.index, word.index + word[0].length, word[0]]);
-  if (!words.length) return;
-  const [[start, end, type], second] = words;
-  if (type === "0") {
-    if (second && /^(!|BFC$|STEP$)/.test(second[2])) {
-      yield [start, end, COMMENT];
-      yield [second[0], second[1], WORD];
-      if (words[2]) yield [words[2][0], text.length, COMMENT];
-    } else yield [start, text.length, COMMENT];
-  } else if (/^[1-5]$/.test(type)) {
-    yield [start, end, TYPE];
-    const paint = second && colour(second[2]);
-    if (paint) yield [second[0], second[0], Decoration.widget({ widget: new Swatch(paint) })];
-    if (type === "1" && words[14]) yield [words[14][0], text.length, FILE];
-  }
-}
-
-const looks = (colour) =>
-  ViewPlugin.fromClass(
-    class {
-      constructor(view) {
-        this.decorations = this.build(view);
-      }
-      update(update) {
-        const hasNewMarks = update.startState.field(marks) !== update.state.field(marks);
-        if (update.docChanged || update.viewportChanged || hasNewMarks) this.decorations = this.build(update.view);
-      }
-      build(view) {
-        const all = view.state.field(marks);
-        const found = [];
-        visibleLines(view, (line) => {
-          for (const [bit, look] of lineMarks) if (all[line.number - 1] & bit) found.push(look.range(line.from));
-          for (const [from, to, look] of tokens(line.text, colour)) {
-            found.push(from === to ? look.range(line.from + from) : look.range(line.from + from, line.from + to));
+/** The looks of the lines on the screen and of their numbers, as the listener tells them. */
+function looks(listener) {
+  const lines = ViewPlugin.define(
+    (view) => {
+      const plugin = {
+        update() {
+          const { doc, selection } = view.state;
+          const current = selection.main.empty && doc.lineAt(selection.main.head).number;
+          const found = [];
+          this.numbers = new Map();
+          for (const { from } of view.viewportLineBlocks) {
+            const { number, text } = doc.lineAt(from);
+            const [line, ofNumber, ...tokens] = listener.look(number - 1, text);
+            this.numbers.set(from, new LineNumber(number, ofNumber));
+            found.push(Decoration.line({ class: line + (number === current ? "line-current" : "") }).range(from));
+            for (const [start, end, name, style] of tokens) {
+              const look = Decoration.mark({ class: name, attributes: style && { style } });
+              found.push(look.range(from + start, from + end));
+            }
           }
-        });
-        return Decoration.set(found, true);
-      }
+          this.decorations = Decoration.set(found, true);
+        },
+      };
+      plugin.update();
+      return plugin;
     },
     { decorations: (plugin) => plugin.decorations },
   );
-
-class NumberMark extends GutterMarker {
-  constructor(name) {
-    super();
-    this.elementClass = name;
-  }
+  const spacer = (view) => new LineNumber(view.state.doc.lines);
+  const numbers = gutter({
+    class: "cm-lineNumbers",
+    lineMarker: (view, { from }) => view.plugin(lines).numbers.get(from) ?? null,
+    lineMarkerChange: () => true,
+    initialSpacer: spacer,
+    updateSpacer: (_, { view }) => spacer(view),
+    domEventHandlers: {
+      // A line with its break, the second time without; with Ctrl everything up to that line.
+      mousedown(view, { from }, event) {
+        const { doc, selection } = view.state;
+        const line = doc.lineAt(from);
+        const { anchor, from: start, to } = selection.main;
+        const end = Math.min(line.to + 1, doc.length);
+        const isTaken = start === line.from && to === end;
+        const next = isControl(event)
+          ? { anchor, head: line.from < anchor ? line.from : end }
+          : { anchor: line.from, head: isTaken ? line.to : end };
+        view.dispatch({ selection: next, userEvent: "select.pointer" });
+        view.focus();
+        return true;
+      },
+    },
+  });
+  return [lines, numbers];
 }
-const numberMarks = [
-  [NEW, new NumberMark("number-new")],
-  [PROBLEM, new NumberMark("number-problem")],
-];
 
-const numbers = gutterLineClass.compute([marks, "doc"], (state) => {
-  const all = state.field(marks);
+/** What is selected: the first line and column, then the last ones. */
+const selected = ({ doc, selection: { main } }) =>
+  [main.from, main.to].flatMap((at) => {
+    const line = doc.lineAt(at);
+    return [line.number - 1, at - line.from];
+  });
+
+/** The line at a place of the page. */
+const lineUnder = (place, view) => view.state.doc.lineAt(view.posAtCoords(place, false)).number - 1;
+
+/** Whole lines that changed: `[from, to, text]`, the lines `from` to `to` (without `to`) of before now read `text`. */
+function changedLines({ changes, startState: { doc: before }, state: { doc: after } }) {
   const found = [];
-  for (let at = 0; at < Math.min(all.length, state.doc.lines); at++) {
-    if (!(all[at] & (NEW | PROBLEM))) continue;
-    const from = state.doc.line(at + 1).from;
-    for (const [bit, mark] of numberMarks) if (all[at] & bit) found.push(mark.range(from));
-  }
-  return RangeSet.of(found, true);
-});
+  changes.iterChangedRanges((fromA, toA, fromB, toB) => {
+    const from = [before.lineAt(fromA).number - 1, after.lineAt(fromB).number - 1];
+    const to = [before.lineAt(toA).number, after.lineAt(toB).number];
+    const last = found.at(-1);
+    // Several cursors may be in one line.
+    if (last && (from[0] < last.to[0] || from[1] < last.to[1])) last.to = to;
+    else found.push({ from, to });
+  });
+  return found.map(({ from, to }) => [
+    from[0],
+    to[0],
+    after.sliceString(after.line(from[1] + 1).from, after.line(to[1]).to, "\n"),
+  ]);
+}
 
-/**
- * Puts a text editor into an element.
- *
- * `typed(from, to, text, joins)` is told that the lines `from` to `to` (without `to`) now read `text`; `joins` says
- * whether it goes on with the typing before. `moved(from, to)` is told on which lines the cursor or selection is when
- * a person put it there. `colour(word)` gives the CSS colour of a colour number, or nothing.
- */
+/** The change that turns one text into another, without what both begin and end with, so that a cursor there stays. */
+function trimmed(from, old, now) {
+  const most = Math.min(old.length, now.length);
+  let start = 0;
+  while (start < most && old[start] === now[start]) start++;
+  let end = 0;
+  while (end < most - start && old.at(-1 - end) === now.at(-1 - end)) end++;
+  return { from: from + start, to: from + old.length - end, insert: now.slice(start, now.length - end) };
+}
+
+/** The changes that turn a line into another one, word by word if it has as many. */
+function rewrite({ from, text }, now) {
+  const [old, next] = [text, now].map((text) => text.split(/(\s+)/));
+  if (old.length !== next.length) return [trimmed(from, text, now)];
+  return old.flatMap((piece, index) => {
+    const start = from;
+    from += piece.length;
+    return piece === next[index] ? [] : [{ from: start, to: from, insert: next[index] }];
+  });
+}
+
+/** Up to this many lines are rewritten word by word. */
+const MOST_REWRITTEN = 500;
+
+/** The changes for one of `Text.update`. */
+function changesFor(doc, [from, to, text]) {
+  const lines = text?.split("\n") ?? [];
+  if (lines.length === to - from && lines.length <= MOST_REWRITTEN) {
+    return lines.flatMap((line, at) => rewrite(doc.line(from + at + 1), line));
+  }
+  if (lines.length && to > from) {
+    const start = doc.line(from + 1).from;
+    return [trimmed(start, doc.sliceString(start, doc.line(to).to), text)];
+  }
+  // Whole lines come and go with the break before them, and at the top with the one behind.
+  if (from > 0) return [{ from: doc.line(from).to, to: doc.line(to).to, insert: ["", ...lines].join("\n") }];
+  return [{ from: 0, to: doc.line(to + 1).from, insert: [...lines, ""].join("\n") }];
+}
+
+/** Typing of one kind at the same place goes on with the step before. */
+const GOES_ON = ["input.type", "delete.backward", "delete.forward"];
+
+/** Takes the suggestion that is chosen, or else the first one. */
+const take = (view) =>
+  completionStatus(view.state) === "pending" ||
+  ((selectedCompletion(view.state) || moveCompletionSelection(true)(view)) && acceptCompletion(view));
+
+function extensions(label, listener, locked) {
+  let last = null;
+  const told = EditorView.updateListener.of((update) => {
+    const { docChanged, selectionSet, state, transactions } = update;
+    if (!docChanged && !selectionSet) return;
+    const own = transactions.filter((transaction) => !transaction.annotation(outside));
+    const isKind = (kind) => own.length && own.every((transaction) => transaction.isUserEvent(kind));
+    let now = null;
+    if (docChanged && own.length) {
+      const changed = changedLines(update);
+      const kind = GOES_ON.find(isKind);
+      now = kind && [kind, ...changed.map(([from]) => from)].join();
+      listener.typed(changed, Boolean(now) && now === last);
+    }
+    last = now;
+    const { head, to } = state.selection.main;
+    listener.placed(selected(state), head === to, own.length > 0);
+  });
+
+  const complete = ({ state, pos, explicit }) => {
+    const line = state.doc.lineAt(pos);
+    const column = pos - line.from;
+    const [start, ...found] = listener.complete(line.number - 1, line.text, column);
+    if (!found.length || (!explicit && start === column)) return null;
+    const options = found.map(([label, detail]) => ({ label, detail }));
+    return { from: line.from + start, options, filter: false };
+  };
+
+  const showLinks = (event, view) => {
+    view.dom.parentElement.classList.toggle("follows", isControl(event) && event.shiftKey);
+  };
+  /** Says why nothing can be changed, if nothing can. */
+  const isRefused = ({ state }) => {
+    if (state.readOnly) listener.refused();
+    return state.readOnly;
+  };
+  const handlers = Prec.high(
+    EditorView.domEventHandlers({
+      keydown(event, view) {
+        showLinks(event, view);
+        const closesList = event.key === "Escape" && completionStatus(view.state) === "active";
+        return !event.isComposing && !closesList && listener.press(event);
+      },
+      keyup: showLinks,
+      mousemove: showLinks,
+      mousedown(event, view) {
+        if (!isControl(event) || !event.shiftKey) return false;
+        listener.follow(lineUnder(event, view));
+        return true;
+      },
+      beforeinput: (_, view) => isRefused(view),
+      // Files are for the page.
+      drop: (event) => event.dataTransfer.files.length > 0,
+    }),
+  );
+
+  const tip = hoverTooltip((view, pos) => {
+    const textContent = listener.about(view.state.doc.lineAt(pos).number - 1);
+    const dom = Object.assign(document.createElement("div"), { className: "tip", textContent });
+    return textContent ? { pos, create: () => ({ dom }) } : null;
+  });
+
+  return [
+    looks(listener),
+    drawSelection(),
+    told,
+    handlers,
+    tip,
+    locked.of(EditorState.readOnly.of(false)),
+    autocompletion({ override: [complete], selectOnOpen: false, interactionDelay: 0, icons: false }),
+    keymap.of([
+      { key: "Tab", run: take },
+      { key: "Enter", run: ({ state }) => !state.readOnly && listener.enter() },
+      ...defaultKeymap,
+    ]),
+    EditorState.allowMultipleSelections.of(true),
+    // Only spaces are between words, so that `-1.5` is one.
+    EditorState.languageData.of(() => [{ wordChars: "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~" }]),
+    EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "false" }),
+  ];
+}
+
+/** A text editor in an element. It tells a `Listener` (see `src/text/lines.rs`) everything that somebody does. */
 export class Text {
-  constructor(parent, label, typed, moved, colour) {
-    let last = null;
-    const listener = EditorView.updateListener.of((update) => {
-      const own = update.transactions.filter((transaction) => !transaction.annotation(outside));
-      if (!own.length) return;
-      if (update.docChanged) {
-        const ranges = [];
-        update.changes.iterChangedRanges((fromA, toA, fromB, toB) => ranges.push([fromA, toA, fromB, toB]));
-        const [before, after] = [update.startState.doc, update.state.doc];
-        const types = own.every((transaction) => transaction.isUserEvent("input.type"));
-        // From the end, so that the positions of the others stay right.
-        for (const [fromA, toA, fromB, toB] of ranges.reverse()) {
-          const from = before.lineAt(fromA).number - 1;
-          const text = after.sliceString(after.lineAt(fromB).from, after.lineAt(toB).to, "\n");
-          typed(from, before.lineAt(toA).number, text, types && last === from);
-          last = types ? from : null;
-        }
-      } else last = null;
-      if (update.docChanged || update.selectionSet) {
-        const { from, to } = update.state.selection.main;
-        moved(update.state.doc.lineAt(from).number - 1, update.state.doc.lineAt(to).number);
-      }
-    });
-    this.view = new EditorView({
-      parent,
-      state: EditorState.create({
-        extensions: [
-          marks,
-          lineNumbers(),
-          numbers,
-          drawSelection(),
-          looks(colour),
-          listener,
-          keymap.of(defaultKeymap),
-          EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "false" }),
-        ],
-      }),
-    });
+  constructor(parent, label, listener) {
+    this.locked = new Compartment();
+    this.empty = EditorState.create({ extensions: extensions(label, listener, this.locked) });
+    this.view = new EditorView({ parent, state: this.empty });
+  }
+
+  #dispatch(change) {
+    this.view.dispatch({ ...change, annotations: outside.of(true) });
+  }
+
+  /** What is shown now, with the cursor and the place, for `restore`. */
+  keep() {
+    return { state: this.view.state, scroll: this.view.scrollSnapshot() };
+  }
+
+  /** Shows again what was kept, or an empty text. */
+  restore(kept) {
+    this.view.setState(kept?.state ?? this.empty);
+    this.#dispatch({ selection: this.view.state.selection, effects: kept?.scroll ?? [] });
   }
 
   /**
-   * Makes changes `[from, to, text]`: the lines `from` to `to` (without `to`) give way to the lines in `text`, or to
-   * nothing if it is null.
+   * Makes changes `[from, to, text]`, where the lines `from` to `to` (without `to`) give way to the lines in `text`, or
+   * to nothing if it is null. Then it asks again how everything looks.
    */
-  replace(changes) {
+  update(changes, isLocked) {
+    const { doc, readOnly } = this.view.state;
+    const lock = isLocked === readOnly ? [] : this.locked.reconfigure(EditorState.readOnly.of(isLocked));
+    this.#dispatch({ changes: changes.flatMap((change) => changesFor(doc, change)), effects: lock });
+    this.view.requestMeasure();
+  }
+
+  /** What is selected: the first line and column, then the last ones. */
+  selection() {
+    return selected(this.view.state);
+  }
+
+  /** Selects some text and shows it in the middle. */
+  select(...ends) {
     const { doc } = this.view.state;
-    const change = ([from, to, text]) => {
-      const start = (line) => doc.line(line + 1).from;
-      if (text !== null && from < to) return { from: start(from), to: doc.line(to).to, insert: text };
-      if (text !== null) {
-        const isEnd = from === doc.lines;
-        return isEnd ? { from: doc.length, insert: `\n${text}` } : { from: start(from), insert: `${text}\n` };
-      }
-      if (to < doc.lines) return { from: start(from), to: start(to) };
-      return { from: from > 0 ? doc.line(from).to : 0, to: doc.length };
-    };
-    this.view.dispatch({ changes: changes.map(change), annotations: outside.of(true) });
+    const [anchor, head] = [ends.slice(0, 2), ends.slice(2)].map(([number, column]) => {
+      const line = doc.line(Math.min(number + 1, doc.lines));
+      return Math.min(line.from + column, line.to);
+    });
+    const effects = EditorView.scrollIntoView(head, { y: "center" });
+    this.#dispatch({ selection: { anchor, head }, effects });
   }
 
-  /** Sets the marks of all lines. */
-  mark(bytes) {
-    this.view.dispatch({ effects: setMarks.of(bytes), annotations: outside.of(true) });
+  /** The line at a place of the page. */
+  lineAt(x, y) {
+    return lineUnder({ x, y }, this.view);
   }
 
-  /** Scrolls so that a line is in the middle. */
-  show(line) {
-    const { doc } = this.view.state;
-    const at = doc.line(Math.min(line + 1, doc.lines)).from;
-    this.view.dispatch({ effects: EditorView.scrollIntoView(at, { y: "center" }), annotations: outside.of(true) });
-  }
-
-  /** Takes the editor off the page. */
-  remove() {
-    this.view.destroy();
+  /** Lets the keys go here, and offers what can be written at the cursor if wanted. */
+  focus(suggests) {
+    this.view.focus();
+    if (suggests) startCompletion(this.view);
   }
 }

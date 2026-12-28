@@ -6,17 +6,22 @@ use std::path::Path;
 use std::task::{Context, Poll, Waker};
 
 use editor::{
-    Author, Editor, Entry, Home, LICENCES, Memory, News, OwnColours, Packs, Part, Preference, Problem, Recent, Request,
+    Command, Editor, Entry, Group, Home, Memory, News, OwnColours, Packs, Part, Preference, Problem, Recent, Request,
     Settings, Shelves, Step, Store, StoreError, Viewing, WrongName, commands, entries, extract, file_content,
     needed_files, read_stl, shortcut_target, spread, users, zip,
 };
-use ldraw::{Colour, Document, FileKey, Kind, Layer, LineId, Pattern};
+use ldraw::{Author, Colour, Document, FileKey, Kind, LICENCES, Layer, LineId, Pattern};
 use tools::{Selection, Setup};
 
 type Outcome = Result<(), Box<dyn Error>>;
 
 fn case(name: &str) -> Result<Vec<u8>, std::io::Error> {
     std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files").join(name))
+}
+
+/// The line of a header with one of the licences.
+fn licence(at: usize) -> String {
+    format!("0 !LICENSE {}", LICENCES[at])
 }
 
 fn ann() -> Author {
@@ -80,7 +85,7 @@ fn stl_files_become_the_same_triangles() -> Outcome {
             header[1..4],
             [&*format!("0 Name: {name}.dat"), "0 Author: Ann Example [annex]", "0 !LDRAW_ORG Unofficial_Part"]
         );
-        assert_eq!(header[4..8], [LICENCES[0], "", "0 BFC CERTIFY CCW", ""]);
+        assert_eq!(header[4..8], [&*licence(0), "", "0 BFC CERTIFY CCW", ""]);
     }
     Ok(())
 }
@@ -116,7 +121,7 @@ fn a_selection_becomes_a_file_with_the_same_lines() -> Outcome {
             &format!("0 Name: {prefix}piece.dat"),
             "0 Author: Ann Example [annex]",
             &format!("0 !LDRAW_ORG {header}"),
-            LICENCES[0],
+            &licence(0),
             "",
             "0 BFC CERTIFY CCW",
             "",
@@ -275,7 +280,7 @@ fn a_new_part_has_a_header_and_no_file() -> Outcome {
         "0 Name: s\\piece.dat",
         "0 Author: Ann Example [annex]",
         "0 !LDRAW_ORG Unofficial_Subpart",
-        LICENCES[1],
+        &licence(1),
         "",
         "0 BFC CERTIFY CCW",
     ];
@@ -482,7 +487,7 @@ fn looking_again_tells_what_is_new_and_what_is_gone() -> Outcome {
         let (from, path) = shelves.find(&file).ok_or(StoreError::Missing("b".into()))?;
         let known = Document::read(&from.read(&path).await?);
         editor.open_at(home(Layer::Project, &path), known);
-        editor.write(0..1, &["0 mine"], Step::New).map_err(|error| StoreError::Failed(error.to_string()))?;
+        editor.write(&[(0..1, vec!["0 mine"])], Step::New).map_err(|error| StoreError::Failed(error.to_string()))?;
 
         store.write("parts/d.dat", b"0 d").await?;
         store.remove("parts/B.dat").await?;
@@ -544,6 +549,14 @@ fn a_key_does_only_one_thing() -> Outcome {
     for fixed in ["Num5", "ArrowUp", "Alt+ArrowLeft", "Ctrl+C"] {
         assert!(settings.set_keys(&save, vec![fixed.into()]).is_err(), "{fixed}");
     }
+    // The same keys may do something else in the text, where letters and the cursor need theirs.
+    let comment = command("toggle-comment")?;
+    settings.set_keys(&comment, vec!["Ctrl+O".into()])?;
+    assert_eq!(settings.text_command("Ctrl+O").map(|command| command.id), Some("toggle-comment"));
+    assert_eq!(settings.command("Ctrl+O").map(|command| command.id), Some("open"));
+    for fixed in ["a", "Shift+ArrowUp", "Enter", "Ctrl+V", "Alt+F"] {
+        assert!(settings.set_keys(&comment, vec![fixed.into()]).is_err(), "{fixed}");
+    }
     settings.set_keys(&open, vec!["F9".into()])?;
     settings.set_keys(&save, vec!["Ctrl+O".into()])?;
     assert_eq!(settings.command("Ctrl+O").map(|command| command.id), Some("save"));
@@ -558,7 +571,9 @@ fn a_key_does_only_one_thing() -> Outcome {
     let settings = Settings::read(settings.write().as_bytes()).ok_or("unreadable")?;
     assert_eq!(settings.command("Ctrl+Z").map(|command| command.id), Some("undo"));
     assert_eq!(settings.command("Ctrl+S").map(|command| command.id), Some("save"));
-    let all: Vec<&str> = commands().flat_map(|command| command.keys).copied().collect();
+    // Commands for the text have keys of their own.
+    let own = |command: Command| command.keys.iter().map(move |key| (command.group == Group::Text, *key));
+    let all: Vec<_> = commands().flat_map(own).collect();
     assert_eq!(all.iter().collect::<BTreeSet<_>>().len(), all.len());
     Ok(())
 }
@@ -681,7 +696,7 @@ fn a_part_knows_what_is_not_saved() -> Outcome {
     editor.run_with(&mut viewing, "rename", &setup([("name", "b")]))?;
     assert!(editor.parts()[0].is_changed());
     assert_eq!(texts(editor.parts()[0].document())[1], "0 Name: b.dat");
-    editor.write(0..1, &["0 mine"], Step::New)?;
+    editor.write(&[(0..1, vec!["0 mine"])], Step::New)?;
     editor.run(&mut viewing, "revert")?;
     let now = &editor.parts()[0];
     assert_eq!((now.name(), now.is_changed(), texts(now.document())[0]), ("a.dat", false, "0 a"));
@@ -913,7 +928,7 @@ fn what_somebody_else_does_meanwhile_ends_carrying_and_moving() -> Outcome {
     editor.open_at(home(Layer::Project, "parts/a.dat"), Document::parse("0 a\n2 24 0 0 0 1 0 0"));
     let to = mesh::Vector(["1".parse()?, "0".parse()?, "0".parse()?]);
     editor.carry("box.dat", to)?;
-    editor.write(0..1, &["0 theirs"], Step::New)?;
+    editor.write(&[(0..1, vec!["0 theirs"])], Step::New)?;
     editor.put_down(false);
     assert_eq!(texts(editor.part().ok_or("no part")?.document())[0], "0 theirs");
     editor.run(&mut viewing, "undo")?;
@@ -923,7 +938,7 @@ fn what_somebody_else_does_meanwhile_ends_carrying_and_moving() -> Outcome {
     editor.select(Selection { lines, ..Selection::default() })?;
     editor.grab()?;
     editor.drag(&mesh::Placement::at(to))?;
-    editor.write(0..1, &["0 theirs"], Step::New)?;
+    editor.write(&[(0..1, vec!["0 theirs"])], Step::New)?;
     assert_eq!(editor.drag(&mesh::Placement::at(to)), Err(Problem::NothingSelected));
     assert_eq!(texts(editor.part().ok_or("no part")?.document()), ["0 theirs", "2 24 1 0 0 2 0 0"]);
     Ok(())
