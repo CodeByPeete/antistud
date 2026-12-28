@@ -30,6 +30,7 @@ pub use issue::{Detail, Issue, IssueKind, Repair, Severity};
 pub use library::{Definition, FileKey, Found, Layer, Library};
 pub use meaning::{Backdrop, Constant, Facing, Fault, Meaning, Point, Reference, Shape, ShapeKind, with_all_axes};
 pub use outline::{Audience, Drawn, Item, Outline};
+pub use parse::is_flat;
 pub use repair::fix;
 pub use solid::{
     Compiled, Detail as SolidDetail, Form, Operation as SolidOperation, Origin, Setting as SolidSetting, Solid,

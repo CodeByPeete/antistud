@@ -51,15 +51,14 @@ impl Slice {
         seen.filter(|seen| !turn(seen.flat).is_zero())
     }
 
-    /// The pieces of a triangle that a triangle of the stencil covers.
-    fn pieces(&self, colour: Colour, stencil: &Seen, target: &Seen) -> impl Iterator<Item = Shape> {
+    /// The pieces of a triangle that a triangle of the stencil covers, with the same front.
+    fn covered(colour: Colour, stencil: &Seen, target: &Seen) -> impl Iterator<Item = Shape> {
         let corners = overlap(stencil.flat, target.flat).into_iter().filter_map(|corner| target.point_at(corner));
-        let corners: Vec<Point> = corners.collect();
-        let [.., away] = self.view.matrix.columns();
+        let (corners, front) = (corners.collect::<Vec<Point>>(), Vector::normal(target.corners));
         (2..corners.len()).filter_map(move |at| {
             let [a, b, c] = [0, at - 1, at].map(|at| corners[at]);
-            let faces_away = Vector::normal([a, b, c]).dot(away).is_negative();
-            finished(Shape::triangle(colour, if faces_away { [a, c, b] } else { [a, b, c] }))
+            let is_flipped = Vector::normal([a, b, c]).dot(front).is_negative();
+            finished(Shape::triangle(colour, if is_flipped { [a, c, b] } else { [a, b, c] }))
         })
     }
 }
@@ -79,7 +78,7 @@ impl Operation for Slice {
             let Some(Piece { shape, .. }) = draft.get(*stencil) else { continue };
             for stencil in self.seen(*stencil, shape) {
                 for target in tree.beside(&stencil.flat, 0.0).into_iter().map(|at| &targets[at]) {
-                    let mut pieces = self.pieces(shape.colour, &stencil, target).peekable();
+                    let mut pieces = Self::covered(shape.colour, &stencil, target).peekable();
                     if pieces.peek().is_some() {
                         cut.entry(target.shape).or_default().extend(pieces);
                     }

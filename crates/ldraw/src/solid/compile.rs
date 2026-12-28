@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use decimal::Decimal;
+use mesh::crossing::triangles;
 use mesh::{Matrix, Placement, Reduction, Sweep, Triangle, Vector};
 
 use super::{Form, Setting, Solid, swept};
@@ -39,6 +40,8 @@ pub struct Compiled {
     body: mesh::Solid<Origin>,
     /// Nothing if the file wants the triangles as they come from the calculation.
     reduction: Option<Reduction>,
+    /// Whether the part counts corners clockwise there.
+    clockwise: bool,
 }
 
 impl Compiled {
@@ -47,11 +50,12 @@ impl Compiled {
         self.body.triangles().map(|(corners, origin)| (corners.map(rough), origin))
     }
 
-    /// Its triangles for the part file: as few as possible, unless the file doesn't want that.
+    /// Its triangles for the part file, in the place of its line: as few as possible, unless the file doesn't want that.
     pub fn reduced(&self) -> Vec<(Triangle, Colour)> {
         let body = self.body.marked(|origin| origin.colour);
         let triangles = self.reduction.map_or_else(|| body.triangles().collect(), |limits| limits.triangles(&body));
-        triangles.into_iter().map(|(corners, colour)| (corners.map(rough), colour)).collect()
+        let written = |[a, b, c]: Triangle| if self.clockwise { [c, b, a] } else { [a, b, c] };
+        triangles.into_iter().map(|(corners, colour)| (written(corners.map(rough)), colour)).collect()
     }
 }
 
@@ -66,12 +70,19 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
     let lines: Vec<_> = document.lines().collect();
     let mut bodies: HashMap<&str, mesh::Solid<Origin>> = HashMap::new();
     let mut shown = Vec::new();
-    let mut size = 0;
+    let (mut size, mut clockwise) = (0, None);
     let (mut segments, mut tolerance, mut sweep) = (16, 1e-3, Sweep::default());
     // How triangles are reduced is settled for the whole file, also for the lines before.
     let (mut reduction, mut is_raw) = (Reduction { join: 0.1, gap: 0.1, straightness: 0.9999 }, false);
     for (at, line) in lines.iter().enumerate() {
-        let Meaning::Solid(solid) = line.meaning() else { continue };
+        let solid = match line.meaning() {
+            Meaning::Solid(solid) => solid,
+            Meaning::Facing(facing) => {
+                clockwise = facing.clockwise_after(clockwise);
+                continue;
+            }
+            _ => continue,
+        };
         let (name, body) = match &**solid {
             Solid::Setting(setting) => {
                 match *setting {
@@ -104,12 +115,21 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
                             .collect();
                         let surfaces = shapes.iter().filter(|shape| shape.kind().is_face()).map(|shape| {
                             let colour = if shape.colour == Colour::MAIN { own.colour } else { shape.colour };
-                            (shape.points().iter().map(|point| point.real()).collect(), Origin { colour, ..own })
+                            let mut corners: Vec<_> = shape.points().iter().map(|point| point.real()).collect();
+                            // The front of a body is outside, however the part counts corners.
+                            if clockwise == Some(true) {
+                                corners.reverse();
+                            }
+                            (corners, Origin { colour, ..own })
                         });
+                        // Surfaces with four corners don't have to be flat.
+                        let halves = |(corners, origin): (Vec<Vector>, Origin)| {
+                            triangles(&corners).map(|half| (half.to_vec(), origin)).collect::<Vec<_>>()
+                        };
                         // Lines that make no sense as paths and shapes make nothing.
                         let swept = (*form == Form::Extrusion).then(|| swept(shapes.iter().copied(), &sweep).ok());
                         let swept = swept.flatten().unwrap_or_default().faces.into_iter().map(|corners| (corners, own));
-                        mesh::Solid::new(surfaces.chain(swept).flat_map(|(corners, origin)| flat(corners, origin)))
+                        mesh::Solid::new(surfaces.chain(swept).flat_map(halves))
                     }
                 };
                 (name, body.placed(&fine(placement, FINE)))
@@ -132,7 +152,7 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
             Solid::Compile(name) => {
                 if let Some(body) = bodies.get(&**name).filter(|body| size + body.size() <= MOST_FACES) {
                     size += body.size();
-                    shown.push((line.id(), body.clone()));
+                    shown.push((line.id(), body.clone(), clockwise == Some(true)));
                 }
                 continue;
             }
@@ -144,7 +164,7 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
         }
     }
     let reduction = (!is_raw).then_some(reduction);
-    shown.into_iter().map(|(line, body)| Compiled { line, body, reduction }).collect()
+    shown.into_iter().map(|(line, body, clockwise)| Compiled { line, body, reduction, clockwise }).collect()
 }
 
 /// Where a body is put in the units of the calculation, if its own coordinates are so many times smaller than those.
@@ -175,13 +195,4 @@ fn following<'a>(lines: impl Iterator<Item = &'a Meaning>, form: Form) -> impl I
         }
     });
     shapes.flatten()
-}
-
-/// Halves of surfaces with four corners, which don't have to be flat.
-fn flat(corners: Vec<Vector>, origin: Origin) -> impl Iterator<Item = (Vec<Vector>, Origin)> {
-    let halves = match corners[..] {
-        [a, b, c, d] => vec![vec![a, b, c], vec![c, d, a]],
-        _ => vec![corners],
-    };
-    halves.into_iter().map(move |corners| (corners, origin))
 }

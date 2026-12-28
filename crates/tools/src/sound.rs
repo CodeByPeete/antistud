@@ -32,14 +32,10 @@ pub(crate) fn finished(shape: Shape) -> Option<Shape> {
 /// Whether two sides of a surface lie on one line.
 pub(crate) fn is_line(corners: &[Point]) -> bool {
     let count = corners.len();
-    let angle = |at: usize| {
+    (0..count).any(|at| {
         let [before, here, after] = [at + count - 1, at, at + 1].map(|at| corners[at % count]);
-        (before - here).angle(after - here)
-    };
-    // As in the original the last angle follows from the others, which matters for quads that are dented or bent.
-    let known: Vec<f64> = (0..count - 1).map(angle).collect();
-    let last = 180.0 * (count - 2) as f64 - known.iter().sum::<f64>();
-    known.into_iter().chain([last]).any(|angle| !CORNER.contains(&angle))
+        !CORNER.contains(&(before - here).angle(after - here))
+    })
 }
 
 /// A point without the traces of calculation in its coordinates.

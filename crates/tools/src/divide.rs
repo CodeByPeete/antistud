@@ -9,6 +9,9 @@ use crate::rectangles::join_triangles;
 use crate::settings::{Kind, settings};
 use crate::tool::{Input, Operation, Output, Refusal, Select};
 
+/// Not more pieces than this are made at once.
+const MOST_PIECES: usize = 200_000;
+
 settings! {
     /// Cuts edges into equal parts, together with everything that shares them.
     pub struct SplitLines {
@@ -129,6 +132,8 @@ impl Operation for SplitLines {
         let between = at_points.filter(|edge| edge.iter().all(|corner| points.contains(corner)));
         let edges: HashSet<_> = of_shapes.chain(between).filter(|[a, b]| a != b).collect();
         Refusal::unless_selected(!edges.is_empty(), "lines, surfaces or both ends of an edge")?;
+        let sides: usize = edges.iter().map(|edge| draft.between(*edge).count()).sum();
+        Refusal::unless(sides * self.parts as usize <= MOST_PIECES, "These would be too many pieces")?;
         let first = draft.next();
         let shapes = cut_edges(&mut draft, &edges, &Cut::into_equal(self.parts));
         join_triangles(&mut draft, first);

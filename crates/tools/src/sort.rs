@@ -85,6 +85,10 @@ impl Operation for Sort {
                 let positions = || input.selection.lines.iter().filter_map(|id| document.position(*id));
                 let ends = positions().min().zip(positions().max());
                 let (first, last) = ends.ok_or_else(|| Refusal::NeedsSelection("lines".into()))?;
+                // What only says something about the next line takes that along.
+                let next =
+                    |at: &usize| Some(document.text_behind(*at)?.0).filter(|next| document.start_of(*next) <= *at);
+                let last = std::iter::successors(Some(last), next).last().unwrap_or(last);
                 document.start_of(first)..last + 1
             }
         };

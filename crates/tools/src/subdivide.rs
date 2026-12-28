@@ -85,13 +85,14 @@ impl Operation for Subdivide {
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
         let mut draft = Draft::new(input);
         let mut faces = Extent::Selection.faces(&draft)?;
-        let conditional = Extent::Part.shapes(&draft, |piece| piece.shape.kind() == ShapeKind::Conditional);
-        conditional.iter().for_each(|id| _ = draft.remove(*id));
         if self.into == Division::Triangles {
             faces = split_quads(&mut draft, faces);
             // A quad that counts as a line has no triangles, so it stays.
             faces.retain(|id| draft.get(*id).is_some_and(|face| face.shape.kind() == ShapeKind::Triangle));
+            Refusal::unless_selected(!faces.is_empty(), "surfaces")?;
         }
+        let conditional = Extent::Part.shapes(&draft, |piece| piece.shape.kind() == ShapeKind::Conditional);
+        conditional.iter().for_each(|id| _ = draft.remove(*id));
         let divided: BTreeSet<_> = faces.into_iter().collect();
         let moved = match self.into {
             Division::Quads => moves(&draft, &divided, by_quads),

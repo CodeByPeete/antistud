@@ -134,9 +134,10 @@ impl Halve {
 
     /// What a shape becomes. Shapes that are only a point are left out.
     fn pieces(&self, shape: &Shape, knife: &Knives) -> Vec<Shape> {
+        let shape = shape.clone().map(|point| self.snapped(point));
         let is_between = self.side(shape.ends()) == Half::Between;
-        let pieces = if self.cut && is_between { knife.cut(shape) } else { None };
-        let mut pieces = pieces.unwrap_or_else(|| vec![shape.clone()]);
+        let pieces = if self.cut && is_between { knife.cut(&shape) } else { None };
+        let mut pieces = pieces.unwrap_or_else(|| vec![shape]);
         pieces.iter_mut().flat_map(Shape::points_mut).for_each(|point| *point = self.snapped(*point));
         pieces.retain(|piece| {
             let keys: BTreeSet<_> = piece.ends().iter().map(|end| VertexKey::new(*end)).collect();
@@ -147,23 +148,21 @@ impl Halve {
 
     /// The lines that a line becomes, each with its side.
     fn sort(&self, line: &Line, knife: &Knives) -> Vec<(Half, String)> {
-        let start = if matches!(line.meaning(), Meaning::Textured(_)) { "0 !: " } else { "" };
         match Drawn::of(line.meaning()) {
             Some(Drawn::Shape(shape)) if can_cut(shape.kind()) => {
                 let pieces = self.pieces(shape, knife).into_iter().map(|mut piece| {
                     let side = self.side(piece.ends());
                     let colour = self.colour(side, piece.kind().is_face(), self.is_symmetric(piece.ends()));
                     piece.colour = colour.unwrap_or(piece.colour);
-                    (side, if piece == *shape { line.text().to_owned() } else { format!("{start}{piece}") })
+                    (side, if piece == *shape { line.text().to_owned() } else { line.with_drawn(piece) })
                 });
                 pieces.collect()
             }
             Some(Drawn::Reference(reference)) => {
                 let side = if is_stud(reference) { Half::Between } else { self.side(&[reference.placement.offset]) };
-                let coloured = self.colour(side, side == Half::Between, true).map(|colour| {
-                    let reference = Reference { colour, ..reference.clone() };
-                    format!("{start}{reference}")
-                });
+                let coloured = self
+                    .colour(side, side == Half::Between, true)
+                    .map(|colour| line.with_drawn(Reference { colour, ..reference.clone() }));
                 vec![(side, coloured.unwrap_or_else(|| line.text().to_owned()))]
             }
             _ if matches!(line.meaning(), Meaning::Faulty(Fault::SameEnds)) => vec![],

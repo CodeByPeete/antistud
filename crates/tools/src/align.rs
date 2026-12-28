@@ -1,7 +1,8 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, LineId, Meaning, Point, Reference};
+use ldraw::{Change, Line, LineId, Meaning, Point, Reference, Shape};
 use mesh::{Placement, VertexKey, groups};
 
 use crate::settings::{Axes, Kind, Start, Unit, choice, settings};
@@ -110,16 +111,23 @@ struct Things {
 
 impl Things {
     fn new(input: &Input<'_>, direction: Point, together: bool) -> Self {
-        let shapes = input.flattened().shapes;
-        let lines = shapes.chunk_by(|a, b| a.line == b.line).map(|drawn| (drawn[0].line, drawn));
-        let lines: Vec<_> = lines.filter(|(line, _)| input.selection.lines.contains(line)).collect();
-        let ends = |at: &usize| lines[*at].1.iter().flat_map(|placed| placed.shape.ends());
+        let mut files: HashMap<LineId, Vec<Point>> = HashMap::new();
+        for placed in input.flattened().shapes.iter().filter(|placed| placed.inside.is_some()) {
+            files.entry(placed.line).or_default().extend(placed.shape.ends());
+        }
+        let lines = input.document.lines().filter(|line| input.selection.lines.contains(&line.id()));
+        let points = |line: &Arc<Line>| match line.meaning().shape() {
+            Some(shape) => Some((line.id(), shape.ends().to_vec())),
+            None => files.remove_entry(&line.id()),
+        };
+        let lines: Vec<_> = lines.filter_map(points).collect();
+        let ends = |at: &usize| &lines[*at].1;
         let mut users: BTreeMap<VertexKey, BTreeSet<usize>> = BTreeMap::new();
         for at in (0..lines.len()).filter(|_| together) {
-            ends(&at).for_each(|point| _ = users.entry(VertexKey::new(*point)).or_default().insert(at));
+            ends(&at).iter().for_each(|point| _ = users.entry(VertexKey::new(*point)).or_default().insert(at));
         }
         let beside = |at: usize| {
-            let users = ends(&at).filter_map(|point| users.get(&VertexKey::new(*point)));
+            let users = ends(&at).iter().filter_map(|point| users.get(&VertexKey::new(*point)));
             users.flatten().copied().collect::<Vec<_>>()
         };
         let mut things = Self { lines: BTreeMap::new(), points: BTreeMap::new(), all: Vec::new() };
@@ -139,16 +147,16 @@ impl Things {
         let by = |thing: usize| direction * self.all[thing].by;
         let changes = input.document.lines().filter_map(|line| {
             let own = self.lines.get(&line.id());
-            match line.meaning() {
-                Meaning::Shape(shape) => {
+            match (line.meaning().shape(), line.meaning()) {
+                (Some(shape), _) => {
                     let new = (**shape).clone().map(|point| {
                         let thing = own.or_else(|| self.points.get(&VertexKey::new(point)));
                         thing.map_or(point, |thing| point + by(*thing))
                     });
-                    let change = |shape: ldraw::Shape| Change::Replace(line.id(), shape.to_string());
+                    let change = |shape: Shape| Change::Replace(line.id(), line.with_drawn(shape));
                     (new != **shape).then(|| sound(new).map_or(Change::Remove(line.id()), change))
                 }
-                Meaning::Reference(reference) => {
+                (None, Meaning::Reference(reference)) => {
                     let offset = reference.placement.offset + by(*own?);
                     let placement = Placement { offset, ..reference.placement };
                     let new = Reference { placement, ..(**reference).clone() };
@@ -233,7 +241,7 @@ impl Operation for SpaceEvenly {
             }
             None => {
                 let start = things.all[*first].from;
-                let end = things.all.iter().map(|thing| thing.to).max().unwrap_or_default();
+                let end = things.all[*last].to;
                 let filled = things.all.iter().fold(Decimal::ZERO, |sum, thing| sum + (thing.to - thing.from));
                 let gap = (end - start - filled).checked_div(steps).unwrap_or_default();
                 let mut next = things.all[*first].to + gap;

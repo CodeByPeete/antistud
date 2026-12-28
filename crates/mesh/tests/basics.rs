@@ -90,3 +90,22 @@ fn near_things_are_all_found() {
     assert_eq!(nearest(f64::INFINITY), (10..300).min_by(|a, b| far(a).total_cmp(&far(b))), "the first of the nearest");
     assert_eq!(nearest(0.0), None);
 }
+
+/// All links at once would need more than a gigabyte.
+#[test]
+fn many_things_that_are_all_linked_are_one_group() {
+    let count = 12_000;
+    let groups = mesh::groups(count, |_| 0..count);
+    assert_eq!(groups, [(0..count).collect::<Vec<_>>()]);
+}
+
+/// Far away from its middle the change of a shape is too small to calculate with.
+#[test]
+fn a_shape_that_changes_far_outside_of_its_way_stays_finite() {
+    let line = |from: [f64; 3], to: [f64; 3]| [Vector(from), Vector(to)];
+    let paths = [[line([0.0; 3], [0.0, 0.0, 10.0])], [line([10.0, 0.0, 0.0], [10.0, 0.0, 10.0])]];
+    let shape = [line([0.0; 3], [5.0, 5.0, 0.0])];
+    let profile = mesh::Profile { segments: &shape, direction: line([0.0; 3], [10.0, 0.0, 0.0]) };
+    let sweep = mesh::Sweep { curve: 100.0, centre: 10.0, ..mesh::Sweep::default() };
+    assert_eq!(sweep.along([&paths[0], &paths[1]], [profile; 2]).map(|swept| swept.faces.len()), Some(1));
+}

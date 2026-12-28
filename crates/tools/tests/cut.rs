@@ -679,3 +679,40 @@ fn find_overlaps() {
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
+
+/// The pieces show the same side as the surface they lie on, from wherever the stencil is seen.
+///
+/// proves: GEA-134
+#[test]
+fn pieces_keep_the_front_of_what_is_cut() {
+    for surface in ["3 16 0 0 1 0 10 1 10 0 1", "3 16 0 0 1 10 0 1 0 10 1"] {
+        let front = |text: &str| {
+            let fronts = shapes(text).into_iter().filter(|shape| shape.points()[0][2].to_f64() > 0.5);
+            let fronts = fronts.map(|shape| match shape.points() {
+                [a, b, c, ..] => Vector::normal([*a, *b, *c])[2].is_negative(),
+                _ => panic!("no surface"),
+            });
+            fronts.collect::<Vec<_>>()
+        };
+        let after = changed("slice", &format!("3 4 -1 -1 0 1 -1 0 0 1 0\n{surface}"), &[], 1, &[]);
+        assert_eq!(front(&after), front(surface), "{after}");
+    }
+}
+
+/// A corner that is moved onto the plane isn't across it any more.
+///
+/// proves: GEB-040
+#[test]
+fn what_is_snapped_to_the_plane_is_not_cut() {
+    let words = [("snap", "1"), ("cut", "true")];
+    let after = changed("halve", "3 16 0 0 -.5 10 0 5 0 10 5", &[], 0, &words);
+    let surfaces: Vec<_> = after.lines().filter(|line| line.starts_with('3')).collect();
+    assert_eq!(surfaces, ["3 16 0 0 0 10 0 5 0 10 5"]);
+}
+
+/// proves: GEA-131
+#[test]
+fn a_line_that_only_ends_on_a_surface_stays() {
+    let part = "2 24 0 0 0 0 5 0\n3 16 -10 0 -10 10 0 -10 0 0 10";
+    assert_eq!(changed("cut-crossing", part, &[], 1, &[]), part);
+}

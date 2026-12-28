@@ -67,3 +67,13 @@ fn sorts_lines() {
     assert_eq!(turned.0, [E, TURN, R, R].join("\n"));
     assert!(matches!(sorted(&text, &[], &[("range", "selection")]), Err(Refusal::NeedsSelection(_))));
 }
+
+/// Not even the last line of the range is parted from what it is for.
+///
+/// proves: GEA-178
+#[test]
+fn what_is_for_the_line_behind_the_range_goes_with_it() {
+    let text = [T16, TURN, "", R, E].join("\n");
+    let some = sorted(&text, &[0, 1], &[("range", "selection"), ("mixed", "true")]).unwrap();
+    assert_eq!(some.0, [TURN, "", R, T16, E].join("\n"));
+}

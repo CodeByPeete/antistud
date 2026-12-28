@@ -101,23 +101,29 @@ impl<'a> Selecting<'a> {
         Self { selection, shapes, files }
     }
 
+    /// Everything of these kinds that is `wanted`, by whether it is hidden and selected. Subparts are only taken as a
+    /// whole if all kinds are.
+    fn every(&self, kinds: Kinds, wanted: impl Fn(bool, bool) -> bool) -> Taken {
+        let has = |item: &Item| kinds.has(item.placed.shape.kind());
+        let whole = |file: &File| kinds == Kinds::ALL && !file.follows;
+        Taken {
+            shapes: self.which(|item| has(item) && wanted(item.is_hidden, item.is_held)),
+            files: self.which_files(|file| whole(file) && wanted(file.is_hidden, file.is_held)),
+            points: if kinds.points { self.points(|item| wanted(item.is_hidden, false)) } else { Vec::new() },
+        }
+    }
+
     /// Everything of these kinds. Subparts are only taken as a whole if all kinds are.
     pub fn all(&self, kinds: Kinds, with_hidden: bool) -> Selection {
-        let sees = |is_hidden: bool| with_hidden || !is_hidden;
-        let shapes = self.which(|item| kinds.has(item.placed.shape.kind()) && sees(item.is_hidden));
-        let files = self.which_files(|file| kinds == Kinds::ALL && !file.follows && sees(file.is_hidden));
-        let points = if kinds.points { self.points(|item| sees(item.is_hidden)) } else { Vec::new() };
-        self.selected(Taken { shapes, files, points })
+        self.selected(self.every(kinds, |is_hidden, _| with_hidden || !is_hidden))
     }
 
     /// Everything of these kinds that is shown and not selected.
     pub fn inverse(&self, kinds: Kinds) -> Selection {
-        let shapes = self.which(|item| kinds.has(item.placed.shape.kind()) && !item.is_hidden && !item.is_held);
-        let files = self.which_files(|file| kinds == Kinds::ALL && !file.follows && !file.is_hidden && !file.is_held);
-        let mut points = if kinds.points { self.points(|item| !item.is_hidden) } else { Vec::new() };
+        let mut taken = self.every(kinds, |is_hidden, is_held| !is_hidden && !is_held);
         let held = self.held_points();
-        points.retain(|point| !held.contains(&VertexKey::new(*point)));
-        self.selected(Taken { shapes, files, points })
+        taken.points.retain(|point| !held.contains(&VertexKey::new(*point)));
+        self.selected(taken)
     }
 
     /// Everything of these kinds in a colour that is selected.
@@ -432,6 +438,7 @@ impl<'a> Filter<'a> {
         file.is_hidden == self.growth.hidden
             && !self.growth.without_subparts
             && (!self.growth.same_colour || self.colours.contains(&file.colour))
+            && (!self.growth.same_kind || file.is_held || !file.shapes.is_empty())
     }
 
     /// Whether others are compared with a shape.

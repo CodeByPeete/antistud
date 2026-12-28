@@ -4,7 +4,7 @@ use ldraw::{Colour, Shape, ShapeKind};
 
 use crate::draft::{Draft, Extent, Pair, Piece, ShapeId};
 use crate::settings::settings;
-use crate::tool::{Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal};
 
 settings! {
     /// Turns the common side of two triangles, so that it joins their other corners.
@@ -18,7 +18,7 @@ fn turn(draft: &mut Draft, pair: &Pair) -> Vec<ShapeId> {
     let mut changed = pair.triangles.to_vec();
     let Some(colour) = draft.get(pair.triangles[0]).map(|piece| piece.shape.colour) else { return changed };
     for (id, corners) in pair.triangles.into_iter().zip([[first, second, third], [third, fourth, first]]) {
-        draft.swap(id, [Shape::triangle(colour, corners)]);
+        draft.change(id, Shape::triangle(colour, corners));
     }
     for line in draft.lines_between([b, d], ShapeKind::Conditional) {
         let Some(colour) = draft.get(line).map(|piece| piece.shape.colour) else { continue };
@@ -67,7 +67,7 @@ impl Operation for TurnDiagonal {
         for pair in &pairs {
             done.extend(turn(&mut draft, pair));
         }
-        let mut turned = 0;
+        let mut turned = Vec::new();
         for id in selected.into_iter().filter(|id| !done.contains(id)) {
             let Some(mut shape) = draft.get(id).map(|piece| piece.shape.clone()) else { continue };
             match shape.kind() {
@@ -75,10 +75,15 @@ impl Operation for TurnDiagonal {
                 ShapeKind::Line | ShapeKind::Conditional => shape.points_mut().swap(0, 1),
                 _ => continue,
             }
-            draft.swap(id, [shape]);
-            turned += 1;
+            draft.change(id, shape);
+            turned.push(id);
         }
-        let output = draft.finish(Select::Added).count(pairs.len(), "diagonal turned", "diagonals turned");
-        Ok(output.count(turned, "other shape begins at its next corner", "other shapes begin at their next corner"))
+        let select = draft.selecting(pairs.iter().flat_map(|pair| pair.triangles).chain(turned.iter().copied()));
+        let output = draft.finish(select).count(pairs.len(), "diagonal turned", "diagonals turned");
+        Ok(output.count(
+            turned.len(),
+            "other shape begins at its next corner",
+            "other shapes begin at their next corner",
+        ))
     }
 }

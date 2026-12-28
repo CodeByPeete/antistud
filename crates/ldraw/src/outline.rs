@@ -131,10 +131,7 @@ impl Outline {
             match meaning {
                 Meaning::Blank => continue,
                 Meaning::Facing(new) => {
-                    match new.certified {
-                        Some(false) => facing.clockwise = None,
-                        _ => facing.clockwise = new.clockwise.or(facing.clockwise),
-                    }
+                    facing.clockwise = new.clockwise_after(facing.clockwise);
                     facing.clipped = new.clipped.or(facing.clipped);
                 }
                 Meaning::Texture(command) => reach = outline.reach(command, reach),

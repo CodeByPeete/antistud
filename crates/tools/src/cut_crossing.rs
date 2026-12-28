@@ -56,10 +56,10 @@ impl Knives {
         let [start, end] = line.ends().try_into().ok()?;
         let hit = |face: &[Point]| triangles(face).find_map(|corners| piercing([start, end], corners));
         let mut stops: Vec<Point> = self.near(&[start, end]).filter_map(hit).collect();
+        stops.retain(|stop| ![start, end].map(VertexKey::new).contains(&VertexKey::new(*stop)));
         if stops.is_empty() {
             return None;
         }
-        stops.retain(|stop| ![start, end].map(VertexKey::new).contains(&VertexKey::new(*stop)));
         stops.sort_by_cached_key(|stop| (*stop - start).dot(end - start));
         stops.insert(0, start);
         stops.push(end);

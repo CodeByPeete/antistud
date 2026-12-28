@@ -1,6 +1,6 @@
 use ldraw::{Meaning, Outline, Shape, ShapeKind};
 
-use crate::adding::uncrossed;
+use crate::adding::{dent, uncrossed};
 use crate::draft::{Draft, Extent, ShapeId};
 use crate::rectangles::RECTANGLES;
 use crate::settings::{Kind, settings};
@@ -17,10 +17,14 @@ settings! {
     }
 }
 
-/// The two triangles of a quad, side by side even if it is crossed. A quad that is only a line has none.
+/// The two triangles of a quad, side by side even if it is crossed or has a dent. A quad that is only a line has none.
 fn halves(quad: &Shape) -> Option<[Shape; 2]> {
     let corners = <[_; 4]>::try_from(quad.points()).ok().filter(|_| quad.kind() == ShapeKind::Quad)?;
-    let [a, b, c, d] = uncrossed(corners);
+    let mut outline = uncrossed(corners);
+    // The line from the dent to the opposite corner is inside.
+    let dent = dent(&outline).unwrap_or_default();
+    outline.rotate_left(dent % 2);
+    let [a, b, c, d] = outline;
     (!is_line(&corners)).then(|| [[a, b, c], [c, d, a]].map(|corners| Shape::triangle(quad.colour, corners)))
 }
 

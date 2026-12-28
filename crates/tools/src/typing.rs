@@ -42,7 +42,8 @@ pub fn stepped(value: &str, kind: &Kind, steps: i32, length: Decimal) -> Option<
     };
     let value: Decimal = value.trim().parse().ok()?;
     let digits = step.stripped().scale().max(2);
-    Some(within((value + step * Decimal::from(steps)).round_places(digits), kind).to_string())
+    let moved = if steps == 0 { value } else { (value + step * Decimal::from(steps)).round_places(digits) };
+    Some(within(moved, kind).to_string())
 }
 
 /// How many digits an angle shows.
@@ -99,6 +100,7 @@ mod tests {
         assert_eq!(stepped("99.9", &LENGTH, 3, grid).unwrap(), "100");
         assert_eq!(stepped("1", &LENGTH, -1, Decimal::new(1, 4)).unwrap(), ".9999");
         assert_eq!(stepped("19", &COUNT, 5, grid).unwrap(), "20");
+        assert_eq!(stepped("1.23456789", &LENGTH, 0, grid).unwrap(), "1.23456789", "back at the start");
         assert_eq!(stepped("much", &LENGTH, 1, grid), None);
     }
 

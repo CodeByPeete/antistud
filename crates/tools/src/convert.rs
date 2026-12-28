@@ -2,7 +2,7 @@ use ldraw::{Shape, ShapeKind};
 
 use crate::draft::{Draft, Extent, Piece, ShapeId};
 use crate::settings::{choice, settings};
-use crate::tool::{Input, Operation, Output, Refusal, Select};
+use crate::tool::{Input, Operation, Output, Refusal};
 
 choice! {
     /// What lines become.
@@ -48,10 +48,9 @@ impl Operation for ConvertLines {
         Refusal::unless_selected(!lines.is_empty(), what)?;
         let new: Vec<_> = lines.into_iter().filter_map(|id| Some((id, convert(&draft, draft.get(id)?)?))).collect();
         Refusal::unless(!new.is_empty(), "None of the lines is where exactly two surfaces meet")?;
+        let select = draft.selecting(new.iter().map(|(id, _)| *id));
         let count = new.len();
-        for (id, shape) in new {
-            draft.swap(id, [shape]);
-        }
-        Ok(draft.finish(Select::Added).count(count, "line converted", "lines converted"))
+        new.into_iter().for_each(|(id, shape)| draft.change(id, shape));
+        Ok(draft.finish(select).count(count, "line converted", "lines converted"))
     }
 }

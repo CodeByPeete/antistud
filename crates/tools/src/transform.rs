@@ -16,6 +16,8 @@ const TURN: Kind =
 const TIMES: Kind = Kind::Whole { least: 1, most: 1000 };
 const FRAME_HELP: &str = "The origin and the axes that count: those of the part or of the handle.";
 const NEIGHBOURS_HELP: &str = "Shapes that share a point follow with it.";
+/// More lines than this don't become copies at once.
+const MOST_LINES: usize = 200_000;
 const COPY_HELP: &str = "What is selected stays, a copy changes.";
 
 choice! {
@@ -146,6 +148,8 @@ impl Placing {
         if grip.is_empty() {
             return Err(Refusal::NeedsSelection("what you want to change".into()));
         }
+        let is_possible = !self.copy || grip.len() * self.times as usize <= MOST_LINES;
+        Refusal::unless(is_possible, "These would be too many copies")?;
         // Files must not become flat, so they keep their size along an axis on which everything else gets one value.
         let mut files = by.matrix;
         for (axis, row) in files.0.iter_mut().enumerate().filter(|(_, row)| **row == Point::ZERO) {

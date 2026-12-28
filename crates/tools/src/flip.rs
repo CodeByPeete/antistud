@@ -21,15 +21,15 @@ impl Operation for Flip {
         let mut changes = Vec::new();
         let mut count = 0;
         for line in input.document.lines().filter(|line| input.selection.lines.contains(&line.id())) {
-            match line.meaning() {
-                Meaning::Shape(shape) => {
-                    let mut shape = (**shape).clone().flipped();
+            match (line.meaning().shape(), line.meaning()) {
+                (Some(shape), _) => {
+                    let mut shape = shape.flipped();
                     if matches!(shape.kind(), ShapeKind::Line | ShapeKind::Conditional) {
                         shape.points_mut().swap(0, 1);
                     }
-                    changes.push(Change::Replace(line.id(), shape.to_string()));
+                    changes.push(Change::Replace(line.id(), line.with_drawn(shape)));
                 }
-                Meaning::Reference(reference) => {
+                (None, Meaning::Reference(reference)) => {
                     let flat = flatness.axis(&reference.name);
                     changes.push(match (inverting.get(&line.id()), flat) {
                         (Some(inverting), _) => Change::Remove(*inverting),

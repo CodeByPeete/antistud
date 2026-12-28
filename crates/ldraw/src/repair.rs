@@ -12,7 +12,7 @@ use crate::issue::{Detail, Issue, IssueKind};
 use crate::library::Found;
 use crate::meaning::{Facing, Fault, Meaning, Reference, Shape, ShapeKind, lost_axes};
 use crate::outline::Drawn;
-use crate::parse::{FLATTENED, placement};
+use crate::parse::{is_flat, placement};
 use crate::words::{numbers, with_words, without_exponents};
 use crate::{Change, Colour, Document, Edit, HeaderField, Line, LineId, Place, Point};
 
@@ -201,8 +201,7 @@ fn unstretched(line: &Line, detail: &Detail) -> Option<String> {
         column[*row] = if old[*row].is_negative() { -Decimal::ONE } else { Decimal::ONE };
         with_column(reference, *axis, column)
     });
-    let is_good = |tried: &Reference| tried.placement.matrix.map(Decimal::to_f32).determinant().abs() >= FLATTENED;
-    tried.into_iter().find(is_good).map(|reference| reference.to_string())
+    tried.into_iter().find(|tried| !is_flat(&tried.placement.matrix)).map(|reference| reference.to_string())
 }
 
 /// A reference to the file that a moved one names, through as many steps as it takes.

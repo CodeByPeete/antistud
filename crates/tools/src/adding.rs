@@ -130,7 +130,7 @@ pub(crate) fn turned(corners: &[Point; 4]) -> ([bool; 4], usize) {
 }
 
 /// The corner of a quad at which it has a dent: the only one that points another way than the others.
-fn dent(corners: &[Point; 4]) -> Option<usize> {
+pub(crate) fn dent(corners: &[Point; 4]) -> Option<usize> {
     let (turned, count) = turned(corners);
     let other = turned.iter().position(|is_turned| *is_turned == (count == 1)).filter(|_| count % 2 == 1);
     other.map(|at| (at + 1) % 4)

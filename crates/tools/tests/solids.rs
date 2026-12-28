@@ -565,3 +565,39 @@ fn many_bodies_can_be_joined() {
     let shown = compile(&Document::parse(&(text + "0 !LPE CSG_COMPILE a")), SolidDetail::Full);
     assert_eq!(shown[0].triangles().count(), 12 << 14);
 }
+
+/// How much is inside of the triangles of a part, less than nothing if their fronts are there.
+fn volume(text: &str) -> f64 {
+    let document = Document::parse(text);
+    let corners = document.lines().filter_map(|line| match line.meaning() {
+        Meaning::Shape(shape) => <[ldraw::Point; 3]>::try_from(shape.points()).ok(),
+        _ => None,
+    });
+    corners.map(|corners| corners.map(Vector::real)).map(|[a, b, c]| a.dot(b.cross(c)) / 6.0).sum()
+}
+
+/// Bodies in a file whose corners go clockwise around the front.
+///
+/// proves: GEB-100
+#[test]
+fn fronts_are_outside_in_clockwise_files_too() {
+    let cuboid = "0 !LPE CSG_CUBOID a 16 0 0 0 10 0 0 0 10 0 0 0 10\n0 !LPE CSG_COMPILE a";
+    let outside = volume(&combined(&format!("0 BFC CERTIFY CCW\n{cuboid}")));
+    let clockwise = volume(&combined(&format!("0 BFC CERTIFY CW\n{cuboid}")));
+    assert!((outside.abs() - 8000.0).abs() < 1.0 && (outside + clockwise).abs() < 1e-6, "{outside} {clockwise}");
+    // A mesh whose own surfaces are written like that is the same body.
+    let written: Vec<_> = combined(cuboid).lines().filter(|line| line.starts_with('3')).map(str::to_owned).collect();
+    let flipped = written.iter().map(|line| {
+        let words: Vec<_> = line.split(' ').collect();
+        [&words[..2], &words[8..], &words[5..8], &words[2..5]].concat().join(" ")
+    });
+    let mesh = |facing: &str, lines: Vec<String>| {
+        let place = "0 0 0 1 0 0 0 1 0 0 0 1";
+        let cut = "0 !LPE CSG_CUBOID b 16 0 0 0 5 0 0 0 5 0 0 0 5\n0 !LPE CSG_DIFFERENCE a b c\n0 !LPE CSG_COMPILE c";
+        let made =
+            combined(&format!("0 BFC CERTIFY {facing}\n0 !LPE CSG_MESH a 16 {place}\n{}\n{cut}", lines.join("\n")));
+        volume(made.split_once("// Inlined:").unwrap().1)
+    };
+    let (here, there) = (mesh("CCW", written.clone()), mesh("CW", flipped.collect()));
+    assert!((here.abs() - 7000.0).abs() < 1.0 && (here + there).abs() < 1e-6, "{here} {there}");
+}

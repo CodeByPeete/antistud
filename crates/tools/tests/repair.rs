@@ -390,7 +390,7 @@ fn halves_of_crossed_quads_do_not_overlap() {
 /// proves: GEB-007
 #[test]
 fn quads_that_can_not_be_split_are_not_subdivided() {
-    let part = "4 16 0 0 0 10 0 0 0 0 10 2 0 2\n3 16 0 0 50 10 0 50 0 0 60";
+    let part = "4 16 0 0 0 5 0 0 10 0 0 0 0 10\n3 16 0 0 50 10 0 50 0 0 60";
     let (lines, _) = repaired("subdivide", part, &[], &[], &[("into", "triangles")]);
     assert_eq!(lines[0], part.lines().next().unwrap());
     assert_eq!(lines.len(), 5);
@@ -469,4 +469,65 @@ fn divides_alike_anywhere() {
         assert_eq!(here, there, "{into}");
         assert!(here.iter().all(|[_, y, _]| *y == 0), "{into}: a flat net stays flat");
     }
+}
+
+/// Which corner is written first makes no difference.
+///
+/// proves: GEB-004 GEB-025
+#[test]
+fn dented_and_crossed_quads_are_surfaces_whichever_corner_is_first() {
+    for (corners, area) in
+        [(["0 0 0", "3 0 5", "0 0 10", "10 0 5"], 35.0), (["0 0 0", "10 0 0", "0 0 10", "10 0 10"], 100.0)]
+    {
+        for first in 0..4 {
+            let corners = [0, 1, 2, 3].map(|step| corners[(first + step) % 4]).join(" ");
+            let quad = format!("4 16 {corners}");
+            assert_eq!(change("remove-broken", &quad, &[]).unwrap().0, quad);
+            let (halves, _) = repaired("split-triangles", &quad, &[], &[], &[]);
+            let area_of = |line: &String| {
+                let half = Document::parse(line);
+                let Some(Meaning::Shape(shape)) = half.line_at(0).map(|line| line.meaning().clone()) else {
+                    return 0.0;
+                };
+                let &[a, b, c] = shape.points() else { return 0.0 };
+                (b - a).cross(c - a).length().to_f64() / 2.0
+            };
+            let sum = halves.iter().map(area_of).sum::<f64>();
+            assert!((sum - area).abs() < 1e-9, "{quad}: {halves:?}");
+        }
+    }
+}
+
+/// proves: GEB-007
+#[test]
+fn conditional_lines_stay_if_nothing_is_divided() {
+    let part = "4 16 0 0 0 5 0 0 10 0 0 0 0 10\n5 24 0 0 0 1 0 0 0 1 0 0 0 1";
+    let refusal = change("subdivide", part, &[("into", "triangles")]);
+    assert!(matches!(refusal, Err(Refusal::NeedsSelection(_))), "{refusal:?}");
+}
+
+/// A line that only says something else keeps what is written before it for it.
+///
+/// proves: GEB-005 GEB-026
+#[test]
+fn what_is_for_a_line_stays_when_it_changes() {
+    let next = "0 !TEXMAP NEXT PLANAR 0 0 0 10 0 0 0 0 10 a.png";
+    let quad = format!("{next}\n4 16 0 0 0 10 0 0 10 10 0 0 10 0");
+    let turned = change("turn-diagonal", &quad, &[]).unwrap().0;
+    assert_eq!(turned, format!("{next}\n4 16 0 10 0 0 0 0 10 0 0 10 10 0"));
+    let pair = format!("{next}\n3 16 0 0 0 10 0 0 10 10 0\n3 16 10 10 0 0 10 0 0 0 0");
+    assert!(change("turn-diagonal", &pair, &[]).unwrap().0.starts_with(next));
+    let line = format!("{next}\n5 24 0 0 0 1 0 0 0 1 0 0 0 1");
+    let (plain, output) = change("convert-lines", &line, &[("to", "plain")]).unwrap();
+    assert_eq!(plain, format!("{next}\n2 24 0 0 0 1 0 0"));
+    let Select::These(selection) = output.select else { panic!("the changed line isn't selected") };
+    assert_eq!(selection.lines.len(), 1);
+}
+
+/// proves: GEB-001
+#[test]
+fn a_part_can_only_be_divided_so_far() {
+    let part = "3 16 0 0 0 1 0 0 0 1 0\n".repeat(1000);
+    let refusal = change("split-lines", &part, &[("parts", "1000")]);
+    assert!(matches!(refusal, Err(Refusal::Impossible(_))));
 }

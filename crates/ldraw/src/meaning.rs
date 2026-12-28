@@ -296,6 +296,13 @@ pub struct Facing {
     pub clockwise: Option<bool>,
 }
 
+impl Facing {
+    /// Whether corners go clockwise around the front from here on. Nothing if that is not known.
+    pub(crate) fn clockwise_after(self, before: Option<bool>) -> Option<bool> {
+        if self.certified == Some(false) { None } else { self.clockwise.or(before) }
+    }
+}
+
 /// `0 !LPE PNG …`: a picture to draw over.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Backdrop {

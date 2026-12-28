@@ -201,9 +201,8 @@ fn placed(
     number: &impl Fn(&str) -> Option<Decimal>,
 ) -> Option<(Colour, Placement<Decimal>)> {
     let placement = crate::parse::placement(numbers, number)?;
-    let flat = placement.matrix.map(Decimal::to_f32).determinant().abs() < crate::parse::FLATTENED;
     let colour = Colour::parse(colour).or_else(|| Colour::parse(&spelled(colour, number)?));
-    (!flat).then_some((colour.unwrap_or(Colour::MAIN), placement))
+    (!crate::is_flat(&placement.matrix)).then_some((colour.unwrap_or(Colour::MAIN), placement))
 }
 
 /// The number that a word stands for, as text: itself or what a constant with this name says.

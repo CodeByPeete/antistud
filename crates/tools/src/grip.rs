@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
 use ldraw::{
-    Change, Document, Edit, FileKey, Library, Line, LineId, Meaning, Point, Reference, Shape, Solid, flatten_lines,
-    with_all_axes,
+    Change, Document, Drawn, Edit, FileKey, Library, Line, LineId, Meaning, Point, Reference, Shape, flatten_lines,
+    is_flat, with_all_axes,
 };
 use mesh::{Matrix, Placement, VertexKey};
 
@@ -26,49 +26,38 @@ pub struct Grip {
 /// A line that puts something as a whole somewhere, so that only its placement can change.
 #[derive(Clone, Debug)]
 pub struct Whole {
-    line: LineId,
+    line: Arc<Line>,
     /// Where it is.
     pub placement: Placement<Decimal>,
-    what: Put,
-}
-
-#[derive(Clone, Debug)]
-enum Put {
-    File(Reference),
-    Body(Solid),
 }
 
 impl Whole {
-    fn new(line: &Line) -> Option<Self> {
-        let (placement, what) = match line.meaning() {
-            Meaning::Reference(reference) => (reference.placement, Put::File((**reference).clone())),
-            Meaning::Solid(solid) => {
-                let mut solid = (**solid).clone();
-                (*solid.placement_mut()?, Put::Body(solid))
-            }
-            _ => return None,
-        };
-        Some(Self { line: line.id(), placement, what })
+    fn new(line: &Arc<Line>) -> Option<Self> {
+        let placement = *Drawn::of(line.meaning())?.placement()?;
+        Some(Self { line: line.clone(), placement })
     }
 
     /// The name of the file, unless it is a solid body.
     pub fn file(&self) -> Option<&str> {
-        match &self.what {
-            Put::File(reference) => Some(&reference.name),
-            Put::Body(_) => None,
+        match Drawn::of(self.line.meaning()) {
+            Some(Drawn::Reference(reference)) => Some(&reference.name),
+            _ => None,
         }
     }
 
-    /// The change that puts it somewhere else.
-    fn at(&self, placement: Placement<Decimal>) -> Change {
-        let text = match self.what.clone() {
-            Put::File(reference) => Reference { placement, ..reference }.to_string(),
-            Put::Body(mut solid) => {
-                solid.placement_mut().into_iter().for_each(|own| *own = placement);
-                solid.to_string()
+    /// The change that puts it somewhere else. What would become flat there keeps its size and direction.
+    fn at(&self, Placement { matrix, offset }: Placement<Decimal>) -> Option<Change> {
+        let placement = Placement { matrix: if is_flat(&matrix) { self.placement.matrix } else { matrix }, offset };
+        let text = match Drawn::of(self.line.meaning())? {
+            Drawn::Reference(reference) => self.line.with_drawn(Reference { placement, ..reference.clone() }),
+            Drawn::Solid { solid, .. } => {
+                let mut solid = solid.clone();
+                *solid.placement_mut()? = placement;
+                self.line.with_drawn(solid)
             }
+            Drawn::Shape(_) => return None,
         };
-        Change::Replace(self.line, text)
+        Some(Change::Replace(self.line.id(), text))
     }
 }
 
@@ -159,7 +148,7 @@ impl Grip {
 
     /// The lines of all files that move.
     pub fn references(&self) -> impl Iterator<Item = LineId> {
-        self.wholes.iter().filter(|whole| whole.file().is_some()).map(|whole| whole.line)
+        self.wholes.iter().filter(|whole| whole.file().is_some()).map(|whole| whole.line.id())
     }
 
     /// How many lines move, at least with one of their points.
@@ -243,7 +232,7 @@ impl Grip {
             *Arc::make_mut(&mut line).shape_mut()? = sound;
             Some(Change::Reshape(line))
         });
-        changes.extend(shapes.chain(self.wholes.iter().map(|whole| whole.at(placement(whole)))));
+        changes.extend(shapes.chain(self.wholes.iter().filter_map(|whole| whole.at(placement(whole)))));
         Edit { changes }
     }
 }

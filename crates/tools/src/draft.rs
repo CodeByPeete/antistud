@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use ldraw::{Change, LineId, Place, Point, Shape, ShapeKind};
 use mesh::{VertexKey, pair};
 
+use crate::Selection;
 use crate::settings::choice;
 use crate::sound::{rounded_point, sound};
 use crate::tool::{Input, Output, Refusal, Select};
@@ -365,6 +366,12 @@ impl Draft {
         }
         twice.remove(&corner);
         (twice.len() == faces).then(|| self.sorted(twice))
+    }
+
+    /// Selects the lines of these shapes afterwards.
+    pub fn selecting(&self, ids: impl IntoIterator<Item = ShapeId>) -> Select {
+        let lines = ids.into_iter().filter_map(|id| self.get(id)?.line()).collect();
+        Select::These(Selection { lines, ..Selection::default() })
     }
 
     /// What has to change in the part, and what is selected afterwards.

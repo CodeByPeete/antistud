@@ -155,7 +155,9 @@ impl Sweep {
             return way;
         }
         let at = |way: f64| 1.0 / (1.0 + (-self.curve * (way - self.centre)).exp());
-        (at(way) - at(0.0)) / (at(1.0) - at(0.0))
+        // Far away from the middle of the change nothing changes that could be calculated.
+        let whole = at(1.0) - at(0.0);
+        if whole == 0.0 { way } else { (at(way) - at(0.0)) / whole }
     }
 
     /// How the shape stands between two pieces of the paths, and by how many degrees they bend there. `side` is -1 if
