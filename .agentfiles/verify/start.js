@@ -50,6 +50,12 @@
       }, [name, content]);
       await page.keyboard.press('Control+o'); await page.getByRole('tab', { name, exact: true }).waitFor();
     },
+    // What was copied, as somebody gets it who pastes it.
+    pasted: async () => {
+      await page.evaluate(() => document.body.appendChild(Object.assign(document.createElement('textarea'), { id: 'pasted' })).focus());
+      await page.keyboard.press('Control+v');
+      return page.evaluate(() => { const place = document.getElementById('pasted'); place.remove(); return place.value; });
+    },
     // The files in the browser's own storage by path.
     stored: () => page.evaluate(async () => {
       const found = {};

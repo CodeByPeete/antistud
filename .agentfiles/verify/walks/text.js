@@ -58,7 +58,6 @@ async (page, url, pictures, start) => {
   await press('Control+h'); is('history', /^0 !HISTORY \d{4}-\d\d-\d\d \[annex\] $/.test((await lines())[3]), true); await press('Control+z');
 
   // Copy and cut without a selection take the line. proves: TXT-042
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await go(6); await press('Control+c'); await press('Control+v'); is('line copied', (await lines()).slice(5), ['0 end', '0 end']);
   await press('Control+x'); is('line cut', (await lines()).slice(5).filter(Boolean), ['0 end']);
   while ((await lines()).length > 6) await press('Control+z');

@@ -114,7 +114,7 @@ impl App {
     /// on from there the next time.
     pub async fn keep_library(self) {
         // Without it the browser may throw things away when space runs out, and they are fetched again.
-        let _ = device::persist().await;
+        device::persist();
         let shelves = known_shelves();
         let blocks =
             shelves.iter().flat_map(|shelf| (0..shelf.blocks).map(|at| format!("{PACKS}/{}/{at}", shelf.folder)));

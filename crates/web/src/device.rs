@@ -72,8 +72,7 @@ extern "C" {
     pub async fn keep(path: &str) -> Result<(), Failed>;
     #[wasm_bindgen(catch, js_name = keepOnly)]
     pub async fn keep_only(beginnings: Vec<String>) -> Result<(), Failed>;
-    #[wasm_bindgen(catch)]
-    pub async fn persist() -> Result<(), Failed>;
+    pub fn persist();
     #[wasm_bindgen(js_name = openWindow)]
     pub async fn open_window(address: &str, name: &str) -> bool;
     pub async fn print();

@@ -216,8 +216,8 @@ export async function keepOnly(beginnings) {
   }
 }
 
-/** Asks the browser not to throw anything away when it runs out of space. */
-export const persist = async () => void (await navigator.storage.persist?.());
+/** Asks the browser not to throw anything away when it runs out of space. Some browsers ask the user, who may take long. */
+export const persist = () => void navigator.storage.persist?.().catch(() => {});
 
 /** The address of a file that belongs to this version of the page. */
 export const beside = (file) => new URL(file, import.meta.url).href;

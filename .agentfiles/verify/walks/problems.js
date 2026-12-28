@@ -1,6 +1,6 @@
 // Search, the header and the problems of a part.
 async (page, url, pictures, start) => {
-  const { same: is, openFile, done } = await start();
+  const { same: is, openFile, pasted, done } = await start();
   const shot = (name) => page.screenshot({ path: `${pictures}/problems-${name}.png` });
   const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const press = async (keys) => { await page.keyboard.press(keys); await settle(); };
@@ -51,7 +51,7 @@ async (page, url, pictures, start) => {
   await tab(/^Problems/); await button('Uncross', row('Its edges cross')); is('repaired', await row('Its edges cross').count(), 0); is('one less', await count(), '10');
   await row('Edges have colour 24').getByRole('button', { name: 'Select' }).click(); await tab('Text'); is('all of a kind are selected', await page.locator('.line-held').count(), 2);
   await tab(/^Problems/); await button('Use 24, all 2', row('Edges have colour 24')); is('all of a kind are repaired', await count(), '8');
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']); await button('Copy'); await page.waitForTimeout(100); is('copied', (await page.evaluate(() => navigator.clipboard.readText())).includes('line 8     : This file doesn\'t exist'), true);
+  await button('Copy'); await page.waitForTimeout(100); is('copied', (await pasted()).includes('line 8     : This file doesn\'t exist'), true);
   await button('Fix all'); await shot('fixed'); is('the rest is for people', await page.locator('.problem span').allInnerTexts(), ["This file doesn't exist", "Other programs don't know this command", 'To do: holes']);
   await button('Remove', row('This file')); await button('Done', row('To do')); is('nothing left', await page.locator('.text-panel').innerText(), 'No problems'); await shot('none');
   await button('Show or hide the text'); is('hidden', await page.locator('.app.no-text').count(), 1); await tab('Header'); is('shown again', await page.locator('.app.no-text').count(), 0);
