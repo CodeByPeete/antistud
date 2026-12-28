@@ -124,7 +124,7 @@ fn a_single_point_is_copied_as_coordinates() {
     assert_eq!(point, Some(at(10, 0, 0)));
     bench.select_points(&[at(0, 10, 0)]);
     bench.editor.move_point(point.unwrap()).unwrap();
-    assert!(!bench.text().contains("3 16"), "on the other point nothing is left of the triangle");
+    assert!(bench.text().contains("3 16"), "the triangle stays, even if two of its points are at one place");
     bench.run("undo");
     bench.select(&[3]);
     bench.run("copy");

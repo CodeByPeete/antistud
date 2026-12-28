@@ -8,7 +8,6 @@ use ldraw::{
 };
 use mesh::{Matrix, Placement, VertexKey};
 
-use crate::sound::sound;
 use crate::{Selection, keyed};
 
 /// What moves when something is moved, turned or stretched. Made once, it answers for every new place at once, as
@@ -186,8 +185,7 @@ impl Grip {
         wholes: impl Fn(&Whole) -> Matrix<Decimal>,
     ) -> (Edit, BTreeMap<VertexKey, Point>) {
         let points = moved(by, &self.points);
-        let flattens = by.matrix.determinant().is_zero();
-        let edit = self.placed(&points, mirrors, flattens, |old| {
+        let edit = self.placed(&points, mirrors, |old| {
             with_all_axes(Placement { matrix: wholes(old), offset: *by * old.placement.offset })
         });
         (edit, keyed(self.selected.iter().map(|at| points[*at])))
@@ -202,18 +200,12 @@ impl Grip {
         placement: impl Fn(&Whole) -> Placement<Decimal>,
     ) -> Edit {
         let points: Vec<_> = self.points.iter().map(|old| point(*old)).collect();
-        self.placed(&points, mirrors, true, placement)
+        self.placed(&points, mirrors, placement)
     }
 
-    /// The Edit that gives every point its new place. Shapes that become a point or a line go away; shapes that move
-    /// as a whole can only do so if something `flattens` them.
-    fn placed(
-        &mut self,
-        points: &[Point],
-        mirrors: bool,
-        flattens: bool,
-        placement: impl Fn(&Whole) -> Placement<Decimal>,
-    ) -> Edit {
+    /// The Edit that gives every point its new place. Every shape stays, also one that is only a line or a point there:
+    /// moving on brings it back.
+    fn placed(&mut self, points: &[Point], mirrors: bool, placement: impl Fn(&Whole) -> Placement<Decimal>) -> Edit {
         let mut changes = Vec::with_capacity(self.len());
         let shapes = self.shapes.iter_mut().filter_map(|held| {
             let new = Arc::make_mut(&mut held.line).shape_mut()?;
@@ -224,13 +216,7 @@ impl Grip {
             if mirrors && is_whole {
                 new.flip();
             }
-            if is_whole && !flattens {
-                return Some(Change::Reshape(held.line.clone()));
-            }
-            let Some(sound) = sound(new.clone()) else { return Some(Change::Remove(held.line.id())) };
-            let mut line = held.line.clone();
-            *Arc::make_mut(&mut line).shape_mut()? = sound;
-            Some(Change::Reshape(line))
+            Some(Change::Reshape(held.line.clone()))
         });
         changes.extend(shapes.chain(self.wholes.iter().filter_map(|whole| whole.at(placement(whole)))));
         Edit { changes }

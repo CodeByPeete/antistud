@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 use std::sync::{Arc, OnceLock};
 
 use imbl::Vector as Shared;
@@ -11,6 +11,8 @@ use crate::meaning::{Meaning, Shape};
 use crate::outline::Drawn;
 use crate::parse::{Constants, names_constants, parse};
 use crate::positions::Positions;
+use crate::texture::TextureLine;
+use crate::words::with_words;
 
 /// Names one line for as long as it exists, wherever it moves and however its text changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -121,6 +123,9 @@ enum Encoding {
     Latin1,
 }
 
+/// Ends a picture for several surfaces.
+const BLOCK_END: &str = "0 !TEXMAP END";
+
 /// Where new lines go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Place {
@@ -142,6 +147,9 @@ pub enum Change {
     Reshape(Arc<Line>),
     /// The line is gone.
     Remove(LineId),
+    /// Other lines are there instead, the first of them with its name. What was said only for the line is said for all
+    /// of them, or is gone if there is none. Turning the next subpart inside out was only for the line.
+    Swap(LineId, Vec<String>),
     /// New lines, in this order.
     Insert(Place, Vec<String>),
 }
@@ -190,7 +198,7 @@ impl std::error::Error for Outdated {}
 pub struct Applied {
     /// The next Document.
     pub document: Document,
-    /// The lines that are new in it, in their order.
+    /// The lines that are new in it or are there instead of another one, in their order.
     pub inserted: Vec<LineId>,
 }
 
@@ -382,6 +390,32 @@ impl Document {
         before.filter(|line| line.meaning().is_for_next())
     }
 
+    /// Whether a position is between the lines that begin and end a picture for several surfaces.
+    fn is_in_picture_block(&self, position: usize) -> bool {
+        let commands = (0..position).rev().filter_map(|at| match self.line_at(at)?.meaning() {
+            Meaning::Texture(command) => match **command {
+                TextureLine::Start(_) | TextureLine::Fallback => Some(true),
+                TextureLine::End => Some(false),
+                TextureLine::Next(_) => None,
+            },
+            Meaning::Step => Some(false),
+            _ => None,
+        });
+        commands.into_iter().next().unwrap_or_default()
+    }
+
+    /// Positions with those of the lines around them that belong together with one of these: what is said only for the
+    /// first of them, and what the last says something about.
+    pub fn whole(&self, positions: RangeInclusive<usize>) -> RangeInclusive<usize> {
+        let next = |at: &usize| {
+            let is_for_next = self.line_at(*at)?.meaning().is_for_next();
+            self.text_behind(*at).filter(|_| is_for_next).map(|(next, _)| next)
+        };
+        let end = *positions.end();
+        let last = self.text_before(end + 1).and_then(|(last, _)| std::iter::successors(Some(last), next).last());
+        self.start_of(*positions.start())..=last.map_or(end, |last| last.max(end))
+    }
+
     /// These lines, each with its [statements](Self::statements_for).
     pub fn with_statements(&self, lines: impl IntoIterator<Item = LineId>) -> BTreeSet<LineId> {
         let mut found: BTreeSet<LineId> = lines.into_iter().collect();
@@ -442,6 +476,8 @@ impl Document {
                     *fate = Some(line);
                 }
             };
+            // What stands in the place of lines, and whether it is a block with a picture that has to end.
+            let mut instead: BTreeMap<usize, (&[String], bool)> = BTreeMap::new();
             let mut arrivals: BTreeMap<usize, Vec<&String>> = BTreeMap::new();
             for change in &edit.changes {
                 match change {
@@ -452,6 +488,23 @@ impl Document {
                     Change::Reshape(line) => say(&mut fates, known(line.id)?, line.clone()),
                     Change::Remove(id) => {
                         fates.insert(known(*id)?, None);
+                    }
+                    Change::Swap(id, texts) => {
+                        let at = known(*id)?;
+                        fates.insert(at, None);
+                        let mut is_block = false;
+                        for statement in self.statements_for(*id) {
+                            let is_picture = matches!(statement.meaning(), Meaning::Texture(_));
+                            let before = known(statement.id)?;
+                            if is_picture && texts.len() > 1 && !self.is_in_picture_block(before) {
+                                is_block = true;
+                                let start = with_words(statement.text(), |at, _| (at == 2).then(|| "START".to_owned()));
+                                say(&mut fates, before, Arc::new(statement.saying(&start)));
+                            } else if !is_picture || texts.is_empty() {
+                                fates.insert(before, None);
+                            }
+                        }
+                        instead.insert(at, (texts, is_block));
                     }
                     Change::Insert(place, texts) => {
                         let at = match place {
@@ -464,19 +517,35 @@ impl Document {
                 }
             }
             let ending = self.lines[0].ending;
-            constants_changed = arrivals.values().flatten().any(|text| names_constants(text));
+            constants_changed = arrivals
+                .values()
+                .flatten()
+                .copied()
+                .chain(instead.values().flat_map(|(texts, _)| *texts))
+                .any(|text| names_constants(text));
             let mut create = |text: &str| {
                 let id = LineId(next.next);
                 next.next += 1;
-                inserted.push(id);
                 Arc::new(Line::new(id, text, ending, &mut Constants::default()))
             };
             let mut lines = Vec::with_capacity(self.lines.len() + arrivals.len());
             let (mut fates, mut arrivals) = (fates.into_iter().peekable(), arrivals.into_iter().peekable());
             for (at, line) in self.lines.iter().map(Some).chain([None]).enumerate() {
                 let new = arrivals.next_if(|(place, _)| *place == at);
-                lines.extend(new.into_iter().flat_map(|(_, texts)| texts).map(|text| create(text)));
+                for text in new.into_iter().flat_map(|(_, texts)| texts) {
+                    let line = create(text);
+                    inserted.push(line.id);
+                    lines.push(line);
+                }
                 let Some(line) = line else { break };
+                if let Some((texts, is_block)) = instead.remove(&at) {
+                    for (at, text) in texts.iter().enumerate() {
+                        let new = if at == 0 { Arc::new(line.saying(text)) } else { create(text) };
+                        inserted.push(new.id);
+                        lines.push(new);
+                    }
+                    lines.extend(is_block.then(|| create(BLOCK_END)));
+                }
                 let Some((_, new)) = fates.next_if(|(place, _)| *place == at) else {
                     lines.push(line.clone());
                     continue;

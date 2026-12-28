@@ -49,9 +49,21 @@ fn a_single_point_goes_exactly_where_it_is_told_to() {
     bench.editor.move_point(at(5, 0, 0)).unwrap();
     assert_eq!(bench.text(), "2 24 5 0 0 3 3 0\n3 16 5 0 0 7 0 0 7 7 0\n2 24 7 7 0 9 9 0");
     bench.editor.move_point(at(7, 0, 0)).unwrap();
-    assert_eq!(bench.text(), "2 24 7 0 0 3 3 0\n2 24 7 7 0 9 9 0", "nothing is left of the triangle");
+    assert_eq!(bench.text(), "2 24 7 0 0 3 3 0\n3 16 7 0 0 7 0 0 7 7 0\n2 24 7 7 0 9 9 0");
     bench.select(&[0]);
     assert_eq!(bench.editor.move_point(at(0, 0, 0)), Err(Problem::NothingSelected));
+}
+
+/// A surface that is only a line for a moment is there again when its point moves on.
+#[test]
+fn moving_a_point_keeps_every_shape() {
+    let mut bench = Bench::new("4 4 -20 -20 0 20 -20 0 20 20 0 -20 20 0\n4 4 0 0 0 20 0 0 40 0 0 40 40 0");
+    bench.select_points(&[at(-20, 20, 0)]);
+    for to in [at(0, 0, 0), at(20, 20, 0), at(-20, 20, 0)] {
+        bench.editor.move_point(to).unwrap();
+        assert_eq!(bench.text().matches("4 4").count(), 2, "{}", bench.text());
+        bench.run("undo");
+    }
 }
 
 /// proves: GEA-070 GEA-070a

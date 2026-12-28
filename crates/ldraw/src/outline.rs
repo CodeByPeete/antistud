@@ -39,6 +39,8 @@ pub struct Item {
     pub texture: Option<usize>,
     /// Which programs should draw it.
     pub audience: Audience,
+    /// How many steps of the building instructions end before it.
+    pub step: usize,
 }
 
 /// Which programs a line is for.
@@ -129,7 +131,7 @@ impl Outline {
     pub fn new(document: &Document) -> Self {
         let mut outline = Self::default();
         let mut facing = Facing { certified: None, clipped: Some(true), clockwise: None };
-        let (mut inverted, mut reach) = (None, Reach::Nothing);
+        let (mut inverted, mut reach, mut step) = (None, Reach::Nothing, 0);
         let mut picture: Option<&str> = None;
         for (position, line) in document.lines().enumerate() {
             let meaning = line.meaning();
@@ -145,7 +147,7 @@ impl Outline {
                     facing.clipped = new.clipped.or(facing.clipped);
                 }
                 Meaning::Texture(command) => reach = outline.reach(command, reach),
-                Meaning::Step => reach = Reach::Nothing,
+                Meaning::Step => (reach, step) = (Reach::Nothing, step + 1),
                 Meaning::PictureData(name) => {
                     outline.pictures.insert(name.clone(), String::new());
                 }
@@ -170,6 +172,7 @@ impl Outline {
                     inverted: inverted.filter(|_| matches!(meaning, Meaning::Reference(_))),
                     texture,
                     audience,
+                    step,
                 });
             }
             let statement = matches!(meaning, Meaning::Facing(_) | Meaning::InvertNext | Meaning::Texture(_));

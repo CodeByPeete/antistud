@@ -9,6 +9,7 @@ use ldraw::{
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{Field, Settings, Setup, WrongSetting};
+use crate::sound::mending;
 use crate::{Fonts, Grip, Scope, Selection};
 
 /// What a tool works on.
@@ -135,6 +136,9 @@ pub struct Output {
     pub text: Option<String>,
     /// The same as a file of its own.
     pub file: Option<NewFile>,
+    /// How many shapes had to go because no area or length was left of them. [`Tool::run`] tells it.
+    #[serde(skip)]
+    pub(crate) lost: usize,
 }
 
 impl Output {
@@ -150,16 +154,17 @@ impl Output {
     }
 
     /// Of a tool that only changes lines, with the words for one and for several of them. What says the same as before
-    /// isn't a change.
+    /// isn't a change, and shapes of which something is left stay as that.
     pub(crate) fn changing(input: &Input<'_>, mut edit: Edit, one: &'static str, several: &'static str) -> Self {
         let line = |id: &LineId| input.document.line(*id);
         edit.changes.retain(|change| match change {
             Change::Replace(id, text) => line(id).is_none_or(|line| line.text() != text),
             Change::Reshape(new) => line(&new.id()).is_none_or(|line| line.meaning() != new.meaning()),
-            Change::Remove(_) | Change::Insert(..) => true,
+            Change::Remove(_) | Change::Swap(..) | Change::Insert(..) => true,
         });
         let count = edit.changes.len();
-        Self::new(edit, Select::Same).count(count, one, several)
+        let (edit, lost) = mending(input, edit);
+        Self { lost, ..Self::new(edit, Select::Same).count(count - lost, one, several) }
     }
 
     /// New lines at a place, which are selected afterwards.
@@ -348,6 +353,11 @@ impl Tool {
         // What is written before a line only for it goes with it.
         let all = input.document.with_statements(removed.iter().copied());
         output.edit.changes.extend(all.difference(&removed).copied().map(Change::Remove));
-        Ok(output)
+        let lost = std::mem::take(&mut output.lost);
+        Ok(if lost > 0 {
+            output.count(lost, "shape without size removed", "shapes without size removed")
+        } else {
+            output
+        })
     }
 }

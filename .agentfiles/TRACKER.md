@@ -1,32 +1,5 @@
 # Tracker
 
-## Shapes disappear when points meet or move
-
-A quad with three usable corners is deleted instead of becoming a triangle by rounding, joining and mending, and a shape that is flat for a moment is deleted while a point moves.
-
-- **Tags:** bug
-- **Class:** something is removed without a word
-- **Priority:** critical
-- **Status:** open
-- **Area:** `crates/tools/src/{sound,grip,draft,align}.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: shapes-1, tools-1, tools-3, text-3
-- **Cause:** `sound` alone decides, without knowing why a shape lost a corner
-- **Fix:** moving keeps every shape; joining and rounding make a triangle if an area stays; what is removed is told
-
-## Lines that belong to a shape are lost or left behind
-
-Pictures on surfaces, picture blocks, steps and BFC INVERTNEXT get separated from the shapes they are for when tools replace or lines move.
-
-- **Tags:** bug
-- **Class:** something is removed without a word
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/tools/src/draft.rs`, `crates/editor/src/text.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: tools-2, tools-4; moving a reference leaves its INVERTNEXT
-- **Fix:** whatever replaces, joins or moves lines goes through one place that knows what a line belongs to
-
 ## The way back from an inlined subfile isn't the way there
 
 Writing a block back turns the header of the subfile into remarks, and surfaces of clockwise or inverted subfiles inside out.
@@ -215,6 +188,33 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Area:** `.gitignore`, history
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
+
+## Lines that belong to a shape are lost or left behind
+
+Pictures on surfaces, picture blocks, steps and BFC INVERTNEXT get separated from the shapes they are for when tools replace or lines move.
+
+- **Tags:** bug
+- **Class:** something is removed without a word
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/tools/src/draft.rs`, `crates/editor/src/text.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: tools-2, tools-4; moving a reference leaves its INVERTNEXT
+- **Fix:** whatever replaces, joins or moves lines goes through one place that knows what a line belongs to
+
+## Shapes disappear when points meet or move
+
+A quad with three usable corners is deleted instead of becoming a triangle by rounding, joining and mending, and a shape that is flat for a moment is deleted while a point moves.
+
+- **Tags:** bug
+- **Class:** something is removed without a word
+- **Priority:** critical
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/tools/src/{sound,grip,draft,align}.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: shapes-1, tools-1, tools-3, text-3
+- **Cause:** `sound` alone decides, without knowing why a shape lost a corner
+- **Fix:** moving keeps every shape; joining and rounding make a triangle if an area stays; what is removed is told
 
 ## What a tool tries out looks like the part
 

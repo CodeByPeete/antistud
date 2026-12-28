@@ -52,7 +52,7 @@ table! {
     }
     NoLineType "This isn't a line of a part file", "E0D", Error, Loses("Remove");
     UnknownLineType "There is no line type {}", "E99", Error, Nothing;
-    WordCount "The line has {} values", "E47", Error, Safe("Make it fit");
+    WordCount "The line has {} values", "E47", Error, Loses("Make it fit");
     Colour "There is no such colour", "E99", Error, Nothing;
     Number "Something here isn't a number", "E99", Error, Nothing;
     Slash "File names have \\ and not /", "E05", Error, Safe("Use \\");

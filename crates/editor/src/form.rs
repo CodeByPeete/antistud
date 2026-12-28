@@ -66,6 +66,7 @@ impl Answer {
             match change {
                 Change::Insert(_, lines) => added += lines.len(),
                 Change::Remove(_) => removed += 1,
+                Change::Swap(_, lines) => (added, removed) = (added + lines.len(), removed + 1),
                 Change::Replace(..) | Change::Reshape(..) => replaced += 1,
             }
         }

@@ -1,38 +1,61 @@
-use std::collections::BTreeSet;
+use std::collections::{HashMap, HashSet};
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Point, STRAIGHT, Shape, ShapeKind};
+use ldraw::{Change, Edit, Meaning, Point, Shape};
 use mesh::VertexKey;
 
-/// The shape as it may stay in a part after its points were moved: a quad with two corners at the same place becomes a
-/// triangle, and nothing is left of a shape that has become a point or a line.
-pub(crate) fn sound(shape: Shape) -> Option<Shape> {
-    let mut seen = BTreeSet::new();
-    let mut points = shape.points().to_vec();
-    points.retain(|point| seen.insert(VertexKey::new(*point)));
-    match (shape.kind(), &points[..]) {
-        (ShapeKind::Quad, [a, b, c]) => sound(Shape::triangle(shape.colour, [*a, *b, *c])),
-        (kind, _) if points.len() < kind.count() => None,
-        (ShapeKind::Triangle | ShapeKind::Quad, _) if is_line(&points) => None,
-        _ => Some(shape),
-    }
-}
+use crate::tool::Input;
 
 /// Places of coordinates that are calculated.
 pub(crate) const PLACES: i32 = 6;
 
 /// A new shape as it may stand in a part, if anything is left of it.
+pub(crate) fn sound(shape: Shape) -> Option<Shape> {
+    shape.mended(&|_| false).pop()
+}
+
+/// A new shape with calculated coordinates as it may stand in a part, if anything is left of it.
 pub(crate) fn finished(shape: Shape) -> Option<Shape> {
     sound(shape.map(|point| rounded_point(point, PLACES)))
 }
 
+/// Replaces those shapes that an Edit would spoil by moving their points with what is [left](Shape::mended) of them.
+/// Tells of how many nothing is.
+pub(crate) fn mending(input: &Input<'_>, mut edit: Edit) -> (Edit, usize) {
+    let is_sound = |meaning: &Meaning| meaning.shape().is_none_or(|shape| shape.is_sound());
+    let spoilt = edit.changes.iter().filter_map(|change| match change {
+        Change::Reshape(new) if !is_sound(new.meaning()) => {
+            input.document.line(new.id()).filter(|old| is_sound(old.meaning())).map(|_| new.id())
+        }
+        _ => None,
+    });
+    let spoilt: HashSet<_> = spoilt.collect();
+    let after = if spoilt.is_empty() { None } else { input.document.apply(&edit).ok() };
+    let Some(after) = after else { return (edit, 0) };
+    let mut users: HashMap<VertexKey, usize> = HashMap::new();
+    let faces = after.document.lines().filter_map(|line| line.meaning().shape());
+    for face in faces.filter(|shape| shape.kind().is_face()) {
+        face.points().iter().for_each(|point| *users.entry(VertexKey::new(*point)).or_default() += 1);
+    }
+    let is_shared = |point: Point| users.get(&VertexKey::new(point)).is_some_and(|users| *users > 1);
+    let mut lost = 0;
+    for change in &mut edit.changes {
+        if let Change::Reshape(line) = change
+            && spoilt.contains(&line.id())
+            && let Some(shape) = line.meaning().shape()
+        {
+            let left = (**shape).clone().mended(&is_shared);
+            lost += usize::from(left.is_empty());
+            let texts = left.into_iter().map(|shape| line.with_drawn(shape)).collect();
+            *change = Change::Swap(line.id(), texts);
+        }
+    }
+    (edit, lost)
+}
+
 /// Whether two sides of a surface lie on one line.
 pub(crate) fn is_line(corners: &[Point]) -> bool {
-    let count = corners.len();
-    (0..count).any(|at| {
-        let [before, here, after] = [at + count - 1, at, at + 1].map(|at| corners[at % count]);
-        !STRAIGHT.contains(&(before - here).angle(after - here))
-    })
+    ldraw::straight_corners(corners).next().is_some()
 }
 
 /// A point without the traces of calculation in its coordinates.

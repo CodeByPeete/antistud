@@ -176,20 +176,21 @@ fn toggle(editor: &mut Editor, viewing: &mut Viewing, words: &str) -> Result<(),
 
 fn move_lines(editor: &mut Editor, viewing: &mut Viewing, up: bool) -> Result<(), Problem> {
     let part = editor.shown()?;
-    let Some(block) = block(part) else { return Ok(()) };
-    let (first, last) = (*block.start(), *block.end());
-    if first == 0 && up || last + 1 >= part.document().len() && !up {
+    let document = part.document();
+    let Some(block) = block(part).map(|block| document.whole(block)) else { return Ok(()) };
+    let beside = if up { block.start().checked_sub(1) } else { Some(block.end() + 1) };
+    let Some(beside) = beside.filter(|at| *at < document.len()).map(|at| document.whole(at..=at)) else {
         return Ok(());
-    }
-    let (start, order): (usize, Vec<usize>) = if up {
-        (first - 1, block.chain([first - 1]).collect())
+    };
+    let count = block.clone().count();
+    let (start, order, to): (_, Vec<usize>, _) = if up {
+        (*beside.start(), block.chain(beside.clone()).collect(), *beside.start())
     } else {
-        (first, std::iter::once(last + 1).chain(block).collect())
+        (*block.start(), beside.clone().chain(block.clone()).collect(), block.start() + beside.count())
     };
     editor.arrange(start, &order)?;
     let part = editor.part_mut()?;
-    let start = if up { start } else { start + 1 };
-    part.marked = part.document().lines().skip(start).take(last + 1 - first).map(|line| line.id()).collect();
+    part.marked = part.document().lines().skip(to).take(count).map(|line| line.id()).collect();
     part.cursor = part.marked.last().map(|line| (*line, 0));
     show_block(viewing, part);
     Ok(())

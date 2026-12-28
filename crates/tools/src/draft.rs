@@ -1,11 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use ldraw::{Change, LineId, Place, Point, Shape, ShapeKind};
+use ldraw::{Audience, Change, Edit, Item, LineId, Outline, Place, Point, Shape, ShapeKind};
 use mesh::{VertexKey, pair};
 
 use crate::Selection;
 use crate::settings::choice;
-use crate::sound::{rounded_point, sound};
+use crate::sound::rounded_point;
 use crate::tool::{Input, Output, Refusal, Select};
 
 /// The number of a point. Points with the same [`VertexKey`] have the same one.
@@ -106,6 +106,12 @@ impl Piece {
         !matches!(self.source, Source::File(_))
     }
 
+    /// The line of the part that it stands at.
+    const fn place(&self) -> LineId {
+        let (Source::Line(line) | Source::File(line) | Source::Tool(line)) = self.source;
+        line
+    }
+
     /// The line of the part that says it.
     pub fn line(&self) -> Option<LineId> {
         if let Source::Line(line) = self.source { Some(line) } else { None }
@@ -121,6 +127,9 @@ pub(crate) struct Pair {
     pub points: [Point; 4],
 }
 
+/// What the lines before a line say about it. Only shapes with the same can become one.
+type Setting = (Option<usize>, Audience, usize);
+
 /// A part while a tool works on it: all shapes, those of its files too, and which of them use a point. The tool changes
 /// shapes and points here, and [`Draft::finish`] tells what that means for the lines of the part.
 #[derive(Default)]
@@ -131,8 +140,13 @@ pub(crate) struct Draft {
     uses: Vec<BTreeSet<ShapeId>>,
     /// The points that are selected by themselves.
     pub selected_points: Vec<Corner>,
-    /// Changes of lines that aren't shapes of the draft.
-    pub others: Vec<Change>,
+    settings: HashMap<LineId, Setting>,
+    /// Lines that give their place to others although no shape of the draft is theirs.
+    gone: BTreeSet<LineId>,
+    /// Texts that stand in the place of lines, besides new shapes.
+    texts: Vec<(LineId, String)>,
+    /// How many shapes had to go because no area or length was left of them.
+    lost: usize,
 }
 
 impl Draft {
@@ -146,6 +160,12 @@ impl Draft {
         }
         let points = input.selection.points.values();
         draft.selected_points = points.filter_map(|point| draft.corner(*point)).collect();
+        let Outline { items, textures, .. } = Outline::new(input.document);
+        // Two commands may say the same.
+        let first = |picture| textures.iter().position(|other| other == picture);
+        let pictures: Vec<_> = textures.iter().map(first).collect();
+        let setting = |item: &Item| (item.texture.and_then(|at| pictures[at]), item.audience, item.step);
+        draft.settings = items.iter().map(|item| (item.line, setting(item))).collect();
         draft
     }
 
@@ -253,6 +273,11 @@ impl Draft {
         self.between([a, b]).filter(|(_, piece)| a != b && is_there(piece)).map(|(id, _)| id).collect()
     }
 
+    /// Whether two shapes can become one: the lines before them say the same about them.
+    pub fn are_alike(&self, one: &Piece, other: &Piece) -> bool {
+        self.settings.get(&one.place()) == self.settings.get(&other.place())
+    }
+
     /// Two triangles, if they have exactly one side in common.
     pub fn pair(&self, triangles: [ShapeId; 2]) -> Option<Pair> {
         let [one, other] = [self.get(triangles[0])?, self.get(triangles[1])?];
@@ -281,6 +306,18 @@ impl Draft {
         shapes.into_iter().map(|shape| self.put(shape, Source::Tool(line), false, clockwise)).collect()
     }
 
+    /// Puts another text in the place of a shape.
+    pub fn swap_for_text(&mut self, id: ShapeId, text: String) {
+        let line = self.remove(id);
+        self.texts.extend(line.map(|line| (line, text)));
+    }
+
+    /// Removes the line of something that couldn't become a shape because both its ends are at one place.
+    pub fn remove_point(&mut self, line: LineId) {
+        self.gone.insert(line);
+        self.lost += 1;
+    }
+
     /// Makes the shapes of files the part's own, in the place of the lines that use them. The part may count its corners
     /// `clockwise` where the file doesn't. Tells how many of the lines had shapes.
     pub fn take_apart(&mut self, files: &HashMap<LineId, Option<bool>>) -> usize {
@@ -297,7 +334,7 @@ impl Draft {
             apart.insert(line);
         }
         let count = apart.len();
-        self.others.extend(apart.into_iter().map(Change::Remove));
+        self.gone.extend(apart);
         count
     }
 
@@ -335,18 +372,22 @@ impl Draft {
         moves.into_values().collect()
     }
 
-    /// Removes those of the part's own shapes that have become a point or a line, and makes triangles of quads that
-    /// have lost a corner. Tells how many shapes that were.
+    /// Replaces those of the part's own shapes that have become a point or a line, at least at a corner, with what is
+    /// [left](Shape::mended) of them. Tells of how many something is.
     pub fn clean(&mut self, ids: impl IntoIterator<Item = ShapeId>) -> usize {
         let mut cleaned = 0;
         for id in ids {
             let Some(piece) = self.get(id).filter(|piece| piece.is_own()) else { continue };
-            match sound(piece.shape.clone()) {
-                Some(shape) if shape == piece.shape => continue,
-                Some(shape) => self.change(id, shape),
-                None => _ = self.remove(id),
+            let is_shared = |point| self.corner(point).is_some_and(|corner| self.faces_at(corner).nth(1).is_some());
+            let left = piece.shape.clone().mended(&is_shared);
+            match &left[..] {
+                [shape] if *shape == piece.shape => continue,
+                [shape] => self.change(id, shape.clone()),
+                [] => _ = self.remove(id),
+                _ => _ = self.swap(id, left.iter().cloned()),
             }
-            cleaned += 1;
+            self.lost += usize::from(left.is_empty());
+            cleaned += usize::from(!left.is_empty());
         }
         cleaned
     }
@@ -376,14 +417,24 @@ impl Draft {
 
     /// What has to change in the part, and what is selected afterwards.
     pub fn finish(self, select: Select) -> Output {
-        let shapes = self.pieces.into_iter().filter_map(|piece| match piece.source {
-            Source::Line(line) if piece.gone => Some(Change::Remove(line)),
-            Source::Line(line) if piece.changed => Some(Change::Replace(line, piece.shape.to_string())),
-            Source::Tool(line) if !piece.gone => {
-                Some(Change::Insert(Place::After(line), vec![piece.shape.to_string()]))
+        let mut changes = Vec::new();
+        let mut gone = self.gone;
+        // What stands behind or instead of lines, in the order in which it was made.
+        let mut new: BTreeMap<LineId, Vec<String>> = BTreeMap::new();
+        for piece in self.pieces {
+            match piece.source {
+                Source::Line(line) if piece.gone => _ = gone.insert(line),
+                Source::Line(line) if piece.changed => changes.push(Change::Replace(line, piece.shape.to_string())),
+                Source::Tool(line) if !piece.gone => new.entry(line).or_default().push(piece.shape.to_string()),
+                _ => {}
             }
-            _ => None,
-        });
-        Output::new(shapes.chain(self.others).collect(), select)
+        }
+        self.texts.into_iter().for_each(|(line, text)| new.entry(line).or_default().push(text));
+        changes.extend(gone.iter().map(|line| match new.remove(line) {
+            Some(texts) => Change::Swap(*line, texts),
+            None => Change::Remove(*line),
+        }));
+        changes.extend(new.into_iter().map(|(line, texts)| Change::Insert(Place::After(line), texts)));
+        Output { lost: self.lost, ..Output::new(Edit { changes }, select) }
     }
 }

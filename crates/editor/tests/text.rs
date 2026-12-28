@@ -527,3 +527,19 @@ fn typing_can_be_undone_step_by_step() {
     }
     assert!(text(&editor).contains("0 Author: Ann"));
 }
+
+/// What is only for the next line goes with that line, and nothing gets between them.
+#[test]
+fn lines_move_with_what_is_said_about_them() {
+    let inside_out = format!("0 BFC INVERTNEXT\n{BOX}");
+    let mut editor = editor(&["0 a", EDGE, &inside_out, FACE].join("\n"));
+    let mut run = |line: usize, command: &str| {
+        editor.put_cursor(line..line + 1, 0).unwrap();
+        editor.run(&mut Viewing::default(), command).unwrap();
+        text(&editor)
+    };
+    assert_eq!(run(3, "move-up"), ["0 a", &inside_out, EDGE, FACE].join("\n"));
+    assert_eq!(run(3, "move-up"), ["0 a", EDGE, &inside_out, FACE].join("\n"), "over both");
+    assert_eq!(run(2, "move-down"), ["0 a", EDGE, FACE, &inside_out].join("\n"));
+    assert_eq!(run(2, "move-down"), ["0 a", EDGE, &inside_out, FACE].join("\n"));
+}

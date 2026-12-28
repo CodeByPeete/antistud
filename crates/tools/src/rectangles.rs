@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, Colour, Place, Point, Reference, Shape, ShapeKind, is_flat};
+use ldraw::{Colour, Point, Reference, Shape, ShapeKind, is_flat};
 use mesh::{Matrix, Placement, Vector, VertexKey};
 
 use crate::adding::turned;
@@ -59,6 +59,7 @@ fn unevenness(draft: &Draft, pair: &Pair, angle: Decimal) -> Option<Decimal> {
     if !one.is_own()
         || !other.is_own()
         || one.shape.colour != other.shape.colour
+        || !draft.are_alike(one, other)
         || one.clockwise != other.clockwise
         || bends([a, b, d], [b, c, d], true)
         || bends([a, b, c], [c, d, a], false)
@@ -190,9 +191,8 @@ impl Operation for JoinRectangles {
             }
             if self.rectangles
                 && let Some((reference, lines)) = self.rectangle(&draft, quad)
-                && let Some(line) = draft.remove(quad)
             {
-                draft.others.push(Change::Insert(Place::After(line), vec![reference.to_string()]));
+                draft.swap_for_text(quad, reference.to_string());
                 rectangles += 1;
                 edges += lines.len();
                 lines.into_iter().for_each(|line| _ = draft.remove(line));

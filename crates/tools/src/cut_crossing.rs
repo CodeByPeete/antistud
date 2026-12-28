@@ -1,12 +1,12 @@
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use ldraw::{Colour, Drawn, Placed, Point, Shape, ShapeKind};
+use ldraw::{Change, Colour, Drawn, LineId, Placed, Point, Shape, ShapeKind};
 use mesh::crossing::{distance_along, inner_point, meeting_lines, piercing, triangles};
 use mesh::{Join, Near, Vector, VertexKey, divide};
 
 use crate::settings::{Kind, settings};
 use crate::sound::finished;
-use crate::tool::{Hidden, Input, Operation, Output, Refusal};
+use crate::tool::{Hidden, Input, Operation, Output, Refusal, Select};
 
 /// Shorter cuts don't count.
 const SAME: f64 = 1e-4;
@@ -124,32 +124,31 @@ impl Operation for CutCrossing {
         };
         let knives = Knives::new(faces.iter().filter(is_knife).map(|placed| placed.shape.points().to_vec()).collect());
 
-        let mut removed = BTreeSet::new();
-        let mut pieces = Vec::new();
+        let mut cuts: BTreeMap<LineId, Vec<Shape>> = BTreeMap::new();
         for (at, (line, shape)) in selected.iter().enumerate() {
             (input.progress)(at as f32 / selected.len() as f32);
             if let Some(cut) = knives.cut(shape) {
-                pieces.extend(cut);
-                removed.insert(*line);
+                cuts.insert(*line, cut);
             }
         }
         if self.colours {
             let faces = faces.iter().map(|placed| placed.shape.points().iter().map(|point| point.real()).collect());
             let faces: Vec<Vec<Vector>> = faces.collect();
-            pieces.iter_mut().for_each(|piece| piece.colour = colour(piece, &faces));
+            cuts.values_mut().flatten().for_each(|piece| piece.colour = colour(piece, &faces));
         }
-        pieces.sort_by_key(|piece| !piece.kind().is_face());
-        let count = |kind| pieces.iter().filter(|piece| piece.kind() == kind).count();
+        let count = |kind| cuts.values().flatten().filter(|piece| piece.kind() == kind).count();
         let hide = self.alone.then(|| {
             let is_rest = |drawn| match drawn {
                 Drawn::Shape(shape) => shape.kind().is_face(),
                 Drawn::Reference(_) | Drawn::Solid { .. } => true,
             };
             let rest = input.document.lines().filter(|line| Drawn::of(line.meaning()).is_some_and(is_rest));
-            let rest = rest.map(|line| line.id()).filter(|line| !removed.contains(line));
+            let rest = rest.map(|line| line.id()).filter(|line| !cuts.contains_key(line));
             Hidden { lines: rest.chain(input.hidden.lines.iter().copied()).collect(), ..Hidden::default() }
         });
-        Ok(Output { hide, ..Output::replacing(removed, input.place, &pieces) }
+        let texts = |pieces: &[Shape]| pieces.iter().map(ToString::to_string).collect();
+        let swap = |(line, pieces): (&LineId, &Vec<Shape>)| Change::Swap(*line, texts(pieces));
+        Ok(Output { hide, ..Output::new(cuts.iter().map(swap).collect(), Select::These(<_>::default())) }
             .count(count(ShapeKind::Triangle), "triangle", "triangles")
             .count(count(ShapeKind::Line), "line", "lines")
             .count(count(ShapeKind::Conditional), "conditional line", "conditional lines"))

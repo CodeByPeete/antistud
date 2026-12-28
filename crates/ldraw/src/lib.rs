@@ -10,6 +10,7 @@ mod inline;
 mod issue;
 mod library;
 mod meaning;
+mod mend;
 mod outline;
 mod parse;
 mod positions;
@@ -32,6 +33,7 @@ pub use library::{
     title,
 };
 pub use meaning::{Backdrop, Constant, Facing, Fault, Meaning, Point, Reference, Shape, ShapeKind, with_all_axes};
+pub use mend::straight_corners;
 pub use outline::{Audience, Drawn, Item, Outline};
 pub use parse::is_flat;
 pub use repair::fix;

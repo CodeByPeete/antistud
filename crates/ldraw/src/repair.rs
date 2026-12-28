@@ -14,7 +14,7 @@ use crate::meaning::{Facing, Fault, Meaning, Reference, Shape, ShapeKind, lost_a
 use crate::outline::Drawn;
 use crate::parse::{is_flat, placement};
 use crate::words::{numbers, with_words, without_exponents};
-use crate::{Change, Colour, Document, Edit, HeaderField, Line, LineId, Place, Point};
+use crate::{Change, Colour, Document, Edit, HeaderField, Line, LineId, Point};
 
 /// The words of a line with the colour and with the name of a file.
 const COLOUR: RangeInclusive<usize> = 1..=1;
@@ -110,7 +110,7 @@ fn repair(issue: &Issue, subject: &Subject<'_>) -> Edit {
         | IssueKind::Concave
         | IssueKind::Bent
         | IssueKind::SlightlyBent
-        | IssueKind::FlatCorner => return in_place_of(id, reshaped(line, issue, subject)),
+        | IssueKind::FlatCorner => return Change::Swap(id, reshaped(line, issue, subject)).into(),
         IssueKind::WordCount => Some(fitted(line.text())),
         IssueKind::Slash => with(NAME, &|word| word.replace('/', "\\")),
         IssueKind::UpperCase => with(NAME, &str::to_lowercase),
@@ -141,13 +141,6 @@ fn repair(issue: &Issue, subject: &Subject<'_>) -> Edit {
         _ => return header::repair(issue, subject),
     };
     text.map(|text| Change::Replace(id, text)).into_iter().collect()
-}
-
-/// Lets other lines stand where one was.
-pub(crate) fn in_place_of(line: LineId, mut texts: Vec<String>) -> Edit {
-    let rest = texts.split_off(texts.len().min(1));
-    let first = texts.pop().map_or(Change::Remove(line), |text| Change::Replace(line, text));
-    [first].into_iter().chain((!rest.is_empty()).then_some(Change::Insert(Place::After(line), rest))).collect()
 }
 
 /// The line with as many words as it needs.
@@ -309,8 +302,7 @@ fn reshaped(line: &Line, issue: &Issue, subject: &Subject<'_>) -> Vec<String> {
             split(usize::from(bend.min(180.0 - bend) <= subject.limits.error))
         }
         (IssueKind::FlatCorner, _) => match quad.straight_corners()[..] {
-            [corner] if is_shared(all[corner], subject.document) => split(corner),
-            [corner] => vec![Shape::triangle(colour, std::array::from_fn(|step| all[(corner + 1 + step) % 4]))],
+            [corner] => shape.without_corner(corner, is_shared(all[corner], subject.document)),
             _ => Vec::new(),
         },
         _ => {

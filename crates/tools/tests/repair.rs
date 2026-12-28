@@ -531,3 +531,54 @@ fn a_part_can_only_be_divided_so_far() {
     let refusal = change("split-lines", &part, &[("parts", "1000")]);
     assert!(matches!(refusal, Err(Refusal::Impossible(_))));
 }
+
+/// What makes corners meet leaves as much surface as there is, and tells what it had to remove.
+///
+/// proves: GEB-025
+#[test]
+fn a_quad_that_loses_a_corner_keeps_its_area() {
+    let mended = |tool: &str, part: &str, words: &[(&str, &str)]| change(tool, part, words).unwrap().0;
+    assert_eq!(mended("remove-broken", "4 16 0 0 0 10 0 0 20 0 0 0 0 10", &[]), "3 16 20 0 0 0 0 10 0 0 0");
+    let nearly = "4 16 0 0 0 100 0 0.05 200 0 0 0 0 100";
+    assert_eq!(mended("remove-broken", nearly, &[]), "3 16 200 0 0 0 0 100 0 0 0");
+    let beside = "3 16 10 0 0 0 0 0 5 0 -5";
+    let quad = "4 16 0 0 0 10 0 0 20 0 0 0 0 10";
+    let both = mended("remove-broken", &format!("{quad}\n{beside}"), &[]);
+    let halves = "3 16 10 0 0 20 0 0 0 0 10\n3 16 0 0 10 0 0 0 10 0 0";
+    assert_eq!(both, format!("{halves}\n{beside}"), "another surface needs the corner");
+    for whole in ["4 16 0 0 0 10 0 10 10 0 0 0 0 10", "4 16 0 0 0 10 0 0 2 0 2 0 0 10"] {
+        assert_eq!(mended("remove-broken", whole, &[]), whole, "crossed or with a dent it has a surface");
+    }
+    let rounded = "4 16 0 0 0 10 0 0.2 20 0 0 10 0 10\n4 16 0 0 30 10 0 30 10 0 40 0 0 40";
+    let whole = "3 16 20 0 0 10 0 10 0 0 0\n4 16 0 0 30 10 0 30 10 0 40 0 0 40";
+    assert_eq!(mended("round", rounded, &[("coordinates", "0")]), whole);
+    let close = "4 16 0 0 0 10 0 0.004 20 0 0 10 0 10\n3 16 10 0 0 0 0 -10 0 0 -1";
+    let joined = mended("unify", close, &[("distance", "0.01"), ("scope", "part")]);
+    assert_eq!(joined.matches("3 16").count(), 3, "{joined}");
+    let (text, output) = change("round", "3 16 0 0 0 10 0 0 5 0 0.2", &[("coordinates", "0")]).unwrap();
+    assert_eq!(text, "");
+    let told: Vec<_> = output.counts.iter().map(ToString::to_string).collect();
+    assert_eq!(told, ["0 rounded lines", "1 shape without size removed"]);
+}
+
+/// Pictures and steps are for the lines behind them.
+#[test]
+fn what_is_said_about_a_surface_is_said_about_what_replaces_it() {
+    let after = |tool: &str, part: &str, words: &[(&str, &str)]| change(tool, part, words).unwrap().0;
+    let (next, start) =
+        ["NEXT", "START"].map(|word| format!("0 !TEXMAP {word} PLANAR -20 0 -20 20 0 -20 -20 0 20 x.png")).into();
+    let quad = "4 16 -20 0 -20 -20 0 20 20 0 20 20 0 -20";
+    let halves = "3 16 -20 0 -20 -20 0 20 20 0 20\n3 16 20 0 20 20 0 -20 -20 0 -20";
+    let split = |part: &str| after("split-triangles", part, &[("scope", "part")]);
+    assert_eq!(split(&format!("{next}\n{quad}\n0 // end")), format!("{start}\n{halves}\n0 !TEXMAP END\n0 // end"));
+    let block = |inside: &str| format!("{start}\n{inside}\n0 !TEXMAP END");
+    assert_eq!(split(&block(quad)), block(halves));
+    let join = |part: &str| after("join-rectangles", part, &[("rectangles", "false")]);
+    assert!(join(&block(halves)).contains("\n4 16"));
+    let [one, other] = [0, 1].map(|at| halves.lines().nth(at).unwrap());
+    for apart in [format!("{}\n{other}", block(one)), format!("{one}\n0 STEP\n{other}"), format!("{next}\n{halves}")] {
+        assert_eq!(join(&apart), apart);
+    }
+    let alike = join(&format!("{next}\n{one}\n{next}\n{other}"));
+    assert_eq!((alike.matches("NEXT").count(), alike.matches("4 16").count(), alike.lines().count()), (1, 1, 2));
+}

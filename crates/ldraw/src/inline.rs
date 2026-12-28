@@ -9,7 +9,6 @@ use crate::library::Found;
 use crate::meaning::{Meaning, Reference, ShapeKind, tidy};
 use crate::outline::{Audience, Drawn, Item, Outline};
 use crate::parse;
-use crate::repair::in_place_of;
 use crate::solid::{Form, Solid};
 use crate::texture::TextureLine;
 use crate::words::with_words;
@@ -94,7 +93,9 @@ pub fn inline(
         writer.write(&definition, &outside);
         writer.texts.extend(has_block.then(|| "0 !TEXMAP END".to_owned()));
         writer.texts.extend(end);
-        edit.changes.extend(in_place_of(line.id(), std::mem::take(&mut writer.texts)).changes);
+        let texts = std::mem::take(&mut writer.texts);
+        let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+        edit.changes.extend(document.splice(item.position..item.position + 1, &texts).changes);
     }
     edit
 }

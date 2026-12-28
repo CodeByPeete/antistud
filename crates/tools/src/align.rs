@@ -6,7 +6,6 @@ use ldraw::{Change, Line, LineId, Meaning, Point, Reference, Shape};
 use mesh::{Placement, VertexKey, groups};
 
 use crate::settings::{Axes, Kind, Start, Unit, choice, settings};
-use crate::sound::sound;
 use crate::tool::{Input, Operation, Output, Refusal, Select};
 
 const VIEW_HELP: &str = "Left, right, top and bottom are meant as seen from here.";
@@ -154,7 +153,7 @@ impl Things {
                         thing.map_or(point, |thing| point + by(*thing))
                     });
                     let change = |shape: Shape| Change::Replace(line.id(), line.with_drawn(shape));
-                    (new != **shape).then(|| sound(new).map_or(Change::Remove(line.id()), change))
+                    (new != **shape).then(|| change(new))
                 }
                 (None, Meaning::Reference(reference)) => {
                     let offset = reference.placement.offset + by(*own?);
