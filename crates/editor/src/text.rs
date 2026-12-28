@@ -143,8 +143,8 @@ impl Editor {
         self.edit(&edit, Select::Same, Step::New)
     }
 
-    /// Puts a line below the text cursor, or into its line if that is empty. Gives the place behind the text.
-    pub fn insert_line(&mut self, text: &str) -> Result<Span, Problem> {
+    /// Puts lines below the text cursor, or into its line if that is empty. Gives the place behind the text.
+    pub fn insert_text(&mut self, text: &str) -> Result<Span, Problem> {
         let part = self.shown()?;
         let document = part.document();
         let cursor = part.cursor.and_then(|(line, _)| document.position(line));
@@ -152,9 +152,11 @@ impl Editor {
         let position = cursor.unwrap_or_else(last);
         let is_empty = document.is_blank(position);
         let position = position + usize::from(!is_empty);
-        self.write(&[(position..position + usize::from(is_empty), vec![text])], Step::New)?;
-        self.put_cursor(position..position + 1, text.len())?;
-        Ok(Span::at(position, text.len()))
+        let lines: Vec<&str> = text.split('\n').collect();
+        let (last, column) = (position + lines.len() - 1, lines.last().map_or(0, |line| line.len()));
+        self.write(&[(position..position + usize::from(is_empty), lines)], Step::New)?;
+        self.put_cursor(last..last + 1, column)?;
+        Ok(Span::at(last, column))
     }
 
     /// Works out the formulas in the line of the text cursor. Says whether there were any.

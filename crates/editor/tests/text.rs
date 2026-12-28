@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, reason = "a test may stop")]
 
 use decimal::Decimal;
-use editor::{Editor, Keys, Problem, Query, Span, Step, Tab, Viewing};
-use ldraw::{Author, Document, FileKey, HeaderField, IssueKind, Layer, Palette};
+use editor::{Editor, Keys, Problem, Query, Request, Span, Step, Tab, Viewing};
+use ldraw::{Author, DataLimit, Document, FileKey, HeaderField, IssueKind, Layer, Palette, read_data};
 use mesh::{Matrix, Placement, Vector};
 use tools::Selection;
 
@@ -93,6 +93,48 @@ fn commands_change_whole_lines() {
     let selected: Vec<_> =
         selected.iter().map(|line| editor.part().unwrap().document().line(*line).unwrap().text()).collect();
     assert_eq!(selected, [EDGE, BOX, FACE]);
+}
+
+/// proves: TXT-043 TXT-044 WRK-067
+#[test]
+fn pictures_go_into_the_text_and_out_again() {
+    const RED: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4z8AAAAMBAQD3A0FDAAAAAElFTkSuQmCC";
+    let red = read_data(RED, DataLimit::default()).unwrap();
+    let (mut editor, mut viewing) = (editor("0 a\n0 b"), Viewing::default());
+    editor.put_cursor(0..1, 0).unwrap();
+    assert_eq!(editor.run(&mut viewing, "embed-picture").unwrap().request, Some(Request::EmbedPicture));
+    let told = editor.embed_picture(&mut viewing, "red.png", &red).unwrap().message;
+    let with_picture = format!("0 a\n0 !DATA red.png\n0 !: {RED}\n\n0 b");
+    assert_eq!((text(&editor), told, viewing.writing.tab), (with_picture.clone(), None, Tab::Text));
+
+    // Several at once, from a file that can't be changed, and with names that lead to other folders.
+    let two = format!("{with_picture}\n0 !DATA ../b\\../run.sh\n0 !: {RED}\n");
+    editor.open("fixed.dat", Some(FileKey::new(Layer::Official, "parts/fixed.dat")), Document::parse(&two));
+    editor.put_cursor(0..6, 0).unwrap();
+    let taken = editor.run(&mut viewing, "save-embedded-pictures").unwrap().request;
+    let named = |name: &str| (name.to_owned(), red.clone());
+    assert_eq!(taken, Some(Request::SavePictures(vec![named("red.png"), named("run.sh.png")])));
+    editor.put_cursor(0..1, 0).unwrap();
+    assert_eq!(editor.run(&mut viewing, "save-embedded-pictures"), Err(Problem::Nothing("picture")));
+    assert_eq!(editor.embed_picture(&mut viewing, "red.png", &red), Err(Problem::ReadOnly));
+}
+
+/// proves: TXT-043 TXT-044 WRK-067
+#[test]
+fn pictures_in_the_text_are_as_large_as_the_setting_allows() {
+    let (mut editor, mut viewing) = (editor("0 a"), Viewing::default());
+    let too_large = Err(Problem::PictureSize(DataLimit::default()));
+    for content in [&[][..], &[7; 45_001]] {
+        assert_eq!(editor.embed_picture(&mut viewing, "a.png", content), too_large);
+    }
+    assert_eq!(text(&editor), "0 a");
+    editor.picture_limit = DataLimit::from(46);
+    let told = editor.embed_picture(&mut viewing, "a.png", &[7; 45_001]).unwrap().message;
+    assert!(told.is_some_and(|told| told.contains("can't be shown")), "it is no PNG");
+    editor.put_cursor(1..2, 0).unwrap();
+    assert_eq!(editor.run(&mut viewing, "save-embedded-pictures"), Err(Problem::NoPicture(DataLimit::from(46))));
+    editor.run(&mut viewing, "undo").unwrap();
+    assert_eq!(text(&editor), "0 a", "it is one step");
 }
 
 /// proves: INT-373 INT-374 INT-375 INT-376 GEA-063 GEA-065 TXT-125 TXT-126

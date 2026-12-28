@@ -3,7 +3,9 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use decimal::Decimal;
-use ldraw::{Author, Change, Colour, Document, Edit, FileKey, Layer, Library, Limits, LineId, Palette, Reference};
+use ldraw::{
+    Author, Change, Colour, DataLimit, Document, Edit, FileKey, Layer, Library, Limits, LineId, Palette, Reference,
+};
 use mesh::{Placement, Vector};
 use store::StoreError;
 use tools::{Clip, Fonts, Kind, Refusal, Select, Selection, Setup, Tool, WrongSetting};
@@ -29,6 +31,8 @@ pub struct Editor {
     pub inserts_at_cursor: bool,
     /// How much a quad may be bent before it is an issue.
     pub limits: Limits,
+    /// How large pictures in the text of a part may be.
+    pub picture_limit: DataLimit,
     /// Who works on the parts.
     pub author: Author,
     /// Tells the date of today as `2024-12-31`.
@@ -70,6 +74,10 @@ pub enum Problem {
     Name(WrongName),
     /// There is a file with this name already.
     NameTaken(String),
+    /// A file is empty, or larger than a picture in a part may be.
+    PictureSize(DataLimit),
+    /// What a part has as a picture is none, or it is larger than this.
+    NoPicture(DataLimit),
     /// The part has nothing of what the command needs. This says what.
     Nothing(&'static str),
 }
@@ -90,6 +98,16 @@ impl fmt::Display for Problem {
             Self::Tool(refusal) => refusal.fmt(out),
             Self::Name(wrong) => wrong.fmt(out),
             Self::NameTaken(name) => write!(out, "There is a file with the name {name} already"),
+            Self::PictureSize(limit) => {
+                write!(
+                    out,
+                    "This picture is empty or larger than {} KB, which the settings can change",
+                    limit.kilobytes()
+                )
+            }
+            Self::NoPicture(limit) => {
+                write!(out, "This is no simple PNG of up to {} KB, which the settings can change", limit.kilobytes())
+            }
             Self::Nothing(what) => write!(out, "There is no {what} here"),
         }
     }
@@ -134,6 +152,7 @@ impl Default for Editor {
             fonts: Fonts::default(),
             inserts_at_cursor: false,
             limits: Limits::default(),
+            picture_limit: DataLimit::default(),
             author: Author::default(),
             today: String::new,
             colour: Colour::MAIN,

@@ -27,6 +27,7 @@ impl Desk {
         let settings = read_settings(&request.settings()?)?;
         let mut editor = Editor::new();
         (editor.author, editor.limits, editor.today) = (settings.author.clone(), settings.limits, today);
+        editor.picture_limit = settings.picture_limit;
         let place = |name: &str| request.option(name).map(PathBuf::from);
         let library = place("library").or_else(|| std::env::var_os("LDRAWDIR").map(Into::into));
         let libraries = [(Layer::Official, library), (Layer::Unofficial, place("unofficial"))];

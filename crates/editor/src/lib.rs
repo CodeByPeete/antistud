@@ -12,6 +12,7 @@ mod completion;
 mod contents;
 mod display;
 mod editor;
+mod embedded;
 mod form;
 mod gallery;
 mod hand;

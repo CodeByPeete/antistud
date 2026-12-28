@@ -346,6 +346,10 @@ impl App {
             Request::Close(part) => return self.close(part).await,
             Request::Copy(text) => self.give(&text).await,
             Request::ChoosePicture => self.choose_picture().await,
+            Request::EmbedPicture => self.embed_picture().await,
+            Request::SavePictures(pictures) => {
+                pictures.iter().for_each(|(name, content)| device::download(name, content))
+            }
             Request::ConvertUnits => self.overlay.set(Popover::over(Menu::Units, ".status").map(Overlay::Popover)),
             Request::SaveLayout => {
                 let viewing = self.viewing.peek().clone();
@@ -401,6 +405,18 @@ impl App {
     async fn choose_picture(self) {
         if let Some(file) = self.choose(".png").await {
             self.change(|editor| editor.use_picture(&file.name, &file.content));
+        }
+    }
+
+    /// Lets the user choose a picture and puts it into the text of the part.
+    async fn embed_picture(self) {
+        if let Some(file) = self.choose(".png").await {
+            let mut viewing = self.viewing.peek().clone();
+            let done = self.change(|editor| editor.embed_picture(&mut viewing, &file.name, &file.content));
+            self.look(viewing);
+            if let Some(message) = done.and_then(|done| done.message) {
+                self.say(message);
+            }
         }
     }
 }

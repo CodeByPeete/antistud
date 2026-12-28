@@ -3,7 +3,7 @@ use viewport::{
     Area, Camera, Direction, FaceMode, Frame, Layout, SteeringKind, USUAL_SCALE, ViewCount, Viewpoint, zoomed,
 };
 
-use ldraw::{Colour, DataLimit, LineId};
+use ldraw::{Colour, LineId};
 use serde::{Deserialize, Serialize};
 use tools::adding::Rules;
 use tools::{Growth, Kinds, Setup, Snap};
@@ -64,8 +64,6 @@ pub struct Viewing {
     /// The unit in which places are told.
     #[serde(deserialize_with = "known")]
     pub unit: Unit,
-    /// How large pictures inside of files may be.
-    pub data_limit: DataLimit,
     /// Colours that differ from the usual ones, for a bright and for a dark page.
     pub themes: [Theme; 2],
     /// What the place of the text shows.
@@ -347,7 +345,6 @@ impl Default for Viewing {
             shared: Shared::default(),
             mouse: Mouse::default(),
             unit: Unit::default(),
-            data_limit: DataLimit::default(),
             themes: [Theme::LIGHT, Theme::DARK],
             writing: Writing::default(),
             told: None,

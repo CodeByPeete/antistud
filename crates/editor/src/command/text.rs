@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 use ldraw::{Change, Edit, Inlining, LineId, inline, restore};
 use tools::{Select, counted};
 
-use super::Action::Do;
-use super::{Command, Group, always, has_part, has_selection};
+use super::Action::{Do, Page};
+use super::{Command, Group, Request, always, has_part, has_selection};
 use crate::{Editor, Keys, Mark, Part, Places, Problem, Show, Span, Step, Tab, Viewing};
 
 table! {
@@ -43,6 +43,10 @@ table! {
         does!(|editor, viewing| insert(editor, viewing, "1 16 0 0 0 1 0 0 0 1 0 0 0 1 "));
     "insert-mirrored" "Add a mirrored subpart by name" ["Insert a subfile reference mirrored on X"] ["Ctrl+Shift+R"]
         can_write, does!(|editor, viewing| insert(editor, viewing, "1 16 0 0 0 -1 0 0 0 1 0 0 0 1 "));
+    "embed-picture" "Put a picture into the text" ["Import PNG-Image as !DATA"] [] in Edit can_write,
+        Page(&Request::EmbedPicture);
+    "save-embedded-pictures" "Save the pictures in these lines" ["Export !DATA as PNG-Image"] [] in File has_part,
+        does!(|editor, _| Ok(Request::SavePictures(editor.embedded_pictures()?)));
     "insert-line" "Write a line" ["Add a comment or a header entry"] ["0"] in Edit can_write,
         does!(|editor, viewing| insert(editor, viewing, ""));
     "insert-at-cursor" "Add at the text cursor" ["Insert Objects Behind The Cursor Position (Text Editor)"] ["I"]
@@ -107,14 +111,15 @@ fn show_selected(editor: &mut Editor, viewing: &mut Viewing) -> Result<(), Probl
     show(viewing, Tab::Text)
 }
 
-fn show(viewing: &mut Viewing, tab: Tab) -> Result<(), Problem> {
+/// Opens the place of the text with this in it.
+pub(crate) fn show(viewing: &mut Viewing, tab: Tab) -> Result<(), Problem> {
     viewing.places.text = true;
     viewing.writing.tab = tab;
     Ok(())
 }
 
 fn insert(editor: &mut Editor, viewing: &mut Viewing, line: &str) -> Result<(), Problem> {
-    viewing.writing.show = Some(Show { span: editor.insert_line(line)?, keys: Keys::Suggestions });
+    viewing.writing.show = Some(Show { span: editor.insert_text(line)?, keys: Keys::Suggestions });
     show(viewing, Tab::Text)
 }
 

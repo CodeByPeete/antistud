@@ -1,5 +1,5 @@
 use decimal::Decimal;
-use ldraw::LICENCES;
+use ldraw::{DataLimit, LICENCES};
 use tools::{Choice, Field, Kind, SettingValue, Unit, WrongSetting};
 
 use super::{Appearance, Settings};
@@ -122,6 +122,7 @@ pub const PREFERENCES: &[Preference] = preferences! {
     Work, compiles_subfiles, "live-subfiles", "Changed blocks of subfiles go to their files at once", Kind::Switch, "", "Automatic !LPE INLINE Parsing";
     Work, limits.warning, "quad-warning", "Bend of a quad that is worth a warning", BEND, "", "Coplanarity Warning Threshold";
     Work, limits.error, "quad-error", "Bend of a quad that is an error", BEND, "", "Coplanarity Error Threshold";
+    Work, picture_limit, "picture-limit", "Largest picture in the text of a part, in KB", PICTURE, "", "File size limit for the !DATA meta command";
     Work, keeps_reviews, "keep-reviews", "Keep the files of a review", Kind::Switch, "", "Part Review: store locally";
     Work, review_views, "review-views", "Views for a review", whole(1, 4), "", "Part Review: number of 3D views";
 };
@@ -129,6 +130,8 @@ pub const PREFERENCES: &[Preference] = preferences! {
 const SHARPNESS: Kind = Kind::Number { least: Decimal::new(1, 1), most: Decimal::new(10, 0), unit: Unit::None };
 
 const BEND: Kind = Kind::Number { least: Decimal::new(1, 2), most: Decimal::new(1_799_999, 4), unit: Unit::Angle };
+
+const PICTURE: Kind = whole(DataLimit::RANGE[0] as i128, DataLimit::RANGE[1] as i128);
 
 const ICONS: Kind = Kind::Choice(&[
     Choice { id: "12", label: "12" },

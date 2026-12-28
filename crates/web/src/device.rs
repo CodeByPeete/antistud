@@ -90,12 +90,12 @@ impl From<JsValue> for Failed {
     fn from(error: JsValue) -> Self {
         let text = |name: &str| Reflect::get(&error, &name.into()).ok().and_then(|value| value.as_string());
         let message = text("message").unwrap_or_else(|| "The browser gave no reason".into());
-        Self(match text("name").as_deref() {
-            Some("AbortError" | "NotAllowedError" | "NoModificationAllowedError" | "SecurityError") => {
-                StoreError::Forbidden(message)
+        Self(match (text("name").as_deref(), text("file")) {
+            (Some("AbortError" | "NotAllowedError" | "NoModificationAllowedError" | "SecurityError"), Some(file)) => {
+                StoreError::Forbidden(file)
             }
-            Some("NotFoundError" | "TypeMismatchError") => StoreError::Missing(message),
-            Some("QuotaExceededError") => StoreError::Failed("There is no space left on this device".into()),
+            (Some("NotFoundError" | "TypeMismatchError"), Some(file)) => StoreError::Missing(file),
+            (Some("QuotaExceededError"), _) => StoreError::Failed("There is no space left on this device".into()),
             _ => StoreError::Failed(message),
         })
     }

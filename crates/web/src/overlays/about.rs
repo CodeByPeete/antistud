@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use editor::{Command, Screen, commands};
+use editor::{Command, Mouse, Screen, commands};
 
 use super::Dialog;
 use crate::app::{Overlay, use_app};
@@ -84,30 +84,38 @@ pub fn Messages() -> Element {
 }
 
 /// A heading, commands, and keys with what they do.
-type Cheats = (&'static str, &'static [Command], &'static [(&'static str, &'static str)]);
+type Cheats = (&'static str, &'static [Command], Vec<(&'static str, &'static str)>);
 
 /// What most people need first.
-const CHEATS: &[Cheats] = &[
-    ("Files", commands!["new", "open", "save", "save-as", "close", "next-part"], &[("Ctrl K", "Find everything")]),
-    ("Changing", commands!["undo", "redo", "copy", "cut", "paste", "delete", "duplicate"], &[]),
-    (
-        "In the view",
-        &[],
-        &[
-            ("Drag", "Turn"),
-            ("Shift drag", "Move the view"),
-            ("Wheel", "Nearer or farther"),
-            ("Click", "Select"),
-            ("Ctrl click", "Select more"),
-            ("Drag what is selected", "Move it"),
-        ],
-    ),
-    (
-        "Selecting",
-        commands!["aim-points", "aim-edges", "aim-faces", "aim-subparts", "select-all", "select-nothing"],
-        &[],
-    ),
-];
+fn cheats(mouse: Mouse) -> [Cheats; 4] {
+    let [turn, pan] = if mouse.swaps_buttons { ["Right drag", "Middle drag"] } else { ["Middle drag", "Right drag"] };
+    [
+        (
+            "Files",
+            commands!["new", "open", "save", "save-as", "close", "next-part"],
+            vec![("Ctrl K", "Find everything")],
+        ),
+        ("Changing", commands!["undo", "redo", "copy", "cut", "paste", "delete", "duplicate"], vec![]),
+        (
+            "In the view",
+            &[],
+            vec![
+                (turn, "Turn"),
+                (pan, "Move the view"),
+                ("Wheel", "Nearer or farther"),
+                ("Click", "Select"),
+                ("Ctrl click", "Select more"),
+                ("Drag", "Select what is inside"),
+                ("Shift drag", "Move what is selected"),
+            ],
+        ),
+        (
+            "Selecting",
+            commands!["aim-points", "aim-edges", "aim-faces", "aim-subparts", "select-all", "select-nothing"],
+            vec![],
+        ),
+    ]
+}
 
 /// The most important keys on one page.
 #[component]
@@ -118,10 +126,10 @@ pub fn Help() -> Element {
     rsx! {
         Dialog { title: "The most important keys", is_wide: true,
             div { class: "two cheats",
-                for (title , commands , others) in CHEATS {
+                for (title , commands , others) in cheats(app.viewing.read().mouse) {
                     section { key: "{title}",
                         h3 { "{title}" }
-                        for (keys , what) in commands.iter().filter_map(keys_of).chain(others.iter().map(|(keys, what)| ((*keys).to_owned(), *what))) {
+                        for (keys , what) in commands.iter().filter_map(keys_of).chain(others.into_iter().map(|(keys, what)| (keys.to_owned(), what))) {
                             div { key: "{what}", class: "row", span { "{what}" } kbd { "{keys}" } }
                         }
                     }

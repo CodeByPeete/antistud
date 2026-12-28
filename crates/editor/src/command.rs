@@ -97,6 +97,7 @@ mod text;
 mod view;
 
 use ldraw::Layer;
+pub(crate) use text::show;
 use tools::{Field, Setup, TOOLS, Tool, WrongSetting};
 
 use crate::{Editor, PartId, Problem, Viewing};
@@ -198,6 +199,10 @@ pub enum Request {
     Copy(String),
     /// Let the user choose a picture file and give it to [`Editor::use_picture`].
     ChoosePicture,
+    /// Let the user choose a picture file and give it to [`Editor::embed_picture`].
+    EmbedPicture,
+    /// Write these pictures to files with these names.
+    SavePictures(Vec<(String, Vec<u8>)>),
     /// Let the user see a length in every unit.
     ConvertUnits,
     /// Keep the arrangement of the page under a name.

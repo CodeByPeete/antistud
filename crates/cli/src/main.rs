@@ -38,8 +38,9 @@ Options:
   --settings FILE      stored settings, for example the name for headers (part-editor/settings.json where this
                        computer keeps settings); `settings --from FILE` reads others, also the original program's
   --font FILE          a font for the tool text; its name is that of the file without the ending
+  --picture FILE       the picture for the command embed-picture
   --lines LINES        what is selected before: 3,7-9 are lines, and 12#0 is the first shape that comes with line 12
-  --out FILE           write the shown part, archive or settings here instead
+  --out FILE           write the shown part, archive or settings here instead, or pictures into this folder
   --replace            files with other content may be replaced
   --size PIXELS        width and height of the picture (1024)
   --view YAW,PITCH     from where the part is seen, in degrees (30,25)
@@ -74,8 +75,9 @@ struct Request<'a> {
 
 impl<'a> Request<'a> {
     fn read(given: &'a [String]) -> Result<Self, Failure> {
-        const WITH_VALUE: [&str; 15] = [
+        const WITH_VALUE: [&str; 16] = [
             "font",
+            "picture",
             "library",
             "unofficial",
             "project",
@@ -207,7 +209,8 @@ async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Val
         let name = font.file_stem().unwrap_or_default().to_string_lossy();
         desk.editor.add_font(&name, std::fs::read(font)?)?;
     }
-    let done = desk.editor.run_with(&mut Viewing::default(), command, &read_setup(words)?)?;
+    let mut viewing = Viewing::default();
+    let mut done = desk.editor.run_with(&mut viewing, command, &read_setup(words)?)?;
     let mut output = tools::Output::default();
     if let Some(job) = desk.editor.job() {
         desk.editor.answer(job.run(&|_| {}))?;
@@ -225,6 +228,23 @@ async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Val
             let to = out.take().or(name.as_deref().map(Path::new)).ok_or("Name the archive: --out FILE.zip")?;
             write(to, &archive.content).await?;
             return Ok(json!({ "files": [to], "missing": archive.missing }));
+        }
+        Some(Asked::EmbedPicture) => {
+            let picture = Path::new(request.option("picture").ok_or("Name the picture: --picture FILE.png")?);
+            let name = picture.file_name().unwrap_or_default().to_string_lossy();
+            done.message = desk.editor.embed_picture(&mut viewing, &name, &std::fs::read(picture)?)?.message;
+        }
+        Some(Asked::SavePictures(pictures)) => {
+            let folder = request.out().unwrap_or(Path::new("."));
+            for (name, content) in pictures {
+                let file = folder.join(name);
+                if file.exists() && request.option("replace").is_none() {
+                    return Err(format!("{} exists, see --replace", file.display()).into());
+                }
+                write(&file, content).await?;
+                written.push(file.to_string_lossy().into_owned());
+            }
+            return Ok(json!({ "files": written }));
         }
         Some(Asked::CopyToUnofficial(_, with)) => {
             let part = desk.editor.part().ok_or("Name a part")?;

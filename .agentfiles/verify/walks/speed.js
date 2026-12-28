@@ -1,4 +1,5 @@
-// How long the page works for each action on a big part, in milliseconds. Every action but opening has to stay below 16.
+// How long the page works for each action on a big part, in milliseconds. Every action has to stay below 16, and opening
+// below 250, in the middle of several times.
 // It counts the time of the processor, so that other programs don't change much.
 async (page, url, pictures, start) => {
   // Needs a full build; `build quick` is slower.
@@ -8,14 +9,19 @@ async (page, url, pictures, start) => {
   const out = { _: 'task / script / layout, each action' }, frame = () => page.waitForTimeout(16);
   const measure = async (name, times, action) => {
     await page.waitForTimeout(200); const before = await read(); for (let i = 0; i < times; i++) await action(i); await page.waitForTimeout(200); const after = await read();
-    const each = after.map((v, i) => (v - before[i]) / times); out[name] = each.map((v) => v.toFixed(2)).join(' / '); table.check(`${name} is slow`, name === 'open' || each[0] < 16, out[name]);
+    const each = after.map((v, i) => (v - before[i]) / times); out[name] = each.map((v) => v.toFixed(2)).join(' / '); table.check(`${name} is slow`, name === 'open' || each[0] < 16, out[name]); return each[0];
   };
   const move = (x, y) => async (i) => { await page.mouse.move(x + i * 3, y + i); await frame(); };
   const drag = async (name, x, y, options = {}) => {
     await page.mouse.move(x, y); await frame(); await page.mouse.down(options); await page.mouse.move(x + 6, y + 6); await measure(name, 50, move(x + 6, y + 6));
     await measure(`${name}, let go`, 1, async () => { await page.mouse.up(options); await page.waitForTimeout(100); });
   };
-  await measure('open', 1, async () => { await table.openFile('big.dat', { library: 'parts/4510086c.dat' }); await page.waitForTimeout(2500); });
+  const opened = [];
+  for (let i = 0; i < 5; i++) {
+    if (i) await start(); // Every time as somebody who opens the first part.
+    opened.push(await measure('open', 1, async () => { await table.openFile('big.dat', { library: 'parts/4510086c.dat' }); await page.waitForTimeout(2500); }));
+  }
+  table.check('opening is slow', opened.toSorted((a, b) => a - b)[2] < 250, opened); out.open = opened.map((time) => time.toFixed(0)).join(', ');
   await shot('big');
   await drag('turn', 600, 250, { button: 'middle' }); await drag('move the picture', 600, 250, { button: 'right' });
   await measure('zoom', 10, async (i) => { await page.mouse.wheel(0, i < 5 ? 100 : -100); await frame(); });

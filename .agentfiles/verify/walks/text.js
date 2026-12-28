@@ -1,6 +1,6 @@
 // Everything that is done in the text: typing with several cursors, commands by keys, completion, search, links, marks.
 async (page, url, pictures, start) => {
-  const { same: is, until, openFile, done } = await start();
+  const { same: is, until, openFile, find, done } = await start();
   const shot = (name) => page.screenshot({ path: `${pictures}/text-${name}.png` });
   const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const press = async (keys) => { await page.keyboard.press(keys); await settle(); };
@@ -141,12 +141,22 @@ async (page, url, pictures, start) => {
   is('and it says which can be opened', await page.locator('.toast').innerText(), 'photo.jpg: This program opens .dat, .zip and .stl files');
   // A file that can't be read. proves: TXT-036
   await page.evaluate(() => { window.showOpenFilePicker = async () => [{ name: 'gone.dat', getFile: async () => { throw new DOMException('It is gone', 'NotFoundError'); } }]; });
-  await press('Control+o'); await page.waitForTimeout(200); is('says that it is gone', /gone/.test(await page.locator('.toast').innerText()), true); is('and opens nothing', (await names()).length, 2);
+  await press('Control+o'); await page.waitForTimeout(200); is('says that it is gone', await page.locator('.toast').innerText(), "gone.dat doesn't exist"); is('and opens nothing', (await names()).length, 2);
 
   // Leaving with changes: it asks only as long as no copy of them is on the device. proves: TXT-084
   await page.evaluate(() => { const real = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = async function () { await new Promise((go) => (window.write = go)); FileSystemFileHandle.prototype.createWritable = real; return real.call(this); }; });
   await go(1); await type('!'); await until('a copy is on its way', () => page.evaluate(() => Boolean(window.write)), true); is('asks before leaving', await asks(), true);
   await page.evaluate(() => window.write()); await until('no question with a copy', asks, false);
   await page.locator('.open-part').nth(1).click({ button: 'middle' }); await page.getByRole('button', { name: "Don't save" }).click(); await settle(); is('the middle button closes', await names(), ['lines.dat']);
+
+  // A picture goes into the text and comes out again as the same file. proves: TXT-043 TXT-044
+  const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4zwAE/0Ho/38GAB7vBPzpVsU+AAAAAElFTkSuQmCC';
+  await open('picture.dat', ['0 Picture', '0 end']); await page.evaluate((picture) => { const file = new File([Uint8Array.from(atob(picture), (sign) => sign.charCodeAt(0))], 'four.png'); window.showOpenFilePicker = async () => [{ kind: 'file', name: file.name, getFile: async () => file }]; }, picture);
+  await go(1); await find('Put a picture into the text');
+  await until('a picture in the text', lines, ['0 Picture', '0 !DATA four.png', `0 !: ${picture}`, '', '0 end']); await shot('picture');
+  await go(2); const download = page.waitForEvent('download'); await find('Save the pictures in these lines');
+  const chunks = []; for await (const chunk of await (await download).createReadStream()) chunks.push(chunk);
+  is('the same picture', [(await download).suggestedFilename(), Buffer.concat(chunks).toString('base64')], ['four.png', picture]);
+  await go(5); await find('Save the pictures in these lines'); await until('says that there is none', () => page.locator('.toast').innerText(), 'There is no picture here');
   return done();
 }

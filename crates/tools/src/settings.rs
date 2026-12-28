@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use decimal::Decimal;
-use ldraw::{Colour, Point};
+use ldraw::{Colour, DataLimit, Point};
 use mesh::{Matrix, Placement, Vector};
 use serde::{Deserialize, Serialize};
 
@@ -230,6 +230,16 @@ impl SettingValue for u32 {
 
     fn read(text: &str, kind: &Kind) -> Option<Self> {
         <Decimal as SettingValue>::read(text, kind)?.stripped().to_string().parse().ok()
+    }
+}
+
+impl SettingValue for DataLimit {
+    fn write(&self) -> String {
+        self.kilobytes().to_string()
+    }
+
+    fn read(text: &str, kind: &Kind) -> Option<Self> {
+        <u32 as SettingValue>::read(text, kind).map(Self::from)
     }
 }
 

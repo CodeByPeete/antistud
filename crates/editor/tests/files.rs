@@ -532,7 +532,7 @@ fn a_key_does_only_one_thing() -> Outcome {
     Ok(())
 }
 
-/// proves: INT-237 WRK-057 WRK-175 WRK-173 WRK-123 INT-348
+/// proves: INT-237 WRK-057 WRK-067 WRK-175 WRK-173 WRK-123 INT-348
 #[test]
 fn settings_of_the_original_are_taken_over() -> Outcome {
     let settings = Settings::read(&case("original/settings.gz")?).ok_or("unreadable")?;
@@ -550,6 +550,7 @@ fn settings_of_the_original_are_taken_over() -> Outcome {
         ("review-views", "2"),
         ("keep-reviews", "true"),
         ("live-subfiles", "false"),
+        ("picture-limit", "45"),
     ];
     for (name, value) in expected {
         assert_eq!(read(name)?, value, "{name}");
@@ -580,6 +581,7 @@ fn settings_only_take_what_fits() -> Outcome {
         ("sharpness", "0"),
         ("theme", "pink"),
         ("review-views", "5"),
+        ("picture-limit", "44"),
         ("palette", "red"),
     ] {
         assert!(Preference::named(name)?.write(&mut settings, wrong).is_err(), "{name}");

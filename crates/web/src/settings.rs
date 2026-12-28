@@ -84,11 +84,11 @@ pub fn use_kept(mut app: App) {
     });
     let told = use_memo(move || {
         let settings = app.settings.read();
-        (settings.author.clone(), settings.limits, settings.pasted_is_free)
+        (settings.author.clone(), settings.limits, settings.picture_limit, settings.pasted_is_free)
     });
     use_effect(move || {
         let mut editor = app.editor.write();
-        (editor.author, editor.limits, editor.pasted_is_free) = told();
+        (editor.author, editor.limits, editor.picture_limit, editor.pasted_is_free) = told();
     });
     use_effect(move || {
         let settings = app.settings.read();

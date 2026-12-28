@@ -236,6 +236,22 @@ fn a_pack_says_the_same_as_its_library() -> Outcome {
     Ok(())
 }
 
+/// proves: TXT-043 TXT-044
+#[test]
+fn a_picture_goes_into_a_part_and_out_again() -> Outcome {
+    let folder = Folder::with_files("picture")?;
+    let picture = fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../web/assets/icon-192.png"))?;
+    fs::write(folder.0.join("a.png"), &picture)?;
+    folder.ask("run embed-picture project/parts/own.dat --picture a.png")?;
+    let text = folder.text("project/parts/own.dat")?;
+    let at = text.lines().position(|line| line == "0 !DATA a.png").ok_or("it isn't in the part")? + 1;
+    let taking = format!("run save-embedded-pictures project/parts/own.dat --lines {at}");
+    assert_eq!(folder.refusal(&taking)?, "./a.png exists, see --replace");
+    assert_eq!(folder.ask(&format!("{taking} --out taken"))?["files"][0], "taken/a.png");
+    assert_eq!(fs::read(folder.0.join("taken/a.png"))?, picture);
+    Ok(())
+}
+
 /// The system ends the program in the middle of writing, as the file may not become larger than 4 KB.
 ///
 /// proves: INT-314

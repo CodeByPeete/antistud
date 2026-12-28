@@ -9,7 +9,7 @@ mod thumbnails;
 
 use std::collections::BTreeMap;
 
-use ldraw::{Author, Limits};
+use ldraw::{Author, DataLimit, Limits};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 use tools::WrongSetting;
@@ -40,6 +40,8 @@ pub struct Settings {
     pub author: Author,
     /// How much a quad may be bent.
     pub limits: Limits,
+    /// How large pictures in the text of a part may be.
+    pub picture_limit: DataLimit,
     /// Whether the first questions were answered.
     pub is_set_up: bool,
     /// The language of all texts.
@@ -97,6 +99,7 @@ impl Default for Settings {
             knows_standard: false,
             author: Author::default(),
             limits: Limits::default(),
+            picture_limit: DataLimit::default(),
             is_set_up: false,
             language: "en".into(),
             appearance: Appearance::System,

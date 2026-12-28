@@ -49,6 +49,7 @@ pub fn read(file: &[u8]) -> Option<Settings> {
         ),
         ("quad-warning", number("coplanarityAngleWarning", |angle| if angle < 0.001 { 1.0 } else { angle })),
         ("quad-error", number("coplanarityAngleError", |angle| if angle < 0.001 { 3.0 } else { angle })),
+        ("picture-limit", number("dataFileSizeLimit", |limit| limit)),
         ("keep-reviews", switch("partReviewStoreLocalFiles")),
         ("review-views", number("partReview3dViewCount", |views| if views <= 0.0 { 4.0 } else { views })),
     ];

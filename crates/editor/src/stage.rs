@@ -54,7 +54,7 @@ impl Stage {
             library: Arc::clone(editor.library()),
             palette: Arc::clone(editor.palette()),
             main: viewing.main,
-            limit: viewing.data_limit,
+            limit: editor.picture_limit,
             dims: viewing.sees_through,
             needs: Needs {
                 borders: shows(&|display| display.borders || display.faces == FaceMode::Hidden),

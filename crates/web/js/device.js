@@ -1,6 +1,15 @@
 // What the browser offers besides the page itself: places for files, what stays for the next time, other windows.
 // Everything here gives a promise or an answer at once, and nothing holds state that belongs to the editor.
 
+/** Waits for something, and lets its error say as `file` what it is about. Browsers only say that something is gone. */
+async function about(file, work) {
+  try {
+    return await work;
+  } catch (error) {
+    throw Object.assign(error, { file });
+  }
+}
+
 /** The paths of all files below a folder. */
 export async function files(folder) {
   const found = [];
@@ -13,7 +22,7 @@ export async function files(folder) {
     }
     await Promise.all(inner);
   };
-  await walk(folder, "");
+  await about(folder.name, walk(folder, ""));
   return found.sort();
 }
 
@@ -25,7 +34,9 @@ export async function folders(folder) {
 }
 
 /** Follows a path of folders. */
-export async function folderIn(folder, path, create) {
+export const folderIn = (folder, path, create) => about(path, follow(folder, path, create));
+
+async function follow(folder, path, create) {
   for (const name of path.split("/").filter(Boolean)) folder = await folder.getDirectoryHandle(name, { create });
   return folder;
 }
@@ -44,20 +55,21 @@ async function fileIn(folder, path, create) {
   return place.getFileHandle(name, { create });
 }
 
-export const readIn = async (folder, path) => read(await fileIn(folder, path, false));
-export const writeIn = async (folder, path, content) => write(await fileIn(folder, path, true), content);
+export const readIn = (folder, path) => about(path, fileIn(folder, path, false).then(read));
+export const writeIn = (folder, path, content) =>
+  about(path, fileIn(folder, path, true).then((handle) => write(handle, content)));
 
 /** Removes a file, or a folder with everything in it. */
-export async function removeIn(folder, path) {
-  const [place, name] = await placeOf(folder, path, false);
-  await place.removeEntry(name, { recursive: true });
-}
+export const removeIn = (folder, path) =>
+  about(path, placeOf(folder, path, false).then(([place, name]) => place.removeEntry(name, { recursive: true })));
 
 /** The content of a file. */
-export const read = async (handle) => contentOf(await handle.getFile());
+export const read = (handle) => about(handle.name, handle.getFile().then(contentOf));
 
 /** Replaces a file. The browser writes beside it and puts all of it in place on `close`. */
-export async function write(handle, content) {
+export const write = (handle, content) => about(handle.name, replace(handle, content));
+
+async function replace(handle, content) {
   const stream = await handle.createWritable();
   try {
     await stream.write(content);
@@ -111,7 +123,8 @@ export async function pick(endings, many) {
   return (await files) && Promise.all((await files).map(async (file) => [file.name, await contentOf(file)]));
 }
 
-const contentOf = async (file) => new Uint8Array(await file.arrayBuffer());
+const bytes = async (from) => new Uint8Array(await from.arrayBuffer());
+const contentOf = (file) => about(file.name, bytes(file));
 const chosen = async (handles) => handles && Promise.all(handles.map(async (handle) => [handle.name, await read(handle), handle]));
 
 /** The same for files that were dropped. It has to be asked for while the event is there. */
@@ -186,7 +199,7 @@ const LIBRARY = "library";
 
 async function load(path, cache) {
   const answer = await fetch(path, { cache });
-  if (!answer.ok) throw new DOMException(`${path}: ${answer.status}`, "NotFoundError");
+  if (!answer.ok) throw Object.assign(new DOMException(`${path}: ${answer.status}`, "NotFoundError"), { file: path });
   return answer;
 }
 
@@ -198,7 +211,7 @@ export async function fetched(path, stays) {
     answer = await load(path, stays ? "default" : "no-cache");
     await kept?.put(path, answer.clone()).catch((error) => console.warn("The library can't be kept:", error.message));
   }
-  return contentOf(answer);
+  return bytes(answer);
 }
 
 /** Lets a file of the library be on the device, or says why it can't. */

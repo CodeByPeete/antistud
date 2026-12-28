@@ -38,7 +38,9 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
   change to a new version can't be walked, as the browser that is driven keeps the old service worker.
 - `walks/graphics.js` takes the graphics chip away. A WebGL context that a page took away itself returns only by
   `restoreContext`, also with a correct page.
-- `walks/speed.js` measures the largest part (28,499 lines) with a full build. An action must stay below 16 ms.
+- `walks/speed.js` measures the largest part (28,499 lines) with a full build. An action must stay below 16 ms,
+  and opening below 250 ms.
+- A full build fails if the first visit would load more than 3 MB before the library.
 - The picture can't take the focus. To press a key outside of the text, call `blur()` on `document.activeElement` first.
 - Moving the cursor while a tool is tried out starts the tool again; wait for its answer before the next step.
 - Only one graphics device may open at a time in a test program: NVIDIA's driver hangs otherwise. Share one `Renderer`.

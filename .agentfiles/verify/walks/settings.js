@@ -107,6 +107,10 @@ async (page, url, pictures, start) => {
   await page.keyboard.press('F1'); await dialog.getByText('The most important keys').waitFor(); await dialog.getByText('Ctrl S', { exact: true }).waitFor();
   const keys = await dialog.locator('section', { hasText: 'Selecting' }).locator('kbd').allInnerTexts();
   check('the keys for selecting are there', keys.join() === 'F2,F4,F3,F5,Ctrl A,Ctrl Shift A', keys);
+  const drags = () => dialog.locator('.row', { hasText: /drag/ }).allInnerTexts().then((all) => all.map((row) => row.replace(/\s*\n\s*/, ': ')));
+  same('what the mouse does', await drags(), ['Turn: Middle drag', 'Move the view: Right drag', 'Move what is selected: Shift drag']);
+  await page.keyboard.press('Escape'); await find('Turn with the right mouse button'); await page.keyboard.press('F1');
+  same('with changed buttons', (await drags()).slice(0, 2), ['Turn: Right drag', 'Move the view: Middle drag']);
   await page.evaluate(() => { window.print = () => (window.printed = true); }); await dialog.getByRole('button', { name: 'Print or save as PDF' }).click();
   check('it can be printed', await page.evaluate(() => window.printed)); await page.emulateMedia({ media: 'print' }); await shot('settings-print'); await page.emulateMedia({ media: null });
   await page.keyboard.press('Escape');
