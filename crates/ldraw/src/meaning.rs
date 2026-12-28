@@ -1,4 +1,4 @@
-use std::fmt;
+use std::fmt::{self, Write as _};
 use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
@@ -41,6 +41,34 @@ pub enum Meaning {
     Solid(Box<Solid>),
     /// The line can't be used.
     Faulty(Fault),
+}
+
+impl Meaning {
+    /// The shape that is drawn, also by a `0 !:` line.
+    pub fn shape(&self) -> Option<&Arc<Shape>> {
+        match self {
+            Self::Shape(shape) => Some(shape),
+            Self::Textured(inner) => inner.shape(),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn shape_mut(&mut self) -> Option<&mut Arc<Shape>> {
+        match self {
+            Self::Shape(shape) => Some(shape),
+            Self::Textured(inner) => inner.shape_mut(),
+            _ => None,
+        }
+    }
+
+    /// What a line with this [`shape`](Self::shape) says.
+    pub(crate) fn drawing(&self) -> String {
+        match self {
+            Self::Shape(shape) => shape.to_string(),
+            Self::Textured(inner) => format!("0 !: {}", inner.drawing()),
+            _ => String::new(),
+        }
+    }
 }
 
 /// Why a line can't be used.
@@ -270,19 +298,24 @@ pub(crate) fn tidy(value: Decimal) -> Decimal {
     value.tidy(Tidy::Usual)
 }
 
-pub(crate) fn write_point(f: &mut fmt::Formatter<'_>, point: &Vector<Decimal>) -> fmt::Result {
-    let [x, y, z] = point.0;
-    write!(f, " {x} {y} {z}")
+pub(crate) fn write_point(text: &mut impl fmt::Write, point: &Vector<Decimal>) -> fmt::Result {
+    point.0.iter().try_for_each(|value| {
+        text.write_str(" ")?;
+        value.write_to(text)
+    })
 }
 
 impl fmt::Display for Shape {
     /// The line that says this.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.kind.words())?;
+        // Most lines fit, so the text rarely has to grow. Thousands may be written at once.
+        let mut text = String::with_capacity(128);
+        text.push_str(self.kind.words());
         if self.kind != ShapeKind::Vertex {
-            write!(f, " {}", self.colour)?;
+            write!(text, " {}", self.colour)?;
         }
-        self.points().iter().try_for_each(|point| write_point(f, point))
+        self.points().iter().try_for_each(|point| write_point(&mut text, point))?;
+        f.write_str(&text)
     }
 }
 

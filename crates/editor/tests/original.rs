@@ -280,7 +280,7 @@ fn typed_numbers_change_lines_in_the_same_way() {
             bench.editor.set_length(&bench.viewing, line, length, Step::New)
         } else {
             let numbers = points(&job.settings["numbers"]);
-            let shape = tools::drawn(document.line(line).unwrap().meaning()).map(|(shape, _)| shape.points().to_vec());
+            let shape = document.line(line).unwrap().meaning().shape().map(|shape| shape.points().to_vec());
             match shape {
                 Some(before) => {
                     let mut changed = (0..before.len()).filter(|at| before[*at] != numbers[*at]);

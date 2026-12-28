@@ -48,6 +48,9 @@ Arrows only point down.
   the standard, `!LPE` lines the original. Every difference on purpose is in `oracle/fixes.tsv`.
 - **Drawing caches by chunk**: `Painter` cuts a part where the ids of its lines say so, so that a change draws one chunk
   again, wherever it happens.
+- **Dragging starts over from where it was grabbed** at every step, so long drags gather no rounding. A `Grip` holds
+  each different point once. It also keeps the lines it moves and changes them in place once nobody shows the place
+  before anymore, as making new ones took a quarter of each step.
 - **Pointing reads the same scene that is drawn**: every `Model` makes one tree of its own when it is first asked, which
   all its uses share. So a change costs only the tree of its chunk, and nothing is found that can't be seen.
 - **What is hidden belongs to the history, not to the Document**, so undo brings it back and no file ever says it.

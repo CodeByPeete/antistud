@@ -8,7 +8,7 @@ use crate::{Act, Editor, Handle, Motion, Problem, SnapSize, Viewing};
 
 /// A command for the handles that works if `$ready` is so.
 macro_rules! handles {
-    ($ready:expr, $id:literal, $title:literal, [$($formerly:literal),*], [$($key:literal),*], |$editor:pat_param, $viewing:pat_param| $change:expr) => {
+    ($ready:expr, $id:literal, $title:literal, [$($formerly:literal),*], [$($key:literal),*] => |$editor:pat_param, $viewing:pat_param| $change:expr) => {
         Command {
             id: $id,
             title: $title,
@@ -27,7 +27,7 @@ macro_rules! act {
     ($id:literal, $title:literal, $formerly:literal, $key:literal, $act:ident) => {
         Command {
             on: Some(|viewing| viewing.act == Act::$act),
-            ..handles!(always, $id, $title, [$formerly], [$key], |editor, viewing| act(editor, viewing, Act::$act))
+            ..handles!(always, $id, $title, [$formerly], [$key] => |editor, viewing| act(editor, viewing, Act::$act))
         }
     };
 }
@@ -35,7 +35,7 @@ macro_rules! act {
 /// Lets what follows the pointer move only on some axes.
 macro_rules! only {
     ($id:literal, $title:literal, $key:literal, $axes:expr) => {
-        handles!(Editor::is_dragging, $id, $title, [], [$key], |_, viewing| limit(viewing, $axes))
+        handles!(Editor::is_dragging, $id, $title, [], [$key] => |_, viewing| limit(viewing, $axes))
     };
 }
 
@@ -55,15 +55,15 @@ macro_rules! snap {
 
 /// Puts the pivot on something near it.
 macro_rules! near {
-    ($id:literal, $title:literal, $formerly:literal, $spot:ident) => {
-        handles!(has_part, $id, $title, [$formerly], [], |editor, _| editor.move_pivot(Spot::$spot))
+    ($spot:ident => $id:literal, $title:literal, $formerly:literal) => {
+        handles!(has_part, $id, $title, [$formerly], [] => |editor, _| editor.move_pivot(Spot::$spot))
     };
 }
 
 /// Exchanges the axes of the pivot.
 macro_rules! turn {
     ($id:literal, $title:literal, $formerly:literal, $change:expr) => {
-        handles!(has_part, $id, $title, [$formerly], [], |editor, _| turn(editor, $change))
+        handles!(has_part, $id, $title, [$formerly], [] => |editor, _| turn(editor, $change))
     };
 }
 
@@ -73,15 +73,12 @@ pub(super) const COMMANDS: &[Command] = &[
     act!("act-rotate", "Rotate", "Rotate Mode", "3", Rotate),
     act!("act-scale", "Scale", "Scale Mode", "4", Scale),
     act!("act-all", "Move, rotate and scale", "Combined Mode", "C", All),
-    handles!(has_selection, "move-now", "Move with the pointer", [], ["G"], |editor, viewing| {
-        follow_pointer(editor, viewing, Act::Move, Handle::Move(Axes::ALL))
-    }),
-    handles!(has_selection, "rotate-now", "Rotate with the pointer", [], ["R"], |editor, viewing| {
-        follow_pointer(editor, viewing, Act::Rotate, Handle::Turn(Axes::ALL))
-    }),
-    handles!(has_selection, "scale-now", "Scale with the pointer", [], ["S"], |editor, viewing| {
-        follow_pointer(editor, viewing, Act::Scale, Handle::Scale(Axes::ALL))
-    }),
+    handles!(has_selection, "move-now", "Move with the pointer", [], ["G"] =>
+        |editor, viewing| follow_pointer(editor, viewing, Act::Move, Handle::Move(Axes::ALL))),
+    handles!(has_selection, "rotate-now", "Rotate with the pointer", [], ["R"] =>
+        |editor, viewing| follow_pointer(editor, viewing, Act::Rotate, Handle::Turn(Axes::ALL))),
+    handles!(has_selection, "scale-now", "Scale with the pointer", [], ["S"] =>
+        |editor, viewing| follow_pointer(editor, viewing, Act::Scale, Handle::Scale(Axes::ALL))),
     only!("only-x", "Only along x", "X", X),
     only!("only-y", "Only along y", "Y", Y),
     only!("only-z", "Only along z", "Z", Z),
@@ -95,141 +92,64 @@ pub(super) const COMMANDS: &[Command] = &[
     keys!("step-xz", "Arrow keys along x and z", "Mode XZ", "F10", XZ),
     keys!("step-yz", "Arrow keys along y and z", "Mode YZ", "F11", YZ),
     keys!("step-xyz", "Arrow keys along all axes", "Mode XYZ", "F12", Axes::ALL),
-    handles!(has_selection, "step-forward", "One step forward", [], ["ArrowUp", "ArrowRight"], |editor, viewing| {
-        step(editor, viewing, true, false)
-    }),
-    handles!(has_selection, "step-back", "One step back", [], ["ArrowDown", "ArrowLeft"], |editor, viewing| {
-        step(editor, viewing, false, false)
-    }),
-    handles!(
-        has_selection,
-        "copy-forward",
-        "Copy one step forward",
-        [],
-        ["Ctrl+ArrowUp", "Ctrl+ArrowRight"],
-        |editor, viewing| { step(editor, viewing, true, true) }
-    ),
-    handles!(
-        has_selection,
-        "copy-back",
-        "Copy one step back",
-        [],
-        ["Ctrl+ArrowDown", "Ctrl+ArrowLeft"],
-        |editor, viewing| { step(editor, viewing, false, true) }
-    ),
+    handles!(has_selection, "step-forward", "One step forward", [], ["ArrowUp", "ArrowRight"] =>
+        |editor, viewing| step(editor, viewing, true, false)),
+    handles!(has_selection, "step-back", "One step back", [], ["ArrowDown", "ArrowLeft"] =>
+        |editor, viewing| step(editor, viewing, false, false)),
+    handles!(has_selection, "copy-forward", "Copy one step forward", [], ["Ctrl+ArrowUp", "Ctrl+ArrowRight"] =>
+        |editor, viewing| step(editor, viewing, true, true)),
+    handles!(has_selection, "copy-back", "Copy one step back", [], ["Ctrl+ArrowDown", "Ctrl+ArrowLeft"] =>
+        |editor, viewing| step(editor, viewing, false, true)),
     snap!("snap-fine", "Fine steps", "Fine", Fine),
     snap!("snap-medium", "Medium steps", "Medium", Medium),
     snap!("snap-coarse", "Coarse steps", "Coarse", Coarse),
     snap!("snap-plate", "Steps from plate to plate", "Plate (Y = 8 LDU, XZ = 10 LDU)", Plate),
-    handles!(always, "usual-steps", "Usual steps of this size", ["Default Values for"], [], |_, viewing| {
+    handles!(always, "usual-steps", "Usual steps of this size", ["Default Values for"], [] => |_, viewing| {
         viewing.snap.reset(viewing.snap.size);
         Ok(())
     }),
-    handles!(
-        has_part,
-        "handles-follow",
-        "Handles follow the selection",
-        ["Reset manipulator"],
-        ["Shift+R"],
-        |editor, _| { editor.set_pivot(None) }
-    ),
-    handles!(
-        has_part,
-        "handles-to-middle",
-        "Handles to the middle of the selection",
-        ["Move the Manipulator to the Average Point of the Selection"],
-        ["A"],
-        |editor, _| put(editor, |editor, pivot| Placement { offset: editor.middle(), ..pivot })
-    ),
-    handles!(
-        has_part,
-        "handles-to-origin",
-        "Handles to the origin",
-        ["Move the Manipulator to Origin"],
-        [],
-        |editor, _| { put(editor, |_, pivot| Placement { offset: Vector::ZERO, ..pivot }) }
-    ),
-    handles!(
-        has_part,
-        "handles-to-axes",
-        "Turn the handles to the axes of the part",
-        ["Orientate the Manipulator to World"],
-        [],
-        |editor, _| put(editor, |_, pivot| Placement::at(pivot.offset))
-    ),
+    handles!(has_part, "handles-follow", "Handles follow the selection", ["Reset manipulator"], ["Shift+R"] =>
+        |editor, _| editor.set_pivot(None)),
+    handles!(has_part, "handles-to-middle", "Handles to the middle of the selection",
+        ["Move the Manipulator to the Average Point of the Selection"], ["A"] =>
+        |editor, _| put(editor, |editor, pivot| Placement { offset: editor.middle(), ..pivot })),
+    handles!(has_part, "handles-to-origin", "Handles to the origin", ["Move the Manipulator to Origin"], [] =>
+        |editor, _| put(editor, |_, pivot| Placement { offset: Vector::ZERO, ..pivot })),
+    handles!(has_part, "handles-to-axes", "Turn the handles to the axes of the part",
+        ["Orientate the Manipulator to World"], [] =>
+        |editor, _| put(editor, |_, pivot| Placement::at(pivot.offset))),
     turn!("reverse-x", "Turn the x handle round", "Reverse the Manipulator X Axis", |[x, y, z]| [-x, y, z]),
     turn!("reverse-y", "Turn the y handle round", "Reverse the Manipulator Y Axis", |[x, y, z]| [x, -y, z]),
     turn!("reverse-z", "Turn the z handle round", "Reverse the Manipulator Z Axis", |[x, y, z]| [x, y, -z]),
     turn!("swap-xy", "Swap the x and y handles", "Swap the Manipulator X/Y Axes", |[x, y, z]| [y, x, z]),
     turn!("swap-xz", "Swap the x and z handles", "Swap the Manipulator X/Z Axes", |[x, y, z]| [z, y, x]),
     turn!("swap-yz", "Swap the y and z handles", "Swap the Manipulator Y/Z Axes", |[x, y, z]| [x, z, y]),
-    near!("handles-to-point", "Handles to the nearest point", "Move the Manipulator to the Nearest Vertex", Point),
-    near!("handles-to-edge", "Handles to the nearest edge", "Move the Manipulator to the Nearest Edge", Edge),
-    near!("handles-to-face", "Handles to the nearest surface", "Move the Manipulator to the Nearest Face", Face),
-    near!(
-        "handles-like-point",
-        "Turn the handles like the surfaces at the nearest point",
-        "Adjust the Manipulator to the Nearest Vertex Normal",
-        PointNormal
-    ),
-    near!(
-        "handles-toward-point",
-        "Turn the handles from the origin to the nearest point",
-        "Adjust the Manipulator to the Nearest Vertex Position Normal",
-        PointDirection
-    ),
-    near!(
-        "handles-like-edge",
-        "Turn the handles like the surfaces at the nearest edge",
-        "Adjust the Manipulator to the Nearest Edge Normal",
-        EdgeNormal
-    ),
-    near!(
-        "handles-like-face",
-        "Turn the handles like the nearest surface",
-        "Adjust the Manipulator to the Nearest Face Normal",
-        FaceNormal
-    ),
-    handles!(
-        has_subpart,
-        "handles-to-subpart",
-        "Handles to the selected subpart",
-        ["Move the Manipulator to the Origin of a selected Subfile"],
-        [],
-        |editor, _| editor.set_pivot_on_subpart()
-    ),
-    handles!(
-        has_subpart,
-        "subpart-to-handles",
-        "Selected subpart to the handles",
-        ["Move a selected Subfile to the Manipulator"],
-        [],
-        |editor, _| put_subpart(editor, true)
-    ),
-    handles!(
-        has_subpart,
-        "unscaled-subpart-to-handles",
-        "Selected subpart to the handles, without its scale",
-        ["Move a selected Subfile to the Manipulator (hold Ctrl to reset the scaling)"],
-        [],
-        |editor, _| put_subpart(editor, false)
-    ),
-    handles!(
-        has_part,
-        "look-along-handles",
-        "Look along the handles",
-        ["Move the Camera to the Manipulator Position"],
-        [],
-        |editor, viewing| look_along(editor, viewing)
-    ),
-    handles!(
-        has_part,
-        "turn-around-surface",
-        "Turn the view around the surface behind the handles",
-        ["Adjust the Rotation Center"],
-        [],
-        |editor, viewing| turn_around_surface(editor, viewing)
-    ),
+    near!(Point => "handles-to-point", "Handles to the nearest point", "Move the Manipulator to the Nearest Vertex"),
+    near!(Edge => "handles-to-edge", "Handles to the nearest edge", "Move the Manipulator to the Nearest Edge"),
+    near!(Face => "handles-to-face", "Handles to the nearest surface", "Move the Manipulator to the Nearest Face"),
+    near!(PointNormal => "handles-like-point", "Turn the handles like the surfaces at the nearest point",
+        "Adjust the Manipulator to the Nearest Vertex Normal"),
+    near!(PointDirection => "handles-toward-point", "Turn the handles from the origin to the nearest point",
+        "Adjust the Manipulator to the Nearest Vertex Position Normal"),
+    near!(EdgeNormal => "handles-like-edge", "Turn the handles like the surfaces at the nearest edge",
+        "Adjust the Manipulator to the Nearest Edge Normal"),
+    near!(FaceNormal => "handles-like-face", "Turn the handles like the nearest surface",
+        "Adjust the Manipulator to the Nearest Face Normal"),
+    handles!(has_subpart, "handles-to-subpart", "Handles to the selected subpart",
+        ["Move the Manipulator to the Origin of a selected Subfile"], [] =>
+        |editor, _| editor.set_pivot_on_subpart()),
+    handles!(has_subpart, "subpart-to-handles", "Selected subpart to the handles",
+        ["Move a selected Subfile to the Manipulator"], [] =>
+        |editor, _| put_subpart(editor, true)),
+    handles!(has_subpart, "unscaled-subpart-to-handles", "Selected subpart to the handles, without its scale",
+        ["Move a selected Subfile to the Manipulator (hold Ctrl to reset the scaling)"], [] =>
+        |editor, _| put_subpart(editor, false)),
+    handles!(has_part, "look-along-handles", "Look along the handles",
+        ["Move the Camera to the Manipulator Position"], [] =>
+        |editor, viewing| look_along(editor, viewing)),
+    handles!(has_part, "turn-around-surface", "Turn the view around the surface behind the handles",
+        ["Adjust the Rotation Center"], [] =>
+        |editor, viewing| turn_around_surface(editor, viewing)),
 ];
 
 switches! {
