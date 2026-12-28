@@ -301,7 +301,7 @@ pub const fn is_measure(kind: ldraw::ShapeKind) -> bool {
 }
 
 /// Which shapes behind a reference are selected or hidden by themselves.
-#[derive(Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct Singles {
     held: BTreeSet<u64>,
     hidden: BTreeSet<u64>,

@@ -16,7 +16,7 @@ use tools::{Carried, Selection};
 use viewport::{Decal, Face, Ink, Instance, Layer, Mark, Model, Occasion, Projection, Scene, Side, Tag};
 
 use crate::part::Drag;
-use bodies::Bodies;
+use bodies::{Bodies, Body};
 
 use brush::{Manner, Tones, UNKNOWN, border, dot, line, marked, turned};
 use folds::folds_in;
@@ -124,9 +124,15 @@ struct Chunk {
 }
 
 /// A line with everything that decides how it looks.
-#[derive(PartialEq)]
+#[derive(Clone)]
 struct Entry {
-    line: LineOf,
+    line: Arc<Line>,
+    style: Style,
+}
+
+/// How a line looks, apart from what it says itself.
+#[derive(Clone, PartialEq)]
+struct Style {
     manner: Manner,
     inverted: bool,
     audience: Audience,
@@ -134,15 +140,14 @@ struct Entry {
     /// Shapes of its file that differ from the others.
     singles: Singles,
     /// Its surfaces, if it is a solid body.
-    body: Option<BodyOf>,
+    body: Option<Surfaces>,
 }
 
-/// Something that is shared and never changes, so that equal means the same one.
-struct Same<T: ?Sized>(Arc<T>);
-type LineOf = Same<Line>;
-type BodyOf = Same<[(Colour, [Vector<f32>; 3])]>;
+/// Surfaces that never change, so that equal means the same ones.
+#[derive(Clone)]
+struct Surfaces(Body);
 
-impl<T: ?Sized> PartialEq for Same<T> {
+impl PartialEq for Surfaces {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
@@ -174,8 +179,12 @@ impl Painter {
         let (carried, still): (Vec<_>, Vec<_>) =
             items.partition(|item| subject.carry.is_some_and(|carry| carry.takes(item)));
         let mut maker = Maker { setup, images: &mut self.images, pieces: &mut self.pieces };
-        let entry = |item: &&Item, line: &Arc<Line>| entry(subject, item, line, &prints, &self.bodies);
-        let still = still.iter().filter_map(|item| Some(entry(item, subject.document.line_at(item.position)?)));
+        let style = |item: &Item| style(subject, item, &prints, &self.bodies);
+        let mut lines = subject.document.lines().enumerate();
+        let still = still.iter().filter_map(|item: &&Item| {
+            let (_, line) = lines.find(|(position, _)| *position == item.position)?;
+            Some((line, style(item)))
+        });
         if let Some(Drag { carried: what, start, .. }) = subject.carry {
             // Nothing but its place changes while it is carried, except for the mark of what comes along.
             let key = (Arc::clone(what), subject.preview.is_empty());
@@ -184,7 +193,7 @@ impl Painter {
                 .as_ref()
                 .is_some_and(|(before, is_unmarked)| Arc::ptr_eq(before, what) && *is_unmarked == key.1)
             {
-                let entries = carried.iter().filter_map(|item| Some(entry(item, start.document.line(item.line)?)));
+                let entries = carried.iter().filter_map(|item| Some((start.document.line(item.line)?, style(item))));
                 self.carried.paint(&mut maker, subject, entries, Vec::new(), &self.still);
                 self.carries = Some(key);
             }
@@ -230,35 +239,31 @@ impl Painter {
 impl Group {
     /// Brings the chunks up to date. A chunk can stay if its lines and the folds around its points are the same, and one
     /// of another group can be taken over then.
-    fn paint(
+    fn paint<'a>(
         &mut self,
         maker: &mut Maker<'_>,
         subject: &Subject<'_>,
-        entries: impl Iterator<Item = Entry>,
+        lines: impl Iterator<Item = (&'a Arc<Line>, Style)>,
         beside: Vec<Fold>,
         other: &Self,
     ) {
         let old = std::mem::take(&mut self.chunks);
         let (own, others) = (by_name(&old), by_name(&other.chunks));
-        let chunks = chunks(entries).map(|(id, entries)| {
-            let same = |chunk: &&&Arc<Chunk>| chunk.entries == entries;
-            let [stays, taken] = [&own, &others].map(|chunks| chunks.get(&id).filter(same).copied());
-            (entries, stays, taken)
-        });
-        let chunks: Vec<_> = chunks.collect();
-        let stays: HashSet<_> = chunks.iter().filter_map(|(_, stays, _)| stays.map(Arc::as_ptr)).collect();
+        let cuts: Vec<_> = cuts(lines, |id| [&own, &others].map(|chunks| chunks.get(&id).copied())).collect();
+        let stays: HashSet<_> = cuts.iter().filter_map(|cut| cut.same[0].map(Arc::as_ptr)).collect();
         let gone = old.iter().filter(|chunk| !stays.contains(&Arc::as_ptr(chunk)));
         let gone = gone.flat_map(|chunk| folds_of(&chunk.entries)).chain(self.beside.iter().copied());
-        let come = chunks.iter().filter(|(_, stays, _)| stays.is_none()).flat_map(|(entries, ..)| folds_of(entries));
+        let come = cuts.iter().filter(|cut| cut.same[0].is_none()).flat_map(|cut| folds_of(cut.entries()));
         let touched = self.folds.exchange(gone, come.chain(beside.iter().copied()));
         self.beside = beside;
         let folds = &self.folds;
-        let chunks = chunks.into_iter().map(|(entries, stays, taken)| {
+        let chunks = cuts.into_iter().map(|cut| {
+            let [stays, taken] = cut.same;
             let stays = stays.filter(|chunk| !touched.iter().any(|point| chunk.points.contains(point)));
             let is_lit_alike =
                 |chunk: &&Arc<Chunk>| chunk.points.iter().all(|point| folds.is_same_at(&other.folds, point));
             let known = stays.or_else(|| taken.filter(is_lit_alike));
-            known.cloned().unwrap_or_else(|| Arc::new(chunk(maker, subject, folds, entries)))
+            known.cloned().unwrap_or_else(|| Arc::new(chunk(maker, subject, folds, cut.entries().to_vec())))
         });
         self.chunks = chunks.collect();
     }
@@ -304,11 +309,11 @@ fn carried(instance: Instance, by: &Placement) -> Instance {
 
 /// Chunks by the names of their first lines, which stay when others change.
 fn by_name(chunks: &[Arc<Chunk>]) -> HashMap<LineId, &Arc<Chunk>> {
-    chunks.iter().filter_map(|chunk| Some((chunk.entries.first()?.line.0.id(), chunk))).collect()
+    chunks.iter().filter_map(|chunk| Some((chunk.entries.first()?.line.id(), chunk))).collect()
 }
 
 fn folds_of(entries: &[Entry]) -> impl Iterator<Item = Fold> {
-    folds_in(entries.iter().map(|entry| entry.line.0.meaning()))
+    folds_in(entries.iter().map(|entry| entry.line.meaning()))
 }
 
 fn mark(subject: &Subject<'_>, line: LineId) -> Mark {
@@ -322,42 +327,73 @@ fn mark(subject: &Subject<'_>, line: LineId) -> Mark {
     }
 }
 
-/// A line that is drawn, as it is or was, with everything that decides how it looks now.
-fn entry(
-    subject: &Subject<'_>,
-    item: &Item,
-    line: &Arc<Line>,
-    prints: &[Option<Arc<Print>>],
-    bodies: &Bodies,
-) -> Entry {
-    Entry {
-        line: Same(Arc::clone(line)),
+/// How a line that is drawn looks now.
+fn style(subject: &Subject<'_>, item: &Item, prints: &[Option<Arc<Print>>], bodies: &Bodies) -> Style {
+    Style {
         manner: Manner { clockwise: item.clockwise, clipped: item.clipped, mark: mark(subject, item.line) },
         inverted: item.inverted.is_some(),
         audience: item.audience,
         print: item.texture.and_then(|at| prints[at].clone()),
         singles: Singles::of(item.line, subject.selection, subject.hidden),
-        body: bodies.by_line.get(&item.line).map(|body| Same(Arc::clone(body))),
+        body: bodies.by_line.get(&item.line).map(|body| Surfaces(Arc::clone(body))),
     }
 }
 
-/// Cuts lines into groups. Where a group begins depends only on the lines themselves, so that a new line changes only
-/// the group it is in.
-fn chunks(mut entries: impl Iterator<Item = Entry>) -> impl Iterator<Item = (LineId, Vec<Entry>)> {
-    let mut next = entries.next();
+/// The lines of a chunk that is to be drawn.
+struct Cut<'a> {
+    /// The chunks that have exactly these lines: of the same group, and of another one.
+    same: [Option<&'a Arc<Chunk>>; 2],
+    /// The lines, if there is no such chunk.
+    new: Vec<Entry>,
+}
+
+impl Cut<'_> {
+    fn entries(&self) -> &[Entry] {
+        self.same.iter().flatten().next().map_or(&self.new, |chunk| &chunk.entries)
+    }
+
+    /// Adds a line. As long as the lines are those of a known chunk nothing is copied, as most stay the same.
+    fn add(&mut self, at: usize, line: &Arc<Line>, style: Style) {
+        let is_same = |entry: &Entry| Arc::ptr_eq(&entry.line, line) && entry.style == style;
+        self.narrow(at, |chunk| chunk.entries.get(at).is_some_and(is_same));
+        if self.same.iter().all(Option::is_none) {
+            self.new.push(Entry { line: Arc::clone(line), style });
+        }
+    }
+
+    /// Leaves out chunks that turn out to be others. The first lines were still the same.
+    fn narrow(&mut self, first: usize, is_same: impl Fn(&Chunk) -> bool) {
+        let before = self.same.iter().flatten().next().copied();
+        self.same = self.same.map(|chunk| chunk.filter(|chunk| is_same(chunk)));
+        if let Some(before) = before.filter(|_| self.same.iter().all(Option::is_none)) {
+            self.new = before.entries[..first].to_vec();
+        }
+    }
+}
+
+/// Cuts lines into chunks. Where one begins depends only on the lines themselves, so that a new line changes only the
+/// chunk it is in. `known` finds chunks by their first line.
+fn cuts<'a, 'b>(
+    mut lines: impl Iterator<Item = (&'a Arc<Line>, Style)>,
+    known: impl Fn(LineId) -> [Option<&'b Arc<Chunk>>; 2],
+) -> impl Iterator<Item = Cut<'b>> {
+    let mut next = lines.next();
     std::iter::from_fn(move || {
-        let first = next.take()?;
-        let id = first.line.0.id();
-        let mut group = vec![first];
-        for entry in entries.by_ref() {
+        let (line, style) = next.take()?;
+        let mut cut = Cut { same: known(line.id()), new: Vec::new() };
+        cut.add(0, line, style);
+        let mut length = 1;
+        for (line, style) in lines.by_ref() {
             // About every 500th line, spread evenly over all possible names.
-            if entry.line.0.id().number().wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 55 == 0 {
-                next = Some(entry);
+            if line.id().number().wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 55 == 0 {
+                next = Some((line, style));
                 break;
             }
-            group.push(entry);
+            cut.add(length, line, style);
+            length += 1;
         }
-        Some((id, group))
+        cut.narrow(length, |chunk| chunk.entries.len() == length);
+        Some(cut)
     })
 }
 
@@ -376,9 +412,9 @@ fn chunk(maker: &mut Maker<'_>, subject: &Subject<'_>, folds: &Folds, entries: V
     let tones = Tones { palette: &subject.setup.palette, is_dim: false };
     let mut brushes = Brushes::new(tones, folds, subject.setup.needs.borders.then_some(Layer::Border));
     let (mut instances, mut missing) = (Vec::new(), BTreeSet::new());
-    for Entry { line, manner, inverted, audience, print, singles, body } in &entries {
-        let id = line.0.id();
-        let reference = match Drawn::of(line.0.meaning()) {
+    for Entry { line, style: Style { manner, inverted, audience, print, singles, body } } in &entries {
+        let id = line.id();
+        let reference = match Drawn::of(line.meaning()) {
             Some(Drawn::Shape(shape)) => {
                 brushes.pick(*audience, print.as_ref()).shape(shape, *manner, Tag(id.number()));
                 continue;
