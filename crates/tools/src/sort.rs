@@ -6,7 +6,7 @@ use ldraw::{Change, Colour, Document, Drawn, Edit, LineId};
 
 use crate::Selection;
 use crate::settings::{Kind, choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 choice! {
     /// What decides the order of lines.
@@ -87,7 +87,6 @@ fn blocks(document: &Document, range: Range<usize>) -> Vec<Block> {
 impl Operation for Sort {
     const ID: &'static str = "sort";
     const TITLE: &'static str = "Sort lines";
-    const SECTION: Section = Section::Clean;
     const FORMERLY: &'static [&'static str] = &["Sort", "Sort Content"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {

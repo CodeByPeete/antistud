@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 use editor::Command;
 use ldraw::FileKey;
 use wasm_bindgen::JsCast;
+use web_sys::{ScrollIntoViewOptions, ScrollLogicalPosition};
 
 use crate::app::use_app;
 use crate::controls::Icon;
@@ -39,6 +40,10 @@ pub fn Search() -> Element {
     let mut app = use_app();
     let mut words = use_signal(String::new);
     let mut chosen = use_signal(|| 0_usize);
+    use_effect(move || {
+        chosen.read();
+        show_chosen();
+    });
     let wanted = words.read().to_lowercase();
     let is_wanted = |command: &Command| {
         let names = std::iter::once(&command.title).chain(command.formerly);
@@ -117,6 +122,15 @@ pub fn Search() -> Element {
             }
         }
     }
+}
+
+/// Scrolls the list to the row that Enter would take.
+fn show_chosen() -> Option<()> {
+    let row = web_sys::window()?.document()?.query_selector(".palette .row.on").ok()??;
+    let options = ScrollIntoViewOptions::new();
+    options.set_block(ScrollLogicalPosition::Nearest);
+    row.scroll_into_view_with_scroll_into_view_options(&options);
+    Some(())
 }
 
 /// Asks for what a command wants to know, starting with what is usual.

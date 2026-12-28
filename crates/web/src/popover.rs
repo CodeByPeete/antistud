@@ -14,7 +14,8 @@ use crate::views::{
 pub struct Popover {
     /// What is in it.
     pub menu: Menu,
-    anchor: Anchor,
+    /// The sides of what it belongs to, in pixels of the page: left, top, right, bottom.
+    beside: [f64; 4],
 }
 
 /// What a [`Popover`] shows.
@@ -40,50 +41,38 @@ pub enum Menu {
     View(usize),
 }
 
-/// The sides of what a menu belongs to, in pixels of the page: left, top, right, bottom.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Anchor([f64; 4]);
-
 /// Below this width of the page a menu takes all of it.
 const NARROW: f64 = 400.0;
+/// How far a menu stays away from the sides of the page.
+const GAP: f64 = 4.0;
 
 impl Menu {
-    /// The class of its style.
-    const fn class(self) -> &'static str {
+    /// What it is called, and how wide it is, in pixels.
+    const fn shape(self) -> (&'static str, f64) {
         match self {
-            Self::Layout => "lay",
-            Self::Display => "show",
-            Self::Select => "select",
-            Self::Handles => "place",
-            Self::Add => "add",
-            Self::Snap => "snap",
-            Self::Tones => "tones",
-            Self::Units => "units",
-            Self::View(_) => "view",
-        }
-    }
-
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Layout => "Layout",
-            Self::Display => "Display",
-            Self::Select => "More ways to select",
-            Self::Handles => "Place of the handles",
-            Self::Add => "Add",
-            Self::Snap => "Snap",
-            Self::Tones => "Colours of the views",
-            Self::Units => "Unit converter",
-            Self::View(_) => "View",
+            Self::Layout => ("Layout", 284.0),
+            Self::Display => ("Display", 388.0),
+            Self::Select => ("More ways to select", 284.0),
+            Self::Handles => ("Place of the handles", 284.0),
+            Self::Add => ("Add", 300.0),
+            Self::Snap => ("Snap", 244.0),
+            Self::Tones => ("Colours of the views", 330.0),
+            Self::Units => ("Unit converter", 200.0),
+            Self::View(_) => ("View", 244.0),
         }
     }
 }
 
 impl Popover {
+    fn at(menu: Menu, element: &web_sys::Element) -> Self {
+        let sides = element.get_bounding_client_rect();
+        Self { menu, beside: [sides.left(), sides.top(), sides.right(), sides.bottom()] }
+    }
+
     /// Beside the button that was pressed.
     pub fn beside(menu: Menu, event: &MouseEvent) -> Option<Self> {
         let target = event.data().downcast::<web_sys::MouseEvent>()?.target()?;
-        let sides = target.dyn_into::<web_sys::Element>().ok()?.closest("button").ok()??.get_bounding_client_rect();
-        Some(Self { menu, anchor: Anchor([sides.left(), sides.top(), sides.right(), sides.bottom()]) })
+        Some(Self::at(menu, &target.dyn_into::<web_sys::Element>().ok()?.closest("button").ok()??))
     }
 
     /// Another menu in the same place.
@@ -93,35 +82,31 @@ impl Popover {
 
     /// Beside the element that a selector finds.
     pub fn over(menu: Menu, selector: &str) -> Option<Self> {
-        let sides = web_sys::window()?.document()?.query_selector(selector).ok()??.get_bounding_client_rect();
-        Some(Self { menu, anchor: Anchor([sides.left(), sides.top(), sides.right(), sides.bottom()]) })
+        Some(Self::at(menu, &web_sys::window()?.document()?.query_selector(selector).ok()??))
     }
 
     /// At a point of the views.
     pub fn over_views(menu: Menu, x: f64, y: f64) -> Option<Self> {
-        let Anchor([left, top, ..]) = Self::over(menu, ".views")?.anchor;
+        let [left, top, ..] = Self::over(menu, ".views")?.beside;
         let (x, y) = (left + x, top + y);
-        Some(Self { menu, anchor: Anchor([x, y, x, y]) })
+        Some(Self { menu, beside: [x, y, x, y] })
     }
 
-    /// On the side of the anchor where there is more room.
+    /// On the side where there is more room, and never beyond the page.
     fn style(&self) -> Option<String> {
         let window = web_sys::window()?;
-        let (width, height) = (window.inner_width().ok()?.as_f64()?, window.inner_height().ok()?.as_f64()?);
-        let Anchor([left, top, right, bottom]) = self.anchor;
-        let across = if width < NARROW {
-            String::from("left: 4px; right: 4px; width: auto")
-        } else if right > width * 0.6 && left > width * 0.4 {
-            format!("right: {}px; left: auto", (width - right).max(4.0))
-        } else {
-            format!("left: {}px; right: auto", left.max(4.0))
-        };
+        let (page, height) = (window.inner_width().ok()?.as_f64()?, window.inner_height().ok()?.as_f64()?);
+        let [left, top, right, bottom] = self.beside;
+        let room = page - 2.0 * GAP;
+        let width = if page < NARROW { room } else { self.menu.shape().1.min(room) };
+        let left = if right > page * 0.6 && left > page * 0.4 { right - width } else { left };
+        let left = left.clamp(GAP, page - GAP - width);
         let along = if top > height * 0.6 {
-            format!("bottom: {}px; top: auto; max-height: {}px", height - top + 10.0, top - 20.0)
+            format!("bottom: {}px; max-height: {}px", height - top + 10.0, top - 20.0)
         } else {
-            format!("top: {}px; bottom: auto; max-height: {}px", bottom + 6.0, height - bottom - 16.0)
+            format!("top: {}px; max-height: {}px", bottom + 6.0, height - bottom - 16.0)
         };
-        Some(format!("{across}; {along}"))
+        Some(format!("left: {left}px; width: {width}px; {along}"))
     }
 }
 
@@ -137,12 +122,13 @@ pub fn MenuButton(
     #[props(default)] on: bool,
 ) -> Element {
     let mut app = use_app();
+    let (name, _) = menu.shape();
     let is_open = app.overlay.read().is_some_and(|overlay| overlay.menu() == Some(menu));
     rsx! {
         button {
             class: if on || is_open { "on" },
-            title: menu.name(),
-            aria_label: menu.name(),
+            title: name,
+            aria_label: name,
             aria_haspopup: "dialog",
             aria_expanded: is_open,
             onclick: move |event| {
@@ -164,10 +150,10 @@ pub fn OpenPopover(popover: Popover) -> Element {
         div {
             // A new element, so that it is placed and focused again.
             key: "{popover:?}",
-            class: "popover {popover.menu.class()}",
-            style: popover.style().unwrap_or_default(),
+            class: "popover",
+            style: popover.style(),
             role: "dialog",
-            aria_label: popover.menu.name(),
+            aria_label: popover.menu.shape().0,
             tabindex: -1,
             onmounted: move |event| async move { drop(event.set_focus(true).await) },
             match popover.menu {

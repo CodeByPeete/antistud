@@ -139,48 +139,12 @@ impl From<WrongSetting> for Refusal {
     }
 }
 
-/// What a tool is for. The list of tools is divided by it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Section {
-    /// Makes and changes edges.
-    Edges,
-    /// Changes how surfaces are divided.
-    Faces,
-    /// Removes what is wrong or not needed.
-    Clean,
-    /// Cuts and combines bodies.
-    Cut,
-    /// Makes something new.
-    Make,
-    /// Puts things somewhere else.
-    Place,
-}
-
-impl Section {
-    /// All of them, in the order in which people see them.
-    pub const ALL: [Self; 6] = [Self::Edges, Self::Faces, Self::Clean, Self::Cut, Self::Make, Self::Place];
-
-    /// What people read.
-    pub const fn title(self) -> &'static str {
-        match self {
-            Self::Edges => "Edges",
-            Self::Faces => "Faces",
-            Self::Clean => "Clean up",
-            Self::Cut => "Cut and combine",
-            Self::Make => "Make",
-            Self::Place => "Place",
-        }
-    }
-}
-
 /// The settings of a tool, which know how to do its work.
 pub trait Operation: Settings {
     /// The lasting name of the tool.
     const ID: &'static str;
     /// What people read.
     const TITLE: &'static str;
-    /// What it is for.
-    const SECTION: Section;
     /// What it was called in the original program, to find it by.
     const FORMERLY: &'static [&'static str];
 
@@ -195,8 +159,6 @@ pub struct Tool {
     pub id: &'static str,
     /// What people read.
     pub title: &'static str,
-    /// What it is for.
-    pub section: Section,
     /// What it was called in the original program.
     pub formerly: &'static [&'static str],
     /// What can be set.
@@ -229,7 +191,6 @@ impl Tool {
         Self {
             id: O::ID,
             title: O::TITLE,
-            section: O::SECTION,
             formerly: O::FORMERLY,
             fields: O::FIELDS,
             usual: || O::default().write(),

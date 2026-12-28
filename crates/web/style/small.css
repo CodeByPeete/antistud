@@ -4,7 +4,6 @@
     --l: 200px;
     --r: 228px;
   }
-  .status .hint,
   .dock .optional,
   .view-tools .optional {
     display: none;
@@ -100,11 +99,5 @@
   * {
     animation: none !important;
     transition: none !important;
-  }
-}
-
-@media (max-width: 1000px) {
-  .dock .optional {
-    display: none;
   }
 }

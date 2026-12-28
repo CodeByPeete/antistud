@@ -45,6 +45,17 @@ pub struct Divider {
     pub room: Area,
 }
 
+impl Divider {
+    /// The strip along the line that is this many pixels wide.
+    pub fn strip(&self, width: f64) -> Area {
+        let (room, before) = (self.room, (width / 2.0).floor());
+        match self.direction {
+            Direction::Across => Area { x: room.x + (room.width * self.share).round() - before, width, ..room },
+            Direction::Down => Area { y: room.y + (room.height * self.share).round() - before, height: width, ..room },
+        }
+    }
+}
+
 /// The smallest and the largest part of the room that a half can have.
 const SHARES: [f64; 2] = [0.1, 0.9];
 

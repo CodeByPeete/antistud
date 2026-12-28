@@ -50,6 +50,17 @@ async (page, url, pictures, table) => {
   await run('Front'); await soon(400); const place = await table.box('.scene'); await page.mouse.move(700, 250); await soon(); const here = await table.position();
   await page.keyboard.down('l'); await page.mouse.move(800, 250); await soon(); await page.keyboard.up('l'); await page.mouse.move(700, 250); await soon(); const there = await table.position();
   check('l moves the picture', here[0] - there[0] > 5, { here, there });
+  // Every menu is all on the page, however narrow that is.
+  for (const width of [1440, 610, 500, 410, 360]) {
+    await page.setViewportSize({ width, height: 900 }); await soon(200);
+    for (const name of ['Display', 'More ways to select', 'Place of the handles', 'Snap']) {
+      await press(name); const { x, width: wide } = await table.box('.popover'); if (x < 0 || x + wide > width) check(`${name} in ${width}`, false, { x, wide }); await page.keyboard.press('Escape');
+    }
+  }
+  check('all menus fit', true); await page.setViewportSize({ width: 1440, height: 900 }); await soon(200);
+  // The arrow keys go through more than the search can show at once.
+  await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+k'); for (let i = 0; i < 25; i++) await page.keyboard.press('ArrowDown'); await soon();
+  const list = await table.box('.palette .list'), chosen = await table.box('.palette .row.on'); check('the chosen row is seen', chosen.y >= list.y && chosen.y + chosen.height <= list.y + list.height, { list, chosen }); await page.keyboard.press('Escape');
   // proves: INT-122: a file of the library is added where one presses, once
   await table.front(); await run('Add a subpart'); await soon(200); await shot('ask'); await page.keyboard.type('stud4.dat'); await page.keyboard.press('Enter'); await soon(400);
   await page.mouse.move(700, 200); await soon(); const [x, y, z] = await table.position(); await page.mouse.click(700, 200); await soon(400);

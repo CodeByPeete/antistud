@@ -22,6 +22,19 @@ macro_rules! grow {
     };
 }
 
+/// Chooses what the pointer selects, which ends adding.
+macro_rules! aims {
+    ($aim:ident) => {
+        Choose {
+            is_on: |viewing| viewing.aim == Aim::$aim,
+            choose: |_, viewing| {
+                (viewing.aim, viewing.adding) = (Aim::$aim, None);
+                Ok(())
+            },
+        }
+    };
+}
+
 table! {
     Select;
     "select-all" "Select everything" ["Select All"] ["Ctrl+A"] has_part,
@@ -72,10 +85,10 @@ table! {
     "show-only" "Show only this" ["Draw Selection"] [] has_selection, Edit(|editor, _| editor.show_only());
     "show-until" "Show only up to this line" ["Draw Until Selection"] [] has_selection,
         Edit(|editor, _| editor.show_until());
-    "aim-points" "Select points" ["Vertices"] ["F2"] always, choose!(|viewing| viewing.aim => Aim::Points);
-    "aim-faces" "Select faces" ["Surfaces"] ["F3"] always, choose!(|viewing| viewing.aim => Aim::Faces);
-    "aim-edges" "Select lines" ["Lines"] ["F4"] always, choose!(|viewing| viewing.aim => Aim::Edges);
-    "aim-subparts" "Select subparts" ["Subfiles"] ["F5"] always, choose!(|viewing| viewing.aim => Aim::Subparts);
+    "aim-points" "Select points" ["Vertices"] ["F2"] always, aims!(Points);
+    "aim-faces" "Select faces" ["Surfaces"] ["F3"] always, aims!(Faces);
+    "aim-edges" "Select lines" ["Lines"] ["F4"] always, aims!(Edges);
+    "aim-subparts" "Select subparts" ["Subfiles"] ["F5"] always, aims!(Subparts);
     "select-kind-points" "Points can be selected" ["Vertices"] [] always, choose!(|viewing| viewing.kinds.points);
     "select-kind-lines" "Lines can be selected" ["Lines"] [] always, choose!(|viewing| viewing.kinds.lines);
     "select-kind-triangles" "Triangles can be selected" ["Triangles"] [] always,

@@ -31,10 +31,10 @@ pub use selection::{Growth, Kinds, Reach, Scope, Selecting, Selection, keyed};
 pub use settings::{Axes, Choice, Field, Kind, SettingValue, Settings, Setup, Start, Unit, WrongSetting};
 pub use snap::{Snap, SnapSize, SnapValue, Steps, whole};
 pub use sort::{Sort, reorder};
-pub use tool::{Count, Input, Operation, Output, Refusal, Section, Select, Tool};
+pub use tool::{Count, Input, Operation, Output, Refusal, Select, Tool};
 pub use transform::{Axis, AxisPair, Move, Rotate, Scale, SetCoordinates, SwapAxes, turn};
 
-/// All tools, section by section.
+/// All tools.
 pub const TOOLS: &[Tool] = &[
     Tool::of::<AddEdges>(),
     Tool::of::<Round>(),

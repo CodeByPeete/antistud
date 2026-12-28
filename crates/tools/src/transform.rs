@@ -6,16 +6,12 @@ use mesh::{Matrix, Placement, Vector};
 
 use crate::Selection;
 use crate::settings::{Axes, Kind, Start, Unit, choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 type Frame = Placement<Decimal>;
 
 const TURN: Kind =
     Kind::Number { least: Decimal::new(-1_000_000, 0), most: Decimal::new(1_000_000, 0), unit: Unit::Angle };
-const TIMES: Kind = Kind::Whole { least: 1, most: 1000 };
-const FRAME_HELP: &str = "The origin and the axes that count: those of the part or of the handle.";
-const NEIGHBOURS_HELP: &str = "Shapes that share a point follow with it.";
-const COPY_HELP: &str = "What is selected stays, a copy changes.";
 
 choice! {
     /// One of the three axes.
@@ -41,86 +37,115 @@ choice! {
     }
 }
 
-settings! {
-    /// Moves what is selected by an exact distance.
-    pub struct Move {
-        /// How far along each axis.
-        by: Point = Point::ZERO, "Distance", Kind::Point, "";
-        /// Whose axes count.
-        frame: Frame = Frame::IDENTITY, "Along", Kind::Frame, FRAME_HELP;
-        /// How often.
-        times: u32 = 1, "Times", TIMES, "";
-        /// Whether the original stays.
-        copy: bool = false, "Make copies", Kind::Switch, COPY_HELP;
-        /// Whether shapes with common points follow.
-        neighbours: bool = false, "Move neighbours too", Kind::Switch, NEIGHBOURS_HELP,
-            when "copy" = ["false"], start Start::Neighbours;
-    }
+/// Makes a tool that puts what is selected somewhere else: its own settings, those that all of these tools have, and what
+/// it does, seen from the frame. The names are those of the tool, now and in the original, and of the settings for the
+/// frame and for copies. With `times`, it can be done several times at once.
+macro_rules! placing {
+    (
+        $(#[$doc:meta])*
+        $tool:ident = $id:literal, $title:literal, $formerly:literal, $frame:literal, $copy:literal $(, $times:ident)?;
+        { $($own:tt)* }
+        |$this:ident| $by:expr
+    ) => {
+        settings! {
+            $(#[$doc])*
+            pub struct $tool {
+                $($own)*
+                /// Where the origin is, and whose axes count.
+                frame: Frame = Frame::IDENTITY, $frame, Kind::Frame,
+                    "The origin and the axes that count: those of the part or of the handle.";
+                $(
+                    /// How often.
+                    $times: u32 = 1, "Times", Kind::Whole { least: 1, most: 1000 }, "";
+                )?
+                /// Whether the original stays.
+                copy: bool = false, $copy, Kind::Switch, "What is selected stays, a copy changes.";
+                /// Whether shapes with common points follow.
+                neighbours: bool = false, "Move neighbours too", Kind::Switch,
+                    "Shapes that share a point follow with it.", when "copy" = ["false"], start Start::Neighbours;
+            }
+        }
+
+        impl Operation for $tool {
+            const ID: &'static str = $id;
+            const TITLE: &'static str = $title;
+            const FORMERLY: &'static [&'static str] = &[$formerly];
+
+            fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
+                let $this = self;
+                let times = 1 $(* self.$times)?;
+                let placing = Placing { frame: self.frame, times, copy: self.copy, neighbours: self.neighbours };
+                placing.run(input, $by)
+            }
+        }
+    };
 }
 
-settings! {
+placing! {
+    /// Moves what is selected by an exact distance.
+    Move = "move", "Move", "Translate Selection", "Along", "Make copies", times;
+    {
+        /// How far along each axis.
+        by: Point = Point::ZERO, "Distance", Kind::Point, "";
+    }
+    |tool| Placement::at(tool.by)
+}
+
+placing! {
     /// Turns what is selected by an exact angle.
-    pub struct Rotate {
+    Rotate = "rotate", "Rotate", "Rotate Selection", "Centre", "Make copies", times;
+    {
         /// How far.
         angle: Decimal = Decimal::ZERO, "Angle", TURN, "";
         /// Around what.
         axis: Axis = Axis::X, "Around", Axis::KIND, "";
-        /// Where the axis is.
-        frame: Frame = Frame::IDENTITY, "Centre", Kind::Frame, FRAME_HELP;
-        /// How often.
-        times: u32 = 1, "Times", TIMES, "";
-        /// Whether the original stays.
-        copy: bool = false, "Make copies", Kind::Switch, COPY_HELP;
-        /// Whether shapes with common points follow.
-        neighbours: bool = false, "Move neighbours too", Kind::Switch, NEIGHBOURS_HELP,
-            when "copy" = ["false"], start Start::Neighbours;
+    }
+    |tool| {
+        let (sin, cos) = turn(tool.angle);
+        Placement { matrix: Matrix::turning(Vector::AXES[tool.axis as usize], sin, cos), offset: Point::ZERO }
     }
 }
 
-settings! {
+placing! {
     /// Makes what is selected larger or smaller, or mirrors it.
-    pub struct Scale {
+    Scale = "scale", "Scale", "Scale Selection", "Centre", "Make a copy";
+    {
         /// How much along each axis.
         by: Point = Vector([Decimal::ONE; 3]), "Factor", Kind::Point, "A negative factor mirrors.";
-        /// What stays in place, and whose axes count.
-        frame: Frame = Frame::IDENTITY, "Centre", Kind::Frame, FRAME_HELP;
-        /// Whether the original stays.
-        copy: bool = false, "Make a copy", Kind::Switch, COPY_HELP;
-        /// Whether shapes with common points follow.
-        neighbours: bool = false, "Move neighbours too", Kind::Switch, NEIGHBOURS_HELP,
-            when "copy" = ["false"], start Start::Neighbours;
     }
+    |tool| Placement { matrix: Matrix::scale(tool.by), offset: Point::ZERO }
 }
 
-settings! {
+placing! {
     /// Gives everything that is selected the same coordinates.
-    pub struct SetCoordinates {
+    SetCoordinates = "set-coordinates", "Set X, Y, Z", "Set X/Y/Z", "Along", "Make a copy";
+    {
         /// The coordinates.
         to: Point = Point::ZERO, "To", Kind::Point, "", start Start::LastPoint;
         /// Which of them change.
         axes: Axes = Axes([false; 3]), "Change", Kind::Axes, "Coordinates on other axes stay.";
-        /// Whose axes count.
-        frame: Frame = Frame::IDENTITY, "Along", Kind::Frame, FRAME_HELP;
-        /// Whether the original stays.
-        copy: bool = false, "Make a copy", Kind::Switch, COPY_HELP;
-        /// Whether shapes with common points follow.
-        neighbours: bool = false, "Move neighbours too", Kind::Switch, NEIGHBOURS_HELP,
-            when "copy" = ["false"], start Start::Neighbours;
+    }
+    |tool| Placement {
+        matrix: Matrix::scale(tool.axes.choose(Point::ZERO, Vector([Decimal::ONE; 3]))),
+        offset: tool.axes.choose(tool.to, Point::ZERO),
     }
 }
 
-settings! {
+placing! {
     /// Exchanges two coordinates of everything that is selected.
-    pub struct SwapAxes {
+    SwapAxes = "swap-axes", "Swap axes", "Swap X/Y/Z", "Centre", "Make a copy";
+    {
         /// Which ones.
         axes: AxisPair = AxisPair::XY, "Swap", AxisPair::KIND, "";
-        /// Whose axes count.
-        frame: Frame = Frame::IDENTITY, "Centre", Kind::Frame, FRAME_HELP;
-        /// Whether the original stays.
-        copy: bool = false, "Make a copy", Kind::Switch, COPY_HELP;
-        /// Whether shapes with common points follow.
-        neighbours: bool = false, "Move neighbours too", Kind::Switch, NEIGHBOURS_HELP,
-            when "copy" = ["false"], start Start::Neighbours;
+    }
+    |tool| {
+        let [x, y, z] = Vector::AXES;
+        let rows = match tool.axes {
+            AxisPair::XY => [y, x, z],
+            AxisPair::XZ => [z, y, x],
+            AxisPair::YZ => [x, z, y],
+        };
+        Placement { matrix: Matrix(rows), offset: Point::ZERO }
     }
 }
 
@@ -186,32 +211,6 @@ fn copied(input: &Input<'_>, edit: Edit) -> Vec<String> {
     lines
 }
 
-impl Operation for Move {
-    const ID: &'static str = "move";
-    const TITLE: &'static str = "Move";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &["Translate Selection"];
-
-    fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let placing = Placing { frame: self.frame, times: self.times, copy: self.copy, neighbours: self.neighbours };
-        placing.run(input, Placement::at(self.by))
-    }
-}
-
-impl Operation for Rotate {
-    const ID: &'static str = "rotate";
-    const TITLE: &'static str = "Rotate";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &["Rotate Selection"];
-
-    fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let placing = Placing { frame: self.frame, times: self.times, copy: self.copy, neighbours: self.neighbours };
-        let (sin, cos) = turn(self.angle);
-        let matrix = Matrix::turning(Vector::AXES[self.axis as usize], sin, cos);
-        placing.run(input, Placement { matrix, offset: Point::ZERO })
-    }
-}
-
 /// Sine and cosine of an angle in degrees; quarter turns are exact.
 pub fn turn(degrees: Decimal) -> (Decimal, Decimal) {
     let (one, zero) = (Decimal::ONE, Decimal::ZERO);
@@ -224,48 +223,4 @@ pub fn turn(degrees: Decimal) -> (Decimal, Decimal) {
     }
     let radians = degrees.checked_div(Decimal::new(180, 0)).unwrap_or_default() * Decimal::PI;
     (radians.sin(), radians.cos())
-}
-
-impl Operation for Scale {
-    const ID: &'static str = "scale";
-    const TITLE: &'static str = "Scale";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &["Scale Selection"];
-
-    fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let placing = Placing { frame: self.frame, times: 1, copy: self.copy, neighbours: self.neighbours };
-        placing.run(input, Placement { matrix: Matrix::scale(self.by), offset: Point::ZERO })
-    }
-}
-
-impl Operation for SetCoordinates {
-    const ID: &'static str = "set-coordinates";
-    const TITLE: &'static str = "Set X, Y, Z";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &["Set X/Y/Z"];
-
-    fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let placing = Placing { frame: self.frame, times: 1, copy: self.copy, neighbours: self.neighbours };
-        let ones = Vector([Decimal::ONE; 3]);
-        let matrix = Matrix::scale(self.axes.choose(Point::ZERO, ones));
-        placing.run(input, Placement { matrix, offset: self.axes.choose(self.to, Point::ZERO) })
-    }
-}
-
-impl Operation for SwapAxes {
-    const ID: &'static str = "swap-axes";
-    const TITLE: &'static str = "Swap axes";
-    const SECTION: Section = Section::Place;
-    const FORMERLY: &'static [&'static str] = &["Swap X/Y/Z"];
-
-    fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let placing = Placing { frame: self.frame, times: 1, copy: self.copy, neighbours: self.neighbours };
-        let [x, y, z] = Vector::AXES;
-        let rows = match self.axes {
-            AxisPair::XY => [y, x, z],
-            AxisPair::XZ => [z, y, x],
-            AxisPair::YZ => [x, z, y],
-        };
-        placing.run(input, Placement { matrix: Matrix(rows), offset: Point::ZERO })
-    }
 }

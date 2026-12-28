@@ -6,7 +6,7 @@ use mesh::VertexKey;
 
 use crate::Scope;
 use crate::settings::{Kind, Unit, choice, settings};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 use crate::welding::Welding;
 
 /// The colour of an edge that goes with a conditional line.
@@ -138,7 +138,6 @@ impl AddEdges {
 impl Operation for AddEdges {
     const ID: &'static str = "add-edges";
     const TITLE: &'static str = "Add edges";
-    const SECTION: Section = Section::Edges;
     const FORMERLY: &'static [&'static str] = &["Edger2"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {

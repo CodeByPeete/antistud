@@ -255,7 +255,11 @@ impl Editor {
         let inserts_at_cursor = self.inserts_at_cursor;
         let part = self.writable()?;
         let says = |line: LineId, text: &str| part.document().line(line).is_some_and(|line| line.text() == text);
-        let is_known = |change: &Change| matches!(change, Change::Replace(line, text) if says(*line, text));
+        let is_known = |change: &Change| match change {
+            Change::Replace(line, text) => says(*line, text),
+            Change::Reshape(line) => says(line.id(), line.text()),
+            _ => false,
+        };
         if edit.is_empty() || edit.changes.iter().all(is_known) {
             return Ok(());
         }

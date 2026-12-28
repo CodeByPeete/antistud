@@ -176,6 +176,8 @@ pub fn Input(
         steps: Option<i32>,
     }
     let mut drag = use_signal(|| None::<Drag>);
+    // What is typed stays when the page around it changes.
+    let mut typed = use_signal(|| None::<String>);
     let number = value.parse::<Decimal>().ok().zip(step);
     let give = move |value: Decimal, step| onchange.call(Given { text: value.stripped().to_string(), step });
     let press = move |event: PointerEvent| {
@@ -201,6 +203,8 @@ pub fn Input(
         };
         if let Some((value, step)) = number {
             event.prevent_default();
+            // It goes on from what stands there, even if nobody finished that.
+            let value = typed.take().and_then(|typed| evaluate(&typed, &|_| None).ok()).unwrap_or(value);
             give(value + step * direction, Step::New);
         }
     };
@@ -217,11 +221,16 @@ pub fn Input(
                 }
             }
             input {
-                value,
+                value: typed().unwrap_or(value),
                 inputmode: if step.is_some() { "decimal" },
                 aria_label: if label.is_empty() { axis.clone() } else { label.clone() },
                 onkeydown: key,
-                onchange: move |event| onchange.call(Given { text: event.value(), step: Step::New }),
+                oninput: move |event| typed.set(Some(event.value())),
+                onchange: move |event| {
+                    typed.set(None);
+                    onchange.call(Given { text: event.value(), step: Step::New });
+                },
+                onblur: move |_| typed.set(None),
             }
         }
     }

@@ -99,10 +99,7 @@
   z-index: 0;
 }
 
-.dock button:hover {
-  color: var(--ink);
-}
-
+.dock button:hover,
 .dock button.on {
   color: var(--ink);
 }
@@ -279,8 +276,4 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;
-}
-
-.dock .optional {
-  display: inline;
 }

@@ -34,19 +34,6 @@
   flex: 1;
 }
 
-.popover[hidden] {
-  display: none;
-}
-
-.popover.select,
-.popover.place {
-  width: 330px;
-}
-
-.popover.tones {
-  width: 330px;
-}
-
 .row.colour input {
   appearance: none;
   width: 28px;
@@ -68,45 +55,22 @@
   border-radius: 4px;
 }
 
-.popover.units {
-  width: 200px;
-}
-
-.popover.show {
-  width: 388px;
+/* The menu with small pictures has more room around them. */
+.popover:has(.modes) {
   padding: 10px 12px;
-}
 
-.popover.show h3 {
-  padding: 0;
-  margin: 12px 0 6px;
-}
+  h3 {
+    padding: 0;
+    margin: 12px 0 6px;
+  }
 
-.popover.show h3:first-child {
-  margin-top: 0;
-}
+  h3:first-child {
+    margin-top: 0;
+  }
 
-.popover.show .switch {
-  padding: 0;
-}
-
-.popover.add {
-  width: 300px;
-}
-
-.popover.snap {
-  width: 244px;
-}
-
-.popover.view {
-  width: 244px;
-}
-
-.popover.lay,
-.popover.select,
-.popover.place,
-.popover.menu {
-  width: 284px;
+  .switch {
+    padding: 0;
+  }
 }
 
 .steps {

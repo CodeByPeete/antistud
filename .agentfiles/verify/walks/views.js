@@ -34,7 +34,7 @@ async (page, url, pictures) => {
   await page.keyboard.press('Control+Numpad4'); await page.waitForTimeout(300); check('the key belongs to the view used last', (await names())[1] === 'Left', await names());
   const scene = await box('.scene');
   await page.mouse.click(scene.x + 100, scene.y + 100, { button: 'right' }); await page.waitForTimeout(200);
-  check('the right button opens the menu', await page.locator('.popover.view').count() === 1); await page.getByRole('switch', { name: 'Lock the direction' }).click(); await page.keyboard.press('Escape');
+  check('the right button opens the menu', await page.getByRole('dialog', { name: 'View', exact: true }).count() === 1); await page.getByRole('switch', { name: 'Lock the direction' }).click(); await page.keyboard.press('Escape');
   await page.keyboard.press('Control+Numpad3'); await page.waitForTimeout(300); check('a locked view does not turn', (await names())[0] === 'Three quarters', await names());
 
   // proves: INT-351 INT-352 INT-353: the text beside, on both sides, and its size

@@ -13,7 +13,7 @@ use crate::app::{Overlay, use_app, use_viewing};
 use crate::controls::{Icon, IconButton, Number, Row, Switch};
 use crate::popover::Menu;
 
-fn command(id: &str) -> Option<Command> {
+pub fn command(id: &str) -> Option<Command> {
     editor::commands().find(|command| command.id == id)
 }
 
@@ -75,38 +75,44 @@ pub fn ViewMenu(eye: usize) -> Element {
     }
 }
 
+/// The icon of an arrangement that one can choose, if it is one.
+pub fn arrangement(viewing: &Viewing) -> Option<&'static str> {
+    let is = |count| viewing.layout == Layout::even(count);
+    match viewing.places.text_side {
+        _ if is(ViewCount::One) => Some("view-1"),
+        _ if is(ViewCount::Two) => Some("view-2"),
+        _ if !is(ViewCount::Four) => None,
+        TextSide::Below => Some("view-4"),
+        TextSide::Left | TextSide::Right => Some("view-classic"),
+    }
+}
+
 /// How the views and the text share the page.
 #[component]
 pub fn LayoutMenu() -> Element {
     let mut app = use_app();
-    let now = use_viewing(|viewing| {
-        let count = [ViewCount::One, ViewCount::Two, ViewCount::Four]
-            .into_iter()
-            .find(|count| viewing.layout == Layout::even(*count));
-        (count, viewing.places.text_side != TextSide::Below)
-    });
-    let (count, is_beside) = now();
-    let is_old = count == Some(ViewCount::Four) && is_beside;
+    let now = use_viewing(arrangement);
     let mut run = move |id: &'static str| {
         app.overlay.set(None);
         app.run(id);
     };
     let settings = app.settings.read();
+    let layouts = [
+        ("view-1", "one-view", ""),
+        ("view-2", "two-views", ""),
+        ("view-4", "four-views", ""),
+        ("view-classic", "four-views-text-beside", "as before"),
+    ];
     rsx! {
-        Row { icon: "view-1", text: "One view", on: count == Some(ViewCount::One), onclick: move |()| run("one-view") }
-        Row { icon: "view-2", text: "Two views", on: count == Some(ViewCount::Two), onclick: move |()| run("two-views") }
-        Row {
-            icon: "view-4",
-            text: "Four views",
-            on: count == Some(ViewCount::Four) && !is_old,
-            onclick: move |()| run("four-views"),
-        }
-        Row {
-            icon: "view-classic",
-            text: "Four views, text beside",
-            note: "as before",
-            on: is_old,
-            onclick: move |()| run("four-views-text-beside"),
+        for (icon, id, note) in layouts {
+            Row {
+                key: "{id}",
+                icon,
+                text: command(id).map(|command| command.title).unwrap_or_default(),
+                note,
+                on: now() == Some(icon),
+                onclick: move |()| run(id),
+            }
         }
         for (at, layout) in settings.layouts.iter().enumerate() {
             div { key: "{layout.name}", class: "row saved",
@@ -404,9 +410,8 @@ fn addition(title: &str) -> String {
 
 /// A length in every unit. Changing one changes all.
 #[component]
-pub fn UnitsMenu() -> Element {
-    let mut lengths = use_signal(|| Lengths::from_ldu(Decimal::ZERO));
-    let shown = lengths();
+pub fn LengthFields(ldu: Decimal, onchange: EventHandler<Decimal>) -> Element {
+    let shown = Lengths::from_ldu(ldu);
     let units = [
         ("LDU", shown.ldu, Lengths::from_ldu as fn(Decimal) -> Lengths),
         ("Millimetres", shown.mm, Lengths::from_mm),
@@ -420,10 +425,17 @@ pub fn UnitsMenu() -> Element {
                 label,
                 value: value.round_places(8).stripped(),
                 step: Decimal::ONE,
-                onchange: move |(value, _): (Decimal, _)| lengths.set(convert(value.clamp(-MOST_LENGTH, MOST_LENGTH))),
+                onchange: move |(value, _): (Decimal, _)| onchange.call(convert(value.clamp(-MOST_LENGTH, MOST_LENGTH)).ldu),
             }
         }
     }
+}
+
+/// Tells how long something is in other units.
+#[component]
+pub fn UnitsMenu() -> Element {
+    let mut length = use_signal(|| Decimal::ZERO);
+    rsx! { LengthFields { ldu: length(), onchange: move |ldu| length.set(ldu) } }
 }
 
 /// The longest length that can be converted.

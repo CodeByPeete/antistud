@@ -4,7 +4,7 @@ use mesh::Placement;
 
 use crate::settings::{Axes, Kind, Start, settings};
 use crate::sound::{rounded, rounded_point};
-use crate::tool::{Count, Input, Operation, Output, Refusal, Section, Select};
+use crate::tool::{Count, Input, Operation, Output, Refusal, Select};
 
 const PLACES: Kind = Kind::Whole { least: 0, most: 32 };
 
@@ -26,7 +26,6 @@ settings! {
 impl Operation for Round {
     const ID: &'static str = "round";
     const TITLE: &'static str = "Round numbers";
-    const SECTION: Section = Section::Clean;
     const FORMERLY: &'static [&'static str] = &["Round Selection"];
 
     fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
