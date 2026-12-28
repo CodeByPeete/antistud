@@ -124,9 +124,9 @@ impl SettingValue for String {
         self.clone()
     }
 
-    /// Every text is fine. For one of several values, those are only the usual ones.
+    /// Every text on one line is fine. For one of several values, those are only the usual ones.
     fn read(text: &str, _: &Kind) -> Option<Self> {
-        Some(text.to_owned())
+        (!text.contains(char::is_control)).then(|| text.to_owned())
     }
 }
 
@@ -193,6 +193,7 @@ macro_rules! settings {
 pub(crate) use settings;
 
 /// Defines a setting that is one of several values: `Value = "id", "Label";`.
+#[macro_export]
 macro_rules! choice {
     ($(#[$about:meta])* pub enum $name:ident { $($(#[$doc:meta])* $value:ident = $id:literal, $label:literal;)* }) => {
         $(#[$about])*
@@ -201,17 +202,17 @@ macro_rules! choice {
 
         impl $name {
             /// The kind of a setting with this type.
-            pub const KIND: $crate::settings::Kind = $crate::settings::Kind::Choice(
-                &[$($crate::settings::Choice { id: $id, label: $label },)*]
+            pub const KIND: $crate::Kind = $crate::Kind::Choice(
+                &[$($crate::Choice { id: $id, label: $label },)*]
             );
         }
 
-        impl $crate::settings::SettingValue for $name {
+        impl $crate::SettingValue for $name {
             fn write(&self) -> String {
                 match self { $(Self::$value => $id,)* }.to_owned()
             }
 
-            fn read(text: &str, _: &$crate::settings::Kind) -> Option<Self> {
+            fn read(text: &str, _: &$crate::Kind) -> Option<Self> {
                 match text { $($id => Some(Self::$value),)* _ => None }
             }
         }
