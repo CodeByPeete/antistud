@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
-use editor::{Editor, Home, NarrowPlace, Part, PartId, Places, TextSide, TypedColour};
+use editor::{Done, Editor, Home, NarrowPlace, Part, PartId, Places, Request, TextSide, TypedColour};
 use ldraw::{Colour, Document, Layer};
 use tools::Clip;
 use wasm_bindgen::JsCast;
@@ -260,6 +260,8 @@ fn listen(app: App) {
     let typed = RefCell::default();
     device::hear("keydown", move |event| press(app, &event, &typed));
     device::hear("paste", move |event: ClipboardEvent| paste(app, &event));
+    device::hear("copy", move |event: ClipboardEvent| copy(app, &event, "Ctrl+C"));
+    device::hear("cut", move |event: ClipboardEvent| copy(app, &event, "Ctrl+X"));
     device::hear("focusin", move |_: Event| begin_writing(app));
     // On Linux the middle button pastes what was selected last. That is meant for texts, not for turning a view.
     for name in ["mouseup", "auxclick"] {
@@ -347,8 +349,7 @@ fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
     }
     let command = app.settings.peek().command(&keys, &app.editor.peek());
     if let Some(command) = command {
-        // What other programs copied only comes with its own event.
-        if keys == PASTE || field.is_some() && FOR_TEXTS.contains(&command.id) {
+        if BY_BROWSER.contains(&(keys.as_str(), command.id)) || field.is_some() && FOR_TEXTS.contains(&command.id) {
             return;
         }
         event.prevent_default();
@@ -368,8 +369,23 @@ fn begin_writing(mut app: App) {
     }
 }
 
-/// The keys with which browsers paste.
-const PASTE: &str = "Ctrl+V";
+/// Keys for which browsers have events of their own. Only those give the clipboard at once.
+const BY_BROWSER: [(&str, &str); 3] = [("Ctrl+C", "copy"), ("Ctrl+X", "cut"), ("Ctrl+V", "paste")];
+
+/// Gives what is selected in the part to other programs, unless somebody copies a text of the page.
+fn copy(app: App, event: &ClipboardEvent, keys: &str) {
+    let is_covered = app.overlay.peek().as_ref().is_some_and(|overlay| overlay.menu().is_none());
+    if is_typing() || is_covered || event.default_prevented() {
+        return;
+    }
+    let command = app.settings.peek().command(keys, &app.editor.peek());
+    let done = command.and_then(|command| app.begin(command.id));
+    let Some(Done { request: Some(Request::Copy(text)), .. }) = done else { return };
+    let given = event.clipboard_data().map(|data| data.set_data("text/plain", &text));
+    if matches!(given, Some(Ok(()))) {
+        event.prevent_default();
+    }
+}
 
 /// Puts what was copied into the part: lines from any program, or else what was copied last here.
 fn paste(mut app: App, event: &ClipboardEvent) {

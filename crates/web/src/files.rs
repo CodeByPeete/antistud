@@ -104,7 +104,7 @@ impl App {
 
     /// The place of a chosen file, if it is in one of the folders.
     async fn place_of(self, file: &FileSystemFileHandle) -> Option<Home> {
-        let shelves = self.shelves.peek().clone();
+        let shelves = self.places().await;
         for (layer, place) in shelves.all() {
             if let Place::Folder(Folder(folder)) = place
                 && let Ok(Some(path)) = device::path_in(folder, file).await
@@ -131,7 +131,7 @@ impl App {
 
     /// Writes files after asking about those that are there with other content. Says whether the user wants that.
     pub async fn write_files(mut self, files: &[(Home, Vec<u8>)], place: &str) -> Result<bool, StoreError> {
-        let shelves = self.shelves.peek().clone();
+        let shelves = self.places().await;
         let replaced: Vec<&str> = shelves.replaced(files).await.into_iter().map(Home::name).collect();
         if !replaced.is_empty() {
             let text = format!("{place} has these with other content: {}", replaced.join(", "));
@@ -191,7 +191,7 @@ impl App {
         if window::asks(self, || Errand::Open(file.clone())) {
             return;
         }
-        let shelves = self.shelves.peek().clone();
+        let shelves = self.places().await;
         if let Some(content) = self.report(shelves.read(&file).await) {
             self.show_file(shelves.home(&file), Document::read(&content));
         }
@@ -224,6 +224,7 @@ impl App {
 
     /// Opens the file that a line of a part names.
     pub async fn open_reference(self, name: &str) {
+        self.places().await;
         let found = self.editor.peek().library().find(name);
         match found {
             Found::Here(file, _) | Found::NotLoaded(file) => self.open_file(file).await,
@@ -264,7 +265,7 @@ impl App {
         loop {
             let Some(saving) = self.editor.peek().saving(part) else { return Ok(true) };
             let saving = saving.anyway(replaced.iter().cloned());
-            let shelves = self.shelves.peek().clone();
+            let shelves = self.places().await;
             if shelves.writable(saving.home.layer).is_none() {
                 if saving.home.layer == Layer::Project {
                     return Err(StoreError::Failed("There is no project yet".into()));
@@ -370,7 +371,7 @@ impl App {
     /// nothing else stays a single file.
     pub async fn export(self, part: PartId, name: Option<String>) {
         let Some((home, document, library)) = self.given(part) else { return };
-        let shelves = self.shelves.peek().clone();
+        let shelves = self.places().await;
         let archive = shelves.archive(&library, &home, &document).await;
         let (name, content) = match name {
             Some(name) => (name, archive.content),
@@ -389,7 +390,7 @@ impl App {
     /// Copies a part to the unofficial library.
     pub async fn copy_to_unofficial(self, part: PartId, with: Copying) {
         let Some((home, document, library)) = self.given(part) else { return };
-        let shelves = self.shelves.peek().clone();
+        let shelves = self.places().await;
         let copies = shelves.copies(&library, &home, &document, with).await;
         if self.report(self.write_files(&copies, "The unofficial library").await) == Some(true) {
             let count = copies.len();

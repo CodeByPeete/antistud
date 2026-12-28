@@ -2,6 +2,7 @@
 
 use dioxus::prelude::{ReadableExt, WritableExt};
 use editor::{Editor, Errand, Memory, News, Part, PartId, Recent, Settings, Shelves, Store, StoreError};
+use futures_channel::oneshot;
 use ldraw::{Content, Document, FileKey, Layer, Library};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::FileSystemDirectoryHandle;
@@ -44,6 +45,7 @@ impl App {
         if self.shelves.peek().writable(Layer::Project).is_none() {
             self.use_project(&Settings::default().project).await;
         }
+        self.starting.set(None);
         if !self.is_second {
             safety::offer(self).await;
             self.open_address().await;
@@ -52,6 +54,20 @@ impl App {
             });
             device::take_opened();
         }
+    }
+
+    /// Where files are, once the page knows it.
+    pub async fn places(mut self) -> Shelves<Place> {
+        let started = self.starting.write().as_mut().map(|waiting| {
+            let (tell, told) = oneshot::channel();
+            waiting.push(tell);
+            told
+        });
+        if let Some(started) = started {
+            // Nobody tells anything: whoever waits goes on when the other end is gone.
+            let _ = started.await;
+        }
+        self.shelves.peek().clone()
     }
 
     /// Opens the file that the address names, for example `?open=parts/3001.dat`.
@@ -185,7 +201,11 @@ impl App {
 
     /// Works in another project, after asking about this one.
     pub async fn switch_project(self, name: String) {
-        if window::asks(self, || Errand::Project(name.clone())) || !self.leave_project().await {
+        if window::asks(self, || Errand::Project(name.clone())) {
+            return;
+        }
+        self.places().await;
+        if !self.leave_project().await {
             return;
         }
         let before = self.leave_review();
@@ -213,6 +233,7 @@ impl App {
 
     /// Gives the project another name. All files are copied before the old ones go.
     pub async fn rename_project(mut self, name: String) {
+        self.places().await;
         let old = self.editor.peek().project.clone();
         if self.projects().await.contains(&name) {
             return self.fail(format!("There is a project {name} already"));
@@ -268,6 +289,7 @@ impl App {
             return self.fail(format!("There is no folder “parts” in “{}”", folder.name()));
         }
         device::remember(library_name(layer), &folder).await;
+        self.places().await;
         self.use_library(layer, folder.clone()).await;
         // The unofficial library is usually a folder in the official one.
         if layer == Layer::Official

@@ -47,7 +47,7 @@ pub fn About() -> Element {
 pub fn LibraryText(title: &'static str, name: &'static str) -> Element {
     let app = use_app();
     let text = use_resource(move || async move {
-        let shelves = app.shelves.peek().clone();
+        let shelves = app.places().await;
         match shelves.read(&ldraw::FileKey::new(ldraw::Layer::Official, name)).await {
             Ok(text) => String::from_utf8_lossy(&text).into_owned(),
             Err(error) => error.to_string(),

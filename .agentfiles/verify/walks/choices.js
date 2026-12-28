@@ -25,7 +25,7 @@ async (page, url, pictures, start) => {
   const said = () => page.getByText('Surfaces only look right here if the part says 0 BFC CERTIFY').count();
   await page.locator('.modes button', { hasText: 'As in reality' }).click(); await soon(); same('a note for the first time', await said(), 1);
   await page.locator('.modes button', { hasText: 'Own colours' }).click(); await soon();
-  await page.reload(); await soon(1500); await table.openFile('cube.dat', table.cube); await run('Front'); await soon(400); await press('Display');
+  await page.reload(); await table.ready(); await table.openFile('cube.dat', table.cube); await table.front(); await press('Display');
   await page.locator('.modes button', { hasText: 'As in reality' }).click(); await soon(); same('and never again', await said(), 0); await page.locator('.modes button', { hasText: 'Own colours' }).click();
   // proves: RND-101 RND-100: every colour of the views, kept for the next time
   await row('Colours of the views').click(); await soon(200); await shot('tones');
@@ -33,7 +33,7 @@ async (page, url, pictures, start) => {
   const before = [await back(), await stud()];
   await page.getByLabel('Background', { exact: true }).fill('#102030'); await page.getByLabel('Main colour of the part').fill('#ff0000'); await soon(300);
   same('the background', await back(), [16, 32, 48]); const [red, green] = await stud(); check('a pure colour for the part', red > 120 && green < 20, await stud());
-  await page.keyboard.press('Escape'); await page.reload(); await soon(1500); await table.openFile('cube.dat', table.cube); await run('Front'); await soon(400);
+  await page.keyboard.press('Escape'); await page.reload(); await table.ready(); await table.openFile('cube.dat', table.cube); await table.front();
   same('the next time', (await table.pixels(...at.exact(-60, -20), 1, 1))[0], [16, 32, 48]);
   await press('Display'); await row('Colours of the views').click(); await row('Usual colours').click(); await soon(300); await page.keyboard.press('Escape');
   same('the usual ones again', (await table.pixels(...at.exact(-60, -20), 1, 1))[0], before[0]);

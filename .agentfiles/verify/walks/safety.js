@@ -102,8 +102,11 @@ async (page, url, pictures, start) => {
   const heading = (window, name) => window.getByRole('heading', { name, exact: true }).waitFor();
   await page.getByRole('button', { name: /^one\.dat/ }).first().click(); await type('0 // at home'); await kept('at home');
   const other = await page.context().newPage(); await other.goto(url); await heading(other, 'My parts'); await other.getByRole('button', { name: /^Official parts [1-9]/ }).waitFor();
+  await page.evaluate(() => { globalThis.before = localStorage['setting:appearance']; });
   await other.keyboard.press('Control+k'); await other.keyboard.type('New project'); await other.keyboard.press('Enter');
-  await other.getByLabel('Name of the project').fill('Boats'); await other.keyboard.press('Enter'); await heading(other, 'Boats');
+  await other.getByLabel('Name of the project').fill('Boats'); await Promise.all([other.keyboard.press('Enter'), find('Light or dark')]); await heading(other, 'Boats');
+  // Neither takes back what the other one chose.
+  await until('both settings are kept', () => page.evaluate(() => [localStorage['setting:project'], localStorage['setting:appearance'] !== before]), ['"Boats"', true]);
   await heading(page, 'My parts'); await page.keyboard.press('Control+z'); await type('0 // still at home'); await kept('still at home');
   await page.goto(url + 'icon.svg'); await other.close(); await page.goto(url); await heading(page, 'Boats');
   await page.getByRole('dialog').getByText('Changes to one.dat in the project My parts are still here.').waitFor(); await answer('Bring them back');

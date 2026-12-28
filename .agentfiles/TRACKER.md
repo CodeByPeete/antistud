@@ -46,6 +46,31 @@ A repair can bring up the next problem, for example a copy that only became one,
 - **Opened:** 2026-12-28 at d0376f7
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, row "open"
 
+## A file that is gone for a moment was never followed again
+
+If somebody looked exactly while another program replaced the file of an open part, the part counted as "not saved yet" from then on and missed every later change.
+
+- **Tags:** bug
+- **Class:** a passing state taken for a lasting one
+- **Priority:** high
+- **Status:** fixed
+- **Area:** `crates/editor/src/part.rs` (`File`), `crates/editor/src/project/files.rs` (`note_file`)
+- **Opened:** 2026-12-28 at fe2ec9c
+- **Evidence:** `walks/folders.js` failed about one run of ten; the recorded reads show `NotFoundError` at that moment
+- **Cause:** a missing file made the part forget where its file was
+- **Fix:** the part remembers it and follows the file as soon as it is back; test `a_part_whose_file_comes_back_follows_it_again`
+
+## Files could be opened before the page knew where they are
+
+Right after the start, "Open again" said that a file doesn't exist.
+
+- **Tags:** bug
+- **Priority:** medium
+- **Status:** fixed
+- **Area:** `crates/web/src/projects.rs` (`places`)
+- **Opened:** 2026-12-28 at fe2ec9c
+- **Fix:** whoever needs the places of files waits until they are there; checked by `walks/folders.js`
+
 ## Pasting right after copying can bring what was copied before
 
 Ctrl+V within a few milliseconds of Ctrl+C, as a macro sends it, inserts the lines that were in the clipboard before.
@@ -53,12 +78,12 @@ Ctrl+V within a few milliseconds of Ctrl+C, as a macro sends it, inserts the lin
 - **Tags:** bug
 - **Class:** a deed counts as done before it is
 - **Priority:** low
-- **Status:** open
+- **Status:** fixed
 - **Area:** `crates/web/src/app.rs` (`give`), `crates/web/src/shell.rs` (`press`, `paste`)
 - **Opened:** 2026-12-28 at 4b9cf3d
 - **Evidence:** `walks/moving.js` with both keys at once and LDraw lines in the clipboard: 2 of about 12 runs failed
 - **Cause:** `navigator.clipboard.writeText` ends some time after the key
-- **Fix:** write into the browser's own `copy` and `cut` events, which are done at once; belongs to the owner `view`
+- **Fix:** the copy, cut and paste events of the browser are used, which are done at once; checked by `walks/moving.js`
 
 ## Two windows can take back each other's settings
 
@@ -67,12 +92,12 @@ A setting that changes in one window, such as which project is open, is lost if 
 - **Tags:** bug
 - **Class:** the whole is written where only a part of it changed
 - **Priority:** medium
-- **Status:** open
+- **Status:** fixed
 - **Area:** `crates/web/src/settings.rs` (`use_kept`, `follow`)
 - **Opened:** 2026-12-28 at eac4e88
 - **Evidence:** `walks/safety.js`, last part, about one run of ten: the second window stores the project "Boats", and 20 ms later the first one stores its settings with "My parts"
 - **Cause:** each window writes all settings whenever its own text of them changes, also what it doesn't know the latest state of
-- **Fix:** write only what this window changed into what is stored now; belongs to the owner `files`
+- **Fix:** every setting is stored under its own name, so a window writes only what it changed; checked by `walks/safety.js`
 
 ## Background workers pile up and a dead one goes unnoticed
 

@@ -153,7 +153,11 @@ impl Settings {
     }
 
     fn own(bytes: &[u8]) -> Option<Self> {
-        let stored: Map<String, Value> = serde_json::from_slice(bytes).ok()?;
+        Self::known(serde_json::from_slice(bytes).ok()?)
+    }
+
+    /// Those that are known here. Nothing if none is.
+    fn known(stored: Map<String, Value>) -> Option<Self> {
         let Ok(Value::Object(mut fields)) = serde_json::to_value(Self::default()) else { return None };
         let mut settings = None;
         for (name, value) in stored {
@@ -170,7 +174,22 @@ impl Settings {
         settings
     }
 
-    /// The settings as they are stored.
+    /// Every setting by its name, so that each can be stored on its own.
+    pub fn fields(&self) -> Map<String, Value> {
+        match serde_json::to_value(self) {
+            Ok(Value::Object(fields)) => fields,
+            _ => Map::new(),
+        }
+    }
+
+    /// Settings that were stored one by one. Whatever is missing or doesn't fit gets its usual value.
+    pub fn from_fields(stored: Map<String, Value>) -> Self {
+        let mut settings = Self::known(stored).unwrap_or_default();
+        settings.repair();
+        settings
+    }
+
+    /// All settings as a file.
     pub fn write(&self) -> String {
         serde_json::to_string_pretty(self).unwrap_or_default()
     }

@@ -49,8 +49,10 @@ async (page, url, pictures, start) => {
   await until('a new file in it', async () => 'device/Trains/parts/coach.dat' in await stored(), true);
   await page.reload(); await project('Trains'); await until('all folders are there the next time', async () => [await count('Official parts'), await count('Unofficial parts')], [3, 1]);
 
+  // Whoever is faster than the page only waits a little.
+  await page.reload(); await page.getByRole('button', { name: /^engine\.dat/ }).first().click(); await until('open again', tabs, ['engine.dat']);
+
   // Another program adds a file, changes an open one and takes one away.
-  await page.getByRole('button', { name: /^engine\.dat/ }).first().click(); await until('open again', tabs, ['engine.dat']);
   await put({ 'device/Trains/parts/tender.dat': '0 Tender\n', 'device/Trains/parts/engine.dat': '0 Stronger engine\r\n' });
   await page.evaluate(async () => { let at = await navigator.storage.getDirectory(); for (const name of ['device', 'Trains', 'parts']) at = await at.getDirectoryHandle(name); await at.removeEntry('coach.dat'); });
   await find('Look for changed files'); await until('the open part says it', text, '0 Stronger engine\n');

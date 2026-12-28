@@ -63,6 +63,8 @@ async (page, url, pictures, start) => {
 
   // proves: GEB-054 GEB-057: copy, cut and paste
   const count = (await table.lines()).length; await key('Control+c'); await soon(); await key('Control+v'); await soon(200); same('pasted', (await table.lines()).length, count + 1);
+  // What was copied last is pasted, however fast the keys follow each other.
+  await page.evaluate(() => navigator.clipboard.writeText('1 4 1 2 3 1 0 0 0 1 0 0 0 1 old.dat')); await key('Control+c', 'Control+v'); await soon(200); same('not what was copied before', [(await table.lines()).length, (await table.lines()).some((one) => one.includes('old.dat'))], [count + 2, false]); await key('Control+z');
   await key('Control+x'); await soon(); same('cut', (await table.lines()).length, count); await key('Control+z', 'Control+z'); same('as before', (await table.lines()).length, count);
 
   // proves: GEB-053 INT-068: a file goes to the handles, and loses its scale if wanted

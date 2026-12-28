@@ -28,7 +28,7 @@ const MOST_FILES: usize = 2000;
 
 /// The first of some paths that is at LDraw.org, or else in the unofficial library of the page.
 async fn fetch(app: App, paths: impl IntoIterator<Item = String>) -> Option<(Home, Vec<u8>)> {
-    let shelves = app.shelves.peek().clone();
+    let shelves = app.places().await;
     for path in paths.into_iter().filter(|path| is_inside(path)) {
         let content = match device::fetched(&format!("{RELAY}/{path}"), false).await {
             Ok(content) => Ok(content),
@@ -75,7 +75,7 @@ impl App {
         let mut written = self.write_files(&files, "The project").await;
         if matches!(written, Ok(false)) {
             // It is looked at as it was left the last time.
-            let shelves = self.shelves.peek().clone();
+            let shelves = self.places().await;
             for (home, content) in &mut files {
                 *content = shelves.read(&home.key()).await.unwrap_or(std::mem::take(content));
             }

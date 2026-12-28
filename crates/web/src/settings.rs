@@ -2,6 +2,7 @@
 
 use dioxus::prelude::*;
 use editor::{OwnColours, Settings};
+use serde_json::{Map, Value};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::Storage;
 
@@ -9,8 +10,9 @@ use crate::app::App;
 use crate::device;
 use crate::words;
 
-/// The name under which the browser keeps the settings.
-const NAME: &str = "settings";
+/// What the names begin with under which the browser keeps the settings. Each has its own, so that windows never take
+/// back what another one chose.
+const SETTING: &str = "setting:";
 /// The same for what went wrong.
 const FAILURES: &str = "failures";
 /// So many failures are kept.
@@ -32,9 +34,19 @@ pub fn write_text(name: &str, text: &str) {
     }
 }
 
+fn stored() -> Map<String, Value> {
+    let Some(storage) = storage() else { return Map::new() };
+    let names = (0..storage.length().unwrap_or_default()).filter_map(|at| storage.key(at).ok()?);
+    let settings = names.filter_map(|name| {
+        let value = serde_json::from_str(&read_text(&name)?).ok()?;
+        Some((name.strip_prefix(SETTING)?.to_owned(), value))
+    });
+    settings.collect()
+}
+
 /// What was chosen the last time.
 pub fn load() -> Settings {
-    read_text(NAME).and_then(|text| Settings::read(text.as_bytes())).unwrap_or_default()
+    Settings::from_fields(stored())
 }
 
 /// What went wrong the last times.
@@ -44,24 +56,32 @@ pub fn load_failures() -> Vec<String> {
 
 /// Keeps the settings whenever they change, and lets the page look like them.
 pub fn use_kept(mut app: App) {
-    // Windows have the same settings, but each looks at the parts in its own way.
+    let mut kept = use_hook(|| CopyValue::new(stored()));
     use_hook(|| {
         device::hear("storage", move |event: web_sys::StorageEvent| {
-            if event.key().as_deref() == Some(NAME) {
-                follow(app);
+            let name = event.key().and_then(|key| key.strip_prefix(SETTING).map(str::to_owned));
+            let value = event.new_value().and_then(|value| serde_json::from_str::<Value>(&value).ok());
+            if let Some((name, value)) = name.zip(value) {
+                let mut kept = kept;
+                kept.write().insert(name.clone(), value.clone());
+                follow(app, name, value);
             }
         });
     });
-    // Most changes only move a camera, which isn't stored. Then the text stays the same.
-    let text = use_memo(move || {
+    // Most changes only move a camera, which isn't stored. Then the fields stay the same.
+    let fields = use_memo(move || {
         let settings = app.settings.read();
         if app.is_second {
-            return settings.write();
+            return settings.fields();
         }
-        Settings { viewing: app.viewing.read().clone(), ..settings.clone() }.write()
+        Settings { viewing: app.viewing.read().clone(), ..settings.clone() }.fields()
     });
     use_effect(move || {
-        write_text(NAME, &text.read());
+        let (fields, mut kept) = (fields.read(), kept.write());
+        for (name, value) in fields.iter().filter(|(name, value)| kept.get(*name) != Some(*value)) {
+            write_text(&format!("{SETTING}{name}"), &value.to_string());
+        }
+        kept.clone_from(&fields);
     });
     let told = use_memo(move || {
         let settings = app.settings.read();
@@ -90,11 +110,14 @@ pub fn use_kept(mut app: App) {
 }
 
 /// Takes over what was chosen in another window.
-fn follow(mut app: App) {
-    let mut settings = load();
-    if !app.is_second {
-        settings.viewing.clone_from(&app.settings.peek().viewing);
+fn follow(mut app: App, name: String, value: Value) {
+    // Windows have the same settings, but each looks at the parts in its own way.
+    if name == "viewing" {
+        return;
     }
+    let mut fields = app.settings.peek().fields();
+    fields.insert(name, value);
+    let settings = Settings::from_fields(fields);
     if *app.settings.peek() != settings {
         app.settings.set(settings);
     }

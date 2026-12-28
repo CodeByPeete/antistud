@@ -49,6 +49,8 @@ pub struct App {
     pub shelf: Signal<Shelf>,
     /// Where files are.
     pub shelves: Signal<Shelves<Place>>,
+    /// Who waits until the places of files are there. Nothing once they are.
+    pub starting: Signal<Option<Vec<oneshot::Sender<()>>>>,
     /// Files of the library that are on their way.
     pub asked: Signal<BTreeSet<FileKey>>,
     /// The part of somebody else that is looked at.
@@ -185,6 +187,7 @@ impl App {
                 progress: Signal::new(0.0),
                 shelf: Signal::new(Shelf::default()),
                 shelves: Signal::new(Shelves::default()),
+                starting: Signal::new(Some(Vec::new())),
                 asked: Signal::new(BTreeSet::new()),
                 review: Signal::new(None),
                 carried: Signal::new(None),
@@ -267,16 +270,23 @@ impl App {
 
     /// Does what a command says, after asking for what it wants to know.
     pub fn run(self, id: &str) {
+        if let Some(done) = self.begin(id) {
+            // Whoever refused knows it.
+            spawn_local(async move {
+                self.finish(done).await;
+            });
+        }
+    }
+
+    /// Does a command, and gives what the page has to do for it. Nothing if it can't be done here.
+    pub fn begin(self, id: &str) -> Option<Done> {
         if window::asks_for(self, id) {
-            return;
+            return None;
         }
         let mut viewing = self.viewing.peek().clone();
-        let Some(done) = self.change(|editor| editor.run(&mut viewing, id)) else { return };
+        let done = self.change(|editor| editor.run(&mut viewing, id))?;
         self.look(viewing);
-        // Whoever refused knows it.
-        spawn_local(async move {
-            self.finish(done).await;
-        });
+        Some(done)
     }
 
     /// The same with what the command has to know. Says why it couldn't be done.
