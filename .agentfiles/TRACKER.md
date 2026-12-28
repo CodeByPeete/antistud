@@ -60,6 +60,20 @@ Ctrl+V within a few milliseconds of Ctrl+C, as a macro sends it, inserts the lin
 - **Cause:** `navigator.clipboard.writeText` ends some time after the key
 - **Fix:** write into the browser's own `copy` and `cut` events, which are done at once; belongs to the owner `view`
 
+## Two windows can take back each other's settings
+
+A setting that changes in one window, such as which project is open, is lost if the other window writes its settings before it has heard of that.
+
+- **Tags:** bug
+- **Class:** the whole is written where only a part of it changed
+- **Priority:** medium
+- **Status:** open
+- **Area:** `crates/web/src/settings.rs` (`use_kept`, `follow`)
+- **Opened:** 2026-12-28 at eac4e88
+- **Evidence:** `walks/safety.js`, last part, about one run of ten: the second window stores the project "Boats", and 20 ms later the first one stores its settings with "My parts"
+- **Cause:** each window writes all settings whenever its own text of them changes, also what it doesn't know the latest state of
+- **Fix:** write only what this window changed into what is stored now; belongs to the owner `files`
+
 ## Background workers pile up and a dead one goes unnoticed
 
 After every answer the busy worker became the spare one, and the spare one that was already waiting was dropped without being ended. A worker that died never answered, so the tool seemed to run forever.

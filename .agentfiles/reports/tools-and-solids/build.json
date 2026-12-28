@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "date": "2026-12-28T07:37:33+01:00",
+  "date": "2026-12-28T08:02:51+01:00",
   "model": "claude-opus-5-6",
   "references": [
     "ARCHITECTURE.md",
@@ -11,7 +11,7 @@
     "oracle/jobs.tsv",
     "oracle/fixes.tsv",
     ".agentfiles/reports/clean-tools/build.json",
-    "branch wt/build-tools-and-solids, code state c2ee94f"
+    "branch wt/build-tools-and-solids, code state 2632fbc"
   ],
   "sessionId": "a9f12401-9003-498f-8ec0-05dc31f7fe28",
   "objective": "Every tool of the part editor, the solids, the primitive generator and the form for tools on the page, each equal to the original or differing by a listed fix, the same through search, page and command line (owner tools).",
@@ -39,10 +39,6 @@
     {
       "path": ".agentfiles/verify/walks/every-tool.js",
       "action": "added"
-    },
-    {
-      "path": ".agentfiles/verify/walks/graphics.js",
-      "action": "removed"
     },
     {
       "path": ".agentfiles/verify/walks/make.js",
@@ -153,10 +149,6 @@
       "action": "changed"
     },
     {
-      "path": "crates/editor/src/naming.rs",
-      "action": "removed"
-    },
-    {
       "path": "crates/editor/src/numbers.rs",
       "action": "changed"
     },
@@ -190,10 +182,6 @@
     },
     {
       "path": "crates/editor/src/viewing.rs",
-      "action": "changed"
-    },
-    {
-      "path": "crates/editor/tests/commands.rs",
       "action": "changed"
     },
     {
@@ -617,10 +605,6 @@
       "action": "changed"
     },
     {
-      "path": "crates/viewport/src/renderer.rs",
-      "action": "changed"
-    },
-    {
       "path": "crates/viewport/src/shader/common.wgsl",
       "action": "changed"
     },
@@ -661,10 +645,6 @@
       "action": "changed"
     },
     {
-      "path": "crates/web/src/overlays/search.rs",
-      "action": "changed"
-    },
-    {
       "path": "crates/web/src/panels.rs",
       "action": "changed"
     },
@@ -694,10 +674,6 @@
     },
     {
       "path": "crates/web/src/text.rs",
-      "action": "changed"
-    },
-    {
-      "path": "crates/web/src/views/canvas.rs",
       "action": "changed"
     },
     {
@@ -807,19 +783,19 @@
     "Combining solids has no limit of work, but runs in a worker that can be stopped",
     "A torus of 360 by 360 takes 7 s",
     "Pasting within milliseconds of copying can insert what was in the clipboard before; open in .agentfiles/TRACKER.md, belongs to the owner view",
-    "Tests ran on 8f92ade. After it came main (views only exist while a part is open), walks and the tracker; no crate under test changed"
+    "Two windows can take back each other's settings, which lets the last part of walks/safety.js fail about once in ten runs; open in .agentfiles/TRACKER.md, belongs to the owner files, whose code is the same on main"
   ],
   "evidence": {
     "behaviours": "check tools: only GEB-101 open; 879 of 887 overall",
     "comparison": "1888 jobs in oracle/jobs.tsv, 1375 rows in oracle/fixes.tsv; every tool equals the original or differs by a listed fix",
-    "tests": "524 passed, 0 failed (decimal, mesh, ldraw, tools, viewport, editor, cli, oracle; release, ignored ones included)",
+    "tests": "all pass in release, ignored ones included: 524 at 8f92ade (decimal, mesh, ldraw, tools, viewport, editor, cli, oracle), and 305 of viewport, editor and cli again after the last merge of main",
     "format and clippy": "cargo fmt --check and both clippy calls without a warning",
-    "walks": "all 25 walks pass on the full build in webgpu, webgl and Firefox. In webgl, moving failed once in this round (see limitations about pasting) and passed 10 of 10 after the walk waited between copying and pasting. walks/every-tool.js uses each tool once on the real page and checks the lines it writes; its pictures were looked at",
+    "walks": "79 of 80 runs passed on the full build of the last merge: 26 walks in webgpu, webgl and Firefox, and both speed walks in webgpu. The one failure is safety in webgpu, by the settings of two windows (see limitations); it passes when repeated. walks/every-tool.js uses each tool once on the real page and checks the lines it writes; its pictures were looked at",
     "speeds on the page, ms": {
-      "Add edges, 28,499 lines": "116 of 5,000",
-      "Join close points, 28,499 lines": "86 of 1,900",
+      "Add edges, 28,499 lines": "108 of 5,000",
+      "Join close points, 28,499 lines": "82 of 1,900",
       "Add edges, 1,293 lines": "4 of 13",
-      "Edges where parts cross, 1,293 lines": "35 of 850",
+      "Edges where parts cross, 1,293 lines": "34 of 850",
       "Close T-junctions, 1,293 lines": "4 of 800",
       "Use fewer triangles, 1,293 lines": "29 of 150",
       "actions on the largest part (walks/speed.js)": "all under 16"
