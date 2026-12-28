@@ -1,129 +1,135 @@
-use std::cell::RefCell;
-use std::collections::HashMap;
+use editor::{Memory, Packs, Store, StoreError, is_inside};
+use web_sys::{FileSystemDirectoryHandle, FileSystemFileHandle};
 
-use dioxus::prelude::{ReadableExt, WritableExt};
-use editor::{PartId, StoreError};
-use js_sys::{Array, Function, Promise, Reflect};
-use ldraw::Document;
-use wasm_bindgen::{JsCast, JsValue};
-use wasm_bindgen_futures::JsFuture;
-use web_sys::{DataTransfer, DataTransferItem, File, FileSystemFileHandle, FileSystemWritableFileStream};
+use crate::device::{self, Failed};
 
-use crate::app::App;
+/// A folder of the device that the user allowed, or one in the browser's own storage.
+///
+/// A file without content counts as missing: a browser makes one before it writes the first content.
+#[derive(Clone, Debug)]
+pub struct Folder(pub FileSystemDirectoryHandle);
 
-thread_local! {
-    /// The files of open parts that the user allowed to write.
-    static FILES: RefCell<HashMap<PartId, FileSystemFileHandle>> = RefCell::new(HashMap::new());
+impl Folder {
+    /// A folder in the browser's own storage, which is made if it isn't there.
+    pub async fn own(path: &str) -> Result<Self, StoreError> {
+        Ok(Self(device::own(path, true).await?))
+    }
 }
 
-/// Lets the user choose parts and opens them.
-pub async fn open(app: App) {
-    match choose().await {
-        Ok(files) => {
-            for file in files {
-                match content(&file).await {
-                    Ok(bytes) => open_file(app, file, &bytes),
-                    Err(error) => app.say(error.to_string()),
+impl Store for Folder {
+    async fn list(&self) -> Result<Vec<String>, StoreError> {
+        Ok(device::files(&self.0).await?)
+    }
+
+    async fn read(&self, path: &str) -> Result<Vec<u8>, StoreError> {
+        whole(path, device::read_in(&self.0, inside(path)?).await)
+    }
+
+    async fn write(&self, path: &str, content: &[u8]) -> Result<(), StoreError> {
+        Ok(device::write_in(&self.0, inside(path)?, content.into()).await?)
+    }
+
+    async fn remove(&self, path: &str) -> Result<(), StoreError> {
+        Ok(device::remove_in(&self.0, inside(path)?).await?)
+    }
+}
+
+fn inside(path: &str) -> Result<&str, StoreError> {
+    if is_inside(path) { Ok(path) } else { Err(StoreError::Forbidden(path.to_owned())) }
+}
+
+fn whole(path: &str, content: Result<Vec<u8>, Failed>) -> Result<Vec<u8>, StoreError> {
+    match content {
+        Ok(content) if !content.is_empty() => Ok(content),
+        Ok(_) | Err(Failed(StoreError::Missing(_))) => Err(StoreError::Missing(path.to_owned())),
+        Err(Failed(error)) => Err(error),
+    }
+}
+
+/// Single files that the user chose, wherever they are. The browser remembers them by their paths here, also for the
+/// next time. A new one asks where it goes.
+#[derive(Debug)]
+pub struct Picked;
+
+/// What the names begin with under which they are remembered.
+const FILE: &str = "file:";
+
+impl Picked {
+    /// Adds a file. Gives its path here, which differs from its name if there is another one with that name.
+    pub async fn add(name: &str, file: &FileSystemFileHandle) -> String {
+        let mut path = name.to_owned();
+        for number in 2.. {
+            match Self::file(&path).await {
+                Some(known) if !device::is_same(&known, file).await.unwrap_or(false) => {
+                    path = format!("{number}/{name}");
                 }
+                _ => break,
             }
         }
-        Err(StoreError::Forbidden(_)) => {} // The user closed the window.
-        Err(error) => app.say(error.to_string()),
+        device::remember(&format!("{FILE}{path}"), file).await;
+        path
+    }
+
+    pub async fn file(path: &str) -> Option<FileSystemFileHandle> {
+        device::remembered_file(&format!("{FILE}{path}")).await
     }
 }
 
-/// The first part among dropped files.
-pub fn part_in(dropped: &DataTransfer) -> Option<DataTransferItem> {
-    let items = dropped.items();
-    let is_part = |item: &DataTransferItem| {
-        item.get_as_file().ok().flatten().is_some_and(|file| file.name().to_lowercase().ends_with(".dat"))
-    };
-    (0..items.length()).filter_map(|at| items.get(at)).find(is_part)
-}
+impl Store for Picked {
+    async fn list(&self) -> Result<Vec<String>, StoreError> {
+        Ok(device::all_remembered(FILE).await)
+    }
 
-/// Opens a dropped file. The browser gives it only as long as nobody has waited for something else.
-pub fn open_dropped(app: App, item: &DataTransferItem) -> impl Future<Output = ()> + use<> {
-    let file = item.get_as_file().ok().flatten();
-    // Browsers without this only let the file be read.
-    let handle = Reflect::get(item, &"getAsFileSystemHandle".into()).and_then(JsCast::dyn_into::<Function>);
-    let handle = handle.and_then(|get| get.call0(item)?.dyn_into::<Promise>());
-    async move {
-        let handle = match handle {
-            Ok(handle) => JsFuture::from(handle).await.ok().and_then(|handle| handle.dyn_into().ok()),
-            Err(_) => None,
+    async fn read(&self, path: &str) -> Result<Vec<u8>, StoreError> {
+        let file = Self::file(path).await.ok_or_else(|| StoreError::Missing(path.to_owned()))?;
+        whole(path, device::read(&file).await)
+    }
+
+    async fn write(&self, path: &str, content: &[u8]) -> Result<(), StoreError> {
+        let file = match Self::file(path).await {
+            Some(file) => file,
+            None => {
+                let name = path.rsplit('/').next().unwrap_or(path);
+                let file = device::pick_new(name).await?.ok_or_else(|| StoreError::Forbidden(path.to_owned()))?;
+                device::remember(&format!("{FILE}{path}"), &file).await;
+                file
+            }
         };
-        let Some(file) = file else { return };
-        match (handle, read(&file).await) {
-            (Some(handle), Ok(bytes)) => open_file(app, handle, &bytes),
-            (None, Ok(bytes)) => drop(app.open(file.name(), None, Document::read(&bytes))),
-            (_, Err(error)) => app.say(error.to_string()),
-        }
+        Ok(device::write(&file, content.into()).await?)
     }
-}
 
-fn open_file(app: App, file: FileSystemFileHandle, bytes: &[u8]) {
-    let part = app.open(file.name(), None, Document::read(bytes));
-    FILES.with_borrow_mut(|files| files.insert(part, file));
-}
-
-/// Writes a part into its file.
-pub async fn save(mut app: App, part: PartId) {
-    let file = FILES.with_borrow(|files| files.get(&part).cloned());
-    let document = app.editor.peek().parts().iter().find(|open| open.id() == part).map(|open| open.document().clone());
-    let (Some(file), Some(document)) = (file, document) else {
-        app.say("This part has no file yet");
-        return;
-    };
-    match write(&file, &document.write()).await {
-        Ok(()) => {
-            app.editor.write().note_saved(part, document);
-            app.say("Saved");
-        }
-        Err(error) => app.say(error.to_string()),
-    }
-}
-
-async fn choose() -> Result<Vec<FileSystemFileHandle>, StoreError> {
-    let window = web_sys::window().ok_or_else(|| StoreError::Failed("no page".into()))?;
-    let picker: Function = Reflect::get(&window, &"showOpenFilePicker".into())
-        .and_then(JsCast::dyn_into)
-        .map_err(|_| StoreError::Failed("This browser can't open files here yet".into()))?;
-    let options = js_sys::Object::new();
-    let many = Reflect::set(&options, &"multiple".into(), &JsValue::TRUE);
-    many.map_err(|error| failure(&error))?;
-    let promise: Promise =
-        picker.call1(&window, &options).and_then(JsCast::dyn_into).map_err(|error| failure(&error))?;
-    let files: Array = JsFuture::from(promise).await.map_err(|error| failure(&error))?.unchecked_into();
-    Ok(files.iter().map(JsCast::unchecked_into).collect())
-}
-
-async fn content(file: &FileSystemFileHandle) -> Result<Vec<u8>, StoreError> {
-    let file = JsFuture::from(file.get_file()).await.and_then(JsCast::dyn_into).map_err(|error| failure(&error))?;
-    read(&file).await
-}
-
-async fn read(file: &File) -> Result<Vec<u8>, StoreError> {
-    let content = JsFuture::from(file.array_buffer()).await.map_err(|error| failure(&error))?;
-    Ok(js_sys::Uint8Array::new(&content).to_vec())
-}
-
-/// The browser writes beside the file and puts it in place on `close`, so that a failure leaves the old content.
-async fn write(file: &FileSystemFileHandle, content: &[u8]) -> Result<(), StoreError> {
-    let write = async {
-        let stream: FileSystemWritableFileStream = JsFuture::from(file.create_writable()).await?.dyn_into()?;
-        JsFuture::from(stream.write_with_u8_array(content)?).await?;
-        JsFuture::from(stream.close()).await?;
+    /// Only forgets it: what the user chose alone is theirs to remove.
+    async fn remove(&self, path: &str) -> Result<(), StoreError> {
+        device::forget(&format!("{FILE}{path}")).await;
         Ok(())
-    };
-    write.await.map_err(|error: JsValue| failure(&error))
+    }
 }
 
-fn failure(error: &JsValue) -> StoreError {
-    let text = |name: &str| Reflect::get(error, &name.into()).ok().and_then(|value| value.as_string());
-    let message = text("message").unwrap_or_else(|| "The browser gave no reason".into());
-    match text("name").as_deref() {
-        Some("AbortError" | "NotAllowedError") => StoreError::Forbidden(message),
-        Some("NotFoundError") => StoreError::Missing(message),
-        _ => StoreError::Failed(message),
+/// Files that come with the page. Those of a pack never change and stay on the device.
+#[derive(Debug)]
+pub struct Site;
+
+/// Where packs are, seen from the page.
+pub const PACKS: &str = "packs";
+
+impl Store for Site {
+    async fn list(&self) -> Result<Vec<String>, StoreError> {
+        Err(StoreError::Forbidden("A list of all files".into()))
+    }
+
+    async fn read(&self, path: &str) -> Result<Vec<u8>, StoreError> {
+        whole(path, device::fetched(&format!("{PACKS}/{path}"), path.contains('/')).await)
+    }
+}
+
+editor::stores! {
+    /// Everywhere the page finds files.
+    #[derive(Debug)]
+    pub enum Place {
+        Folder(Folder),
+        Picked(Picked),
+        Packs(Packs<Site>),
+        /// Until the page is closed.
+        Memory(Memory),
     }
 }

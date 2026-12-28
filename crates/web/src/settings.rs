@@ -1,52 +1,144 @@
+//! What stays for the next time in the browser, and settings as files.
+
 use dioxus::prelude::*;
-use editor::Settings;
+use editor::{OwnColours, Settings};
+use wasm_bindgen_futures::spawn_local;
 use web_sys::Storage;
 
 use crate::app::App;
+use crate::device;
+use crate::words;
 
-/// The name under which the browser keeps them.
+/// The name under which the browser keeps the settings.
 const NAME: &str = "settings";
+/// The same for what went wrong.
+const FAILURES: &str = "failures";
+/// So many failures are kept.
+const MOST_FAILURES: usize = 100;
 
 fn storage() -> Option<Storage> {
     web_sys::window()?.local_storage().ok()?
 }
 
+/// A short text that the browser keeps.
+pub fn read_text(name: &str) -> Option<String> {
+    storage()?.get_item(name).ok()?
+}
+
+/// Lets the browser keep a short text.
+pub fn write_text(name: &str, text: &str) {
+    if storage().is_none_or(|storage| storage.set_item(name, text).is_err()) {
+        tracing::warn!(name, "the browser doesn't keep this");
+    }
+}
+
 /// What was chosen the last time.
 pub fn load() -> Settings {
-    let stored = storage().and_then(|storage| storage.get_item(NAME).ok()?);
-    stored
-        .and_then(|text| {
-            serde_json::from_str(&text).map_err(|error| tracing::warn!(%error, "unreadable settings")).ok()
-        })
-        .unwrap_or_default()
+    read_text(NAME).and_then(|text| Settings::read(text.as_bytes())).unwrap_or_default()
 }
 
-/// The date of today, as `2024-12-31`.
-pub fn today() -> String {
-    let now = js_sys::Date::new_0();
-    format!("{:04}-{:02}-{:02}", now.get_full_year(), now.get_month() + 1, now.get_date())
+/// What went wrong the last times.
+pub fn load_failures() -> Vec<String> {
+    read_text(FAILURES).and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
 }
 
-/// Keeps the settings whenever they change, and lets the editor work with them.
+/// Keeps the settings whenever they change, and lets the page look like them.
 pub fn use_kept(mut app: App) {
-    use_effect(move || {
-        let (limits, author) = {
-            let settings = app.settings.read();
-            (settings.limits, settings.author.clone())
-        };
-        let mut editor = app.editor.write();
-        (editor.limits, editor.author) = (limits, author);
+    // Windows have the same settings, but each has its own places.
+    use_hook(|| {
+        device::hear("storage", move |event: web_sys::StorageEvent| {
+            if event.key().as_deref() == Some(NAME) {
+                follow(app);
+            }
+        });
     });
     use_effect(move || {
         let places = app.viewing.read().places;
-        if app.settings.peek().places != places {
+        if !app.is_second && app.settings.peek().places != places {
             app.settings.write().places = places;
         }
     });
     use_effect(move || {
-        let Ok(text) = serde_json::to_string(&*app.settings.read()) else { return };
-        if storage().is_none_or(|storage| storage.set_item(NAME, &text).is_err()) {
-            tracing::warn!("the browser doesn't keep settings");
+        let settings = app.settings.read();
+        write_text(NAME, &settings.write());
+        let is_known = {
+            let editor = app.editor.peek();
+            editor.author == settings.author && editor.limits == settings.limits
+        };
+        if !is_known {
+            let mut editor = app.editor.write();
+            (editor.author, editor.limits) = (settings.author.clone(), settings.limits);
+        }
+        if let Some(root) = web_sys::window().and_then(|window| window.document()?.document_element()) {
+            let theme = tools::SettingValue::write(&settings.appearance);
+            // These names and values are always allowed.
+            let _ = root.set_attribute("data-theme", &theme);
+            let _ = root.set_attribute("style", &format!("--icon: {}px", settings.icon_size));
         }
     });
+    let language = use_memo(move || app.settings.read().language.clone());
+    use_effect(move || spawn_local(words::use_language(app, language())));
+    use_effect(move || {
+        let failures = app.failures.read();
+        let last = &failures[failures.len().saturating_sub(MOST_FAILURES)..];
+        write_text(FAILURES, &serde_json::to_string(last).unwrap_or_default());
+    });
+}
+
+/// Takes over what was chosen in another window.
+fn follow(mut app: App) {
+    let mut settings = load();
+    if !app.is_second {
+        settings.places = app.viewing.peek().places;
+    }
+    if *app.settings.peek() != settings {
+        app.settings.set(settings);
+    }
+}
+
+/// Gives the settings to the user as a file.
+pub fn save_file(app: App) {
+    device::download("part-editor-settings.json", app.settings.peek().write().as_bytes());
+}
+
+/// Uses other settings, except for what belongs to this device: the last project and files.
+fn replace(mut app: App, settings: Settings) {
+    let (project, recent) = {
+        let own = app.settings.peek();
+        (own.project.clone(), own.recent.clone())
+    };
+    app.settings.set(Settings { project, recent, ..settings });
+}
+
+/// Takes settings from a file, also from one of the original program.
+pub async fn load_file(app: App) {
+    let Some(file) = app.choose(".json,.gz").await else { return };
+    let Some(settings) = Settings::read(&file.content) else {
+        return app.fail(format!("There are no settings in {}", file.name));
+    };
+    replace(app, Settings { is_set_up: true, ..settings });
+    app.say(format!("The settings of {} are in use", file.name));
+}
+
+/// Gives the own colours to the user as a file.
+pub fn save_palette(app: App) {
+    device::download("colours.dat", &app.settings.peek().palette.to_file());
+}
+
+/// Takes own colours from a file.
+pub async fn load_palette(mut app: App) {
+    let Some(file) = app.choose(".dat").await else { return };
+    let palette = OwnColours::from_file(&file.content);
+    if palette == OwnColours::from_file(&[]) {
+        return app.fail(format!("There are no colours in {}", file.name));
+    }
+    app.settings.write().palette = palette;
+}
+
+/// Gives everything its usual value again, after asking. Parts and projects stay.
+pub async fn reset(app: App) {
+    let text = "Your name, keys, colours and look are asked for or chosen again. Parts and projects stay.";
+    if app.ask("Reset all settings?", text, &["Reset", "Cancel"]).await == Some(0) {
+        replace(app, Settings::default());
+    }
 }

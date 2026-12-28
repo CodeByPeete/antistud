@@ -17,6 +17,7 @@ console_error_panic_hook.workspace = true
 decimal.workspace = true
 dioxus.workspace = true
 editor.workspace = true
+futures-channel.workspace = true
 js-sys.workspace = true
 ldraw.workspace = true
 mesh.workspace = true
@@ -28,7 +29,8 @@ viewport.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = [
-    "Clipboard", "DataTransfer", "DataTransferItem", "DataTransferItemList", "DomRect", "DragEvent", "Element", "File", "FileSystemDirectoryHandle", "FileSystemFileHandle", "FileSystemGetFileOptions",
-    "FileSystemWritableFileStream", "HtmlCanvasElement", "HtmlElement", "KeyboardEvent", "MessageEvent", "Navigator", "PointerEvent", "Response", "Storage",
-    "Window", "Worker", "WorkerOptions", "WorkerType", "CssStyleDeclaration", "console",
+    "BroadcastChannel", "Clipboard", "CustomEvent", "DragEvent", "Element", "FileSystemDirectoryHandle",
+    "FileSystemFileHandle", "FileSystemHandle", "HtmlCanvasElement", "HtmlDialogElement", "HtmlElement",
+    "KeyboardEvent", "Location", "MessageEvent", "Navigator", "PointerEvent", "Storage", "StorageEvent",
+    "UrlSearchParams", "Window", "Worker", "WorkerOptions", "WorkerType", "console",
 ] }

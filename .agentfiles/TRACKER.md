@@ -13,6 +13,51 @@ Every shape is compared with the pointer: 55 ms for a press on the largest part,
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, row "press"
 - **Fix:** look up in a tree of the shapes; given to the owner `view`
 
+## Background workers pile up and a dead one goes unnoticed
+
+After every answer the busy worker becomes the spare one, and the spare one that was already waiting is dropped without being ended. A worker that dies never answers, so the tool seems to run forever.
+
+- **Tags:** bug
+- **Priority:** high
+- **Status:** open
+- **Area:** `crates/web/src/work.rs`
+- **Opened:** 2026-12-28 at dd37e9a
+- **Cause:** `own.spare = own.busy.take()` replaces a live worker; no `onerror` is set
+- **Fix:** end what is replaced, and report and replace a worker that fails
+
+## "Fix all" from the command line can sign a part with a made-up author
+
+`cli fix` without a name in the settings writes "Your Name [your-name]" and then reports no problem.
+
+- **Tags:** bug
+- **Priority:** medium
+- **Status:** open
+- **Area:** `crates/ldraw/src/header.rs`, `HeaderField::Author`
+- **Opened:** 2026-12-28 at dd37e9a
+- **Fix:** leave the problem standing until a name is known
+
+## Undo takes longer than a frame on the largest part
+
+Measured 16 to 25 ms, where a frame has 16 ms.
+
+- **Tags:** bottleneck
+- **Priority:** medium
+- **Status:** open
+- **Area:** `crates/editor`
+- **Opened:** 2026-12-28 at dd37e9a
+- **Evidence:** `.agentfiles/verify/walks/speed.js`, row "undo"
+
+## Some modules are over their line budget
+
+`cli` has 892 lines of 600, `editor` 6,632 of 6,000, and styles, scripts and shaders 3,039 of 2,000.
+
+- **Tags:** debt
+- **Priority:** medium
+- **Status:** open
+- **Area:** `crates/cli`, `crates/editor`, `crates/web`
+- **Opened:** 2026-12-28 at dd37e9a
+- **Fix:** simplify once all sides are merged
+
 ## Downloaded packages were partly committed
 
 The ignore rule came after the first commit of `crates/web`, so 223 files of `node_modules` got in. They are still in the history and must leave it before the repository is published.

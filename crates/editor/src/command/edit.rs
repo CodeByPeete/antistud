@@ -2,6 +2,7 @@ use ldraw::Change;
 use tools::{Select, Selection};
 
 use super::{Action, Command, Done, Group};
+use crate::history::History;
 use crate::{Editor, Problem, Step, Viewing};
 
 pub(super) const COMMANDS: &[Command] = &[
@@ -11,7 +12,7 @@ pub(super) const COMMANDS: &[Command] = &[
         formerly: &[],
         group: Group::Edit,
         keys: &["Ctrl+Z"],
-        ready: |editor| editor.part().is_some_and(|part| part.history.can_undo()),
+        ready: |editor| editor.part().is_some_and(|part| part.can_undo()),
         action: Action::Do(|editor, _| travel(editor, true)),
     },
     Command {
@@ -20,7 +21,7 @@ pub(super) const COMMANDS: &[Command] = &[
         formerly: &[],
         group: Group::Edit,
         keys: &["Ctrl+Y", "Ctrl+Shift+Z"],
-        ready: |editor| editor.part().is_some_and(|part| part.history.can_redo()),
+        ready: |editor| editor.part().is_some_and(|part| part.can_redo()),
         action: Action::Do(|editor, _| travel(editor, false)),
     },
     Command {
@@ -35,7 +36,7 @@ pub(super) const COMMANDS: &[Command] = &[
 ];
 
 fn travel(editor: &mut Editor, back: bool) -> Result<Done, Problem> {
-    let went = editor.part_mut()?.travel(|history| if back { history.undo() } else { history.redo() });
+    let went = editor.travel(if back { History::undo } else { History::redo })?;
     let nothing = if back { "Nothing to undo" } else { "Nothing to redo" };
     Ok(if went { Done::default() } else { Done::said(nothing) })
 }

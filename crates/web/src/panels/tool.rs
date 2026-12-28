@@ -3,7 +3,7 @@ use dioxus::prelude::*;
 use editor::{Editor, Group, Trial};
 use tools::{Field, Kind, Unit};
 
-use crate::app::{App, use_app};
+use crate::app::use_app;
 use crate::controls::{Input, Row, Select, Slider, Switch};
 
 /// All tools, or the one that shows what it would do.
@@ -64,7 +64,14 @@ fn Trying(trial: Shown) -> Element {
         Row { icon: "back", text: "All tools", onclick: move |()| app.editor.with_mut(Editor::drop_tool) }
         h3 { class: "title", "{tool.title}" }
         for field in tool.fields {
-            Setting { key: "{field.id}", field: *field, value: setup.get(field.id).cloned().unwrap_or_default() }
+            Setting {
+                key: "{field.id}",
+                field: *field,
+                value: setup.get(field.id).cloned().unwrap_or_default(),
+                onchange: move |value: String| {
+                    app.change(|editor| editor.set(field.id, value));
+                },
+            }
         }
         div { class: "field",
             p { class: "result", "{sentence}" }
@@ -73,12 +80,10 @@ fn Trying(trial: Shown) -> Element {
     }
 }
 
+/// A setting of a tool, or anything else that has a name and a kind.
 #[component]
-fn Setting(field: Field, value: String) -> Element {
-    let app: App = use_app();
-    let set = move |value: String| {
-        app.change(|editor| editor.set(field.id, value));
-    };
+pub fn Setting(field: Field, value: String, onchange: EventHandler<String>) -> Element {
+    let set = move |value: String| onchange.call(value);
     match field.kind {
         Kind::Switch => rsx! {
             Switch { label: field.label, on: value == "true", onchange: move |on: bool| set(on.to_string()) }
@@ -86,7 +91,12 @@ fn Setting(field: Field, value: String) -> Element {
         Kind::Choice(choices) => rsx! {
             Select {
                 label: field.label,
-                options: choices.iter().map(|choice| [choice.id.to_owned(), choice.label.to_owned()]).collect::<Vec<_>>(),
+                // A value of somebody's own stays among them.
+                options: choices
+                    .iter()
+                    .map(|choice| [choice.id.to_owned(), choice.label.to_owned()])
+                    .chain((!choices.iter().any(|choice| choice.id == value)).then(|| [value.clone(), value.clone()]))
+                    .collect::<Vec<_>>(),
                 value,
                 onchange: set,
             }
@@ -102,7 +112,7 @@ fn Setting(field: Field, value: String) -> Element {
                 onchange: move |value: f64| set(Decimal::from_f64(value).round_places(3).to_string()),
             }
         },
-        Kind::Number { .. } => rsx! {
+        Kind::Number { .. } | Kind::Text => rsx! {
             div { class: "field",
                 label { "{field.label}" }
                 Input { label: field.label, value, onchange: set }

@@ -109,6 +109,18 @@ fn a_document_never_runs_out_of_lines() {
 }
 
 #[test]
+fn a_copy_is_the_same_document_however_long_it_is() {
+    for count in 1..70 {
+        let text = vec!["0 // a"; count].join("\n");
+        let document = Document::parse(&text);
+        assert!(document.is_same(&document.clone()), "{count} lines");
+        assert!(!document.is_same(&Document::parse(&text)), "{count} lines");
+        let edited = document.apply(&document.splice(count - 1..count, &["0 // b"])).unwrap().document;
+        assert!(!document.is_same(&edited), "{count} lines");
+    }
+}
+
+#[test]
 fn constants_reach_the_lines_behind_them() {
     let text =
         "2 24 w 0 0 0 0 0\n0 !LPE CONST w = 1.0/4\n2 24 w 0 0 -w 0 0\n0 !LPE CONST red = 0x2FF0000\n2 red 0 0 0 1 0 0";

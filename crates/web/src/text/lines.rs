@@ -2,11 +2,14 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
+use dioxus::html::geometry::ClientPoint;
 use dioxus::prelude::*;
 use editor::{Editor, Keys, Mark, PartId, Show, Span, Step};
 use js_sys::Array;
-use ldraw::{Colour, Document, Issue, IssueKind, Line, LineId, Meaning};
+use ldraw::{Colour, Document, Issue, IssueKind, Line, LineId, Meaning, Reference};
+use mesh::Placement;
 use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::spawn_local;
 use web_sys::KeyboardEvent;
 
 use super::{looks, show};
@@ -33,6 +36,8 @@ extern "C" {
     fn select(this: &Text, from_line: usize, from_column: usize, to_line: usize, to_column: usize);
     #[wasm_bindgen(method)]
     fn focus(this: &Text, suggests: bool);
+    #[wasm_bindgen(method, js_name = lineAt)]
+    fn line_at(this: &Text, x: f64, y: f64) -> usize;
 }
 
 /// The text editor of the page, which shows the part that is worked on. Places it takes and gives are those in the
@@ -45,6 +50,9 @@ pub struct Writer {
     /// Where the cursor is: the line and how many letters are before it.
     pub cursor: Signal<(usize, usize)>,
 }
+
+/// Nobody can write while a tool shows what it would do.
+const LEAVE_FIRST: &str = "Apply the tool or leave it first";
 
 /// What the text editor shows. It asks for this while it changes, so nobody may hold it then.
 #[derive(Default)]
@@ -135,6 +143,24 @@ impl Writer {
         if let Some(text) = self.text.cloned() {
             text.focus(false);
         }
+    }
+
+    /// Puts a reference to a file above the line at a place of the page.
+    pub fn put_file(self, name: &str, at: ClientPoint) {
+        let Some(line) = self.text.cloned().map(|text| text.line_at(at.x, at.y)) else { return };
+        if self.is_tried() {
+            return self.app.say(LEAVE_FIRST);
+        }
+        let reference = Reference { colour: Colour::MAIN, placement: Placement::IDENTITY, name: name.to_owned() };
+        let text = reference.to_string();
+        if self.app.change(|editor| editor.write(&[(line..line, vec![&text])], Step::New)).is_some() {
+            show(self.app, Span::at(line, text.len()), Keys::Text);
+        }
+    }
+
+    /// Whether it shows what a tool would do.
+    fn is_tried(self) -> bool {
+        self.app.editor.peek().part().is_some_and(|part| part.answer().is_some())
     }
 
     /// The text that is selected.
@@ -228,9 +254,8 @@ impl Listener {
 
     /// Somebody tried to change what nobody can.
     pub fn refused(&self) {
-        let is_tried = self.0.app.editor.peek().part().is_some_and(|part| part.answer().is_some());
-        match is_tried {
-            true => self.0.app.say("Apply the tool or leave it first"),
+        match self.0.is_tried() {
+            true => self.0.app.say(LEAVE_FIRST),
             false => drop(self.0.app.change(|editor| editor.write(&[], Step::New))),
         }
     }
@@ -306,15 +331,8 @@ impl Listener {
     /// Opens the file that a line refers to.
     pub fn follow(&self, line: u32) {
         if let Some(Meaning::Reference(reference)) = self.0.line(line).as_deref().map(Line::meaning) {
-            self.0.app.open_by_name(&reference.name);
-        }
-    }
-
-    /// Puts something that was dropped above a line.
-    pub fn dropped(&self, line: u32, text: &str) {
-        let line = line as usize;
-        if self.0.app.change(|editor| editor.write(&[(line..line, vec![text])], Step::New)).is_some() {
-            show(self.0.app, Span::at(line, text.len()), Keys::Text);
+            let (app, name) = (self.0.app, reference.name.to_string());
+            spawn_local(async move { app.open_reference(&name).await });
         }
     }
 }

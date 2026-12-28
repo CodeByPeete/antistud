@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The page in a real browser with the real graphics chip, on an invisible screen of its own.
-#   browser start [webgpu|webgl]   serves dist/ on this machine only and opens it
+#   browser start [webgpu|webgl|firefox]   serves dist/ on this machine only and opens it, usually in Chrome
 #   browser walk NAME              does verify/walks/NAME.js and prints what it returns
 #   browser cli …                  any other command of playwright-cli, for example `browser cli snapshot`
 #   browser stop                   ends everything it started
-# Every checkout has its own server, screen and browser. Needs sway, Google Chrome, playwright-cli and python3.
+# Every checkout has its own server, screen and browser. Needs sway, Google Chrome, playwright-cli and python3,
+# and for Firefox `playwright-cli install-browser firefox` once.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 name=part-editor-$(sha1sum <<< "$root" | cut -c1-8)
@@ -24,6 +25,8 @@ case ${1:-} in
     stop
     [ -e "$root/.reference/library/files.txt" ] || (cd "$root/.reference/library" && find -L parts p -iname '*.dat' | sort > files.txt)
     [ -e "$root/dist/library" ] || ln -s "$root/.reference/library" "$root/dist/library"
+    ln -sfn "$root/crates/editor/tests/files" "$root/dist/cases"
+    [ -e "$root/dist/packs" ] || (cd "$root" && cargo run --release -q -j 5 -p cli -- pack dist/packs --library .reference/library)
     rm -f "$state/port"
     cat > "$state/serve.py" <<'PY'
 import functools, http.server, sys
@@ -46,15 +49,19 @@ PY
     echo $! > "$state/sway.pid"
     timeout 10 bash -c "until [ -s '$state/port' ] && [ -S '$state/run/wayland-1' ]; do sleep 0.1; done"
     # Chrome shows only the graphics mode it draws its own window with, so each mode needs other settings.
-    [ "${2:-webgpu}" = webgpu ] && flags='"--enable-unsafe-webgpu","--enable-features=Vulkan"' || flags='"--disable-features=WebGPU"'
+    chrome='"browserName":"chromium","launchOptions":{"channel":"chrome","args":["--ozone-platform=wayland","--ignore-gpu-blocklist",'
+    case ${2:-webgpu} in
+      webgpu) browser=$chrome'"--enable-unsafe-webgpu","--enable-features=Vulkan"],' ;;
+      webgl) browser=$chrome'"--disable-features=WebGPU"],' ;;
+      firefox) browser='"browserName":"firefox","launchOptions":{' ;;
+    esac
     cat > "$state/config.json" <<JSON
-{"browser":{"browserName":"chromium","launchOptions":{"channel":"chrome","headless":false,
-  "args":["--ozone-platform=wayland","--ignore-gpu-blocklist",$flags],
-  "env":{"XDG_RUNTIME_DIR":"$state/run","WAYLAND_DISPLAY":"wayland-1","HOME":"$HOME","PATH":"$PATH"}},
+{"browser":{$browser"headless":false,
+  "env":{"MOZ_ENABLE_WAYLAND":"1","XDG_RUNTIME_DIR":"$state/run","WAYLAND_DISPLAY":"wayland-1","HOME":"$HOME","PATH":"$PATH"}},
   "contextOptions":{"viewport":{"width":1440,"height":900}}}}
 JSON
     cli open --config=config.json about:blank > /dev/null
-    [ "${2:-webgpu}" = webgpu ] || cli run-code "async page => page.context().addInitScript(() => delete Navigator.prototype.gpu)" > /dev/null
+    [ "${2:-webgpu}" != webgl ] || cli run-code "async page => page.context().addInitScript(() => delete Navigator.prototype.gpu)" > /dev/null
     cli goto "http://127.0.0.1:$(cat "$state/port")/" > /dev/null
     echo "The page is open at http://127.0.0.1:$(cat "$state/port")/. Pictures go to $state."
     ;;
@@ -63,10 +70,11 @@ JSON
     # that the page would ask about.
     { printf 'async last => { const url = "http://127.0.0.1:%s/", pictures = "%s";' "$(cat "$state/port")" "$state"
       printf 'const page = await last.context().newPage(); await last.close();'
-      printf 'return ('; cat "$root/.agentfiles/verify/walks/$2.js"; echo ')(page, url, pictures); }'; } > "$state/walk.js"
+      printf 'return ('; cat "$root/.agentfiles/verify/walks/$2.js"; echo ')(page, url, pictures, ('; cat "$root/.agentfiles/verify/start.js"
+      echo ")(page, url, pictures)).catch((error) => { throw new Error([error.stack, ...(page.failed ?? [])].join(String.fromCharCode(10))); }); }"; } > "$state/walk.js"
     cli --raw run-code --filename=walk.js
     ;;
   cli) shift && cli "$@" ;;
   stop) stop ;;
-  *) sed -n '2,7s/^# \{0,1\}//p' "$0" && exit 2 ;;
+  *) sed -n '2,8s/^# \{0,1\}//p' "$0" && exit 2 ;;
 esac

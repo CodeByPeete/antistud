@@ -1,83 +1,105 @@
+use std::cell::RefCell;
+
+use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
-use editor::{Editor, PartId};
+use editor::{Editor, Home, PartId, TypedColour};
+use ldraw::{Colour, Document, Layer};
 use wasm_bindgen::JsCast;
-use wasm_bindgen::convert::FromWasmAbi;
-use wasm_bindgen::prelude::Closure;
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{DragEvent as Drop, Event as Leave, HtmlElement, KeyboardEvent as Press};
+use web_sys::{HtmlElement, KeyboardEvent as Press};
 
 use crate::app::{App, Overlay, use_viewing};
 use crate::controls::{Icon, IconButton, Tabs};
-use crate::overlays::{Notice, Search};
-use crate::panels::{Colours, Parts, SelectionPanel, Tools};
+use crate::device;
+use crate::overlays::{Notice, Over};
+use crate::panels::{Colours, Parts, Primitives, SelectionPanel, Tools};
 use crate::text::TextPlace;
 use crate::views::Views;
-use crate::{folder, library, settings, work};
+use crate::welcome::Welcome;
+use crate::{safety, settings, window, work};
 
 /// The whole page.
 #[component]
 pub fn Shell() -> Element {
     let app = App::provide();
     use_hook(|| {
-        library::start(app);
+        spawn_local(app.start());
         listen(app);
     });
+    safety::use_safety(app);
+    use_live_subfiles(app);
+    window::use_link(app);
     work::use_worker(app);
     settings::use_kept(app);
     let places = use_viewing(|viewing| viewing.places)();
-    let class = [("app", true), ("no-left", !places.left), ("no-right", !places.right), ("no-text", !places.text)];
+    let is_empty = use_memo(move || app.editor.read().part().is_none());
+    let class = [
+        ("app", true),
+        ("no-left", !places.left),
+        ("no-right", !places.right),
+        ("no-text", !places.text),
+        ("empty", is_empty()),
+    ];
     let class = class.iter().filter(|(_, on)| *on).map(|(name, _)| *name).collect::<Vec<_>>().join(" ");
+    let mut carried = app.carried;
+    let drop_files = move |event: DragEvent| {
+        event.prevent_default();
+        let Some(event) = event.downcast::<web_sys::DragEvent>().cloned() else { return };
+        spawn_local(async move {
+            if let Some(files) = app.report(device::dropped(&event).await) {
+                app.open_given(&files).await;
+            }
+        });
+    };
     rsx! {
-        div { class,
+        div {
+            class: if carried.read().is_some() { "{class} carrying" } else { "{class}" },
+            ondragover: |event| event.prevent_default(),
+            ondrop: drop_files,
+            // A view has taken it by now.
+            onpointerup: move |_| if carried.peek().is_some() { carried.set(None) },
+            onpointercancel: move |_| if carried.peek().is_some() { carried.set(None) },
             Top {}
             aside { class: "side left", LeftSide {} }
-            main { class: "work", Views {} TextPlace {} }
-            aside { class: "side right", RightSide {} }
-            Notice {}
-            if *app.overlay.read() == Some(Overlay::Search) {
-                Search {}
+            main { class: "work",
+                Views {
+                    if is_empty() {
+                        Welcome {}
+                    }
+                    Notice {}
+                }
+                TextPlace {}
             }
+            aside { class: "side right", RightSide {} }
+            Over {}
         }
     }
 }
 
-/// Hears every key as long as the page is there, wherever the focus is, and takes files that are dropped on it.
+/// Puts changed blocks of subfiles into their files at once, if the user wants that.
+fn use_live_subfiles(mut app: App) {
+    let mut last = use_hook(|| CopyValue::new(None::<Document>));
+    use_effect(move || {
+        let Some(now) = app.editor.read().part().map(|part| part.document().clone()) else { return };
+        let is_new = !last.peek().as_ref().is_some_and(|last| last.is_same(&now));
+        if is_new && !app.is_second && app.settings.read().compiles_subfiles {
+            last.set(Some(now));
+            // Lines that are only half there now are complete the next time.
+            let _ = app.editor.write().update_subfiles(false);
+        }
+    });
+}
+
+/// Hears every key as long as the page is there, wherever the focus is.
 fn listen(app: App) {
-    hear("keydown", move |event: Press| press(app, &event));
-    // Without this, the browser would show a dropped file instead of the page.
-    let has_files = |event: &Drop| event.data_transfer().filter(|data| data.types().includes(&"Files".into(), 0));
-    hear("dragover", move |event: Drop| {
-        has_files(&event).into_iter().for_each(|_| event.prevent_default());
-    });
-    hear("drop", move |event: Drop| {
-        let Some(data) = has_files(&event) else { return };
-        event.prevent_default();
-        match folder::part_in(&data) {
-            Some(dropped) => spawn_local(folder::open_dropped(app, &dropped)),
-            None => app.say("Only .dat files can be opened"),
-        }
-    });
-    // The browser asks whether to leave.
-    hear("beforeunload", move |event: Leave| {
-        let editor = app.editor.peek();
-        if editor.can_reopen() || editor.parts().iter().any(|part| part.is_changed()) {
-            event.prevent_default();
-        }
-    });
-}
-
-fn hear<E: FromWasmAbi + 'static>(name: &str, heard: impl Fn(E) + 'static) {
-    if let Some(window) = web_sys::window() {
-        let heard = Closure::<dyn Fn(E)>::new(heard).into_js_value();
-        // It only fails for things that are no functions.
-        let _ = window.add_event_listener_with_callback(name, heard.unchecked_ref());
-    }
+    let typed = RefCell::default();
+    device::hear("keydown", move |event| press(app, &event, &typed));
 }
 
 /// Keys that every place to type in has a use for.
 const KEYS_FOR_TYPING: [&str; 4] = ["Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X"];
 
-/// The name of the pressed keys, as [`editor::Command::keys`] has it.
+/// The keys of an event as commands name them, for example `Ctrl+Shift+S`.
 pub fn keys_of(event: &Press) -> String {
     let mut keys = String::new();
     let control = event.ctrl_key() || event.meta_key();
@@ -90,11 +112,32 @@ pub fn keys_of(event: &Press) -> String {
             keys.push_str(name);
         }
     }
+    if event.location() == Press::DOM_KEY_LOCATION_NUMPAD && key.chars().all(|sign| sign.is_ascii_digit()) {
+        keys.push_str(NUMBER_BLOCK);
+    }
     keys + &if is_letter { key.to_uppercase() } else { key }
 }
 
+/// What stands before a key of the number block.
+const NUMBER_BLOCK: &str = "Num";
+
+/// Three digits on the number block name the colour of what is added next, Escape forgets them.
+fn type_colour(mut app: App, keys: &str, typed: &RefCell<TypedColour>) -> bool {
+    if keys == "Escape" {
+        return typed.borrow_mut().clear();
+    }
+    let digit = keys.strip_prefix(NUMBER_BLOCK).and_then(|key| key.parse::<u8>().ok()).filter(|digit| *digit < 10);
+    let Some(digit) = digit else { return false };
+    let code = typed.borrow_mut().press(char::from(b'0' + digit), app.editor.peek().palette());
+    if let Some(code) = code {
+        app.editor.write().colour = Colour::Code(code);
+        app.say(format!("The next line gets colour {code}"));
+    }
+    true
+}
+
 /// Runs the command that belongs to the pressed keys, if there is one.
-fn press(mut app: App, event: &Press) {
+fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
     if app.overlay.peek().is_some() || event.default_prevented() {
         return;
     }
@@ -107,8 +150,16 @@ fn press(mut app: App, event: &Press) {
     let field = web_sys::window()
         .and_then(|window| window.document()?.active_element())
         .filter(|element| element.matches("input, textarea, select, [contenteditable=true]").unwrap_or(false));
-    if field.is_some() && (!keys.starts_with("Ctrl+") || KEYS_FOR_TYPING.contains(&&*keys)) {
+    let is_typed = !(event.ctrl_key() || event.meta_key() || event.alt_key()) || KEYS_FOR_TYPING.contains(&&*keys);
+    if field.is_some() && is_typed {
         return;
+    }
+    if keys == "Escape" && app.carried.peek().is_some() {
+        app.carried.set(None);
+        return app.editor.write().put_down(false);
+    }
+    if type_colour(app, &keys, typed) {
+        return event.prevent_default();
     }
     if let Some(command) = app.settings.peek().command(&keys) {
         event.prevent_default();
@@ -126,22 +177,14 @@ fn Top() -> Element {
     let mut app = crate::app::use_app();
     let editor = app.editor.read();
     let is_ready = |id: &str| editor::commands().any(|command| command.id == id && command.is_ready(&editor));
-    let shown = editor.part().map(|part| part.id());
-    let held = use_signal(|| None);
+    let is_review = app.review.read().is_some();
     rsx! {
         header { class: "top",
+            IconButton { icon: "menu", label: "Menu", onclick: move |()| app.overlay.set(Some(Overlay::Menu)) }
             IconButton { icon: "panel-left", label: "Left side", onclick: move |()| app.run("left-side") }
-            div { class: "open-parts", role: "tablist",
-                for part in editor.parts() {
-                    OpenPart {
-                        key: "{part.id():?}",
-                        id: part.id(),
-                        name: part.name().to_owned(),
-                        is_shown: Some(part.id()) == shown,
-                        is_changed: part.is_changed(),
-                        held,
-                    }
-                }
+            OpenParts {}
+            if is_review {
+                button { class: "push", onclick: move |_| app.run("end-review"), "End the review" }
             }
             button { class: "search-button", onclick: move |_| app.overlay.set(Some(Overlay::Search)),
                 Icon { name: "search" }
@@ -156,37 +199,85 @@ fn Top() -> Element {
     }
 }
 
-/// An open part in the row of parts. It can be dragged to another place there.
+/// Where a part is, for people.
+fn whole_path(app: App, home: &Home) -> String {
+    match home.layer {
+        Layer::Beside => home.path.clone(),
+        Layer::Project => format!("{}/{}", app.editor.read().project, home.path),
+        Layer::Unofficial => format!("Unofficial parts/{}", home.path),
+        Layer::Official => format!("Official parts/{}", home.path),
+    }
+}
+
+fn position(app: App, id: PartId) -> Option<usize> {
+    app.editor.peek().parts().iter().position(|part| part.id() == id)
+}
+
+/// Whether the pointer is in the right half of the tab it is over.
+fn is_past_middle(event: &PointerEvent) -> Option<bool> {
+    let event = event.downcast::<web_sys::PointerEvent>()?;
+    let tab = event.target()?.dyn_into::<web_sys::Element>().ok()?.closest(".open-part").ok()??;
+    let place = tab.get_bounding_client_rect();
+    Some(f64::from(event.client_x()) > place.left() + place.width() / 2.0)
+}
+
+/// The open parts. Dragging changes their order.
 #[component]
-fn OpenPart(id: PartId, name: String, is_shown: bool, is_changed: bool, held: Signal<Option<PartId>>) -> Element {
+fn OpenParts() -> Element {
     let mut app = crate::app::use_app();
-    let mut close = move || {
-        let shown = app.editor.peek().part().map(|part| part.id());
-        app.editor.write().show(id);
-        app.run("close");
-        shown.into_iter().for_each(|shown| app.editor.write().show(shown));
+    let mut dragged = use_signal(|| None::<PartId>);
+    let editor = app.editor.read();
+    let shown = editor.part().map(|part| part.id());
+    let close = move |part| {
+        spawn_local(async move {
+            app.close(part).await;
+        });
     };
     rsx! {
-        div {
-            class: if is_shown { "open-part on" } else { "open-part" },
-            draggable: true,
-            ondragstart: move |_| held.set(Some(id)),
-            ondragend: move |_| held.set(None),
-            ondragover: move |event| if held().is_some() { event.prevent_default() },
-            ondrop: move |_| {
-                if let Some(held) = held.take() {
-                    app.editor.write().move_part(held, id);
+        div { class: "open-parts", role: "tablist", aria_label: "Open parts",
+            for (at , part) in editor.parts().iter().enumerate() {
+                {
+                    let id = part.id();
+                    rsx! {
+                        div {
+                            key: "{id:?}",
+                            class: if Some(id) == shown { "open-part on" } else { "open-part" },
+                            title: whole_path(app, part.home()),
+                            onpointerdown: move |event| {
+                                if event.trigger_button() == Some(MouseButton::Primary) && !app.is_second {
+                                    crate::controls::release_pointer(&event);
+                                    dragged.set(Some(id));
+                                }
+                            },
+                            onpointermove: move |event| {
+                                let is_held = event.held_buttons().contains(MouseButton::Primary);
+                                let Some(moved) = dragged().filter(|dragged| is_held && *dragged != id) else { return };
+                                let is_left = position(app, moved).is_some_and(|from| from < at);
+                                // Before its middle, the two would change places again and again.
+                                if is_past_middle(&event) == Some(is_left) {
+                                    app.editor.write().move_part(moved, at);
+                                }
+                            },
+                            onpointerup: move |_| dragged.set(None),
+                            onauxclick: move |event| {
+                                if event.trigger_button() == Some(MouseButton::Auxiliary) {
+                                    close(id);
+                                }
+                            },
+                            button {
+                                role: "tab",
+                                translate: "no",
+                                aria_selected: Some(id) == shown,
+                                onclick: move |_| app.editor.write().show(id),
+                                "{part.name()}"
+                            }
+                            if part.is_changed() {
+                                i { class: "stud", title: "Not saved yet" }
+                            }
+                            IconButton { icon: "close", label: "Close {part.name()}", onclick: move |()| close(id) }
+                        }
+                    }
                 }
-            },
-            onauxclick: move |event| if event.trigger_button() == Some(dioxus::html::input_data::MouseButton::Auxiliary) { close() },
-            button { role: "tab", aria_selected: is_shown, onclick: move |_| app.editor.write().show(id),
-                "{name}"
-                if is_changed {
-                    i { class: "stud", title: "Not saved yet" }
-                }
-            }
-            button { class: "close", aria_label: "Close {name}", title: "Close", onclick: move |_| close(),
-                Icon { name: "close" }
             }
         }
     }
@@ -196,10 +287,11 @@ fn OpenPart(id: PartId, name: String, is_shown: bool, is_changed: bool, held: Si
 fn LeftSide() -> Element {
     let mut chosen = use_signal(|| 0);
     rsx! {
-        Tabs { label: "Take from", names: vec!["Parts".into(), "Colours".into()], chosen: chosen(), onchoose: move |at| chosen.set(at) }
+        Tabs { label: "Take from", names: vec!["Parts".into(), "Primitives".into(), "Colours".into()], chosen: chosen(), onchoose: move |at| chosen.set(at) }
         div { class: "panel",
             match chosen() {
                 0 => rsx! { Parts {} },
+                1 => rsx! { Primitives {} },
                 _ => rsx! { Colours {} },
             }
         }

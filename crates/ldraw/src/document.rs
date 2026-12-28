@@ -419,7 +419,15 @@ impl Document {
 
     /// Whether both are the same Document, not only the same text.
     pub fn is_same(&self, other: &Self) -> bool {
+        // A few lines are kept in place, so only the lines themselves can be compared.
+        let is_short = self.lines.is_inline() && other.lines.is_inline() && self.len() == other.len();
         self.lines.ptr_eq(&other.lines)
+            || is_short && self.lines.iter().zip(&other.lines).all(|(one, other)| Arc::ptr_eq(one, other))
+    }
+
+    /// Lets go of what only makes it fast to find lines, for a document that is only kept. It is made again when needed.
+    pub fn forget_positions(&mut self) {
+        self.positions = Arc::default();
     }
 
     /// The Edit that puts other lines in the place of those at some positions. Lines keep their names as long as
