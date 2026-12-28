@@ -522,7 +522,7 @@ Delete did nothing and tools asked to select something, although a shape was sel
 - **Opened:** 2026-12-28 at 8aa76d3
 - **Evidence:** seen in part 3001.dat
 - **Cause:** an edit without changes counted as done
-- **Fix:** `Problem::InSubpart` and `Problem::OnlyPoints` say it; test `what_cannot_be_deleted_or_moved_says_why`
+- **Fix:** `Refusal::InSubpart` and `Problem::OnlyPoints` say it; test `what_cannot_be_deleted_or_moved_says_why`
 
 ## “Light or dark” had no effect when the look follows the device
 
