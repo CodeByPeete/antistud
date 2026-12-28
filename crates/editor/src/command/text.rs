@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use ldraw::{Change, Edit, Inlining, LineId, Repair, inline, restore};
+use ldraw::{Change, Edit, Inlining, LineId, inline, restore};
 use tools::Select;
 
 use super::{Action, Command, Done, Group};
@@ -155,9 +155,7 @@ fn fixed(count: usize) -> String {
 }
 
 fn fix_all(editor: &mut Editor, _: &mut Viewing) -> Result<Done, Problem> {
-    let mut found = editor.issues().to_vec();
-    found.retain(|issue| matches!(issue.kind.repair(), Repair::Safe(_)));
-    let count = editor.fix(&found)?;
+    let count = editor.fix_all()?;
     Ok(Done::said(match (count, editor.issues().len()) {
         (0, 0) => "No problems".to_owned(),
         (count, 0) => format!("{}, none left", fixed(count)),

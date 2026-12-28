@@ -14,6 +14,10 @@ use crate::history::Step;
 use crate::part::Part;
 use crate::search::{Query, Span};
 
+/// Repairs that bring up others come to rest after four rounds at most in parts damaged at random. More only keeps two
+/// that undo each other from going on for ever.
+const MOST_ROUNDS: usize = 8;
+
 impl Editor {
     /// What is wrong with the part. Only what changed since the last time is looked at, and nothing while
     /// [many lines move](Part::moves_many).
@@ -39,12 +43,34 @@ impl Editor {
 
     /// Repairs issues, all as one step for undo. Says how many are gone.
     pub fn fix(&mut self, issues: &[Issue]) -> Result<usize, Problem> {
+        self.fix_as(issues, Step::New)
+    }
+
+    /// Repairs everything that needs no decision, also what a repair brings up, all as one step for undo. Says how many
+    /// are gone.
+    pub(crate) fn fix_all(&mut self) -> Result<usize, Problem> {
+        let mut count = 0;
+        for round in 0..MOST_ROUNDS {
+            let mut found = self.issues().to_vec();
+            found.retain(|issue| matches!(issue.kind.repair(), Repair::Safe(_)));
+            count += match self.fix_as(&found, if round == 0 { Step::New } else { Step::Same }) {
+                Ok(0) => break,
+                Ok(fixed) => fixed,
+                Err(problem) if round == 0 => return Err(problem),
+                // The rest is worth keeping.
+                Err(_) => break,
+            };
+        }
+        Ok(count)
+    }
+
+    fn fix_as(&mut self, issues: &[Issue], step: Step) -> Result<usize, Problem> {
         let edit = fix(&self.subject(self.part().ok_or(Problem::NoPart)?), issues);
         let is_unsigned = |issue: &Issue| issue.detail == Detail::Field(HeaderField::Author);
         if edit.is_empty() && self.author.to_string().is_empty() && issues.iter().any(is_unsigned) {
             return Err(Problem::NoName);
         }
-        self.edit(&edit, Select::Same, Step::New)?;
+        self.edit(&edit, Select::Same, step)?;
         let left = self.issues();
         let left: HashSet<&Issue> = left.iter().collect();
         Ok(issues.iter().filter(|issue| !left.contains(issue)).count())

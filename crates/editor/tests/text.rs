@@ -357,6 +357,17 @@ fn issues_are_told_shown_and_fixed() {
     assert!(!text(&editor).contains("0 Title"), "one step takes back all of them");
 }
 
+/// Without the corner that it has twice, the first face is the same as the second one.
+#[test]
+fn fixing_all_goes_on_with_what_a_repair_brings_up() {
+    let mut editor = editor(&["4 16 1 0 0 0 1 0 0 0 0 0 0 0", FACE].join("\n"));
+    editor.run(&mut Viewing::default(), "fix-all").unwrap();
+    assert_eq!(editor.issues().to_vec(), []);
+    assert_eq!(text(&editor).matches(FACE).count(), 1);
+    editor.run(&mut Viewing::default(), "undo").unwrap();
+    assert!(text(&editor).starts_with("4 16"), "one step takes back all of it");
+}
+
 /// Nobody is made up: without a name the line of the author stays missing until there is one.
 #[test]
 fn signs_only_with_a_real_name() {
