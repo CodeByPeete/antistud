@@ -5,8 +5,8 @@ const NAME = KEPT + VERSION;
 
 addEventListener("install", (event) => {
   const files = FILES.map((file) => new Request(file, { cache: "no-cache" }));
-  // A page asks for this only after it has all of its own files, so a newer version can begin at once.
-  event.waitUntil(caches.open(NAME).then((kept) => kept.addAll(files)).then(() => skipWaiting()));
+  // It begins when no page of the older version is open any more: those still ask for their worker.
+  event.waitUntil(caches.open(NAME).then((kept) => kept.addAll(files)));
 });
 
 addEventListener("activate", (event) => {
