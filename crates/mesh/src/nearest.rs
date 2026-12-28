@@ -27,3 +27,13 @@ pub fn nearest_on_triangle<S: Scalar>(to: Vector<S>, [a, b, c]: [Vector<S>; 3]) 
     let [first, others @ ..] = sides.map(|side| nearest_on_segment(to, side));
     others.into_iter().fold(first, |best, next| if distance(next) < distance(best) { next } else { best })
 }
+
+/// How many times its direction a ray has to go from a point to a triangle, if it meets it. Its sides count.
+pub fn ray_on_triangle<S: Scalar>(from: Vector<S>, way: Vector<S>, [a, b, c]: [Vector<S>; 3]) -> Option<S> {
+    let (side, other, start) = (b - a, c - a, from - a);
+    let (across, along) = (way.cross(other), start.cross(side));
+    let share = side.dot(across);
+    let of = |part: S| part.over(share).filter(|part| *part >= S::ZERO);
+    let (u, v) = (of(start.dot(across))?, of(way.dot(along))?);
+    of(other.dot(along)).filter(|_| u + v <= S::ONE)
+}

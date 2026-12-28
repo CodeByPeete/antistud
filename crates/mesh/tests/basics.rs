@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, reason = "a test may stop")]
 
 use decimal::Decimal;
-use mesh::{Matrix, Placement, Vector, VertexKey};
+use mesh::{Matrix, Near, Placement, Vector, VertexKey, ray_on_triangle};
 
 fn point(x: &str, y: &str, z: &str) -> Vector<Decimal> {
     Vector([x, y, z].map(|text| text.parse().unwrap()))
@@ -49,4 +49,38 @@ fn angles_are_in_degrees() {
     assert_eq!(x.angle(y), 90.0);
     assert_eq!(x.angle(-x), 180.0);
     assert_eq!(Vector::ZERO.angle(x), 0.0);
+    assert_eq!(Vector::ZERO.angle(-x), 0.0);
+}
+
+#[test]
+fn rays_meet_triangles() {
+    let [x, y, z] = Vector::<f64>::AXES;
+    let triangle = [Vector::ZERO, x, y];
+    let from = |at: Vector| ray_on_triangle(at, z, triangle);
+    assert_eq!(from(Vector::new(0.25, 0.25, -3.0)), Some(3.0));
+    assert_eq!(from(Vector::new(0.5, 0.5, -1.0)), Some(1.0), "its sides count");
+    assert_eq!(from(Vector::new(0.6, 0.6, -1.0)), None, "beside it");
+    assert_eq!(from(Vector::new(0.25, 0.25, 1.0)), None, "behind it");
+    assert_eq!(ray_on_triangle(-x, x, triangle), None, "along it");
+}
+
+#[test]
+fn near_things_are_all_found() {
+    let place = |at: usize| Vector::new((at * 7 % 31) as f64, (at * 5 % 17) as f64, (at * 3 % 11) as f64);
+    let mut near = Near::new((0..100).map(|at| ([place(at)], at)));
+    (100..300).for_each(|at| near.extend([([place(at)], at)]));
+    let to = Vector::new(12.0, 8.0, 5.0);
+    let mut found = Vec::new();
+    near.search(to, 6.0, |at| {
+        found.push(*at);
+        6.0
+    });
+    found.sort_unstable();
+    assert_eq!(found, (0..300).filter(|at| (place(*at) - to).length() <= 6.0).collect::<Vec<_>>());
+    let mut best = f64::INFINITY;
+    near.search(to, best, |at| {
+        best = best.min((place(*at) - to).length());
+        best
+    });
+    assert_eq!(best, (0..300).map(|at| (place(at) - to).length()).fold(f64::INFINITY, f64::min));
 }

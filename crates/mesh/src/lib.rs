@@ -5,10 +5,12 @@
 
 mod key;
 mod matrix;
+mod near;
 mod nearest;
 mod vector;
 
 pub use key::VertexKey;
 pub use matrix::{Matrix, Placement};
-pub use nearest::{nearest_on_segment, nearest_on_triangle};
+pub use near::Near;
+pub use nearest::{nearest_on_segment, nearest_on_triangle, ray_on_triangle};
 pub use vector::{Scalar, Vector};

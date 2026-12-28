@@ -119,7 +119,8 @@ impl<S: Scalar> Vector<S> {
     /// The angle to another direction in degrees, from 0 to 180. Zero if either has no length.
     pub fn angle(self, other: Self) -> f64 {
         let (a, b) = (self.real(), other.real());
-        a.cross(b).length().atan2(a.dot(b)).to_degrees()
+        // Without the sum, a dot product of -0 would make half a turn of no length.
+        a.cross(b).length().atan2(a.dot(b) + 0.0).to_degrees()
     }
 
     /// The point this far on the way to another one; 0 is here, 1 is there.
