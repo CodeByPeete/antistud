@@ -1,8 +1,10 @@
 mod edit;
 mod file;
 mod select;
+mod text;
 mod view;
 
+pub use text::counted;
 use tools::{TOOLS, Tool};
 
 use crate::{Editor, PartId, Problem, Viewing};
@@ -30,6 +32,8 @@ pub struct Command {
 pub enum Group {
     /// Files.
     File,
+    /// What is written. The keys of these count only while somebody writes in the text, and there before all others.
+    Text,
     /// Changes in general.
     Edit,
     /// What is selected.
@@ -85,7 +89,7 @@ pub fn commands() -> impl Iterator<Item = Command> {
         ready: |editor| editor.part().is_some(),
         action: Action::Try(tool),
     };
-    let groups = [file::COMMANDS, edit::COMMANDS, select::COMMANDS, view::COMMANDS];
+    let groups = [file::COMMANDS, edit::COMMANDS, text::COMMANDS, select::COMMANDS, view::COMMANDS];
     groups.into_iter().flatten().copied().chain(TOOLS.iter().map(tool))
 }
 

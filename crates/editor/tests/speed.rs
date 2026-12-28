@@ -38,20 +38,29 @@ fn large_parts_answer_within_a_frame() {
         let mut stage = Stage::default();
         assert!(stage.refresh(&editor).is_empty());
     });
+    let mut limits = editor.limits;
+    best("find all problems", Duration::from_millis(100), || {
+        // Other limits, so that nothing is known from before.
+        limits.warning += 0.001;
+        editor.limits = limits;
+        editor.issues();
+    });
+    println!("{} problems", editor.issues().len());
     let mut stage = Stage::default();
     stage.refresh(&editor);
     let frame = Duration::from_millis(8);
     best("paint without a change", frame, || drop(stage.refresh(&editor)));
 
     let mut at = 14_000;
-    best("type a character and paint", frame, || {
+    best("type a character, check and paint", frame, || {
         at += 1;
         let text = format!("{} ", editor.part().unwrap().document().line_at(at).unwrap().text());
-        editor.write(at..at + 1, &[&text], Step::New).unwrap();
+        editor.write(&[(at..at + 1, vec![&text])], Step::New).unwrap();
         stage.refresh(&editor);
+        editor.issues();
     });
     best("add a line and paint", frame, || {
-        editor.write(at..at, &["2 24 0 0 0 1 1 1"], Step::New).unwrap();
+        editor.write(&[(at..at, vec!["2 24 0 0 0 1 1 1"])], Step::New).unwrap();
         stage.refresh(&editor);
     });
     let point = editor.part().unwrap().document().lines().find_map(|line| match line.meaning() {
@@ -59,11 +68,16 @@ fn large_parts_answer_within_a_frame() {
         _ => None,
     });
     editor.select(Selection { points: keyed(point), ..Selection::default() }).unwrap();
+    best("change a point in all lines", frame, || {
+        editor.tie_point(point).unwrap();
+    });
+    editor.select(Selection { points: keyed(point), ..Selection::default() }).unwrap();
     best("grab a point", frame, || editor.grab().unwrap());
     let mut moved = 0;
-    best("drag a point and paint", frame, || {
+    best("drag a point, check and paint", frame, || {
         moved += 1;
         editor.drag(&Placement::at(Vector([Decimal::new(moved, 1), Decimal::ZERO, Decimal::ZERO]))).unwrap();
+        editor.issues();
         stage.refresh(&editor);
     });
     editor.release();

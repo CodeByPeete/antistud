@@ -4,8 +4,8 @@
   "type": "module",
   "description": "The text editor of the page and the tools that put the page together.",
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6",
-    "@codemirror/search": "^6",
     "@codemirror/state": "^6",
     "@codemirror/view": "^6",
     "@fontsource-variable/inter": "^5",

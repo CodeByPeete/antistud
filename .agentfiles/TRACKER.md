@@ -13,16 +13,38 @@ Every shape is compared with the pointer: 55 ms for a press on the largest part,
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, row "press"
 - **Fix:** look up in a tree of the shapes; given to the owner `view`
 
+## Downloaded packages were partly committed
+
+The ignore rule came after the first commit of `crates/web`, so 223 files of `node_modules` got in. They are still in the history and must leave it before the repository is published.
+
+- **Tags:** bug
+- **Priority:** medium
+- **Status:** open
+- **Area:** `.gitignore`, history
+- **Opened:** 2026-12-28 at ccc3f35
+- **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
+
+## The first opening of the largest part is just over its limit
+
+254 ms in a new browser where 250 ms are allowed; later openings take 216 to 238 ms.
+
+- **Tags:** bottleneck
+- **Priority:** low
+- **Status:** open
+- **Area:** `crates/web`
+- **Opened:** 2026-12-28 at d0376f7
+- **Evidence:** `.agentfiles/verify/walks/speed.js`, row "open"
+
 ## Two cursors in one line tell the editor two overlapping changes
 
 `js/text.js` reports each changed range by itself, although both ranges belong to the same line.
 
 - **Tags:** bug
 - **Priority:** medium
-- **Status:** open
+- **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/js/text.js`
 - **Opened:** 2026-12-27 at 608ac96
-- **Fix:** join ranges that share a line; given to the owner `text`
+- **Fix:** whole changed lines are told as one change; proven in `walks/text.js`
 
 ## The page stopped when the graphics chip went away
 

@@ -48,11 +48,9 @@
 
 .open-part {
   height: 28px;
-  padding: 0 10px;
   border-radius: 8px;
   display: flex;
   align-items: center;
-  gap: 7px;
   color: var(--soft);
   white-space: nowrap;
   transition:
@@ -68,6 +66,38 @@
 .open-part.on {
   background: var(--fill2);
   color: var(--ink);
+}
+
+.open-part [role="tab"] {
+  height: 100%;
+  padding: 0 4px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.open-part .close {
+  height: 20px;
+  margin-right: 5px;
+  border-radius: 6px;
+  opacity: 0;
+}
+
+.open-part .close .icon {
+  width: 14px;
+  height: 14px;
+  display: block;
+  margin: 3px;
+}
+
+.open-part:hover .close,
+.open-part.on .close,
+.open-part .close:focus-visible {
+  opacity: 1;
+}
+
+.open-part .close:hover {
+  background: var(--fill2);
 }
 
 .stud {
@@ -185,6 +215,6 @@
   border-left: 1px solid var(--line);
 }
 
-.app.text-beside .text .push ~ button:not(.icon-button) {
+.app.text-beside .text [role="toolbar"] {
   display: none;
 }

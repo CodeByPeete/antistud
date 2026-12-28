@@ -27,7 +27,12 @@ case ${1:-} in
     rm -f "$state/port"
     cat > "$state/serve.py" <<'PY'
 import functools, http.server, sys
-handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])
+class Fresh(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        # Or the browser pairs old files with new ones after a build.
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+handler = functools.partial(Fresh, directory=sys.argv[1])
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
 with open(sys.argv[2], "w") as out:
     out.write(str(server.server_port))
@@ -49,13 +54,16 @@ PY
   "contextOptions":{"viewport":{"width":1440,"height":900}}}}
 JSON
     cli open --config=config.json about:blank > /dev/null
-    [ "${2:-webgpu}" = webgpu ] || cli run-code "async page => page.addInitScript(() => delete Navigator.prototype.gpu)" > /dev/null
+    [ "${2:-webgpu}" = webgpu ] || cli run-code "async page => page.context().addInitScript(() => delete Navigator.prototype.gpu)" > /dev/null
     cli goto "http://127.0.0.1:$(cat "$state/port")/" > /dev/null
     echo "The page is open at http://127.0.0.1:$(cat "$state/port")/. Pictures go to $state."
     ;;
   walk)
-    # Walks find their page and the folder for pictures here.
-    { printf 'async page => { const url = "http://127.0.0.1:%s/", pictures = "%s"; return (' "$(cat "$state/port")" "$state"; cat "$root/.agentfiles/verify/walks/$2.js"; echo ')(page, url, pictures); }'; } > "$state/walk.js"
+    # Walks find their page and the folder for pictures here. Each has a new page, as the last one may have left changes
+    # that the page would ask about.
+    { printf 'async last => { const url = "http://127.0.0.1:%s/", pictures = "%s";' "$(cat "$state/port")" "$state"
+      printf 'const page = await last.context().newPage(); await last.close();'
+      printf 'return ('; cat "$root/.agentfiles/verify/walks/$2.js"; echo ')(page, url, pictures); }'; } > "$state/walk.js"
     cli --raw run-code --filename=walk.js
     ;;
   cli) shift && cli "$@" ;;

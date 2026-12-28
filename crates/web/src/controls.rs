@@ -29,7 +29,15 @@ pub fn IconButton(
 
 /// Choices side by side, one of which is taken.
 #[component]
-pub fn Tabs(label: String, names: Vec<String>, chosen: usize, onchoose: EventHandler<usize>) -> Element {
+pub fn Tabs(
+    label: String,
+    names: Vec<String>,
+    /// How many things wait there, where it matters.
+    #[props(default)]
+    counts: Vec<usize>,
+    chosen: usize,
+    onchoose: EventHandler<usize>,
+) -> Element {
     rsx! {
         div { class: "tabs", role: "tablist", aria_label: label,
             for (at, name) in names.into_iter().enumerate() {
@@ -39,6 +47,9 @@ pub fn Tabs(label: String, names: Vec<String>, chosen: usize, onchoose: EventHan
                     aria_selected: at == chosen,
                     onclick: move |_| onchoose.call(at),
                     "{name}"
+                    if let Some(count) = counts.get(at).filter(|count| **count > 0) {
+                        sup { "{count}" }
+                    }
                 }
             }
         }
@@ -53,10 +64,25 @@ pub fn Row(
     #[props(default)] note: String,
     #[props(default)] hint: String,
     #[props(default)] on: bool,
+    /// The line of a part that somebody takes along who drags it.
+    #[props(default)]
+    line: Option<String>,
     onclick: EventHandler,
 ) -> Element {
+    let is_draggable = line.is_some();
+    let drag = move |event: DragEvent| {
+        if let Some(line) = &line {
+            // It only fails where nothing can be dragged.
+            let _ = event.data_transfer().set_data("text/x-ldraw", line);
+        }
+    };
     rsx! {
-        button { class: if on { "row on" } else { "row" }, title: hint, onclick: move |_| onclick.call(()),
+        button {
+            class: if on { "row on" } else { "row" },
+            title: hint,
+            draggable: is_draggable,
+            ondragstart: drag,
+            onclick: move |_| onclick.call(()),
             if !icon.is_empty() {
                 Icon { name: icon }
             }

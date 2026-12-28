@@ -67,11 +67,8 @@ impl Grip {
             }
             Change::Replace(*line, shape.to_string())
         });
-        let references = self.references.iter().map(|(line, reference)| {
-            let mut reference = reference.clone();
-            reference.placement = *by * reference.placement;
-            Change::Replace(*line, reference.to_string())
-        });
+        let references =
+            self.references.iter().map(|(line, reference)| Change::Replace(*line, reference.moved(by).to_string()));
         Edit { changes: shapes.chain(references).collect() }
     }
 
