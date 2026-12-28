@@ -39,8 +39,8 @@ async (page, url, pictures, table) => {
   const { out } = table; page.setDefaultTimeout(5000); await table.fresh(); await table.open('tools.dat', ['0 Tools']);
   await page.getByRole('tab', { name: 'Tools', exact: true }).click();
   const right = page.locator('.right'); const line = (n) => page.locator('.cm-line').nth(n);
-  for (const [tool, part, [first, last], settings, wanted, seen = 'Three quarters'] of rows) {
-    await table.run(seen);
+  for (const [tool, part, [first, last], settings, wanted, seen] of rows) {
+    if (seen) await table.run(seen);
     await line(0).click(); await page.keyboard.press('Control+a'); await page.keyboard.insertText(['0 Tools', ...part].join('\n')); await page.waitForTimeout(150);
     await line(first).click(); for (let n = first; n < last; n++) await page.keyboard.press('Shift+ArrowDown'); await page.waitForTimeout(150);
     const back = page.getByRole('button', { name: 'All tools' }); if (await back.count()) await back.click();
