@@ -190,7 +190,7 @@ impl Editor {
     /// open then. A file that doesn't exist is made only if `makes_new` says so. Answers how many files changed, and
     /// the lines of the blocks that can't be read.
     pub fn update_subfiles(&mut self, makes_new: bool) -> Result<(usize, Vec<usize>), Problem> {
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let (id, layer) = (part.id(), part.home().layer);
         let layer = if layer == Layer::Official { Layer::Project } else { layer };
         let (files, wrong) = spread(part.document());

@@ -149,7 +149,7 @@ fn adding(viewing: &Viewing) -> Option<String> {
 #[allow(clippy::unwrap_used, reason = "a test may stop")]
 mod tests {
     use ldraw::Document;
-    use tools::{Kinds, Selection, SnapSize, keyed};
+    use tools::{Kinds, Selection, SnapSize};
     use viewport::{Area, USUAL_SCALE, Viewpoint};
 
     use super::*;
@@ -172,7 +172,7 @@ mod tests {
 
     fn points(points: &[[&str; 3]]) -> Selection {
         let point = |numbers: &[&str; 3]| mesh::Vector(numbers.map(|number| number.parse().unwrap()));
-        Selection { points: keyed(points.iter().map(point)), ..Selection::default() }
+        Selection::of_points(points.iter().map(point))
     }
 
     /// What `GuiStatusManager` of the original writes for the same points, apart from the zeros at the end.
@@ -198,8 +198,8 @@ mod tests {
             None,
             Document::parse("1 16 0 0 0 1 0 0 0 1 0 0 0 1 stud.dat\n2 24 0 0 0 1 0 0\n2 24 0 0 0 0 1 0"),
         );
-        let lines = editor.part().unwrap().document().lines().map(|line| line.id()).collect();
-        editor.select(Selection { lines, ..Selection::default() }).unwrap();
+        let all = Selection::of_lines(editor.part().unwrap().document().lines().map(|line| line.id()));
+        editor.select(all).unwrap();
         assert_eq!(editor.part().unwrap().selected().as_deref(), Some("stud.dat, 2 lines"));
     }
 

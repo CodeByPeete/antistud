@@ -30,8 +30,8 @@ pub fn run(tool: &str, job: &Job, library: &mut Library, setup: &Setup) -> (Docu
     oracle::load(library, &document);
     let selection = selection(job, &document);
     let hidden = job.settings.get("hidden").map(|lines| oracle::marked(lines).0).unwrap_or_default();
-    let hidden = hidden.into_iter().filter_map(|number| Some(document.line_at(number - 1)?.id())).collect();
-    let hidden = Selection { lines: hidden, ..Selection::default() };
+    let hidden = hidden.into_iter().filter_map(|number| Some(document.line_at(number - 1)?.id()));
+    let hidden = Selection::of_lines(hidden);
     let output = run_on(&document, tool, (&selection, &hidden), (library, &oracle::palette()), setup);
     (document, output)
 }
@@ -63,7 +63,7 @@ fn ours(tool: &str, job: &Job, library: &mut Library, setup: &Setup) -> String {
     }
     let selection = match output.select {
         Select::Same => selection(job, &before),
-        Select::Added => Selection { lines: applied.inserted.into_iter().collect(), ..Selection::default() },
+        Select::Added => Selection::of_lines(applied.inserted),
         Select::These(selection) => selection,
     };
     report(&selection, &applied.document, library)
@@ -93,8 +93,7 @@ fn report(selection: &Selection, document: &Document, library: &Library) -> Stri
 #[allow(dead_code, reason = "not every file of tests needs it")]
 pub fn change(tool: &str, part: &str, setup: &[(&str, &str)]) -> Result<(String, Output), Refusal> {
     let document = Document::read(part.as_bytes());
-    let lines = document.lines().map(|line| line.id()).collect();
-    let selection = Selection { lines, ..Selection::default() };
+    let selection = Selection::of_lines(document.lines().map(|line| line.id()));
     let setup = setup.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
     let around = (&Library::default(), &Palette::default());
     let output = run_on(&document, tool, (&selection, &Selection::default()), around, &setup)?;

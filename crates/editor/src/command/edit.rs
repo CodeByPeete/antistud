@@ -1,17 +1,17 @@
 use tools::{Axes, Kinds, Selection};
 
-use super::Action::{Do, Edit};
-use super::{Command, Done, Group, always, has_selection};
+use super::Action::Do;
+use super::{Command, Group, always, has_selection};
 use crate::history::History;
 use crate::{Adding, Editor, Part, Problem, Viewing};
 
 table! {
     Edit;
-    "undo" "Undo" [] ["Ctrl+Z"] |editor| can_travel(editor, Part::can_undo), Do(|editor, _| travel(editor, true));
+    "undo" "Undo" [] ["Ctrl+Z"] |editor| can_travel(editor, Part::can_undo), does!(|editor, _| travel(editor, true));
     "redo" "Redo" [] ["Ctrl+Y", "Ctrl+Shift+Z"] |editor| can_travel(editor, Part::can_redo),
-        Do(|editor, _| travel(editor, false));
-    "delete" "Delete" ["Delete Selection"] ["Delete"] has_selection, Edit(|editor, viewing| editor.delete(viewing));
-    "cancel" "Cancel" [] ["Escape"] always, Edit(cancel);
+        does!(|editor, _| travel(editor, false));
+    "delete" "Delete" ["Delete Selection"] ["Delete"] has_selection, does!(|editor, viewing| editor.delete(viewing));
+    "cancel" "Cancel" [] ["Escape"] always, does!(cancel);
 }
 
 /// Whether there is a step to go to, while nothing is held.
@@ -19,10 +19,10 @@ fn can_travel(editor: &Editor, can: fn(&Part) -> bool) -> bool {
     editor.part().is_some_and(|part| can(part) && part.drag.is_none())
 }
 
-fn travel(editor: &mut Editor, back: bool) -> Result<Done, Problem> {
+fn travel(editor: &mut Editor, back: bool) -> Result<Option<&'static str>, Problem> {
     let went = editor.travel(if back { History::undo } else { History::redo })?;
     let nothing = if back { "Nothing to undo" } else { "Nothing to redo" };
-    Ok(if went { Done::default() } else { Done::said(nothing) })
+    Ok((!went).then_some(nothing))
 }
 
 /// Ends what is going on, and first what was begun last. Limits that could be forgotten are gone then too.

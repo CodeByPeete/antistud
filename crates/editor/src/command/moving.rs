@@ -1,18 +1,18 @@
 use tools::Axes;
 
-use super::Action::Edit;
+use super::Action::Do;
 use super::handles::{X, XY, XZ, Y, YZ, Z};
 use super::{Command, Group};
 use crate::{Editor, Handle, Problem};
 
 table! {
     Moving;
-    "only-x" "Only along x" [] ["X"] Editor::is_dragging, Edit(|editor, _| limit(editor, X));
-    "only-y" "Only along y" [] ["Y"] Editor::is_dragging, Edit(|editor, _| limit(editor, Y));
-    "only-z" "Only along z" [] ["Z"] Editor::is_dragging, Edit(|editor, _| limit(editor, Z));
-    "not-x" "Along y and z" [] ["Ctrl+Shift+X"] Editor::is_dragging, Edit(|editor, _| limit(editor, YZ));
-    "not-y" "Along x and z" [] ["Ctrl+Shift+Y"] Editor::is_dragging, Edit(|editor, _| limit(editor, XZ));
-    "not-z" "Along x and y" [] ["Ctrl+Shift+Z"] Editor::is_dragging, Edit(|editor, _| limit(editor, XY));
+    "only-x" "Only along x" [] ["X"] Editor::is_dragging, does!(|editor, _| limit(editor, X));
+    "only-y" "Only along y" [] ["Y"] Editor::is_dragging, does!(|editor, _| limit(editor, Y));
+    "only-z" "Only along z" [] ["Z"] Editor::is_dragging, does!(|editor, _| limit(editor, Z));
+    "not-x" "Along y and z" [] ["Ctrl+Shift+X"] Editor::is_dragging, does!(|editor, _| limit(editor, YZ));
+    "not-y" "Along x and z" [] ["Ctrl+Shift+Y"] Editor::is_dragging, does!(|editor, _| limit(editor, XZ));
+    "not-z" "Along x and y" [] ["Ctrl+Shift+Z"] Editor::is_dragging, does!(|editor, _| limit(editor, XY));
 }
 
 /// Lets what follows the pointer move only on some axes. Nothing can turn around two at once.

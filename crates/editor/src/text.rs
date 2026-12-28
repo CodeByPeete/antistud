@@ -65,7 +65,7 @@ impl Editor {
     }
 
     fn fix_as(&mut self, issues: &[Issue], step: Step) -> Result<usize, Problem> {
-        let edit = fix(&self.subject(self.part().ok_or(Problem::NoPart)?), issues);
+        let edit = fix(&self.subject(self.shown()?), issues);
         let is_unsigned = |issue: &Issue| issue.detail == Detail::Field(HeaderField::Author);
         if edit.is_empty() && self.author.to_string().is_empty() && issues.iter().any(is_unsigned) {
             return Err(Problem::NoName);
@@ -78,8 +78,7 @@ impl Editor {
 
     /// Selects the lines that issues are about.
     pub fn inspect(&mut self, issues: &[Issue]) -> Result<(), Problem> {
-        let lines = issues.iter().filter_map(|issue| issue.line).collect();
-        self.select(Selection { lines, ..Selection::default() })
+        self.select(Selection::of_lines(issues.iter().filter_map(|issue| issue.line)))
     }
 
     /// Issues as text for other programs: the number of the line, then what is wrong.
@@ -103,7 +102,7 @@ impl Editor {
         let found: Vec<_> = part.document().lines().skip(lines.start).take(lines.len()).cloned().collect();
         let is_shown = |meaning| Drawn::of(meaning).is_some() || matches!(meaning, Meaning::Backdrop(_));
         let shown = found.iter().filter(|line| is_shown(line.meaning())).map(|line| line.id());
-        let selection = Selection { lines: shown.collect(), ..Selection::default() };
+        let selection = Selection::of_lines(shown);
         let together = std::mem::take(&mut part.together);
         self.select(selection)?;
         let part = self.part_mut()?;
@@ -139,14 +138,14 @@ impl Editor {
 
     /// Lets a line of the header say something else, see [`Header::set`].
     pub fn set_header(&mut self, field: HeaderField, values: &[String]) -> Result<(), Problem> {
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let edit = Header::read(part.document()).set(part.document(), field, values);
         self.edit(&edit, Select::Same, Step::New)
     }
 
     /// Puts a line below the text cursor, or into its line if that is empty. Gives the place behind the text.
     pub fn insert_line(&mut self, text: &str) -> Result<Span, Problem> {
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let document = part.document();
         let cursor = part.cursor.and_then(|(line, _)| document.position(line));
         let last = || document.text_before(document.len()).map_or(0, |(last, _)| last);
@@ -169,7 +168,7 @@ impl Editor {
 
     /// Replaces some text if it is a match. Gives the place of the new text.
     pub fn replace(&mut self, query: &Query, span: Span) -> Result<Option<Span>, Problem> {
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let Some(line) = part.document().line_at(span.start.line).filter(|_| query.is_match(part.document(), span))
         else {
             return Ok(None);
@@ -183,21 +182,21 @@ impl Editor {
 
     /// Replaces all matches as one step, and says how many there were.
     pub fn replace_all(&mut self, query: &Query) -> Result<usize, Problem> {
-        let document = self.part().ok_or(Problem::NoPart)?.document();
+        let document = self.shown()?.document();
         let (edit, count) = (query.replace_all(document), query.count(document));
         self.edit(&edit, Select::Same, Step::New).map(|()| count)
     }
 
     /// Puts lines in another order, see [`reorder`].
     pub(crate) fn arrange(&mut self, start: usize, order: &[usize]) -> Result<(), Problem> {
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let (edit, selection) = reorder(part.document(), start, order, part.selection());
         self.edit(&edit, Select::These(selection), Step::New)
     }
 
     /// Repairs the lines of the text cursor. What throws something away is only done if nothing else can be.
     pub(crate) fn fix_marked(&mut self) -> Result<usize, Problem> {
-        let marked: BTreeSet<LineId> = self.part().ok_or(Problem::NoPart)?.marked.iter().copied().collect();
+        let marked: BTreeSet<LineId> = self.shown()?.marked.iter().copied().collect();
         let mut found = self.issues().to_vec();
         found.retain(|issue| {
             issue.kind.repair().words().is_some() && issue.line.is_some_and(|line| marked.contains(&line))

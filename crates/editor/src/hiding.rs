@@ -28,7 +28,7 @@ impl Editor {
     /// Shows what is selected and nothing else.
     pub fn show_only(&mut self) -> Result<(), Problem> {
         let selection = self.chosen()?;
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let nothing = Selection::default();
         let selecting = Selecting::new(part.document(), part.file(), self.library(), &selection, &nothing);
         let hidden = Selection { points: nothing.points.clone(), ..selecting.inverse(Kinds::ALL) };
@@ -42,10 +42,7 @@ impl Editor {
         let last = selection.touched().filter_map(|line| document.position(line)).min();
         let drawn = document.lines().enumerate().filter(|(_, line)| Drawn::of(line.meaning()).is_some());
         let (shown, hidden): (Vec<_>, Vec<_>) = drawn.partition(|(at, _)| Some(*at) <= last);
-        let of = |lines: Vec<(usize, &Arc<Line>)>| Selection {
-            lines: lines.into_iter().map(|(_, line)| line.id()).collect(),
-            ..Selection::default()
-        };
+        let of = |lines: Vec<(usize, &Arc<Line>)>| Selection::of_lines(lines.into_iter().map(|(_, line)| line.id()));
         let (hidden, shown) = (of(hidden), of(shown));
         self.conceal(hidden, shown)
     }

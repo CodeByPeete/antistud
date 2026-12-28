@@ -83,10 +83,10 @@ mod tests {
     fn a_shape_is_shown_by_its_lines() {
         let mut editor = Editor::default();
         let document = Document::read(b"3 16 0 0 0 10 0 0 10 10 0\n5 24 0 0 0 1 0 0 2 0 0 3 0 0");
-        let lines = document.lines().map(|line| line.id()).collect();
+        let all = Selection::of_lines(document.lines().map(|line| line.id()));
         let part = editor.open("a.dat", None, document);
         editor.open("b.dat", None, Document::default());
-        let hint = Hint::new(&editor, part, Selection { lines, ..Selection::default() });
+        let hint = Hint::new(&editor, part, all);
         assert_eq!(hint.outlines.iter().map(Vec::len).collect::<Vec<_>>(), [4, 2]);
     }
 

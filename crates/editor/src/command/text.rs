@@ -3,15 +3,62 @@ use std::collections::BTreeSet;
 use ldraw::{Change, Edit, Inlining, LineId, inline, restore};
 use tools::Select;
 
-use super::{Action, Command, Done, Group};
+use super::Action::Do;
+use super::{Command, Group, always, has_part, has_selection};
 use crate::{Editor, Keys, Mark, Part, Places, Problem, Show, Span, Step, Tab, Viewing};
 
-const fn always(_: &Editor) -> bool {
-    true
-}
-
-fn is_open(editor: &Editor) -> bool {
-    editor.part().is_some()
+table! {
+    Text;
+    "find" "Find and replace" ["Find/Replace"] ["Ctrl+F"] has_part, does!(find);
+    "header" "Header" ["LDraw Header"] [] in View always, does!(|_, viewing| show(viewing, Tab::Header));
+    "problems" "Problems" ["Toggle Part Error List"] [] in View always,
+        does!(|_, viewing| show(viewing, Tab::Problems));
+    "fix-lines" "Fix these lines" ["Quick Fix"] ["Alt+F"] has_marked, does!(fix_lines);
+    "fix-all" "Fix all problems" ["Quick Fix"] [] in Edit can_write, does!(fix_all);
+    "toggle-comment" "Comment out, or back" ["Toggle Comment"] ["Ctrl+/"] has_marked,
+        does!(|editor, viewing| toggle(editor, viewing, "0 //"));
+    "toggle-texture" "Only with pictures, or always" ["Toggle TEXMAP"] [] has_marked,
+        does!(|editor, viewing| toggle(editor, viewing, "0 !:"));
+    "move-up" "Move lines up" ["Move Line Up"] ["Alt+ArrowUp"] has_marked,
+        does!(|editor, viewing| move_lines(editor, viewing, true));
+    "move-down" "Move lines down" ["Move Line Down"] ["Alt+ArrowDown"] has_marked,
+        does!(|editor, viewing| move_lines(editor, viewing, false));
+    "inline" "Put in the content of the file" ["Inline Selection"] ["Alt+I"] has_marked,
+        does!(|editor, _| put_in(editor, Inlining::WithRemarks));
+    "inline-plain" "Put in the content without remarks" ["Inline Selection (without comments)"] [] has_marked,
+        does!(|editor, _| put_in(editor, Inlining::Plain));
+    "inline-deep" "Put in the content down to the last file" ["Inline Selection Recursively"] [] has_marked,
+        does!(|editor, _| put_in(editor, Inlining::Deep));
+    "inline-linked" "Put in the content for now" ["Inline Selection (Linked)"] [] has_marked,
+        does!(|editor, _| put_in(editor, Inlining::Linked));
+    "restore" "Take the content out again" ["Revert Linked Inlining"] [] has_marked,
+        does!(|editor, _| {
+            change(editor, "Nothing here was put in for now", |_, part, lines| restore(part.document(), lines))
+        });
+    "insert-history" "Add a history line" ["Insert a history entry"] ["Ctrl+H"] can_write,
+        does!(|editor, viewing| insert(editor, viewing, &editor.history_line()));
+    "insert-keywords" "Add keywords" ["Insert a keywords entry"] ["Ctrl+Alt+K"] can_write,
+        does!(|editor, viewing| insert(editor, viewing, "0 !KEYWORDS "));
+    "insert-reference" "Add a subpart by name" ["Insert a subfile reference"] ["Ctrl+R"] can_write,
+        does!(|editor, viewing| insert(editor, viewing, "1 16 0 0 0 1 0 0 0 1 0 0 0 1 "));
+    "insert-mirrored" "Add a mirrored subpart by name" ["Insert a subfile reference mirrored on X"] ["Ctrl+Shift+R"]
+        can_write, does!(|editor, viewing| insert(editor, viewing, "1 16 0 0 0 -1 0 0 0 1 0 0 0 1 "));
+    "insert-line" "Write a line" ["Add a comment or a header entry"] ["0"] in Edit can_write,
+        does!(|editor, viewing| insert(editor, viewing, ""));
+    "insert-at-cursor" "Add at the text cursor" ["Insert Objects Behind The Cursor Position (Text Editor)"] ["I"]
+        in Edit always, does!(insert_at_cursor);
+    "tie-point" "Change this point in all lines" ["Single Vertex Modification", "SyncEdit"] ["Alt+Shift+R"]
+        can_write, does!(tie);
+    "untie-point" "Change points in one line only" ["End SyncEdit"] ["Escape"] ties_point, does!(untie);
+    "larger-text" "Larger text" ["Increase text size"] ["Ctrl++", "Ctrl+="] always,
+        does!(|_, viewing| resize(viewing, viewing.places.text_size + 1));
+    "smaller-text" "Smaller text" ["Decrease text size"] ["Ctrl+-"] always,
+        does!(|_, viewing| resize(viewing, viewing.places.text_size.saturating_sub(1)));
+    "show-in-text" "Show in the text" ["Show Selection in Text Editor"] [] in Select has_selection,
+        does!(show_selected);
+    "join-lines" "Put the lines together" ["Join Selection (Text Editor)"] [] in Edit
+        |editor| can_write(editor) && has_selection(editor), does!(join);
+    "reopen" "Open the closed part again" [] [] in File Editor::can_reopen, does!(|editor, _| editor.reopen());
 }
 
 fn ties_point(editor: &Editor) -> bool {
@@ -22,115 +69,48 @@ fn can_write(editor: &Editor) -> bool {
     editor.part().is_some_and(|part| !part.is_read_only())
 }
 
-fn has_lines(editor: &Editor) -> bool {
+fn has_marked(editor: &Editor) -> bool {
     can_write(editor) && editor.part().is_some_and(|part| !part.marked.is_empty())
 }
 
-fn has_selection(editor: &Editor) -> bool {
-    editor.part().is_some_and(|part| !part.selection().is_empty())
-}
-
-/// One row for each command: its name, its title, what it was called, its keys, its group, when it can be used, and
-/// what it does.
-macro_rules! commands {
-    ($($id:literal $title:literal $formerly:tt $keys:tt $group:ident $ready:expr, $action:expr;)*) => {
-        pub(super) const COMMANDS: &[Command] = &[$(
-            Command::new(Group::$group, $id, $title, Action::Do($action)).was(&$formerly).on(&$keys).when($ready),
-        )*];
-    };
-}
-
-commands! {
-    "find" "Find and replace" ["Find/Replace"] ["Ctrl+F"] Text is_open, find;
-    "header" "Header" ["LDraw Header"] [] View always, |_, viewing| show(viewing, Tab::Header);
-    "problems" "Problems" ["Toggle Part Error List"] [] View always, |_, viewing| show(viewing, Tab::Problems);
-    "fix-lines" "Fix these lines" ["Quick Fix"] ["Alt+F"] Text has_lines, fix_lines;
-    "fix-all" "Fix all problems" ["Quick Fix"] [] Edit can_write, fix_all;
-    "toggle-comment" "Comment out, or back" ["Toggle Comment"] ["Ctrl+/"] Text has_lines,
-        |editor, viewing| toggle(editor, viewing, "0 //");
-    "toggle-texture" "Only with pictures, or always" ["Toggle TEXMAP"] [] Text has_lines,
-        |editor, viewing| toggle(editor, viewing, "0 !:");
-    "move-up" "Move lines up" ["Move Line Up"] ["Alt+ArrowUp"] Text has_lines,
-        |editor, viewing| move_lines(editor, viewing, true);
-    "move-down" "Move lines down" ["Move Line Down"] ["Alt+ArrowDown"] Text has_lines,
-        |editor, viewing| move_lines(editor, viewing, false);
-    "inline" "Put in the content of the file" ["Inline Selection"] ["Alt+I"] Text has_lines,
-        |editor, _| put_in(editor, Inlining::WithRemarks);
-    "inline-plain" "Put in the content without remarks" ["Inline Selection (without comments)"] [] Text has_lines,
-        |editor, _| put_in(editor, Inlining::Plain);
-    "inline-deep" "Put in the content down to the last file" ["Inline Selection Recursively"] [] Text has_lines,
-        |editor, _| put_in(editor, Inlining::Deep);
-    "inline-linked" "Put in the content for now" ["Inline Selection (Linked)"] [] Text has_lines,
-        |editor, _| put_in(editor, Inlining::Linked);
-    "restore" "Take the content out again" ["Revert Linked Inlining"] [] Text has_lines,
-        |editor, _| change(editor, "Nothing here was put in for now", |_, part, lines| restore(part.document(), lines));
-    "insert-history" "Add a history line" ["Insert a history entry"] ["Ctrl+H"] Text can_write,
-        |editor, viewing| insert(editor, viewing, &editor.history_line());
-    "insert-keywords" "Add keywords" ["Insert a keywords entry"] ["Ctrl+Alt+K"] Text can_write,
-        |editor, viewing| insert(editor, viewing, "0 !KEYWORDS ");
-    "insert-reference" "Add a subpart by name" ["Insert a subfile reference"] ["Ctrl+R"] Text can_write,
-        |editor, viewing| insert(editor, viewing, "1 16 0 0 0 1 0 0 0 1 0 0 0 1 ");
-    "insert-mirrored" "Add a mirrored subpart by name" ["Insert a subfile reference mirrored on X"] ["Ctrl+Shift+R"]
-        Text can_write, |editor, viewing| insert(editor, viewing, "1 16 0 0 0 -1 0 0 0 1 0 0 0 1 ");
-    "insert-line" "Write a line" ["Add a comment or a header entry"] ["0"] Edit can_write,
-        |editor, viewing| insert(editor, viewing, "");
-    "insert-at-cursor" "Add at the text cursor" ["Insert Objects Behind The Cursor Position (Text Editor)"] ["I"]
-        Edit always, insert_at_cursor;
-    "tie-point" "Change this point in all lines" ["Single Vertex Modification", "SyncEdit"] ["Alt+Shift+R"]
-        Text can_write, tie;
-    "untie-point" "Change points in one line only" ["End SyncEdit"] ["Escape"] Text ties_point, untie;
-    "larger-text" "Larger text" ["Increase text size"] ["Ctrl++", "Ctrl+="] Text always,
-        |_, viewing| resize(viewing, viewing.places.text_size + 1);
-    "smaller-text" "Smaller text" ["Decrease text size"] ["Ctrl+-"] Text always,
-        |_, viewing| resize(viewing, viewing.places.text_size.saturating_sub(1));
-    "show-in-text" "Show in the text" ["Show Selection in Text Editor"] [] Select has_selection, show_selected;
-    "join-lines" "Put the lines together" ["Join Selection (Text Editor)"] [] Edit
-        |editor| can_write(editor) && has_selection(editor), join;
-    "reopen" "Open the closed part again" [] [] File Editor::can_reopen, reopen;
-}
-
-fn find(_: &mut Editor, viewing: &mut Viewing) -> Result<Done, Problem> {
+fn find(_: &mut Editor, viewing: &mut Viewing) -> Result<(), Problem> {
     viewing.writing.search = Some(viewing.writing.search.map_or(0, |search| search.wrapping_add(1)));
     show(viewing, Tab::Text)
 }
 
-fn insert_at_cursor(editor: &mut Editor, _: &mut Viewing) -> Result<Done, Problem> {
+fn insert_at_cursor(editor: &mut Editor, _: &mut Viewing) -> Result<&'static str, Problem> {
     editor.inserts_at_cursor = !editor.inserts_at_cursor;
     let at_cursor = "New lines go below the text cursor";
-    Ok(Done::said(if editor.inserts_at_cursor { at_cursor } else { "New lines go to the end" }))
+    Ok(if editor.inserts_at_cursor { at_cursor } else { "New lines go to the end" })
 }
 
-fn untie(editor: &mut Editor, _: &mut Viewing) -> Result<Done, Problem> {
+fn untie(editor: &mut Editor, _: &mut Viewing) -> Result<String, Problem> {
     editor.untie_point();
-    Ok(Done::said("Points change in one line only"))
+    Ok("Points change in one line only".into())
 }
 
-fn tie(editor: &mut Editor, viewing: &mut Viewing) -> Result<Done, Problem> {
+fn tie(editor: &mut Editor, viewing: &mut Viewing) -> Result<String, Problem> {
     if ties_point(editor) {
         return untie(editor, viewing);
     }
     let count = editor.tie_point(None)?;
-    Ok(Done::said(format!("{} together now", counted(count, "line changes", "lines change"))))
+    Ok(format!("{} together now", counted(count, "line changes", "lines change")))
 }
 
-fn resize(viewing: &mut Viewing, size: u8) -> Result<Done, Problem> {
+fn resize(viewing: &mut Viewing, size: u8) -> Result<(), Problem> {
     viewing.places.text_size = size.min(Places::LARGEST_TEXT);
-    Ok(Done::default())
+    Ok(())
 }
 
-fn show_selected(editor: &mut Editor, viewing: &mut Viewing) -> Result<Done, Problem> {
+fn show_selected(editor: &mut Editor, viewing: &mut Viewing) -> Result<(), Problem> {
     viewing.writing.show = Some(Show::line(editor.next_selected()?));
     show(viewing, Tab::Text)
 }
 
-fn reopen(editor: &mut Editor, _: &mut Viewing) -> Result<Done, Problem> {
-    editor.reopen().map(|()| Done::default())
-}
-
-fn show(viewing: &mut Viewing, tab: Tab) -> Result<Done, Problem> {
+fn show(viewing: &mut Viewing, tab: Tab) -> Result<(), Problem> {
     viewing.places.text = true;
     viewing.writing.tab = tab;
-    Ok(Done::default())
+    Ok(())
 }
 
 /// A number with its word.
@@ -138,15 +118,15 @@ pub fn counted(count: usize, one: &str, several: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { several })
 }
 
-fn insert(editor: &mut Editor, viewing: &mut Viewing, line: &str) -> Result<Done, Problem> {
+fn insert(editor: &mut Editor, viewing: &mut Viewing, line: &str) -> Result<(), Problem> {
     viewing.writing.show = Some(Show { span: editor.insert_line(line)?, keys: Keys::Suggestions });
     show(viewing, Tab::Text)
 }
 
-fn fix_lines(editor: &mut Editor, _: &mut Viewing) -> Result<Done, Problem> {
+fn fix_lines(editor: &mut Editor, _: &mut Viewing) -> Result<String, Problem> {
     Ok(match editor.fix_marked()? {
-        0 => Done::said("Nothing here can be fixed"),
-        count => Done::said(fixed(count)),
+        0 => "Nothing here can be fixed".to_owned(),
+        count => fixed(count),
     })
 }
 
@@ -154,13 +134,13 @@ fn fixed(count: usize) -> String {
     counted(count, "problem fixed", "problems fixed")
 }
 
-fn fix_all(editor: &mut Editor, _: &mut Viewing) -> Result<Done, Problem> {
+fn fix_all(editor: &mut Editor, _: &mut Viewing) -> Result<String, Problem> {
     let count = editor.fix_all()?;
-    Ok(Done::said(match (count, editor.issues().len()) {
+    Ok(match (count, editor.issues().len()) {
         (0, 0) => "No problems".to_owned(),
         (count, 0) => format!("{}, none left", fixed(count)),
         (count, left) => format!("{}, {left} left for you", fixed(count)),
-    }))
+    })
 }
 
 /// The positions of the lines that commands work on, without gaps between them.
@@ -181,8 +161,8 @@ fn show_block(viewing: &mut Viewing, part: &Part) {
 }
 
 /// Takes these words from the beginning of lines, or puts them there.
-fn toggle(editor: &mut Editor, viewing: &mut Viewing, words: &str) -> Result<Done, Problem> {
-    let part = editor.part().ok_or(Problem::NoPart)?;
+fn toggle(editor: &mut Editor, viewing: &mut Viewing, words: &str) -> Result<(), Problem> {
+    let part = editor.shown()?;
     let changed = |line: &LineId| {
         let line = part.document().line(*line)?;
         let text = line.text().strip_prefix(words).map(|text| text.strip_prefix(' ').unwrap_or(text));
@@ -190,16 +170,16 @@ fn toggle(editor: &mut Editor, viewing: &mut Viewing, words: &str) -> Result<Don
     };
     let edit: Edit = part.marked.iter().filter_map(changed).collect();
     editor.edit(&edit, Select::Same, Step::New)?;
-    show_block(viewing, editor.part().ok_or(Problem::NoPart)?);
-    Ok(Done::default())
+    show_block(viewing, editor.shown()?);
+    Ok(())
 }
 
-fn move_lines(editor: &mut Editor, viewing: &mut Viewing, up: bool) -> Result<Done, Problem> {
-    let part = editor.part().ok_or(Problem::NoPart)?;
-    let Some(block) = block(part) else { return Ok(Done::default()) };
+fn move_lines(editor: &mut Editor, viewing: &mut Viewing, up: bool) -> Result<(), Problem> {
+    let part = editor.shown()?;
+    let Some(block) = block(part) else { return Ok(()) };
     let (first, last) = (*block.start(), *block.end());
     if first == 0 && up || last + 1 >= part.document().len() && !up {
-        return Ok(Done::default());
+        return Ok(());
     }
     let (start, order): (usize, Vec<usize>) = if up {
         (first - 1, block.chain([first - 1]).collect())
@@ -212,32 +192,32 @@ fn move_lines(editor: &mut Editor, viewing: &mut Viewing, up: bool) -> Result<Do
     part.marked = part.document().lines().skip(start).take(last + 1 - first).map(|line| line.id()).collect();
     part.cursor = part.marked.last().map(|line| (*line, 0));
     show_block(viewing, part);
-    Ok(Done::default())
+    Ok(())
 }
 
 /// Changes the lines that commands work on, or says why nothing does.
 fn change(
     editor: &mut Editor,
-    otherwise: &str,
+    otherwise: &'static str,
     make: impl Fn(&Editor, &Part, &BTreeSet<LineId>) -> Edit,
-) -> Result<Done, Problem> {
-    let part = editor.part().ok_or(Problem::NoPart)?;
+) -> Result<Option<&'static str>, Problem> {
+    let part = editor.shown()?;
     let edit = make(editor, part, &part.marked.iter().copied().collect());
     if edit.is_empty() {
-        return Ok(Done::said(otherwise));
+        return Ok(Some(otherwise));
     }
-    editor.edit(&edit, Select::Same, Step::New).map(|()| Done::default())
+    editor.edit(&edit, Select::Same, Step::New).map(|()| None)
 }
 
-fn put_in(editor: &mut Editor, how: Inlining) -> Result<Done, Problem> {
+fn put_in(editor: &mut Editor, how: Inlining) -> Result<Option<&'static str>, Problem> {
     change(editor, "Put the text cursor on a line with a file first", |editor, part, lines| {
         inline(part.document(), part.file(), editor.library(), lines, how)
     })
 }
 
 /// Puts all selected lines below the first one.
-fn join(editor: &mut Editor, viewing: &mut Viewing) -> Result<Done, Problem> {
-    let part = editor.part().ok_or(Problem::NoPart)?;
+fn join(editor: &mut Editor, viewing: &mut Viewing) -> Result<(), Problem> {
+    let part = editor.shown()?;
     let document = part.document();
     let selected = part.selection().lines.iter().filter_map(|line| document.position(*line));
     let together: BTreeSet<usize> = selected.flat_map(|at| document.start_of(at)..=at).collect();

@@ -1,296 +1,228 @@
 use ldraw::{Kind, Layer};
-use tools::{Choice, Field, SettingValue, Setup};
+use tools::Kind::{Switch, Text};
+use tools::{SettingValue, Settings, choice, settings};
 
-use super::Action::{self, Do, Page};
-use super::{Command, Copying, Done, Form, Request, Screen};
+use super::Action::{Ask, Do, Page};
+use super::{Command, Copying, Form, Group, Request, Screen, always, has_lines, has_part};
 use crate::project::{extract, new_part};
 use crate::settings::whole;
 use crate::{Editor, Home, OwnColours, Part, Problem, Step, Viewing, WrongName};
 
-type Outcome = Result<Done, Problem>;
-
-const KINDS: &[Choice] = &[
-    Choice { id: "part", label: "Part" },
-    Choice { id: "subpart", label: "Subpart" },
-    Choice { id: "primitive", label: "Primitive" },
-    Choice { id: "fine-primitive", label: "Primitive with 48 segments" },
-    Choice { id: "coarse-primitive", label: "Primitive with 8 segments" },
-];
-const OWN_COLOURS: tools::Kind = whole(1, OwnColours::MOST as i128);
-
-const fn text(id: &'static str, label: &'static str, help: &'static str) -> Field {
-    Field::new(id, label, help, tools::Kind::Text)
+table! {
+    File;
+    "new" "New part" ["New Part File"] ["Ctrl+N", "Alt+N"] always, Ask(form!(New, new));
+    "draft" "New draft" ["New Draft"] ["Alt+Shift+N"] always, does!(draft);
+    "open" "Open" ["Open Part File", "Open DAT File"] ["Ctrl+O"] in Program always, Page(&Request::Open);
+    "import" "Import an STL file" ["Open STL"] [] in Program always, Page(&Request::Open);
+    "recent" "Open again" ["Last opened Files/Projects"] ["Alt+O"] in Program always,
+        Page(&Request::Show(Screen::Recent));
+    "save" "Save" [] ["Ctrl+S"] |editor| editor.part().is_some_and(Part::is_changed), does!(save);
+    "save-as" "Save as" [] ["Ctrl+Shift+S"] has_part, Ask(form!(Place, present_place, save_as));
+    "save-all" "Save everything" ["Save All"] ["Alt+Shift+S"] |editor| editor.changed().next().is_some(),
+        does!(|editor, _| Ok(Request::Save(editor.changed().map(Part::id).collect())));
+    "save-project" "Save the project" ["Save Project Or Selection"] [] |editor| in_project(editor).next().is_some(),
+        does!(|editor, _| Ok(Request::Save(in_project(editor).map(Part::id).collect())));
+    "export" "Save a copy with all its files" ["Save As ZIP"] [] has_part,
+        does!(|editor, _| Ok(Request::Export { part: editor.shown()?.id(), name: None }));
+    "rename" "Rename or move" ["Rename / Move"] ["Shift+F2"] has_part, Ask(form!(Place, present_place, rename));
+    "revert" "Back to the saved version" ["Revert All Changes / Reload"] []
+        |editor| editor.part().is_some_and(|part| part.is_changed() && !part.is_new()), does!(|editor, _| {
+            editor.revert(editor.shown()?.id())?;
+            Ok("The part is as it was saved. Undo brings your changes back")
+        });
+    "close" "Close" ["Close", "Close tab"] ["Alt+W"] has_part,
+        does!(|editor, _| Ok(Request::Close(editor.shown()?.id())));
+    "next-part" "Next open part" [] ["Alt+PageDown"] in Program has_part, does!(|editor, _| step(editor, 1));
+    "previous-part" "Previous open part" [] ["Alt+PageUp"] in Program has_part,
+        does!(|editor, _| step(editor, editor.parts().len().saturating_sub(1)));
+    "move-part-left" "Move this part to the left" [] ["Alt+Shift+PageUp"] has_part,
+        does!(|editor, _| shift(editor, |at| at.saturating_sub(1)));
+    "move-part-right" "Move this part to the right" [] ["Alt+Shift+PageDown"] has_part,
+        does!(|editor, _| shift(editor, |at| at + 1));
+    "subfile" "Subfile from the selection" ["Create a Subpart (from the selection in the 3D view)"] [] has_lines,
+        Ask(form!(Subfile, usual_subfile, subfile));
+    "compile-subfiles" "Blocks of subfiles to their files" ["Update/Compile Subfile Data"] [] has_part,
+        does!(compile_subfiles);
+    "copy-to-unofficial" "Copy to the unofficial library" ["Copy To Unofficial Library"] [] has_part,
+        Ask(form!(Copy, |editor, _, Copy { with }| Ok(Request::CopyToUnofficial(editor.shown()?.id(), with))));
+    "new-project" "New project" ["New Project"] [] always,
+        Ask(form!(Project, |_, _, project| Ok(Request::NewProject(project.checked()?))));
+    "open-project" "Open a project" ["Open Project"] [] in Program always, Page(&Request::Show(Screen::Recent));
+    "rename-project" "Rename the project" ["Rename / Move"] [] always,
+        Ask(form!(Project, |_, _, project| Ok(Request::RenameProject(project.checked()?))));
+    "synchronise" "Look for changed files" ["Synchronise Folders / Editor Content"] ["Alt+R"] always,
+        Page(&Request::Synchronise);
+    "review" "Review someone's part" ["Part Review"] [] always, Ask(form!(Review, review));
+    "end-review" "End the review" ["End Review"] [] always, Page(&Request::EndReview);
+    "theme" "Light or dark" ["Theme"] [] in Program always, Page(&Request::Toggle("theme"));
+    "settings" "Settings" ["Options"] ["Ctrl+,"] in Program always, Page(&Request::Show(Screen::Settings));
+    "keys" "Keys" ["Shortkeys"] [] in Program always, Page(&Request::Show(Screen::Keys));
+    "help" "The most important keys" ["Show Help (Infographic)", "Cheat sheet"] ["F1", "?"] in Program always,
+        Page(&Request::Show(Screen::Help));
+    "about" "About this program" ["Splash screen"] [] in Program always, Page(&Request::Show(Screen::About));
+    "messages" "What went wrong" ["Show Error Logs"] [] in Program always, Page(&Request::Show(Screen::Messages));
+    "save-settings" "Save the settings to a file" ["Save User Settings"] [] in Program always,
+        Page(&Request::SaveSettings);
+    "load-settings" "Load settings from a file" ["Load User Settings"] [] in Program always,
+        Page(&Request::LoadSettings);
+    "reset-settings" "Reset all settings" ["Reset All Settings On Restart"] [] in Program always,
+        Page(&Request::ResetSettings);
+    "colour-table" "Table of all colours" ["Show Colour Table"] [] in Program always,
+        Page(&Request::Show(Screen::Colours));
+    "save-palette" "Save the own colours to a file" ["Save Palette"] [] in Program always, Page(&Request::SavePalette);
+    "load-palette" "Load own colours from a file" ["Load Palette"] [] in Program always, Page(&Request::LoadPalette);
+    "resize-palette" "Number of own colours" ["Set Palette Size"] [] in Program always,
+        Ask(form!(PaletteSize, |_, _, PaletteSize { size }| Ok(Request::ResizePalette(size))));
+    "reset-palette" "Usual own colours" ["Reset Palette"] [] in Program always,
+        does!(|_, _| Ok(Request::Set("palette", OwnColours::default().write())));
+    "choose-colours" "Use another colour file" ["Select ldconfig.ldr"] [] in Program always,
+        Page(&Request::ChooseColours);
+    "usual-colours" "Use the official colours" ["Download ldconfig.ldr"] [] in Program always,
+        Page(&Request::UsualColours);
+    "project-folder" "Work in a folder of this device" ["Authoring folder"] [] in Program always,
+        Page(&Request::ChooseFolder(Layer::Project));
+    "unofficial-folder" "Choose the folder of the unofficial library" ["Unofficial folder"] [] in Program always,
+        Page(&Request::ChooseFolder(Layer::Unofficial));
+    "official-folder" "Choose the folder of the official library" ["LDraw folder"] [] in Program always,
+        Page(&Request::ChooseFolder(Layer::Official));
+    "usual-libraries" "Use the usual libraries again" [] [] in Program always, Page(&Request::UsualLibraries);
+    "keep-library" "Keep the whole library on this device" [] [] in Program always, Page(&Request::KeepLibrary);
+    "second-window" "Second window" ["Open Text Editor Window"] [] in Program has_part, Page(&Request::SecondWindow);
 }
 
-const KIND: Field =
-    Field::new("kind", "What it is", "It decides the folder and what the header says.", tools::Kind::Choice(KINDS));
-const NAME: Field = text("name", "File name", "");
-const TITLE: Field = text("title", "What people call it", "The first line, for example “Brick 2 x 4”.");
-const PROJECT: Field = text("name", "Name of the project", "");
-const CUT: Field = Field::new("cut", "Use it in place of the selection", "", tools::Kind::Switch);
-const WITH: Field = Field::new("with", "Together with", "", Copying::KIND);
-const WAITING: Field =
-    text("name", "Name of the part", "It is taken from the parts that wait for their release at LDraw.org.");
-const KEEP: Field = Field::new("keep", "Keep its files as a project", "", tools::Kind::Switch);
-const SIZE: Field = Field::new("size", "How many", "", OWN_COLOURS);
-
-const fn ask(
-    fields: &'static [Field],
-    usual: fn(&Editor, &Viewing) -> Setup,
-    run: fn(&mut Editor, &mut Viewing, &Setup) -> Outcome,
-) -> Action {
-    Action::Ask(Form { fields, usual, run })
+choice! {
+    /// What a file is, in the order of [`Kind::ALL`].
+    pub enum What {
+        Part = "part", "Part";
+        Subpart = "subpart", "Subpart";
+        Primitive = "primitive", "Primitive";
+        FinePrimitive = "fine-primitive", "Primitive with 48 segments";
+        CoarsePrimitive = "coarse-primitive", "Primitive with 8 segments";
+    }
 }
 
-const fn file(id: &'static str, title: &'static str, action: Action) -> Command {
-    Command::new(super::Group::File, id, title, action)
+const FOLDER: &str = "It decides the folder and what the header says.";
+
+settings! {
+    /// The file that a part belongs to.
+    pub struct Place {
+        kind: What = What::Part, "What it is", What::KIND, FOLDER;
+        name: String = String::new(), "File name", Text, "";
+    }
 }
 
-/// A command that every window can do by itself.
-const fn program(id: &'static str, title: &'static str, action: Action) -> Command {
-    Command::new(super::Group::Program, id, title, action)
+settings! {
+    /// A part that doesn't exist yet.
+    pub struct New {
+        kind: What = What::Part, "What it is", What::KIND, FOLDER;
+        name: String = String::new(), "File name", Text, "";
+        title: String = String::new(), "What people call it", Text, "The first line, for example “Brick 2 x 4”.";
+    }
 }
 
-pub(super) const COMMANDS: &[Command] = &[
-    file(
-        "new",
-        "New part",
-        ask(&[KIND, NAME, TITLE], |_, _| setup([("kind", "part"), ("name", ""), ("title", "")]), new),
-    )
-    .was(&["New Part File"])
-    .on(&["Ctrl+N", "Alt+N"]),
-    file("draft", "New draft", Do(draft)).was(&["New Draft"]).on(&["Alt+Shift+N"]),
-    program("open", "Open", Page(&Request::Open)).was(&["Open Part File", "Open DAT File"]).on(&["Ctrl+O"]),
-    program("import", "Import an STL file", Page(&Request::Open)).was(&["Open STL"]),
-    program("recent", "Open again", Page(&Request::Show(Screen::Recent)))
-        .was(&["Last opened Files/Projects"])
-        .on(&["Alt+O"]),
-    file("save", "Save", Do(save)).on(&["Ctrl+S"]).when(has_change),
-    file("save-as", "Save as", ask(&[KIND, NAME], present_home, save_as)).on(&["Ctrl+Shift+S"]).when(has_part),
-    file("save-all", "Save everything", Do(|editor, _| page(Request::Save(editor.changed().map(Part::id).collect()))))
-        .was(&["Save All"])
-        .on(&["Alt+Shift+S"])
-        .when(|editor| editor.changed().next().is_some()),
-    file(
-        "save-project",
-        "Save the project",
-        Do(|editor, _| page(Request::Save(in_project(editor).map(Part::id).collect()))),
-    )
-    .was(&["Save Project Or Selection"])
-    .when(|editor| in_project(editor).next().is_some()),
-    file(
-        "export",
-        "Save a copy with all its files",
-        Do(|editor, _| page(Request::Export { part: editor.shown()?.id(), name: None })),
-    )
-    .was(&["Save As ZIP"])
-    .when(has_part),
-    file("rename", "Rename or move", ask(&[KIND, NAME], present_home, rename))
-        .was(&["Rename / Move"])
-        .on(&["Shift+F2"])
-        .when(has_part),
-    file("revert", "Back to the saved version", Do(revert))
-        .was(&["Revert All Changes / Reload"])
-        .when(|editor| editor.part().is_some_and(|part| part.is_changed() && !part.is_new())),
-    file("close", "Close", Do(|editor, _| page(Request::Close(editor.shown()?.id()))))
-        .was(&["Close", "Close tab"])
-        .on(&["Alt+W"])
-        .when(has_part),
-    program("next-part", "Next open part", Do(|editor, _| step(editor, 1))).on(&["Alt+PageDown"]).when(has_part),
-    program(
-        "previous-part",
-        "Previous open part",
-        Do(|editor, _| step(editor, editor.parts().len().saturating_sub(1))),
-    )
-    .on(&["Alt+PageUp"])
-    .when(has_part),
-    file("move-part-left", "Move this part to the left", Do(|editor, _| shift(editor, |at| at.saturating_sub(1))))
-        .on(&["Alt+Shift+PageUp"])
-        .when(has_part),
-    file("move-part-right", "Move this part to the right", Do(|editor, _| shift(editor, |at| at + 1)))
-        .on(&["Alt+Shift+PageDown"])
-        .when(has_part),
-    file("subfile", "Subfile from the selection", ask(&[Field { help: "", ..KIND }, NAME, CUT], subfile_home, subfile))
-        .was(&["Create a Subpart (from the selection in the 3D view)"])
-        .when(has_lines),
-    file("compile-subfiles", "Blocks of subfiles to their files", Do(compile_subfiles))
-        .was(&["Update/Compile Subfile Data"])
-        .when(has_part),
-    file(
-        "copy-to-unofficial",
-        "Copy to the unofficial library",
-        ask(&[WITH], |_, _| setup([("with", "needed")]), copy),
-    )
-    .was(&["Copy To Unofficial Library"])
-    .when(has_part),
-    file(
-        "new-project",
-        "New project",
-        ask(&[PROJECT], |_, _| setup([("name", "")]), |_, _, setup| page(Request::NewProject(project_name(setup)?))),
-    )
-    .was(&["New Project"]),
-    program("open-project", "Open a project", Page(&Request::Show(Screen::Recent))).was(&["Open Project"]),
-    file(
-        "rename-project",
-        "Rename the project",
-        ask(&[PROJECT], |_, _| setup([("name", "")]), |_, _, setup| page(Request::RenameProject(project_name(setup)?))),
-    )
-    .was(&["Rename / Move"]),
-    file("synchronise", "Look for changed files", Page(&Request::Synchronise))
-        .was(&["Synchronise Folders / Editor Content"])
-        .on(&["Alt+R"]),
-    file(
-        "review",
-        "Review someone's part",
-        ask(&[WAITING, KEEP], |_, _| setup([("name", ""), ("keep", "true")]), review),
-    )
-    .was(&["Part Review"]),
-    file("end-review", "End the review", Page(&Request::EndReview)).was(&["End Review"]),
-    program("theme", "Light or dark", Page(&Request::Toggle("theme"))).was(&["Theme"]),
-    program("settings", "Settings", Page(&Request::Show(Screen::Settings))).was(&["Options"]).on(&["Ctrl+,"]),
-    program("keys", "Keys", Page(&Request::Show(Screen::Keys))).was(&["Shortkeys"]),
-    program("help", "The most important keys", Page(&Request::Show(Screen::Help)))
-        .was(&["Show Help (Infographic)", "Cheat sheet"])
-        .on(&["F1", "?"]),
-    program("about", "About this program", Page(&Request::Show(Screen::About))).was(&["Splash screen"]),
-    program("messages", "What went wrong", Page(&Request::Show(Screen::Messages))).was(&["Show Error Logs"]),
-    program("save-settings", "Save the settings to a file", Page(&Request::SaveSettings)).was(&["Save User Settings"]),
-    program("load-settings", "Load settings from a file", Page(&Request::LoadSettings)).was(&["Load User Settings"]),
-    program("reset-settings", "Reset all settings", Page(&Request::ResetSettings))
-        .was(&["Reset All Settings On Restart"]),
-    program("colour-table", "Table of all colours", Page(&Request::Show(Screen::Colours))).was(&["Show Colour Table"]),
-    program("save-palette", "Save the own colours to a file", Page(&Request::SavePalette)).was(&["Save Palette"]),
-    program("load-palette", "Load own colours from a file", Page(&Request::LoadPalette)).was(&["Load Palette"]),
-    program(
-        "resize-palette",
-        "Number of own colours",
-        ask(
-            &[SIZE],
-            |_, _| setup([("size", "17")]),
-            |_, _, setup| {
-                page(Request::ResizePalette(
-                    SettingValue::read(&setup["size"], &OWN_COLOURS).ok_or_else(|| wrong("size"))?,
-                ))
-            },
-        ),
-    )
-    .was(&["Set Palette Size"]),
-    program(
-        "reset-palette",
-        "Usual own colours",
-        Do(|_, _| page(Request::Set("palette", OwnColours::default().write()))),
-    )
-    .was(&["Reset Palette"]),
-    program("choose-colours", "Use another colour file", Page(&Request::ChooseColours)).was(&["Select ldconfig.ldr"]),
-    program("usual-colours", "Use the official colours", Page(&Request::UsualColours)).was(&["Download ldconfig.ldr"]),
-    program("project-folder", "Work in a folder of this device", Page(&Request::ChooseFolder(Layer::Project)))
-        .was(&["Authoring folder"]),
-    program(
-        "unofficial-folder",
-        "Choose the folder of the unofficial library",
-        Page(&Request::ChooseFolder(Layer::Unofficial)),
-    )
-    .was(&["Unofficial folder"]),
-    program(
-        "official-folder",
-        "Choose the folder of the official library",
-        Page(&Request::ChooseFolder(Layer::Official)),
-    )
-    .was(&["LDraw folder"]),
-    program("usual-libraries", "Use the usual libraries again", Page(&Request::UsualLibraries)),
-    program("keep-library", "Keep the whole library on this device", Page(&Request::KeepLibrary)),
-    program("second-window", "Second window", Page(&Request::SecondWindow))
-        .was(&["Open Text Editor Window"])
-        .when(has_part),
-];
-
-fn has_part(editor: &Editor) -> bool {
-    editor.part().is_some()
+settings! {
+    /// The file for the selection.
+    pub struct Subfile {
+        kind: What = What::Subpart, "What it is", What::KIND, "";
+        name: String = String::new(), "File name", Text, "";
+        cut: bool = true, "Use it in place of the selection", Switch, "";
+    }
 }
 
-fn has_change(editor: &Editor) -> bool {
-    editor.part().is_some_and(Part::is_changed)
+settings! {
+    /// What is copied.
+    pub struct Copy {
+        with: Copying = Copying::WithNeeded, "Together with", Copying::KIND, "";
+    }
 }
 
-fn has_lines(editor: &Editor) -> bool {
-    editor.part().is_some_and(|part| !part.selection().lines.is_empty())
+settings! {
+    /// How a project is called.
+    pub struct Project {
+        name: String = String::new(), "Name of the project", Text, "";
+    }
+}
+
+settings! {
+    /// Which part to look at.
+    pub struct Review {
+        name: String = String::new(), "Name of the part", Text,
+            "It is taken from the parts that wait for their release at LDraw.org.";
+        keep: bool = true, "Keep its files as a project", Switch, "";
+    }
+}
+
+settings! {
+    /// How many own colours there are.
+    pub struct PaletteSize {
+        size: u8 = 17, "How many", whole(1, OwnColours::MOST as i128), "";
+    }
 }
 
 fn in_project(editor: &Editor) -> impl Iterator<Item = &Part> {
     editor.changed().filter(|part| part.home().layer == Layer::Project)
 }
 
-#[expect(clippy::unnecessary_wraps, reason = "it ends what can fail")]
-fn page(request: Request) -> Outcome {
-    Ok(Done::asked(request))
-}
-
-fn wrong(id: &str) -> Problem {
-    tools::WrongSetting { id: id.into() }.into()
-}
-
-fn setup<const N: usize>(values: [(&str, &str); N]) -> Setup {
-    values.into_iter().map(|(id, value)| (id.to_owned(), value.to_owned())).collect()
-}
-
-/// The place in the project that a form describes. A name without the ending of a part gets the usual one.
-fn read_home(setup: &Setup) -> Result<Home, Problem> {
-    let name = setup["name"].trim();
+/// The place in the project for a file. A name without the ending of a part gets the usual one.
+fn home(kind: What, name: &str) -> Result<Home, Problem> {
+    let name = name.trim();
     let is_whole = [".dat", ".ldr"].iter().any(|ending| name.to_ascii_lowercase().ends_with(ending));
     let ending = if name.is_empty() || is_whole { "" } else { ".dat" };
     let name = format!("{name}{ending}");
     crate::check_name(&name)?;
-    let kind = KINDS.iter().zip(Kind::ALL).find(|(choice, _)| choice.id == setup["kind"]);
-    Ok(Home::new(Layer::Project, kind.ok_or_else(|| wrong("kind"))?.1, &name))
+    Ok(Home::new(Layer::Project, Kind::ALL[kind as usize], &name))
 }
 
 /// The name and the kind that a part has now.
-fn present_home(editor: &Editor, _: &Viewing) -> Setup {
-    let (kind, name) = editor.part().map_or((Kind::Part, ""), |part| (part.home().kind(), part.name()));
-    setup([("kind", KINDS[kind as usize].id), ("name", name)])
+fn present_place(editor: &Editor, _: &Viewing) -> Place {
+    let place = |part: &Part| Place { kind: What::ALL[part.home().kind() as usize], name: part.name().to_owned() };
+    editor.part().map(place).unwrap_or_default()
 }
 
-fn subfile_home(editor: &Editor, _: &Viewing) -> Setup {
+fn usual_subfile(editor: &Editor, _: &Viewing) -> Subfile {
     let name = editor.part().map_or("", Part::name);
     let name = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
-    setup([("kind", "subpart"), ("name", &format!("{name}s01.dat")), ("cut", "true")])
+    Subfile { name: format!("{name}s01.dat"), ..Subfile::default() }
 }
 
-fn project_name(setup: &Setup) -> Result<String, Problem> {
-    let name = setup["name"].trim();
-    crate::check_name(name)?;
-    // These are the folders inside of a project.
-    if ["parts", "s", "p", "48", "8"].contains(&&*name.to_ascii_lowercase()) {
-        return Err(WrongName::NotAllowed(name.to_owned()).into());
+impl Project {
+    /// Its name, if it can have that.
+    fn checked(&self) -> Result<String, Problem> {
+        let name = self.name.trim();
+        crate::check_name(name)?;
+        // These are the folders inside of a project.
+        if ["parts", "s", "p", "48", "8"].contains(&&*name.to_ascii_lowercase()) {
+            return Err(WrongName::NotAllowed(name.to_owned()).into());
+        }
+        Ok(name.to_owned())
     }
-    Ok(name.to_owned())
 }
 
-fn new(editor: &mut Editor, _: &mut Viewing, setup: &Setup) -> Outcome {
-    let home = read_home(setup)?;
-    let document = new_part(&editor.author, home.kind(), home.name(), setup["title"].trim());
-    editor.create(home, document).map(|_| Done::default())
+fn new(editor: &mut Editor, _: &mut Viewing, New { kind, name, title }: New) -> Result<(), Problem> {
+    let home = home(kind, &name)?;
+    let document = new_part(&editor.author, home.kind(), home.name(), title.trim());
+    editor.create(home, document).map(drop)
 }
 
-fn draft(editor: &mut Editor, _: &mut Viewing) -> Outcome {
+fn draft(editor: &mut Editor, _: &mut Viewing) -> Result<(), Problem> {
     let home = editor.free_draft().ok_or(Problem::Nothing("free name"))?;
     let document = new_part(&editor.author, Kind::Part, home.name(), "");
-    editor.create(home, document).map(|_| Done::default())
+    editor.create(home, document).map(drop)
 }
 
-fn save(editor: &mut Editor, _: &mut Viewing) -> Outcome {
+fn save(editor: &mut Editor, _: &mut Viewing) -> Result<Request, Problem> {
     let part = editor.shown()?;
     // Nobody has chosen the name of a draft.
-    page(if part.is_draft() { Request::Ask("save-as") } else { Request::Save(vec![part.id()]) })
+    Ok(if part.is_draft() { Request::Ask("save-as") } else { Request::Save(vec![part.id()]) })
 }
 
-fn save_as(editor: &mut Editor, _: &mut Viewing, setup: &Setup) -> Outcome {
-    let (part, name) = (editor.shown()?, setup["name"].trim());
+fn save_as(editor: &mut Editor, _: &mut Viewing, Place { kind, name }: Place) -> Result<Request, Problem> {
+    let (part, name) = (editor.shown()?, name.trim());
     let id = part.id();
     if name.to_ascii_lowercase().ends_with(".zip") {
-        return page(Request::Export { part: id, name: Some(name.to_owned()) });
+        return Ok(Request::Export { part: id, name: Some(name.to_owned()) });
     }
-    let home = read_home(setup)?;
+    let home = home(kind, name)?;
     let is_same = home.key().path == part.home().key().path;
     let id = if is_same && !part.is_read_only() {
         id
@@ -299,52 +231,44 @@ fn save_as(editor: &mut Editor, _: &mut Viewing, setup: &Setup) -> Outcome {
     } else {
         editor.copy_as(id, home)?
     };
-    page(Request::Save(vec![id]))
+    Ok(Request::Save(vec![id]))
 }
 
-fn rename(editor: &mut Editor, _: &mut Viewing, setup: &Setup) -> Outcome {
-    let (part, mut home) = (editor.shown()?, read_home(setup)?);
+fn rename(editor: &mut Editor, _: &mut Viewing, Place { kind, name }: Place) -> Result<&'static str, Problem> {
+    let (part, mut home) = (editor.shown()?, home(kind, &name)?);
     match part.home().layer {
         // A file that isn't in any project stays in its folder.
         Layer::Beside => home = Home { layer: Layer::Beside, path: home.name().to_owned() },
         Layer::Unofficial => home.layer = Layer::Unofficial,
         Layer::Project | Layer::Official => {}
     }
-    editor.rename(part.id(), home).map(|()| Done::said("The file follows when you save"))
+    editor.rename(part.id(), home).map(|()| "The file follows when you save")
 }
 
-fn revert(editor: &mut Editor, _: &mut Viewing) -> Outcome {
-    editor.revert(editor.shown()?.id())?;
-    Ok(Done::said("The part is as it was saved. Undo brings your changes back"))
-}
-
-fn step(editor: &mut Editor, by: usize) -> Outcome {
+fn step(editor: &mut Editor, by: usize) -> Result<(), Problem> {
     let next = (editor.active + by) % editor.parts().len().max(1);
     if let Some(id) = editor.parts().get(next).map(Part::id) {
         editor.show(id);
     }
-    Ok(Done::default())
+    Ok(())
 }
 
-fn shift(editor: &mut Editor, to: fn(usize) -> usize) -> Outcome {
+fn shift(editor: &mut Editor, to: fn(usize) -> usize) -> Result<(), Problem> {
     editor.move_part(editor.shown()?.id(), to(editor.active));
-    Ok(Done::default())
+    Ok(())
 }
 
-fn subfile(editor: &mut Editor, _: &mut Viewing, setup: &Setup) -> Outcome {
-    let (part, home) = (editor.shown()?, read_home(setup)?);
+fn subfile(editor: &mut Editor, _: &mut Viewing, Subfile { kind, name, cut }: Subfile) -> Result<(), Problem> {
+    let (part, home) = (editor.shown()?, home(kind, &name)?);
     let id = part.id();
     let extracted = extract(part.document(), &part.selection().lines, &editor.author, home.kind(), home.name());
     let extracted = extracted.ok_or(Problem::NothingSelected)?;
     editor.create(home, extracted.document)?;
-    if setup["cut"] == "true" {
-        editor.edit_part(id, &extracted.edit, Step::New)?;
-    }
-    Ok(Done::default())
+    if cut { editor.edit_part(id, &extracted.edit, Step::New) } else { Ok(()) }
 }
 
 /// Every file of a block is opened or gets its new content, but nothing is saved.
-fn compile_subfiles(editor: &mut Editor, _: &mut Viewing) -> Outcome {
+fn compile_subfiles(editor: &mut Editor, _: &mut Viewing) -> Result<String, Problem> {
     let (count, wrong) = editor.update_subfiles(true)?;
     let lines = wrong.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
     let wrong = match (count, lines.as_str()) {
@@ -352,16 +276,11 @@ fn compile_subfiles(editor: &mut Editor, _: &mut Viewing) -> Outcome {
         (_, "") => String::new(),
         (_, lines) => format!(". The blocks in these lines can't be read: {lines}"),
     };
-    Ok(Done::said(format!("{count} subfile{} updated, not saved yet{wrong}", if count == 1 { "" } else { "s" })))
+    Ok(format!("{} updated, not saved yet{wrong}", super::counted(count, "subfile", "subfiles")))
 }
 
-fn copy(editor: &mut Editor, _: &mut Viewing, setup: &Setup) -> Outcome {
-    let with = Copying::read(&setup["with"], &Copying::KIND).ok_or_else(|| wrong("with"))?;
-    page(Request::CopyToUnofficial(editor.shown()?.id(), with))
-}
-
-fn review(_: &mut Editor, _: &mut Viewing, setup: &Setup) -> Outcome {
-    let name = setup["name"].trim().to_lowercase().replace('\\', "/");
+fn review(_: &mut Editor, _: &mut Viewing, Review { name, keep }: Review) -> Result<Request, Problem> {
+    let name = name.trim().to_lowercase().replace('\\', "/");
     let name = name.rsplit('/').next().unwrap_or_default();
     let name = name.strip_suffix(".dat").unwrap_or(name);
     crate::check_name(name)?;
@@ -369,5 +288,5 @@ fn review(_: &mut Editor, _: &mut Viewing, setup: &Setup) -> Outcome {
     if name.len() > 64 {
         return Err(WrongName::NotAllowed(name).into());
     }
-    page(Request::Review { name, is_kept: setup["keep"] == "true" })
+    Ok(Request::Review { name, is_kept: keep })
 }

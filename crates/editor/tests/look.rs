@@ -42,7 +42,7 @@ fn any_mixture_is_a_colour() {
     editor.show(part);
     let lines: BTreeSet<_> =
         editor.part().into_iter().flat_map(|part| part.document().lines()).map(|line| line.id()).collect();
-    assert!(editor.select(Selection { lines, ..Selection::default() }).is_ok());
+    assert!(editor.select(Selection::of_lines(lines)).is_ok());
     assert!(editor.colour_selection(Colour::Direct([0x1A, 0x2B, 0x3C])).is_ok());
     let texts: Vec<_> =
         editor.part().into_iter().flat_map(|part| part.document().lines()).map(|line| line.text()).collect();

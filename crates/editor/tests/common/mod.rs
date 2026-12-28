@@ -51,8 +51,8 @@ impl Bench {
 
     /// Selects lines by their positions.
     pub fn select(&mut self, lines: &[usize]) {
-        let lines = lines.iter().map(|at| self.line(*at)).collect();
-        self.editor.select(Selection { lines, ..Selection::default() }).unwrap();
+        let selection = Selection::of_lines(lines.iter().map(|at| self.line(*at)));
+        self.editor.select(selection).unwrap();
     }
 
     pub fn select_points(&mut self, points: &[Point]) {

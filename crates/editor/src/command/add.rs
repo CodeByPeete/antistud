@@ -2,7 +2,7 @@ use ldraw::ShapeKind;
 use tools::{Kind, Selection, Settings, settings};
 
 use super::Action::{Ask, Choose};
-use super::{Command, Done, Form, Group, always, has_part};
+use super::{Command, Form, Group, always, has_part};
 use crate::{Adding, Addition, Editor, Problem, Viewing};
 
 /// Starts to add shapes of a kind by pressing points.
@@ -27,11 +27,8 @@ table! {
     "add-distance" "Measure distances" ["Create a new distance meter…"] ["D"] has_part, adds!(Distance);
     "add-angle" "Measure angles" ["Create a new angle protractor…"] ["P"] has_part, adds!(Protractor);
     "add-subpart" "Add a subpart" ["Create a Subpart"] [] has_part,
-        Ask(form!(Subpart, |_| Subpart::default(), |editor, viewing, Subpart { file }| {
-            if !file.is_empty() {
-                start(editor, viewing, Addition::Subpart(file))?;
-            }
-            Ok(Done::default())
+        Ask(form!(Subpart, |editor, viewing, Subpart { file }| {
+            if file.is_empty() { Ok(()) } else { start(editor, viewing, Addition::Subpart(file)) }
         }));
     "turn-new-surfaces" "New surfaces show their back" ["Toggle BFC Winding (for new surfaces)"] [] always,
         choose!(|viewing| viewing.rules.turns_away);

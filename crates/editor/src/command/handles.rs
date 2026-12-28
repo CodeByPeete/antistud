@@ -2,7 +2,7 @@ use mesh::{Matrix, Placement, Vector};
 use tools::pivot::Spot;
 use tools::{Axes, SnapSize};
 
-use super::Action::{Choose, Edit, Look};
+use super::Action::{Choose, Do, Look};
 use super::{Command, Group, always, has_part, has_selection};
 use crate::{Act, Editor, Handle, Problem, Viewing};
 
@@ -16,7 +16,7 @@ macro_rules! acts {
 /// Puts the pivot on something near it.
 macro_rules! near {
     ($spot:ident) => {
-        Edit(|editor, _| editor.move_pivot(Spot::$spot))
+        does!(|editor, _| editor.move_pivot(Spot::$spot))
     };
 }
 
@@ -28,11 +28,11 @@ table! {
     "act-scale" "Scale" ["Scale Mode"] ["4"] always, acts!(Scale);
     "act-all" "Move, rotate and scale" ["Combined Mode"] ["C"] always, acts!(All);
     "move-now" "Move with the pointer" [] ["G"] has_selection,
-        Edit(|editor, viewing| follow_pointer(editor, viewing, Act::Move, Handle::Move(Axes::ALL)));
+        does!(|editor, viewing| follow_pointer(editor, viewing, Act::Move, Handle::Move(Axes::ALL)));
     "rotate-now" "Rotate with the pointer" [] ["R"] has_selection,
-        Edit(|editor, viewing| follow_pointer(editor, viewing, Act::Rotate, Handle::Turn(Axes::ALL)));
+        does!(|editor, viewing| follow_pointer(editor, viewing, Act::Rotate, Handle::Turn(Axes::ALL)));
     "scale-now" "Scale with the pointer" [] ["S"] has_selection,
-        Edit(|editor, viewing| follow_pointer(editor, viewing, Act::Scale, Handle::Scale(Axes::ALL)));
+        does!(|editor, viewing| follow_pointer(editor, viewing, Act::Scale, Handle::Scale(Axes::ALL)));
     "step-x" "Arrow keys along x" ["Mode X"] ["F6"] always, choose!(|viewing| viewing.handling.axes => X);
     "step-y" "Arrow keys along y" ["Mode Y"] ["F7"] always, choose!(|viewing| viewing.handling.axes => Y);
     "step-z" "Arrow keys along z" ["Mode Z"] ["F8"] always, choose!(|viewing| viewing.handling.axes => Z);
@@ -42,13 +42,13 @@ table! {
     "step-xyz" "Arrow keys along all axes" ["Mode XYZ"] ["F12"] always,
         choose!(|viewing| viewing.handling.axes => Axes::ALL);
     "step-forward" "One step forward" [] ["ArrowUp", "ArrowRight"] has_selection,
-        Edit(|editor, viewing| step(editor, viewing, true, false));
+        does!(|editor, viewing| step(editor, viewing, true, false));
     "step-back" "One step back" [] ["ArrowDown", "ArrowLeft"] has_selection,
-        Edit(|editor, viewing| step(editor, viewing, false, false));
+        does!(|editor, viewing| step(editor, viewing, false, false));
     "copy-forward" "Copy one step forward" [] ["Ctrl+ArrowUp", "Ctrl+ArrowRight"] has_selection,
-        Edit(|editor, viewing| step(editor, viewing, true, true));
+        does!(|editor, viewing| step(editor, viewing, true, true));
     "copy-back" "Copy one step back" [] ["Ctrl+ArrowDown", "Ctrl+ArrowLeft"] has_selection,
-        Edit(|editor, viewing| step(editor, viewing, false, true));
+        does!(|editor, viewing| step(editor, viewing, false, true));
     "snap-fine" "Fine steps" ["Fine"] [] always, choose!(|viewing| viewing.snap.size => SnapSize::Fine);
     "snap-medium" "Medium steps" ["Medium"] [] always, choose!(|viewing| viewing.snap.size => SnapSize::Medium);
     "snap-coarse" "Coarse steps" ["Coarse"] [] always, choose!(|viewing| viewing.snap.size => SnapSize::Coarse);
@@ -57,26 +57,26 @@ table! {
     "usual-steps" "Usual steps of this size" ["Default Values for"] [] always,
         Look(|viewing| viewing.snap.reset(viewing.snap.size));
     "handles-follow" "Handles follow the selection" ["Reset manipulator"] ["Shift+R"] has_part,
-        Edit(|editor, _| editor.set_pivot(None));
+        does!(|editor, _| editor.set_pivot(None));
     "handles-to-middle" "Handles to the middle of the selection"
         ["Move the Manipulator to the Average Point of the Selection"] ["A"] has_part,
-        Edit(|editor, _| editor.set_pivot(Some(Placement { offset: editor.middle(), ..editor.pivot() })));
+        does!(|editor, _| editor.set_pivot(Some(Placement { offset: editor.middle(), ..editor.pivot() })));
     "handles-to-origin" "Handles to the origin" ["Move the Manipulator to Origin"] [] has_part,
-        Edit(|editor, _| editor.set_pivot(Some(Placement { offset: Vector::ZERO, ..editor.pivot() })));
+        does!(|editor, _| editor.set_pivot(Some(Placement { offset: Vector::ZERO, ..editor.pivot() })));
     "handles-to-axes" "Turn the handles to the axes of the part" ["Orientate the Manipulator to World"] [] has_part,
-        Edit(|editor, _| editor.set_pivot(Some(Placement::at(editor.pivot().offset))));
+        does!(|editor, _| editor.set_pivot(Some(Placement::at(editor.pivot().offset))));
     "reverse-x" "Turn the x handle round" ["Reverse the Manipulator X Axis"] [] has_part,
-        Edit(|editor, _| turn(editor, |[x, y, z]| [-x, y, z]));
+        does!(|editor, _| turn(editor, |[x, y, z]| [-x, y, z]));
     "reverse-y" "Turn the y handle round" ["Reverse the Manipulator Y Axis"] [] has_part,
-        Edit(|editor, _| turn(editor, |[x, y, z]| [x, -y, z]));
+        does!(|editor, _| turn(editor, |[x, y, z]| [x, -y, z]));
     "reverse-z" "Turn the z handle round" ["Reverse the Manipulator Z Axis"] [] has_part,
-        Edit(|editor, _| turn(editor, |[x, y, z]| [x, y, -z]));
+        does!(|editor, _| turn(editor, |[x, y, z]| [x, y, -z]));
     "swap-xy" "Swap the x and y handles" ["Swap the Manipulator X/Y Axes"] [] has_part,
-        Edit(|editor, _| turn(editor, |[x, y, z]| [y, x, z]));
+        does!(|editor, _| turn(editor, |[x, y, z]| [y, x, z]));
     "swap-xz" "Swap the x and z handles" ["Swap the Manipulator X/Z Axes"] [] has_part,
-        Edit(|editor, _| turn(editor, |[x, y, z]| [z, y, x]));
+        does!(|editor, _| turn(editor, |[x, y, z]| [z, y, x]));
     "swap-yz" "Swap the y and z handles" ["Swap the Manipulator Y/Z Axes"] [] has_part,
-        Edit(|editor, _| turn(editor, |[x, y, z]| [x, z, y]));
+        does!(|editor, _| turn(editor, |[x, y, z]| [x, z, y]));
     "handles-to-point" "Handles to the nearest point" ["Move the Manipulator to the Nearest Vertex"] [] has_part,
         near!(Point);
     "handles-to-edge" "Handles to the nearest edge" ["Move the Manipulator to the Nearest Edge"] [] has_part,
@@ -93,16 +93,16 @@ table! {
         ["Adjust the Manipulator to the Nearest Face Normal"] [] has_part, near!(FaceNormal);
     "handles-to-subpart" "Handles to the selected subpart"
         ["Move the Manipulator to the Origin of a selected Subfile"] [] has_subpart,
-        Edit(|editor, _| editor.set_pivot_on_subpart());
-    "subpart-to-handles" "Selected subpart to the handles" ["Move a selected Subfile to the Manipulator"] [] has_subpart,
-        Edit(|editor, _| put_subpart(editor, true));
+        does!(|editor, _| editor.set_pivot_on_subpart());
+    "subpart-to-handles" "Selected subpart to the handles" ["Move a selected Subfile to the Manipulator"] []
+        has_subpart, does!(|editor, _| put_subpart(editor, true));
     "unscaled-subpart-to-handles" "Selected subpart to the handles, without its scale"
         ["Move a selected Subfile to the Manipulator (hold Ctrl to reset the scaling)"] [] has_subpart,
-        Edit(|editor, _| put_subpart(editor, false));
+        does!(|editor, _| put_subpart(editor, false));
     "look-along-handles" "Look along the handles" ["Move the Camera to the Manipulator Position"] [] has_part,
-        Edit(look_along);
+        does!(look_along);
     "turn-around-surface" "Turn the view around the surface behind the handles" ["Adjust the Rotation Center"] []
-        has_part, Edit(turn_around_surface);
+        has_part, does!(turn_around_surface);
     "move-neighbours" "Neighbours follow" ["Move Adjacent Data"] ["B"] always,
         choose!(|viewing| viewing.handling.takes_neighbours);
     "global-axes" "Handles along the axes of the part" ["Global", "Local"] [] always,

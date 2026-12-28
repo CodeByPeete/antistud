@@ -65,7 +65,7 @@ impl Editor {
 
     /// Selects a line and nothing else.
     pub fn select_line(&mut self, line: LineId) -> Result<(), Problem> {
-        self.select(Selection { lines: [line].into(), ..Selection::default() })
+        self.select(Selection::of_lines([line]))
     }
 
     /// Changes the picture that is worked on.

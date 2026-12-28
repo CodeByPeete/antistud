@@ -31,7 +31,7 @@ fn part(job: &Job) -> Document {
 /// What a tool makes of a part when all lines of a kind are selected; the part itself if the tool refuses.
 fn made(tool: &str, document: &Document, setup: &Setup, is_selected: impl Fn(&Meaning) -> bool) -> Document {
     let selected = document.lines().filter(|line| is_selected(line.meaning()));
-    let selection = Selection { lines: selected.map(|line| line.id()).collect(), ..Selection::default() };
+    let selection = Selection::of_lines(selected.map(|line| line.id()));
     let input = Input {
         document,
         file: None,

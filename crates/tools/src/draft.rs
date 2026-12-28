@@ -370,8 +370,8 @@ impl Draft {
 
     /// Selects the lines of these shapes afterwards.
     pub fn selecting(&self, ids: impl IntoIterator<Item = ShapeId>) -> Select {
-        let lines = ids.into_iter().filter_map(|id| self.get(id)?.line()).collect();
-        Select::These(Selection { lines, ..Selection::default() })
+        let lines = ids.into_iter().filter_map(|id| self.get(id)?.line());
+        Select::These(Selection::of_lines(lines))
     }
 
     /// What has to change in the part, and what is selected afterwards.

@@ -88,13 +88,13 @@ fn changed(tool: &str, part: &str, files: &[(&str, &str)], selected: usize, word
     for (name, text) in files {
         library.insert(FileKey::new(Layer::Project, name), Document::parse(text));
     }
-    let lines = document.lines().take(selected).map(|line| line.id()).collect();
+    let lines = document.lines().take(selected).map(|line| line.id());
     let input = Input {
         document: &document,
         file: None,
         library: &library,
         palette: &Palette::default(),
-        selection: &Selection { lines, ..Selection::default() },
+        selection: &Selection::of_lines(lines),
         hidden: &Selection::default(),
         place: Place::End,
         fonts: &Fonts::default(),
@@ -603,7 +603,7 @@ fn slice_and_join() {
         if pieces.inserted.is_empty() {
             continue;
         }
-        let selection = Selection { lines: pieces.inserted.into_iter().collect(), ..Selection::default() };
+        let selection = Selection::of_lines(pieces.inserted);
         let words = setup(vec![("scope", "selection".to_owned())]);
         let empty = Selection::default();
         let output = common::run_on(

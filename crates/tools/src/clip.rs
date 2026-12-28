@@ -121,7 +121,7 @@ impl Clip {
 
     /// The same somewhere else. Nothing if nothing in it can move.
     pub fn moved(&self, by: &Placement<Decimal>, tidy: Tidy) -> Option<Self> {
-        let all = Selection { lines: self.0.lines().map(|line| line.id()).collect(), ..Selection::default() };
+        let all = Selection::of_lines(self.0.lines().map(|line| line.id()));
         let mut grip = Grip::new(&self.0, &all, tidy);
         let applied = (!grip.is_empty()).then(|| self.0.apply(&grip.moved(by)).ok())?;
         applied.map(|applied| Self(applied.document))

@@ -24,7 +24,7 @@ impl Editor {
         step: Step,
     ) -> Result<(), Problem> {
         let takes_neighbours = viewing.handling.takes_neighbours;
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let old = self.shape(line)?.points().get(at).copied().ok_or(Problem::NothingMoves)?;
         let (from, mut selection) = (VertexKey::new(old), part.selection().clone());
         let changes = part.document().lines().filter_map(|other| {
@@ -53,7 +53,7 @@ impl Editor {
 
     /// Puts the one point that is selected somewhere else, in every line that uses it.
     pub fn move_point(&mut self, to: Point) -> Result<(), Problem> {
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         if !part.selection().is_one_point() {
             return Err(Problem::NothingSelected);
         }
@@ -62,13 +62,13 @@ impl Editor {
         if grip.is_empty() {
             return Err(Problem::NothingMoves);
         }
-        let selection = Selection { points: keyed([to]), ..Selection::default() };
+        let selection = Selection::of_points([to]);
         self.edit(&grip.changed(false, |_| to, |whole| whole.placement), Select::These(selection), Step::New)
     }
 
     /// Puts a used file somewhere else, turned and stretched as this says. It must not become flat.
     pub fn set_placement(&mut self, line: LineId, placement: &Placement<Decimal>, step: Step) -> Result<(), Problem> {
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let Some(Meaning::Reference(reference)) = part.document().line(line).map(|line| line.meaning()) else {
             return Err(Problem::NothingMoves);
         };
@@ -113,7 +113,7 @@ impl Editor {
     }
 
     fn shape(&self, line: LineId) -> Result<&Shape, Problem> {
-        let line = self.part().ok_or(Problem::NoPart)?.document().line(line);
+        let line = self.shown()?.document().line(line);
         line.and_then(|line| line.meaning().shape()).map(|shape| &**shape).ok_or(Problem::NothingMoves)
     }
 }

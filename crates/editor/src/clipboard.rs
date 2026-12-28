@@ -9,7 +9,7 @@ use crate::{Editor, Problem, Step, Viewing};
 impl Editor {
     /// What is selected as lines that can go anywhere.
     pub(crate) fn selected_lines(&self) -> Result<Clip, Problem> {
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         Ok(Clip::selected(part.document(), part.file(), self.library(), part.selection()))
     }
 
@@ -22,7 +22,7 @@ impl Editor {
 
     /// Deletes what is selected, and shapes of which all points are selected, or even one if neighbours follow.
     pub fn delete(&mut self, viewing: &Viewing) -> Result<(), Problem> {
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let (document, selection) = (part.document(), part.selection());
         if selection.is_empty() {
             return Err(Problem::NothingSelected);
@@ -60,7 +60,7 @@ impl Editor {
             return Err(Problem::NothingCopied);
         }
         self.edit(&Change::Insert(self.place(), lines).into(), Select::Added, Step::New)?;
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let mut selection = part.selection().clone();
         selection.lines.retain(|id| part.document().line(*id).is_some_and(|line| Drawn::of(line.meaning()).is_some()));
         self.select(selection)

@@ -396,7 +396,7 @@ impl Part {
     pub(crate) fn selected_after(&mut self, select: Select, added: &[LineId]) -> Selection {
         match select {
             Select::Same => self.selection().clone(),
-            Select::Added => Selection { lines: added.iter().copied().collect(), ..Selection::default() },
+            Select::Added => Selection::of_lines(added.iter().copied()),
             Select::These(selection) => {
                 self.marked = selection.lines.iter().copied().collect();
                 selection

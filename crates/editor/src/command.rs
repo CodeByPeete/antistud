@@ -1,9 +1,30 @@
 /// Commands of a group. Each one is a row: its name, its title, what it was called in the original program, its keys,
-/// when it can be used, and its [`Action`].
+/// the group it belongs to if that is `in` another one, when it can be used, and its [`Action`].
 macro_rules! table {
-    ($group:ident; $($id:literal $title:literal $formerly:tt $keys:tt $ready:expr, $action:expr;)*) => {
-        pub(super) const COMMANDS: &[Command] =
-            &[$(Command::new(Group::$group, $id, $title, $action).was(&$formerly).on(&$keys).when($ready),)*];
+    ($group:ident; $(
+        $id:literal $title:literal $formerly:tt $keys:tt $(in $other:ident)? $ready:expr, $action:expr;
+    )*) => {
+        pub(super) const COMMANDS: &[Command] = &[$(Command {
+            id: $id,
+            title: $title,
+            formerly: &$formerly,
+            group: table!(@ $group $($other)?),
+            keys: &$keys,
+            ready: $ready,
+            action: $action,
+        },)*];
+    };
+    (@ $group:ident) => { Group::$group };
+    (@ $group:ident $other:ident) => { Group::$other };
+}
+
+/// Does something. Whatever becomes a [`Done`] can come of it.
+macro_rules! does {
+    ($run:expr) => {
+        Do(|editor, viewing| {
+            let run: fn(&mut crate::Editor, &mut crate::Viewing) -> Result<_, crate::Problem> = $run;
+            Ok(run(editor, viewing)?.into())
+        })
     };
 }
 
@@ -26,18 +47,22 @@ macro_rules! choose {
     };
 }
 
-/// What a command can be told, as settings of some type: what they say at first, and what is done with them.
+/// What a command can be told, as settings of some type: what they say at first, if that isn't what is usual for them,
+/// and what is done with them.
 macro_rules! form {
+    ($settings:ty, $run:expr) => {
+        form!($settings, |_, _| <$settings>::default(), $run)
+    };
     ($settings:ty, $usual:expr, $run:expr) => {
         Form {
             fields: <$settings>::FIELDS,
-            usual: |_, viewing| {
-                let usual: fn(&Viewing) -> $settings = $usual;
-                usual(viewing).write()
+            usual: |editor, viewing| {
+                let usual: fn(&crate::Editor, &crate::Viewing) -> $settings = $usual;
+                usual(editor, viewing).write()
             },
             run: |editor, viewing, setup| {
-                let run: fn(&mut Editor, &mut Viewing, $settings) -> Result<Done, Problem> = $run;
-                run(editor, viewing, <$settings>::read(setup)?)
+                let run: fn(&mut crate::Editor, &mut crate::Viewing, $settings) -> Result<_, crate::Problem> = $run;
+                Ok(run(editor, viewing, <$settings>::read(setup)?)?.into())
             },
         }
     };
@@ -105,9 +130,8 @@ pub enum Group {
 
 #[derive(Clone, Copy, Debug)]
 enum Action {
+    /// Made by [`does!`].
     Do(fn(&mut Editor, &mut Viewing) -> Result<Done, Problem>),
-    /// Has nothing to tell, as one sees what it did.
-    Edit(fn(&mut Editor, &mut Viewing) -> Result<(), Problem>),
     /// Only changes how the user looks at parts.
     Look(fn(&mut Viewing)),
     /// Chooses or switches something. See [`choose!`].
@@ -249,13 +273,34 @@ tools::choice! {
     }
 }
 
-impl Done {
-    fn said(message: impl Into<String>) -> Self {
-        Self { message: Some(message.into()), request: None }
+/// Nothing to tell, as one sees what it did.
+impl From<()> for Done {
+    fn from((): ()) -> Self {
+        Self::default()
     }
+}
 
-    const fn asked(request: Request) -> Self {
+impl From<Request> for Done {
+    fn from(request: Request) -> Self {
         Self { message: None, request: Some(request) }
+    }
+}
+
+impl From<String> for Done {
+    fn from(message: String) -> Self {
+        Self { message: Some(message), request: None }
+    }
+}
+
+impl From<&str> for Done {
+    fn from(message: &str) -> Self {
+        message.to_owned().into()
+    }
+}
+
+impl<T: Into<Self>> From<Option<T>> for Done {
+    fn from(something: Option<T>) -> Self {
+        something.map(Into::into).unwrap_or_default()
     }
 }
 
@@ -271,11 +316,21 @@ fn has_selection(editor: &Editor) -> bool {
     editor.part().is_some_and(|part| !part.selection().is_empty())
 }
 
+/// Whether there are selected lines.
+fn has_lines(editor: &Editor) -> bool {
+    editor.part().is_some_and(|part| !part.selection().lines.is_empty())
+}
+
 /// Everything the user can do.
 pub fn commands() -> impl Iterator<Item = Command> {
-    let tool = |tool: &'static Tool| {
-        let command = Command::new(Group::Tool, tool.id, tool.title, Action::Try(tool));
-        command.was(tool.formerly).when(|editor| editor.part().is_some())
+    let tool = |tool: &'static Tool| Command {
+        id: tool.id,
+        title: tool.title,
+        formerly: tool.formerly,
+        group: Group::Tool,
+        keys: &[],
+        ready: has_part,
+        action: Action::Try(tool),
     };
     let groups = [
         file::COMMANDS,
@@ -293,20 +348,9 @@ pub fn commands() -> impl Iterator<Item = Command> {
 }
 
 impl Command {
-    const fn new(group: Group, id: &'static str, title: &'static str, action: Action) -> Self {
-        Self { id, title, formerly: &[], group, keys: &[], ready: |_| true, action }
-    }
-
-    const fn was(self, formerly: &'static [&'static str]) -> Self {
-        Self { formerly, ..self }
-    }
-
-    const fn on(self, keys: &'static [&'static str]) -> Self {
-        Self { keys, ..self }
-    }
-
-    const fn when(self, ready: fn(&Editor) -> bool) -> Self {
-        Self { ready, ..self }
+    /// The command with this name.
+    pub fn named(id: &str) -> Result<Self, Problem> {
+        commands().find(|command| command.id == id).ok_or_else(|| Problem::UnknownCommand(id.to_owned()))
     }
 
     /// Whether only the window that has the files and the past can do it, see [`Mirror`](crate::Mirror).
@@ -332,7 +376,7 @@ impl Command {
     /// The values it can be given.
     pub const fn fields(&self) -> &'static [Field] {
         match &self.action {
-            Action::Do(_) | Action::Edit(_) | Action::Look(_) | Action::Choose { .. } | Action::Page(_) => &[],
+            Action::Do(_) | Action::Look(_) | Action::Choose { .. } | Action::Page(_) => &[],
             Action::Ask(form) | Action::With(form) => form.fields,
             Action::Try(tool) => tool.fields,
         }
@@ -352,9 +396,9 @@ impl Editor {
     /// Does what a command says. A tool only shows what it would do, see [`Editor::apply_tool`]. A command that has to
     /// know something asks for it, see [`Request::Ask`].
     pub fn run(&mut self, viewing: &mut Viewing, id: &str) -> Result<Done, Problem> {
-        let command = named(id)?;
+        let command = Command::named(id)?;
         if command.asks() {
-            return Ok(Done::asked(Request::Ask(command.id)));
+            return Ok(Request::Ask(command.id).into());
         }
         self.run_with(viewing, id, &Setup::new())
     }
@@ -362,18 +406,18 @@ impl Editor {
     /// Does what a command says, with everything it has to know. What is missing in `values` has its usual value.
     pub fn run_with(&mut self, viewing: &mut Viewing, id: &str, values: &Setup) -> Result<Done, Problem> {
         tracing::debug!(id, "command");
-        let command = named(id)?;
+        let command = Command::named(id)?;
         if let Some(id) = values.keys().find(|id| !command.fields().iter().any(|field| field.id == *id)) {
             return Err(WrongSetting { id: id.clone() }.into());
         }
         match command.action {
             Action::Do(run) => run(self, viewing),
-            Action::Edit(run) | Action::Choose { choose: run, .. } => run(self, viewing).map(|()| Done::default()),
+            Action::Choose { choose, .. } => choose(self, viewing).map(Done::from),
             Action::Look(look) => {
                 look(viewing);
                 Ok(Done::default())
             }
-            Action::Page(request) => Ok(Done::asked(request.clone())),
+            Action::Page(request) => Ok(request.clone().into()),
             Action::Ask(form) | Action::With(form) => {
                 let mut setup = (form.usual)(self, viewing);
                 setup.extend(values.clone());
@@ -386,8 +430,4 @@ impl Editor {
             }
         }
     }
-}
-
-fn named(id: &str) -> Result<Command, Problem> {
-    commands().find(|command| command.id == id).ok_or_else(|| Problem::UnknownCommand(id.to_owned()))
 }

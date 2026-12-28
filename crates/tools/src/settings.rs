@@ -428,6 +428,9 @@ macro_rules! choice {
         pub enum $name { $(#[doc = $label] $(#[$doc])* $value,)* }
 
         impl $name {
+            /// All of them.
+            pub const ALL: &'static [Self] = &[$(Self::$value,)*];
+
             /// The kind of a setting with this type.
             pub const KIND: $crate::Kind = $crate::Kind::Choice(
                 &[$($crate::Choice { id: $id, label: $label },)*]

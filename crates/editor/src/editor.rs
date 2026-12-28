@@ -412,7 +412,7 @@ impl Editor {
             || part.hidden().clone(),
             |hide| {
                 let added = hide.added.iter().filter_map(|at| answer.added.get(*at));
-                Selection { lines: hide.lines.iter().chain(added).copied().collect(), ..Selection::default() }
+                Selection::of_lines(hide.lines.iter().chain(added).copied())
             },
         );
         if answer.output.edit.is_empty() && hidden == *part.hidden() {

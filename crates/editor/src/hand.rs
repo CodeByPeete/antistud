@@ -4,7 +4,7 @@ use viewport::{Area, Camera, Frame, Held, Layout, Steering, SteeringKind, zoomed
 use decimal::Decimal;
 use ldraw::LineId;
 use mesh::{Placement, Vector};
-use tools::{Motion, Selection, keyed};
+use tools::{Motion, Selection};
 
 use crate::adding::{Pressed, Touch};
 use crate::stages::Shown;
@@ -448,7 +448,7 @@ impl Hand {
         let shown = sight.at(at).filter(|_| is_free && sight.handle_at(at).is_none())?;
         let zone = zone(&shown, at, None);
         let picked = if sight.viewing.adding.is_some() {
-            Selection { points: keyed(shown.points(sight.editor, sight.viewing, zone)), ..Selection::default() }
+            Selection::of_points(shown.points(sight.editor, sight.viewing, zone))
         } else {
             shown.pick(sight.editor, sight.viewing, zone)?
         };

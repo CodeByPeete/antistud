@@ -45,8 +45,13 @@ pub fn keyed(points: impl IntoIterator<Item = Point>) -> BTreeMap<VertexKey, Poi
 }
 
 impl Selection {
+    /// Whole lines alone.
+    pub fn of_lines(lines: impl IntoIterator<Item = LineId>) -> Self {
+        Self { lines: lines.into_iter().collect(), ..Self::default() }
+    }
+
     /// Points alone.
-    pub(crate) fn of_points(points: impl IntoIterator<Item = Point>) -> Self {
+    pub fn of_points(points: impl IntoIterator<Item = Point>) -> Self {
         Self { points: keyed(points), ..Self::default() }
     }
 

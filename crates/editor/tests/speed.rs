@@ -8,7 +8,7 @@ use decimal::Decimal;
 use editor::{Aim, Combine, Editor, Shown, Stage, Step, Theme, Viewing, Zone};
 use ldraw::{Change, Document, Place};
 use mesh::{Matrix, Placement, Vector};
-use tools::{Selection, keyed};
+use tools::Selection;
 use viewport::{Area, Camera, Covering, Frame, HitKind, Instance, Layer, Scene, Shot};
 
 /// The quickest of some tries, as others may use the machine too.
@@ -48,7 +48,7 @@ fn selecting_takes_no_time_in_unusual_parts() {
         editor.open("a.dat", None, Document::parse(&text));
         let lines: Vec<_> = editor.part().unwrap().document().lines().map(|line| line.id()).collect();
         for held in [1, 1_000, lines.len() / 2] {
-            let selection = Selection { lines: lines[..held].iter().copied().collect(), ..Selection::default() };
+            let selection = Selection::of_lines(lines[..held].iter().copied());
             for (id, setup) in [
                 ("select-same-plane", &[][..]),
                 ("select-alike", &[("same_direction", "true"), ("angle", "10")]),
@@ -165,11 +165,11 @@ fn large_parts_answer_within_a_frame() {
         ldraw::Meaning::Shape(shape) => Some(shape.points()[0]),
         _ => None,
     });
-    editor.select(Selection { points: keyed(point), ..Selection::default() }).unwrap();
+    editor.select(Selection::of_points(point)).unwrap();
     best("change a point in all lines", frame, || {
         editor.tie_point(point).unwrap();
     });
-    editor.select(Selection { points: keyed(point), ..Selection::default() }).unwrap();
+    editor.select(Selection::of_points(point)).unwrap();
     best("grab a point", frame, || editor.grab(&viewing).unwrap());
     let mut moved = 0;
     best("drag a point, check and paint", frame, || {

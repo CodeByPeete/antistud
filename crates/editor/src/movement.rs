@@ -16,7 +16,7 @@ impl Editor {
     /// Takes hold of what is selected, to move it.
     pub fn grab(&mut self, viewing: &Viewing) -> Result<(), Problem> {
         self.writable()?;
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let (document, selection, tidy) = (part.document(), part.selection(), viewing.snap.tidy());
         if selection.is_empty() {
             return Err(Problem::NothingSelected);
@@ -160,7 +160,7 @@ impl Editor {
 
     /// Puts the pivot on something near it.
     pub fn move_pivot(&mut self, spot: pivot::Spot) -> Result<(), Problem> {
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let shapes = self.shown_shapes(part);
         let around = pivot::Surroundings { shapes: &shapes, selection: part.selection() };
         let found = spot.find(&self.pivot(), &around);
@@ -169,7 +169,7 @@ impl Editor {
 
     /// Puts the pivot on a point of a surface: z like the surface and x along its shortest side.
     pub fn set_pivot_on(&mut self, line: LineId, inside: Option<u32>, at: Vector) -> Result<(), Problem> {
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let shapes = self.flattened(part, &[line].into());
         let surface = shapes.iter().find(|placed| placed.inside == inside);
         let pivot = surface.and_then(|surface| pivot::on_surface(surface, at.to()));
@@ -219,8 +219,8 @@ impl Editor {
         let placement = references.iter().find(|(id, _)| *id == line).map(|(_, placement)| *placement);
         let by = pivot::onto(&self.pivot(), &placement.ok_or(Problem::NothingSelected)?, keeps_scale);
         let by = by.ok_or(Problem::NothingMoves)?;
-        let part = self.part().ok_or(Problem::NoPart)?;
-        let selection = Selection { lines: references.iter().map(|(id, _)| *id).collect(), ..Selection::default() };
+        let part = self.shown()?;
+        let selection = Selection::of_lines(references.iter().map(|(id, _)| *id));
         let mut grip = Grip::new(part.document(), &selection, Tidy::Usual);
         if by == Placement::IDENTITY { Ok(()) } else { self.edit(&grip.moved(&by), Select::Same, Step::New) }
     }

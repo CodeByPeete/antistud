@@ -7,8 +7,7 @@ use tools::{Fonts, Input, Refusal, Selection, Tool};
 /// Sorts lines, of which some are selected. Gives the text and the texts of what is selected afterwards.
 fn sorted(text: &str, selected: &[usize], setup: &[(&str, &str)]) -> Result<(String, Vec<String>), Refusal> {
     let document = Document::parse(text);
-    let lines = selected.iter().map(|at| document.line_at(*at).unwrap().id()).collect();
-    let selection = Selection { lines, ..Selection::default() };
+    let selection = Selection::of_lines(selected.iter().map(|at| document.line_at(*at).unwrap().id()));
     let input = Input {
         document: &document,
         file: None,

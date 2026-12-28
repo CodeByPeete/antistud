@@ -62,7 +62,7 @@ fn talk(windows: &mut [Window; 2]) -> Outcome {
 
 fn select_line(window: &mut Window, at: usize) -> Outcome {
     let line = window.editor.part().and_then(|part| part.document().line_at(at)).map(|line| line.id());
-    Ok(window.editor.select(Selection { lines: line.into_iter().collect(), ..Selection::default() })?)
+    Ok(window.editor.select(Selection::of_lines(line))?)
 }
 
 fn selected(window: &Window) -> Vec<usize> {

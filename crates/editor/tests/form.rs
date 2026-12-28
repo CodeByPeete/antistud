@@ -5,7 +5,7 @@ use decimal::Decimal;
 use editor::{Editor, Problem, Viewing};
 use ldraw::{Document, FileKey, Layer, Point};
 use mesh::{Matrix, Placement, Vector};
-use tools::{Field, Selection, Tool, keyed};
+use tools::{Field, Selection, Tool};
 
 fn point(x: i32, y: i32, z: i32) -> Point {
     Vector([x, y, z].map(Decimal::from))
@@ -20,8 +20,8 @@ fn editor(text: &str) -> Editor {
 /// Selects the lines at these positions.
 fn select(editor: &mut Editor, at: &[usize]) {
     let document = editor.part().unwrap().document();
-    let lines = at.iter().map(|at| document.line_at(*at).unwrap().id()).collect();
-    editor.select(Selection { lines, ..Selection::default() }).unwrap();
+    let lines = at.iter().map(|at| document.line_at(*at).unwrap().id());
+    editor.select(Selection::of_lines(lines)).unwrap();
 }
 
 fn field(tool: &str, id: &str) -> &'static Field {
@@ -49,7 +49,7 @@ fn values_come_from_the_handles_the_selection_and_the_clipboard() {
     editor.set_pivot(Some(aside())).unwrap();
     select(&mut editor, &[0]);
     editor.copy(&viewing).unwrap();
-    editor.select(Selection { points: keyed([point(4, 5, 6)]), ..Selection::default() }).unwrap();
+    editor.select(Selection::of_points([point(4, 5, 6)])).unwrap();
 
     let offer = |tool, id, from| offered(&editor, &viewing, field(tool, id), from).unwrap();
     assert_eq!(offer("rotate", "frame", "Handles"), "1 2 3 0 1 0 -1 0 0 0 0 1");

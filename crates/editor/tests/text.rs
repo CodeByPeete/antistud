@@ -5,7 +5,7 @@ use decimal::Decimal;
 use editor::{Editor, Keys, Problem, Query, Span, Step, Tab, Viewing};
 use ldraw::{Author, Document, FileKey, HeaderField, IssueKind, Layer, Palette};
 use mesh::{Matrix, Placement, Vector};
-use tools::{Selection, keyed};
+use tools::Selection;
 
 const EDGE: &str = "2 24 0 0 0 1 0 0";
 const FACE: &str = "3 16 1 0 0 0 1 0 0 0 0";
@@ -85,8 +85,8 @@ fn commands_change_whole_lines() {
     assert_eq!(after(BOX, 0..1, &["inline-linked", "restore"]), BOX);
 
     let mut editor = editor(&["0 a", EDGE, "0 b", "0 BFC INVERTNEXT", BOX, "0 c", FACE].join("\n"));
-    let lines = [1, 4, 6].map(|at| editor.part().unwrap().document().line_at(at).unwrap().id()).into();
-    editor.select(Selection { lines, ..Selection::default() }).unwrap();
+    let lines = [1, 4, 6].map(|at| editor.part().unwrap().document().line_at(at).unwrap().id());
+    editor.select(Selection::of_lines(lines)).unwrap();
     editor.run(&mut Viewing::default(), "join-lines").unwrap();
     assert_eq!(text(&editor), ["0 a", EDGE, "0 BFC INVERTNEXT", BOX, FACE, "0 b", "0 c"].join("\n"));
     let selected = &editor.part().unwrap().selection().lines;
@@ -172,7 +172,7 @@ fn a_point_changes_in_all_lines() {
     // Selecting one point is enough, and selecting something else ends it.
     let mut open = editor(&part);
     let point = Vector([Decimal::ONE, Decimal::ZERO, Decimal::ZERO]);
-    open.select(Selection { points: keyed([point]), ..Selection::default() }).unwrap();
+    open.select(Selection::of_points([point])).unwrap();
     assert_eq!(open.part().unwrap().tied_points().len(), 4);
     open.put_cursor(3..4, 6).unwrap();
     assert!(open.part().unwrap().ties_point());
@@ -436,7 +436,7 @@ fn parts_and_their_lines_are_shown() {
     viewing.places.text = false;
     viewing.writing.tab = Tab::Problems;
     let point = Vector([Decimal::ONE, Decimal::ZERO, Decimal::ZERO]);
-    editor.select(Selection { points: keyed([point]), ..Selection::default() }).unwrap();
+    editor.select(Selection::of_points([point])).unwrap();
     let mut shown = || {
         editor.run(&mut viewing, "show-in-text").unwrap();
         assert!(viewing.places.text && viewing.writing.tab == Tab::Text);

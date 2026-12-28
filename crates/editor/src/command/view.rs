@@ -1,8 +1,8 @@
 use mesh::Vector;
 use viewport::{Direction, FaceMode, USUAL_SCALE, ViewCount, Viewpoint};
 
-use super::Action::{Choose, Do, Look};
-use super::{Command, Done, Group, Request, always};
+use super::Action::{Choose, Look, Page};
+use super::{Command, Group, Request, always};
 use crate::{LineStyle, TextSide, Viewing};
 
 /// How far a key moves the picture, in pixels.
@@ -70,8 +70,8 @@ table! {
     "more-text" "More room for the text" ["Expand Area"] [] always, Look(|viewing| viewing.places.share_text(0.95));
     "same-room" "Same room for views and text" ["Reset Area"] [] always,
         Look(|viewing| viewing.places.share_text(0.5));
-    "save-layout" "Save this layout" [] [] always, Do(|_, _| Ok(Done::asked(Request::SaveLayout)));
-    "convert-units" "Unit converter" ["Unit Converter"] [] always, Do(|_, _| Ok(Done::asked(Request::ConvertUnits)));
+    "save-layout" "Save this layout" [] [] always, Page(&Request::SaveLayout);
+    "convert-units" "Unit converter" ["Unit Converter"] [] always, Page(&Request::ConvertUnits);
     "faces-own" "Faces: own colours" ["No Backface Culling"] [] always, display!(faces FaceMode::Own);
     "faces-random" "Faces: random colours" ["Random Colours"] [] always, display!(faces FaceMode::RandomShapes);
     "faces-sides" "Faces: front and back" ["Green Frontfaces / Red Backfaces"] [] always,

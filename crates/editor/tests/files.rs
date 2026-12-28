@@ -146,7 +146,7 @@ fn the_subfile_command_opens_the_new_file_and_uses_it() -> Outcome {
     let whole = Document::read(&case("whole.dat")?);
     let part = editor.open_at(home(Layer::Project, "parts/example.dat"), whole);
     let lines = at(editor.parts()[0].document(), &[8, 12]);
-    editor.select(Selection { lines, ..Selection::default() })?;
+    editor.select(Selection::of_lines(lines))?;
     editor.run_with(&mut Viewing::default(), "subfile", &setup([("name", "piece")]))?;
     let made = editor.part().ok_or("no part")?;
     assert_eq!(made.home(), &home(Layer::Project, "parts/s/piece.dat"));
@@ -878,7 +878,7 @@ fn what_somebody_else_does_meanwhile_ends_carrying_and_moving() -> Outcome {
     editor.run(&mut viewing, "undo")?;
 
     let lines = at(editor.part().ok_or("no part")?.document(), &[1]);
-    editor.select(Selection { lines, ..Selection::default() })?;
+    editor.select(Selection::of_lines(lines))?;
     editor.grab(&Viewing::default())?;
     editor.drag(&mesh::Placement::at(to))?;
     editor.write(&[(0..1, vec!["0 theirs"])], Step::New)?;
@@ -926,7 +926,7 @@ fn a_line_with_a_texture_takes_a_colour() -> Outcome {
     let part = Document::parse("0 a\n0 !: 3 16 0 0 0 1 0 0 0 1 0\n 4  16 0 0 0 1 0 0 1 1 0 0 1 0");
     let lines = at(&part, &[1, 2]);
     editor.open_at(home(Layer::Project, "parts/a.dat"), part);
-    editor.select(Selection { lines, ..Selection::default() })?;
+    editor.select(Selection::of_lines(lines))?;
     editor.colour_selection(Colour::Code(4))?;
     let now = texts(editor.parts()[0].document());
     assert_eq!(now[1..], ["0 !: 3 4 0 0 0 1 0 0 0 1 0", " 4  4 0 0 0 1 0 0 1 1 0 0 1 0"]);

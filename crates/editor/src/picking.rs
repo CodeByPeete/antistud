@@ -4,7 +4,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use ldraw::{Drawn, LineId, Meaning, Point, Shape, ShapeKind};
 use mesh::Vector;
-use tools::{Kinds, Selecting, Selection, keyed};
+use tools::{Kinds, Selecting, Selection};
 use viewport::{Covering, Hit, HitKind, Layer, Scene, View};
 
 use crate::contents::kind_name;
@@ -150,7 +150,7 @@ impl Search<'_> {
             let is_changed = self.part.answer().is_some_and(|answer| answer.changed.contains(&line_of(hit).0));
             (!is_changed || hit.is_at(point.real())).then_some(point)
         });
-        Selection { points: keyed(points.copied()), ..Selection::default() }
+        Selection::of_points(points.copied())
     }
 
     /// Edges or surfaces.
@@ -233,7 +233,7 @@ impl Search<'_> {
                 lines
             }
         };
-        Selection { lines, ..Selection::default() }
+        Selection::of_lines(lines)
     }
 
     /// The shapes behind lines of the part that were hit.
@@ -275,7 +275,7 @@ pub(crate) fn is_whole(part: &Part, line: &LineId) -> bool {
 impl Editor {
     /// Selects what was picked in a view. That is a step for undo, unless something was undone that would be lost.
     pub fn select_by_hand(&mut self, viewing: &Viewing, picked: Selection, combine: Combine) -> Result<(), Problem> {
-        let part = self.part().ok_or(Problem::NoPart)?;
+        let part = self.shown()?;
         let mut before = if combine == Combine::Replace { Selection::default() } else { part.selection().clone() };
         // A picture behind the part is only worked on until something else is done.
         before.lines.retain(|line| !matches!(meaning(part, line), Some(Meaning::Backdrop(_))));
@@ -285,7 +285,7 @@ impl Editor {
         let mut gone = before.common(&picked);
         if combine == Combine::Add {
             gone.lines.retain(|line| is_whole(part, line));
-            gone = Selection { lines: gone.lines, ..Selection::default() };
+            gone = Selection::of_lines(gone.lines);
         }
         // No shape has only one point.
         let has_new_points = !picked.points.is_empty() && picked.points.len() + before.points.len() > 1;
@@ -323,9 +323,9 @@ impl Editor {
     }
 
     fn select_where(&mut self, is_wanted: impl Fn(&Meaning) -> bool) -> Result<(), Problem> {
-        let lines = self.part().ok_or(Problem::NoPart)?.document().lines();
-        let lines = lines.filter(|line| is_wanted(line.meaning())).map(|line| line.id()).collect();
-        self.select(Selection { lines, ..Selection::default() })
+        let lines = self.shown()?.document().lines();
+        let lines = lines.filter(|line| is_wanted(line.meaning())).map(|line| line.id());
+        self.select(Selection::of_lines(lines))
     }
 
     /// Selects something else as a step for undo, unless something was undone that would be lost.
