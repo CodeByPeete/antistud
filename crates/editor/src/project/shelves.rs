@@ -144,9 +144,12 @@ impl<S: Store> Shelves<S> {
         let there = files.into_iter().zip(contents).filter_map(|(file, content)| match content {
             Ok(content) => Some((file, Some(Document::read(&content)))),
             Err(StoreError::Missing(_)) => Some((file, None)),
-            Err(_) => None,
+            Err(error) => {
+                tracing::debug!(%error, "can't look into the file of an open part");
+                None
+            }
         });
-        there.filter(|(file, there)| there.as_ref() != Some(&file.known)).collect()
+        there.filter(|(file, there)| *there != file.known).collect()
     }
 
     /// The content of a file.

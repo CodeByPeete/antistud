@@ -12,7 +12,8 @@ use crate::{Editor, Part, PartId, Problem, Step};
 pub struct Filed {
     pub(crate) part: PartId,
     pub(crate) home: Home,
-    pub(crate) known: Document,
+    /// Nothing if it was gone.
+    pub(crate) known: Option<Document>,
 }
 
 /// What drafts are called: `draft-1.dat`, `draft-2.dat` and so on.
@@ -296,7 +297,7 @@ impl Editor {
         }
     }
 
-    /// Notes that a part has no file any more, so that all of it has to be saved.
+    /// Notes that a part belongs to no file any more, so that all of it has to be saved.
     pub fn note_gone(&mut self, id: PartId) {
         if let Ok(part) = self.get_mut(id) {
             part.note_gone();
@@ -306,27 +307,29 @@ impl Editor {
     /// The files of all open parts that anybody may change, for [`Shelves::changed`](super::Shelves::changed).
     pub fn filed(&self) -> Vec<Filed> {
         let filed = self.parts.iter().filter_map(|part| {
-            let home = part.saved().filter(|home| home.layer != Layer::Official)?.clone();
-            Some(Filed { part: part.id(), home, known: part.saved_document()?.clone() })
+            let home = part.followed().filter(|home| home.layer != Layer::Official)?.clone();
+            Some(Filed { part: part.id(), home, known: part.saved_document().cloned() })
         });
         filed.collect()
     }
 
     /// Takes what the file of a part says now, after another program may have changed it. A part with changes of its own
-    /// keeps them, and saving asks what to do. Without a file it isn't saved any more. Says whether something of the
-    /// part isn't in the file. If the part was saved since somebody looked, the news is old and means nothing.
+    /// keeps them, and saving asks what to do. Without a file it isn't saved, until the file comes back. Says whether
+    /// something of the part isn't in the file. If the part was saved since somebody looked, the news is old and means
+    /// nothing.
     pub fn note_file(&mut self, file: &Filed, there: Option<&Document>) -> Result<bool, Problem> {
         let part = self.get_mut(file.part)?;
-        let is_same = part.saved_document().is_some_and(|known| known.is_same(&file.known));
-        if part.saved() != Some(&file.home) || !is_same {
+        let is_same = match (part.saved_document(), &file.known) {
+            (Some(now), Some(known)) => now.is_same(known),
+            (now, known) => now.is_none() && known.is_none(),
+        };
+        if part.followed() != Some(&file.home) || !is_same {
             return Ok(false);
         }
-        let Some(there) = there else {
-            part.note_gone();
-            return Ok(true);
-        };
-        if file_content(&file.known) == file_content(there) {
-            return Ok(false);
+        part.note_there(there.is_some());
+        let Some((there, known)) = there.zip(part.saved_document()) else { return Ok(true) };
+        if file_content(known) == file_content(there) {
+            return Ok(part.is_changed());
         }
         if part.is_changed() {
             return Ok(true);

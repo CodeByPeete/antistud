@@ -59,15 +59,23 @@ pub struct Part {
 pub(crate) struct Filing {
     /// Where its file is, or will be once it is saved.
     pub home: Home,
-    /// Where it is in a file. Nothing if it never was in one.
-    pub saved: Option<Home>,
+    pub file: File,
     /// What that file says, or how a part without one began.
     pub begun: Document,
 }
 
+/// The file that a part is in.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum File {
+    None,
+    There(Home),
+    /// Somebody took it away, but it may come back: many programs replace a file that way.
+    Away(Home),
+}
+
 impl Filing {
     pub fn is_same(&self, other: &Self) -> bool {
-        self.home == other.home && self.saved == other.saved && self.begun.is_same(&other.begun)
+        self.home == other.home && self.file == other.file && self.begun.is_same(&other.begun)
     }
 }
 
@@ -144,7 +152,11 @@ impl Part {
             id,
             file: home.key(),
             history: History::new(document.clone(), home.clone()),
-            filing: Filing { saved: is_saved.then(|| home.clone()), home, begun: document },
+            filing: Filing {
+                file: if is_saved { File::There(home.clone()) } else { File::None },
+                home,
+                begun: document,
+            },
             version: 0,
             last_point: None,
             trial: None,
@@ -185,7 +197,18 @@ impl Part {
 
     /// Where it is saved now.
     pub const fn saved(&self) -> Option<&Home> {
-        self.filing.saved.as_ref()
+        match &self.filing.file {
+            File::There(home) => Some(home),
+            File::None | File::Away(_) => None,
+        }
+    }
+
+    /// Where its file is, or was before somebody took it away.
+    pub(crate) const fn followed(&self) -> Option<&Home> {
+        match &self.filing.file {
+            File::There(home) | File::Away(home) => Some(home),
+            File::None => None,
+        }
     }
 
     pub(crate) const fn filing(&self) -> &Filing {
@@ -215,7 +238,7 @@ impl Part {
     /// Whether it is new and has nothing but its first header, so that nothing is lost with it.
     pub fn is_untouched(&self) -> bool {
         let draws = |line: &Arc<Line>| Drawn::of(line.meaning()).is_some();
-        self.is_new() && *self.document() == self.filing.begun && !self.document().lines().any(draws)
+        self.followed().is_none() && *self.document() == self.filing.begun && !self.document().lines().any(draws)
     }
 
     /// Whether it is new and has a name that the program made up.
@@ -277,8 +300,8 @@ impl Part {
 
     /// Whether its file is missing, has another name or says something else.
     pub fn is_changed(&self) -> bool {
-        let Filing { home, saved, begun } = &self.filing;
-        saved.as_ref() != Some(home) || !self.document().is_same(begun) && self.document() != begun
+        let Filing { home, begun, .. } = &self.filing;
+        self.saved() != Some(home) || !self.document().is_same(begun) && self.document() != begun
     }
 
     /// The tool that shows what it would do, if one does.
@@ -344,7 +367,7 @@ impl Part {
 
     /// Notes that there is a file with this content.
     pub(crate) fn note_saved(&mut self, home: Home, document: Document) {
-        (self.filing.saved, self.filing.begun) = (Some(home), document);
+        (self.filing.file, self.filing.begun) = (File::There(home), document);
     }
 
     /// Takes what another window knows about its file.
@@ -359,10 +382,17 @@ impl Part {
         self.filing.home = home;
     }
 
-    /// Notes that its file is gone, so all of it has to be saved.
+    /// Notes that it belongs to no file any more, so all of it has to be saved.
     pub(crate) fn note_gone(&mut self) {
-        if self.filing.saved.take().is_some() {
-            self.filing.begun = Document::default();
+        if self.followed().is_some() {
+            (self.filing.file, self.filing.begun) = (File::None, Document::default());
+        }
+    }
+
+    /// Notes whether its file is there now. Until it comes back all of the part has to be saved.
+    pub(crate) fn note_there(&mut self, is_there: bool) {
+        if let Some(home) = self.followed().cloned() {
+            self.filing.file = if is_there { File::There(home) } else { File::Away(home) };
         }
     }
 

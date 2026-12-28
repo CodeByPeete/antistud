@@ -307,7 +307,7 @@ fn a_part_whose_file_is_gone_is_worth_saving() -> Outcome {
     let mut viewing = Viewing::default();
     editor.run_with(&mut viewing, "new", &setup([("name", "empty")]))?;
     let new = editor.part().ok_or("no part")?.id();
-    assert!(editor.filed().is_empty());
+    assert_eq!(editor.filed().len(), 1, "only the other one may come back");
     editor.note_gone(new);
     assert!(editor.part().is_some_and(Part::is_untouched));
     assert_eq!(editor.run(&mut viewing, "save-all")?.request, Some(Request::Save(vec![notes])));
@@ -832,6 +832,29 @@ fn a_file_that_is_written_while_somebody_looks_is_there() -> Outcome {
         meanwhile(shelves.look(None), || pollster::block_on(written.write(&late, b"0 late")).unwrap_or_default());
     assert!(news.gone.is_empty());
     assert!(shelves.find(&late.key()).is_some());
+    Ok(())
+}
+
+/// Many programs replace a file by taking it away first.
+#[test]
+fn a_part_whose_file_comes_back_follows_it_again() -> Outcome {
+    let says = |mine: bool, there: &str| {
+        let mut editor = Editor::new();
+        editor.open_at(home(Layer::Project, "parts/a.dat"), Document::parse("0 old"));
+        editor.note_file(&editor.filed()[0], None)?;
+        if mine {
+            editor.write(&[(0..1, vec!["0 mine"])], Step::New)?;
+        }
+        let is_unsaved = editor.note_file(&editor.filed()[0], Some(&Document::parse(there)))?;
+        let part = editor.part().ok_or("no part")?;
+        assert!(!part.is_new());
+        assert_eq!(part.is_changed(), is_unsaved);
+        Ok::<_, Box<dyn Error>>((part.document().text(), is_unsaved))
+    };
+    assert_eq!(says(false, "0 old")?, ("0 old".into(), false));
+    assert_eq!(says(false, "0 new")?, ("0 new".into(), false));
+    assert_eq!(says(true, "0 old")?, ("0 mine".into(), true));
+    assert_eq!(says(true, "0 new")?, ("0 mine".into(), true));
     Ok(())
 }
 
