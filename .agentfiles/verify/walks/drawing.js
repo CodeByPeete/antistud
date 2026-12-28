@@ -27,17 +27,35 @@ async (page, url, pictures, table) => {
   const [one, other, empty] = [await colour(at(0, 5)), await colour(at(40, 5)), await colour(at(20, 5))];
   check('glass looks the same in any order', near(one, other, 1) && !near(one, empty, 20), { one, other, empty });
 
-  // proves: RND-072: what is about to be added is seen before it is there
+  // proves: RND-072: what is about to be added is seen before it is there. Like the original, the view that
+  // shows a part as in reality leaves it out.
+  await run('Faces: own colours');
   await page.keyboard.press('8'); await table.click(at(-60, 20)); await page.mouse.move(...at(60, 20)); await soon(200);
   await shot('adding'); check('a line that is about to be added', !near(await colour(at.exact(0, 20)), empty, 20), await colour(at.exact(0, 20)));
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
 
+  // Several views at once, each in its own place: what is seen in the middle of one is the part and not what is beside it.
+  await run('Faces: own colours'); await table.open('views.dat', 'parts/3001.dat'); await run('Four views'); await soon(800);
+  const middles = [];
+  for (const [side, height] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+    const { x, y, width, height: high } = await table.box('.scene');
+    const [middle, beside] = [[0, 0], [0.22, 0.18]].map(([dx, dy]) => [x + (side + dx) * width, y + (height + dy) * high]);
+    middles.push([await colour(middle), await colour(beside)]);
+  }
+  await shot('four'); check('each view in its place', middles.every(([middle, beside]) => !near(middle, beside, 20)), middles);
+  await page.getByRole('button', { name: 'Display' }).first().click(); await soon(800); await shot('previews');
+  const drawn = await page.locator('.modes canvas').evaluateAll((all) => all.map((canvas) =>
+    canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.filter((value, at) => at % 4 === 3 && value > 0).length / canvas.width / canvas.height));
+  check('small pictures of all styles', drawn.length > 10 && drawn.every((part) => part > 0.03), drawn);
+  await page.keyboard.press('Escape'); await run('One view');
+
   // Pictures to look at.
+  await run('Faces: as in reality'); await run('Light'); await soon(300); await shot('materials');
   await page.evaluate(() => localStorage.clear());
   for (const scheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: scheme }); await table.fresh();
     await table.open('head.dat', 'parts/3626cpx0.dat'); await run('Faces: as in reality'); await soon(600); await shot(`${scheme}-head`);
-    await table.open('brick.dat', 'parts/3001.dat'); await soon(500); await shot(`${scheme}-brick`);
+    await table.open('brick.dat', 'parts/3001.dat'); await run('Faces: own colours'); await soon(500); await shot(`${scheme}-brick`);
     await run('Points'); await run('Mesh lines'); await run('Stud logo'); await soon(300); await shot(`${scheme}-points`);
     await run('Points'); await run('Mesh lines'); await run('Axes'); await run('Rulers'); await run('Grid'); await soon(300); await shot(`${scheme}-axes`);
     await run('For glasses in red and cyan'); await soon(300); await shot(`${scheme}-glasses`);

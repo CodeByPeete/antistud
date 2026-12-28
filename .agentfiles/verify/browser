@@ -41,7 +41,8 @@ PY
     echo $! > "$state/sway.pid"
     timeout 10 bash -c "until [ -s '$state/port' ] && [ -S '$state/run/wayland-1' ]; do sleep 0.1; done"
     # Chrome shows only the graphics mode it draws its own window with, so each mode needs other settings.
-    [ "${2:-webgpu}" = webgpu ] && flags='"--enable-unsafe-webgpu","--enable-features=Vulkan"' || flags='"--disable-features=WebGPU"'
+    # With Vulkan its 2D canvases stay empty unless they are drawn without the chip.
+    [ "${2:-webgpu}" = webgpu ] && flags='"--enable-unsafe-webgpu","--enable-features=Vulkan","--disable-accelerated-2d-canvas"' || flags='"--disable-features=WebGPU"'
     cat > "$state/config.json" <<JSON
 {"browser":{"browserName":"chromium","launchOptions":{"channel":"chrome","headless":false,
   "args":["--ozone-platform=wayland","--ignore-gpu-blocklist",$flags],

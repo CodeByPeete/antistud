@@ -1,4 +1,8 @@
 //! Where surfaces meet, so that round ones can look round.
+//!
+//! Every file is looked at alone, so that all its uses share a model. Where two files join, light therefore depends on
+//! the points that the conditional lines at the border name, and half of the primitives name points of the plane that
+//! touches the round surface there instead of points of the next surface. Such joins stay visible as a faint crease.
 
 use std::collections::{HashMap, HashSet};
 

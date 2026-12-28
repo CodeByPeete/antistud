@@ -127,6 +127,8 @@ struct Seen<'a> {
 
 /// All that has to be sent for a picture, and how to choose from it.
 struct Work<'a> {
+    /// The width and the height of the picture.
+    size: [u32; 2],
     batches: Vec<Batch<'a>>,
     /// What is put together at once: everything, and then what the other eye sees at the same places.
     rounds: [Vec<Seen<'a>>; 2],
@@ -243,6 +245,7 @@ impl Drawing {
             (images, group(chip, &layouts.decal, resources))
         });
         Work {
+            size,
             instances: chip.filled(bytemuck::cast_slice(&load.rows), BufferUsages::VERTEX),
             frames: group(chip, &layouts.frame, vec![frames.resource()]),
             styles: group(chip, &layouts.style, vec![styles.resource()]),
@@ -341,15 +344,14 @@ impl Drawing {
 
             let load = if turn == 0 { EMPTY } else { LoadOp::Load };
             let mut pass = begin(commands, &canvas.result.view, None, None, load);
-            for seen in round {
-                seen.enter(&mut pass);
-                self.patterns(&mut pass, work, seen, turn == 0, true);
-                self.strokes(&mut pass, work, seen, &around, turn == 0);
+            each(&mut pass, canvas.size, round.iter(), |pass, seen| {
+                self.patterns(pass, work, seen, turn == 0, true);
+                self.strokes(pass, work, seen, &around, turn == 0);
                 pass.set_pipeline(&ways.below);
                 pass.set_bind_group(0, &part.read, &[]);
                 pass.draw(0..3, 0..1);
-                self.patterns(&mut pass, work, seen, is_last, false);
-            }
+                self.patterns(pass, work, seen, is_last, false);
+            });
         }
     }
 
@@ -367,8 +369,8 @@ impl Drawing {
         pass.set_index_buffer(self.corners.slice(..), IndexFormat::Uint32);
         pass.set_vertex_buffer(1, work.instances.slice(..));
         pass.set_bind_group(2, sheets, &[]);
-        for seen in round.iter().filter(|seen| seen.view.look.faces != FaceMode::Hidden) {
-            seen.enter(pass);
+        let round = round.iter().filter(|seen| seen.view.look.faces != FaceMode::Hidden);
+        each(pass, work.size, round, |pass, seen| {
             pass.set_bind_group(0, &work.frames, &[Uniforms::<FrameValues>::offset(seen.frame)]);
             for batch in work.seen_by(seen).filter(|batch| !only_clear || batch.opacity < u8::MAX) {
                 let Some(faces) = &batch.model.faces else { continue };
@@ -380,7 +382,7 @@ impl Drawing {
                 pass.set_vertex_buffer(0, faces.buffer.slice(..));
                 pass.draw_indexed(0..faces.count * 6, 0, batch.instances.clone());
             }
-        }
+        });
     }
 
     fn strokes(&self, pass: &mut RenderPass<'_>, work: &Work<'_>, seen: &Seen<'_>, sheets: &BindGroup, is_first: bool) {
@@ -411,12 +413,11 @@ impl Drawing {
 
     /// Brings the result to where it is wanted.
     fn show(&self, pass: &mut RenderPass<'_>, canvas: &Canvas, round: &[Seen<'_>]) {
-        for seen in round {
-            seen.enter(pass);
+        each(pass, canvas.size, round.iter(), |pass, seen| {
             pass.set_pipeline(&self.pipelines.shown[seen.way]);
             pass.set_bind_group(0, &canvas.result.read, &[]);
             pass.draw(0..3, 0..1);
-        }
+        });
     }
 }
 
@@ -440,13 +441,22 @@ impl<'a> Work<'a> {
     }
 }
 
-impl Seen<'_> {
-    fn enter(&self, pass: &mut RenderPass<'_>) {
-        let area = self.view.frame.area;
+/// Draws some views, each into its own place in a picture of this size.
+fn each<'s, 'v: 's>(
+    pass: &mut RenderPass<'_>,
+    [width, height]: [u32; 2],
+    views: impl Iterator<Item = &'s Seen<'v>>,
+    mut draw: impl FnMut(&mut RenderPass<'_>, &'s Seen<'v>),
+) {
+    for seen in views {
+        let area = seen.view.frame.area;
         pass.set_viewport(area.x as f32, area.y as f32, area.width as f32, area.height as f32, 0.0, 1.0);
-        let [x, y, width, height] = self.area;
+        let [x, y, width, height] = seen.area;
         pass.set_scissor_rect(x, y, width, height);
+        draw(pass, seen);
     }
+    // On WebGL2, wgpu copies only what is inside the last rectangle when it finishes a picture.
+    pass.set_scissor_rect(0, 0, width, height);
 }
 
 fn add(sum: &mut Lengths, more: Lengths) {

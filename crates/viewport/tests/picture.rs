@@ -676,6 +676,21 @@ fn some_things_are_seen_in_some_looks_only() {
     let [flat, smooth] = [round(false), round(true)];
     assert!(flat[0] == flat[1] && flat[1] == flat[2], "{flat:?}");
     assert!(smooth[1] > smooth[0] + 8 && smooth[1] > smooth[2] + 8, "{smooth:?}");
+
+    // The dark foot of a round mirror. Past its edge, which goes through a pixel, it would show the bright sky.
+    let foot = [0.05, 0.35, 0.65, 0.95].map(|part: f32| {
+        let mut face = square([0.0; 3], 4.0, [255; 4], 1);
+        face.finish = Finish::Chrome;
+        face.corners = face.corners.map(|corner| corner + Vector([0.0, part, 0.0]));
+        face.normals =
+            Some(face.corners.map(|corner| Vector(if corner[1] > 0.0 { [0.0, 1.0, 0.0] } else { [0.0, 1.0, -0.8] })));
+        let picture = drawn(
+            &scene(vec![face], vec![]),
+            &view(Camera::FRONT, Look { faces: FaceMode::Real, smooth: true, lit: true, ..look() }),
+        );
+        (30..50).map(|y| pixel(&picture, 50, y)[0]).max()
+    });
+    assert!(foot.iter().all(|brightest| *brightest < Some(60)), "{foot:?}");
 }
 
 /// Points before, on and behind a square, and a line that leaves it.

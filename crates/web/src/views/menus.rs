@@ -157,11 +157,15 @@ pub fn DisplayMenu() -> Element {
         }
         h3 { "Also show" }
         div { class: "two",
-            for command in editor::commands().filter(|command| command.id.starts_with("show-")) {
+            // Only what is on or off: other commands begin like this too, such as the one that shows everything again.
+            for (command, on) in editor::commands()
+                .filter(|command| command.id.starts_with("show-"))
+                .filter_map(|command| Some((command, command.is_on(&app.viewing.read())?)))
+            {
                 Switch {
                     key: "{command.id}",
                     label: command.title,
-                    on: command.is_on(&app.viewing.read()).unwrap_or_default(),
+                    on,
                     onchange: move |_| app.run(command.id),
                 }
             }
