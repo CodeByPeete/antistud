@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::ops::Range;
 use std::sync::{Arc, OnceLock};
@@ -427,13 +427,13 @@ impl Document {
             }
         } else {
             // What becomes of lines; nothing is left of those that go. Otherwise the last change counts.
-            let mut fates: HashMap<usize, Option<Arc<Line>>> = HashMap::new();
-            let say = |fates: &mut HashMap<usize, Option<Arc<Line>>>, at: usize, line: Arc<Line>| {
+            let mut fates: BTreeMap<usize, Option<Arc<Line>>> = BTreeMap::new();
+            let say = |fates: &mut BTreeMap<usize, Option<Arc<Line>>>, at: usize, line: Arc<Line>| {
                 if let fate @ Some(_) = fates.entry(at).or_insert_with(|| Some(line.clone())) {
                     *fate = Some(line);
                 }
             };
-            let mut arrivals: HashMap<usize, Vec<&String>> = HashMap::new();
+            let mut arrivals: BTreeMap<usize, Vec<&String>> = BTreeMap::new();
             for change in &edit.changes {
                 match change {
                     Change::Replace(id, text) => {
@@ -463,10 +463,12 @@ impl Document {
                 Arc::new(Line::new(id, text, ending, &mut Constants::default()))
             };
             let mut lines = Vec::with_capacity(self.lines.len() + arrivals.len());
-            for at in 0..=self.lines.len() {
-                lines.extend(arrivals.get(&at).into_iter().flatten().map(|text| create(text)));
-                let Some(line) = self.lines.get(at) else { break };
-                let Some(new) = fates.remove(&at) else {
+            let (mut fates, mut arrivals) = (fates.into_iter().peekable(), arrivals.into_iter().peekable());
+            for (at, line) in self.lines.iter().map(Some).chain([None]).enumerate() {
+                let new = arrivals.next_if(|(place, _)| *place == at);
+                lines.extend(new.into_iter().flat_map(|(_, texts)| texts).map(|text| create(text)));
+                let Some(line) = line else { break };
+                let Some((_, new)) = fates.next_if(|(place, _)| *place == at) else {
                     lines.push(line.clone());
                     continue;
                 };
