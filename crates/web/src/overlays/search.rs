@@ -120,7 +120,7 @@ pub fn Search() -> Element {
             div { class: "list",
                 for (at , found) in found().into_iter().enumerate() {
                     Row {
-                        key: "{found.icon} {found.name} {found.note}",
+                        key: "{found.goal:?}",
                         icon: found.icon,
                         text: found.name.clone(),
                         is_name: matches!(found.goal, Goal::File(_)),

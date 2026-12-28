@@ -72,7 +72,10 @@ async (page, url, pictures, start) => {
   const chunks = []; for await (const chunk of await (await copy).createReadStream()) chunks.push(chunk);
 
   // A file by its number, from the library. It can't be changed there, so saving makes an own one.
-  await page.keyboard.press('Control+k'); await page.getByRole('textbox', { name: 'Search' }).fill('3005'); await shot('files-search');
+  await page.keyboard.press('Control+k'); const words = page.getByRole('textbox', { name: 'Search' });
+  await words.fill('2-8sphe'); await page.waitForTimeout(200); await words.fill('2-8sphe.dat'); await page.waitForTimeout(200);
+  same('the same name and title in other folders', await page.getByRole('button', { name: /2-8sphe\.dat$/ }).count(), 3);
+  await words.fill('3005'); await shot('files-search');
   await page.getByRole('button', { name: 'Brick 1 x 1 3005.dat' }).click(); await tab('3005.dat').waitFor();
   check('its text', (await text()).startsWith('0 Brick  1 x  1\n0 Name: 3005.dat'));
   await page.goto(url + '?open=3024.dat'); await ready(); await tab('3024.dat').waitFor();

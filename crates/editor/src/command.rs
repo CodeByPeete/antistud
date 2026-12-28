@@ -103,7 +103,7 @@ use crate::{Editor, PartId, Problem, Viewing};
 
 /// Something the user can do. Menus, buttons, search, keys, the command line and agents all use this one list, see
 /// [`commands`].
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub struct Command {
     /// Its lasting name.
     pub id: &'static str,
@@ -373,6 +373,12 @@ impl PartialEq for Command {
 }
 
 impl Eq for Command {}
+
+impl std::fmt::Debug for Command {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.debug_tuple("Command").field(&self.id).finish()
+    }
+}
 
 impl Command {
     /// The one that tries a tool.
