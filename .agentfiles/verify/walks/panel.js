@@ -1,9 +1,10 @@
 // The panel for what is selected: a point, a shape, a subpart and a picture behind the part.
-async (page, url, pictures, table) => {
-  const { check, same, run, press, soon, shot, line, lines } = table;
+async (page, url, pictures, start) => {
+  const table = await start(), shot = (what) => table.shot(`panel-${what}`);
+  const { check, same, run, press, soon, line, lines } = table;
   const panel = page.locator('aside, .panel').last(), field = (name) => page.getByRole('textbox', { name, exact: true });
   const type = async (name, value) => { await field(name).fill(value); await field(name).press('Enter'); await soon(); };
-  await table.fresh(); await table.open('cube.dat', table.cube);
+  await table.openFile('cube.dat', table.cube);
   const at = await table.front();
   // proves: INT-357: a single point has fields, and moves in every line that uses it
   await page.keyboard.press('F2'); await table.click(at(20, 24)); await shot('point');
@@ -19,6 +20,7 @@ async (page, url, pictures, table) => {
   // proves: GEA-197 WRK-114: a copied point can be put somewhere else
   await table.click(at(20, 24)); await press('Copy'); await table.click(at(-20, 24)); await press('Paste');
   check('it asks before it joins', (await page.getByText('There is another point already.').count()) === 1);
+  await table.click(at(20, 24)); check('and only for that point', (await page.getByText('There is another point already.').count()) === 0);
   await page.keyboard.press('Escape'); same('nothing happened', await line(4), table.cube[4]);
   // proves: INT-097a: each change of a field is one step, and everything follows
   await page.keyboard.press('F3'); await table.click(at(10, 12)); await shot('shape');
@@ -27,9 +29,12 @@ async (page, url, pictures, table) => {
   await run('Undo'); same('one step back', await line(4), '4 14 -20 0 20 20 0 20 20 40 20 -20 24 20');
   same('the field follows', await field('Y of point 4').inputValue(), '24'); await run('Undo');
   await field('Y of point 3').focus(); await page.keyboard.press('ArrowUp'); await soon(); check('an arrow key goes one step', (await line(4)) !== table.cube[4]); await run('Undo');
+  // What is typed counts for the arrow keys before it is finished, and what is no number doesn't stay.
+  await field('Y of point 3').fill('30'); await page.keyboard.press('ArrowUp'); await soon(); check('from what is typed', /^3[01]/.test(await field('Y of point 3').inputValue()), await field('Y of point 3').inputValue()); await run('Undo');
+  await type('Y of point 3', '1+'); same('what is no number goes', await field('Y of point 3').inputValue(), '24'); same('and changes nothing', await line(4), table.cube[4]);
   await page.getByTitle('Show all colours').click(); await soon(); same('the colour leads to all colours', await page.getByRole('tab', { name: 'Colours' }).getAttribute('aria-selected'), 'true'); await page.getByRole('tab', { name: 'Parts' }).click();
   await page.locator('.cm-line').nth(6).click(); await soon(300); await type('Length', '50'); same('a length', await line(6), '0 !LPE DISTANCE 24 0 0 0 50 0 0'); await run('Undo');
-  await page.locator('.cm-line').nth(5).click(); await soon(300); await shot('subpart'); await type('X', '5'); same('a subpart', await line(5), '1 16 5 0 0 1 0 0 0 1 0 0 0 1 stud.dat'); await run('Undo');
+  await page.locator('.cm-line').nth(5).click(); await soon(300); await shot('subpart'); await type('Position X', '5'); same('a subpart', await line(5), '1 16 5 0 0 1 0 0 0 1 0 0 0 1 stud.dat'); await run('Undo');
   // proves: INT-100: a picture file is chosen and shown
   await page.evaluate(async () => {
     const canvas = document.createElement('canvas'); [canvas.width, canvas.height] = [40, 30]; const draw = canvas.getContext('2d');
@@ -45,5 +50,5 @@ async (page, url, pictures, table) => {
   same('all fields', await line(8), '0 !LPE PNG -40 1 30 10 5 15 40 30 front.png'); await shot('picture-placed');
   await run('Undo'); same('each is one step', await line(8), '0 !LPE PNG -40 1 30 10 5 15 40 1 front.png');
   await press('Delete'); same('it is gone', (await lines()).length, 8);
-  return table.out;
+  return table.done();
 }

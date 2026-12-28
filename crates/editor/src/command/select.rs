@@ -1,136 +1,105 @@
 use std::cmp::Reverse;
 
 use decimal::Decimal;
-use ldraw::{Colour, Drawn, LineId, Point, flatten};
-use mesh::VertexKey;
-use tools::{Growth, Kind, Kinds, Reach, Selecting, Selection, Settings, Unit, settings};
+use ldraw::{Colour, Drawn, LineId, Point};
+use tools::{Growth, Kind, Kinds, Reach, Selecting, Selection, Settings, Unit, keyed, settings};
 
-use super::view::{choice, switches, view};
-use super::{Action, Command, Done, Form, Group, always, has_part, has_selection};
+use super::Action::{Ask, Choose, Edit, Look, With};
+use super::{Command, Done, Form, Group, always, has_part, has_selection};
 use crate::picking::is_whole;
-use crate::{Aim, Editor, Problem};
-
-/// Commands around the selection.
-macro_rules! table {
-    ($(($ready:expr, $id:literal, $title:literal, [$($formerly:literal),*], [$($key:literal),*], $action:expr),)*) => {
-        pub(super) const COMMANDS: &[Command] = &[$(Command {
-            id: $id,
-            title: $title,
-            formerly: &[$($formerly),*],
-            group: Group::Select,
-            keys: &[$($key),*],
-            ready: $ready,
-            action: $action,
-            on: None,
-        },)*];
-    };
-}
-
-/// Changes something without asking.
-macro_rules! does {
-    (|$editor:pat_param, $viewing:pat_param| $change:expr) => {
-        Action::Do(|$editor, $viewing| {
-            $change;
-            Ok(Done::default())
-        })
-    };
-}
+use crate::{Aim, Editor, Problem, Viewing};
 
 /// Spreads the selection, with the stored options or others.
 macro_rules! grow {
-    ($reach:expr, |$growth:ident| $usual:expr) => {
-        Action::With(Form {
-            fields: Growth::FIELDS,
-            usual: |_, viewing| {
-                let $growth = viewing.growth;
-                $usual.write()
+    ($reach:ident) => {
+        grow!($reach, |viewing| viewing.growth)
+    };
+    ($reach:ident, |$viewing:ident| $usual:expr) => {
+        With(form!(Growth, |$viewing| $usual, |editor, viewing, growth| {
+            editor.select_as_step(editor.selecting()?.grown(Reach::$reach, viewing.kinds, &growth))?;
+            Ok(Done::default())
+        }))
+    };
+}
+
+/// Chooses what the pointer selects, which ends adding.
+macro_rules! aims {
+    ($aim:ident) => {
+        Choose {
+            is_on: |viewing| viewing.aim == Aim::$aim,
+            choose: |_, viewing| {
+                (viewing.aim, viewing.adding) = (Aim::$aim, None);
+                Ok(())
             },
-            run: |editor, viewing, setup| {
-                let growth = Growth::read(setup)?;
-                editor.select_as_step(editor.selecting()?.grown($reach, viewing.kinds, &growth))?;
-                Ok(Done::default())
-            },
-        })
+        }
     };
 }
 
 table! {
-    (has_part, "select-all", "Select everything", ["Select All"], ["Ctrl+A"],
-        does!(|editor, viewing| editor.select_as_step(editor.selecting()?.all(viewing.kinds, true))?)),
-    (has_part, "select-shown", "Select everything that is shown", ["All Shown"], [],
-        does!(|editor, viewing| editor.select_as_step(editor.selecting()?.all(viewing.kinds, false))?)),
-    (has_selection, "select-nothing", "Select nothing", ["Deselect All", "None"], ["Ctrl+Shift+A"],
-        does!(|editor, _| editor.select_as_step(Selection::default())?)),
-    (has_part, "select-inverse", "Select everything else", ["Inverse (Shown)"], [],
-        does!(|editor, viewing| editor.select_as_step(editor.selecting()?.inverse(viewing.kinds))?)),
-    (has_selection, "select-touching", "Select what touches", ["Touching"], ["Alt+T"],
-        grow!(Reach::Touching, |growth| growth)),
-    (has_selection, "select-connected", "Select what is connected", ["Connected"], ["Alt+C"],
-        grow!(Reach::Connected, |growth| growth)),
-    (has_part, "select-alike", "Select everything that fits the options", ["Everything"], [],
-        grow!(Reach::Alike, |growth| growth)),
-    (has_selection, "select-same-kind", "Select the same kind", ["Everything", "with Same Type"], [],
-        grow!(Reach::Alike, |growth| Growth { same_kind: true, ..growth })),
-    (has_selection, "select-same-plane", "Select the same plane", [], [],
-        does!(|editor, viewing| editor.select_as_step(editor.selecting()?.same_plane(viewing.kinds))?)),
-    (has_selection, "select-same-colour", "Select the same colour", ["All Shown with Same Colours"], [],
-        does!(|editor, viewing| editor.select_as_step(editor.selecting()?.same_colours(viewing.kinds, false))?)),
-    (has_selection, "select-same-colour-hidden", "Select the same colour, also what is hidden", ["All with Same Colours"], ["Ctrl+Alt+C"],
-        does!(|editor, viewing| editor.select_as_step(editor.selecting()?.same_colours(viewing.kinds, true))?)),
-    (has_part, "select-isolated", "Select points that nothing uses", ["Isolated Vertices"], [],
-        does!(|editor, _| editor.select_as_step(editor.selecting()?.isolated())?)),
-    (always, "select-options", "Options for selecting what touches, is connected or alike",
-        ["with Same Orientation", "with Specified Accuracy", "with Edge Adjacency", "Stop Selection at Edges"], [],
-        Action::Ask(Form {
-            fields: Growth::FIELDS,
-            usual: |_, viewing| viewing.growth.write(),
-            run: |_, viewing, setup| {
-                viewing.growth = Growth::read(setup)?;
-                Ok(Done::default())
-            },
-        })),
-    (has_part, "select-point", "Select a point by its coordinates", ["Select Single Vertex"], [],
-        Action::Ask(Form {
-            fields: Coordinates::FIELDS,
-            usual: |_, _| Coordinates::default().write(),
-            run: |editor, _, setup| select_point(editor, &Coordinates::read(setup)?),
-        })),
-    (has_part, "select-next", "Select the next line", ["Next Item"], [], does!(|editor, _| select_beside(editor, true)?)),
-    (has_part, "select-previous", "Select the previous line", ["Previous Item"], [], does!(|editor, _| select_beside(editor, false)?)),
-    (has_selection, "deselect-kind", "Deselect what the pointer looks for", [], [],
-        Action::With(Form {
-            fields: Dropping::FIELDS,
-            usual: |_, _| Dropping::default().write(),
-            run: |editor, viewing, setup| deselect(editor, viewing.aim, &Dropping::read(setup)?),
-        })),
-    (has_selection, "take-colour", "Take the colour of the selection for new shapes", ["Take Colour from Selection"], [],
-        does!(|editor, viewing| viewing.rules.colour = editor.selected_colour().unwrap_or(viewing.rules.colour))),
-    (always, "select-any-kind", "Any kind can be selected", ["All Types"], [], does!(|_, viewing| viewing.kinds = Kinds::ALL)),
-    (always, "select-no-kind", "No kind can be selected", ["Nothing"], [], does!(|_, viewing| viewing.kinds = Kinds::NONE)),
-    (has_selection, "hide", "Hide", ["Hide Selection"], ["Alt+H"], does!(|editor, _| editor.hide()?)),
-    (has_selection, "show-selected", "Show again", ["Show"], ["Alt+Shift+H"], does!(|editor, _| editor.show_selected()?)),
-    (has_hidden, "show-all", "Show everything", ["Show All"], [], does!(|editor, _| editor.show_all()?)),
-    (has_selection, "show-only", "Show only this", ["Draw Selection"], [], does!(|editor, _| editor.show_only()?)),
-    (has_selection, "show-until", "Show only up to this line", ["Draw Until Selection"], [], does!(|editor, _| editor.show_until()?)),
-}
-
-/// What the pointer looks for.
-pub(super) const AIMS: &[Command] = &[
-    choice!(Group::Select, "aim-points", "Select points", ["Vertices"], ["F2"], |viewing| viewing.aim => Aim::Points),
-    choice!(Group::Select, "aim-faces", "Select faces", ["Surfaces"], ["F3"], |viewing| viewing.aim => Aim::Faces),
-    choice!(Group::Select, "aim-edges", "Select lines", ["Lines"], ["F4"], |viewing| viewing.aim => Aim::Edges),
-    choice!(Group::Select, "aim-subparts", "Select subparts", ["Subfiles"], ["F5"], |viewing| viewing.aim => Aim::Subparts),
-];
-
-switches! {
-    Group::Select;
-    ("select-kind-points", "Points can be selected", ["Vertices"], [], |viewing| viewing.kinds.points),
-    ("select-kind-lines", "Lines can be selected", ["Lines"], [], |viewing| viewing.kinds.lines),
-    ("select-kind-triangles", "Triangles can be selected", ["Triangles"], [], |viewing| viewing.kinds.triangles),
-    ("select-kind-quads", "Quads can be selected", ["Quads"], [], |viewing| viewing.kinds.quads),
-    ("select-kind-conditionals", "Conditional lines can be selected", ["Conditional Lines"], [], |viewing| viewing.kinds.conditionals),
-    ("select-only-colour", "Only touching or connected things in the same colour", ["with Same Colour"], ["Alt+S"], |viewing| viewing.growth.same_colour),
-    ("select-through", "Select through transparent surfaces", ["Toggle Selection through transparent Subfiles/Objects"], [], |viewing| viewing.sees_through),
+    Select;
+    "select-all" "Select everything" ["Select All"] ["Ctrl+A"] has_part,
+        Edit(|editor, viewing| editor.select_as_step(editor.selecting()?.all(viewing.kinds, true)));
+    "select-shown" "Select everything that is shown" ["All Shown"] [] has_part,
+        Edit(|editor, viewing| editor.select_as_step(editor.selecting()?.all(viewing.kinds, false)));
+    "select-nothing" "Select nothing" ["Deselect All", "None"] ["Ctrl+Shift+A"] has_selection,
+        Edit(|editor, _| editor.select_as_step(Selection::default()));
+    "select-inverse" "Select everything else" ["Inverse (Shown)"] [] has_part,
+        Edit(|editor, viewing| editor.select_as_step(editor.selecting()?.inverse(viewing.kinds)));
+    "select-touching" "Select what touches" ["Touching"] ["Alt+T"] has_selection, grow!(Touching);
+    "select-connected" "Select what is connected" ["Connected"] ["Alt+C"] has_selection, grow!(Connected);
+    "select-alike" "Select everything that fits the options" ["Everything"] [] has_part, grow!(Alike);
+    "select-same-kind" "Select the same kind" ["Everything", "with Same Type"] [] has_selection,
+        grow!(Alike, |viewing| Growth { same_kind: true, ..viewing.growth });
+    "select-same-plane" "Select the same plane" [] [] has_selection,
+        Edit(|editor, viewing| editor.select_as_step(editor.selecting()?.same_plane(viewing.kinds)));
+    "select-same-colour" "Select the same colour" ["All Shown with Same Colours"] [] has_selection,
+        Edit(|editor, viewing| editor.select_as_step(editor.selecting()?.same_colours(viewing.kinds, false)));
+    "select-same-colour-hidden" "Select the same colour, also what is hidden" ["All with Same Colours"] ["Ctrl+Alt+C"]
+        has_selection,
+        Edit(|editor, viewing| editor.select_as_step(editor.selecting()?.same_colours(viewing.kinds, true)));
+    "select-isolated" "Select points that nothing uses" ["Isolated Vertices"] [] has_part,
+        Edit(|editor, _| editor.select_as_step(editor.selecting()?.isolated()));
+    "select-options" "Options for selecting what touches, is connected or alike"
+        ["with Same Orientation", "with Specified Accuracy", "with Edge Adjacency", "Stop Selection at Edges"] [] always,
+        Ask(form!(Growth, |viewing| viewing.growth, |_, viewing, growth| {
+            viewing.growth = growth;
+            Ok(Done::default())
+        }));
+    "select-point" "Select a point by its coordinates" ["Select Single Vertex"] [] has_part,
+        Ask(form!(Coordinates, |_| Coordinates::default(), |editor, _, at| select_point(editor, &at)));
+    "select-next" "Select the next line" ["Next Item"] [] has_part, Edit(|editor, _| select_beside(editor, true));
+    "select-previous" "Select the previous line" ["Previous Item"] [] has_part,
+        Edit(|editor, _| select_beside(editor, false));
+    "deselect-kind" "Deselect what the pointer looks for" [] [] has_selection,
+        With(form!(Dropping, |_| Dropping::default(), |editor, viewing, kept| deselect(editor, viewing.aim, &kept)));
+    "take-colour" "Take the colour of the selection for new shapes" ["Take Colour from Selection"] [] has_selection,
+        Edit(|editor, _| {
+            editor.colour = editor.selected_colour().unwrap_or(editor.colour);
+            Ok(())
+        });
+    "select-any-kind" "Any kind can be selected" ["All Types"] [] always, Look(|viewing| viewing.kinds = Kinds::ALL);
+    "select-no-kind" "No kind can be selected" ["Nothing"] [] always, Look(|viewing| viewing.kinds = Kinds::NONE);
+    "hide" "Hide" ["Hide Selection"] ["Alt+H"] has_selection, Edit(|editor, _| editor.hide());
+    "show-selected" "Show again" ["Show"] ["Alt+Shift+H"] has_selection, Edit(|editor, _| editor.show_selected());
+    "show-all" "Show everything" ["Show All"] [] has_hidden, Edit(|editor, _| editor.show_all());
+    "show-only" "Show only this" ["Draw Selection"] [] has_selection, Edit(|editor, _| editor.show_only());
+    "show-until" "Show only up to this line" ["Draw Until Selection"] [] has_selection,
+        Edit(|editor, _| editor.show_until());
+    "aim-points" "Select points" ["Vertices"] ["F2"] always, aims!(Points);
+    "aim-faces" "Select faces" ["Surfaces"] ["F3"] always, aims!(Faces);
+    "aim-edges" "Select lines" ["Lines"] ["F4"] always, aims!(Edges);
+    "aim-subparts" "Select subparts" ["Subfiles"] ["F5"] always, aims!(Subparts);
+    "select-kind-points" "Points can be selected" ["Vertices"] [] always, choose!(|viewing| viewing.kinds.points);
+    "select-kind-lines" "Lines can be selected" ["Lines"] [] always, choose!(|viewing| viewing.kinds.lines);
+    "select-kind-triangles" "Triangles can be selected" ["Triangles"] [] always,
+        choose!(|viewing| viewing.kinds.triangles);
+    "select-kind-quads" "Quads can be selected" ["Quads"] [] always, choose!(|viewing| viewing.kinds.quads);
+    "select-kind-conditionals" "Conditional lines can be selected" ["Conditional Lines"] [] always,
+        choose!(|viewing| viewing.kinds.conditionals);
+    "select-only-colour" "Only touching or connected things in the same colour" ["with Same Colour"] ["Alt+S"] always,
+        choose!(|viewing| viewing.growth.same_colour);
+    "select-through" "Select through transparent surfaces"
+        ["Toggle Selection through transparent Subfiles/Objects"] [] always, choose!(|viewing| viewing.sees_through);
 }
 
 fn has_hidden(editor: &Editor) -> bool {
@@ -162,15 +131,11 @@ settings! {
 
 /// Adds the point that is there to what is selected.
 fn select_point(editor: &mut Editor, at: &Coordinates) -> Result<Done, Problem> {
-    let part = editor.part().ok_or(Problem::NoPart)?;
-    let key = VertexKey::new(Point::new(at.x, at.y, at.z));
-    let shapes = flatten(part.document(), part.file(), editor.library()).shapes;
-    let mut points = shapes.iter().flat_map(|placed| placed.shape.points());
-    let Some(point) = points.find(|point| VertexKey::new(**point) == key) else {
+    let mut selection = editor.part().ok_or(Problem::NoPart)?.selection().clone();
+    let Some(point) = editor.point_at(Point::new(at.x, at.y, at.z)) else {
         return Ok(Done::said("There is no point"));
     };
-    let mut selection = part.selection().clone();
-    selection.points.insert(key, *point);
+    selection.points.extend(keyed([point]));
     editor.select_as_step(selection)?;
     Ok(Done::default())
 }

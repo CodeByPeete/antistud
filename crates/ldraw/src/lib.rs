@@ -27,7 +27,10 @@ pub use flatten::{DEEPEST, Flattened, Placed, flatten, flatten_lines};
 pub use header::{Header, HeaderField, LICENCES, categories};
 pub use inline::{Inlining, inline, restore};
 pub use issue::{Detail, Issue, IssueKind, Repair, Severity};
-pub use library::{Definition, FileKey, Found, Layer, Library};
+pub use library::{
+    Category, Content, Definition, FileKey, Found, Kind, Layer, Library, Pattern, primitive_categories, reference_name,
+    title,
+};
 pub use meaning::{Backdrop, Constant, Facing, Fault, Meaning, Point, Reference, Shape, ShapeKind, with_all_axes};
 pub use outline::{Audience, Drawn, Item, Outline};
 pub use parse::is_flat;

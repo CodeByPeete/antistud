@@ -1,16 +1,13 @@
 use std::collections::BTreeMap;
+use viewport::{Area, Camera, Direction, Frame, Layout, SteeringKind, USUAL_SCALE, ViewCount, Viewpoint, zoomed};
 
 use ldraw::{Colour, DataLimit, LineId};
 use serde::{Deserialize, Serialize};
 use tools::adding::Rules;
-use tools::{Growth, Kinds, Setup};
-use viewport::{Area, Camera, Frame};
+use tools::{Growth, Kinds, Setup, Snap};
 
-use crate::steering::zoomed;
-use crate::{
-    Adding, Corner, Direction, Display, Editor, Handling, Layout, PartId, Snap, Span, SteeringKind, Theme, USUAL_SCALE,
-    ViewCount, Viewpoint,
-};
+use crate::settings::known;
+use crate::{Adding, Display, Editor, Handling, PartId, Span, Theme};
 
 /// How the user looks at parts and works on them by hand: what is shown, from where, what the pointer does, and how the
 /// page is arranged. It says nothing about the parts themselves. What only counts for the open parts isn't stored.
@@ -28,6 +25,7 @@ pub struct Viewing {
     /// How wide edges are, in pixels. 0 hides them.
     pub line_width: f32,
     /// What the pointer selects.
+    #[serde(deserialize_with = "known")]
     pub aim: Aim,
     /// Which kinds can be selected.
     pub kinds: Kinds,
@@ -37,6 +35,7 @@ pub struct Viewing {
     /// How a selection grows.
     pub growth: Growth,
     /// What dragging does.
+    #[serde(deserialize_with = "known")]
     pub act: Act,
     /// How far each step of a movement goes.
     pub snap: Snap,
@@ -61,6 +60,7 @@ pub struct Viewing {
     /// How the mouse is used.
     pub mouse: Mouse,
     /// The unit in which places are told.
+    #[serde(deserialize_with = "known")]
     pub unit: Unit,
     /// How large pictures inside of files may be.
     pub data_limit: DataLimit,
@@ -101,15 +101,7 @@ pub struct Eye {
     fitted: Option<(Camera, Area)>,
     /// How it showed the other open parts.
     #[serde(skip)]
-    seen: BTreeMap<PartId, Seen>,
-}
-
-/// How an [`Eye`] showed a part.
-#[derive(Clone, Debug, PartialEq)]
-struct Seen {
-    camera: Camera,
-    display: Display,
-    is_locked: bool,
+    seen: BTreeMap<PartId, Self>,
 }
 
 /// What happens in all views of a part together.
@@ -149,31 +141,23 @@ pub enum Unit {
 }
 
 impl Unit {
+    /// All, with what people read and how many of them one LDU has.
+    const ALL: [(Self, &str, f64); 3] =
+        [(Self::Ldu, "LDU", 1.0), (Self::Studs, "studs", 0.05), (Self::Millimetres, "mm", 0.4)];
+
     /// What people read.
     pub const fn name(self) -> &'static str {
-        match self {
-            Self::Ldu => "LDU",
-            Self::Studs => "studs",
-            Self::Millimetres => "mm",
-        }
+        Self::ALL[self as usize].1
     }
 
     /// How many of these one LDU has.
     pub const fn per_ldu(self) -> f64 {
-        match self {
-            Self::Ldu => 1.0,
-            Self::Studs => 0.05,
-            Self::Millimetres => 0.4,
-        }
+        Self::ALL[self as usize].2
     }
 
     /// The one after it.
     pub const fn next(self) -> Self {
-        match self {
-            Self::Ldu => Self::Studs,
-            Self::Studs => Self::Millimetres,
-            Self::Millimetres => Self::Ldu,
-        }
+        Self::ALL[(self as usize + 1) % Self::ALL.len()].0
     }
 }
 
@@ -188,14 +172,14 @@ impl Mouse {
 mod direction {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-    use super::{Camera, Corner, USUAL_SCALE, Viewpoint};
+    use super::{Camera, USUAL_SCALE, Viewpoint};
 
     pub fn serialize<S: Serializer>(camera: &Camera, to: S) -> Result<S::Ok, S::Error> {
-        Viewpoint::of(camera).unwrap_or(Viewpoint::Corner(Corner::FrontTopRight)).serialize(to)
+        Viewpoint::of(camera).unwrap_or(Viewpoint::FrontTopRight).serialize(to)
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Camera, D::Error> {
-        Ok(Viewpoint::deserialize(from)?.camera(USUAL_SCALE))
+        Ok(Viewpoint::deserialize(from).unwrap_or(Viewpoint::FrontTopRight).camera(USUAL_SCALE))
     }
 }
 
@@ -219,11 +203,11 @@ pub enum Act {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Aim {
     /// Points.
-    #[default]
     Points,
     /// Edges, conditional lines and distances.
     Edges,
     /// Surfaces and angles.
+    #[default]
     Faces,
     /// Used files.
     Subparts,
@@ -300,6 +284,7 @@ pub struct Places {
     /// The width of the right side.
     pub right_width: f64,
     /// Where the text is.
+    #[serde(deserialize_with = "known")]
     pub text_side: TextSide,
     /// How much of the room of the views and the text the text has, from 0 to 1.
     pub text_share: f64,
@@ -308,6 +293,7 @@ pub struct Places {
     /// How large the letters of the text are, up to [`Places::LARGEST_TEXT`].
     pub text_size: u8,
     /// Which place is open where there is only room for one, below the views.
+    #[serde(deserialize_with = "known")]
     pub narrow: NarrowPlace,
 }
 
@@ -343,7 +329,7 @@ impl Default for Viewing {
             active: 0,
             main: Colour::Code(7),
             line_width: 1.5,
-            aim: Aim::Faces,
+            aim: Aim::default(),
             kinds: Kinds::default(),
             sees_through: false,
             growth: Growth::default(),
@@ -369,7 +355,7 @@ impl Default for Viewing {
 
 impl Default for Eye {
     fn default() -> Self {
-        Self::from(Viewpoint::Corner(Corner::FrontTopRight))
+        Self::from(Viewpoint::FrontTopRight)
     }
 }
 
@@ -419,6 +405,18 @@ impl TextSide {
 impl Places {
     /// The largest size of the letters of the text.
     pub const LARGEST_TEXT: u8 = 2;
+    /// The smallest and the largest share of the room that the text can have.
+    const SHARES: [f64; 2] = [0.05, 0.95];
+
+    fn repaired(self) -> Self {
+        let [least, most] = Self::SHARES;
+        Self {
+            text_share: self.text_share.clamp(least, most),
+            text_share_before: self.text_share_before.clamp(least, most),
+            text_size: self.text_size.min(Self::LARGEST_TEXT),
+            ..self
+        }
+    }
 
     /// Puts the text somewhere else, with the usual size.
     pub fn put_text(&mut self, side: TextSide) {
@@ -439,13 +437,6 @@ impl Places {
 }
 
 impl Eye {
-    /// Looks from somewhere else, at the origin, unless the direction is locked.
-    pub fn look_from(&mut self, viewpoint: Viewpoint) {
-        if !self.is_locked {
-            self.camera = viewpoint.camera(self.camera.scale);
-        }
-    }
-
     /// Whether the part has to be fitted into this area.
     pub(crate) fn wants_fit(&self, area: Area) -> bool {
         self.needs_fit || self.fitted.is_some_and(|(camera, before)| camera == self.camera && before != area)
@@ -456,23 +447,19 @@ impl Eye {
         if self.part == part {
             return;
         }
-        if let Some(before) = self.part {
-            let Self { camera, display, is_locked, .. } = self.clone();
-            self.seen.insert(before, Seen { camera, display, is_locked });
+        let mut seen = std::mem::take(&mut self.seen);
+        let again = part.and_then(|part| seen.remove(&part));
+        let next = again.unwrap_or_else(|| Self { is_locked: false, needs_fit: true, ..self.clone() });
+        let before = std::mem::replace(self, Self { part, stays: self.stays, seen: BTreeMap::new(), ..next });
+        if let Some(id) = before.part {
+            seen.insert(id, Self { needs_fit: false, ..before });
         }
-        match part.and_then(|part| self.seen.remove(&part)) {
-            Some(Seen { camera, display, is_locked }) => {
-                (self.camera, self.display, self.is_locked, self.needs_fit) = (camera, display, is_locked, false);
-            }
-            None => (self.is_locked, self.needs_fit) = (false, true),
-        }
-        self.part = part;
+        self.seen = seen;
     }
 }
 
 /// From where the views of an even layout show a part.
-const DIRECTIONS: [Viewpoint; 4] =
-    [Viewpoint::Corner(Corner::FrontTopRight), Viewpoint::Front, Viewpoint::Top, Viewpoint::Left];
+const DIRECTIONS: [Viewpoint; 4] = [Viewpoint::FrontTopRight, Viewpoint::Front, Viewpoint::Top, Viewpoint::Left];
 /// More views than this don't fit on any screen.
 const MOST_EYES: usize = 16;
 
@@ -493,10 +480,15 @@ impl Viewing {
         areas.map(|(at, area)| (at, Frame { camera: self.eyes[at].camera, area })).collect()
     }
 
+    /// The view at a point of that room.
+    pub fn frame_at(&self, room: Area, [x, y]: [f64; 2]) -> Option<(usize, Frame)> {
+        self.frames(room).into_iter().find(|(_, frame)| frame.area.contains(x, y))
+    }
+
     /// Lets the views show the part that is worked on, once after it became another one. Views that stay keep theirs,
     /// except if all stay, as the part must be seen somewhere. Parts that were closed are forgotten.
     pub fn follow(&mut self, editor: &Editor) {
-        let is_open = |id: PartId| editor.parts().iter().any(|part| part.id() == id);
+        let is_open = |id: PartId| editor.get(id).is_some();
         for eye in &mut self.eyes {
             eye.seen.retain(|id, _| is_open(*id));
             if !eye.part.is_some_and(is_open) {
@@ -504,7 +496,7 @@ impl Viewing {
             }
         }
         let now = editor.part().map(crate::Part::id);
-        let is_new = std::mem::replace(&mut self.told, now) != now;
+        let is_new = self.tell(now);
         let all_stay = self.eyes.iter().all(|eye| eye.stays);
         for eye in &mut self.eyes {
             if eye.part.is_none() || is_new && (all_stay || !eye.stays) {
@@ -517,14 +509,24 @@ impl Viewing {
     pub fn enter(&mut self, eye: usize) -> Option<PartId> {
         self.active = eye.min(self.eyes.len() - 1);
         let part = self.eye().part;
-        self.told = part.or(self.told);
+        self.tell(part.or(self.told));
         part
     }
 
-    /// Moves the camera of a view, and what the others share with it.
+    /// Notes which part is worked on, and says whether it was another one before. What was begun in that is over.
+    fn tell(&mut self, part: Option<PartId>) -> bool {
+        let is_new = std::mem::replace(&mut self.told, part) != part;
+        if is_new {
+            self.measuring = None;
+            self.adding = self.adding.take().map(|adding| Adding::new(adding.what));
+        }
+        is_new
+    }
+
+    /// Moves the camera of a view, and what the others share with it. A direction that is locked stays.
     pub fn look(&mut self, eye: usize, camera: Camera) {
         let Some(own) = self.eyes.get_mut(eye) else { return };
-        own.camera = camera;
+        own.camera = Camera { orientation: if own.is_locked { own.camera } else { camera }.orientation, ..camera };
         let (part, shared) = (own.part, self.shared);
         for other in self.eyes.iter_mut().filter(|other| other.part == part) {
             if shared.position {
@@ -533,6 +535,13 @@ impl Viewing {
             if shared.zoom {
                 other.camera.scale = camera.scale;
             }
+        }
+    }
+
+    /// Looks at the origin from somewhere else, unless the direction is locked.
+    pub fn look_from(&mut self, viewpoint: Viewpoint) {
+        if !self.eye().is_locked {
+            self.look(self.active, viewpoint.camera(self.eye().camera.scale));
         }
     }
 
@@ -596,7 +605,11 @@ impl Viewing {
         (self.layout, self.places, self.shared, self.active) = (other.layout.clone(), other.places, other.shared, 0);
     }
 
-    /// The same if every view has exactly one place, otherwise with a single view. For what comes from outside.
+    /// The widest lines, in pixels.
+    pub const WIDEST: f32 = 50.0;
+
+    /// The same with numbers that make sense, and with a single view unless each has exactly one place. For what comes
+    /// from outside.
     #[must_use]
     pub(crate) fn repaired(mut self) -> Self {
         let mut shown: Vec<_> = self.layout.areas(Area::default()).iter().map(|(eye, _)| *eye).collect();
@@ -607,6 +620,9 @@ impl Viewing {
         self.active = self.active.min(self.eyes.len() - 1);
         (self.snap, self.rules) = (self.snap.repaired(), self.rules.repaired());
         self.handling.look = self.handling.look.repaired();
+        self.line_width = self.line_width.clamp(0.0, Self::WIDEST);
+        self.eyes.iter_mut().for_each(|eye| eye.display.grid_scale = eye.display.grid_scale.clamp(0.01, 1000.0));
+        self.places = self.places.repaired();
         self
     }
 }
@@ -725,7 +741,7 @@ mod tests {
         assert_eq!(again.viewing.eyes[0].display, viewing.eyes[0].display);
         assert!(again.viewing.shared.zoom && !again.viewing.eyes[0].is_locked);
         let from = |at: usize| Viewpoint::of(&again.viewing.eyes[at].camera);
-        assert_eq!(from(1), Some(Viewpoint::Corner(Corner::FrontTopRight)), "a free direction becomes a corner");
+        assert_eq!(from(1), Some(Viewpoint::FrontTopRight), "a free direction becomes a corner");
         assert_eq!([from(2), from(3)], [Some(Viewpoint::Top), Some(Viewpoint::Left)]);
         assert_eq!(again.layouts[1].name, "My layout 2");
 
@@ -761,5 +777,52 @@ mod tests {
         assert_eq!((viewing.eyes.len(), viewing.places.views), (1, false));
         run(&mut editor, &mut viewing, "open-views");
         assert!(viewing.places.views);
+    }
+
+    #[test]
+    fn every_way_to_look_elsewhere_heeds_what_is_shared_and_locked() {
+        let (mut editor, _) = opened(&["a.dat"]);
+        let mut viewing = Viewing::default();
+        viewing.follow(&editor);
+        for id in ["split-beside", "share-position", "pan-right", "view-left"] {
+            editor.run(&mut viewing, id).unwrap();
+        }
+        assert_eq!(viewing.eyes[0].camera.centre, viewing.eyes[1].camera.centre);
+        editor.run(&mut viewing, "lock-direction").unwrap();
+        let before = viewing.eye().camera.orientation;
+        editor.run(&mut viewing, "face-picture").unwrap();
+        assert_eq!(viewing.eye().camera.orientation, before);
+    }
+
+    #[test]
+    fn stored_values_that_make_no_sense_become_possible_ones() {
+        let stored = r#"{ "author": { "name": "Me" }, "viewing": {
+            "line_width": 1e30, "aim": "Rainbows", "unit": "Studs",
+            "layout": { "Split": { "direction": "Across", "share": 7.0, "halves": [{ "One": 0 }, { "One": 1 }] } },
+            "eyes": [{ "camera": "Nowhere", "display": { "faces": "SomethingNewer", "points": true } }, {}],
+            "places": { "text_share": -4.0, "text_size": 250, "text_side": "Behind" } } }"#;
+        let Settings { viewing, author, .. } = serde_json::from_str(stored).unwrap();
+        assert_eq!((author.name.as_str(), viewing.unit, viewing.aim), ("Me", Unit::Studs, Aim::default()));
+        let areas = viewing.layout.areas(Area { width: 800.0, height: 600.0, ..Area::default() });
+        assert!(areas.iter().all(|(_, area)| (80.0..=720.0).contains(&area.width)));
+        assert_eq!(viewing.eyes[0].display, Display { points: true, ..Display::default() });
+        assert_eq!((viewing.line_width, viewing.places.text_size), (Viewing::WIDEST, Places::LARGEST_TEXT));
+        assert_eq!((viewing.places.text_share, viewing.places.text_side), (0.05, TextSide::Below));
+    }
+
+    #[test]
+    fn what_was_begun_in_a_part_ends_with_it() {
+        let (mut editor, ids) = opened(&["a.dat", "b.dat"]);
+        let mut viewing = Viewing::default();
+        viewing.follow(&editor);
+        editor.run(&mut viewing, "measure-picture").unwrap();
+        editor.run(&mut viewing, "add-triangle").unwrap();
+        viewing.adding.as_mut().unwrap().points.push(ldraw::Point::ZERO);
+        viewing.follow(&editor);
+        assert!(viewing.measuring.is_some() && viewing.adding.as_ref().unwrap().has_begun());
+        editor.show(ids[0]);
+        viewing.follow(&editor);
+        assert_eq!(viewing.measuring, None);
+        assert!(!viewing.adding.unwrap().has_begun(), "it goes on without the points of the other part");
     }
 }

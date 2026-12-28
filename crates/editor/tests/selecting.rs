@@ -4,11 +4,11 @@
 mod common;
 
 use common::{Bench, Table, at};
-use editor::{Aim, Editor, Hand, Held, Problem, Sight, Stage, Stages, Step, Viewing, Viewpoint};
+use editor::{Aim, Editor, Hand, Problem, Sight, Stage, Stages, Step, Viewing};
 use ldraw::{Colour, Document, Palette};
 use mesh::Vector;
 use tools::{Kinds, Selection, Setup};
-use viewport::{Area, Camera};
+use viewport::{Area, Camera, Held, Viewpoint};
 
 /// Seen from the front: a square with an edge and a conditional line on its left side, a triangle to the right of it,
 /// an angle in front of nothing, and a file with a line and a triangle below.
@@ -27,7 +27,7 @@ fn table() -> Table {
 }
 
 fn front(mut bench: Bench) -> Table {
-    bench.viewing.eye_mut().look_from(Viewpoint::Front);
+    bench.viewing.look_from(Viewpoint::Front);
     bench.viewing.eye_mut().camera.scale = 10.0;
     Table::new(bench)
 }
@@ -74,7 +74,7 @@ fn the_pointer_takes_what_it_looks_for() {
     assert_eq!(table.picked("aim-edges", from, to), (vec![1, 2, 5], vec![0], 0));
     assert_eq!(table.picked("aim-subparts", from, to), (vec![6], vec![], 0));
     assert_eq!(table.picked("aim-faces", [70.0, 0.0], [70.0, 0.0]), (vec![4], vec![], 0));
-    assert_eq!(table.picked("aim-faces", [55.0, -5.0], [85.0, 5.0]).0, [], "only one leg of the angle is inside");
+    assert_eq!(table.picked("aim-faces", [55.0, -5.0], [85.0, 5.0]).0, [0; 0], "only one leg of the angle is inside");
 }
 
 /// proves: INT-005a
@@ -204,7 +204,7 @@ fn new_shapes_take_the_colour_of_the_first_selected_one() {
     let mut colour = |lines: &[usize]| {
         table.bench.select(lines);
         table.bench.run("take-colour");
-        table.bench.viewing.rules.colour
+        table.bench.editor.colour
     };
     assert_eq!(colour(&[6, 3]), Colour::parse("2").unwrap());
     assert_eq!(colour(&[6]), Colour::parse("4").unwrap());
@@ -212,7 +212,7 @@ fn new_shapes_take_the_colour_of_the_first_selected_one() {
     let mut bench = Bench::new("0 a comment\n2 2 0 0 0 1 0 0");
     bench.select(&[0, 1]);
     bench.run("take-colour");
-    assert_eq!(bench.viewing.rules.colour, Colour::parse("2").unwrap(), "a comment has none");
+    assert_eq!(bench.editor.colour, Colour::parse("2").unwrap(), "a comment has none");
 }
 
 /// proves: GEA-083 GEA-084 GEA-085
@@ -235,7 +235,7 @@ fn only_some_lines_are_shown_until_undo() {
     table.bench.run("undo");
     assert_eq!((table.hidden(), table.bench.selected()), (vec![4, 5, 6], vec![0]));
     table.bench.run("undo");
-    assert_eq!(table.hidden(), []);
+    assert_eq!(table.hidden(), [0; 0]);
     table.bench.run("redo");
     assert_eq!(table.hidden(), [4, 5, 6]);
     assert_eq!(table.bench.text(), text, "it is never in the file");
@@ -290,7 +290,7 @@ fn one_shape_of_a_file_stands_for_its_line() {
     let mut table = table();
     table.select_inside(6, 1);
     table.bench.run("show-until");
-    assert_eq!(table.hidden(), []);
+    assert_eq!(table.hidden(), [0; 0]);
     assert_eq!(table.bench.selected(), [0, 1, 2, 3, 4, 5, 6]);
     table.select_inside(6, 1);
     table.bench.run("select-previous");
@@ -328,7 +328,7 @@ fn lines_that_are_not_drawn_are_not_found_at_their_ends() {
     table.bench.run("lines-edges");
     assert_eq!(table.picked("aim-edges", corner, corner).0, [1]);
     table.bench.run("lines-none");
-    assert_eq!(table.picked("aim-edges", corner, corner).0, []);
+    assert_eq!(table.picked("aim-edges", corner, corner).0, [0; 0]);
 }
 
 #[test]
@@ -384,10 +384,7 @@ fn a_view_of_another_part_finds_what_it_shows() {
     viewing.follow(&editor);
     editor.run(&mut viewing, "split-beside").unwrap();
     viewing.eyes[1].part = Some(second);
-    for eye in &mut viewing.eyes {
-        eye.look_from(Viewpoint::Front);
-        eye.camera = Camera { scale: 10.0, centre: Vector::ZERO, ..eye.camera };
-    }
+    viewing.eyes.iter_mut().for_each(|eye| eye.camera = Viewpoint::Front.camera(10.0));
     let room = Area { x: 0.0, y: 0.0, width: 800.0, height: 800.0 };
     let mut stages = Stages::default();
     stages.refresh(&editor, &viewing);

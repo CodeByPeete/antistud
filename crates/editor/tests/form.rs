@@ -182,7 +182,7 @@ fn a_made_file_becomes_a_part_of_its_own() {
     // The tool is still there for the next one, and nothing has changed in its part.
     editor.show(first);
     assert!(editor.part().unwrap().trial().is_some());
-    assert_eq!(editor.open_made(), Err(Problem::AlreadyOpen));
+    assert_eq!(editor.open_made(), Err(Problem::NameTaken("1-4edge.dat".into())));
     assert_eq!(editor.part().unwrap().id(), made, "it is shown instead");
     editor.show(first);
     editor.drop_tool();

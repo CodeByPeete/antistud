@@ -4,12 +4,12 @@
 mod common;
 
 use common::{Bench, Table};
-use editor::{Aim, Editor, Held, LineStyle, Problem, Viewing};
+use editor::{Aim, Editor, LineStyle, Problem, Viewing};
 use ldraw::Library;
 use oracle::Job;
 use oracle::selection::{Case, compare};
 use tools::Selection;
-use viewport::Camera;
+use viewport::{Camera, Held};
 
 /// An editor in which the same is hidden and selected as in the original.
 fn bench(case: &Case, library: &Library) -> Bench {

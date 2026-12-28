@@ -1,9 +1,7 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
-use editor::{Button, Deed, EditDeed, Hand, Held, Hint, Part, Press, Sight};
+use editor::{Button, Deed, EditDeed, Hand, Hint, Part, Press, Sight};
+use viewport::{Area, Held};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 
@@ -13,137 +11,179 @@ use crate::controls::capture;
 use crate::popover::{Menu, Popover};
 use crate::shell::is_typing;
 
-/// What to do when something happens on the canvas.
-#[derive(Clone, Copy)]
-pub struct Handlers {
-    pub down: Callback<PointerEvent>,
-    pub moved: Callback<PointerEvent>,
-    pub up: Callback<PointerEvent>,
-    pub cancel: Callback,
-    pub leave: Callback,
-    pub twice: Callback<MouseEvent>,
-    pub wheel: Callback<WheelEvent>,
-}
-
 /// How many pixels a wheel gives for one notch.
 const NOTCH: f64 = 100.0;
 
-/// Connects the events of the canvas with the [`Hand`].
-pub fn use_pointer(mut app: App, canvas: &Canvas) -> Handlers {
-    let mut here = canvas.pointer;
-    let hand = use_hook(|| Rc::new(RefCell::new(Hand::default())));
-    let aim = {
-        let (canvas, hand) = (canvas.clone(), hand.clone());
-        move |at: Option<[f64; 2]>| {
-            let (editor, viewing) = (app.editor.peek(), app.viewing.peek());
-            let aimed = at.and_then(|at| {
-                canvas.with_stages(|stages| {
-                    let sight = Sight { editor: &editor, viewing: &viewing, stages, room: *canvas.room.peek() };
-                    hand.borrow().aims_at(&sight, at)
-                })
-            });
-            let mut hint = canvas.hint;
-            let before = hint.peek().as_ref().map(|(eye, hint)| (*eye, hint.picked.clone()));
-            if aimed != before {
-                let shown =
-                    |(eye, picked): (usize, _)| Some((eye, Hint::new(&editor, viewing.eyes.get(eye)?.part?, picked)));
-                hint.set(aimed.and_then(shown));
-            }
-        }
-    };
-    let act = {
-        let canvas = canvas.clone();
-        move |act: &mut dyn FnMut(&mut Hand, &Sight<'_>) -> Vec<Deed>| {
-            let deeds = canvas.with_stages(|stages| {
-                let (editor, viewing) = (app.editor.peek(), app.viewing.peek());
-                act(
-                    &mut hand.borrow_mut(),
-                    &Sight { editor: &editor, viewing: &viewing, stages, room: *canvas.room.peek() },
-                )
-            });
-            let now = {
-                let hand = hand.borrow();
-                Doing { is_busy: hand.is_busy(), band: hand.band(), motion: hand.motion() }
-            };
-            let mut deed = canvas.deed;
-            if *deed.peek() != now {
-                deed.set(now);
-            }
-            for deed in deeds {
-                perform(app, deed);
-            }
-        }
-    };
-    let down = use_callback({
-        let act = act.clone();
-        move |event: PointerEvent| {
-            capture(&event);
-            app.overlay.set(None);
-            act(&mut |hand, sight| hand.press(sight, press_of(&event)));
-        }
+/// The canvas on the page, with everything that a pointer does on it.
+#[component]
+pub fn Scene() -> Element {
+    let canvas = use_context::<Canvas>();
+    let (mut overlay, mut pointer, mut pointer_id) = (canvas.app.overlay, canvas.pointer, canvas.pointer_id);
+    // Nothing is under a pointer that has nowhere to be, and nobody could let go of what it holds.
+    use_drop(move || {
+        pointer.set(None);
+        canvas.act(|hand, _| hand.cancel());
+        canvas.aim(None);
     });
-    let moved = use_callback({
-        let (act, aim) = (act.clone(), aim.clone());
-        move |event: PointerEvent| {
-            let (at, held) = (place(&event), held(event.modifiers()));
-            here.set(Some(at));
-            act(&mut |hand, sight| hand.moved(sight, event.pointer_id(), at, held));
-            // A finger hides what it is over, and only moves while it is pressed.
-            aim((event.pointer_type() != "touch").then_some(at));
-        }
-    });
-    let up = use_callback({
-        let act = act.clone();
-        move |event: PointerEvent| {
-            act(&mut |hand, sight| hand.release(sight, event.pointer_id(), held(event.modifiers())));
-        }
-    });
-    let cancel = use_callback({
-        let act = act.clone();
-        move |()| act(&mut |hand, _| hand.cancel())
-    });
-    let twice = use_callback({
-        let act = act.clone();
-        move |event: MouseEvent| {
-            let point = event.element_coordinates();
-            act(&mut |hand, sight| hand.press_twice(sight, [point.x, point.y]));
-        }
-    });
-    let leave = use_callback(move |()| {
-        here.set(None);
-        aim(None);
-    });
-    let wheel = use_callback({
-        let canvas = canvas.clone();
-        move |event: WheelEvent| {
-            event.prevent_default();
-            if canvas.deed.peek().is_busy {
-                return;
-            }
-            let point = event.element_coordinates();
-            let viewing = app.viewing.peek();
-            let frames = viewing.frames(*canvas.room.peek());
-            let Some((eye, frame)) = frames.into_iter().find(|(_, frame)| frame.area.contains(point.x, point.y)) else {
-                return;
-            };
-            let notches = event.delta().strip_units().y / NOTCH;
-            // Two fingers on a touch pad arrive as a wheel with Control. They mean what is between them, and outwards
-            // is always nearer.
-            let is_pinch = event.modifiers().ctrl();
-            let inverts = viewing.mouse.inverts_wheel;
-            drop(viewing);
-            app.viewing.with_mut(|viewing| {
-                if is_pinch {
-                    let (x, y) = (point.x - frame.area.x, point.y - frame.area.y);
-                    viewing.look(eye, frame.camera.zoomed((-notches).exp(), &frame, x, y));
-                } else {
-                    viewing.zoom(eye, if inverts { -notches } else { notches });
+    rsx! {
+        canvas {
+            class: "scene",
+            aria_label: "The part in 3D",
+            tabindex: 0,
+            onmounted: move |event| canvas.mount(&event),
+            onresize: move |event| {
+                if let Ok(size) = event.get_content_box_size() {
+                    canvas.resize(Area { x: 0.0, y: 0.0, width: size.width, height: size.height });
                 }
-            });
+            },
+            onpointerdown: move |event| {
+                capture(&event);
+                overlay.set(None);
+                canvas.act(|hand, sight| hand.press(sight, press_of(&event)));
+            },
+            onpointermove: move |event| {
+                let at = place(&event);
+                pointer.set(Some(at));
+                pointer_id.set(event.pointer_id());
+                if canvas.carry(at) {
+                    return;
+                }
+                canvas.act(|hand, sight| hand.moved(sight, event.pointer_id(), at, held(event.modifiers())));
+                // A finger hides what it is over, and only moves while it is pressed.
+                canvas.aim((event.pointer_type() != "touch").then_some(at));
+            },
+            onpointerup: move |event| {
+                canvas.put_down(true);
+                canvas.act(|hand, sight| hand.release(sight, event.pointer_id(), held(event.modifiers())));
+            },
+            onpointercancel: move |_| canvas.act(|hand, _| hand.cancel()),
+            onpointerleave: move |_| {
+                // What is carried comes back with the pointer.
+                canvas.put_down(false);
+                pointer.set(None);
+                canvas.aim(None);
+            },
+            ondoubleclick: move |event| {
+                let point = event.element_coordinates();
+                canvas.act(|hand, sight| hand.press_twice(sight, [point.x, point.y]));
+            },
+            onwheel: move |event| {
+                event.prevent_default();
+                canvas.turn_wheel(&event);
+            },
+            oncontextmenu: move |event| event.prevent_default(),
         }
-    });
-    use_hook(|| listen(act, here));
-    Handlers { down, moved, up, cancel, leave, twice, wheel }
+    }
+}
+
+impl Canvas {
+    /// Lets the hand do something, and makes what comes of it happen.
+    fn act(self, act: impl FnOnce(&mut Hand, &Sight<'_>) -> Vec<Deed>) {
+        let mut hand = self.hand;
+        let deeds = self.with_sight(|sight| act(&mut hand.write(), sight));
+        let hand = hand.read();
+        let now = Doing { is_busy: hand.is_busy(), band: hand.band(), motion: hand.motion() };
+        drop(hand);
+        let mut deed = self.deed;
+        if *deed.peek() != now {
+            deed.set(now);
+        }
+        deeds.into_iter().for_each(|deed| perform(self.app, deed));
+    }
+
+    /// Shows what somebody carries from the left side in the view at a point of the canvas. Answers whether there is
+    /// something.
+    fn carry(self, at: [f64; 2]) -> bool {
+        let mut app = self.app;
+        let Some(name) = app.carried.peek().clone() else { return false };
+        let under = app.viewing.peek().frame_at(*self.room.peek(), at);
+        let Some((eye, frame)) = under else { return true };
+        if app.viewing.peek().active != eye {
+            // Another view may show another part.
+            self.put_down(false);
+            app.viewing.write().enter(eye).into_iter().for_each(|part| app.editor.write().show(part));
+        }
+        let place = frame.unproject(at[0] - frame.area.x, at[1] - frame.area.y);
+        let place = app.viewing.peek().snap.place(place);
+        if app.change(|editor| editor.carry(&name, place)).is_none() {
+            app.carried.set(None);
+        }
+        true
+    }
+
+    /// Ends what [`Self::carry`] began.
+    fn put_down(self, stays: bool) {
+        let mut app = self.app;
+        if app.carried.peek().is_some() {
+            app.editor.write().put_down(stays);
+        }
+    }
+
+    /// Shows what a press would select here.
+    fn aim(self, at: Option<[f64; 2]>) {
+        let hint = self.with_sight(|sight| {
+            let aimed = at.and_then(|at| self.hand.read().aims_at(sight, at));
+            let before = self.hint.peek().as_ref().map(|(eye, hint)| (*eye, hint.picked.clone()));
+            (aimed != before).then(|| {
+                let (eye, picked) = aimed?;
+                Some((eye, Hint::new(sight.editor, sight.viewing.eyes.get(eye)?.part?, picked)))
+            })
+        });
+        if let Some(now) = hint {
+            let mut hint = self.hint;
+            hint.set(now);
+        }
+    }
+
+    fn with_sight<T>(&self, then: impl FnOnce(&Sight<'_>) -> T) -> T {
+        let (editor, viewing) = (self.app.editor.peek(), self.app.viewing.peek());
+        self.with_stages(|stages| then(&Sight { editor: &editor, viewing: &viewing, stages, room: *self.room.peek() }))
+    }
+
+    /// Makes the view under the pointer larger or smaller. Two fingers on a touch pad arrive as a wheel with Control:
+    /// they mean what is between them, and outwards is always nearer.
+    fn turn_wheel(self, event: &WheelEvent) {
+        if self.deed.peek().is_busy {
+            return;
+        }
+        let point = event.element_coordinates();
+        let under = self.app.viewing.peek().frame_at(*self.room.peek(), [point.x, point.y]);
+        let Some((eye, frame)) = under else { return };
+        let notches = event.delta().strip_units().y / NOTCH;
+        let mut viewing = self.app.viewing;
+        viewing.with_mut(|viewing| {
+            if event.modifiers().ctrl() {
+                let (x, y) = (point.x - frame.area.x, point.y - frame.area.y);
+                viewing.look(eye, frame.camera.zoomed((-notches).exp(), &frame, x, y));
+            } else {
+                viewing.zoom(eye, if viewing.mouse.inverts_wheel { -notches } else { notches });
+            }
+        });
+    }
+
+    /// Lets keys act like the buttons of the mouse, for hands that can't press and move at once.
+    pub fn hear_keys(self) {
+        let hear = move |event: web_sys::KeyboardEvent| {
+            let Some((_, button)) = KEYS.into_iter().find(|(code, _)| *code == event.code()) else { return };
+            let is_down = event.type_() == "keydown";
+            if is_down && (event.repeat() || is_typing() || event.ctrl_key() || event.meta_key()) {
+                return;
+            }
+            let (pointer, at) = (*self.pointer_id.read(), *self.pointer.peek());
+            self.act(|hand, sight| match at {
+                _ if !is_down => hand.release(sight, pointer, Held::default()),
+                Some(at) => hand.press(sight, Press { pointer, at, button }),
+                None => Vec::new(),
+            });
+        };
+        let hear = Closure::<dyn Fn(_)>::new(hear).into_js_value();
+        for kind in ["keydown", "keyup"] {
+            if let Some(window) = web_sys::window() {
+                // It only fails for things that are no functions.
+                let _ = window.add_event_listener_with_callback(kind, hear.unchecked_ref());
+            }
+        }
+    }
 }
 
 /// Lets a deed of the hand happen. Only what it changes is told to have changed.
@@ -165,32 +205,6 @@ fn perform(mut app: App, deed: Deed) {
 
 /// The keys that act like the left, the middle and the right button at the place where the pointer is.
 const KEYS: [(&str, Button); 3] = [("KeyK", Button::Left), ("KeyM", Button::Middle), ("KeyL", Button::Right)];
-/// What the pointer of these keys is called. Real pointers have other numbers.
-const KEY_POINTER: i32 = -1;
-
-/// Lets keys act like the buttons of the mouse, for hands that can't press and move at once.
-fn listen(act: impl Fn(&mut dyn FnMut(&mut Hand, &Sight<'_>) -> Vec<Deed>) + 'static, here: Signal<Option<[f64; 2]>>) {
-    let hear = move |event: web_sys::KeyboardEvent| {
-        let Some((_, button)) = KEYS.into_iter().find(|(code, _)| *code == event.code()) else { return };
-        let is_down = event.type_() == "keydown";
-        if is_down && (event.repeat() || is_typing() || event.ctrl_key() || event.meta_key()) {
-            return;
-        }
-        if let Some(at) = *here.peek() {
-            act(&mut |hand, sight| match is_down {
-                true => hand.press(sight, Press { pointer: KEY_POINTER, at, button }),
-                false => hand.release(sight, KEY_POINTER, Held::default()),
-            });
-        }
-    };
-    let hear = Closure::<dyn Fn(_)>::new(hear).into_js_value();
-    for kind in ["keydown", "keyup"] {
-        if let Some(window) = web_sys::window() {
-            // It only fails for things that are no functions.
-            let _ = window.add_event_listener_with_callback(kind, hear.unchecked_ref());
-        }
-    }
-}
 
 fn place(event: &PointerEvent) -> [f64; 2] {
     let point = event.element_coordinates();

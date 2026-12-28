@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, LineId, Meaning, Point, Reference, Shape, flatten};
+use ldraw::{Change, LineId, Meaning, Point, Reference, Shape};
 use mesh::{Placement, VertexKey};
 use tools::{Grip, Refusal, Select, Selection, keyed, measure};
 
@@ -44,12 +44,11 @@ impl Editor {
         self.edit(&edit, Select::These(selection), step)
     }
 
-    /// Whether some line of the part or of a file it uses has a point here.
-    pub fn has_point(&self, at: Point) -> bool {
-        let Some(part) = self.part() else { return false };
-        let key = VertexKey::new(at);
-        let shapes = flatten(part.document(), part.file(), self.library()).shapes;
-        shapes.iter().flat_map(|placed| placed.shape.points()).any(|point| VertexKey::new(*point) == key)
+    /// The point that some line of the part or of a file it uses has here, as it is written there.
+    pub fn point_at(&self, at: Point) -> Option<Point> {
+        let shapes = self.shapes(self.part()?);
+        let mut points = shapes.iter().flat_map(|placed| placed.shape.points()).copied();
+        points.find(|point| VertexKey::new(*point) == VertexKey::new(at))
     }
 
     /// Puts the one point that is selected somewhere else, in every line that uses it.
@@ -76,8 +75,8 @@ impl Editor {
         if placement.matrix.determinant().abs() < FLAT {
             return Err(Refusal::Impossible("The subpart would be flat".into()).into());
         }
-        let text = Reference { placement: *placement, ..reference.as_ref().clone() }.to_string();
-        self.edit(&std::iter::once(Change::Replace(line, text)).collect(), Select::Same, step)
+        let moved = Reference { placement: *placement, ..reference.as_ref().clone() };
+        self.rewrite(line, &moved.to_string(), step)
     }
 
     /// Gives a distance, an angle or an edge another length: its last point moves along its direction.

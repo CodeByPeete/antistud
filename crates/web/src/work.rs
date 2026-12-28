@@ -7,6 +7,7 @@ use wasm_bindgen::prelude::*;
 use web_sys::{Event, EventTarget, MessageEvent, Worker, WorkerOptions, WorkerType};
 
 use crate::app::App;
+use crate::device;
 
 /// Does packed work and packs the result. Both are JSON. `progress` is told about every hundredth.
 pub fn do_packed(job: &str, progress: &js_sys::Function) -> serde_json::Result<String> {
@@ -84,7 +85,7 @@ impl Helper {
     fn hire(ears: &Ears) -> Option<Self> {
         let options = WorkerOptions::new();
         options.set_type(WorkerType::Module);
-        let worker = Worker::new_with_options("worker.js", &options).ok()?;
+        let worker = Worker::new_with_options(&device::beside("worker.js"), &options).ok()?;
         worker.set_onmessage(Some(ears.message.as_ref().unchecked_ref()));
         worker.set_onerror(Some(ears.error.as_ref().unchecked_ref()));
         Some(Self(worker))

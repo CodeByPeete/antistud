@@ -1,10 +1,10 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{
-    Command, FaceStyle, Group, Layout, LineStyle, SnapSize, SnapValue, TextSide, ViewCount, Viewing, Viewpoint,
-};
+use editor::{Command, Editor, Group, TextSide, Viewing};
 use tools::adding::Rules;
 use tools::measure::Lengths;
+use tools::{SnapSize, SnapValue};
+use viewport::{Layout, ViewCount, Viewpoint};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlCanvasElement;
 
@@ -14,7 +14,7 @@ use crate::controls::{Icon, IconButton, Row, Switch};
 use crate::inputs::Number;
 use crate::popover::Menu;
 
-fn command(id: &str) -> Option<Command> {
+pub fn command(id: &str) -> Option<Command> {
     editor::commands().find(|command| command.id == id)
 }
 
@@ -58,14 +58,14 @@ pub fn ViewMenu(eye: usize) -> Element {
     });
     let now = use_viewing(|viewing| Viewpoint::of(&viewing.eye().camera).map(Viewpoint::name));
     rsx! {
-        for viewpoint in Viewpoint::NAMED {
+        for (viewpoint, name) in Viewpoint::NAMED {
             Row {
-                key: "{viewpoint.name()}",
-                text: viewpoint.name(),
-                on: now() == Some(viewpoint.name()),
+                key: "{name}",
+                text: name,
+                on: now() == Some(name),
                 onclick: move |()| {
                     app.overlay.set(None);
-                    app.viewing.with_mut(|viewing| viewing.eye_mut().look_from(viewpoint));
+                    app.viewing.with_mut(|viewing| viewing.look_from(viewpoint));
                 },
             }
         }
@@ -76,38 +76,44 @@ pub fn ViewMenu(eye: usize) -> Element {
     }
 }
 
+/// The icon of an arrangement that one can choose, if it is one.
+pub fn arrangement(viewing: &Viewing) -> Option<&'static str> {
+    let is = |count| viewing.layout == Layout::even(count);
+    match viewing.places.text_side {
+        _ if is(ViewCount::One) => Some("view-1"),
+        _ if is(ViewCount::Two) => Some("view-2"),
+        _ if !is(ViewCount::Four) => None,
+        TextSide::Below => Some("view-4"),
+        TextSide::Left | TextSide::Right => Some("view-classic"),
+    }
+}
+
 /// How the views and the text share the page.
 #[component]
 pub fn LayoutMenu() -> Element {
     let mut app = use_app();
-    let now = use_viewing(|viewing| {
-        let count = [ViewCount::One, ViewCount::Two, ViewCount::Four]
-            .into_iter()
-            .find(|count| viewing.layout == Layout::even(*count));
-        (count, viewing.places.text_side != TextSide::Below)
-    });
-    let (count, is_beside) = now();
-    let is_old = count == Some(ViewCount::Four) && is_beside;
+    let now = use_viewing(arrangement);
     let mut run = move |id: &'static str| {
         app.overlay.set(None);
         app.run(id);
     };
     let settings = app.settings.read();
+    let layouts = [
+        ("view-1", "one-view", ""),
+        ("view-2", "two-views", ""),
+        ("view-4", "four-views", ""),
+        ("view-classic", "four-views-text-beside", "as before"),
+    ];
     rsx! {
-        Row { icon: "view-1", text: "One view", on: count == Some(ViewCount::One), onclick: move |()| run("one-view") }
-        Row { icon: "view-2", text: "Two views", on: count == Some(ViewCount::Two), onclick: move |()| run("two-views") }
-        Row {
-            icon: "view-4",
-            text: "Four views",
-            on: count == Some(ViewCount::Four) && !is_old,
-            onclick: move |()| run("four-views"),
-        }
-        Row {
-            icon: "view-classic",
-            text: "Four views, text beside",
-            note: "as before",
-            on: is_old,
-            onclick: move |()| run("four-views-text-beside"),
+        for (icon, id, note) in layouts {
+            Row {
+                key: "{id}",
+                icon,
+                text: command(id).map(|command| command.title).unwrap_or_default(),
+                note,
+                on: now() == Some(icon),
+                onclick: move |()| run(id),
+            }
         }
         for (at, layout) in settings.layouts.iter().enumerate() {
             div { key: "{layout.name}", class: "row saved",
@@ -141,20 +147,16 @@ pub fn DisplayMenu() -> Element {
     let grid = USUAL_GRID * unit().per_ldu();
     let display = use_viewing(|viewing| viewing.eye().display.clone());
     let shown = display.read();
-    let faces = FaceStyle::ALL.map(|(style, id)| (id, style == shown.faces));
-    let lines = LineStyle::ALL.map(|(style, id)| (id, style == shown.lines));
-    let faces_looks = FaceStyle::ALL.map(|(style, _)| Style::Faces(style));
-    let lines_looks = LineStyle::ALL.map(|(style, _)| Style::Lines(style));
     rsx! {
-        Modes { title: "Faces", modes: faces.to_vec(), styles: faces_looks.to_vec() }
-        Modes { title: "Lines", modes: lines.to_vec(), styles: lines_looks.to_vec() }
+        Modes { title: "Faces", kind: "faces-" }
+        Modes { title: "Lines", kind: "lines-" }
         Number {
             label: "Width of the lines",
             note: "pixels",
             value: decimal(width().into()),
             step: Decimal::new(5, 1),
-            onchange: move |(value, _)| {
-                app.viewing.with_mut(|viewing| viewing.line_width = between(value, 0, WIDEST) as f32);
+            onchange: move |(value, _): (Decimal, _)| {
+                app.viewing.with_mut(|viewing| viewing.line_width = (value.to_f64() as f32).clamp(0.0, Viewing::WIDEST));
             },
         }
         h3 { "Also show" }
@@ -196,8 +198,6 @@ pub fn DisplayMenu() -> Element {
     }
 }
 
-/// The widest lines, in pixels.
-const WIDEST: i32 = 50;
 /// How far the lines of the grid are apart if nobody changes it, in units of a part.
 const USUAL_GRID: f64 = 50.0;
 
@@ -210,44 +210,30 @@ fn decimal(value: f64) -> Decimal {
     Decimal::from_f64(value).round_places(4).stripped()
 }
 
-/// One way to draw a part.
-#[derive(Clone, Copy, PartialEq)]
-enum Style {
-    Faces(FaceStyle),
-    Lines(LineStyle),
-}
-
-impl Style {
-    fn apply(self, viewing: &mut Viewing) {
-        let display = &mut viewing.eye_mut().display;
-        display.floor = false;
-        match self {
-            Self::Faces(style) => display.faces = style,
-            Self::Lines(style) => display.lines = style,
-        }
-    }
-}
-
 /// How large a small picture is, in pixels of the screen.
 const SAMPLE: [u32; 2] = [144, 108];
 
 /// The look that depends on what the part says about its surfaces.
 const STANDARD: &str = "faces-real";
 
-/// Ways to draw the part, each with a small picture of it.
+/// Ways to draw the part, whose commands begin with `kind`, each with a small picture of it.
 #[component]
-fn Modes(title: String, modes: Vec<(&'static str, bool)>, styles: Vec<Style>) -> Element {
+fn Modes(title: &'static str, kind: &'static str) -> Element {
     let mut app = use_app();
     let canvas = use_context::<Canvas>();
-    let mut places = use_signal(|| vec![None::<HtmlCanvasElement>; styles.len()]);
+    let modes = move || editor::commands().filter(move |command| command.id.starts_with(kind));
+    let mut places = use_signal(|| vec![None::<HtmlCanvasElement>; modes().count()]);
     // Turning the part turns the small pictures too.
     use_effect(move || {
         drop(app.editor.read());
         let viewing = app.viewing.read();
         let places = places.read();
-        let samples = places.iter().zip(&styles).filter_map(|(place, style)| {
+        // How a part is shown doesn't depend on which one it is.
+        let mut nothing = Editor::new();
+        let samples = places.iter().zip(modes()).filter_map(|(place, mode)| {
             let mut viewing = viewing.clone();
-            style.apply(&mut viewing);
+            viewing.eye_mut().display.floor = false;
+            nothing.run(&mut viewing, mode.id).ok()?;
             Some(Sample { canvas: place.clone()?, viewing })
         });
         canvas.sample(samples.collect());
@@ -256,14 +242,14 @@ fn Modes(title: String, modes: Vec<(&'static str, bool)>, styles: Vec<Style>) ->
     rsx! {
         h3 { "{title}" }
         div { class: "modes",
-            for (at, (id, on)) in modes.into_iter().enumerate() {
+            for (at, mode) in modes().enumerate() {
                 button {
-                    key: "{id}",
-                    class: if on { "on" },
-                    aria_pressed: on,
+                    key: "{mode.id}",
+                    class: if mode.is_on(&app.viewing.read()) == Some(true) { "on" },
+                    aria_pressed: mode.is_on(&app.viewing.read()),
                     onclick: move |_| {
-                        app.run(id);
-                        if id == STANDARD && !app.settings.peek().knows_standard {
+                        app.run(mode.id);
+                        if mode.id == STANDARD && !app.settings.peek().knows_standard {
                             app.say("Surfaces only look right here if the part says 0 BFC CERTIFY");
                             app.settings.write().knows_standard = true;
                         }
@@ -276,7 +262,7 @@ fn Modes(title: String, modes: Vec<(&'static str, bool)>, styles: Vec<Style>) ->
                             places.write()[at] = element.and_then(|element| element.dyn_ref().cloned());
                         },
                     }
-                    {command(id).and_then(|command| command.title.split_once(": ")).map(|(_, name)| capital(name))}
+                    {mode.title.split_once(": ").map(|(_, name)| capital(name))}
                 }
             }
         }
@@ -318,7 +304,7 @@ pub fn SelectMenu() -> Element {
 #[component]
 pub fn HandlesMenu() -> Element {
     const SECTIONS: &[Section] = &[
-        ("", "", &["act-all", "handles-follow", "global-axes", "move-neighbours", "keep-neighbours"]),
+        ("", "", &["act-all", "handles-follow", "global-axes", "move-neighbours"]),
         (
             "Move the handles",
             "Handles ",
@@ -425,9 +411,8 @@ fn addition(title: &str) -> String {
 
 /// A length in every unit. Changing one changes all.
 #[component]
-pub fn UnitsMenu() -> Element {
-    let mut lengths = use_signal(|| Lengths::from_ldu(Decimal::ZERO));
-    let shown = lengths();
+pub fn LengthFields(ldu: Decimal, onchange: EventHandler<Decimal>) -> Element {
+    let shown = Lengths::from_ldu(ldu);
     let units = [
         ("LDU", shown.ldu, Lengths::from_ldu as fn(Decimal) -> Lengths),
         ("Millimetres", shown.mm, Lengths::from_mm),
@@ -441,10 +426,17 @@ pub fn UnitsMenu() -> Element {
                 label,
                 value: value.round_places(8).stripped(),
                 step: Decimal::ONE,
-                onchange: move |(value, _): (Decimal, _)| lengths.set(convert(value.clamp(-MOST_LENGTH, MOST_LENGTH))),
+                onchange: move |(value, _): (Decimal, _)| onchange.call(convert(value.clamp(-MOST_LENGTH, MOST_LENGTH)).ldu),
             }
         }
     }
+}
+
+/// Tells how long something is in other units.
+#[component]
+pub fn UnitsMenu() -> Element {
+    let mut length = use_signal(|| Decimal::ZERO);
+    rsx! { LengthFields { ldu: length(), onchange: move |ldu| length.set(ldu) } }
 }
 
 /// The longest length that can be converted.
@@ -455,12 +447,6 @@ const MOST_LENGTH: Decimal = Decimal::new(999_999_999_999, 8);
 pub fn SnapMenu() -> Element {
     let mut app = use_app();
     let snap = use_viewing(|viewing| viewing.snap.clone());
-    let sizes = [
-        (SnapSize::Fine, "Fine"),
-        (SnapSize::Medium, "Medium"),
-        (SnapSize::Coarse, "Coarse"),
-        (SnapSize::Plate, "Plate"),
-    ];
     let shown = snap.read();
     let steps = shown.steps().clone();
     let values = [
@@ -470,7 +456,7 @@ pub fn SnapMenu() -> Element {
         (SnapValue::Length, "Scale this length step by step, 0 for none", shown.length.unwrap_or_default()),
     ];
     rsx! {
-        for (size, name) in sizes {
+        for (size, name) in SnapSize::ALL {
             Row {
                 key: "{name}",
                 text: name,

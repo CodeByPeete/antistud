@@ -341,10 +341,12 @@ version = "0.1.0"
 dependencies = [
  "editor",
  "ldraw",
+ "miniz_oxide 0.8.9",
  "png",
  "pollster",
  "serde_json",
  "tools",
+ "tracing",
  "viewport",
 ]
 
@@ -1072,8 +1074,10 @@ name = "editor"
 version = "0.1.0"
 dependencies = [
  "decimal",
+ "futures-channel",
  "ldraw",
  "mesh",
+ "miniz_oxide 0.8.9",
  "oracle",
  "pollster",
  "serde",
@@ -3558,6 +3562,7 @@ dependencies = [
  "futures-channel",
  "mesh",
  "pollster",
+ "serde",
  "tracing",
  "wgpu",
 ]
@@ -3705,6 +3710,7 @@ dependencies = [
  "decimal",
  "dioxus",
  "editor",
+ "futures-channel",
  "js-sys",
  "ldraw",
  "mesh",

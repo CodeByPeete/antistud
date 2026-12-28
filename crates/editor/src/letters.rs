@@ -3,9 +3,9 @@
 use decimal::Decimal;
 use ldraw::{Layer, Meaning, Point, ShapeKind};
 use mesh::Vector;
-use viewport::{Area, Frame};
+use viewport::{Area, FaceMode, Frame, Viewpoint};
 
-use crate::{Editor, FaceStyle, Form, LineStyle, Role, Sketch, Unit, Viewing, Viewpoint};
+use crate::{Editor, Form, LineStyle, Role, Sketch, Unit, Viewing};
 
 /// How far lines of words are apart, in pixels.
 const LINE_HEIGHT: f64 = 15.0;
@@ -24,9 +24,7 @@ impl Viewing {
     pub fn letters(&self, editor: &Editor, eye: usize, frame: Frame, pointer: Option<[f64; 2]>) -> Vec<Sketch> {
         let mut sketches = Vec::new();
         let display = &self.eyes[eye].display;
-        let Some(part) = editor.parts().iter().find(|part| self.eyes[eye].part == Some(part.id())) else {
-            return sketches;
-        };
+        let Some(part) = self.eyes[eye].part.and_then(|part| editor.get(part)) else { return sketches };
         let is_active = editor.part().is_some_and(|active| active.id() == part.id());
         if self.eyes.len() > 1 && is_active {
             let is_fixed = part.file().is_some_and(|file| matches!(file.layer, Layer::Official | Layer::Unofficial));
@@ -38,14 +36,14 @@ impl Viewing {
             let Area { width, height, .. } = frame.area;
             let corners =
                 [[1.0, 1.0], [width - 1.0, 1.0], [width - 1.0, height - 1.0], [1.0, height - 1.0], [1.0, 1.0]];
-            sketches.push(line(corners.to_vec(), 2.0, role));
+            sketches.push(Sketch::line(corners.to_vec(), 2.0, role));
         }
         if display.origin {
-            let [x, y, _] = frame.project(Vector::ZERO).0;
-            sketches.push(line(vec![[0.0, y], [frame.area.width, y]], 1.5, Role::Quiet));
-            sketches.push(line(vec![[x, 0.0], [x, frame.area.height]], 1.5, Role::Quiet));
+            let [x, y] = frame.place(Vector::ZERO);
+            sketches.push(Sketch::line(vec![[0.0, y], [frame.area.width, y]], 1.5, Role::Quiet));
+            sketches.push(Sketch::line(vec![[x, 0.0], [x, frame.area.height]], 1.5, Role::Quiet));
         }
-        if display.faces != FaceStyle::Real && self.line_width > 0.0 {
+        if display.faces != FaceMode::Real && self.line_width > 0.0 {
             let hidden = |line| part.hidden().lines.contains(&line);
             let axes = self.handling.pivot(editor.pivot_of(part)).matrix.columns();
             for line in part.contents().measures.iter().copied().filter(|line| !hidden(*line)) {
@@ -70,19 +68,11 @@ impl Viewing {
             sketches.extend(rulers(frame, self.unit, pointer));
         }
         if let (Some([x, y]), true) = (pointer, self.adding.is_some()) {
-            sketches.push(line(vec![[x - CROSS, y], [x + CROSS, y]], 2.0, Role::Axis(0)));
-            sketches.push(line(vec![[x, y - CROSS], [x, y + CROSS]], 2.0, Role::Axis(2)));
+            sketches.push(Sketch::line(vec![[x - CROSS, y], [x + CROSS, y]], 2.0, Role::Axis(0)));
+            sketches.push(Sketch::line(vec![[x, y - CROSS], [x, y + CROSS]], 2.0, Role::Axis(2)));
         }
         sketches
     }
-}
-
-const fn line(points: Vec<[f64; 2]>, width: f64, role: Role) -> Sketch {
-    Sketch { form: Form::Line { points, width }, role }
-}
-
-const fn words(at: [f64; 2], words: String, role: Role) -> Sketch {
-    Sketch { form: Form::Words { at, words }, role }
 }
 
 /// A number with a fixed count of digits behind the point and a comma before every three digits.
@@ -97,8 +87,7 @@ fn grouped(value: Decimal, places: usize) -> String {
 
 /// How far two points are apart, in all units and along the axes that count.
 fn distance(frame: Frame, [a, b]: [Point; 2], axes: [Point; 3]) -> Vec<Sketch> {
-    let place = |point: Vector| frame.project(point).0;
-    let [x, y, _] = place(a.real().toward(b.real(), 0.5));
+    let [x, y] = frame.place(a.real().toward(b.real(), 0.5));
     let way = b - a;
     let length = way.length();
     let along = axes.map(|axis| axis.dot(way));
@@ -112,19 +101,19 @@ fn distance(frame: Frame, [a, b]: [Point; 2], axes: [Point; 3]) -> Vec<Sketch> {
         (6, "dZ", along[2]),
     ];
     let row = |(at, name, value): (i32, &str, Decimal)| {
-        words([x, y + f64::from(at) * LINE_HEIGHT], format!("{name} {}", grouped(value, 4)), Role::Ink)
+        Sketch::words([x, y + f64::from(at) * LINE_HEIGHT], format!("{name} {}", grouped(value, 4)), Role::Ink)
     };
-    let [x, y, _] = place(a.real());
-    std::iter::once(words([x, y], "*".to_owned(), Role::Ink)).chain(rows.map(row)).collect()
+    let [x, y] = frame.place(a.real());
+    std::iter::once(Sketch::words([x, y], "*", Role::Ink)).chain(rows.map(row)).collect()
 }
 
 /// How wide the angle at the first point is.
 fn angle(frame: Frame, [middle, first, second]: [Point; 3]) -> Option<Sketch> {
     let [first, second] = [first, second].map(|point| (point - middle).real());
     let angle = Decimal::from_f64(first.angle(second));
-    let [x, y, _] = frame.project(middle.real()).0;
+    let [x, y] = frame.place(middle.real());
     let can_tell = first != Vector::ZERO && second != Vector::ZERO;
-    can_tell.then(|| words([x, y], format!("{}°", grouped(angle, 4)), Role::Ink))
+    can_tell.then(|| Sketch::words([x, y], format!("{}°", grouped(angle, 4)), Role::Ink))
 }
 
 /// The directions of the part.
@@ -142,12 +131,12 @@ fn small_axes(frame: Frame, [x, y]: [f64; 2]) -> Vec<Sketch> {
         let arrow = (length > 0.18).then(|| {
             let (across, along) = ([-down / length * 4.0, right / length * 4.0], at(1.0 - 0.25 / length));
             let side = |sign: f64| [along[0] + across[0] * sign, along[1] + across[1] * sign];
-            let head = Sketch { form: Form::Area(vec![at(1.0), side(1.0), side(-1.0)]), role: Role::Axis(axis) };
+            let head = Sketch::area([at(1.0), side(1.0), side(-1.0)], Role::Axis(axis));
             let letter = at(1.0 + 0.3 / length.max(0.4));
             [
-                line(vec![[x, y], along], 2.0, Role::Axis(axis)),
+                Sketch::line(vec![[x, y], along], 2.0, Role::Axis(axis)),
                 head,
-                words(letter, ["X", "Y", "Z"][axis].to_owned(), Role::Axis(axis)),
+                Sketch::words(letter, ["X", "Y", "Z"][axis], Role::Axis(axis)),
             ]
         });
         arrow.into_iter().flatten()
@@ -159,16 +148,16 @@ fn small_axes(frame: Frame, [x, y]: [f64; 2]) -> Vec<Sketch> {
 fn rulers(frame: Frame, unit: Unit, pointer: Option<[f64; 2]>) -> Vec<Sketch> {
     let Area { width, height, .. } = frame.area;
     let mut sketches = Vec::new();
-    let is_straight = Viewpoint::of(&frame.camera).is_some_and(|viewpoint| !matches!(viewpoint, Viewpoint::Corner(_)));
+    let is_straight = Viewpoint::of(&frame.camera).is_some_and(|viewpoint| !viewpoint.is_corner());
     if is_straight {
-        sketches.push(words([RULER, RULER / 2.0], unit.name().to_owned(), Role::Quiet));
+        sketches.push(Sketch::words([RULER, RULER / 2.0], unit.name(), Role::Quiet));
         for (is_level, length) in [(true, width), (false, height)] {
             let at = |along: f64, beside: f64| if is_level { [along, beside] } else { [beside, along] };
             let way = frame.camera.orientation[usize::from(!is_level)];
             // Which axis it measures, and which way that goes on the screen.
             let axis = (0..3).max_by(|a, b| way[*a].abs().total_cmp(&way[*b].abs())).unwrap_or(0);
             let sign = way[axis].signum() * if is_level { 1.0 } else { -1.0 };
-            let [x, y, _] = frame.project(Vector::ZERO).0;
+            let [x, y] = frame.place(Vector::ZERO);
             let zero = if is_level { x } else { y };
             let pixels = frame.camera.scale / unit.per_ldu();
             // Between 5 and 50 pixels, which stand for 1 or 5 and some zeros.
@@ -194,18 +183,18 @@ fn rulers(frame: Frame, unit: Unit, pointer: Option<[f64; 2]>) -> Vec<Sketch> {
                     let text = grouped(Decimal::from_f64(value(number as f64)), 2);
                     let half = text.len() as f64 * DIGIT / 2.0;
                     let place = if is_level { [place + half + 4.0, 6.0] } else { [RULER + half + 4.0, place] };
-                    sketches.push(words(place, text, Role::Quiet));
+                    sketches.push(Sketch::words(place, text, Role::Quiet));
                 }
             }
             teeth.push(at(length, RULER));
-            sketches.push(line(teeth, 1.0, Role::Quiet));
+            sketches.push(Sketch::line(teeth, 1.0, Role::Quiet));
         }
     }
     if let Some([x, y]) = pointer {
         for (along, is_level) in [(x, true), (y, false)] {
             let at = |along: f64, beside: f64| if is_level { [along, beside] } else { [beside, along] };
             let corners = [at(along - 5.0, 10.0), at(along, RULER), at(along + 5.0, 10.0)];
-            sketches.push(Sketch { form: Form::Area(corners.to_vec()), role: Role::Ink });
+            sketches.push(Sketch::area(corners, Role::Ink));
         }
     }
     sketches

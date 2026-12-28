@@ -1,17 +1,14 @@
 use std::collections::BTreeMap;
+use viewport::{Area, Camera, Frame, Held, Layout, Steering, SteeringKind, zoomed};
 
 use decimal::Decimal;
 use ldraw::LineId;
 use mesh::{Placement, Vector};
-use tools::{Selection, keyed};
-use viewport::{Area, Camera, Frame};
+use tools::{Motion, Selection, keyed};
 
 use crate::adding::{Pressed, Touch};
 use crate::stages::Shown;
-use crate::{
-    Act, Adding, Addition, Combine, Editor, Handle, Handles, Held, Motion, Part, PartId, Problem, Stages, Steering,
-    SteeringKind, Viewing, Zone, zoomed,
-};
+use crate::{Act, Adding, Addition, Combine, Editor, Handle, Handles, Part, PartId, Problem, Stages, Viewing, Zone};
 
 /// What the pointer does in the views: a state machine from presses, movements and releases to [`Deed`]s. It never
 /// changes anything itself, and it doesn't matter where its events come from.
@@ -20,6 +17,8 @@ pub struct Hand {
     /// Where every pointer is that is pressed.
     pointers: BTreeMap<i32, [f64; 2]>,
     doing: Option<Doing>,
+    /// How the views lay when it was pressed, as they have no lasting names. If they lie differently, it is over.
+    layout: Option<Layout>,
 }
 
 /// What can be seen while the hand works.
@@ -82,8 +81,8 @@ pub enum ViewDeed {
     Touch(Handle),
     /// Went on with the shape that is added, or ended adding.
     Add(Option<Adding>),
-    /// Let go of something, after this movement if there was one. It may have moved without a pressed button.
-    Finish(Option<Motion>),
+    /// Let go of something after this movement.
+    Finish(Motion),
 }
 
 /// Something that the hand did with the parts.
@@ -109,17 +108,27 @@ pub enum EditDeed {
 
 /// What the pressed pointers are doing.
 #[derive(Clone, Debug)]
-enum Doing {
+struct Doing {
+    /// In which view it began.
+    eye: usize,
+    /// Where the first pointer was then, and where one was the last time.
+    start: [f64; 2],
+    at: [f64; 2],
+    what: What,
+}
+
+#[derive(Clone, Debug)]
+enum What {
     /// Pressed, but not far enough moved to say what for.
-    Press { eye: usize, start: [f64; 2], button: Button },
+    Press(Button),
     /// Moves the camera.
-    Steer { eye: usize, steering: Steering },
+    Steer(Steering),
     /// Draws a rectangle around what will be selected.
-    Band { eye: usize, start: [f64; 2], end: [f64; 2] },
+    Band,
     /// Holds what is selected by one of its handles, which stay where they were when it began.
-    Hold { eye: usize, handles: Box<Handles>, handle: Handle, start: [f64; 2], at: [f64; 2], motion: Option<Motion> },
-    /// Moves and scales with two fingers.
-    Pinch { eye: usize, camera: Camera, start: [[f64; 2]; 2] },
+    Hold { handles: Box<Handles>, handle: Handle, motion: Option<Motion> },
+    /// Moves and scales with two fingers, which were here at first.
+    Pinch(Camera, [[f64; 2]; 2]),
 }
 
 /// How far a pressed pointer can move and still mean the place where it was pressed, in pixels.
@@ -133,10 +142,7 @@ impl ViewDeed {
             Self::Look(eye, camera) => viewing.look(eye, camera),
             Self::Touch(handle) => viewing.handling.touched = Some(handle),
             Self::Add(adding) => viewing.adding = adding,
-            Self::Finish(motion) => {
-                viewing.handling.instant = None;
-                motion.iter().for_each(|motion| viewing.snap.follow(motion));
-            }
+            Self::Finish(motion) => viewing.snap.follow(&motion),
         }
     }
 }
@@ -153,7 +159,7 @@ impl EditDeed {
             }
             Self::Drag(by) => editor.drag(&by)?,
             Self::Release => editor.release(),
-            Self::Add(lines) => editor.add(lines)?,
+            Self::Add(lines) => editor.add_lines(lines)?,
             Self::Place(line, inside, at) => editor.set_pivot_on(line, inside, at)?,
             Self::PlaceOnSubpart => editor.set_pivot_on_subpart()?,
         }
@@ -179,7 +185,9 @@ impl Sight<'_> {
         next: impl FnOnce(&Adding, &Touch<'_>) -> T,
     ) -> Option<T> {
         let (adding, shown) = (self.viewing.adding.as_ref()?, self.at(from)?);
-        let points = shown.stage.points(self.editor, self.viewing, shown.eye, &shown.view, zone(&shown, from, to));
+        // Shapes grow only in the part that is worked on.
+        self.editor.part().filter(|part| self.viewing.eyes[shown.eye].part == Some(part.id()))?;
+        let points = shown.points(self.editor, self.viewing, zone(&shown, from, to));
         let (editor, viewing, frame) = (self.editor, self.viewing, &shown.view.frame);
         let at = to.is_none().then(|| inside(frame.area, from));
         Some(next(adding, &Touch { editor, viewing, frame, points: &points, at, held }))
@@ -189,7 +197,7 @@ impl Sight<'_> {
     /// changes whether something is selected, and a rectangle only does that with Alt.
     fn select(&self, from: [f64; 2], to: Option<[f64; 2]>, held: Held) -> Option<Deed> {
         let shown = self.at(from)?;
-        let picked = shown.stage.pick(self.editor, self.viewing, shown.eye, &shown.view, zone(&shown, from, to))?;
+        let picked = shown.pick(self.editor, self.viewing, zone(&shown, from, to))?;
         let combine = match (held.control, to) {
             (false, _) => Combine::Replace,
             (true, Some(_)) if !held.alt => Combine::Add,
@@ -200,8 +208,7 @@ impl Sight<'_> {
 
     /// The view at a place, and the handle there.
     fn handle_at(&self, at: [f64; 2]) -> Option<(usize, Handle)> {
-        let frames = self.viewing.frames(self.room);
-        let (eye, frame) = frames.into_iter().find(|(_, frame)| frame.area.contains(at[0], at[1]))?;
+        let (eye, frame) = self.viewing.frame_at(self.room, at)?;
         let [x, y] = inside(frame.area, at);
         Some((eye, self.viewing.handles(self.editor, eye, frame)?.at(x, y)?))
     }
@@ -222,25 +229,29 @@ fn zone(shown: &Shown<'_>, from: [f64; 2], to: Option<[f64; 2]>) -> Zone {
 impl Hand {
     /// A pointer is pressed.
     pub fn press(&mut self, sight: &Sight<'_>, press: Press) -> Vec<Deed> {
-        let Some(eye) = sight.viewing.frames(sight.room).into_iter().find_map(|(eye, frame)| {
-            let [x, y] = press.at;
-            frame.area.contains(x, y).then_some(eye)
-        }) else {
-            return Vec::new();
-        };
-        if sight.viewing.handling.instant.is_some() {
+        if self.is_outdated(sight) {
+            return self.cancel();
+        }
+        let Some((eye, _)) = sight.viewing.frame_at(sight.room, press.at) else { return Vec::new() };
+        if sight.editor.instant().is_some() {
             // Only the usual button ends it, and nothing else can begin.
             return if press.button == Button::Left { self.let_go() } else { Vec::new() };
         }
+        let is_another = !self.pointers.contains_key(&press.pointer);
+        if is_another && matches!(self.what(), Some(What::Hold { .. } | What::Pinch(..))) {
+            return Vec::new();
+        }
+        self.layout = Some(sight.viewing.layout.clone());
         self.pointers.insert(press.pointer, press.at);
         if let [first, second] = self.pointers.values().copied().collect::<Vec<_>>()[..] {
             if press.button == Button::Finger {
-                let eye = self.doing.as_ref().map_or(eye, Doing::eye);
-                self.doing = Some(Doing::Pinch { eye, camera: sight.viewing.eyes[eye].camera, start: [first, second] });
+                let eye = self.doing.as_ref().map_or(eye, |doing| doing.eye);
+                let what = What::Pinch(sight.viewing.eyes[eye].camera, [first, second]);
+                self.doing = Some(Doing::new(eye, first, what));
             }
             return Vec::new();
         }
-        self.doing = Some(Doing::Press { eye, start: press.at, button: press.button });
+        self.doing = Some(Doing::new(eye, press.at, What::Press(press.button)));
         let part = sight.viewing.eyes[eye].part.filter(|part| sight.editor.part().map(Part::id) != Some(*part));
         let enter = (eye != sight.viewing.active || part.is_some()).then_some(Deed::View(ViewDeed::Enter(eye)));
         enter.into_iter().chain(part.map(|part| Deed::Edit(Box::new(EditDeed::Show(part))))).collect()
@@ -248,65 +259,60 @@ impl Hand {
 
     /// A pointer moved, pressed or not.
     pub fn moved(&mut self, sight: &Sight<'_>, pointer: i32, at: [f64; 2], held: Held) -> Vec<Deed> {
+        if self.is_outdated(sight) {
+            return self.cancel();
+        }
         if let Some(place) = self.pointers.get_mut(&pointer) {
             *place = at;
+        } else if !self.pointers.is_empty() {
+            // Something else has begun with the others.
+            return Vec::new();
         }
         let mut begins = false;
-        match self.doing {
-            Some(Doing::Press { eye, start, button }) => {
-                if (at[0] - start[0]).hypot(at[1] - start[1]) < STILL {
-                    return Vec::new();
-                }
-                self.doing = Self::drag(sight, eye, start, button, held);
-                begins = true;
+        if let Some(Doing { eye, start, what: What::Press(button), .. }) = self.doing {
+            if (at[0] - start[0]).hypot(at[1] - start[1]) < STILL {
+                return Vec::new();
             }
-            None if self.pointers.is_empty() => match sight.viewing.handling.instant {
-                Some(handle) => {
-                    self.doing = Self::hold(sight, sight.viewing.active, at, handle);
-                    begins = true;
-                }
-                None => return Self::touch(sight, at, held),
-            },
-            _ => {}
+            self.doing = Self::drag(sight, eye, start, button, held);
+            begins = true;
+        } else if self.doing.is_none() && self.pointers.is_empty() {
+            let Some(handle) = sight.editor.instant() else { return Self::touch(sight, at, held) };
+            self.layout = Some(sight.viewing.layout.clone());
+            self.doing = Self::hold(sight, sight.viewing.active, at, handle);
+            begins = true;
         }
-        match &mut self.doing {
-            Some(Doing::Steer { eye, steering }) => {
-                let (eye, steering) = (*eye, *steering);
-                let Some(Frame { area, .. }) = sight.frame(eye) else { return Vec::new() };
-                let step = sight.viewing.snap.steps().turn.to_f64();
-                vec![Deed::View(ViewDeed::Look(eye, steering.camera(inside(area, at), area, held, step)))]
+        let is_dragging = sight.editor.is_dragging();
+        if !begins && !is_dragging && matches!(self.what(), Some(What::Hold { .. })) {
+            // Nothing could be moved, or Escape put it back.
+            self.doing = None;
+        }
+        let Some(doing) = &mut self.doing else { return Vec::new() };
+        let (eye, snap) = (doing.eye, &sight.viewing.snap);
+        let Some(Frame { area, .. }) = sight.frame(eye) else { return Vec::new() };
+        doing.at = at;
+        let at = inside(area, at);
+        let deed = match &mut doing.what {
+            What::Steer(steering) => {
+                let camera = steering.camera(at, area, held, snap.steps().turn.to_f64());
+                Some(Deed::View(ViewDeed::Look(eye, camera)))
             }
-            Some(Doing::Band { end, .. }) => {
-                *end = at;
-                Vec::new()
-            }
-            Some(Doing::Hold { eye, handles, handle, start, at: last, motion }) => {
-                if !begins && !sight.editor.is_dragging() {
-                    // Nothing could be moved, or Escape put it back.
-                    self.doing = None;
-                    return vec![Deed::View(ViewDeed::Finish(None))];
-                }
-                let Some(Frame { area, .. }) = sight.frame(*eye) else { return Vec::new() };
-                *last = at;
-                let handle = sight.viewing.handling.instant.unwrap_or(*handle);
-                let now = handles.motion(handle, *start, inside(area, at), &sight.viewing.snap);
-                if motion.replace(now) == Some(now) {
-                    return Vec::new();
-                }
+            What::Hold { handles, handle, motion } => {
+                let handle = sight.editor.instant().unwrap_or(*handle);
+                let now = handles.motion(handle, inside(area, doing.start), at, snap);
                 let by = now.placement(handles.pivot());
-                let deed = if begins { EditDeed::Take(by) } else { EditDeed::Drag(by) };
-                vec![Deed::Edit(Box::new(deed))]
+                let deed = if is_dragging { EditDeed::Drag(by) } else { EditDeed::Take(by) };
+                (motion.replace(now) != Some(now)).then(|| Deed::Edit(Box::new(deed)))
             }
-            Some(Doing::Pinch { eye, camera, start }) => {
-                let (eye, camera, start) = (*eye, *camera, *start);
-                let Some(Frame { area, .. }) = sight.frame(eye) else { return Vec::new() };
-                let [first, second] = self.pointers.values().copied().collect::<Vec<_>>()[..] else {
-                    return Vec::new();
-                };
-                vec![Deed::View(ViewDeed::Look(eye, pinched(camera, area, start, [first, second])))]
-            }
-            Some(Doing::Press { .. }) | None => Vec::new(),
-        }
+            What::Pinch(camera, start) => match self.pointers.values().copied().collect::<Vec<_>>()[..] {
+                [first, second] => {
+                    let camera = pinched(*camera, area, *start, [first, second]);
+                    Some(Deed::View(ViewDeed::Look(eye, camera)))
+                }
+                _ => None,
+            },
+            What::Press(_) | What::Band => None,
+        };
+        deed.into_iter().collect()
     }
 
     /// What dragging does that began here.
@@ -321,22 +327,18 @@ impl Hand {
             Button::Left if held.shift && sight.viewing.adding.is_none() => {
                 return Self::hold(sight, eye, start, Handle::Pan);
             }
-            Button::Left => return Some(Doing::Band { eye, start, end: start }),
+            Button::Left => return Some(Doing::new(eye, start, What::Band)),
             Button::Finger => SteeringKind::Turn,
             Button::Middle | Button::Right => sight.viewing.mouse.steering(button == Button::Middle),
         };
-        if kind == SteeringKind::Turn && sight.viewing.eyes[eye].is_locked {
-            return None;
-        }
         let Frame { camera, area } = sight.frame(eye)?;
-        Some(Doing::Steer { eye, steering: Steering { camera, start: inside(area, start), kind } })
+        Some(Doing::new(eye, start, What::Steer(Steering { camera, start: inside(area, start), kind })))
     }
 
     fn hold(sight: &Sight<'_>, eye: usize, start: [f64; 2], handle: Handle) -> Option<Doing> {
         let frame = sight.frame(eye)?;
         let handles = Handles::new(sight.editor.pivot(), sight.viewing.act, frame, &sight.viewing.handling);
-        let start = inside(frame.area, start);
-        Some(Doing::Hold { eye, handles: Box::new(handles), handle, start, at: start, motion: None })
+        Some(Doing::new(eye, start, What::Hold { handles: Box::new(handles), handle, motion: None }))
     }
 
     /// What a pointer does that isn't pressed: it shows what is added, or touches a handle. With Control held, the
@@ -357,30 +359,44 @@ impl Hand {
 
     /// Leaves what is held where it is.
     fn let_go(&mut self) -> Vec<Deed> {
-        let motion = match self.doing.take() {
-            Some(Doing::Hold { motion, .. }) => motion,
+        let motion = match self.doing.take().map(|doing| doing.what) {
+            Some(What::Hold { motion, .. }) => motion,
             _ => None,
         };
-        vec![Deed::Edit(Box::new(EditDeed::Release)), Deed::View(ViewDeed::Finish(motion))]
+        let finish = motion.map(|motion| Deed::View(ViewDeed::Finish(motion)));
+        std::iter::once(Deed::Edit(Box::new(EditDeed::Release))).chain(finish).collect()
+    }
+
+    fn what(&self) -> Option<&What> {
+        self.doing.as_ref().map(|doing| &doing.what)
+    }
+
+    /// Whether the views aren't those anymore in which it began.
+    fn is_outdated(&self, sight: &Sight<'_>) -> bool {
+        self.doing.is_some() && self.layout.as_ref().is_some_and(|layout| *layout != sight.viewing.layout)
     }
 
     /// A pointer is let go.
     pub fn release(&mut self, sight: &Sight<'_>, pointer: i32, held: Held) -> Vec<Deed> {
+        if self.is_outdated(sight) {
+            return self.cancel();
+        }
         if self.pointers.remove(&pointer).is_none() {
             return Vec::new();
         }
-        if matches!(self.doing, Some(Doing::Hold { .. })) {
+        if matches!(self.what(), Some(What::Hold { .. })) {
             return self.let_go();
         }
-        match self.doing.take() {
-            Some(Doing::Press { eye, start, button: Button::Right }) => {
+        let Some(Doing { eye, start, at, what }) = self.doing.take() else { return Vec::new() };
+        match what {
+            What::Press(Button::Right) => {
                 let adding = sight.viewing.adding.as_ref().filter(|_| sight.viewing.mouse.cancels_adding);
                 let dropped = adding.map(|adding| Deed::View(ViewDeed::Add(Some(Adding::new(adding.what.clone())))));
                 dropped.into_iter().chain([Deed::Menu(eye, start)]).collect()
             }
-            Some(Doing::Press { start, .. }) if sight.handle_at(start).is_some() => Vec::new(),
-            Some(Doing::Press { start, button: Button::Left | Button::Finger, .. }) => pick(sight, start, None, held),
-            Some(Doing::Band { start, end, .. }) => pick(sight, start, Some(end), held),
+            What::Press(_) if sight.handle_at(start).is_some() => Vec::new(),
+            What::Press(Button::Left | Button::Finger) => pick(sight, start, None, held),
+            What::Band => pick(sight, start, Some(at), held),
             _ => Vec::new(),
         }
     }
@@ -389,26 +405,26 @@ impl Hand {
     /// go there too, or to the only used file that is selected.
     pub fn press_twice(&self, sight: &Sight<'_>, at: [f64; 2]) -> Vec<Deed> {
         let Some(shown) = sight.at(at).filter(|_| sight.viewing.adding.is_none()) else { return Vec::new() };
-        let Shown { eye, view, .. } = shown;
+        let Shown { eye, view, .. } = &shown;
         let [x, y] = inside(view.frame.area, at);
         let there = view.frame.unproject(x, y);
         let surface = sight.editor.first_surface(there, view.frame.away());
-        let body = sight.editor.part().and_then(|part| shown.stage.body_at(part, &view, [x, y]));
+        let body = sight.editor.part().and_then(|part| shown.body_at(part, [x, y]));
         let centre = body.or(surface.map(|(_, _, at)| at)).unwrap_or(there);
-        let camera = Camera { centre, ..sight.viewing.eyes[eye].camera };
+        let camera = Camera { centre, ..sight.viewing.eyes[*eye].camera };
         let place = match sight.editor.selected_references().len() {
             1 => Some(EditDeed::PlaceOnSubpart),
             _ if sight.viewing.act == Act::Select => None,
             _ => surface.map(|(line, inside, at)| EditDeed::Place(line, inside, at)),
         };
         let place = place.map(|place| Deed::Edit(Box::new(place)));
-        std::iter::once(Deed::View(ViewDeed::Look(eye, camera))).chain(place).collect()
+        std::iter::once(Deed::View(ViewDeed::Look(*eye, camera))).chain(place).collect()
     }
 
     /// Lets go of everything, as when the system takes the pointer away.
     pub fn cancel(&mut self) -> Vec<Deed> {
         self.pointers.clear();
-        if matches!(self.doing, Some(Doing::Hold { .. })) {
+        if matches!(self.what(), Some(What::Hold { .. })) {
             return self.let_go();
         }
         self.doing = None;
@@ -417,7 +433,7 @@ impl Hand {
 
     /// How far something was moved, turned or scaled, in words for people, and the place of the pointer.
     pub fn motion(&self) -> Option<(String, [f64; 2])> {
-        let Some(Doing::Hold { motion: Some(motion), at, .. }) = &self.doing else { return None };
+        let Some(Doing { what: What::Hold { motion: Some(motion), .. }, at, .. }) = &self.doing else { return None };
         (!motion.is_nothing()).then(|| (motion.to_string(), *at))
     }
 
@@ -428,35 +444,28 @@ impl Hand {
 
     /// What a press here would select, as long as the hand does nothing else.
     pub fn aims_at(&self, sight: &Sight<'_>, at: [f64; 2]) -> Option<(usize, Selection)> {
-        let is_free = self.pointers.is_empty() && self.doing.is_none() && sight.viewing.handling.instant.is_none();
+        let is_free = self.pointers.is_empty() && self.doing.is_none() && sight.editor.instant().is_none();
         let shown = sight.at(at).filter(|_| is_free && sight.handle_at(at).is_none())?;
         let zone = zone(&shown, at, None);
         let picked = if sight.viewing.adding.is_some() {
-            let points = shown.stage.points(sight.editor, sight.viewing, shown.eye, &shown.view, zone);
-            Selection { points: keyed(points), ..Selection::default() }
+            Selection { points: keyed(shown.points(sight.editor, sight.viewing, zone)), ..Selection::default() }
         } else {
-            shown.stage.pick(sight.editor, sight.viewing, shown.eye, &shown.view, zone)?
+            shown.pick(sight.editor, sight.viewing, zone)?
         };
         (!picked.is_empty()).then_some((shown.eye, picked))
     }
 
     /// The rectangle around what will be selected.
     pub fn band(&self) -> Option<Area> {
-        let Some(Doing::Band { start, end, .. }) = &self.doing else { return None };
+        let Some(Doing { what: What::Band, start, at: end, .. }) = &self.doing else { return None };
         let [x, y] = [0, 1].map(|axis| start[axis].min(end[axis]));
         Some(Area { x, y, width: (start[0] - end[0]).abs(), height: (start[1] - end[1]).abs() })
     }
 }
 
 impl Doing {
-    const fn eye(&self) -> usize {
-        match self {
-            Self::Press { eye, .. }
-            | Self::Steer { eye, .. }
-            | Self::Band { eye, .. }
-            | Self::Hold { eye, .. }
-            | Self::Pinch { eye, .. } => *eye,
-        }
+    const fn new(eye: usize, start: [f64; 2], what: What) -> Self {
+        Self { eye, start, at: start, what }
     }
 }
 
@@ -488,9 +497,10 @@ fn pick(sight: &Sight<'_>, from: [f64; 2], to: Option<[f64; 2]>, held: Held) -> 
 mod tests {
     use ldraw::Document;
     use tools::Axes;
+    use viewport::USUAL_SCALE;
 
     use super::*;
-    use crate::{Act, USUAL_SCALE};
+    use crate::Act;
 
     /// A square of 20 units in the plane of the screen, seen from the front in the left one of two views.
     struct Table {
@@ -637,11 +647,11 @@ mod tests {
     fn an_instant_movement_follows_the_pointer_until_the_next_press() {
         let mut table = Table::new();
         table.select(Act::Move);
-        table.viewing.handling.instant = Some(Handle::Move(Axes::ALL));
+        table.editor.run(&mut table.viewing, "move-now").unwrap();
         table.moved(1, [30.0, 30.0]);
         table.moved(1, [50.0, 40.0]);
         assert_eq!(table.corner(), "-8 -9 0");
-        table.viewing.handling.instant = Some(Handle::Move(Axes::only(0)));
+        table.editor.run(&mut table.viewing, "only-x").unwrap();
         table.moved(1, [60.0, 60.0]);
         assert_eq!(table.corner(), "-7 -10 0");
         table.press(1, Button::Left, [60.0, 60.0]);
@@ -724,6 +734,45 @@ mod tests {
         table.press(3, Button::Finger, [150.0, 200.0]);
         table.moved(3, [190.0, 200.0]);
         assert_ne!(table.viewing.eyes[0].camera.orientation, before.orientation);
+    }
+
+    #[test]
+    fn a_finger_that_comes_later_changes_nothing() {
+        let mut table = Table::new();
+        table.press(1, Button::Finger, [150.0, 200.0]);
+        table.press(2, Button::Finger, [250.0, 200.0]);
+        table.press(3, Button::Finger, [200.0, 100.0]);
+        let before = table.viewing.eyes[0].camera;
+        table.moved(3, [390.0, 100.0]);
+        assert_eq!(table.viewing.eyes[0].camera, before, "two fingers move the picture");
+        table.act(|hand, _| hand.cancel());
+        table.select(Act::Move);
+        table.press(1, Button::Finger, [250.0, 200.0]);
+        table.moved(1, [270.0, 200.0]);
+        table.press(2, Button::Finger, [100.0, 100.0]);
+        table.moved(2, [130.0, 100.0]);
+        assert_eq!(table.corner(), "-8 -10 0", "one finger holds what is selected");
+        table.release(2);
+        table.release(1);
+        assert!(!table.editor.is_dragging());
+        table.editor.run(&mut table.viewing, "undo").unwrap();
+        assert_eq!(table.corner(), "-10 -10 0");
+    }
+
+    #[test]
+    fn what_the_hand_does_ends_with_its_view() {
+        for (button, moved) in [(Button::Middle, false), (Button::Middle, true), (Button::Left, true)] {
+            let mut table = Table::new();
+            table.select(Act::Move);
+            table.press(1, button, [650.0, 200.0]);
+            if moved {
+                table.moved(1, [670.0, 200.0]);
+            }
+            table.editor.run(&mut table.viewing, "close-view").unwrap();
+            table.moved(1, [690.0, 210.0]);
+            table.release(1);
+            assert!(!table.hand.is_busy() && !table.editor.is_dragging());
+        }
     }
 
     #[test]

@@ -13,6 +13,7 @@ workspace = true
 bytemuck.workspace = true
 futures-channel.workspace = true
 mesh.workspace = true
+serde.workspace = true
 tracing.workspace = true
 wgpu.workspace = true
 

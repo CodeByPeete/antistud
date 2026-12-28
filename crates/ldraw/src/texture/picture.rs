@@ -71,8 +71,13 @@ impl Pictures {
         self.files.entry(file).or_insert(Known::Listed);
     }
 
-    pub(crate) fn fill(&mut self, file: FileKey, content: &[u8]) {
-        self.files.insert(file, Picture::read(content).map_or(Known::Broken, |picture| Known::Loaded(picture.into())));
+    pub(crate) fn insert(&mut self, file: FileKey, picture: Option<Arc<Picture>>) {
+        self.files.insert(file, picture.map_or(Known::Broken, Known::Loaded));
+    }
+
+    /// Whether a picture exists, but nobody has read it yet.
+    pub(crate) fn is_waiting(&self, file: &FileKey) -> bool {
+        matches!(self.files.get(file), Some(Known::Listed))
     }
 
     pub(crate) fn remove(&mut self, file: &FileKey) {

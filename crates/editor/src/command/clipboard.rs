@@ -1,42 +1,18 @@
-use super::{Action, Command, Done, Group, Request, has_part, has_selection};
+use super::Action::{Do, Edit};
+use super::{Command, Done, Group, Request, has_part, has_selection};
 use crate::{Editor, Problem, Viewing};
 
-pub(super) const COMMANDS: &[Command] = &[
-    Command {
-        id: "copy",
-        title: "Copy",
-        formerly: &[],
-        group: Group::Edit,
-        keys: &["Ctrl+C"],
-        ready: has_part,
-        action: Action::Do(copy),
-        on: None,
-    },
-    Command {
-        id: "cut",
-        title: "Cut",
-        formerly: &[],
-        group: Group::Edit,
-        keys: &["Ctrl+X"],
-        ready: has_selection,
-        action: Action::Do(|editor, viewing| {
-            let done = copy(editor, viewing)?;
-            editor.delete(viewing)?;
-            Ok(done)
-        }),
-        on: None,
-    },
-    Command {
-        id: "paste",
-        title: "Paste",
-        formerly: &[],
-        group: Group::Edit,
-        keys: &["Ctrl+V"],
-        ready: |editor| editor.part().is_some() && !editor.clip().is_empty(),
-        action: Action::Do(|editor, viewing| editor.paste(&editor.clip().clone(), viewing).map(|()| Done::default())),
-        on: None,
-    },
-];
+table! {
+    Edit;
+    "copy" "Copy" [] ["Ctrl+C"] has_part, Do(copy);
+    "cut" "Cut" [] ["Ctrl+X"] has_selection, Do(|editor, viewing| {
+        let done = copy(editor, viewing)?;
+        editor.delete(viewing)?;
+        Ok(done)
+    });
+    "paste" "Paste" [] ["Ctrl+V"] |editor| editor.part().is_some() && !editor.clip().is_empty(),
+        Edit(|editor, viewing| editor.paste(&editor.clip().clone(), viewing));
+}
 
 /// Copies what is selected, here and for other programs.
 fn copy(editor: &mut Editor, viewing: &mut Viewing) -> Result<Done, Problem> {

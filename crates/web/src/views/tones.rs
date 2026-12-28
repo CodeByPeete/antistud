@@ -11,7 +11,7 @@ use crate::controls::Row;
 pub fn TonesMenu() -> Element {
     let mut app = use_app();
     let viewing = app.viewing.read();
-    let which = theme_in_use();
+    let which = theme_in_use(app);
     let main = app.editor.read().palette().surface(viewing.main).unwrap_or([128; 4]);
     rsx! {
         ColourInput {

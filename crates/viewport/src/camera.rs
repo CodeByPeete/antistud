@@ -93,6 +93,12 @@ impl Frame {
         Vector([area.width / 2.0 + right * scale, area.height / 2.0 - up * scale, away])
     }
 
+    /// The same without how far away it is.
+    pub fn place(&self, point: Vector<f64>) -> [f64; 2] {
+        let [x, y, _] = self.project(point).0;
+        [x, y]
+    }
+
     /// The point of the part at a position of the picture, on the plane through the middle of the picture.
     pub fn unproject(&self, x: f64, y: f64) -> Vector<f64> {
         let [right, up, _] = self.camera.orientation.0;

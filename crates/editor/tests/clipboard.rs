@@ -4,9 +4,9 @@
 mod common;
 
 use common::{Bench, at};
-use editor::{Clip, Handling, Problem, Request, Settings};
+use editor::{Handling, Problem, Request, Settings};
 use mesh::Placement;
-use tools::Selection;
+use tools::{Clip, Selection};
 
 const TEXT: &str =
     "0 title\n0 BFC INVERTNEXT\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat\n2 24 0 0 0 10 0 0\n3 16 0 0 0 10 0 0 0 10 0";
@@ -33,7 +33,7 @@ fn what_is_copied_can_be_pasted_as_often_as_wanted() {
     );
     bench.run("undo");
     assert_eq!(bench.text(), TEXT);
-    bench.run("keep-neighbours");
+    bench.editor.pasted_is_free = false;
     bench.viewing.handling.takes_neighbours = true;
     bench.viewing.kinds.lines = false;
     bench.press("Ctrl+V");
@@ -128,6 +128,13 @@ fn deleting_and_cutting_take_the_same() {
     bench.select(&[1]);
     bench.press("Delete");
     assert_eq!(bench.text(), "0 title", "a background picture too");
+    let next = "0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 1 0 a.png";
+    let mut bench = Bench::new(&format!("{next}\n3 16 0 0 0 9 0 0 0 9 0\n3 16 0 0 0 9 0 0 0 0 9"));
+    bench.select(&[1]);
+    let Some(Request::Copy(text)) = bench.run("copy").request else { panic!("nothing was copied") };
+    assert!(text.starts_with(next), "it has the picture everywhere");
+    bench.press("Delete");
+    assert_eq!(bench.text(), "3 16 0 0 0 9 0 0 0 0 9", "the next one doesn't get its picture");
     let file = "1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat";
     let mut bench = Bench::new(&format!("0 BFC INVERTNEXT\n\n{file}\n{file}"));
     bench.select(&[2]);

@@ -6,6 +6,8 @@
 pub mod adding;
 mod align;
 mod broken;
+mod carried;
+mod clip;
 mod colour;
 mod convert;
 mod crossing;
@@ -22,6 +24,7 @@ mod halve;
 mod join;
 mod junctions;
 pub mod measure;
+mod motion;
 mod overlaps;
 mod pattern;
 pub mod pivot;
@@ -35,6 +38,7 @@ mod settings;
 mod slant;
 mod slice;
 mod smooth;
+mod snap;
 mod solids;
 mod sort;
 mod sound;
@@ -50,6 +54,8 @@ mod welding;
 
 pub use align::{Align, Side, SnapToGrid, SpaceEvenly, Spacing};
 pub use broken::RemoveBroken;
+pub use carried::Carried;
+pub use clip::Clip;
 pub use colour::{RandomColours, Recolour, RemoveColours};
 pub use convert::{ConvertLines, LineKind};
 pub use crossing::{CrossingEdges, CrossingPoints, Meeting, Reference};
@@ -64,6 +70,7 @@ pub use grip::Grip;
 pub use halve::{Front, Half, Halve};
 pub use join::{JoinPoints, Target};
 pub use junctions::CloseTJunctions;
+pub use motion::Motion;
 pub use overlaps::{Compared, FindOverlaps};
 pub use pattern::Pattern;
 pub use primitive::{Coverage, Detail, Look, MakePrimitive, Part, TorusSide, coverage};
@@ -76,6 +83,7 @@ pub use settings::{Axes, Choice, Field, Kind, Meant, SettingValue, Settings, Set
 pub use slant::Slant;
 pub use slice::Slice;
 pub use smooth::Smooth;
+pub use snap::{Snap, SnapSize, SnapValue, Steps, whole};
 pub use solids::{Bodies, CombineSolids};
 pub use sort::{Sort, reorder};
 pub use subdivide::{Division, Subdivide};
@@ -121,7 +129,7 @@ pub const TOOLS: &[Tool] = &[
     Tool::of::<Subdivide>("subdivide", "Subdivide", Section::Faces, &["Catmull-Clark", "Loop"]),
     Tool::of::<Smooth>("smooth", "Smooth", Section::Faces, &[]),
     Tool::of::<Flip>("flip", "Flip direction", Section::Faces, &["Swap BFC winding"]),
-    Tool::of::<Recolour>("colour", "Colour", Section::Faces, &["Colour toolbar"]),
+    Tool::of::<Recolour>("colour", "Colour", Section::Faces, &["Colour toolbar", "Direct Colour"]),
     Tool::of::<RandomColours>("random-colours", "Random colours", Section::Faces, &["Random Colours"]),
     Tool::of::<RemoveColours>("remove-colours", "Remove colours", Section::Faces, &["Decolour Part"]),
     Tool::of::<JoinClosePoints>("unify", "Join close points", Section::Clean, &["Unificator"]),

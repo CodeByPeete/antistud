@@ -1,18 +1,11 @@
 // How the text looks: colours by meaning, the current line, what is selected; light, dark and in a small window.
-async (page, url, pictures, table) => {
-  const out = []; const shot = (name) => page.screenshot({ path: `${pictures}/looks-${name}.png` });
-  const is = (what, found, expected) => { const [a, b] = [found, expected].map((value) => JSON.stringify(value)); out.push(a === b ? `ok ${what}` : `FAIL ${what}: ${a} instead of ${b}`); };
-  page.on('pageerror', (e) => out.push('ERR ' + e.message)); page.on('console', (m) => m.type() === 'error' && out.push('ERR ' + m.text().slice(0, 300)));
+async (page, url, pictures, start) => {
+  const { same: is, openFile, run, done } = await start();
+  const shot = (name) => page.screenshot({ path: `${pictures}/looks-${name}.png` });
   const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const line = (number) => page.locator('.cm-line').nth(number - 1);
 
-  await page.goto(url); await page.waitForFunction(() => document.querySelector('.tabs-line')); await page.waitForTimeout(1500);
-  await page.evaluate(async () => {
-    const text = ['0 Looks', '0 // A comment', '0 BFC CERTIFY CCW', '2 24 0 0 0 10 0 0', '3 4 0 0 0 10 0 0 0 0 10', '4 0x2FF8800 20 0 0 30 0 0 30 0 10 20 0 10', '5 24 0 0 0 10 0 0 0 5 0 0 5 5', '1 1 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat', '2 blue 0 0 0 0 10 0', '0 !LPE DISTANCE 0 0 0 0 1 0 0'].join('\n');
-    const root = await navigator.storage.getDirectory(); const file = await root.getFileHandle('looks.dat', { create: true });
-    const w = await file.createWritable(); await w.write(text); await w.close(); window.showOpenFilePicker = async () => [file];
-  });
-  await page.keyboard.press('Control+o'); await page.getByRole('tab', { name: 'looks.dat' }).waitFor(); await settle(); await page.waitForTimeout(500);
+  await openFile('looks.dat', ['0 Looks', '0 // A comment', '0 BFC CERTIFY CCW', '2 24 0 0 0 10 0 0', '3 4 0 0 0 10 0 0 0 0 10', '4 0x2FF8800 20 0 0 30 0 0 30 0 10 20 0 10', '5 24 0 0 0 10 0 0 0 5 0 0 5 5', '1 1 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat', '2 blue 0 0 0 0 10 0', '0 !LPE DISTANCE 0 0 0 0 1 0 0'].join('\n')); await settle(); await page.waitForTimeout(500);
 
   // The words of a line with the same look, and the colour each look has.
   const words = (n, look) => line(n).locator(`.token-${look}`).allTextContents();
@@ -39,10 +32,10 @@ async (page, url, pictures, table) => {
   await line(5).click(); await settle();
 
   // Hidden lines are pale but keep the swatch of their colour, and look as usual while they are selected. proves: TXT-152
-  await table.run('Hide'); await line(6).click(); await settle(); const pale = '.line-hidden .token-type';
+  await run('Hide'); await line(6).click(); await settle(); const pale = '.line-hidden .token-type';
   is('a hidden line', await page.locator('.line-hidden').allTextContents().then((all) => all.map((text) => text[0])), ['3']);
   is('is pale', [await painted(pale), await painted(pale) === await painted('.token-type')], [await painted('.line-hidden .token-point'), false]); is('with its swatch', await chips(5), ['rgb(180, 0, 0)']); await shot('hidden');
-  await line(5).click(); await settle(); is('not while it is selected', await painted(pale), await painted('.token-type')); await table.run('Show everything'); is('shown again', await page.locator('.line-hidden').count(), 0);
+  await line(5).click(); await settle(); is('not while it is selected', await painted(pale), await painted('.token-type')); await run('Show everything'); is('shown again', await page.locator('.line-hidden').count(), 0);
 
   // proves: TXT-150 TXT-151 TXT-153
   for (const colorScheme of ['light', 'dark']) {
@@ -65,6 +58,6 @@ async (page, url, pictures, table) => {
     await page.getByRole('tab', { name: 'Text' }).click(); await settle();
   }
   await page.setViewportSize({ width: 700, height: 800 }); await settle(); await shot('small');
-  is('nothing is cut off', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  return out;
+  is('nothing is cut off', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.tabs-line')].every((row) => row.scrollWidth <= row.clientWidth)), true);
+  return done();
 }

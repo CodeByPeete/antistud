@@ -1,11 +1,32 @@
-use dioxus::prelude::*;
-use editor::{Command, Editor, NarrowPlace, PartId, Problem, Request, Settings, Viewing};
-use ldraw::{Document, Found};
-use tools::Setup;
-use wasm_bindgen_futures::spawn_local;
+use std::cell::Cell;
+use std::collections::BTreeSet;
+use std::fmt;
+use std::rc::Rc;
+use std::sync::Arc;
 
+use dioxus::html::input_data::MouseButton;
+use dioxus::prelude::*;
+use editor::{Done, Editor, NarrowPlace, Problem, Request, Screen, Settings, Shelves, Viewing};
+use futures_channel::oneshot;
+use ldraw::{Colour, FileKey};
+use tools::Setup;
+use wasm_bindgen_futures::{JsFuture, spawn_local};
+
+use crate::device;
+use crate::folder::Place;
 use crate::popover::{Menu, Popover};
-use crate::{folder, library, settings};
+use crate::review::Review;
+use crate::{safety, settings, window};
+
+/// Shared content that counts as different only if it is another one.
+#[derive(Clone)]
+pub struct Same<T>(pub Arc<T>);
+
+impl<T> PartialEq for Same<T> {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
 
 /// What all parts of the page share.
 #[derive(Clone, Copy)]
@@ -18,12 +39,32 @@ pub struct App {
     pub settings: Signal<Settings>,
     /// The last message.
     pub message: Signal<Option<Message>>,
+    /// What went wrong since the page was opened, and the last time.
+    pub failures: Signal<Vec<String>>,
     /// What lies over the page.
     pub overlay: Signal<Option<Overlay>>,
     /// How much of the work for a tool is done, from 0 to 1.
     pub progress: Signal<f64>,
     /// What the left side shows.
     pub shelf: Signal<Shelf>,
+    /// Where files are.
+    pub shelves: Signal<Shelves<Place>>,
+    /// Files of the library that are on their way.
+    pub asked: Signal<BTreeSet<FileKey>>,
+    /// The part of somebody else that is looked at.
+    pub review: Signal<Option<Review>>,
+    /// A file that somebody carries from the left side to a view.
+    pub carried: Signal<Option<String>>,
+    /// Keeps copies of what isn't saved.
+    pub keeper: Signal<safety::Shared>,
+    /// The name of this window, or for a second window that of the first one.
+    pub session: Signal<String>,
+    /// Whether another window has the files and the past of the parts.
+    pub is_second: bool,
+    /// Whether there is no graphics chip to draw with.
+    pub is_blind: Signal<bool>,
+    /// The way to the other window.
+    pub link: Signal<window::Shared>,
 }
 
 /// What can be taken from the left side.
@@ -32,6 +73,8 @@ pub enum Shelf {
     /// Files.
     #[default]
     Parts,
+    /// Files that parts are made of.
+    Primitives,
     /// Colours.
     Colours,
 }
@@ -41,28 +84,86 @@ pub enum Shelf {
 pub struct Message {
     /// The words.
     pub text: String,
-    /// Whether what it tells can be undone.
-    pub can_undo: bool,
+    /// What helps now.
+    pub offer: Option<Offer>,
 }
 
+/// A command and the words on its button.
+pub type Offer = (&'static str, &'static str);
+
+/// The way to change a file that can only be looked at.
+pub const SAVE_A_COPY: Offer = ("save-as", "Save a copy");
+
 /// What can lie over the page.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Overlay {
     /// The search for commands.
     Search,
-    /// What a command wants to know before it does something.
-    Ask(Command),
     /// A menu beside its button.
     Popover(Popover),
+    /// What can be done with files.
+    Menu,
+    /// One of the screens that commands show.
+    Screen(Screen),
+    /// One setting, by its name.
+    Setting(&'static str),
+    /// A text of the library: its heading and its file.
+    Text(&'static str, &'static str),
+    /// Something that has to be answered first.
+    Question(Question),
+    /// The settings of a command that has to know something first.
+    Form(&'static str, Reply<Done>),
 }
 
 impl Overlay {
-    /// The menu that is open, if this is one.
-    pub const fn menu(self) -> Option<Menu> {
+    /// The menu beside a button that is open, if this is one.
+    pub const fn menu(&self) -> Option<Menu> {
         match self {
             Self::Popover(popover) => Some(popover.menu),
-            Self::Search | Self::Ask(_) => None,
+            _ => None,
         }
+    }
+}
+
+/// Something that only the user can decide.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Question {
+    /// What it is about.
+    pub title: String,
+    /// What happens with each answer.
+    pub text: String,
+    /// The answers. The first one is what most people want.
+    pub answers: Vec<&'static str>,
+    /// Which of them it is.
+    pub reply: Reply<usize>,
+}
+
+/// Where an answer goes. It can be given once; without one, whoever asked knows that nobody wants to answer.
+#[derive(Clone)]
+pub struct Reply<T>(Rc<Cell<Option<oneshot::Sender<T>>>>);
+
+impl<T> fmt::Debug for Reply<T> {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str("Reply")
+    }
+}
+
+impl<T> Reply<T> {
+    fn new() -> (Self, oneshot::Receiver<T>) {
+        let (tell, told) = oneshot::channel();
+        (Self(Rc::new(Cell::new(Some(tell)))), told)
+    }
+
+    pub fn give(&self, answer: T) {
+        if let Some(tell) = self.0.take() {
+            drop(tell.send(answer));
+        }
+    }
+}
+
+impl<T> PartialEq for Reply<T> {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
     }
 }
 
@@ -70,17 +171,28 @@ impl App {
     /// Creates the state. Only for the outermost component.
     pub fn provide() -> Self {
         use_context_provider(|| {
-            let mut settings = settings::load();
+            let settings = settings::load();
             let mut editor = Editor::new();
-            editor.today = settings::today;
+            let first = window::first();
+            (editor.today, editor.project) = (device::today, settings.project.clone());
             Self {
                 editor: Signal::new(editor),
-                viewing: Signal::new(std::mem::take(&mut settings.viewing)),
+                viewing: Signal::new(settings.viewing.clone()),
                 settings: Signal::new(settings),
                 message: Signal::new(None),
+                failures: Signal::new(settings::load_failures()),
                 overlay: Signal::new(None),
                 progress: Signal::new(0.0),
                 shelf: Signal::new(Shelf::default()),
+                shelves: Signal::new(Shelves::default()),
+                asked: Signal::new(BTreeSet::new()),
+                review: Signal::new(None),
+                carried: Signal::new(None),
+                keeper: Signal::new(Rc::default()),
+                is_second: first.is_some(),
+                session: Signal::new(first.unwrap_or_else(safety::new_session)),
+                is_blind: Signal::new(false),
+                link: Signal::new(Rc::default()),
             }
         })
     }
@@ -88,102 +200,188 @@ impl App {
     /// Changes the editor, and tells the user if that isn't possible.
     pub fn change<T>(mut self, change: impl FnOnce(&mut Editor) -> Result<T, Problem>) -> Option<T> {
         let result = change(&mut self.editor.write());
-        result.map_err(|problem| self.say(problem.to_string())).ok()
+        let tell = |problem: Problem| {
+            let offer = (problem == Problem::ReadOnly).then_some(SAVE_A_COPY);
+            self.message.set(Some(Message { text: problem.to_string(), offer }));
+        };
+        result.map_err(tell).ok()
     }
 
     /// Tells the user something.
     pub fn say(mut self, text: impl Into<String>) {
-        self.message.set(Some(Message { text: text.into(), can_undo: false }));
+        self.message.set(Some(Message { text: text.into(), offer: None }));
     }
 
     /// Tells the user what was done, with a way back.
     pub fn say_done(mut self, text: impl Into<String>) {
-        self.message.set(Some(Message { text: text.into(), can_undo: true }));
+        self.message.set(Some(Message { text: text.into(), offer: Some(("undo", "Undo")) }));
+    }
+
+    /// Tells the user what went wrong, and keeps it to be read again.
+    pub fn fail(mut self, text: impl ToString) {
+        let text = text.to_string();
+        tracing::warn!(text, "failed");
+        self.failures.write().push(text.clone());
+        self.say(text);
+    }
+
+    /// The same for something that may have worked.
+    pub fn report<T>(self, result: Result<T, impl ToString>) -> Option<T> {
+        result.map_err(|error| self.fail(error)).ok()
+    }
+
+    /// Begins to carry a file. The next view under the pointer shows it.
+    pub fn pick_up(mut self, name: String, event: &PointerEvent) {
+        if event.trigger_button() == Some(MouseButton::Primary) {
+            // A finger would stay bound to where it began.
+            crate::controls::release_pointer(event);
+            self.carried.set(Some(name));
+        }
+    }
+
+    /// Uses a colour: for what is selected, or else to show the part in.
+    pub fn take_colour(mut self, colour: Colour) {
+        self.editor.write().colour = colour;
+        let is_held = self.editor.peek().part().is_some_and(|part| !part.selection().lines.is_empty());
+        if is_held {
+            self.change(|editor| editor.colour_selection(colour));
+        } else {
+            self.viewing.with_mut(|viewing| viewing.main = colour);
+        }
+    }
+
+    /// Lets the user decide. Nothing if they don't want to.
+    pub async fn ask(mut self, title: &str, text: impl Into<String>, answers: &[&'static str]) -> Option<usize> {
+        let (reply, told) = Reply::new();
+        let question = Question { title: title.to_owned(), text: text.into(), answers: answers.to_vec(), reply };
+        self.overlay.set(Some(Overlay::Question(question)));
+        told.await.ok()
+    }
+
+    /// Asks for what a command has to know and does it. Nothing if the user doesn't want to.
+    pub async fn fill(mut self, command: &'static str) -> Option<Done> {
+        let (reply, told) = Reply::new();
+        self.overlay.set(Some(Overlay::Form(command, reply)));
+        told.await.ok()
     }
 
     /// Does what a command says, after asking for what it wants to know.
-    pub fn run(mut self, id: &str) {
-        let asks = editor::commands().find(|command| command.id == id && command.asks());
-        match asks {
-            Some(command) => self.overlay.set(Some(Overlay::Ask(command))),
-            None => self.run_with(id, &Setup::new()),
+    pub fn run(self, id: &str) {
+        if window::asks_for(self, id) {
+            return;
+        }
+        let mut viewing = self.viewing.peek().clone();
+        let Some(done) = self.change(|editor| editor.run(&mut viewing, id)) else { return };
+        self.look(viewing);
+        // Whoever refused knows it.
+        spawn_local(async move {
+            self.finish(done).await;
+        });
+    }
+
+    /// The same with what the command has to know. Says why it couldn't be done.
+    pub fn run_with(mut self, id: &str, setup: &Setup) -> Result<Done, Problem> {
+        if window::asks_with(self, id, setup) {
+            return Ok(Done::default());
+        }
+        let mut viewing = self.viewing.peek().clone();
+        let done = self.editor.write().run_with(&mut viewing, id, setup)?;
+        self.look(viewing);
+        Ok(done)
+    }
+
+    /// The same for what is known already. Tells the user why it couldn't be done.
+    pub fn run_at_once(self, id: &str, setup: &Setup) {
+        match self.run_with(id, setup) {
+            Ok(done) => spawn_local(async move {
+                self.finish(done).await;
+            }),
+            Err(problem) => self.say(problem.to_string()),
         }
     }
 
-    /// Does what a command says with some values, and what it asks the page for.
-    pub fn run_with(mut self, id: &str, values: &Setup) {
-        let mut viewing = self.viewing.peek().clone();
-        let Some(done) = self.change(|editor| editor.run_with(&mut viewing, id, values)) else { return };
-        if let Some(message) = done.message {
-            self.say(message);
-        }
+    /// Looks at the parts like this after a command. A tool that waits for its settings is shown.
+    fn look(mut self, mut viewing: Viewing) {
         if self.editor.peek().part().is_some_and(|part| part.trial().is_some()) {
             (viewing.places.right, viewing.places.tools) = (true, true);
             viewing.places.narrow = NarrowPlace::Change;
         }
         self.viewing.set(viewing);
-        match done.request {
-            Some(Request::Open) => spawn_local(folder::open(self)),
-            Some(Request::Save(part)) => spawn_local(folder::save(self, part)),
-            Some(Request::Copy(text)) => spawn_local(give(self, text)),
-            Some(Request::ChoosePicture) => spawn_local(folder::choose_picture(self)),
-            Some(Request::ConvertUnits) => {
-                self.overlay.set(Popover::over(Menu::Units, ".status").map(Overlay::Popover));
-            }
-            Some(Request::SaveLayout) => {
+    }
+
+    /// Does what a command asks the page for. Says whether that was possible.
+    pub async fn finish(mut self, done: Done) -> bool {
+        if let Some(message) = done.message {
+            self.say(message);
+        }
+        let Some(request) = done.request else { return true };
+        match request {
+            Request::Ask(command) => match self.fill(command).await {
+                Some(done) => return Box::pin(self.finish(done)).await,
+                None => return false,
+            },
+            Request::Show(screen) => self.overlay.set(Some(Overlay::Screen(screen))),
+            Request::Open => self.open().await,
+            Request::Save(parts) => return self.save(parts).await,
+            Request::Close(part) => return self.close(part).await,
+            Request::Copy(text) => self.give(&text).await,
+            Request::ChoosePicture => self.choose_picture().await,
+            Request::ConvertUnits => self.overlay.set(Popover::over(Menu::Units, ".status").map(Overlay::Popover)),
+            Request::SaveLayout => {
                 let viewing = self.viewing.peek().clone();
                 self.settings.with_mut(|settings| settings.save_layout(&viewing));
             }
-            None => {}
+            Request::Export { part, name } => self.export(part, name).await,
+            Request::CopyToUnofficial(part, with) => self.copy_to_unofficial(part, with).await,
+            Request::NewProject(name) => self.new_project(name).await,
+            Request::RenameProject(name) => self.rename_project(name).await,
+            Request::Synchronise => {
+                if let Some(found) = self.synchronise(true).await {
+                    self.say(found);
+                }
+            }
+            Request::Review { name, is_kept } => self.review(name, is_kept).await,
+            Request::EndReview => self.end_review().await,
+            Request::SaveSettings => settings::save_file(self),
+            Request::LoadSettings => settings::load_file(self).await,
+            Request::SavePalette => settings::save_palette(self),
+            Request::LoadPalette => settings::load_palette(self).await,
+            Request::ChooseColours => self.choose_colours().await,
+            Request::UsualColours => self.usual_colours().await,
+            Request::ChooseFolder(layer) => self.choose_folder(layer).await,
+            Request::UsualLibraries => self.usual_libraries().await,
+            Request::KeepLibrary => self.keep_library().await,
+            Request::SecondWindow => window::open(self).await,
+            Request::ResetSettings => settings::reset(self).await,
+            Request::Set(..) | Request::Toggle(_) | Request::ResizePalette(_) => {
+                let answered = self.settings.write().answer(&request);
+                if let Err(wrong) = answered {
+                    self.say(wrong.to_string());
+                }
+            }
+        }
+        true
+    }
+
+    /// Gives a text to other programs.
+    async fn give(self, text: &str) {
+        let Some(window) = web_sys::window() else { return };
+        if JsFuture::from(window.navigator().clipboard().write_text(text)).await.is_err() {
+            self.say("Copied here, but the browser keeps it from other programs.");
         }
     }
 
     /// Gives a text to other programs, and says so.
     pub fn copy(self, text: String) {
         self.say("Copied");
-        spawn_local(give(self, text));
+        spawn_local(async move { self.give(&text).await });
     }
 
-    /// Opens the file that a reference names.
-    pub fn open_by_name(mut self, name: &str) {
-        let found = self.editor.peek().library().find(name);
-        match found {
-            Found::Here(file, _) | Found::NotLoaded(file) => {
-                let is_it = |part: &&editor::Part| part.file() == Some(&file);
-                let open = self.editor.peek().parts().iter().find(is_it).map(|part| part.id());
-                match open {
-                    Some(part) => self.editor.write().show(part),
-                    None => self.open_from_library(file.path.to_string()),
-                }
-            }
-            Found::Missing => self.say("This file doesn't exist"),
+    /// Lets the user choose a picture and shows it behind the part.
+    async fn choose_picture(self) {
+        if let Some(file) = self.choose(".png").await {
+            self.change(|editor| editor.use_picture(&file.name, &file.content));
         }
-    }
-
-    /// Opens a file of the library.
-    pub fn open_from_library(self, path: String) {
-        spawn_local(async move {
-            match library::read(&path).await {
-                Ok(document) => {
-                    let name = path.rsplit('/').next().unwrap_or(&path).to_owned();
-                    self.open(name, Some(ldraw::FileKey::new(ldraw::Layer::Official, &path)), document);
-                }
-                Err(error) => self.say(error.to_string()),
-            }
-        });
-    }
-
-    /// Opens a part.
-    pub fn open(mut self, name: String, file: Option<ldraw::FileKey>, document: Document) -> PartId {
-        self.editor.write().open(name, file, document)
-    }
-}
-
-/// Gives a text to other programs.
-async fn give(app: App, text: String) {
-    let Some(window) = web_sys::window() else { return };
-    if wasm_bindgen_futures::JsFuture::from(window.navigator().clipboard().write_text(&text)).await.is_err() {
-        app.say("Copied here, but the browser keeps it from other programs.");
     }
 }
 

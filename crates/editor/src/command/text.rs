@@ -34,16 +34,9 @@ fn has_selection(editor: &Editor) -> bool {
 /// what it does.
 macro_rules! commands {
     ($($id:literal $title:literal $formerly:tt $keys:tt $group:ident $ready:expr, $action:expr;)*) => {
-        pub(super) const COMMANDS: &[Command] = &[$(Command {
-            id: $id,
-            title: $title,
-            formerly: &$formerly,
-            group: Group::$group,
-            keys: &$keys,
-            ready: $ready,
-            action: Action::Do($action),
-            on: None,
-        },)*];
+        pub(super) const COMMANDS: &[Command] = &[$(
+            Command::new(Group::$group, $id, $title, Action::Do($action)).was(&$formerly).on(&$keys).when($ready),
+        )*];
     };
 }
 
@@ -73,7 +66,7 @@ commands! {
         |editor, _| change(editor, "Nothing here was put in for now", |_, part, lines| restore(part.document(), lines));
     "insert-history" "Add a history line" ["Insert a history entry"] ["Ctrl+H"] Text can_write,
         |editor, viewing| insert(editor, viewing, &editor.history_line());
-    "insert-keywords" "Add keywords" ["Insert a keywords entry"] ["Ctrl+K"] Text can_write,
+    "insert-keywords" "Add keywords" ["Insert a keywords entry"] ["Ctrl+Alt+K"] Text can_write,
         |editor, viewing| insert(editor, viewing, "0 !KEYWORDS ");
     "insert-reference" "Add a subpart by name" ["Insert a subfile reference"] ["Ctrl+R"] Text can_write,
         |editor, viewing| insert(editor, viewing, "1 16 0 0 0 1 0 0 0 1 0 0 0 1 ");
@@ -93,7 +86,6 @@ commands! {
     "show-in-text" "Show in the text" ["Show Selection in Text Editor"] [] Select has_selection, show_selected;
     "join-lines" "Put the lines together" ["Join Selection (Text Editor)"] [] Edit
         |editor| can_write(editor) && has_selection(editor), join;
-    "close" "Close the part" ["Close tab"] [] File is_open, close;
     "reopen" "Open the closed part again" [] [] File Editor::can_reopen, reopen;
 }
 
@@ -131,19 +123,8 @@ fn show_selected(editor: &mut Editor, viewing: &mut Viewing) -> Result<Done, Pro
     show(viewing, Tab::Text)
 }
 
-fn close(editor: &mut Editor, _: &mut Viewing) -> Result<Done, Problem> {
-    let part = editor.part().ok_or(Problem::NoPart)?;
-    let kept = part.is_changed().then(|| {
-        format!("{} has changes that aren't saved. \"Open the closed part again\" brings it back", part.name())
-    });
-    let id = part.id();
-    editor.close(id);
-    Ok(Done { message: kept, request: None })
-}
-
 fn reopen(editor: &mut Editor, _: &mut Viewing) -> Result<Done, Problem> {
-    editor.reopen();
-    Ok(Done::default())
+    editor.reopen().map(|()| Done::default())
 }
 
 fn show(viewing: &mut Viewing, tab: Tab) -> Result<Done, Problem> {

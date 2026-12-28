@@ -1,7 +1,8 @@
 // Adding shapes by hand: every kind, its keys, what it starts from, and how it ends.
-async (page, url, pictures, table) => {
-  const { check, same, shot, soon, run, click } = table;
-  await table.fresh(); await table.open('cube.dat', table.cube);
+async (page, url, pictures, start) => {
+  const table = await start(), shot = (what) => table.shot(`adding-${what}`);
+  const { check, same, soon, run, click } = table;
+  await table.openFile('cube.dat', table.cube);
   const at = await table.front(); const count = (await table.lines()).length;
   const added = async () => (await table.lines()).slice(count);
 
@@ -44,8 +45,15 @@ async (page, url, pictures, table) => {
   await page.keyboard.down('Shift'); await page.mouse.move(...at(39, 3)); await page.mouse.move(...at(38, 4)); await page.keyboard.up('Shift');
   await click(at(30, 10)); same('from the nearest end', (await added())[10], '2 24 40 0 0 30 10 0');
 
+  // What the pointer selects ends adding, by key as by button.
+  await page.keyboard.press('8'); await soon(); await page.keyboard.press('F3'); await soon(); same('a key for selecting ends adding', await page.locator('.dock button.on').getAttribute('aria-label'), 'Select faces');
+  // After the views were closed and opened again, a key still adds one point and not two.
+  await run('Close the view'); await page.getByRole('button', { name: 'Show the part' }).click(); await soon(600);
+  await page.keyboard.press('5'); await page.mouse.move(700, 200); await soon(); const before = (await added()).length; await page.keyboard.press('k'); await soon();
+  same('one press of a key', (await added()).length, before + 1); await run('Undo'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.keyboard.press('8'); await soon();
+
   // proves: ADD-005
   await page.locator('.cm-line').first().click(); await soon(); await click(at(30, -50)); await click(at(50, -50));
   same('writing ends adding', (await added()).length, 11); await shot('end');
-  return table.out;
+  return table.done();
 }

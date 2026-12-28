@@ -2,21 +2,23 @@ use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
-use ldraw::{Author, Change, Document, Edit, FileKey, Layer, Library, Limits, LineId, Palette};
-use tools::{Fonts, Kind, Refusal, Select, Selection, Setup, Tool, WrongSetting};
+use decimal::Decimal;
+use ldraw::{Author, Change, Colour, Document, Edit, FileKey, Layer, Library, Limits, LineId, Palette, Reference};
+use mesh::{Placement, Vector};
+use tools::{Clip, Fonts, Kind, Refusal, Select, Selection, Setup, Tool, WrongSetting};
 
-use crate::history::{Moment, Step};
+use crate::history::{History, Moment, Step};
 use crate::part::{Answer, Part, PartId, Trial};
-use crate::{Clip, Job, JobResult, Viewing, Work};
+use crate::{Home, Job, JobResult, Viewing, Work, WrongName};
 
 /// All open parts and what they need: the whole app without a screen. Pages, the command line and agents only call it.
 #[derive(Debug)]
 pub struct Editor {
-    parts: Vec<Part>,
+    pub(crate) parts: Vec<Part>,
     /// Parts that were closed with changes, the last one at the end.
-    closed: Vec<Part>,
-    active: usize,
-    opened: u32,
+    pub(crate) closed: Vec<Part>,
+    pub(crate) active: usize,
+    pub(crate) opened: u32,
     library: Arc<Library>,
     palette: Arc<Palette>,
     /// What was copied last, from any part.
@@ -30,6 +32,12 @@ pub struct Editor {
     pub author: Author,
     /// Tells the date of today as `2024-12-31`.
     pub today: fn() -> String,
+    /// The colour that was used last, for what is added next.
+    pub colour: Colour,
+    /// Whether shapes that are pasted don't pull on what they touch.
+    pub pasted_is_free: bool,
+    /// The project whose files are at hand.
+    pub project: String,
 }
 
 /// Why something can't be done.
@@ -51,12 +59,18 @@ pub enum Problem {
     NothingNear,
     /// There is no such command.
     UnknownCommand(String),
-    /// A file with this name is open already.
-    AlreadyOpen,
     /// A file isn't a font.
     NoFont,
+    /// The header needs an author, and nobody said who that is.
+    NoName,
     /// The tool refused.
     Tool(Refusal),
+    /// A file or a project can't have this name.
+    Name(WrongName),
+    /// There is a file with this name already.
+    NameTaken(String),
+    /// The part has nothing of what the command needs. This says what.
+    Nothing(&'static str),
 }
 
 impl fmt::Display for Problem {
@@ -69,10 +83,13 @@ impl fmt::Display for Problem {
             Self::NothingMoves => out.write_str("Nothing of this can be moved alone. “Move neighbours too” helps"),
             Self::NothingCopied => out.write_str("Copy something first"),
             Self::NothingNear => out.write_str("There is nothing to go to"),
-            Self::AlreadyOpen => out.write_str("This file is open already"),
             Self::NoFont => out.write_str("This is no font that can be read"),
             Self::UnknownCommand(id) => write!(out, "There is no command {id}"),
+            Self::NoName => out.write_str("Enter your name in the settings first"),
             Self::Tool(refusal) => refusal.fmt(out),
+            Self::Name(wrong) => wrong.fmt(out),
+            Self::NameTaken(name) => write!(out, "There is a file with the name {name} already"),
+            Self::Nothing(what) => write!(out, "There is no {what} here"),
         }
     }
 }
@@ -82,6 +99,12 @@ impl std::error::Error for Problem {}
 impl From<Refusal> for Problem {
     fn from(refusal: Refusal) -> Self {
         Self::Tool(refusal)
+    }
+}
+
+impl From<WrongName> for Problem {
+    fn from(wrong: WrongName) -> Self {
+        Self::Name(wrong)
     }
 }
 
@@ -106,6 +129,9 @@ impl Default for Editor {
             limits: Limits::default(),
             author: Author::default(),
             today: String::new,
+            colour: Colour::MAIN,
+            pasted_is_free: true,
+            project: String::new(),
         }
     }
 }
@@ -124,6 +150,8 @@ impl Editor {
     /// Changes which files parts can use, or adds contents.
     pub fn update_library(&mut self, change: impl FnOnce(&mut Library)) {
         change(Arc::make_mut(&mut self.library));
+        // What is selected may be in the files.
+        self.parts.iter().for_each(|part| part.middle.set(None));
     }
 
     /// The colours.
@@ -138,12 +166,11 @@ impl Editor {
 
     /// Opens a part and shows it. `file` is its place in the library, if it has one.
     pub fn open(&mut self, name: impl Into<String>, file: Option<FileKey>, document: Document) -> PartId {
-        self.opened += 1;
-        let id = PartId(self.opened);
-        tracing::debug!(?id, lines = document.len(), "opened a part");
-        self.parts.push(Part::new(id, name.into(), file, document));
-        self.show(id);
-        id
+        let home = match file {
+            Some(file) => Home { layer: file.layer, path: file.path.to_string() },
+            None => Home { layer: Layer::Beside, path: name.into() },
+        };
+        self.add(home, true, document)
     }
 
     /// All open parts in their order.
@@ -154,6 +181,20 @@ impl Editor {
     /// The part that is worked on.
     pub fn part(&self) -> Option<&Part> {
         self.parts.get(self.active)
+    }
+
+    /// An open part by its id.
+    pub fn get(&self, id: PartId) -> Option<&Part> {
+        self.parts.iter().find(|part| part.id() == id)
+    }
+
+    pub(crate) fn shown(&self) -> Result<&Part, Problem> {
+        self.part().ok_or(Problem::NoPart)
+    }
+
+    /// All parts with something that isn't in a file, except for new ones that say nothing yet.
+    pub fn changed(&self) -> impl Iterator<Item = &Part> {
+        self.parts.iter().filter(|part| part.is_changed() && !part.is_untouched())
     }
 
     pub(crate) fn part_mut(&mut self) -> Result<&mut Part, Problem> {
@@ -167,58 +208,14 @@ impl Editor {
 
     /// Works on another open part.
     pub fn show(&mut self, id: PartId) {
+        // Nobody could let go of what is held in a part that isn't worked on.
+        self.release();
         // Other parts may use the one that was worked on until now, so they get to know what it says.
-        if let Some(part) = self.part()
-            && let Some(file) = part.file().cloned()
-        {
-            let document = part.document().clone();
-            self.update_library(|library| library.insert(file, document));
+        if let Some(part) = self.part() {
+            self.publish(part.id());
         }
         if let Some(at) = self.parts.iter().position(|part| part.id() == id) {
             self.active = at;
-        }
-    }
-
-    /// Closes a part. One with changes can be brought back, see [`Editor::reopen`].
-    pub fn close(&mut self, id: PartId) {
-        let Some(at) = self.parts.iter().position(|part| part.id() == id) else { return };
-        let part = self.parts.remove(at);
-        if part.is_changed() {
-            self.closed.push(part);
-        }
-        if at < self.active || self.active == self.parts.len() {
-            self.active = self.active.saturating_sub(1);
-        }
-    }
-
-    /// Whether a part was closed with changes.
-    pub fn can_reopen(&self) -> bool {
-        !self.closed.is_empty()
-    }
-
-    /// Brings back the part that was closed last with changes.
-    pub fn reopen(&mut self) {
-        if let Some(part) = self.closed.pop() {
-            let id = part.id();
-            self.parts.push(part);
-            self.show(id);
-        }
-    }
-
-    /// Puts a part in the place of another one in the row of open parts.
-    pub fn move_part(&mut self, id: PartId, to: PartId) {
-        let at = |id: PartId| self.parts.iter().position(|part| part.id() == id);
-        let (Some(from), Some(to)) = (at(id), at(to)) else { return };
-        let shown = self.part().map(Part::id);
-        let part = self.parts.remove(from);
-        self.parts.insert(to, part);
-        self.active = self.parts.iter().position(|part| Some(part.id()) == shown).unwrap_or_default();
-    }
-
-    /// Notes that the file of a part has this content now.
-    pub fn note_saved(&mut self, id: PartId, document: Document) {
-        if let Some(part) = self.parts.iter_mut().find(|part| part.id() == id) {
-            part.note_saved(document);
         }
     }
 
@@ -251,7 +248,7 @@ impl Editor {
 
     /// Lets a line say something else.
     pub fn rewrite(&mut self, line: LineId, text: &str, step: Step) -> Result<(), Problem> {
-        self.edit(&std::iter::once(Change::Replace(line, text.to_owned())).collect(), Select::Same, step)
+        self.edit(&Change::Replace(line, text.to_owned()).into(), Select::Same, step)
     }
 
     /// The fonts that texts can have.
@@ -268,16 +265,11 @@ impl Editor {
     pub fn open_made(&mut self) -> Result<PartId, Problem> {
         let answer = self.part().and_then(|part| part.answer());
         let made = answer.and_then(|answer| answer.output.file.clone()).ok_or(Problem::NothingSelected)?;
-        let file = FileKey::new(Layer::Project, &made.path);
-        if let Some(open) = self.parts.iter().find(|part| part.file() == Some(&file)).map(Part::id) {
+        let home = Home { layer: Layer::Project, path: made.path };
+        if let Some(open) = self.find_open(&home.key()) {
             self.show(open);
-            return Err(Problem::AlreadyOpen);
         }
-        let name = made.path.rsplit('/').next().unwrap_or(&made.path);
-        let id = self.open(name, Some(file), Document::parse(&made.text));
-        // It exists nowhere yet.
-        self.note_saved(id, Document::default());
-        Ok(id)
+        self.create(home, Document::parse(&made.text))
     }
 
     /// Changes the part.
@@ -285,7 +277,11 @@ impl Editor {
         let inserts_at_cursor = self.inserts_at_cursor;
         let part = self.writable()?;
         let says = |line: LineId, text: &str| part.document().line(line).is_some_and(|line| line.text() == text);
-        let is_known = |change: &Change| matches!(change, Change::Replace(line, text) if says(*line, text));
+        let is_known = |change: &Change| match change {
+            Change::Replace(line, text) => says(*line, text),
+            Change::Reshape(line) => says(line.id(), line.text()),
+            _ => false,
+        };
         if edit.is_empty() || edit.changes.iter().all(is_known) {
             return Ok(());
         }
@@ -298,6 +294,35 @@ impl Editor {
         let (selection, hidden) = (part.selected_after(select, &applied.inserted), part.hidden().clone());
         part.change(Moment { document: applied.document, selection, hidden }, step);
         Ok(())
+    }
+
+    /// Shows a file of the library in the part while somebody carries it over a view. Everything until
+    /// [`Editor::put_down`] is one step for undo.
+    pub fn carry(&mut self, name: &str, to: Vector<Decimal>) -> Result<(), Problem> {
+        let (place, colour) = (self.place(), self.colour);
+        let part = self.writable()?;
+        let step = if part.carried.is_none() { Step::New } else { Step::Same };
+        let start = part.carried.take().unwrap_or_else(|| part.document().clone());
+        let placement = Placement { offset: to, ..Placement::IDENTITY };
+        let reference = Reference { colour, placement, name: name.to_owned() };
+        let Ok(applied) = start.apply(&Change::Insert(place, vec![reference.to_string()]).into()) else {
+            return Ok(());
+        };
+        let selection = part.selected_after(Select::Added, &applied.inserted);
+        let hidden = part.hidden().clone();
+        part.change(Moment { document: applied.document, selection, hidden }, step);
+        part.carried = Some(start);
+        Ok(())
+    }
+
+    /// Ends what [`Editor::carry`] began: the file stays where it is, or is taken away again.
+    pub fn put_down(&mut self, stays: bool) {
+        if let Ok(part) = self.part_mut()
+            && part.carried.take().is_some()
+            && !stays
+        {
+            part.travel(History::take_back);
+        }
     }
 
     /// Shows what a tool would do with the settings it had last.
@@ -347,7 +372,7 @@ impl Editor {
 
     /// Takes the result of a [`Job`]. One that comes too late is left out.
     pub fn answer(&mut self, result: JobResult) -> Result<(), Problem> {
-        let Some(part) = self.parts.iter_mut().find(|part| part.id() == result.work.part) else { return Ok(()) };
+        let Ok(part) = self.get_mut(result.work.part) else { return Ok(()) };
         let version = part.version;
         let before = part.document().clone();
         let Some(trial) = part.trial.as_mut().filter(|_| version == result.work.version) else {
@@ -375,7 +400,7 @@ impl Editor {
             return Err(Problem::ReadOnly);
         }
         let selection = part.selected_after(answer.output.select.clone(), &answer.added);
-        part.trial = None;
+        let colour = part.trial.take().and_then(|trial| trial.colour());
         let hidden = answer.output.hide.as_ref().map_or_else(
             || part.hidden().clone(),
             |hide| {
@@ -389,6 +414,7 @@ impl Editor {
         } else {
             part.change(Moment { document: answer.document.clone(), selection, hidden }, Step::New);
         }
+        self.colour = colour.unwrap_or(self.colour);
         Ok(answer)
     }
 

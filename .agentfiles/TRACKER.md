@@ -13,6 +13,28 @@ Every shape is compared with the pointer: 55 ms for a press on the largest part,
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, row "press"
 - **Fix:** look up in a tree of the shapes; given to the owner `view`
 
+## Undo takes longer than a frame on the largest part
+
+Measured 16 to 25 ms, where a frame has 16 ms.
+
+- **Tags:** bottleneck
+- **Priority:** medium
+- **Status:** open
+- **Area:** `crates/editor`
+- **Opened:** 2026-12-28 at dd37e9a
+- **Evidence:** `.agentfiles/verify/walks/speed.js`, row "undo"
+
+## Some modules are over their line budget
+
+`cli` has 892 lines of 600, `editor` 6,632 of 6,000, and styles, scripts and shaders 3,039 of 2,000.
+
+- **Tags:** debt
+- **Priority:** medium
+- **Status:** open
+- **Area:** `crates/cli`, `crates/editor`, `crates/web`
+- **Opened:** 2026-12-28 at dd37e9a
+- **Fix:** simplify once all sides are merged
+
 ## Downloaded packages were partly committed
 
 The ignore rule came after the first commit of `crates/web`, so 223 files of `node_modules` got in. They are still in the history and must leave it before the repository is published.
@@ -46,6 +68,20 @@ A repair can bring up the next problem, for example a copy that only became one,
 - **Opened:** 2026-12-28 at d0376f7
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, row "open"
 
+## Background workers pile up and a dead one goes unnoticed
+
+After every answer the busy worker became the spare one, and the spare one that was already waiting was dropped without being ended. A worker that died never answered, so the tool seemed to run forever.
+
+- **Tags:** bug
+- **Class:** something that was started has no owner that ends it
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/web/src/work.rs`, `crates/web/js/worker.js`
+- **Opened:** 2026-12-28 at dd37e9a
+- **Evidence:** `.agentfiles/verify/walks/workers.js`: 12 workers before, never more than two now
+- **Cause:** `own.spare = own.busy.take()` replaced a live worker; nobody listened to `onerror`, which doesn't hear rejected promises either
+- **Fix:** 19a616c: a worker ends when nobody holds it any more; one that fails ends its tool with a sentence and is replaced
+
 ## Two cursors in one line tell the editor two overlapping changes
 
 `js/text.js` reports each changed range by itself, although both ranges belong to the same line.
@@ -56,6 +92,20 @@ A repair can bring up the next problem, for example a copy that only became one,
 - **Area:** `crates/web/js/text.js`
 - **Opened:** 2026-12-27 at 608ac96
 - **Fix:** whole changed lines are told as one change; proven in `walks/text.js`
+
+## "Fix all" signed a part with a made-up author
+
+Without a name in the settings it wrote "Your Name [your-name]" and then reported no problem.
+
+- **Tags:** bug
+- **Class:** a placeholder counts as an answer
+- **Priority:** medium
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/ldraw/src/header.rs`, `crates/editor/src/text.rs`
+- **Opened:** 2026-12-28 at dd37e9a
+- **Evidence:** test `signs_only_with_a_real_name`
+- **Cause:** the repair of a missing author always gave a text, also when there was no name
+- **Fix:** 0b98841: it changes nothing then, and says that a name is needed
 
 ## The page stopped when the graphics chip went away
 

@@ -1,6 +1,6 @@
 // How long the slowest tools work in the browser, in milliseconds from asking the worker to its answer, best of three.
 // The limits are those of the plan; tests measure the same without a browser. Needs a full build.
-async (page, url, pictures, table) => {
+async (page, url, pictures, start) => {
   const rows = [
     // part of the library, its lines, tool, limit
     ['4510086c', 28499, 'Add edges', 5000],
@@ -18,17 +18,17 @@ async (page, url, pictures, table) => {
       this.addEventListener('message', heard); return post.apply(this, given);
     };
   });
-  await table.fresh(); const right = page.locator('.right'); let open;
+  const table = await start(); const told = []; const right = page.locator('.right'); let open;
   for (const [part, count, tool, limit] of rows) {
-    if (part !== open) { await table.open(`${part}.dat`, `parts/${part}.dat`); await table.soon(1500); await page.getByRole('tab', { name: 'Tools', exact: true }).click(); open = part; }
+    if (part !== open) { await table.openFile(`${part}.dat`, { library: `parts/${part}.dat` }); await table.soon(1500); await page.getByRole('tab', { name: 'Tools', exact: true }).click(); open = part; }
     await table.run('Select all'); const times = [];
     for (let i = 0; i < 3; i++) {
       await page.evaluate(() => { window.work = []; }); await right.getByRole('button', { name: tool, exact: true }).click();
       await page.waitForFunction(() => window.work.length > 0, null, { timeout: 60000 }); times.push((await page.evaluate(() => window.work))[0]);
-      await page.waitForFunction(() => !document.querySelector('.busy')); if (i === 2) table.out.push(`     ${await page.locator('.result').innerText()}`);
+      await page.waitForFunction(() => !document.querySelector('.busy')); if (i === 2) told.push(`${await page.locator('.result').innerText()}`);
       await right.getByRole('button', { name: 'All tools' }).click();
     }
-    const best = Math.min(...times); table.check(`${tool}, ${count} lines: ${best.toFixed(0)} of ${limit}`, best <= limit, times);
+    const best = Math.min(...times); told.push(`${tool}, ${count} lines: ${best.toFixed(0)} of ${limit}`); table.check(told.at(-1), best <= limit, times);
   }
-  return table.out;
+  return [...told, table.done()];
 }

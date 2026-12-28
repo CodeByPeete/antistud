@@ -1,14 +1,30 @@
+//! What the user has chosen for good.
+
+mod appearance;
+mod keys;
+mod original;
+mod palette;
+mod preference;
+mod thumbnails;
+
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Deserializer, Serialize};
-
 use ldraw::{Author, Limits};
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::{Map, Value};
+use tools::WrongSetting;
 
-use crate::{Command, Editor, Group, Viewing};
+use crate::{Home, Request, Viewing, check_name};
+
+pub use appearance::Appearance;
+pub use keys::KeyInUse;
+pub use palette::OwnColours;
+pub(crate) use preference::whole;
+pub use preference::{PREFERENCES, Preference, Section};
 
 /// What the user has chosen and what is still there the next time. Whatever a stored version doesn't know gets its
-/// usual value.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// usual value. [`PREFERENCES`] lists everything in it that can be set by its name.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     /// The keys of commands by their id, where they differ from the usual ones.
@@ -20,10 +36,85 @@ pub struct Settings {
     pub layouts: Vec<SavedLayout>,
     /// Whether the user was told what the look of the LDraw standard needs.
     pub knows_standard: bool,
-    /// How much a quad may be bent.
-    pub limits: Limits,
     /// Who makes the parts.
     pub author: Author,
+    /// How much a quad may be bent.
+    pub limits: Limits,
+    /// Whether the first questions were answered.
+    pub is_set_up: bool,
+    /// The language of all texts.
+    pub language: String,
+    /// Light, dark or something else.
+    pub appearance: Appearance,
+    /// How large pictures on buttons are, in points of the screen.
+    pub icon_size: u8,
+    /// How many points of a drawing there are for each of the screen.
+    pub sharpness: f64,
+    /// After how many minutes changed parts are saved by themselves. Never if it is 0.
+    pub autosave: u8,
+    /// Whether pasted shapes in a view are free of the points they touch.
+    pub pasted_is_free: bool,
+    /// The same for pasted text.
+    pub pasted_text_is_free: bool,
+    /// Whether changed blocks of subfiles go to their files at once.
+    pub compiles_subfiles: bool,
+    /// Whether the files of a review are kept.
+    pub keeps_reviews: bool,
+    /// How many views a review opens.
+    pub review_views: u8,
+    /// The own colours.
+    pub palette: OwnColours,
+    /// How large the pictures of the basic forms are: 3 to 20.
+    pub thumbnail_zoom: u8,
+    /// How far these pictures are turned: to the side and up, in degrees.
+    pub thumbnail_turn: [f64; 2],
+    /// The project that was open last.
+    pub project: String,
+    /// What was open last, the newest first.
+    pub recent: Vec<Recent>,
+}
+
+/// Something that was open.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Recent {
+    /// A project.
+    Project(String),
+    /// A file, seen from a project.
+    File(String, Home),
+}
+
+/// The project that is there from the beginning.
+const FIRST_PROJECT: &str = "My parts";
+/// How much of what was open is kept.
+const MOST_RECENT: usize = 21;
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            keys: BTreeMap::new(),
+            viewing: Viewing::default(),
+            layouts: Vec::new(),
+            knows_standard: false,
+            author: Author::default(),
+            limits: Limits::default(),
+            is_set_up: false,
+            language: "en".into(),
+            appearance: Appearance::System,
+            icon_size: 16,
+            sharpness: 1.0,
+            autosave: 0,
+            pasted_is_free: true,
+            pasted_text_is_free: true,
+            compiles_subfiles: false,
+            keeps_reviews: true,
+            review_views: 4,
+            palette: OwnColours::default(),
+            thumbnail_zoom: 7,
+            thumbnail_turn: [30.0, 25.0],
+            project: FIRST_PROJECT.into(),
+            recent: Vec::new(),
+        }
+    }
 }
 
 /// An arrangement of the page that was kept.
@@ -34,6 +125,11 @@ pub struct SavedLayout {
     /// The views and places. The rest of it isn't used.
     #[serde(deserialize_with = "repaired")]
     pub viewing: Viewing,
+}
+
+/// Reads a name, or takes what is usual if this version doesn't know it, so that all the rest is still there.
+pub(crate) fn known<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(from: D) -> Result<T, D::Error> {
+    Ok(T::deserialize(from).unwrap_or_default())
 }
 
 fn repaired<'de, D: Deserializer<'de>>(from: D) -> Result<Viewing, D::Error> {
@@ -48,28 +144,89 @@ impl Settings {
         self.layouts.push(SavedLayout { name, viewing: viewing.clone() });
     }
 
-    /// The keys for a command.
-    pub fn keys(&self, command: &Command) -> Vec<&str> {
-        match self.keys.get(command.id) {
-            Some(own) => own.iter().map(String::as_str).collect(),
-            None => command.keys.to_vec(),
+    /// Reads stored settings, or a file from the original program. Nothing if it is neither. Whatever doesn't fit in
+    /// stored ones gets its usual value.
+    pub fn read(bytes: &[u8]) -> Option<Self> {
+        let mut settings = Self::own(bytes).or_else(|| original::read(bytes))?;
+        settings.repair();
+        Some(settings)
+    }
+
+    fn own(bytes: &[u8]) -> Option<Self> {
+        let stored: Map<String, Value> = serde_json::from_slice(bytes).ok()?;
+        let Ok(Value::Object(mut fields)) = serde_json::to_value(Self::default()) else { return None };
+        let mut settings = None;
+        for (name, value) in stored {
+            let Some(field) = fields.get_mut(&name) else { continue };
+            let usual = std::mem::replace(field, value);
+            match Self::deserialize(&fields) {
+                Ok(read) => settings = Some(read),
+                Err(error) => {
+                    tracing::debug!(%error, name, "a stored setting doesn't fit");
+                    fields.insert(name, usual);
+                }
+            }
+        }
+        settings
+    }
+
+    /// The settings as they are stored.
+    pub fn write(&self) -> String {
+        serde_json::to_string_pretty(self).unwrap_or_default()
+    }
+
+    /// Puts what can't be right back to what is usual.
+    fn repair(&mut self) {
+        let usual = Self::default();
+        for preference in PREFERENCES {
+            if preference.write(self, &preference.read(self)).is_err() {
+                // The usual value always fits.
+                let _ = preference.write(self, &preference.read(&usual));
+            }
+        }
+        if check_name(&self.project).is_err() {
+            self.project = usual.project;
+        }
+        self.palette.0.truncate(OwnColours::MOST.into());
+        self.thumbnail_zoom = self.thumbnail_zoom.clamp(3, 20);
+        self.recent.truncate(MOST_RECENT);
+        self.repair_keys();
+    }
+
+    /// Does what a command asked for, if it only has to do with settings. Says whether it was that.
+    pub fn answer(&mut self, request: &Request) -> Result<bool, WrongSetting> {
+        match request {
+            Request::Set(name, value) => Preference::named(name)?.write(self, value)?,
+            Request::Toggle(name) => Preference::named(name)?.toggle(self),
+            Request::ResizePalette(size) => self.palette.resize(usize::from(*size)),
+            Request::ResetSettings => *self = Self::default(),
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    /// The files among what was open last, each with its project.
+    pub fn recent_files(&self) -> impl Iterator<Item = (&String, &Home)> {
+        self.recent.iter().filter_map(|recent| match recent {
+            Recent::File(project, home) => Some((project, home)),
+            Recent::Project(_) => None,
+        })
+    }
+
+    /// Lets everything that was open in a project be in it under its new name.
+    pub fn rename_project(&mut self, old: &str, new: &str) {
+        for recent in &mut self.recent {
+            let (Recent::Project(project) | Recent::File(project, _)) = recent;
+            if project == old {
+                new.clone_into(project);
+            }
         }
     }
 
-    /// Which command these keys stand for outside of the text. Some keys do something else while something is held, so
-    /// the first one that would do something now counts.
-    pub fn command(&self, keys: &str, editor: &Editor) -> Option<Command> {
-        let mut all = self.commands(keys).filter(|command| command.group != Group::Text).peekable();
-        let first = all.peek().copied();
-        all.find(|command| command.is_ready(editor)).or(first)
-    }
-
-    /// Which command for the text these keys stand for.
-    pub fn text_command(&self, keys: &str) -> Option<Command> {
-        self.commands(keys).find(|command| command.group == Group::Text)
-    }
-
-    fn commands(&self, keys: &str) -> impl Iterator<Item = Command> {
-        crate::commands().filter(move |command| self.keys(command).contains(&keys))
+    /// Notes that something was opened or saved.
+    pub fn note_recent(&mut self, recent: Recent) {
+        self.recent.retain(|known| *known != recent);
+        self.recent.insert(0, recent);
+        self.recent.truncate(MOST_RECENT);
     }
 }

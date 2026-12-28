@@ -1,9 +1,7 @@
-use std::cell::RefCell;
-use std::rc::Rc;
+use viewport::{Area, Camera, Frame, Picture, Renderer, Screen, Shot, SurfaceTarget, View, Viewpoint, between, border};
 
 use dioxus::prelude::*;
-use editor::{Hint, Stage, Stages, Theme, Viewing, Viewpoint, between, border};
-use viewport::{Area, Camera, Frame, Picture, Renderer, Screen, Shot, SurfaceTarget, View};
+use editor::{Appearance, Display, Hand, Hint, Stage, Stages, Theme, Viewing};
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{Clamped, JsCast, JsValue};
 use wasm_bindgen_futures::spawn_local;
@@ -13,20 +11,24 @@ use crate::app::App;
 use crate::library;
 
 /// Where all views are drawn. Every copy is the same canvas.
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 pub struct Canvas {
-    app: App,
+    pub app: App,
     /// The room for all views, in pixels of the page.
     pub room: Signal<Area>,
     /// Where the pointer is in that room, if it is there.
     pub pointer: Signal<Option<[f64; 2]>>,
+    /// Which pointer was there last.
+    pub pointer_id: CopyValue<i32>,
     /// What the hand does that can be seen.
     pub deed: Signal<Doing>,
     /// What a press would select now, and in which view.
     pub hint: Signal<Option<(usize, Hint)>>,
     /// Goes up whenever the pictures of the parts were made again.
     made: Signal<u32>,
-    inner: Rc<RefCell<Inner>>,
+    /// What presses and movements of the pointer mean.
+    pub hand: CopyValue<Hand>,
+    inner: CopyValue<Inner>,
 }
 
 /// What the hand does that can be seen.
@@ -47,6 +49,8 @@ struct Inner {
     stages: Stages,
     /// Whether the scenes have to be made again.
     is_stale: bool,
+    /// What was to be shown of the parts when they were made.
+    made_for: Vec<Display>,
     /// Whether all files are there that the parts use.
     is_complete: bool,
     /// Whether a frame is asked for already.
@@ -102,13 +106,61 @@ fn matches(query: &str) -> bool {
 const DARK: &str = "(prefers-color-scheme: dark)";
 
 /// Which of [`Viewing::themes`] fits the page as it is now.
-pub fn theme_in_use() -> usize {
-    usize::from(matches(DARK))
+pub fn theme_in_use(app: App) -> usize {
+    let is_dark = match app.settings.peek().appearance {
+        Appearance::System => matches(DARK),
+        Appearance::Light => false,
+        Appearance::Dark | Appearance::Dracula => true,
+    };
+    usize::from(is_dark)
 }
 
 /// The colours for the page as it is now.
-fn theme(viewing: &Viewing) -> Theme {
-    viewing.themes[theme_in_use()]
+fn theme(app: App) -> Theme {
+    app.viewing.peek().themes[theme_in_use(app)]
+}
+
+/// How many points of a drawing there are for one of the page.
+pub fn density(app: App) -> f64 {
+    web_sys::window().map_or(1.0, |window| window.device_pixel_ratio()) * app.settings.peek().sharpness
+}
+
+/// Small pictures of files in a frame that is measured in points of the drawing.
+pub fn small_view(app: App, frame: Frame) -> View {
+    let mut view = Stage::default().view(frame, 0, &Viewing::default(), &theme(app));
+    view.look.density = density(app) as f32;
+    view
+}
+
+/// Gets the graphics chip ready, and again whenever it went away, for example because the machine slept.
+pub fn keep_graphics(mut app: App, element: HtmlCanvasElement, take: impl Fn(Option<(Renderer, Screen)>) + 'static) {
+    // It ends with the canvas.
+    spawn(async move {
+        for _ in 0..MOST_LOSSES {
+            match Renderer::for_screen(SurfaceTarget::Canvas(element.clone())).await {
+                Ok((renderer, screen, lost)) => {
+                    take(Some((renderer, screen)));
+                    if lost.await.is_err() {
+                        return;
+                    }
+                    take(None);
+                }
+                Err(error) => {
+                    app.is_blind.set(true);
+                    return app.fail(format!("This browser offers no graphics chip to draw with: {error}"));
+                }
+            }
+        }
+        app.fail("The graphics chip keeps failing. Reload the page to try again.");
+    });
+}
+
+/// Does something right before the browser draws the page the next time. It gets the time in milliseconds.
+pub fn next_frame(act: impl FnOnce(f64) + 'static) {
+    if let Some(window) = web_sys::window() {
+        // It only fails for things that are no functions.
+        let _ = window.request_animation_frame(Closure::once_into_js(act).unchecked_ref());
+    }
 }
 
 impl Canvas {
@@ -118,10 +170,12 @@ impl Canvas {
             app,
             room: Signal::new(Area::default()),
             pointer: Signal::new(None),
+            pointer_id: CopyValue::default(),
             deed: Signal::new(Doing::default()),
             hint: Signal::new(None),
             made: Signal::new(0),
-            inner: Rc::new(RefCell::new(Inner { is_stale: true, ..Inner::default() })),
+            hand: CopyValue::default(),
+            inner: CopyValue::new(Inner { is_stale: true, ..Inner::default() }),
         });
         let mut hint = canvas.hint;
         use_effect(move || {
@@ -132,23 +186,17 @@ impl Canvas {
             let eyes = viewing.eyes.iter().map(|eye| (eye.display.clone(), eye.part));
             (viewing.main, eyes.collect::<Vec<_>>())
         });
-        use_effect({
-            let canvas = canvas.clone();
-            move || {
-                drop((app.editor.read(), look.read()));
-                canvas.inner.borrow_mut().is_stale = true;
-                canvas.redraw();
-            }
+        use_effect(move || {
+            drop((app.editor.read(), look.read()));
+            canvas.inner.write_unchecked().is_stale = true;
+            canvas.redraw();
         });
-        use_effect({
-            let canvas = canvas.clone();
-            move || {
-                drop((app.viewing.read(), canvas.room.read(), canvas.pointer.read()));
-                canvas.redraw();
-            }
+        use_effect(move || {
+            drop((app.settings.read(), app.viewing.read(), canvas.room.read(), canvas.pointer.read()));
+            canvas.redraw();
         });
         use_hook(|| {
-            let canvas = canvas.clone();
+            canvas.hear_keys();
             let redraw = Closure::<dyn Fn()>::new(move || canvas.redraw()).into_js_value();
             if let Some(dark) = web_sys::window().and_then(|window| window.match_media(DARK).ok()?) {
                 // It only fails for things that are no functions.
@@ -163,7 +211,11 @@ impl Canvas {
         let Some(element) = event.downcast::<Node>().and_then(|node| node.dyn_ref::<HtmlCanvasElement>()) else {
             return;
         };
-        spawn_local(self.clone().keep_graphics(element.clone()));
+        let canvas = *self;
+        keep_graphics(self.app, element.clone(), move |graphics| {
+            canvas.inner.write_unchecked().graphics = graphics;
+            canvas.redraw();
+        });
     }
 
     /// Notes how much room there is.
@@ -172,52 +224,30 @@ impl Canvas {
         room.set(area);
     }
 
-    /// Gets the graphics chip ready, and again whenever it went away, for example because the machine slept.
-    async fn keep_graphics(self, element: HtmlCanvasElement) {
-        for _ in 0..MOST_LOSSES {
-            match Renderer::for_screen(SurfaceTarget::Canvas(element.clone())).await {
-                Ok((renderer, screen, lost)) => {
-                    self.inner.borrow_mut().graphics = Some((renderer, screen));
-                    self.redraw();
-                    if lost.await.is_err() {
-                        return;
-                    }
-                    self.inner.borrow_mut().graphics = None;
-                }
-                Err(error) => return self.app.say(error.to_string()),
-            }
-        }
-        self.app.say("The graphics chip keeps failing. Reload the page to try again.");
-    }
-
     /// Draws soon, together with everything else that happens until then.
     pub fn redraw(&self) {
-        if std::mem::replace(&mut self.inner.borrow_mut().is_waiting, true) {
+        if std::mem::replace(&mut self.inner.write_unchecked().is_waiting, true) {
             return;
         }
-        let canvas = self.clone();
-        let draw = Closure::once_into_js(move |now: f64| canvas.draw(now));
-        if let Some(window) = web_sys::window() {
-            // It only fails for things that are no functions.
-            let _ = window.request_animation_frame(draw.unchecked_ref());
-        }
+        let canvas = *self;
+        next_frame(move |now| canvas.draw(now));
     }
 
     /// Draws these small pictures with the next picture.
     pub fn sample(&self, samples: Vec<Sample>) {
-        let mut inner = self.inner.borrow_mut();
+        let mut inner = self.inner.write_unchecked();
         // The last wish for a place counts.
         inner.samples.retain(|before| samples.iter().all(|sample| sample.canvas != before.canvas));
         inner.samples.extend(samples);
         // They may show what no view does.
-        inner.is_stale = true;
+        inner.is_stale |= inner.samples.iter().any(|sample| !inner.made_for.contains(&sample.viewing.eye().display));
         drop(inner);
         self.redraw();
     }
 
     /// Uses what is in the views, for example to find what is under the pointer.
     pub fn with_stages<T>(&self, then: impl FnOnce(&Stages) -> T) -> T {
-        then(&self.inner.borrow().stages)
+        then(&self.inner.read().stages)
     }
 
     /// How wide, high and deep the part is that is worked on.
@@ -227,11 +257,11 @@ impl Canvas {
     }
 
     fn draw(&self, now: f64) {
-        let mut inner = self.inner.borrow_mut();
+        let mut inner = self.inner.write_unchecked();
         let inner = &mut *inner;
         inner.is_waiting = false;
         let room = *self.room.peek();
-        let ratio = web_sys::window().map_or(1.0, |window| window.device_pixel_ratio());
+        let ratio = density(self.app);
         if room.width * room.height <= 0.0 {
             return;
         }
@@ -244,7 +274,7 @@ impl Canvas {
         let passed = (now - std::mem::replace(&mut inner.last, now)).min(LONGEST_FRAME);
         let is_drifting = self.drift(room, passed);
         let viewing = self.app.viewing.peek();
-        let theme = theme(&viewing);
+        let theme = theme(self.app);
         inner.seen.truncate(viewing.eyes.len());
         let mut is_turning = false;
         let frames: Vec<_> = viewing
@@ -261,19 +291,19 @@ impl Canvas {
         let mut shown: Vec<_> = shown.collect();
         shown.iter_mut().for_each(|shown| shown.view.look.density = ratio as f32);
         let size = [room.width * ratio, room.height * ratio].map(|size| size.round() as u32);
-        let samples = std::mem::take(&mut inner.samples);
         let Some((renderer, screen)) = &mut inner.graphics else { return };
-        let stage = viewing.eye().part.and_then(|part| inner.stages.get(part)).filter(|_| !samples.is_empty());
+        let stage = viewing.eye().part.and_then(|part| inner.stages.get(part)).filter(|_| !inner.samples.is_empty());
         if let Some(stage) = stage {
-            let (size, places) = sheet(&samples, stage, viewing.eye().camera, ratio as f32);
+            let (size, places) = sheet(&inner.samples, stage, viewing.eye().camera, &theme, ratio as f32);
+            inner.samples.clear();
             let shots: Vec<_> = places.iter().map(|(_, view)| Shot { scene: stage.scene(), view }).collect();
             let picture = renderer.picture(size, &shots);
             let places: Vec<_> = places.into_iter().map(|(canvas, view)| (canvas, view.frame.area)).collect();
             inner.is_reading = true;
-            let canvas = self.clone();
+            let canvas = *self;
             spawn_local(async move {
                 let picture = picture.await;
-                canvas.inner.borrow_mut().is_reading = false;
+                canvas.inner.write_unchecked().is_reading = false;
                 let Some(picture) = picture else { return };
                 if let Err(error) = cut(&picture, &places) {
                     tracing::warn!(?error, "no small pictures");
@@ -283,7 +313,7 @@ impl Canvas {
         let shots: Vec<_> = shown.iter().map(|shown| Shot { scene: shown.stage.scene(), view: &shown.view }).collect();
         let is_shown = renderer.show(screen, size, &shots);
         if is_turning || is_drifting || inner.is_reading || !is_shown {
-            let canvas = self.clone();
+            let canvas = *self;
             spawn_local(async move { canvas.redraw() });
         }
     }
@@ -312,6 +342,7 @@ impl Canvas {
     fn refresh(&self, inner: &mut Inner) {
         let mut viewing = self.app.viewing.peek().clone();
         viewing.eyes.extend(inner.samples.iter().map(|sample| sample.viewing.eye().clone()));
+        inner.made_for = viewing.eyes.iter().map(|eye| eye.display.clone()).collect();
         let missing = inner.stages.refresh(&self.app.editor.peek(), &viewing);
         inner.is_complete = missing.is_empty();
         let mut made = self.made;
@@ -373,6 +404,7 @@ fn sheet(
     samples: &[Sample],
     stage: &Stage,
     camera: Camera,
+    theme: &Theme,
     density: f32,
 ) -> ([u32; 2], Vec<(HtmlCanvasElement, View)>) {
     let [wide, high] = samples.first().map_or([0; 2], |Sample { canvas, .. }| [canvas.width(), canvas.height()]);
@@ -380,7 +412,7 @@ fn sheet(
         let [x, y, width, height] = [at % COLUMNS * wide, at / COLUMNS * high, wide, high].map(f64::from);
         let camera = stage.fitting(camera, width, height);
         let frame = Frame { camera, area: Area { x, y, width, height } };
-        let mut view = stage.view(frame, viewing.active, viewing, &theme(viewing));
+        let mut view = stage.view(frame, viewing.active, viewing, theme);
         view.look.density = density;
         (canvas.clone(), view)
     };

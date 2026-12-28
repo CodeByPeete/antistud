@@ -15,6 +15,12 @@ pub enum Colour {
     Direct(Rgb),
 }
 
+impl Default for Colour {
+    fn default() -> Self {
+        Self::MAIN
+    }
+}
+
 impl Colour {
     /// Takes the colour of the reference that uses the file.
     pub const MAIN: Self = Self::Code(16);

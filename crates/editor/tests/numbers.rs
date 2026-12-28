@@ -31,6 +31,16 @@ fn a_point_moves_alone_or_with_everything_that_uses_it() {
     assert!(bench.text().starts_with("4 16 0 0 0 10 5 0 10 5 0 0 10 0"), "{}", bench.text());
 }
 
+#[test]
+fn a_number_that_stays_the_same_is_no_step() {
+    let mut bench = Bench::new(NEIGHBOURS);
+    let quad = bench.line(0);
+    bench.editor.set_point(&bench.viewing, quad, 2, at(11, 10, 0), Step::New).unwrap();
+    bench.editor.set_point(&bench.viewing, quad, 2, at(11, 10, 0), Step::New).unwrap();
+    bench.run("undo");
+    assert_eq!(bench.text(), NEIGHBOURS);
+}
+
 /// proves: GEA-070
 #[test]
 fn a_single_point_goes_exactly_where_it_is_told_to() {

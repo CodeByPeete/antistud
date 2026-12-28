@@ -1,17 +1,10 @@
 // Fills the fields of tools in every way: letter by letter, as a formula, with keys, wheel and drags, and from what is
 // selected.
 // proves: INT-358 DLG-004 DLG-006 GEA-160 GEB-036A GEB-047B
-async (page, url, pictures) => {
-  const out = []; const shot = (name) => page.screenshot({ path: `${pictures}/form-${name}.png` });
-  const is = (what, found, wanted) => out.push(`${JSON.stringify(found) === JSON.stringify(wanted) ? 'ok' : 'WRONG'} ${what}: ${JSON.stringify(found)}${JSON.stringify(found) === JSON.stringify(wanted) ? '' : ', not ' + JSON.stringify(wanted)}`);
-  page.on('pageerror', (e) => out.push('ERR ' + e.message)); page.on('console', (m) => m.type() === 'error' && out.push('ERR ' + m.text().slice(0, 300)));
-  await page.goto(url); await page.waitForTimeout(1500);
+async (page, url, pictures, start) => {
+  const { same: is, openFile, shot: picture, done } = await start(); const shot = (name) => picture(`form-${name}`);
   const part = '0 Test\n2 4 0 0 0 1 0 0\n2 2 0 0 0 0 1 0\n4 16 -20 0 -20 -20 0 20 20 0 20 20 0 -20\n4 16 -20 0 -20 20 0 -20 20 20 -20 -20 20 -20';
-  await page.evaluate(async (text) => {
-    const root = await navigator.storage.getDirectory(); const file = await root.getFileHandle('form.dat', { create: true });
-    const w = await file.createWritable(); await w.write(text); await w.close(); window.showOpenFilePicker = async () => [file];
-  }, part);
-  await page.keyboard.press('Control+o'); await page.waitForTimeout(700);
+  await openFile('form.dat', part);
   const tool = async (name) => { await page.getByRole('tab', { name: 'Tools' }).click(); const back = page.getByRole('button', { name: 'All tools' }); if (await back.count()) await back.click(); await page.locator('.right').getByRole('button', { name, exact: true }).click(); await page.waitForTimeout(400); };
   const field = (name) => page.getByRole('textbox', { name, exact: true });
   const value = (name) => field(name).inputValue();
@@ -49,7 +42,7 @@ async (page, url, pictures) => {
   is('typing marks the axis', await page.getByRole('button', { name: 'X', exact: true }).getAttribute('aria-pressed'), 'true');
   const letter = await page.locator('.xyz .axis.y').first().boundingBox();
   await page.mouse.move(letter.x + 4, letter.y + 8); await page.mouse.down(); await page.mouse.move(letter.x + 26, letter.y + 8, { steps: 6 }); await page.mouse.up();
-  await page.waitForTimeout(200); out.push('dragged to ' + await value('To Y'));
+  await page.waitForTimeout(200); is('dragged', await value('To Y'), '.05');
   await field('To Y').click(); await page.keyboard.press('Control+a'); await page.keyboard.type('10*10');
   await page.mouse.move(letter.x + 4, letter.y + 8); await page.mouse.down(); await page.mouse.move(letter.x + 26, letter.y + 8, { steps: 6 }); await page.mouse.up();
   await page.waitForTimeout(200); const dragged = await value('To Y'); is(`a drag goes on from what was typed: ${dragged}`, dragged > 100 && dragged < 101, true);
@@ -76,5 +69,5 @@ async (page, url, pictures) => {
   await x.click(); await x.hover(); await wheel(); await wheel(); await page.keyboard.press('Control+a'); await page.keyboard.type('7'); await page.keyboard.press('Enter');
   await wheel(); await wheel(); is('turned', Number(await x.inputValue()) > 7, true);
   await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press('Control+z'); await page.waitForTimeout(200); is('undo brings back what was typed', await x.inputValue(), '7');
-  return out;
+  return done();
 }

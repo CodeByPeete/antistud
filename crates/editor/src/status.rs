@@ -149,11 +149,10 @@ fn adding(viewing: &Viewing) -> Option<String> {
 #[allow(clippy::unwrap_used, reason = "a test may stop")]
 mod tests {
     use ldraw::Document;
-    use tools::{Kinds, Selection, keyed};
-    use viewport::Area;
+    use tools::{Kinds, Selection, SnapSize, keyed};
+    use viewport::{Area, USUAL_SCALE, Viewpoint};
 
     use super::*;
-    use crate::{SnapSize, USUAL_SCALE, Viewpoint};
 
     const FRAME: Frame = Frame {
         camera: viewport::Camera { scale: USUAL_SCALE, ..viewport::Camera::FRONT },
@@ -166,7 +165,7 @@ mod tests {
         editor.open("a.dat", None, Document::parse(text));
         editor.select(selection).unwrap();
         let mut viewing = Viewing::default();
-        viewing.eye_mut().look_from(Viewpoint::Front);
+        viewing.look_from(Viewpoint::Front);
         change(&mut viewing);
         Status::new(&editor, &viewing, editor.part().unwrap().selected(), Some(&FRAME), None).notes
     }

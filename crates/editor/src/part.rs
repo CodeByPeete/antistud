@@ -3,15 +3,15 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use decimal::Decimal;
-use ldraw::{Checks, Document, FileKey, Layer, LineId, Point};
+use ldraw::{Checks, Document, Drawn, FileKey, Item, Layer, Line, LineId, Point};
 use mesh::{Placement, VertexKey};
 use serde::{Deserialize, Serialize};
-use tools::{Grip, Output, Refusal, Select, Selection, Setup, Tool, pivot};
+use tools::{Carried, Grip, Output, Refusal, Select, Selection, Setup, Tool, pivot};
 
-use crate::Contents;
-use crate::carrying::{Carried, Carry};
+use crate::Home;
 use crate::history::{History, Moment, Step};
 use crate::text::uses;
+use crate::{Contents, Handle};
 
 /// Names an open part for as long as the program runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -21,9 +21,8 @@ pub struct PartId(pub(crate) u32);
 #[derive(Debug)]
 pub struct Part {
     id: PartId,
-    name: String,
-    file: Option<FileKey>,
-    saved: Document,
+    filing: Filing,
+    file: FileKey,
     pub(crate) history: History,
     /// Goes up with every change, so that late answers can be told from fitting ones.
     pub(crate) version: u64,
@@ -39,6 +38,10 @@ pub struct Part {
     contents: RefCell<(Document, Contents)>,
     /// What is selected in words, and for which version of the part.
     selected: RefCell<(Option<u64>, Option<String>)>,
+    /// What it said before the file that is carried over it.
+    pub(crate) carried: Option<Document>,
+    /// Whether it can go back and forward, if another window has its past.
+    pub(crate) travels: Option<[bool; 2]>,
     /// The lines that commands for lines work on.
     pub(crate) marked: Vec<LineId>,
     /// The line with the text cursor, and the byte in it.
@@ -49,6 +52,23 @@ pub struct Part {
     pub(crate) shown: Option<LineId>,
     /// They follow the part whenever somebody asks for its issues.
     pub(crate) checks: RefCell<Checks>,
+}
+
+/// Where a part is, and what is saved of it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Filing {
+    /// Where its file is, or will be once it is saved.
+    pub home: Home,
+    /// Where it is in a file. Nothing if it never was in one.
+    pub saved: Option<Home>,
+    /// What that file says, or how a part without one began.
+    pub begun: Document,
+}
+
+impl Filing {
+    pub fn is_same(&self, other: &Self) -> bool {
+        self.home == other.home && self.saved == other.saved && self.begun.is_same(&other.begun)
+    }
 }
 
 /// A tool that shows what it would do.
@@ -77,7 +97,7 @@ pub struct Answer {
 
 /// Something that is being moved.
 #[derive(Clone, Debug)]
-pub(crate) struct Drag {
+pub struct Drag {
     pub grip: Grip,
     pub start: Moment,
     /// Where the handles were.
@@ -94,6 +114,8 @@ pub(crate) struct Drag {
     pub by: Placement<Decimal>,
     /// Whether it was somewhere else since it was grabbed.
     pub has_moved: bool,
+    /// The handle by which it follows the pointer without a pressed button.
+    pub instant: Option<Handle>,
 }
 
 impl Drag {
@@ -102,28 +124,27 @@ impl Drag {
         pivot::carried(&self.pivot, &self.by)
     }
 
-    /// How that is drawn which only changes its place. Nothing before it moves, as then all is there already, and nothing
-    /// if it is mirrored or flat, as that changes the form.
-    pub fn carry(&self) -> Option<Carry<'_>> {
-        let by: Placement = self.by.to();
-        let is_form_kept = self.has_moved && by.matrix.determinant() > 0.0;
-        is_form_kept.then_some(Carry {
-            what: &self.carried,
-            start: &self.start.document,
-            selection: &self.start.selection,
-            by,
-        })
+    /// The same if what only changes its place can be drawn as it was before, but there. Not before it moves, as then
+    /// all is there already, and not if it is mirrored or flat, as that changes the form.
+    pub fn carries(&self) -> Option<&Self> {
+        let is_form_kept = self.has_moved && self.by.to::<f64>().matrix.determinant() > 0.0;
+        is_form_kept.then_some(self)
+    }
+
+    /// Whether this line only changes its place. A picture that stays where it is moves over a file, so that both can't
+    /// be drawn as one.
+    pub fn takes(&self, item: &Item) -> bool {
+        self.carried.lines.contains(&item.line) && (item.texture.is_none() || !self.carried.files.contains(&item.line))
     }
 }
 
 impl Part {
-    pub(crate) fn new(id: PartId, name: String, file: Option<FileKey>, document: Document) -> Self {
+    pub(crate) fn new(id: PartId, home: Home, is_saved: bool, document: Document) -> Self {
         Self {
             id,
-            name,
-            file,
-            saved: document.clone(),
-            history: History::new(document),
+            file: home.key(),
+            history: History::new(document.clone(), home.clone()),
+            filing: Filing { saved: is_saved.then(|| home.clone()), home, begun: document },
             version: 0,
             last_point: None,
             trial: None,
@@ -132,6 +153,8 @@ impl Part {
             middle: Cell::new(None),
             contents: RefCell::default(),
             selected: RefCell::default(),
+            carried: None,
+            travels: None,
             marked: Vec::new(),
             cursor: None,
             together: Vec::new(),
@@ -147,17 +170,62 @@ impl Part {
 
     /// The name of its file.
     pub fn name(&self) -> &str {
-        &self.name
+        self.filing.home.name()
     }
 
-    /// Where it is in the library, if it has a place there.
+    /// Where its file is, or will be once it is saved.
+    pub const fn home(&self) -> &Home {
+        &self.filing.home
+    }
+
+    /// How other files find it.
     pub const fn file(&self) -> Option<&FileKey> {
-        self.file.as_ref()
+        Some(&self.file)
+    }
+
+    /// Where it is saved now.
+    pub const fn saved(&self) -> Option<&Home> {
+        self.filing.saved.as_ref()
+    }
+
+    pub(crate) const fn filing(&self) -> &Filing {
+        &self.filing
+    }
+
+    /// Whether the last change can be taken back.
+    pub fn can_undo(&self) -> bool {
+        self.travels.map_or_else(|| self.history.can_undo(), |[back, _]| back)
+    }
+
+    /// Whether a change that was taken back can be made again.
+    pub fn can_redo(&self) -> bool {
+        self.travels.map_or_else(|| self.history.can_redo(), |[_, forward]| forward)
+    }
+
+    /// What its file said the last time it was read or written, if it has one.
+    pub fn saved_document(&self) -> Option<&Document> {
+        self.saved().map(|_| &self.filing.begun)
+    }
+
+    /// Whether it was never saved.
+    pub const fn is_new(&self) -> bool {
+        self.saved().is_none()
+    }
+
+    /// Whether it is new and has nothing but its first header, so that nothing is lost with it.
+    pub fn is_untouched(&self) -> bool {
+        let draws = |line: &Arc<Line>| Drawn::of(line.meaning()).is_some();
+        self.is_new() && *self.document() == self.filing.begun && !self.document().lines().any(draws)
+    }
+
+    /// Whether it is new and has a name that the program made up.
+    pub fn is_draft(&self) -> bool {
+        self.is_new() && crate::project::is_draft(self.name())
     }
 
     /// Whether it can only be looked at, like all files of the official library.
     pub fn is_read_only(&self) -> bool {
-        self.file.as_ref().is_some_and(|file| file.layer == Layer::Official)
+        self.file.layer == Layer::Official
     }
 
     /// The lines that commands for lines work on: those of the text cursor, or what was selected after that.
@@ -202,9 +270,10 @@ impl Part {
         &self.history.now().hidden
     }
 
-    /// Whether there are changes that aren't in the file yet.
+    /// Whether its file is missing, has another name or says something else.
     pub fn is_changed(&self) -> bool {
-        !self.document().is_same(&self.saved) && *self.document() != self.saved
+        let Filing { home, saved, begun } = &self.filing;
+        saved.as_ref() != Some(home) || !self.document().is_same(begun) && self.document() != begun
     }
 
     /// The tool that shows what it would do, if one does.
@@ -268,8 +337,28 @@ impl Part {
         dragged.or_else(|| self.answer().map(|answer| &answer.changed))
     }
 
-    pub(crate) fn note_saved(&mut self, document: Document) {
-        self.saved = document;
+    /// Notes that there is a file with this content.
+    pub(crate) fn note_saved(&mut self, home: Home, document: Document) {
+        (self.filing.saved, self.filing.begun) = (Some(home), document);
+    }
+
+    /// Takes what another window knows about its file.
+    pub(crate) fn file_as(&mut self, filing: Filing) {
+        self.file = filing.home.key();
+        self.filing = filing;
+    }
+
+    /// Gives it another place.
+    pub(crate) fn move_to(&mut self, home: Home) {
+        self.file = home.key();
+        self.filing.home = home;
+    }
+
+    /// Notes that its file is gone, so all of it has to be saved.
+    pub(crate) fn note_gone(&mut self) {
+        if self.filing.saved.take().is_some() {
+            self.filing.begun = Document::default();
+        }
     }
 
     /// What is selected after a change that says so itself.
@@ -284,13 +373,14 @@ impl Part {
         }
     }
 
-    /// The one way in which a part changes.
+    /// The one way in which a part changes. Whoever is moving something in it takes hold again.
     pub(crate) fn change(&mut self, mut next: Moment, step: Step) {
         self.let_go();
+        self.carried = None;
         next.selection.keep_to(&next.document, self.document());
         next.hidden.keep_to(&next.document, self.document());
         let before = self.document().clone();
-        self.history.change(next, step);
+        self.history.change(next, self.filing.home.clone(), step);
         self.settle(&before);
     }
 
@@ -314,9 +404,10 @@ impl Part {
         (self.together, self.marked) = (point.map(|point| uses(self.document(), *point)).unwrap_or_default(), marked);
     }
 
-    /// Goes to another moment that was there before.
+    /// Goes to another moment that was there before, also with its file.
     pub(crate) fn travel(&mut self, go: impl FnOnce(&mut History) -> bool) -> bool {
         self.let_go();
+        self.carried = None;
         let before = self.document().clone();
         let went = go(&mut self.history);
         if went {

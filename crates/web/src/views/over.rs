@@ -3,6 +3,7 @@ use editor::{Form, Role, Sketch, Viewing};
 use viewport::Area;
 
 use super::canvas::Canvas;
+use super::style;
 use crate::app::use_app;
 
 /// Everything flat that lies over the views: the handles, the rectangle that is drawn, and how far something moved.
@@ -37,8 +38,8 @@ pub fn Over() -> Element {
                 Sketches { key: "{at}", area: *area, sketches: sketches.clone() }
             }
         }
-        if let Some(Area { x, y, width, height }) = deed.band {
-            i { class: "band", style: "left: {x}px; top: {y}px; width: {width}px; height: {height}px" }
+        if let Some(band) = deed.band {
+            i { class: "band", style: style(band) }
         }
         if let Some((words, [x, y])) = &deed.motion {
             output { class: "motion", style: "left: {x}px; top: {y}px", "{words}" }
@@ -49,9 +50,8 @@ pub fn Over() -> Element {
 /// Draws flat things in the place of a view.
 #[component]
 fn Sketches(area: Area, sketches: Vec<Sketch>) -> Element {
-    let Area { x, y, width, height } = area;
     rsx! {
-        svg { class: "sketches", "aria-hidden": "true", style: "left: {x}px; top: {y}px; width: {width}px; height: {height}px",
+        svg { class: "sketches", "aria-hidden": "true", style: style(area),
             for (at, Sketch { form, role }) in sketches.into_iter().enumerate() {
                 match form {
                     Form::Line { points, width } => rsx! {

@@ -1,16 +1,11 @@
-mod motion;
-
 use decimal::Decimal;
 use mesh::{Placement, Vector};
 use serde::{Deserialize, Serialize};
-use tools::Axes;
 use tools::measure::exact;
+use tools::{Axes, Motion, Snap, whole};
 use viewport::Frame;
 
-use crate::snap::whole;
-use crate::{Act, Editor, Form, Role, Sketch, Snap, Viewing};
-
-pub use motion::Motion;
+use crate::{Act, Editor, Role, Sketch, Viewing};
 
 /// How things are moved by hand.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -21,8 +16,6 @@ pub struct Handling {
     pub is_global: bool,
     /// Whether shapes follow when a point they share is moved.
     pub takes_neighbours: bool,
-    /// Whether they still do after something was pasted.
-    pub keeps_neighbours: bool,
     /// The axes that were chosen for the arrow keys. Without any, those of the handle that was touched last count.
     #[serde(skip)]
     pub axes: Axes,
@@ -30,9 +23,6 @@ pub struct Handling {
     /// pointer left.
     #[serde(skip)]
     pub touched: Option<Handle>,
-    /// What follows the pointer without a pressed button.
-    #[serde(skip)]
-    pub instant: Option<Handle>,
     /// How thick the handles are.
     pub look: HandleLook,
 }
@@ -82,6 +72,22 @@ impl HandleLook {
 impl Default for HandleLook {
     fn default() -> Self {
         Self { line: 1.0, head: 1.0, box_size: 1.0, middle: 1.0, outer: 1.0, ring: 1.0, all: 1.0 }
+    }
+}
+
+impl Act {
+    /// What one step forward or back along the axes does, as with the arrow keys. `toward` points to the viewer.
+    /// Nothing if there is nothing to do without an axis or while selecting.
+    pub fn step(self, axes: Axes, forward: bool, snap: &Snap, toward: Vector) -> Option<Motion> {
+        let turn = if forward { snap.steps().turn } else { -snap.steps().turn };
+        match self {
+            _ if axes == Axes::NONE => None,
+            Self::Select => None,
+            Self::Move | Self::All => Some(Motion::Move(snap.along(axes, forward))),
+            Self::Rotate if axes == Axes::ALL => Some(Motion::Roll(exact(toward.to()), turn)),
+            Self::Rotate => Some(Motion::Turn(axes, turn)),
+            Self::Scale => Some(Motion::Scale(axes, snap.factor(if forward { 1 } else { -1 }))),
+        }
     }
 }
 
@@ -180,12 +186,11 @@ impl Handles {
     /// The handles for `act` on a pivot, as seen in a view.
     pub fn new(pivot: Placement<Decimal>, act: Act, frame: Frame, handling: &Handling) -> Self {
         let pivot = handling.pivot(pivot);
-        let [x, y, _] = frame.project(pivot.offset.real()).0;
         let is_small = frame.area.width.min(frame.area.height) < SMALL;
         Self {
             pivot,
             axes: pivot.matrix.columns().map(|axis| axis.real().unit().unwrap_or_default()),
-            middle: [x, y],
+            middle: frame.place(pivot.offset.real()),
             arrow: ARROW[usize::from(is_small)],
             act,
             frame,
@@ -199,20 +204,20 @@ impl Handles {
     }
 
     /// A direction of the part on the screen, for something as long as one unit that fills a pixel.
-    fn shown(&self, direction: Vector) -> [f64; 2] {
+    fn shown(&self, direction: Vector) -> Vector {
         let [right, up, _] = (self.frame.camera.orientation * direction).0;
-        [right, -up]
+        Vector::flat([right, -up])
     }
 
     /// The place on the screen this many pixels away from the middle.
     fn place(&self, direction: Vector) -> [f64; 2] {
-        let [x, y] = self.shown(direction);
+        let [x, y, _] = self.shown(direction).0;
         [self.middle[0] + x, self.middle[1] + y]
     }
 
     /// Where the head of an arrow is, unless it points at the viewer. `part` is its length compared to a whole one.
     fn head(&self, axis: usize, part: f64) -> Option<[f64; 2]> {
-        let length = length(self.shown(self.axes[axis]));
+        let length = self.shown(self.axes[axis]).length();
         (length >= SHORTEST).then(|| self.place(self.axes[axis] * (self.arrow * part / length.max(DRAWN))))
     }
 
@@ -310,41 +315,34 @@ impl Handles {
                 Handle::Turn(Axes::ALL) | Handle::Pan => (Role::Quiet, false),
                 _ => (Role::Axis(self.colour(handle)), false),
             };
-            let line = |points, factor| {
-                let width = thick(if is_held { HELD_WIDTH } else { WIDTH }, factor);
-                Sketch { form: Form::Line { points, width }, role }
-            };
+            let line =
+                |points, factor| Sketch::line(points, thick(if is_held { HELD_WIDTH } else { WIDTH }, factor), role);
             match (handle, &points[..]) {
                 (Handle::Turn(Axes::ALL) | Handle::Pan, _) => sketches.push(line(points, look.outer)),
                 (Handle::Turn(_), _) => sketches.push(line(points, look.ring)),
-                (Handle::Move(_) | Handle::Scale(_), [_, _, _, ..]) => {
-                    sketches.push(Sketch { form: Form::Area(points), role });
-                }
+                (Handle::Move(_) | Handle::Scale(_), [_, _, _, ..]) => sketches.push(Sketch::area(points, role)),
                 (Handle::Move(axes) | Handle::Scale(axes), [.., head]) => {
                     let head = *head;
                     if points.len() > 1 {
                         sketches.push(line(points, look.line));
                     }
-                    let form = if matches!(handle, Handle::Move(_)) {
-                        Form::Dot { at: head, radius: thick(HEAD, look.head) }
+                    let end = if matches!(handle, Handle::Move(_)) {
+                        Sketch::dot(head, thick(HEAD, look.head), role)
                     } else {
                         let half = thick(BOX, look.box_size);
                         let corners = [[-half, -half], [half, -half], [half, half], [-half, half]];
-                        Form::Area(corners.map(|[x, y]| [head[0] + x, head[1] + y]).to_vec())
+                        Sketch::area(corners.map(|[x, y]| [head[0] + x, head[1] + y]), role)
                     };
-                    let words = axes.each().map(|axis| ["X", "Y", "Z"][axis]).collect();
-                    sketches.extend([
-                        Sketch { form, role },
-                        Sketch { form: Form::Words { at: head, words }, role: Role::OnColour },
-                    ]);
+                    let words: String = axes.each().map(|axis| ["X", "Y", "Z"][axis]).collect();
+                    sketches.extend([end, Sketch::words(head, words, Role::OnColour)]);
                 }
                 _ => {}
             }
         }
         if self.act != Act::Select {
             let radius = thick(MIDDLE, look.middle);
-            let dot = |radius, role| Sketch { form: Form::Dot { at: self.middle, radius }, role };
-            sketches.extend([dot(radius + OUTLINE, Role::Ink), dot(radius, Role::OnColour)]);
+            let outline = Sketch::dot(self.middle, radius + OUTLINE, Role::Ink);
+            sketches.extend([outline, Sketch::dot(self.middle, radius, Role::OnColour)]);
         }
         sketches
     }
@@ -368,7 +366,7 @@ impl Handles {
             Handle::Pan => {
                 let [right, up, _] = self.frame.camera.orientation.0;
                 let scale = self.frame.camera.scale;
-                let [x, y] = way(from, to);
+                let [x, y, _] = way(from, to).0;
                 let way = [x / scale, -y / scale];
                 // Nearly diagonal ways count in both directions, all others only in the larger one.
                 const DIAGONAL: f64 = 0.2;
@@ -395,7 +393,7 @@ impl Handles {
             }
             Handle::Scale(axes) => {
                 let grown = if axes == Axes::ALL {
-                    length(way(self.middle, to)) - length(way(self.middle, from))
+                    way(self.middle, to).length() - way(self.middle, from).length()
                 } else {
                     let ways = self.ways(axes, from, to);
                     ways.0.iter().sum::<f64>() / axes.each().count().max(1) as f64 * self.frame.camera.scale
@@ -412,17 +410,17 @@ impl Handles {
         let shown: Vec<_> = axes.each().map(|axis| self.shown(self.axes[axis])).collect();
         // The shortest combination of the axes that looks like the way: its parts are found along the two directions
         // in which the axes reach farthest and least far on the screen.
-        let sum = |term: &dyn Fn(&[f64; 2]) -> f64| shown.iter().map(term).sum::<f64>();
-        let (xx, xy, yy) = (sum(&|[x, _]| x * x), sum(&|[x, y]| x * y), sum(&|[_, y]| y * y));
+        let sum = |term: &dyn Fn(&Vector) -> f64| shown.iter().map(term).sum::<f64>();
+        let (xx, xy, yy) = (sum(&|way| way[0] * way[0]), sum(&|way| way[0] * way[1]), sum(&|way| way[1] * way[1]));
         let angle = 0.5 * (2.0 * xy).atan2(xx - yy);
         let mut result = Vector::ZERO;
         let mut follows = false;
-        for direction in [[angle.cos(), angle.sin()], [-angle.sin(), angle.cos()]] {
-            let reach = sum(&|axis| dot(*axis, direction).powi(2));
+        for direction in [[angle.cos(), angle.sin()], [-angle.sin(), angle.cos()]].map(Vector::flat) {
+            let reach = sum(&|axis| axis.dot(direction).powi(2));
             if reach > SHORTEST * SHORTEST {
                 follows = true;
                 for (axis, shown) in axes.each().zip(&shown) {
-                    result[axis] += dot(*shown, direction) * dot(way, direction) / reach;
+                    result[axis] += shown.dot(direction) * way.dot(direction) / reach;
                 }
             }
         }
@@ -444,10 +442,10 @@ impl Handles {
             // The ring is seen from its edge, so its front follows the pointer.
             let front = self.shown(around.cross(-away));
             let radius = self.arrow * RING;
-            return (dot(way(from, to), front) / radius).to_degrees();
+            return (way(from, to).dot(front) / radius).to_degrees();
         }
         let arm = |at| {
-            let [x, y] = way(self.middle, at);
+            let [x, y, _] = way(self.middle, at).0;
             let flat = right * x - up * y;
             flat - away * (flat.dot(around) / facing)
         };
@@ -456,22 +454,14 @@ impl Handles {
     }
 }
 
-fn way(from: [f64; 2], to: [f64; 2]) -> [f64; 2] {
-    [to[0] - from[0], to[1] - from[1]]
-}
-
-fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
-    a[0] * b[0] + a[1] * b[1]
-}
-
-fn length(way: [f64; 2]) -> f64 {
-    way[0].hypot(way[1])
+fn way(from: [f64; 2], to: [f64; 2]) -> Vector {
+    Vector::flat(to) - Vector::flat(from)
 }
 
 /// How far a place is from a line through some points.
 fn distance(points: &[[f64; 2]], to: [f64; 2]) -> f64 {
-    let flat = |[x, y]: [f64; 2]| Vector([x, y, 0.0]);
-    let from = |a, b| (mesh::nearest_on_segment(flat(to), [flat(a), flat(b)]) - flat(to)).length();
+    let to = Vector::flat(to);
+    let from = |a, b| (mesh::nearest_on_segment(to, [a, b].map(Vector::flat)) - to).length();
     match points {
         [only] => from(*only, *only),
         _ => points.windows(2).map(|pair| from(pair[0], pair[1])).fold(f64::INFINITY, f64::min),

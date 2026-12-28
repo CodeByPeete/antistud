@@ -2,10 +2,12 @@
 
 mod colours;
 mod parts;
+mod primitives;
 mod selection;
 mod tool;
 
-pub use colours::Colours;
+pub use colours::{Colours, background};
 pub use parts::Parts;
+pub use primitives::Primitives;
 pub use selection::SelectionPanel;
-pub use tool::{ColourMenu, Fields, OffersMenu, Tools};
+pub use tool::{ColourMenu, Fields, OffersMenu, Setting, Tools};

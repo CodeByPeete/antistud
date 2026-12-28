@@ -4,10 +4,12 @@
 //! write, 64-bit floats for calculating and 32-bit floats for drawing.
 
 mod bounds;
+mod bulges;
 mod cells;
 pub mod crossing;
 mod division;
 pub mod drawing;
+mod folds;
 mod groups;
 mod key;
 mod lines;
@@ -20,8 +22,10 @@ mod sweep;
 mod vector;
 
 pub use bounds::Bounds;
+pub use bulges::{Facet, bulges};
 pub use cells::Cells;
 pub use division::{Divided, Join, divide};
+pub use folds::{Fold, Folds};
 pub use groups::{groups, pair};
 pub use key::VertexKey;
 pub use lines::united;

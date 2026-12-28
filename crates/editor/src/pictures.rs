@@ -49,11 +49,18 @@ impl Editor {
         }
     }
 
+    /// The picture that is worked on. If there is none, the next one is from now on.
+    pub(crate) fn some_picture(&mut self) -> Result<(LineId, &Backdrop), Problem> {
+        if self.picture().is_none() {
+            self.turn_to_picture(true)?;
+        }
+        self.picture().ok_or(Problem::NothingSelected)
+    }
+
     fn add_picture(&mut self, path: &str) -> Result<(), Problem> {
         let picture =
             Backdrop { origin: Vector::ZERO, angles: Vector::ZERO, scale: [Decimal::ONE; 2], path: path.to_owned() };
-        let edit = std::iter::once(Change::Insert(Place::End, vec![picture.to_string()])).collect();
-        self.edit(&edit, Select::Added, Step::New)
+        self.edit(&Change::Insert(Place::End, vec![picture.to_string()]).into(), Select::Added, Step::New)
     }
 
     /// Selects a line and nothing else.

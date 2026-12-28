@@ -1,48 +1,9 @@
 use serde::{Deserialize, Serialize};
+use viewport::FaceMode;
 
-/// How surfaces are shown.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum FaceStyle {
-    /// In their own colours.
-    #[default]
-    Own,
-    /// Every shape in a colour of its own.
-    RandomShapes,
-    /// Every subpart in a colour of its own.
-    RandomSubparts,
-    /// Front and back in two colours.
-    Sides,
-    /// Backs in red.
-    MarkedBack,
-    /// Only fronts.
-    FrontOnly,
-    /// How far quads are from flat.
-    Flatness,
-    /// How much the surface bulges.
-    Bulges,
-    /// As the standard says: with materials and pictures.
-    Real,
-    /// Not at all, with their borders instead.
-    Wireframe,
-}
+use crate::settings::known;
 
-impl FaceStyle {
-    /// All, with the command that chooses it.
-    pub const ALL: [(Self, &str); 10] = [
-        (Self::Own, "faces-own"),
-        (Self::RandomShapes, "faces-random"),
-        (Self::Sides, "faces-sides"),
-        (Self::MarkedBack, "faces-marked-back"),
-        (Self::FrontOnly, "faces-fronts"),
-        (Self::Flatness, "faces-flatness"),
-        (Self::Bulges, "faces-bulges"),
-        (Self::Wireframe, "faces-wireframe"),
-        (Self::RandomSubparts, "faces-random-subparts"),
-        (Self::Real, "faces-real"),
-    ];
-}
-
-/// Which edges are shown.
+/// Which edges are shown. The commands `lines-…` choose it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LineStyle {
     /// Conditional lines only where they should be seen from here.
@@ -60,25 +21,15 @@ pub enum LineStyle {
     Hidden,
 }
 
-impl LineStyle {
-    /// All, with the command that chooses it.
-    pub const ALL: [(Self, &str); 6] = [
-        (Self::AsSeen, "lines-as-seen"),
-        (Self::All, "lines-all"),
-        (Self::Edges, "lines-edges"),
-        (Self::Conditional, "lines-conditional"),
-        (Self::Black, "lines-black"),
-        (Self::Hidden, "lines-none"),
-    ];
-}
-
 /// What a view shows, and how.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Display {
-    /// How surfaces are shown.
-    pub faces: FaceStyle,
+    /// How surfaces are shown. The commands `faces-…` choose it. Hidden ones have their borders instead.
+    #[serde(deserialize_with = "known")]
+    pub faces: FaceMode,
     /// Which edges are shown.
+    #[serde(deserialize_with = "known")]
     pub lines: LineStyle,
     /// Whether light falls on the part.
     pub lit: bool,
@@ -125,7 +76,7 @@ pub struct Display {
 impl Default for Display {
     fn default() -> Self {
         Self {
-            faces: FaceStyle::Own,
+            faces: FaceMode::Own,
             lines: LineStyle::AsSeen,
             lit: true,
             smooth: true,

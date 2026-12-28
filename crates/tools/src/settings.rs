@@ -119,6 +119,8 @@ pub enum Start {
     LastPoint,
     /// Whether neighbours move too.
     Neighbours,
+    /// The colour that was used last. Applying the tool makes the one it has now the last one.
+    Colour,
 }
 
 /// What there is to know about a setting in order to show and change it.
@@ -150,6 +152,11 @@ pub struct When {
 }
 
 impl Field {
+    /// One that always counts and begins with its usual value.
+    pub const fn new(id: &'static str, label: &'static str, help: &'static str, kind: Kind) -> Self {
+        Self { id, label, help, kind, when: None, start: None }
+    }
+
     /// Whether it counts with these settings. All `fields` that belong to it are needed, as the one it depends on may not
     /// count itself.
     pub fn counts(&self, fields: &[Self], setup: &Setup) -> bool {
@@ -335,6 +342,26 @@ impl SettingValue for Axes {
     }
 }
 
+/// Numbers that need no exactness.
+macro_rules! rough {
+    ($($number:ty),*) => {
+        $(impl SettingValue for $number {
+            fn write(&self) -> String {
+                self.to_string()
+            }
+
+            fn read(text: &str, kind: &Kind) -> Option<Self> {
+                match kind {
+                    Kind::Choice(choices) if !choices.iter().any(|choice| choice.id == text) => None,
+                    Kind::Choice(_) => text.parse().ok(),
+                    _ => <Decimal as SettingValue>::read(text, kind)?.to_string().parse().ok(),
+                }
+            }
+        })*
+    };
+}
+rough!(u8, f64);
+
 /// Defines settings with their usual values: `name: Type = value, "Label", kind, "help";`. The label documents them too,
 /// so only what it can't say needs a comment. Behind the help there may be
 /// `when "field" = ["value"]` or `!=` for a setting that doesn't always count, and `start Start::…` for one that begins with
@@ -393,6 +420,7 @@ macro_rules! settings {
 pub(crate) use settings;
 
 /// Defines a setting that is one of several values: `Value = "id", "Label";`. The label documents them too.
+#[macro_export]
 macro_rules! choice {
     ($(#[$about:meta])* pub enum $name:ident { $($(#[$doc:meta])* $value:ident = $id:literal, $label:literal;)* }) => {
         $(#[$about])*

@@ -14,9 +14,6 @@ use crate::sound::is_line;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Rules {
-    /// The colour of new shapes. Edges are never in the main colour.
-    #[serde(skip)]
-    pub colour: Colour,
     /// Whether the back of new surfaces shows to the viewer.
     #[serde(skip)]
     pub turns_away: bool,
@@ -30,13 +27,7 @@ pub struct Rules {
 
 impl Default for Rules {
     fn default() -> Self {
-        Self {
-            colour: Colour::MAIN,
-            turns_away: false,
-            allows_invalid: false,
-            flatness: 3.0,
-            apart: Decimal::new(1, 3),
-        }
+        Self { turns_away: false, allows_invalid: false, flatness: 3.0, apart: Decimal::new(1, 3) }
     }
 }
 
@@ -52,10 +43,12 @@ impl Rules {
     }
 
     /// The shapes through some points, or why there can't be any. `toward` points to the viewer, who sees the front of
-    /// surfaces. `is_clockwise` tells how the part marks fronts, and `others` are the shapes it has already.
+    /// surfaces. `is_clockwise` tells how the part marks fronts, and `others` are the shapes it has already. Edges are
+    /// never in the main colour.
     pub fn shapes(
         &self,
         kind: ShapeKind,
+        colour: Colour,
         points: &[Point],
         toward: Vector,
         is_clockwise: bool,
@@ -67,7 +60,7 @@ impl Rules {
             return refuse("Two of these points are the same");
         }
         let is_edge = matches!(kind, ShapeKind::Line | ShapeKind::Conditional | ShapeKind::Distance);
-        let colour = if is_edge && self.colour == Colour::MAIN { Colour::EDGE } else { self.colour };
+        let colour = if is_edge && colour == Colour::MAIN { Colour::EDGE } else { colour };
         let shape = |kind, points: &[Point]| Shape::new(kind, colour, points);
         let is_measure = matches!(kind, ShapeKind::Vertex | ShapeKind::Distance | ShapeKind::Protractor);
         let ends = |shape: &Shape| shape.ends().iter().map(|point| VertexKey::new(*point)).collect::<BTreeSet<_>>();

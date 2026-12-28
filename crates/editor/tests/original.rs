@@ -5,12 +5,12 @@ mod common;
 
 use common::Bench;
 use decimal::Decimal;
-use editor::{Act, Adding, Addition, Held, SnapSize, SnapValue, Step, Touch, Viewing};
+use editor::{Act, Adding, Addition, Step, Touch, Viewing};
 use ldraw::{Colour, Document, Drawn, Point, ShapeKind};
 use mesh::{Matrix, Placement, Vector};
 use oracle::Job;
-use tools::{Axes, Selection, keyed};
-use viewport::{Area, Camera, Frame};
+use tools::{Axes, Selection, SnapSize, SnapValue, keyed};
+use viewport::{Area, Camera, Frame, Held};
 
 /// Points that are written one after the other.
 fn points(text: &str) -> Vec<Point> {
@@ -194,7 +194,7 @@ fn press(bench: &mut Bench, camera: Camera, points: &[Point], at: Option<[f64; 2
     let at = at.map(|_| [0, 1].map(|axis| frame.project(points[0].real()).0[axis]));
     let pressed = viewing.adding.as_ref().unwrap().press(&Touch { editor, viewing, frame: &frame, points, at, held });
     bench.viewing.adding = Some(pressed.adding);
-    bench.editor.add(pressed.lines).unwrap();
+    bench.editor.add_lines(pressed.lines).unwrap();
 }
 
 /// proves: GEA-050 GEA-051 GEA-052 GEA-053 GEA-053a GEA-054 GEA-055 GEA-056 GEA-061
@@ -207,7 +207,7 @@ fn pressed_points_make_the_same_shapes() {
         bench.viewing.rules.turns_away = is_set(job, "turned");
         bench.viewing.rules.allows_invalid = is_set(job, "invalid");
         let colour = job.settings.get("colour").map(|code| Colour::parse(code).unwrap());
-        bench.viewing.rules.colour = colour.unwrap_or(Colour::MAIN);
+        bench.editor.colour = colour.unwrap_or(Colour::MAIN);
         for point in points(&job.settings["at"]) {
             let camera = Camera { scale: 10.0, centre: point.real(), ..bench.viewing.eye().camera };
             let is_point = addition(job) == Addition::Shape(ShapeKind::Vertex);

@@ -1,12 +1,12 @@
-use ldraw::{Change, Colour, Edit, LineId, ShapeKind};
+use ldraw::{Change, Colour, Drawn, Edit, LineId, ShapeKind};
 
-use crate::settings::{Kind, settings};
+use crate::settings::{Kind, Start, settings};
 use crate::tool::{Input, Operation, Output, Refusal};
 
 settings! {
     /// Gives what is selected a colour.
     pub struct Recolour {
-        colour: Colour = Colour::MAIN, "Colour", Kind::Colour, "";
+        colour: Colour = Colour::MAIN, "Colour", Kind::Colour, "", start Start::Colour;
     }
 }
 
@@ -42,9 +42,10 @@ fn told(input: &Input<'_>, edit: Edit) -> Output {
 }
 
 fn of_selection(input: &Input<'_>, choose: impl Fn(usize, bool) -> Colour) -> Result<Output, Refusal> {
-    let edit = recoloured(input, |line| input.selection.lines.contains(&line), choose);
-    Refusal::unless_selected(!edit.is_empty(), "what you want to colour")?;
-    Ok(told(input, edit))
+    let mut selected = input.selection.lines.iter().filter_map(|line| input.document.line(*line));
+    let has_colour = selected.any(|line| Drawn::of(line.meaning()).is_some());
+    Refusal::unless_selected(has_colour, "what you want to colour")?;
+    Ok(told(input, recoloured(input, |line| input.selection.lines.contains(&line), choose)))
 }
 
 impl Operation for Recolour {

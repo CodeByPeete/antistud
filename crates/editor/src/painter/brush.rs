@@ -1,10 +1,8 @@
 use std::collections::HashSet;
 
 use ldraw::{Colour, Finish, Palette, Shape, ShapeKind};
-use mesh::{Vector, VertexKey};
+use mesh::{Folds, Vector, VertexKey};
 use viewport::{Face, Grain, Ink, Layer, Mark, Model, Side, Stroke, Tag};
-
-use super::folds::Folds;
 
 /// Stands for colours that don't exist.
 pub const UNKNOWN: [u8; 4] = [255, 0, 255, 255];

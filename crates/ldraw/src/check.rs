@@ -7,7 +7,7 @@ use mesh::{Vector, VertexKey};
 use serde::{Deserialize, Serialize};
 
 use crate::facts::{Facts, KnownFiles};
-use crate::header;
+use crate::header::{self, LICENCES};
 use crate::issue::{Detail, Issue, IssueKind};
 use crate::library::Found;
 use crate::meaning::{Fault, Meaning, Reference, Shape, ShapeKind, tidy};
@@ -45,7 +45,7 @@ impl Limits {
 }
 
 /// Who changes a part. New lines of the header take it from here.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Author {
     /// The name in life.
@@ -54,6 +54,12 @@ pub struct Author {
     pub user: String,
     /// The text of the licence, or nothing for the usual one.
     pub licence: String,
+}
+
+impl Default for Author {
+    fn default() -> Self {
+        Self { name: String::new(), user: String::new(), licence: LICENCES[0].to_owned() }
+    }
 }
 
 impl fmt::Display for Author {

@@ -74,9 +74,8 @@ pub fn inline(
         let (start, end) = around.map(|[start, end]| (start, end)).unzip();
         writer.texts.extend(start);
         // What was only for the reference has done its work, and a picture for one line is now for a block of them.
-        let before = (document.start_of(item.position)..item.position).filter_map(|at| document.line_at(at));
         let mut has_block = false;
-        for before in before.filter(|before| before.meaning().is_for_next()) {
+        for before in document.statements_for(item.line) {
             if let Meaning::Texture(command) = before.meaning() {
                 let TextureLine::Next(projection) = &**command else { continue };
                 // Inside a block, only the picture of the block counts.

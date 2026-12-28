@@ -1,7 +1,7 @@
 /* Buttons, fields, switches and rows. */
 .icon {
-  width: 16px;
-  height: 16px;
+  width: var(--icon, 16px);
+  height: var(--icon, 16px);
   flex: none;
   display: block;
   fill: none;
@@ -12,8 +12,8 @@
 }
 
 .icon-button {
-  width: 28px;
-  height: 28px;
+  width: calc(var(--icon, 16px) + 12px);
+  height: calc(var(--icon, 16px) + 12px);
   display: grid;
   place-items: center;
   border-radius: 7px;
@@ -111,27 +111,6 @@
   color: var(--soft);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-}
-
-/* A row with a button of its own, which shows when the row is used. */
-.row-with {
-  display: flex;
-  align-items: center;
-}
-
-.row-with .icon-button {
-  opacity: 0;
-}
-
-.row-with:hover .icon-button,
-.row-with .icon-button:focus-visible {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .row-with .icon-button {
-    opacity: 1;
-  }
 }
 
 .row.on,

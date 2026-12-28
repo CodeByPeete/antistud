@@ -9,7 +9,7 @@ use viewport::{Covering, Hit, HitKind, Layer, Scene, View};
 
 use crate::contents::kind_name;
 use crate::history::{Moment, Step};
-use crate::{Aim, Editor, Part, Problem, Stage, Viewing};
+use crate::{Aim, Editor, Part, Problem, Shown, Viewing};
 
 /// A place in a view, in pixels from its corner.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,14 +48,14 @@ const ON: f64 = 3.0;
 /// Things this near to each other are at the same place, in pixels. A smaller rectangle is a spot.
 const SAME: f64 = 1.0;
 
-impl Stage {
-    /// What a place of a view holds, as the pointer looks for it. Nothing if none of its kinds can be selected, so that
-    /// the selection stays as it is. `eye` is the place of the view in [`Viewing::eyes`].
-    pub fn pick(&self, editor: &Editor, viewing: &Viewing, eye: usize, view: &View, zone: Zone) -> Option<Selection> {
-        let (kinds, search) = (viewing.kinds, self.search(editor, viewing, eye, view, viewing.kinds)?);
+impl Shown<'_> {
+    /// What a place of the view holds, as the pointer looks for it. Nothing if none of its kinds can be selected, so
+    /// that the selection stays as it is.
+    pub fn pick(&self, editor: &Editor, viewing: &Viewing, zone: Zone) -> Option<Selection> {
+        let (kinds, search) = (viewing.kinds, self.search(editor, viewing, viewing.kinds)?);
         let zone = zone.settled();
         match viewing.aim {
-            Aim::Points => kinds.points.then(|| search.points(zone, viewing.eyes[eye].display.control_points)),
+            Aim::Points => kinds.points.then(|| search.points(zone, viewing.eyes[self.eye].display.control_points)),
             Aim::Edges => (kinds.lines || kinds.conditionals).then(|| search.shapes(zone, false)),
             Aim::Faces => (kinds.triangles || kinds.quads).then(|| search.shapes(zone, true)),
             Aim::Subparts => Some(search.subparts(zone)),
@@ -63,38 +63,27 @@ impl Stage {
     }
 
     /// Where a solid body is under the pointer, if it is in front of everything else. No line has its surfaces.
-    pub(crate) fn body_at(&self, part: &Part, view: &View, [x, y]: [f64; 2]) -> Option<Vector> {
-        let hit = self.scene().face_at(view, x, y, Covering::Every)?;
+    pub(crate) fn body_at(&self, part: &Part, [x, y]: [f64; 2]) -> Option<Vector> {
+        let hit = self.stage.scene().face_at(&self.view, x, y, Covering::Every)?;
         let (line, place) = line_of(&hit);
         (place.is_none() && !matches!(meaning(part, &line)?, Meaning::Shape(_))).then_some(hit.at)
     }
 
-    /// The points in a place of a view, whatever the pointer looks for.
-    pub fn points(&self, editor: &Editor, viewing: &Viewing, eye: usize, view: &View, zone: Zone) -> Vec<Point> {
-        let Some(search) = self.search(editor, viewing, eye, view, Kinds::ALL) else { return Vec::new() };
-        let found = search.points(zone.settled(), viewing.eyes[eye].display.control_points);
+    /// The points in a place of the view, whatever the pointer looks for.
+    pub fn points(&self, editor: &Editor, viewing: &Viewing, zone: Zone) -> Vec<Point> {
+        let Some(search) = self.search(editor, viewing, Kinds::ALL) else { return Vec::new() };
+        let found = search.points(zone.settled(), viewing.eyes[self.eye].display.control_points);
         found.points.into_values().collect()
     }
 
-    fn search<'a>(
-        &'a self,
-        editor: &'a Editor,
-        viewing: &Viewing,
-        eye: usize,
-        view: &'a View,
-        kinds: Kinds,
-    ) -> Option<Search<'a>> {
-        let part = editor.parts().iter().find(|part| Some(part.id()) == self.part)?;
-        Some(Search { scene: self.scene(), part, editor, view, covering: covering(viewing, eye), kinds })
-    }
-}
-
-/// Which surfaces hide what is behind them.
-fn covering(viewing: &Viewing, eye: usize) -> Covering {
-    match (viewing.eyes[eye].display.covered_points, viewing.sees_through) {
-        (true, _) => Covering::Nothing,
-        (false, true) => Covering::Opaque,
-        (false, false) => Covering::Every,
+    fn search<'a>(&'a self, editor: &'a Editor, viewing: &Viewing, kinds: Kinds) -> Option<Search<'a>> {
+        let part = editor.get(self.stage.part?)?;
+        let covering = match (viewing.eyes[self.eye].display.covered_points, viewing.sees_through) {
+            (true, _) => Covering::Nothing,
+            (false, true) => Covering::Opaque,
+            (false, false) => Covering::Every,
+        };
+        Some(Search { scene: self.stage.scene(), part, editor, view: &self.view, covering, kinds })
     }
 }
 
@@ -104,6 +93,7 @@ struct Search<'a> {
     part: &'a Part,
     editor: &'a Editor,
     view: &'a View,
+    /// Which surfaces hide what is behind them.
     covering: Covering,
     kinds: Kinds,
 }
@@ -145,8 +135,7 @@ impl Search<'_> {
 
     /// Where something is on the screen.
     fn place(&self, hit: &Hit) -> Vector {
-        let [x, y, _] = self.view.frame.project(hit.at).0;
-        Vector([x, y, 0.0])
+        Vector::flat(self.view.frame.place(hit.at))
     }
 
     fn points(&self, zone: Zone, with_controls: bool) -> Selection {
@@ -177,7 +166,7 @@ impl Search<'_> {
             }),
             Zone::Within([a, b]) => {
                 let is_inside = |point: &Point| {
-                    let place = self.view.frame.project(point.real());
+                    let place = self.view.frame.place(point.real());
                     [0, 1].iter().all(|&axis| (a[axis].min(b[axis])..=a[axis].max(b[axis])).contains(&place[axis]))
                 };
                 let mut hits = self.hits(zone, REACH, kinds);

@@ -2,14 +2,14 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use ldraw::{Audience, Colour, DEEPEST, Definition, Drawn, FileKey, Found, Item, LineId, Reference, SolidDetail};
-use mesh::{Placement, Vector, VertexKey};
+use mesh::{Folds, Placement, Vector, VertexKey};
 use tools::Selection;
 use viewport::{Instance, Layer, Mark, Model, Occasion, Tag};
 
 use super::Setup;
 use super::bodies::bodies;
 use super::brush::{Brush, Manner, Tones, border, hold, line, marked};
-use super::folds::{Fold, Folds};
+use super::folds::folds_in;
 use super::images::{Images, Print};
 
 /// What a file draws by itself, and the files it uses.
@@ -190,7 +190,7 @@ impl<'a> Maker<'a> {
         let prints = self.images.prints(outline, &self.setup.library, self.setup.limit, &mut piece.missing);
         let meaning = |item: &Item| Some(document.line_at(item.position)?.meaning());
         let mut folds = Folds::default();
-        folds.exchange(std::iter::empty(), Fold::all(outline.items.iter().filter_map(meaning)));
+        folds.exchange(std::iter::empty(), folds_in(outline.items.iter().filter_map(meaning)));
         let bodies = bodies(document, SolidDetail::Full);
         let mut brushes = Brushes::new(self.tones(), &folds, self.setup.needs.borders.then_some(Layer::InnerBorder));
         for item in outline.items.iter().filter(|item| is_drawn(item)) {
@@ -253,7 +253,7 @@ impl<'a> Maker<'a> {
         match self.setup.library.find("logo.dat") {
             Found::Here(_, definition) => {
                 let mut model = Model::default();
-                for fold in Fold::all(definition.document().lines().map(|line| line.meaning())) {
+                for fold in folds_in(definition.document().lines().map(|line| line.meaning())) {
                     let ends = fold.ends.map(|end| end * size + Vector([0.0, height, 0.0]));
                     model.draw(Layer::Logo, line(ends, Tag::default()));
                 }

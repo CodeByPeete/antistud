@@ -4,10 +4,10 @@
 mod common;
 
 use common::{Bench, at};
-use editor::{Adding, Addition, Form, Role, Sketch, Unit, ViewCount, Viewpoint};
+use editor::{Adding, Addition, Form, Role, Sketch, Unit};
 use ldraw::{Document, FileKey, Layer};
 use mesh::Placement;
-use viewport::{Area, Camera, Frame};
+use viewport::{Area, Camera, Frame, ViewCount, Viewpoint};
 
 const AREA: Area = Area { x: 0.0, y: 0.0, width: 400.0, height: 300.0 };
 
@@ -125,7 +125,7 @@ fn small_axes_have_letters_and_a_place() {
 }
 
 fn bench_corner() -> Viewpoint {
-    Viewpoint::Corner(editor::Corner::FrontTopRight)
+    Viewpoint::FrontTopRight
 }
 
 /// proves: RND-037

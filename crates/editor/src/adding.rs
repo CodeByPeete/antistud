@@ -1,10 +1,10 @@
-use ldraw::{Change, Outline, Placed, Point, Reference, Shape, ShapeKind, flatten};
+use ldraw::{Change, Outline, Point, Reference, Shape, ShapeKind};
 use mesh::{Placement, Vector, VertexKey};
 use tools::adding::{Rules, distinct, uncrossed};
 use tools::{Refusal, Select, Selection, keyed};
-use viewport::Frame;
+use viewport::{FaceMode, Frame, Held};
 
-use crate::{Editor, FaceStyle, Held, Problem, Step, Viewing};
+use crate::{Editor, Problem, Step, Viewing};
 
 /// What is added by pressing points.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,18 +65,12 @@ impl Addition {
 
 impl Touch<'_> {
     fn shown(&self, point: Point) -> [f64; 2] {
-        let [x, y, _] = self.frame.project(point.real()).0;
-        [x, y]
+        self.frame.place(point.real())
     }
 
     /// The place of the pointer on the steps of movements.
     fn cursor(&self) -> Option<Point> {
         self.at.map(|[x, y]| self.viewing.snap.place(self.frame.unproject(x, y)))
-    }
-
-    fn shapes(&self) -> Vec<Placed> {
-        let part = self.editor.part();
-        part.map(|part| flatten(part.document(), part.file(), self.editor.library()).shapes).unwrap_or_default()
     }
 
     /// The points to start from: the nearest side among some, or only the nearest end of one.
@@ -90,10 +84,11 @@ impl Touch<'_> {
     /// The side among some that is nearest to a place of the view. Where two sides meet, the one that faces the place
     /// counts and not the one that points at it.
     fn nearest(&self, sides: impl Iterator<Item = [Point; 2]>, to: [f64; 2]) -> Option<[Point; 2]> {
+        let to = Vector::flat(to);
         let far = |side: &[Point; 2]| {
-            let side = side.map(|point| flat(self.shown(point)));
+            let side = side.map(|point| Vector::flat(self.shown(point)));
             let middle = side[0].toward(side[1], 0.5);
-            (mesh::nearest_on_segment(flat(to), side) - flat(to)).length() + 1e-6 * (middle - flat(to)).length()
+            (mesh::nearest_on_segment(to, side) - to).length() + 1e-6 * (middle - to).length()
         };
         sides.map(|side| (far(&side), side)).min_by(|(a, _), (b, _)| a.total_cmp(b)).map(|(_, side)| side)
     }
@@ -126,7 +121,7 @@ impl Adding {
 
     /// Starts from the nearest edge of the part, or only from one of its ends.
     fn start_at_edge(&mut self, touch: &Touch<'_>, at: [f64; 2]) {
-        let shapes = touch.shapes();
+        let shapes = touch.editor.part().map(|part| touch.editor.shown_shapes(part)).unwrap_or_default();
         let is_side = self.what.grows_at_sides() && self.points.len() > 1;
         let is_edge = |shape: &&Shape| shape.ends().len() == 2 || is_side && shape.kind().is_face();
         let sides = shapes.iter().map(|placed| &placed.shape).filter(is_edge).flat_map(Shape::sides);
@@ -159,12 +154,11 @@ impl Adding {
     /// Adds the points that are touched, and the shape if it has all of its points.
     pub fn press(&self, touch: &Touch<'_>) -> Pressed {
         let before = self.hover(touch);
-        let rules = &touch.viewing.rules;
+        let (rules, colour) = (&touch.viewing.rules, touch.editor.colour);
         let unchanged = |adding: &Self| Pressed { adding: adding.clone(), lines: Vec::new(), refusal: None };
-        let on_screen = |point| touch.shown(point);
         let mut new: Vec<_> = keyed(touch.points.iter().copied()).into_values().collect();
         if let Some(pixels) = touch.viewing.merge_distance {
-            new = distinct(new, f64::from(pixels), |point| flat(on_screen(point)));
+            new = distinct(new, f64::from(pixels), |point| Vector::flat(touch.shown(point)));
         }
         new = distinct(new, rules.apart, |point| point);
         if new.is_empty() || self.what == Addition::Shape(ShapeKind::Vertex) {
@@ -173,7 +167,7 @@ impl Adding {
         let kind = match &self.what {
             Addition::Shape(kind) => *kind,
             Addition::Subpart(name) => {
-                let put = |at| Reference { colour: rules.colour, placement: Placement::at(at), name: name.clone() };
+                let put = |at| Reference { colour, placement: Placement::at(at), name: name.clone() };
                 let lines = new.first().map(|at| put(*at).to_string()).into_iter().collect();
                 return Pressed { lines, ..unchanged(&before) };
             }
@@ -201,17 +195,21 @@ impl Adding {
         let is_clockwise = touch.editor.adds_clockwise();
         let rules = Rules {
             // Who looks for bends must be able to make them.
-            allows_invalid: rules.allows_invalid || touch.viewing.eye().display.faces == FaceStyle::Flatness,
+            allows_invalid: rules.allows_invalid || touch.viewing.eye().display.faces == FaceMode::Flatness,
             ..rules.clone()
         };
-        match rules.shapes(kind, &adding.points, -touch.frame.away(), is_clockwise, &touch.shapes()) {
+        // Those that are hidden are there as well.
+        let part = touch.editor.part();
+        let there = part.map(|part| touch.editor.shapes(part));
+        match rules.shapes(kind, colour, &adding.points, -touch.frame.away(), is_clockwise, &there.unwrap_or_default())
+        {
             Ok(shapes) => {
                 let lines = shapes.iter().map(ToString::to_string).collect();
                 let points = std::mem::take(&mut adding.points);
                 let at = touch.at.or_else(|| points.last().map(|point| touch.shown(*point)));
                 let last = match points[..] {
-                    [a, b, c, d] if kind == ShapeKind::Quad => Some(Shape::quad(rules.colour, uncrossed([a, b, c, d]))),
-                    _ => Shape::new(kind, rules.colour, &points),
+                    [a, b, c, d] if kind == ShapeKind::Quad => Some(Shape::quad(colour, uncrossed([a, b, c, d]))),
+                    _ => Shape::new(kind, colour, &points),
                 };
                 adding.last = last.map(Box::new);
                 at.into_iter().for_each(|at| adding.arrange(touch, at));
@@ -226,23 +224,17 @@ impl Adding {
     }
 }
 
-/// A place of the screen among others, with nothing in front of each other.
-fn flat([x, y]: [f64; 2]) -> Vector {
-    Vector([x, y, 0.0])
-}
-
 impl Editor {
     /// Adds the lines that were made by pressing, without selecting them.
-    pub fn add(&mut self, lines: Vec<String>) -> Result<(), Problem> {
-        let edit = std::iter::once(Change::Insert(self.place(), lines)).collect();
-        self.edit(&edit, Select::These(Selection::default()), Step::New)
+    pub fn add_lines(&mut self, lines: Vec<String>) -> Result<(), Problem> {
+        self.edit(&Change::Insert(self.place(), lines).into(), Select::These(Selection::default()), Step::New)
     }
 
     /// Whether the corners of a surface that is added go clockwise around its front.
     pub(crate) fn adds_clockwise(&self) -> bool {
         let Some(part) = self.part() else { return false };
-        let edit = std::iter::once(Change::Insert(self.place(), vec!["2 24 0 0 0 1 0 0".to_owned()])).collect();
-        let Ok(applied) = part.document().apply(&edit) else { return false };
+        let line = Change::Insert(self.place(), vec!["2 24 0 0 0 1 0 0".to_owned()]);
+        let Ok(applied) = part.document().apply(&line.into()) else { return false };
         let items = Outline::new(&applied.document).items;
         items.iter().any(|item| applied.inserted.contains(&item.line) && item.clockwise == Some(true))
     }

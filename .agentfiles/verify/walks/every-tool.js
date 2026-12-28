@@ -1,7 +1,7 @@
 // Uses every tool once on the page: writes a part, selects lines of it, fills the form, reads the sentence, applies it
 // and reads the part. One row per tool. The other walks have the tools that make something from nothing.
 // proves: GEB-009 GEA-114a
-async (page, url, pictures, table) => {
+async (page, url, pictures, start) => {
   const square = '4 16 -20 0 -20 -20 0 20 20 0 20 20 0 -20';
   const wall = '4 16 -20 0 -20 20 0 -20 20 20 -20 -20 20 -20';
   const across = '4 16 0 -10 -30 0 -10 30 0 10 30 0 10 -30';
@@ -49,7 +49,7 @@ async (page, url, pictures, table) => {
     ['Smooth', ['3 16 0 -8 0 20 0 0 0 0 20', '3 16 0 -8 0 0 0 20 -20 0 0', '3 16 0 -8 0 -20 0 0 0 0 -20', '3 16 0 -8 0 0 0 -20 20 0 0'], [1, 4], { Strength: '.5' }, '3 16 0 -4 0 20 0 0 0 0 20 | 3 16 0 -4 0 0 0 20 -20 0 0 | 3 16 0 -4 0 -20 0 0 0 0 -20 | 3 16 0 -4 0 0 0 -20 20 0 0', 'Front'],
     ['Sort lines', ['3 16 0 0 0 1 0 0 0 1 0', '2 24 0 0 0 1 0 0'], [1, 2], {}, '2 24 0 0 0 1 0 0 | 3 16 0 0 0 1 0 0 0 1 0'],
   ];
-  const { out } = table; page.setDefaultTimeout(5000); await table.fresh(); await table.open('tools.dat', ['0 Tools']);
+  const table = await start(); await table.openFile('tools.dat', ['0 Tools']);
   await page.getByRole('tab', { name: 'Tools', exact: true }).click();
   const right = page.locator('.right'); const line = (n) => page.locator('.cm-line').nth(n);
   for (const [tool, part, [first, last], settings, wanted, seen] of rows) {
@@ -59,7 +59,7 @@ async (page, url, pictures, table) => {
     const back = page.getByRole('button', { name: 'All tools' }); if (await back.count()) await back.click();
     await right.getByRole('button', { name: tool, exact: true }).click(); await page.waitForTimeout(150);
     for (const [name, value] of Object.entries(settings)) {
-      if (name === 'Colour') { await page.locator('.beside button').click(); await page.locator('.popover .swatches button').nth(value).click(); continue; }
+      if (name === 'Colour') { await page.locator('.beside button').click(); await page.locator('.popover').getByRole('button', { name: `, ${value}`, exact: false }).first().click(); continue; }
       await right.getByRole('textbox', { name, exact: true }).click(); await page.keyboard.type(value); }
     await page.waitForTimeout(250);
     const sentence = await page.locator('.result').innerText(); const button = await page.locator('.apply span').innerText();
@@ -79,6 +79,6 @@ async (page, url, pictures, table) => {
   // A tool remembers its settings, also after a new start.
   const rect = right.getByRole('switch', { name: 'Make rect primitives' });
   await choose('Join into rectangles'); table.same('no rect primitives at first', await rect.isChecked(), false); await rect.click(); await table.soon(1500);
-  page.once('dialog', (dialog) => dialog.accept()); await page.goto(url); await table.soon(1500); await table.open('tools.dat', [square]); await table.run('Join into rectangles'); table.same('rect primitives from now on', await rect.isChecked(), true);
-  return out;
+  page.once('dialog', (dialog) => dialog.accept()); await start({ keeps: true }); await table.openFile('tools.dat', [square]); await table.run('Join into rectangles'); table.same('rect primitives from now on', await rect.isChecked(), true);
+  return table.done();
 }

@@ -7,7 +7,7 @@ use mesh::{Bounds, Placement, Vector};
 use tools::Selection;
 use viewport::Frame;
 
-use crate::{Editor, Form, PartId, Role, Sketch};
+use crate::{Editor, PartId, Role, Sketch};
 
 /// Outlines of what a press would select.
 #[derive(Clone, Debug, PartialEq)]
@@ -25,7 +25,7 @@ impl Hint {
     /// Shapes of one of the open parts are shown by their lines, and used files by a box around them.
     pub fn new(editor: &Editor, part: PartId, picked: Selection) -> Self {
         let mut outlines: Vec<_> = picked.points.values().map(|point| vec![point.real()]).collect();
-        if let Some(part) = editor.parts().iter().find(|open| open.id() == part) {
+        if let Some(part) = editor.get(part) {
             let mut boxes: BTreeMap<LineId, Vec<Vector>> = BTreeMap::new();
             for placed in editor.flattened(part, &picked.touched().collect()) {
                 let points = placed.shape.points().iter().map(|point| point.real());
@@ -46,15 +46,11 @@ impl Hint {
 
     /// The outlines in a view.
     pub fn sketches(&self, frame: &Frame) -> Vec<Sketch> {
-        let place = |point: &Vector| {
-            let [x, y, _] = frame.project(*point).0;
-            [x, y]
+        let sketch = |points: &Vec<Vector>| match points[..] {
+            [point] => Sketch::dot(frame.place(point), 5.0, Role::Held),
+            _ => Sketch::line(points.iter().map(|point| frame.place(*point)).collect(), 2.0, Role::Held),
         };
-        let form = |points: &Vec<Vector>| match points[..] {
-            [point] => Form::Dot { at: place(&point), radius: 5.0 },
-            _ => Form::Line { points: points.iter().map(place).collect(), width: 2.0 },
-        };
-        self.outlines.iter().map(|points| Sketch { form: form(points), role: Role::Held }).collect()
+        self.outlines.iter().map(sketch).collect()
     }
 }
 

@@ -1,7 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use decimal::{Decimal, Tidy};
-use ldraw::{Change, Edit, Outline, Point};
+use ldraw::{Change, Edit, Point};
 use mesh::{Matrix, Placement, Scalar, Vector};
 
 use crate::Selection;
@@ -13,12 +13,8 @@ type Frame = Placement<Decimal>;
 
 const TURN: Kind =
     Kind::Number { least: Decimal::new(-1_000_000, 0), most: Decimal::new(1_000_000, 0), unit: Unit::Angle };
-const TIMES: Kind = Kind::Whole { least: 1, most: 1000 };
-const FRAME_HELP: &str = "The origin and the axes that count: those of the part or of the handle.";
-const NEIGHBOURS_HELP: &str = "Shapes that share a point follow with it.";
 /// More lines than this don't become copies at once.
 const MOST_LINES: usize = 200_000;
-const COPY_HELP: &str = "What is selected stays, a copy changes.";
 
 choice! {
     /// One of the three axes.
@@ -44,89 +40,115 @@ choice! {
     }
 }
 
-settings! {
-    /// Moves what is selected by an exact distance.
-    pub struct Move {
-        /// How far along each axis.
-        by: Point = Point::ZERO, "Distance", Kind::Point(Meant::Distance), "";
-        /// Whose axes count.
-        frame: Frame = Frame::IDENTITY, "Along", Kind::Frame, FRAME_HELP;
-        /// How often.
-        times: u32 = 1, "Times", TIMES, "";
-        /// Whether the original stays.
-        copy: bool = false, "Make copies", Kind::Switch, COPY_HELP;
-        /// Whether shapes with common points follow.
-        neighbours: bool = false, "Move neighbours too", Kind::Switch, NEIGHBOURS_HELP,
-            when "copy" = ["false"], start Start::Neighbours;
-    }
+/// Makes a tool that puts what is selected somewhere else: its own settings, those that all of these tools have, and what
+/// it does, seen from the frame. The names are those of the settings for the frame and for copies. With `times`, it can be done several times at once.
+macro_rules! placing {
+    (
+        $(#[$doc:meta])*
+        $tool:ident = $frame:literal, $copy:literal $(, $times:ident)?;
+        { $($own:tt)* }
+        |$this:ident| $by:expr
+    ) => {
+        settings! {
+            $(#[$doc])*
+            pub struct $tool {
+                $($own)*
+                /// Where the origin is, and whose axes count.
+                frame: Frame = Frame::IDENTITY, $frame, Kind::Frame,
+                    "The origin and the axes that count: those of the part or of the handle.";
+                $(
+                    /// How often.
+                    $times: u32 = 1, "Times", Kind::Whole { least: 1, most: 1000 }, "";
+                )?
+                /// Whether the original stays.
+                copy: bool = false, $copy, Kind::Switch, "What is selected stays, a copy changes.";
+                /// Whether shapes with common points follow.
+                neighbours: bool = false, "Move neighbours too", Kind::Switch,
+                    "Shapes that share a point follow with it.", when "copy" = ["false"], start Start::Neighbours;
+            }
+        }
+
+        impl Operation for $tool {
+            fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
+                let $this = self;
+                let times = 1 $(* self.$times)?;
+                let placing = Placing { frame: self.frame, times, copy: self.copy, neighbours: self.neighbours };
+                placing.run(input, $by)
+            }
+        }
+    };
 }
 
-settings! {
+placing! {
+    /// Moves what is selected by an exact distance.
+    Move = "Along", "Make copies", times;
+    {
+        /// How far along each axis.
+        by: Point = Point::ZERO, "Distance", Kind::Point(Meant::Distance), "";
+    }
+    |tool| Placement::at(tool.by)
+}
+
+placing! {
     /// Turns what is selected by an exact angle.
-    pub struct Rotate {
+    Rotate = "Centre", "Make copies", times;
+    {
         /// How far.
         angle: Decimal = Decimal::ZERO, "Angle", TURN, "";
         /// Around what.
         axis: Axis = Axis::X, "Around", Axis::KIND, "";
-        /// Where the axis is.
-        frame: Frame = Frame::IDENTITY, "Centre", Kind::Frame, FRAME_HELP;
-        /// How often.
-        times: u32 = 1, "Times", TIMES, "";
-        /// Whether the original stays.
-        copy: bool = false, "Make copies", Kind::Switch, COPY_HELP;
-        /// Whether shapes with common points follow.
-        neighbours: bool = false, "Move neighbours too", Kind::Switch, NEIGHBOURS_HELP,
-            when "copy" = ["false"], start Start::Neighbours;
+    }
+    |tool| {
+        let (sin, cos) = turn(tool.angle);
+        Placement { matrix: Matrix::turning(Vector::AXES[tool.axis as usize], sin, cos), offset: Point::ZERO }
     }
 }
 
-settings! {
+placing! {
     /// Makes what is selected larger or smaller, or mirrors it.
-    pub struct Scale {
+    Scale = "Centre", "Make a copy";
+    {
         /// How much along each axis.
         by: Point = Vector([Decimal::ONE; 3]), "Factor", Kind::Point(Meant::Factor), "A negative factor mirrors.";
-        /// What stays in place, and whose axes count.
-        frame: Frame = Frame::IDENTITY, "Centre", Kind::Frame, FRAME_HELP;
-        /// Whether the original stays.
-        copy: bool = false, "Make a copy", Kind::Switch, COPY_HELP;
-        /// Whether shapes with common points follow.
-        neighbours: bool = false, "Move neighbours too", Kind::Switch, NEIGHBOURS_HELP,
-            when "copy" = ["false"], start Start::Neighbours;
     }
+    |tool| Placement { matrix: Matrix::scale(tool.by), offset: Point::ZERO }
 }
 
-settings! {
+placing! {
     /// Gives everything that is selected the same coordinates.
-    pub struct SetCoordinates {
+    SetCoordinates = "Along", "Make a copy";
+    {
         /// The coordinates.
         to: Point = Point::ZERO, "To", Kind::Point(Meant::PlaceIn { frame: "frame", axes: "axes" }), "", start Start::LastPoint;
         /// Which of them change.
         axes: Axes = Axes([false; 3]), "Change", Kind::Axes, "Coordinates on other axes stay.";
-        /// Whose axes count.
-        frame: Frame = Frame::IDENTITY, "Along", Kind::Frame, FRAME_HELP;
-        /// A line that has the coordinates instead.
         onto: Option<[Point; 2]> = None, "Onto a line", Kind::Segment,
             "Takes the coordinates from the line instead, where the ones that stay are the same.";
-        /// Whether the original stays.
-        copy: bool = false, "Make a copy", Kind::Switch, COPY_HELP;
-        /// Whether shapes with common points follow.
-        neighbours: bool = false, "Move neighbours too", Kind::Switch, NEIGHBOURS_HELP,
-            when "copy" = ["false"], start Start::Neighbours;
+    }
+    |tool| match tool.onto {
+        Some(line) => tool.onto_line(line)?,
+        None => Placement {
+            matrix: Matrix::scale(tool.axes.choose(Point::ZERO, Vector([Decimal::ONE; 3]))),
+            offset: tool.axes.choose(tool.to, Point::ZERO),
+        },
     }
 }
 
-settings! {
+placing! {
     /// Exchanges two coordinates of everything that is selected.
-    pub struct SwapAxes {
+    SwapAxes = "Centre", "Make a copy";
+    {
         /// Which ones.
         axes: AxisPair = AxisPair::XY, "Swap", AxisPair::KIND, "";
-        /// Whose axes count.
-        frame: Frame = Frame::IDENTITY, "Centre", Kind::Frame, FRAME_HELP;
-        /// Whether the original stays.
-        copy: bool = false, "Make a copy", Kind::Switch, COPY_HELP;
-        /// Whether shapes with common points follow.
-        neighbours: bool = false, "Move neighbours too", Kind::Switch, NEIGHBOURS_HELP,
-            when "copy" = ["false"], start Start::Neighbours;
+    }
+    |tool| {
+        let [x, y, z] = Vector::AXES;
+        let rows = match tool.axes {
+            AxisPair::XY => [y, x, z],
+            AxisPair::XZ => [z, y, x],
+            AxisPair::YZ => [x, z, y],
+        };
+        Placement { matrix: Matrix(rows), offset: Point::ZERO }
     }
 }
 
@@ -193,33 +215,19 @@ impl Placing {
     }
 }
 
-/// The lines that an Edit makes out of others, as new ones. A reference that is turned inside out takes the line that
-/// says so along.
+/// The lines that an Edit makes out of others, as new ones. They take along what only says something about them.
 fn copied(input: &Input<'_>, edit: Edit) -> Vec<String> {
-    let items = Outline::new(input.document).items;
-    let inverted: BTreeSet<_> = items.iter().filter(|item| item.inverted.is_some()).map(|item| item.line).collect();
-    let lines = edit.changes.into_iter().filter_map(|change| match change {
-        Change::Replace(line, text) => Some((inverted.contains(&line).then(|| "0 BFC INVERTNEXT".to_owned()), text)),
-        Change::Reshape(line) => Some((None, line.text().to_owned())),
-        _ => None,
-    });
-    lines.flat_map(|(invert, text)| invert.into_iter().chain([text])).collect()
-}
-
-impl Operation for Move {
-    fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let placing = Placing { frame: self.frame, times: self.times, copy: self.copy, neighbours: self.neighbours };
-        placing.run(input, Placement::at(self.by))
+    let mut lines = Vec::new();
+    for change in edit.changes {
+        let (line, text) = match change {
+            Change::Replace(line, text) => (line, text),
+            Change::Reshape(line) => (line.id(), line.text().to_owned()),
+            _ => continue,
+        };
+        lines.extend(input.document.statements_for(line).map(|line| line.text().to_owned()));
+        lines.push(text);
     }
-}
-
-impl Operation for Rotate {
-    fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let placing = Placing { frame: self.frame, times: self.times, copy: self.copy, neighbours: self.neighbours };
-        let (sin, cos) = turn(self.angle);
-        let matrix = Matrix::turning(Vector::AXES[self.axis as usize], sin, cos);
-        placing.run(input, Placement { matrix, offset: Point::ZERO })
-    }
+    lines
 }
 
 /// Sine and cosine of an angle in degrees; quarter turns are exact.
@@ -234,13 +242,6 @@ pub fn turn(degrees: Decimal) -> (Decimal, Decimal) {
     }
     let radians = degrees.checked_div(Decimal::new(180, 0)).unwrap_or_default() * Decimal::PI;
     (radians.sin(), radians.cos())
-}
-
-impl Operation for Scale {
-    fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let placing = Placing { frame: self.frame, times: 1, copy: self.copy, neighbours: self.neighbours };
-        placing.run(input, Placement { matrix: Matrix::scale(self.by), offset: Point::ZERO })
-    }
 }
 
 impl SetCoordinates {
@@ -259,28 +260,5 @@ impl SetCoordinates {
             .map(|axis| if self.axes.0[axis] { Vector::AXES[known] * slope[axis] } else { Vector::AXES[axis] });
         let offset = self.axes.choose(start - slope * start[known], Point::ZERO);
         Ok(Placement { matrix: Matrix(rows), offset })
-    }
-}
-
-impl Operation for SetCoordinates {
-    fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let placing = Placing { frame: self.frame, times: 1, copy: self.copy, neighbours: self.neighbours };
-        let ones = Vector([Decimal::ONE; 3]);
-        let matrix = Matrix::scale(self.axes.choose(Point::ZERO, ones));
-        let set = Placement { matrix, offset: self.axes.choose(self.to, Point::ZERO) };
-        placing.run(input, self.onto.map_or(Ok(set), |line| self.onto_line(line))?)
-    }
-}
-
-impl Operation for SwapAxes {
-    fn run(&self, input: &Input<'_>) -> Result<Output, Refusal> {
-        let placing = Placing { frame: self.frame, times: 1, copy: self.copy, neighbours: self.neighbours };
-        let [x, y, z] = Vector::AXES;
-        let rows = match self.axes {
-            AxisPair::XY => [y, x, z],
-            AxisPair::XZ => [z, y, x],
-            AxisPair::YZ => [x, z, y],
-        };
-        placing.run(input, Placement { matrix: Matrix(rows), offset: Point::ZERO })
     }
 }

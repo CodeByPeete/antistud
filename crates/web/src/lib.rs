@@ -3,16 +3,24 @@
 
 mod app;
 mod controls;
+mod device;
+mod files;
 mod folder;
 mod inputs;
 mod library;
 mod overlays;
 mod panels;
 mod popover;
+mod projects;
+mod review;
+mod safety;
 mod settings;
 mod shell;
 mod text;
 mod views;
+mod welcome;
+mod window;
+mod words;
 mod work;
 
 use wasm_bindgen::JsError;

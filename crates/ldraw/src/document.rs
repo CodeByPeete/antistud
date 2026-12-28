@@ -373,14 +373,20 @@ impl Document {
         position
     }
 
-    /// These lines, and those before them that are only for what they draw. Without it they would count for whatever comes
-    /// next.
+    /// The lines before a line that are only for what it draws, in their order. Without it they would count for whatever
+    /// comes next.
+    pub fn statements_for(&self, line: LineId) -> impl Iterator<Item = &Arc<Line>> {
+        let draws = |at: &usize| self.line_at(*at).is_some_and(|line| Drawn::of(line.meaning()).is_some());
+        let position = self.position(line).filter(draws);
+        let before = position.into_iter().flat_map(|at| self.start_of(at)..at).filter_map(|at| self.line_at(at));
+        before.filter(|line| line.meaning().is_for_next())
+    }
+
+    /// These lines, each with its [statements](Self::statements_for).
     pub fn with_statements(&self, lines: impl IntoIterator<Item = LineId>) -> BTreeSet<LineId> {
         let mut found: BTreeSet<LineId> = lines.into_iter().collect();
-        let draws = |at: &usize| self.line_at(*at).is_some_and(|line| Drawn::of(line.meaning()).is_some());
-        let drawing = found.iter().filter_map(|line| self.position(*line)).filter(draws);
-        let before = drawing.flat_map(|at| self.start_of(at)..at).filter_map(|at| self.line_at(at));
-        let statements: Vec<_> = before.filter(|line| line.meaning().is_for_next()).map(|line| line.id()).collect();
+        let statements: Vec<_> =
+            found.iter().flat_map(|line| self.statements_for(*line)).map(|line| line.id()).collect();
         found.extend(statements);
         found
     }
@@ -493,7 +499,15 @@ impl Document {
 
     /// Whether both are the same Document, not only the same text.
     pub fn is_same(&self, other: &Self) -> bool {
+        // A few lines are kept in place, so only the lines themselves can be compared.
+        let is_short = self.lines.is_inline() && other.lines.is_inline() && self.len() == other.len();
         self.lines.ptr_eq(&other.lines)
+            || is_short && self.lines.iter().zip(&other.lines).all(|(one, other)| Arc::ptr_eq(one, other))
+    }
+
+    /// Lets go of what only makes it fast to find lines, for a document that is only kept. It is made again when needed.
+    pub fn forget_positions(&mut self) {
+        self.positions = Arc::default();
     }
 
     /// The Edit that puts other lines in the place of those at some positions. Lines keep their names as long as

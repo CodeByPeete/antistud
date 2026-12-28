@@ -1,6 +1,5 @@
 mod bodies;
 mod brush;
-mod bulges;
 mod folds;
 mod images;
 mod pieces;
@@ -10,18 +9,17 @@ use std::sync::Arc;
 
 use ldraw::{
     Audience, Backdrop, Colour, DataLimit, Document, Drawn, FileKey, Item, Library, Line, LineId, Meaning, Outline,
-    Palette, Point, SolidDetail, flatten,
+    Palette, Placed, Point, SolidDetail, flatten,
 };
-use mesh::{Bounds, Matrix, Placement, Vector, VertexKey};
-use tools::Selection;
+use mesh::{Bounds, Facet, Fold, Folds, Matrix, Placement, Vector, VertexKey, bulges};
+use tools::{Carried, Selection};
 use viewport::{Decal, Face, Ink, Instance, Layer, Mark, Model, Occasion, Projection, Scene, Side, Tag};
 
-use crate::carrying::{Carried, Carry};
+use crate::part::Drag;
 use bodies::Bodies;
 
 use brush::{Manner, Tones, UNKNOWN, border, dot, line, marked, turned};
-use bulges::bulges;
-use folds::{Fold, Folds};
+use folds::folds_in;
 use images::{Images, Print};
 use pieces::{Brushes, Maker, Piece, Pieces, Singles, Use, is_drawn, mark_edges, occasion};
 
@@ -40,8 +38,8 @@ pub struct Subject<'a> {
     pub preview: &'a BTreeSet<LineId>,
     /// How exactly its solid bodies are calculated.
     pub detail: SolidDetail,
-    /// What only changes its place at the moment.
-    pub carry: Option<Carry<'a>>,
+    /// The movement, if something only changes its place at the moment.
+    pub carry: Option<&'a Drag>,
     /// What everything depends on.
     pub setup: &'a Setup,
 }
@@ -178,7 +176,7 @@ impl Painter {
         let mut maker = Maker { setup, images: &mut self.images, pieces: &mut self.pieces };
         let entry = |item: &&Item, line: &Arc<Line>| entry(subject, item, line, &prints, &self.bodies);
         let still = still.iter().filter_map(|item| Some(entry(item, subject.document.line_at(item.position)?)));
-        if let Some(Carry { what, start, .. }) = subject.carry {
+        if let Some(Drag { carried: what, start, .. }) = subject.carry {
             // Nothing but its place changes while it is carried, except for the mark of what comes along.
             let key = (Arc::clone(what), subject.preview.is_empty());
             if !self
@@ -186,19 +184,19 @@ impl Painter {
                 .as_ref()
                 .is_some_and(|(before, is_unmarked)| Arc::ptr_eq(before, what) && *is_unmarked == key.1)
             {
-                let entries = carried.iter().filter_map(|item| Some(entry(item, start.line(item.line)?)));
+                let entries = carried.iter().filter_map(|item| Some(entry(item, start.document.line(item.line)?)));
                 self.carried.paint(&mut maker, subject, entries, Vec::new(), &self.still);
                 self.carries = Some(key);
             }
             let beside = carried.iter().filter(|item| what.beside.contains(&item.line));
             let beside = beside.filter_map(|item| Some(subject.document.line_at(item.position)?.meaning()));
-            self.still.paint(&mut maker, subject, still, Fold::all(beside).collect(), &self.carried);
+            self.still.paint(&mut maker, subject, still, folds_in(beside).collect(), &self.carried);
         } else {
             self.still.paint(&mut maker, subject, still, Vec::new(), &self.carried);
             (self.carried, self.carries) = (Group::default(), None);
         }
         self.still.show(&mut painting, None);
-        self.carried.show(&mut painting, subject.carry.map(|carry| carry.by));
+        self.carried.show(&mut painting, subject.carry.map(|carry| carry.by.to()));
         if setup.needs.bulges {
             self.bulged = show_bulges(subject, &mut painting.scene, &std::mem::take(&mut self.bulged));
         }
@@ -214,14 +212,14 @@ impl Painter {
             }
         }
         // While all of them are carried, they are the same ones in another place.
-        let held = subject.carry.map_or(&subject.selection.points, |carry| &carry.selection.points);
+        let held = subject.carry.map_or(&subject.selection.points, |carry| &carry.start.selection.points);
         let points = held_points(held).map(|model| match self.points.take() {
             Some(before) if *before == model => before,
             _ => Arc::new(model),
         });
         self.points.clone_from(&points);
         painting.scene.instances.extend(points.map(|points| Instance {
-            placement: subject.carry.map_or(Placement::IDENTITY, |carry| carry.by).to(),
+            placement: subject.carry.map_or(Placement::IDENTITY, |carry| carry.by.to()),
             ..Instance::plain(points, UNKNOWN, UNKNOWN)
         }));
         self.images.clean();
@@ -310,7 +308,7 @@ fn by_name(chunks: &[Arc<Chunk>]) -> HashMap<LineId, &Arc<Chunk>> {
 }
 
 fn folds_of(entries: &[Entry]) -> impl Iterator<Item = Fold> {
-    Fold::all(entries.iter().map(|entry| entry.line.0.meaning()))
+    folds_in(entries.iter().map(|entry| entry.line.0.meaning()))
 }
 
 fn mark(subject: &Subject<'_>, line: LineId) -> Mark {
@@ -457,13 +455,16 @@ fn empty_box(placement: Placement<f32>, place: &Use) -> Instance {
 /// Bulges depend on the neighbours in other files, so that uses of a file only share a model if theirs are the same.
 /// Answers with the models that are used now, for the next time.
 fn show_bulges(subject: &Subject<'_>, scene: &mut Scene, before: &Bulged) -> Bulged {
-    let shapes = flatten(subject.document, subject.file, &subject.setup.library).shapes;
-    let faces = shapes.iter().zip(bulges(&shapes)).filter(|(placed, _)| placed.shape.kind().is_face());
-    let values: HashMap<_, _> = faces
-        .map(|(placed, bulges)| {
-            ((placed.line.number(), placed.inside.map(u64::from)), (placed.clockwise == Some(true), bulges))
-        })
-        .collect();
+    let mut faces = flatten(subject.document, subject.file, &subject.setup.library).shapes;
+    faces.retain(|placed| placed.shape.kind().is_face());
+    let facets = faces.iter().map(|Placed { shape, clockwise, .. }| Facet {
+        corners: shape.points(),
+        is_clockwise: *clockwise == Some(true),
+    });
+    let facets: Vec<_> = facets.collect();
+    let names = faces.iter().map(|placed| (placed.line.number(), placed.inside.map(u64::from)));
+    let values = facets.iter().map(|facet| facet.is_clockwise).zip(bulges(&facets));
+    let values: HashMap<_, _> = names.zip(values).collect();
     let mut models = Bulged::new();
     for instance in scene.instances.iter_mut().filter(|instance| !instance.model.faces.is_empty()) {
         let bulges = instance.model.faces.iter().map(|face| {
@@ -494,7 +495,7 @@ fn show_bulges(subject: &Subject<'_>, scene: &mut Scene, before: &Bulged) -> Bul
 /// A picture behind the part. It is only seen by who looks straight at it, unless it is selected.
 fn backdrop_of(backdrop: &Backdrop, decal: Decal, aspect: f64, line_id: LineId, mark: Mark) -> Instance {
     let tag = Tag(line_id.number());
-    let corners = [[-1.0, -1.0], [-1.0, 1.0], [1.0, 1.0], [1.0, -1.0]].map(|[x, y]| Vector([x, y, 0.0]));
+    let corners = [[-1.0, -1.0], [-1.0, 1.0], [1.0, 1.0], [1.0, -1.0]].map(Vector::flat);
     let face = Face {
         corners,
         normals: None,

@@ -1,8 +1,7 @@
 // Search, the header and the problems of a part.
-async (page, url, pictures) => {
-  const out = []; const shot = (name) => page.screenshot({ path: `${pictures}/problems-${name}.png` });
-  const is = (what, found, expected) => { const [a, b] = [found, expected].map((value) => JSON.stringify(value)); out.push(a === b ? `ok ${what}` : `FAIL ${what}: ${a} instead of ${b}`); };
-  page.on('pageerror', (e) => out.push('ERR ' + e.message)); page.on('console', (m) => m.type() === 'error' && out.push('ERR ' + m.text().slice(0, 300)));
+async (page, url, pictures, start) => {
+  const { same: is, openFile, pasted, done } = await start();
+  const shot = (name) => page.screenshot({ path: `${pictures}/problems-${name}.png` });
   const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const press = async (keys) => { await page.keyboard.press(keys); await settle(); };
   const button = async (name, within = page) => { await within.getByRole('button', { name, exact: true }).click(); await settle(); };
@@ -10,13 +9,7 @@ async (page, url, pictures) => {
   const lines = () => page.locator('.cm-line').allTextContents();
   const place = () => page.locator('.place').innerText().then((text) => text.replace(/\s+/g, ' ').trim());
 
-  await page.goto(url); await page.waitForFunction(() => document.querySelector('.tabs-line')); await page.waitForTimeout(1500);
-  await page.evaluate(async () => {
-    const text = ['0 Faulty', '0 Name: other.dat', '0 BFC CERTIFY CCW', '4 16 0 0 0 10 0 0 0 10 0 10 10 0', '2 4 0 0 0 10 0 0', '2 4 0 0 0 0 10 0', '1 16 0 0 0 1 0 0 0 1 0 0 0 1 s/3001s01.dat', '1 16 0 0 0 1 0 0 0 1 0 0 0 1 nowhere.dat', '0 !LPE TODO holes', '3 16 0 0 0 10 0 0 0 10 0', '3 16 0 0 0 10 0 0 0 10 0'].join('\n');
-    const root = await navigator.storage.getDirectory(); const file = await root.getFileHandle('faulty.dat', { create: true });
-    const w = await file.createWritable(); await w.write(text); await w.close(); window.showOpenFilePicker = async () => [file];
-  });
-  await page.keyboard.press('Control+o'); await page.getByRole('tab', { name: 'faulty.dat' }).waitFor(); await settle(); await page.waitForTimeout(300);
+  await openFile('faulty.dat', ['0 Faulty', '0 Name: other.dat', '0 BFC CERTIFY CCW', '4 16 0 0 0 10 0 0 0 10 0 10 10 0', '2 4 0 0 0 10 0 0', '2 4 0 0 0 0 10 0', '1 16 0 0 0 1 0 0 0 1 0 0 0 1 s/3001s01.dat', '1 16 0 0 0 1 0 0 0 1 0 0 0 1 nowhere.dat', '0 !LPE TODO holes', '3 16 0 0 0 10 0 0 0 10 0', '3 16 0 0 0 10 0 0 0 10 0'].join('\n')); await settle(); await page.waitForTimeout(300);
 
   // Marks in the lines. proves: TXT-156 TXT-157 TXT-158 TXT-164 TXT-165
   const mark = (n) => page.evaluate((n) => [...document.querySelectorAll('.cm-line')[n - 1].querySelectorAll('.token-error, .token-warning, .token-hint')].map((found) => found.textContent).join(''), n);
@@ -40,9 +33,11 @@ async (page, url, pictures) => {
   const waved = () => page.locator('.cm-line:has(.token-error)').allTextContents().then((all) => all.map((text) => text[0]));
   const before = [await lines(), await waved()]; await button('Sort'); await page.locator('.line-new').first().waitFor(); const tried = await lines();
   is('sorted lines are shown', tried.slice(3, 8).map((text) => text[0]).join(''), '11224'); is('without the marks of the old ones', await waved(), ['3']);
-  await page.locator('.cm-line').nth(1).click(); await page.waitForTimeout(500); await page.keyboard.type('x'); await press('Enter'); is('nothing is typed', await lines(), tried); is('and it says why', await page.locator('.toast').innerText(), 'Apply the tool or leave it first');
+  // Nobody scrolls and presses between two pictures.
+  const second = async () => { const line = page.locator('.cm-line').nth(1); await line.scrollIntoViewIfNeeded(); await settle(); await line.click(); await settle(); };
+  await second(); await page.waitForTimeout(500); await page.keyboard.type('x'); await press('Enter'); is('nothing is typed', await lines(), tried); is('and it says why', await page.locator('.toast').innerText(), 'Apply the tool or leave it first');
   await button('All tools'); is('the marks are back', [await lines(), await waved()], before);
-  await page.locator('.cm-line').nth(1).click(); await page.evaluate(() => document.activeElement.blur()); await press('i');
+  await second(); await page.evaluate(() => document.activeElement.blur()); await press('i');
   await button('Add edges'); await page.locator('.line-new').first().waitFor(); await shot('tried'); is('new lines are shown at the cursor', (await lines())[2], '2 24 0 10 0 10 0 0');
   await tab(/^Problems/); await page.locator('.problem', { hasText: 'Its edges cross' }).locator('.problem-go').click(); await page.waitForTimeout(500); is('goes to the line of the problem', await place(), '4 : 33');
   await button('All tools'); await page.evaluate(() => document.activeElement.blur()); await press('i');
@@ -56,7 +51,7 @@ async (page, url, pictures) => {
   await tab(/^Problems/); await button('Uncross', row('Its edges cross')); is('repaired', await row('Its edges cross').count(), 0); is('one less', await count(), '10');
   await row('Edges have colour 24').getByRole('button', { name: 'Select' }).click(); await tab('Text'); is('all of a kind are selected', await page.locator('.line-held').count(), 2);
   await tab(/^Problems/); await button('Use 24, all 2', row('Edges have colour 24')); is('all of a kind are repaired', await count(), '8');
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']); await button('Copy'); await page.waitForTimeout(100); is('copied', (await page.evaluate(() => navigator.clipboard.readText())).includes('line 8     : This file doesn\'t exist'), true);
+  await button('Copy'); await page.waitForTimeout(100); is('copied', (await pasted()).includes('line 8     : This file doesn\'t exist'), true);
   await button('Fix all'); await shot('fixed'); is('the rest is for people', await page.locator('.problem span').allInnerTexts(), ["This file doesn't exist", "Other programs don't know this command", 'To do: holes']);
   await button('Remove', row('This file')); await button('Done', row('To do')); is('nothing left', await page.locator('.text-panel').innerText(), 'No problems'); await shot('none');
   await button('Show or hide the text'); is('hidden', await page.locator('.app.no-text').count(), 1); await tab('Header'); is('shown again', await page.locator('.app.no-text').count(), 0);
@@ -71,5 +66,5 @@ async (page, url, pictures) => {
   await field('Author').fill(' Ann [ann1] '); await press('Tab'); is('shown as it is written', await field('Author').inputValue(), 'Ann [ann1]');
   await tab('Text'); is('written into the part', (await lines()).slice(0, 13), ['0 Brick  1 x  1', '0 Name: other.dat', '0 Author: Ann [ann1]', '0 !LDRAW_ORG Unofficial_Part', '0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt', '', '0 BFC CERTIFY CCW', '', '0 !CATEGORY Brick', '0 !KEYWORDS one, two', '0 !KEYWORDS three', '', '4 16 10 0 0 0 0 0 0 10 0 10 10 0']);
   is('still no problems', await page.locator('.tabs sup').count(), 0);
-  return out;
+  return done();
 }

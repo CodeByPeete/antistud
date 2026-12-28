@@ -1,17 +1,55 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{Editor, Measured, NarrowPlace, Part, Problem, kind_name};
-use ldraw::{Backdrop, Colour, LineId, Meaning, Point, Reference, Shape, ShapeKind};
+use editor::{Editor, Measured, NarrowPlace, Part, Problem, Step, kind_name};
+use ldraw::{Backdrop, Colour, Drawn, LineId, Meaning, Point, Reference, Shape, ShapeKind};
+use mesh::Placement;
 use tools::measure;
 
 use crate::app::{App, Shelf, use_app, use_viewing};
 use crate::controls::{Icon, IconButton, Row, Switch};
 use crate::inputs::{Given, Input, Number, number};
 use crate::panels::colours::described;
-use crate::views::Canvas;
+use crate::views::{Canvas, LengthFields};
 
 /// The letters of the axes.
-const AXES: [&str; 3] = ["X", "Y", "Z"];
+const AXES: &[&str] = &["X", "Y", "Z"];
+
+/// Numbers side by side, each with the letter of its axis. A matrix has none, as its numbers have to do with two.
+/// `onchange` is told which one is another now. A step is as long as that of a movement if nothing else is said.
+#[component]
+fn Numbers(
+    #[props(default)] title: &'static str,
+    #[props(default = AXES)] axes: &'static [&'static str],
+    values: Vec<Decimal>,
+    #[props(default)] step: Option<Decimal>,
+    onchange: EventHandler<(usize, Decimal, Step)>,
+) -> Element {
+    let app = use_app();
+    let usual = use_viewing(|viewing| viewing.snap.steps().shift);
+    let name =
+        |at: usize| axes.get(at).map_or_else(|| format!("{} {}", at / 3 + 1, at % 3 + 1), |axis| axis.to_string());
+    rsx! {
+        if !title.is_empty() {
+            label { "{title}" }
+        }
+        div { class: "xyz",
+            for (at, value) in values.into_iter().enumerate() {
+                Input {
+                    key: "{at}",
+                    label: format!("{title} {}", name(at)).trim().to_owned(),
+                    axis: axes.get(at).copied().unwrap_or_default(),
+                    value: value.to_string(),
+                    step: step.unwrap_or_else(&*usual),
+                    onchange: move |given: Given| {
+                        if let Some(value) = number(app, &given.text) {
+                            onchange.call((at, value, given.step));
+                        }
+                    },
+                }
+            }
+        }
+    }
+}
 
 /// What is selected, with everything that can be typed about it. Without a selection, what the part is made of.
 #[component]
@@ -131,11 +169,7 @@ fn Overview() -> Element {
 /// The colours of what is selected.
 fn colours(part: &Part) -> Vec<Colour> {
     let lines = part.selection().lines.iter().filter_map(|id| part.document().line(*id));
-    let colours = lines.filter_map(|line| match line.meaning() {
-        Meaning::Shape(shape) => Some(shape.colour),
-        Meaning::Reference(reference) => Some(reference.colour),
-        _ => None,
-    });
+    let colours = lines.filter_map(|line| Drawn::of(line.meaning()).map(Drawn::colour));
     let mut found = Vec::new();
     for colour in colours {
         if !found.contains(&colour) {
@@ -156,13 +190,10 @@ fn ColourRow(colours: Vec<Colour>) -> Element {
     let app = use_app();
     let editor = app.editor.read();
     let main = use_viewing(|viewing| viewing.main);
-    let [colour] = colours[..] else {
-        return if colours.is_empty() {
-            rsx! {}
-        } else {
-            rsx! { button { class: "row", title: "Show all colours", onclick: move |_| show_colours(app), span { "Several colours" } } }
-        };
-    };
+    let &[colour, ref others @ ..] = &colours[..] else { return rsx! {} };
+    if !others.is_empty() {
+        return rsx! { Row { text: "Several colours", hint: "Show all colours", onclick: move |()| show_colours(app) } };
+    }
     let (name, [red, green, blue]) = described(editor.palette(), main(), colour);
     rsx! {
         button { class: "row", title: "Show all colours", onclick: move |_| show_colours(app),
@@ -252,42 +283,32 @@ fn corner(editor: &Editor, line: LineId, at: usize) -> Result<Point, Problem> {
 #[component]
 fn PlaceOf(line: LineId, reference: Reference) -> Element {
     let app = use_app();
-    let step = use_viewing(|viewing| viewing.snap.steps().shift);
     let placement = reference.placement;
-    let change = move |change: &dyn Fn(&mut mesh::Placement<Decimal>, Decimal), given: Given| {
-        let Some(value) = number(app, &given.text) else { return };
-        let mut placement = placement;
-        change(&mut placement, value);
-        app.change(|editor| editor.set_placement(line, &placement, given.step));
+    let change = move |placement: Placement<Decimal>, step| {
+        app.change(|editor| editor.set_placement(line, &placement, step));
     };
     rsx! {
         div { class: "row", Icon { name: "subpart" } span { "{reference.name}" } }
         div { class: "field",
-            label { "Position" }
-            div { class: "xyz",
-                for (at, axis) in AXES.into_iter().enumerate() {
-                    Input {
-                        key: "{axis}",
-                        axis,
-                        value: placement.offset[at].to_string(),
-                        step: step(),
-                        onchange: move |given| change(&|placement, value| placement.offset[at] = value, given),
-                    }
-                }
+            Numbers {
+                title: "Position",
+                values: placement.offset.0.to_vec(),
+                onchange: move |(at, value, step)| {
+                    let mut placement = placement;
+                    placement.offset[at] = value;
+                    change(placement, step);
+                },
             }
-            label { "Matrix" }
-            div { class: "xyz",
-                for at in 0..9 {
-                    Input {
-                        key: "{at}",
-                        label: format!("Matrix {} {}", at / 3 + 1, at % 3 + 1),
-                        value: placement.matrix.0[at / 3][at % 3].to_string(),
-                        step: Decimal::new(1, 1),
-                        onchange: move |given| {
-                            change(&|placement, value| placement.matrix.0[at / 3][at % 3] = value, given);
-                        },
-                    }
-                }
+            Numbers {
+                title: "Matrix",
+                axes: &[],
+                values: placement.matrix.0.map(|row| row.0).concat(),
+                step: Decimal::new(1, 1),
+                onchange: move |(at, value, step): (usize, _, _)| {
+                    let mut placement = placement;
+                    placement.matrix.0[at / 3][at % 3] = value;
+                    change(placement, step);
+                },
             }
         }
     }
@@ -297,51 +318,36 @@ fn PlaceOf(line: LineId, reference: Reference) -> Element {
 #[component]
 fn OnePoint() -> Element {
     let app = use_app();
-    let step = use_viewing(|viewing| viewing.snap.steps().shift);
-    // Where it should go although there is another point already.
-    let mut taken = use_signal(|| None::<Point>);
+    // Which point should go where another one is already.
+    let mut taken = use_signal(|| None::<[Point; 2]>);
     let point = use_memo(move || app.editor.read().middle());
-    let move_to = use_callback(move |to: Point| {
-        if app.editor.peek().has_point(to) {
-            taken.set(Some(to));
+    let mut join = move |to: Point| {
+        taken.set(None);
+        app.change(|editor| editor.move_point(to));
+    };
+    let mut move_to = move |to: Point| {
+        if app.editor.peek().point_at(to).is_some() {
+            taken.set(Some([*point.peek(), to]));
         } else {
-            taken.set(None);
-            app.change(|editor| editor.move_point(to));
-        }
-    });
-    let place = move |axis: usize, given: Given| {
-        if let Some(value) = number(app, &given.text) {
-            let mut to = *point.peek();
-            to[axis] = value;
-            move_to.call(to);
+            join(to);
         }
     };
     rsx! {
         h3 { "Point" }
         div { class: "field",
-            div { class: "xyz",
-                for (at, axis) in AXES.into_iter().enumerate() {
-                    Input {
-                        key: "{axis}",
-                        axis,
-                        value: point.read()[at].to_string(),
-                        step: step(),
-                        onchange: move |given| place(at, given),
-                    }
-                }
+            Numbers {
+                values: point.read().0.to_vec(),
+                onchange: move |(axis, value, _): (usize, _, _)| {
+                    let mut to = *point.peek();
+                    to[axis] = value;
+                    move_to(to);
+                },
             }
         }
-        if let Some(to) = taken() {
+        if let Some([_, to]) = taken().filter(|[from, _]| *from == point()) {
             div { class: "field",
                 p { class: "result", "There is another point already." }
-                button {
-                    class: "apply",
-                    onclick: move |_| {
-                        taken.set(None);
-                        app.change(|editor| editor.move_point(to));
-                    },
-                    "Join both points"
-                }
+                button { class: "apply", onclick: move |_| join(to), "Join both points" }
             }
         }
         div { class: "actions",
@@ -359,7 +365,7 @@ fn OnePoint() -> Element {
                 onclick: move |_| {
                     let copied = app.editor.peek().clip().point();
                     if let Some(to) = copied {
-                        move_to.call(to);
+                        move_to(to);
                     }
                 },
                 Icon { name: "point" }
@@ -377,27 +383,17 @@ fn OnePoint() -> Element {
 #[component]
 fn Centre() -> Element {
     let app = use_app();
-    let step = use_viewing(|viewing| viewing.snap.steps().shift);
     let middle = use_memo(move || app.editor.read().middle());
-    let place = move |axis: usize, given: Given| {
-        let Some(value) = number(app, &given.text) else { return };
-        let mut by = Point::ZERO;
-        by[axis] = value - middle.peek()[axis];
-        app.change(|editor| editor.transform(&mesh::Placement::at(by), &app.viewing.peek()));
-    };
     rsx! {
         div { class: "field",
-            label { "Centre" }
-            div { class: "xyz",
-                for (at, axis) in AXES.into_iter().enumerate() {
-                    Input {
-                        key: "{axis}",
-                        axis,
-                        value: middle.read()[at].round_places(6).stripped().to_string(),
-                        step: step(),
-                        onchange: move |given| place(at, given),
-                    }
-                }
+            Numbers {
+                title: "Centre",
+                values: middle.read().0.map(|value| value.round_places(6).stripped()).to_vec(),
+                onchange: move |(axis, value, _): (usize, Decimal, _)| {
+                    let mut by = Point::ZERO;
+                    by[axis] = value - middle.peek()[axis];
+                    app.change(|editor| editor.transform(&Placement::at(by), &app.viewing.peek()));
+                },
             }
         }
     }
@@ -455,56 +451,36 @@ fn AlsoSelect() -> Element {
 #[component]
 fn Picture(picture: Backdrop) -> Element {
     let app = use_app();
-    let step = use_viewing(|viewing| viewing.snap.steps().shift);
     let count = app.editor.read().pictures().count();
-    let change = move |change: &dyn Fn(&mut Backdrop, Decimal), given: Given| {
-        if let Some(value) = number(app, &given.text) {
-            app.change(|editor| editor.change_picture(given.step, |picture| change(picture, value)));
-        }
+    let change = move |step, change: &dyn Fn(&mut Backdrop)| {
+        app.change(|editor| editor.change_picture(step, change));
     };
-    let fields = |label: &'static str, places: Vec<(usize, &'static str)>, values: Vec<Decimal>, step: Decimal| {
-        (label, places.into_iter().zip(values).collect::<Vec<_>>(), step)
-    };
-    let (origin, angles, scale) = (picture.origin.0, picture.angles.0, picture.scale);
-    let groups = [
-        fields("Position", vec![(0, "X"), (1, "Y"), (2, "Z")], origin.to_vec(), step()),
-        // The first angle turns around y and the second around x.
-        fields("Turned around", vec![(3, "Y"), (4, "X"), (5, "Z")], angles.to_vec(), Decimal::ONE),
-        fields("Half of the size", vec![(6, "X"), (7, "Y")], scale.to_vec(), Decimal::ONE),
-    ];
     rsx! {
         div { class: "field",
             label { "File" }
             Input {
                 label: "File of the picture",
                 value: picture.path.clone(),
-                onchange: move |given: Given| {
-                    app.change(|editor| editor.change_picture(given.step, |picture| picture.path = given.text));
-                },
+                onchange: move |given: Given| change(given.step, &|picture| picture.path.clone_from(&given.text)),
             }
-            for (label, places, step) in groups {
-                label { "{label}" }
-                div { class: "xyz",
-                    for ((place, axis), value) in places {
-                        Input {
-                            key: "{place}",
-                            label: "{label} {axis}",
-                            axis,
-                            value: value.to_string(),
-                            step,
-                            onchange: move |given| {
-                                change(
-                                    &|picture, value| match place {
-                                        0..3 => picture.origin[place] = value,
-                                        3..6 => picture.angles[place - 3] = value,
-                                        _ => picture.scale[place - 6] = value,
-                                    },
-                                    given,
-                                );
-                            },
-                        }
-                    }
-                }
+            Numbers {
+                title: "Position",
+                values: picture.origin.0.to_vec(),
+                onchange: move |(at, value, step)| change(step, &|picture| picture.origin[at] = value),
+            }
+            Numbers {
+                title: "Turned around",
+                axes: &["Y", "X", "Z"],
+                values: picture.angles.0.to_vec(),
+                step: Decimal::ONE,
+                onchange: move |(at, value, step)| change(step, &|picture| picture.angles[at] = value),
+            }
+            Numbers {
+                title: "Half of the size",
+                axes: &AXES[..2],
+                values: picture.scale.to_vec(),
+                step: Decimal::ONE,
+                onchange: move |(at, value, step): (usize, _, _)| change(step, &|picture| picture.scale[at] = value),
             }
         }
         Row { icon: "open", text: "Choose its file", onclick: move |()| app.run("choose-picture") }
@@ -535,26 +511,9 @@ fn Measuring(measured: Option<Measured>) -> Element {
     };
     let [from, to] = measured.ends;
     let now = length().unwrap_or_else(|| (to - from).length().round_places(4));
-    let lengths = measure::Lengths::from_ldu(now);
-    let convert = |unit: usize, value| match unit {
-        0 => measure::Lengths::from_ldu(value),
-        1 => measure::Lengths::from_mm(value),
-        2 => measure::Lengths::from_studs(value),
-        _ => measure::Lengths::from_inches(value),
-    };
-    let units =
-        [("LDU", lengths.ldu), ("Millimetres", lengths.mm), ("Studs", lengths.studs), ("Inches", lengths.inches)];
     rsx! {
         h3 { "Real length of this line" }
-        for (unit, (label, value)) in units.into_iter().enumerate() {
-            Number {
-                key: "{label}",
-                label,
-                value: value.round_places(8).stripped(),
-                step: Decimal::ONE,
-                onchange: move |(value, _)| length.set(Some(convert(unit, value).ldu)),
-            }
-        }
+        LengthFields { ldu: now, onchange: move |ldu| length.set(Some(ldu)) }
         div { class: "field",
             button {
                 class: "apply",

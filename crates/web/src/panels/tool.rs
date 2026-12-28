@@ -9,7 +9,7 @@ mod fields;
 mod fonts;
 
 use fields::set;
-pub use fields::{ColourMenu, Fields, OffersMenu};
+pub use fields::{ColourMenu, Fields, OffersMenu, Setting};
 
 /// All tools, or the one that shows what it would do.
 #[component]
@@ -80,7 +80,7 @@ fn Trying(tool: &'static str) -> Element {
                 p { class: "result", role: "status", "{told.sentence}" }
                 if let Some(text) = &told.text {
                     div { class: "taken",
-                        code { "{text}" }
+                        code { translate: "no", "{text}" }
                         IconButton {
                             icon: "duplicate",
                             label: "Copy",
@@ -93,7 +93,7 @@ fn Trying(tool: &'static str) -> Element {
                 }
                 if let Some(file) = &told.file {
                     div { class: "taken",
-                        code { "{file.path}" }
+                        code { translate: "no", "{file.path}" }
                         small { if file.is_official { "Official size" } else { "Not an official size" } }
                         IconButton {
                             icon: "open",

@@ -1,5 +1,6 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
+use editor::read_colour;
 use ldraw::{Colour, Point};
 use tools::{Axes, Field, Kind, Meant, SettingValue, Setup, Start, Unit, direction, spherical};
 
@@ -37,6 +38,7 @@ pub fn Fields(
                 key: "{field.id}",
                 field: *field,
                 value: value(field.id),
+                live: true,
                 onchange: move |value| {
                     last.set(Some(field.id));
                     onchange.call((field.id, value));
@@ -74,8 +76,16 @@ pub fn set(mut app: App, field: &str, value: String) {
     }
 }
 
+/// A value that a tool, a command or the settings ask for, with its name.
 #[component]
-fn Setting(field: Field, value: String, onchange: EventHandler<String>) -> Element {
+pub fn Setting(
+    field: Field,
+    value: String,
+    /// Whether `onchange` is told about every letter, for something that isn't real yet.
+    #[props(default)]
+    live: bool,
+    onchange: EventHandler<String>,
+) -> Element {
     let set = move |value: String| onchange.call(value);
     let give = move |given: Given| set(given.text);
     let Field { label, help, kind, .. } = field;
@@ -98,16 +108,21 @@ fn Setting(field: Field, value: String, onchange: EventHandler<String>) -> Eleme
             Select {
                 label,
                 help,
-                options: choices.iter().map(|choice| [choice.id.to_owned(), choice.label.to_owned()]).collect::<Vec<_>>(),
+                // A value of somebody's own stays among them.
+                options: choices
+                    .iter()
+                    .map(|choice| [choice.id.to_owned(), choice.label.to_owned()])
+                    .chain((!choices.iter().any(|choice| choice.id == value)).then(|| [value.clone(), value.clone()]))
+                    .collect::<Vec<_>>(),
                 value,
                 onchange: set,
             }
         },
-        Kind::Number { .. } | Kind::Whole { .. } => rsx! { OneNumber { field, value, onchange: set } },
+        Kind::Number { .. } | Kind::Whole { .. } => rsx! { OneNumber { field, value, live, onchange: set } },
         Kind::Text => rsx! {
             div { class: "field", title: help,
                 label { "{label}" }
-                Input { label, value, live: true, onchange: give }
+                Input { label, value, live, onchange: give }
             }
         },
         Kind::Font => rsx! { FontField { label, help, value, onchange: set } },
@@ -148,7 +163,7 @@ fn Setting(field: Field, value: String, onchange: EventHandler<String>) -> Eleme
 
 /// A number beside its name, with a slider if all that it can be is close together.
 #[component]
-fn OneNumber(field: Field, value: String, onchange: EventHandler<String>) -> Element {
+fn OneNumber(field: Field, value: String, live: bool, onchange: EventHandler<String>) -> Element {
     let grid = use_viewing(|viewing| viewing.snap.steps().shift);
     let step = grid();
     let Field { label, help, kind, .. } = field;
@@ -165,7 +180,7 @@ fn OneNumber(field: Field, value: String, onchange: EventHandler<String>) -> Ele
         div { class: "field", title: help,
             div { class: "beside",
                 Grab { value: value.clone(), kind, step, onchange: give, "{label}" }
-                Input { label, value: value.clone(), step, kind, unit, live: true, onchange: give }
+                Input { label, value: value.clone(), step, kind, unit, live, onchange: give }
             }
             if let Some([least, most]) = range {
                 input {
@@ -386,7 +401,7 @@ fn OneColour(field: Field, value: String) -> Element {
             div { class: "beside",
                 label { "{field.label}" }
                 MenuButton { menu: Menu::Colour(field.id), text: name,
-                    i { class: "chip", style: "background: rgb({red} {green} {blue})" }
+                    i { class: "chip", style: "--chip: rgb({red} {green} {blue})" }
                 }
             }
         }
@@ -405,13 +420,13 @@ pub fn ColourMenu(field: &'static str) -> Element {
         set(app, field, colour.write());
     };
     rsx! {
-        Swatches { chosen: Colour::parse(&value), onchoose: choose }
+        Swatches { chosen: Colour::parse(&value), follows: true, onchoose: choose }
         h3 { "Any other" }
         div { class: "field",
             Input {
                 label: "Number of a colour, or 0x2 with red, green and blue",
                 value,
-                onchange: move |given: Given| set(app, field, given.text.trim().to_owned()),
+                onchange: move |given: Given| set(app, field, read_colour(&given.text).map_or(given.text, |colour| colour.write())),
             }
         }
     }

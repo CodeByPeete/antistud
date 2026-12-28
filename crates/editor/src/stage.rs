@@ -6,11 +6,12 @@ use std::sync::Arc;
 use decimal::Decimal;
 use ldraw::{FileKey, SolidDetail};
 use mesh::{Bounds, Placement, Vector};
-use viewport::{Camera, Layer, Look, Scene};
+use tools::Axes;
+use viewport::{Camera, FaceMode, Layer, Look, Scene};
 
 use crate::painter::{Needs, Painter, Setup, Subject};
 use crate::part::Drag;
-use crate::{Editor, FaceStyle, Part, PartId, Viewing};
+use crate::{Editor, Handle, Part, PartId, Viewing};
 
 /// The pictures of a part, and what is where in them.
 #[derive(Default)]
@@ -22,6 +23,8 @@ pub struct Stage {
     range: Option<Bounds>,
     /// Where the handles are.
     pivot: Placement<Decimal>,
+    /// The axes on which something follows the pointer without a pressed button.
+    guides: Axes,
     /// Whether the main colour is so yellow that something yellow can't be seen on it.
     is_yellow: bool,
     /// From where conditional lines were seen.
@@ -54,9 +57,9 @@ impl Stage {
             limit: viewing.data_limit,
             dims: viewing.sees_through,
             needs: Needs {
-                borders: shows(&|display| display.borders || display.faces == FaceStyle::Wireframe),
+                borders: shows(&|display| display.borders || display.faces == FaceMode::Hidden),
                 logos: shows(&|display| display.logos),
-                bulges: shows(&|display| display.faces == FaceStyle::Bulges),
+                bulges: shows(&|display| display.faces == FaceMode::Bulges),
             },
         };
         let painting = self.painter.paint(&Subject {
@@ -66,11 +69,12 @@ impl Stage {
             hidden: part.hidden(),
             preview: part.preview().unwrap_or(&nothing),
             detail: if part.drag.is_some() { SolidDetail::Draft } else { SolidDetail::Full },
-            carry: part.drag.as_ref().filter(|_| part.answer().is_none()).and_then(Drag::carry),
+            carry: part.drag.as_ref().filter(|_| part.answer().is_none()).and_then(Drag::carries),
             setup: &setup,
         });
         (self.part, self.scene, self.range) = (Some(part.id()), painting.scene, painting.range);
         self.pivot = editor.pivot_of(part);
+        self.guides = part.drag.as_ref().and_then(|drag| drag.instant).map_or(Axes::NONE, Handle::axes);
         let [red, green, blue, _] = editor.palette().surface(viewing.main).unwrap_or_default();
         self.is_yellow = red > 200 && green > 150 && blue < 130;
         painting.not_loaded

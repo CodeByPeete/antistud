@@ -80,7 +80,7 @@ pub fn FontField(label: String, help: String, value: String, onchange: EventHand
                 }
             }
             div { class: "input wide",
-                select { aria_label: label, onchange: choose,
+                select { translate: "no", aria_label: label, onchange: choose,
                     for name in names {
                         option { value: "{name}", selected: name == value, "{name}" }
                     }
