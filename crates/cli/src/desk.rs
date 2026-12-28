@@ -6,7 +6,7 @@ use editor::{Editor, Home, PartId, Saved, Settings, Shelves, file_content, read_
 use ldraw::{Document, FileKey, Kind, Layer, Palette};
 use store::{Packs, Shelf, Store, StoreError};
 
-use crate::disk::{Disk, PACKS, Place};
+use crate::disk::{Disk, PACKS, Place, root};
 use crate::{Failure, Request};
 
 /// An editor and the files it works with.
@@ -81,26 +81,26 @@ impl Desk {
         let home = match self.place_of(&path) {
             Some(home) => home,
             None => {
-                let (folder, name) = split(&path)?;
-                if self.beside.as_deref() != Some(folder) {
-                    self.put(Layer::Beside, Place::Disk(Disk::flat(folder)), true).await?;
-                    self.beside = Some(folder.to_owned());
+                let (folder, path) = root(&path)?;
+                if self.beside.as_ref() != Some(&folder) {
+                    self.put(Layer::Beside, Place::Disk(Disk::flat(&folder)), true).await?;
+                    self.beside = Some(folder);
                 }
-                Home { layer: Layer::Beside, path: name }
+                Home { layer: Layer::Beside, path }
             }
         };
         let content = self.shelves.read(&home.key()).await?;
         let part = if has_ending(&path, "stl") {
             let name = Path::new(home.name()).with_extension("dat").to_string_lossy().into_owned();
             let imported = read_stl(&content, &name, &self.editor.author);
-            if imported.facets == 0 {
-                return Err(format!("There is no surface in {}", path.display()).into());
-            }
+            let imported = imported.map_err(|wrong| format!("{}: {wrong}", path.display()))?;
             let is_beside = home.layer == Layer::Beside;
-            let home = if is_beside { Home { path: name, ..home } } else { Home::new(home.layer, Kind::Part, &name) };
+            let beside = Path::new(&home.path).with_extension("dat").to_string_lossy().into_owned();
+            let home = if is_beside { Home { path: beside, ..home } } else { Home::new(home.layer, Kind::Part, &name) };
             self.editor.create(home, imported.document)?
         } else {
-            self.editor.open_at(home, Document::read(&content))
+            let document = Document::open(&content).ok_or_else(|| format!("{} isn't text", path.display()))?;
+            self.editor.open_at(home, document)
         };
         self.load().await;
         Ok(part)

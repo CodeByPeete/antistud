@@ -83,7 +83,7 @@ impl Images {
                 missing.insert(file);
                 None
             }
-            FoundPicture::Missing => None,
+            FoundPicture::Broken | FoundPicture::Missing => None,
         }
     }
 

@@ -140,6 +140,8 @@ pub enum Fault {
     Slash,
     /// The texture command has a mistake.
     Texture,
+    /// A command of this program or its original has a mistake.
+    Command,
     /// The picture has no name.
     Unnamed,
 }

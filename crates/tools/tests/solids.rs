@@ -428,10 +428,10 @@ fn lines_are_written_like_the_original_does() {
     let name = || "c".to_owned();
     let mut lines: Vec<(Solid, String)> = Vec::new();
     for (form, word) in forms.into_iter().zip(words) {
-        let body = Solid::Body { form, name: name(), colour: Colour::MAIN, placement };
+        let body = Solid::Body { form, name: name(), colour: Some(Colour::MAIN), placement };
         lines.push((body, format!("{word} c 16 1 2 3 4 5 6 7 8 9 10 11 13")));
     }
-    let copy = Solid::Copy { source: "a".into(), name: name(), colour: Colour::Code(4), placement };
+    let copy = Solid::Copy { source: "a".into(), name: name(), colour: Some(Colour::Code(4)), placement };
     lines.push((copy, "TRANSFORM a c 4 1 2 3 4 7 10 5 8 11 6 9 13".into()));
     for (operation, word) in [
         (SolidOperation::Union, "UNION"),
@@ -539,7 +539,7 @@ fn constants_can_stand_for_colours_and_counts() {
         Meaning::Solid(solid) => (**solid).clone(),
         other => panic!("{other:?}"),
     });
-    assert!(matches!(solids[0], Solid::Body { colour: Colour::Code(2), .. }));
+    assert!(matches!(solids[0], Solid::Body { colour: Some(Colour::Code(2)), .. }));
     assert!(matches!(solids[1], Solid::Setting(SolidSetting::Extrusion(Sweep { changes: 2, widened: true, .. }))));
 }
 

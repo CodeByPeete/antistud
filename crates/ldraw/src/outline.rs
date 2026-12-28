@@ -81,7 +81,7 @@ impl<'a> Drawn<'a> {
             Meaning::Reference(reference) => Some(Self::Reference(reference)),
             Meaning::Solid(solid) => match &**solid {
                 Solid::Body { colour, placement, .. } | Solid::Copy { colour, placement, .. } => {
-                    Some(Self::Solid { solid, colour: *colour, placement })
+                    Some(Self::Solid { solid, colour: colour.unwrap_or(Colour::MAIN), placement })
                 }
                 _ => None,
             },

@@ -260,9 +260,9 @@ impl Library {
     pub fn wanted_by(&self, document: &Document) -> BTreeSet<FileKey> {
         let used = self.used_by(document);
         let inside = used.files.values().filter_map(|known| known.content.as_ref());
-        let inside = inside.flat_map(|file| self.pictures.wanted_by(file.document(), file.outline()));
+        let inside = inside.flat_map(|file| self.pictures.wanted_by(file.document()));
         let mut pictures: BTreeSet<_> = inside.collect();
-        pictures.extend(self.pictures.wanted_by(document, &Outline::new(document)));
+        pictures.extend(self.pictures.wanted_by(document));
         let files = used.files.into_iter().filter_map(|(file, known)| known.content.is_none().then_some(file));
         files.chain(pictures).collect()
     }

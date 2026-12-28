@@ -245,7 +245,7 @@ fn constants_stand_for_numbers_and_colours() {
         assert_eq!(value(formula), expected, "{formula}");
     }
     for line in ["0 !LPE CONST 1a = 2", "0 !LPE CONST a=2", "0 !LPE CONST a = 2 + 3", "0 !LPE CONST CCW = 2"] {
-        assert!(matches!(meaning(line), Meaning::Comment), "{line}");
+        assert!(matches!(meaning(line), Meaning::Faulty(Fault::Command)), "{line}");
     }
     // They belong to their file: neither the files it uses nor other open ones know them.
     let library = library(&[(Layer::Official, "parts/a.dat", "2 24 w 0 0 1 0 0\n2 24 0 0 0 1 0 0")]);

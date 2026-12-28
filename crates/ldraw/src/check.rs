@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
@@ -13,6 +13,7 @@ use crate::library::Found;
 use crate::meaning::{Fault, Meaning, Reference, Shape, ShapeKind, tidy};
 use crate::outline::Drawn;
 use crate::solid::Solid;
+use crate::texture::{FoundPicture, TextureLine, picture_files};
 use crate::words::without_exponents;
 use crate::{Colour, Document, FileKey, Library, Line, LineId, Palette};
 
@@ -166,6 +167,8 @@ impl Checks {
         }
         let mut issues = header::check(subject);
         let inverted = self.check_neighbours(subject, &mut issues);
+        self.check_pictures(subject, &mut issues);
+        self.check_order(document, &mut issues);
         self.find_copies(document, &inverted, &mut issues);
         for (line, found) in &self.own {
             issues.extend(found.iter().map(|(kind, detail)| Issue::at(*line, *kind, detail.clone())));
@@ -249,6 +252,53 @@ impl Checks {
         inverted
     }
 
+    /// Finds commands that need others before or behind them: the end of a picture, and the solids that lines work with.
+    fn check_order(&self, document: &Document, issues: &mut Vec<Issue>) {
+        let lines = self.neighbourly.iter().filter_map(|id| Some((document.position(*id)?, document.line(*id)?)));
+        let mut lines: Vec<_> = lines.collect();
+        lines.sort_by_key(|(position, _)| *position);
+        // The line that began a picture for several others, as long as it hasn't ended. A wrong line may have been meant so.
+        let mut open: Option<Option<LineId>> = None;
+        let mut solids: HashSet<&str> = HashSet::new();
+        for (_, line) in lines {
+            match line.meaning() {
+                Meaning::Faulty(Fault::Texture) => open = open.or(Some(None)),
+                Meaning::Texture(command) => match &**command {
+                    TextureLine::Start(_) => open = open.or(Some(Some(line.id()))),
+                    TextureLine::Next(_) => {}
+                    TextureLine::Fallback | TextureLine::End if open.is_none() => {
+                        issues.push(Issue::at(line.id(), IssueKind::Unbegun, Detail::None));
+                    }
+                    TextureLine::Fallback => {}
+                    TextureLine::End => open = None,
+                },
+                Meaning::Solid(solid) => {
+                    let unknown = solid.sources().into_iter().find(|name| !solids.contains(name));
+                    issues.extend(
+                        unknown
+                            .map(|name| Issue::at(line.id(), IssueKind::UnknownSolid, Detail::Text(name.to_owned()))),
+                    );
+                    solids.extend(solid.name());
+                }
+                _ => {}
+            }
+        }
+        issues.extend(open.flatten().map(|line| Issue::at(line, IssueKind::Unended, Detail::None)));
+    }
+
+    /// Finds lines whose pictures nobody has.
+    fn check_pictures(&self, subject: &Subject<'_>, issues: &mut Vec<Issue>) {
+        let lines = self.neighbourly.iter().filter_map(|id| subject.document.line(*id));
+        for (line, name) in picture_files(lines.map(|line| &**line)) {
+            let kind = match subject.library.pictures.find(name) {
+                FoundPicture::Missing => IssueKind::MissingPicture,
+                FoundPicture::Broken => IssueKind::BrokenPicture,
+                FoundPicture::Here(_) | FoundPicture::NotLoaded(_) => continue,
+            };
+            issues.push(Issue::at(line.id(), kind, Detail::Text(name.to_owned())));
+        }
+    }
+
     /// Finds what is wrong with a line, whatever stands around it.
     fn check(&mut self, line: &Line, subject: &Subject<'_>) -> Findings {
         let mut found = Findings::default();
@@ -284,6 +334,9 @@ impl Checks {
             Meaning::InvertNext => found.note(words.len() > 3, IssueKind::CertifiesClipping),
             Meaning::Constant(constant) => found.add(IssueKind::Constant, Detail::Text(constant.name.clone())),
             Meaning::Solid(solid) => {
+                if let Solid::Body { colour, .. } | Solid::Copy { colour, .. } = &**solid {
+                    found.note(!colour.is_some_and(|colour| subject.palette.knows(colour)), IssueKind::Colour);
+                }
                 if let Solid::Compile(name) = &**solid {
                     found.add(IssueKind::UnfinishedSolid, Detail::Text(name.clone()));
                 }
@@ -300,9 +353,8 @@ impl Checks {
             },
             _ => {}
         }
-        let is_own = matches!(words[..], ["0", "!LPE" | "!DATA", ..]);
-        let has_own_issue = matches!(line.meaning(), Meaning::Constant(_) | Meaning::Faulty(Fault::Unnamed));
-        found.note(is_own && !has_own_issue, IssueKind::OwnCommand);
+        let is_own = matches!(words[..], ["0", "!LPE", ..]) && !matches!(line.meaning(), Meaning::Constant(_));
+        found.note(is_own, IssueKind::OwnCommand);
         // Writing out a number that is too large helps nobody.
         let is_usable = !text.trim_start().starts_with('0') && *line.meaning() != Meaning::Faulty(Fault::TooFar);
         found.note(is_usable && without_exponents(text) != text, IssueKind::Exponent);
@@ -318,6 +370,9 @@ impl Checks {
             return found.add(IssueKind::Circular, Detail::None);
         }
         found.note(facts.moved, IssueKind::Moved);
+        if let Some(name) = facts.lacks {
+            return found.add(IssueKind::MissingInside, Detail::Text(name.to_string()));
+        }
         if facts.flat == [true; 3] {
             return found.add(IssueKind::EmptyFile, Detail::None);
         }
@@ -340,7 +395,8 @@ fn depends_on_neighbours(meaning: &Meaning) -> bool {
         | Meaning::Texture(_)
         | Meaning::PictureData(_)
         | Meaning::Backdrop(_)
-        | Meaning::Solid(_) => true,
+        | Meaning::Solid(_)
+        | Meaning::Faulty(Fault::Texture) => true,
         Meaning::Textured(inner) => Drawn::of(inner).is_some(),
         _ => false,
     }
@@ -404,6 +460,7 @@ impl Findings {
             Fault::Flattened => IssueKind::Flattened,
             Fault::Slash => IssueKind::Slash,
             Fault::Texture => IssueKind::Texture,
+            Fault::Command => IssueKind::Command,
             Fault::Unnamed => IssueKind::UnnamedPicture,
         };
         self.add(kind, Detail::None);

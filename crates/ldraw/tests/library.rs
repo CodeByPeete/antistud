@@ -35,7 +35,7 @@ fn every_official_file_is_understood_and_comes_back() {
     for path in &all {
         let bytes = fs::read(path).unwrap();
         let document = Document::read(&bytes);
-        assert!(document.write() == bytes, "{}", path.display());
+        assert!(document.text().as_bytes() == bytes, "{}", path.display());
         lines += document.len();
         faulty.extend(document.lines().filter_map(|line| match line.meaning() {
             Meaning::Faulty(fault) => Some(format!("{fault:?} {}: {}", path.display(), line.text())),

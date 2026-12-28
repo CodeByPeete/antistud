@@ -7,11 +7,11 @@ use std::sync::Arc;
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
 use editor::{
-    Appearance, Command, Done, Editor, NarrowPlace, PartId, Problem, Request, Screen, Settings, Shelves, Viewing, When,
-    command,
+    Appearance, Command, Done, Editor, Home, NarrowPlace, PartId, Problem, Request, Screen, Settings, Shelves, Viewing,
+    When, command,
 };
 use futures_channel::oneshot;
-use ldraw::{Colour, FileKey};
+use ldraw::{Colour, FileKey, Layer, Picture};
 use tools::Setup;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
@@ -428,10 +428,17 @@ impl App {
         soon(async move { self.give(&text).await });
     }
 
-    /// Lets the user choose a picture and shows it behind the part.
+    /// Lets the user choose a picture and shows it behind the part. The project gets a copy, so that it is there again
+    /// the next time.
     async fn choose_picture(self) {
-        if let Some(file) = self.choose(".png").await {
-            self.change(|editor| editor.use_picture(&file.name, &file.content));
+        let Some(file) = self.choose(".png").await else { return };
+        let Some(picture) = Picture::read(&file.content) else {
+            return self.fail(format!("{} can't be shown. Only simple PNG files can", file.name));
+        };
+        let home = Home::picture(Layer::Project, &file.name);
+        let written = self.write_files(&[(home.clone(), file.content)], "The project").await;
+        if self.report_as("The picture can't be kept", written) == Some(true) {
+            self.change(|editor| editor.use_picture(&home, picture));
         }
     }
 

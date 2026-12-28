@@ -1271,6 +1271,7 @@ empty-subparts-more.select-pick	only theirs: line 17	a file that was picked once
 empty_subfiles.problems	only theirs: 19 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
 fulltest.problems	only theirs: 89 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
 fulltest.problems	only theirs: 89 W03	a missing file isn't empty too; the line says already that the file doesn't exist
+data_metacommand.problems	only theirs: 9 W0D	pictures inside of a part are official by now
 fulltest.problems	only theirs: 92 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
 fulltest.problems	only theirs: 92 W03	a missing file isn't empty too; the line says already that the file doesn't exist
 mirror.problems	only theirs: 4 WEF	a missing file isn't empty too; the line says already that the file doesn't exist

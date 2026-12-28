@@ -172,6 +172,7 @@ impl Reader<'_> {
 
     /// The commands of LDPartEditor. A wrong one is a comment unless it draws something.
     fn own(&self, words: &[&str]) -> Meaning {
+        const MISTAKE: Meaning = Meaning::Faulty(Fault::Command);
         let Some((command, rest)) = words.split_first() else { return Meaning::Comment };
         match *command {
             "VERTEX" => {
@@ -184,13 +185,12 @@ impl Reader<'_> {
                 self.shape(kind, rest)
                     .unwrap_or_else(|fault| Meaning::Faulty(if fault == Fault::Colour { fault } else { Fault::Number }))
             }
-            "PNG" => self.backdrop(rest).map_or(Meaning::Comment, |picture| Meaning::Backdrop(Box::new(picture))),
-            "CONST" => self.constant(rest).map_or(Meaning::Comment, |constant| Meaning::Constant(Box::new(constant))),
+            "PNG" => self.backdrop(rest).map_or(MISTAKE, |picture| Meaning::Backdrop(Box::new(picture))),
+            "CONST" => self.constant(rest).map_or(MISTAKE, |constant| Meaning::Constant(Box::new(constant))),
             _ => {
                 let Some(solid) = command.strip_prefix("CSG_") else { return Meaning::Comment };
                 let words: Vec<&str> = std::iter::once(solid).chain(rest.iter().copied()).collect();
-                Solid::parse(&words, |word| self.number(word))
-                    .map_or(Meaning::Comment, |solid| Meaning::Solid(Box::new(solid)))
+                Solid::parse(&words, |word| self.number(word)).map_or(MISTAKE, |solid| Meaning::Solid(Box::new(solid)))
             }
         }
     }

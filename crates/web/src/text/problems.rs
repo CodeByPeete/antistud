@@ -8,7 +8,7 @@ use tools::counted;
 
 use super::looks::level;
 use super::show;
-use crate::app::use_app;
+use crate::app::{soon, use_app};
 use crate::controls::Icon;
 
 /// How many problems of a kind are shown at first, and how many more each time.
@@ -117,6 +117,10 @@ fn Problem(issue: Issue) -> Element {
                 Icon { name: "problem" }
                 small { "{number}" }
                 span { "{issue.words(document)}" }
+            }
+            // A page can't look into the folder of a part by itself.
+            if issue.kind == IssueKind::MissingFile {
+                button { class: "text-action", title: "If this device has it", onclick: move |_| soon(app.open()), "Choose it" }
             }
             FixButton { issues: vec![issue.clone()] }
         }

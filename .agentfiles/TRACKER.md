@@ -1,28 +1,5 @@
 # Tracker
 
-## Files that aren't what they claim are taken
-
-Binary and UTF-16 text, any file as STL, broken pictures and a damaged library are accepted, shown as garbage or stay broken.
-
-- **Tags:** bug
-- **Class:** an outside resource is taken for granted
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/ldraw/src/document.rs`, `crates/editor/src/project/stl.rs`, `crates/web/src/library.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: files-9, files-10, make-4, make-6, make-20, whole-10, text-6
-
-## Checks miss or wrongly report problems
-
-A missing file inside a subpart, a wrong name, wrong solids and unclosed blocks aren't reported; the official `!DATA` is, and its repair destroys the picture.
-
-- **Tags:** bug
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/ldraw/src/check.rs`, `crates/cli/src/desk.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl`: text-5, text-8, whole-5, whole-6, make-19, files-7
-
 ## Some tools make wrong shapes
 
 Extruding across a plane, T-shaped lines, turning dented pairs, subdividing small quads and some generated primitives give doubled, turned or differing shapes.
@@ -80,6 +57,29 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Area:** `.gitignore`, history
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
+
+## Files that aren't what they claim are taken
+
+Binary and UTF-16 text, any file as STL, broken pictures and a damaged library are accepted, shown as garbage or stay broken.
+
+- **Tags:** bug
+- **Class:** an outside resource is taken for granted
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/ldraw/src/document.rs`, `crates/editor/src/project/stl.rs`, `crates/web/src/library.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: files-9, files-10, make-4, make-6, make-20, whole-10, text-6
+
+## Checks miss or wrongly report problems
+
+A missing file inside a subpart, a wrong name, wrong solids and unclosed blocks aren't reported; the official `!DATA` is, and its repair destroys the picture.
+
+- **Tags:** bug
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/ldraw/src/check.rs`, `crates/cli/src/desk.rs`
+- **Opened:** 2026-12-28 at 8199348
+- **Evidence:** `.agentfiles/findings/findings.jsonl`: text-5, text-8, whole-5, whole-6, make-19, files-7
 
 ## Texts and colours of the original's settings can't all be chosen
 

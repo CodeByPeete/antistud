@@ -1,9 +1,9 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::Cursor;
 use std::sync::Arc;
 
 use crate::library::normalized;
-use crate::{Document, FileKey, Layer, Meaning, Outline};
+use crate::{Document, FileKey, Layer, Line, Meaning, TextureLine};
 
 /// The most pixels that are read, so that a small file can't fill the memory.
 const MOST_PIXELS: u64 = 1 << 26;
@@ -39,6 +39,27 @@ impl Picture {
     }
 }
 
+/// The names of the picture files that some lines need, for surfaces and for the background. Pictures inside of the part
+/// need no file, wherever they are in it.
+pub(crate) fn picture_files<'a>(lines: impl IntoIterator<Item = &'a Line>) -> Vec<(&'a Line, &'a str)> {
+    let (mut inside, mut on_surfaces, mut behind) = (HashSet::new(), Vec::new(), Vec::new());
+    for line in lines {
+        match line.meaning() {
+            Meaning::PictureData(name) => drop(inside.insert(&**name)),
+            Meaning::Texture(command) => {
+                if let TextureLine::Start(on) | TextureLine::Next(on) = &**command {
+                    on_surfaces.extend(std::iter::once(&on.picture).chain(&on.gloss).map(|name| (line, &**name)));
+                }
+            }
+            Meaning::Backdrop(backdrop) => behind.push((line, &*backdrop.path)),
+            _ => {}
+        }
+    }
+    on_surfaces.retain(|(_, name)| !inside.contains(name));
+    on_surfaces.append(&mut behind);
+    on_surfaces
+}
+
 /// What a search for a picture found.
 #[derive(Clone, Debug)]
 pub enum FoundPicture {
@@ -46,7 +67,9 @@ pub enum FoundPicture {
     Here(Arc<Picture>),
     /// It exists, but has to be loaded first.
     NotLoaded(FileKey),
-    /// No layer has it, or it is broken.
+    /// It exists, but can't be shown.
+    Broken,
+    /// No layer has it.
     Missing,
 }
 
@@ -104,7 +127,7 @@ impl Pictures {
                     match self.files.get(&file) {
                         Some(Known::Loaded(picture)) => return FoundPicture::Here(Arc::clone(picture)),
                         Some(Known::Listed) => return FoundPicture::NotLoaded(file),
-                        Some(Known::Broken) => return FoundPicture::Missing,
+                        Some(Known::Broken) => return FoundPicture::Broken,
                         None => {}
                     }
                 }
@@ -113,19 +136,11 @@ impl Pictures {
         FoundPicture::Missing
     }
 
-    /// The pictures that have to be loaded to show a file: those of its textures and of its background.
-    pub(crate) fn wanted_by(&self, document: &Document, outline: &Outline) -> Vec<FileKey> {
-        let textures = outline.textures.iter();
-        let names = textures.flat_map(|texture| std::iter::once(&texture.picture).chain(&texture.gloss));
-        let names = names.filter(|name| !outline.pictures.contains_key(name.as_str()));
-        let backdrops = document.lines().filter_map(|line| match line.meaning() {
-            Meaning::Backdrop(backdrop) => Some(&backdrop.path),
-            _ => None,
-        });
-        let not_loaded = names.chain(backdrops).filter_map(|name| match self.find(name) {
+    /// The pictures that have to be loaded to show a file.
+    pub(crate) fn wanted_by(&self, document: &Document) -> impl Iterator<Item = FileKey> {
+        document.picture_files().into_iter().filter_map(|name| match self.find(name) {
             FoundPicture::NotLoaded(file) => Some(file),
             _ => None,
-        });
-        not_loaded.collect()
+        })
     }
 }

@@ -16,7 +16,7 @@ const DEEPEST: usize = 200;
 const MOST_PLACES: usize = 10_000;
 
 /// What matters to the lines that refer to a file.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Facts {
     /// Along which axes it has no size. All three mean that it draws nothing.
     pub flat: [bool; 3],
@@ -24,6 +24,8 @@ pub(crate) struct Facts {
     pub moved: bool,
     /// Whether it, or a file in it, is part of itself or of the part that is checked.
     pub circular: bool,
+    /// A file that it, or a file in it, needs and nobody has.
+    pub lacks: Option<Arc<str>>,
 }
 
 /// What is known about files, so that each is looked at once.
@@ -35,12 +37,13 @@ impl KnownFiles {
     /// part inwards.
     pub fn facts(&mut self, name: &str, library: &Library, path: &mut Vec<FileKey>) -> Option<Facts> {
         let Found::Here(file, definition) = library.find(name) else { return None };
-        let mut facts = Facts { flat: [true; 3], moved: false, circular: path.len() > DEEPEST || path.contains(&file) };
+        let circular = path.len() > DEEPEST || path.contains(&file);
+        let mut facts = Facts { flat: [true; 3], moved: false, circular, lacks: None };
         if facts.circular {
             return Some(facts);
         }
         if let Some(known) = self.0.get(&file) {
-            return Some(*known);
+            return Some(known.clone());
         }
         facts.moved = is_moved(&definition);
         path.push(file.clone());
@@ -49,14 +52,19 @@ impl KnownFiles {
             Drawn::Shape(_) | Drawn::Solid { .. } => None,
         });
         let names: BTreeSet<&str> = names.collect();
-        for inner in names.into_iter().filter_map(|name| self.facts(name, library, path)) {
-            facts.circular |= inner.circular;
+        for name in names {
+            if let Some(inner) = self.facts(name, library, path) {
+                facts.circular |= inner.circular;
+                facts.lacks = facts.lacks.or(inner.lacks);
+            } else if matches!(library.find(name), Found::Missing) {
+                facts.lacks = Some(name.into());
+            }
         }
         path.pop();
         if !facts.circular {
             facts.flat = [0, 1, 2].map(|axis| is_flat(&definition, library, axis));
         }
-        self.0.insert(file, facts);
+        self.0.insert(file, facts.clone());
         Some(facts)
     }
 }

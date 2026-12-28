@@ -1,16 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use ldraw::{Document, FileKey, Found, Layer, Library, Meaning, TextureLine};
+use ldraw::{Document, FileKey, Found, Layer, Library};
 
 /// What a part needs besides itself.
 #[derive(Clone, Debug, Default)]
 pub struct Needed {
     /// The files it refers to, and those that they refer to.
     pub files: BTreeMap<FileKey, Document>,
-    /// The names of all pictures on surfaces.
-    pub textures: BTreeSet<String>,
-    /// The names of all pictures to draw over.
-    pub backdrops: BTreeSet<String>,
+    /// The names of all picture files, on surfaces and to draw over.
+    pub pictures: BTreeSet<String>,
     /// Files that don't exist or aren't loaded, each with one that needs it.
     pub missing: BTreeMap<String, String>,
 }
@@ -21,17 +19,7 @@ pub fn needed_files(name: &str, part: &Document, library: &Library, wanted: impl
     let mut needed = Needed::default();
     let mut open = vec![(name.to_owned(), part.clone())];
     while let Some((name, document)) = open.pop() {
-        for line in document.lines() {
-            match line.meaning() {
-                Meaning::Texture(texture) => {
-                    if let TextureLine::Start(on) | TextureLine::Next(on) = &**texture {
-                        needed.textures.extend(std::iter::once(on.picture.clone()).chain(on.gloss.clone()));
-                    }
-                }
-                Meaning::Backdrop(backdrop) => drop(needed.backdrops.insert(backdrop.path.clone())),
-                _ => {}
-            }
-        }
+        needed.pictures.extend(document.picture_files().into_iter().map(str::to_owned));
         for reference in document.references() {
             match library.find(&reference.name) {
                 Found::Here(file, definition) if wanted(file.layer) && !needed.files.contains_key(&file) => {

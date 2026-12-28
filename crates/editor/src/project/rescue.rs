@@ -81,9 +81,9 @@ impl Safety {
     async fn keep_all<S: Store>(&self, id: PartId, part: &Unsaved, store: &S) -> Result<Kept, StoreError> {
         let old = beginning_with(store, &format!("{}/{}-", self.session, id.0)).await?;
         let round = old.iter().filter_map(|path| Some(numbers(path)?[1] + 1)).max().unwrap_or_default();
-        let begun = part.filing.begun.write();
+        let begun = part.filing.begun.text();
         let about = json(&(&part.project, &part.filing.home, &part.filing.file, begun.len()))?;
-        let content = [&about, &b"\n"[..], &begun, &part.document.write()].concat();
+        let content = [&about, &b"\n"[..], begun.as_bytes(), part.document.text().as_bytes()].concat();
         store.write(&self.path(id, round, 0), &content).await?;
         remove_all(store, old).await?;
         Ok(Kept { part: part.clone(), round, changes: 0 })

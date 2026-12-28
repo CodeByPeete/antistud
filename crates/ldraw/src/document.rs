@@ -11,6 +11,7 @@ use crate::meaning::{Meaning, Shape};
 use crate::outline::Drawn;
 use crate::parse::{Constants, names_constants, parse};
 use crate::positions::Positions;
+use crate::texture::picture_files;
 use crate::texture::{BLOCK_END, TextureLine, beginning_block};
 
 /// Names one line for as long as it exists, wherever it moves and however its text changes.
@@ -111,17 +112,6 @@ impl Ending {
     }
 }
 
-/// How characters are stored in the file.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-enum Encoding {
-    #[default]
-    Utf8,
-    /// With a mark in front.
-    MarkedUtf8,
-    /// One byte per character, in files older than UTF-8.
-    Latin1,
-}
-
 /// Where new lines go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Place {
@@ -220,7 +210,6 @@ pub struct Document {
     lines: Shared<Arc<Line>>,
     positions: Arc<OnceLock<Positions>>,
     next: u64,
-    encoding: Encoding,
 }
 
 /// A [`Document`] on its way to another program.
@@ -228,13 +217,12 @@ pub struct Document {
 struct Sent {
     lines: Vec<SentLine>,
     next: u64,
-    encoding: Encoding,
 }
 
 impl From<Document> for Sent {
     fn from(document: Document) -> Self {
         let lines = document.lines.iter().map(|line| (line.id, line.text().into(), line.ending)).collect();
-        Self { lines, next: document.next, encoding: document.encoding }
+        Self { lines, next: document.next }
     }
 }
 
@@ -243,7 +231,7 @@ impl From<Sent> for Document {
         let mut constants = Constants::default();
         let line = |(id, text, ending): (_, Box<str>, _)| Arc::new(Line::new(id, &text, ending, &mut constants));
         let lines = sent.lines.into_iter().map(line).collect();
-        Self { lines, positions: Arc::default(), next: sent.next, encoding: sent.encoding }
+        Self { lines, positions: Arc::default(), next: sent.next }
     }
 }
 
@@ -262,27 +250,17 @@ impl PartialEq for Document {
 }
 
 impl Document {
-    /// Reads a file. Everything is accepted; [`Document::write`] gives back the same bytes.
-    pub fn read(bytes: &[u8]) -> Self {
-        let (encoding, text) = match bytes.strip_prefix(b"\xEF\xBB\xBF") {
-            Some(rest) if std::str::from_utf8(rest).is_ok() => (Encoding::MarkedUtf8, String::from_utf8_lossy(rest)),
-            _ => match std::str::from_utf8(bytes) {
-                Ok(text) => (Encoding::Utf8, Cow::Borrowed(text)),
-                Err(_) => (Encoding::Latin1, Cow::Owned(bytes.iter().map(|byte| char::from(*byte)).collect())),
-            },
-        };
-        Self { encoding, ..Self::parse(&text) }
+    /// Reads a file that somebody wants to work on. Nothing if it isn't text.
+    pub fn open(bytes: &[u8]) -> Option<Self> {
+        let document = Self::read(bytes);
+        // No text has this character, and nearly every other file does.
+        let is_text = document.lines().all(|line| !line.text().contains('\0'));
+        is_text.then_some(document)
     }
 
-    /// The bytes of the file.
-    pub fn write(&self) -> Vec<u8> {
-        let text = self.text();
-        match self.encoding {
-            Encoding::Utf8 => text.into_bytes(),
-            Encoding::MarkedUtf8 => [b"\xEF\xBB\xBF", text.as_bytes()].concat(),
-            Encoding::Latin1 if text.chars().all(|c| u32::from(c) < 256) => text.chars().map(|c| c as u8).collect(),
-            Encoding::Latin1 => text.into_bytes(),
-        }
+    /// Reads a file. Everything is accepted.
+    pub fn read(bytes: &[u8]) -> Self {
+        Self::parse(&decoded(bytes))
     }
 
     /// Reads text with any kind of line breaks.
@@ -308,7 +286,7 @@ impl Document {
         if let [.., before, last] = lines.as_mut_slice() {
             Arc::make_mut(last).ending = before.ending;
         }
-        Self { next: lines.len() as u64, lines: lines.into(), positions: Arc::default(), encoding: Encoding::Utf8 }
+        Self { next: lines.len() as u64, lines: lines.into(), positions: Arc::default() }
     }
 
     /// The whole text.
@@ -337,6 +315,11 @@ impl Document {
     /// Whether there is no text at all.
     pub fn is_empty(&self) -> bool {
         self.lines.len() == 1 && self.lines[0].text().is_empty()
+    }
+
+    /// The names of the picture files that the part needs, for surfaces and for the background.
+    pub fn picture_files(&self) -> Vec<&str> {
+        picture_files(self.lines().map(|line| &**line)).into_iter().map(|(_, name)| name).collect()
     }
 
     /// The line at a position, counted from 0.
@@ -724,4 +707,21 @@ impl Line {
     pub(crate) fn saying(&self, text: &str) -> Self {
         Self::new(self.id, text, self.ending, &mut Constants::default())
     }
+}
+
+/// The text in a file: UTF-8, or UTF-16 with a mark in front as some programs for Windows write it. Anything else is older
+/// than both and has one byte for each character.
+fn decoded(bytes: &[u8]) -> Cow<'_, str> {
+    let wide = |rest: &[u8], unit: fn([u8; 2]) -> u16| {
+        let (pairs, odd) = rest.as_chunks::<2>();
+        let units: Vec<u16> = pairs.iter().map(|pair| unit(*pair)).collect();
+        String::from_utf16(&units).ok().filter(|_| odd.is_empty()).map(Cow::Owned)
+    };
+    let text = match bytes {
+        [0xEF, 0xBB, 0xBF, rest @ ..] => std::str::from_utf8(rest).ok().map(Cow::Borrowed),
+        [0xFF, 0xFE, rest @ ..] => wide(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => wide(rest, u16::from_be_bytes),
+        _ => std::str::from_utf8(bytes).ok().map(Cow::Borrowed),
+    };
+    text.unwrap_or_else(|| bytes.iter().map(|byte| char::from(*byte)).collect())
 }

@@ -14,7 +14,7 @@ use crate::meaning::{Facing, Fault, Meaning, Reference, Shape, ShapeKind, lost_a
 use crate::outline::Drawn;
 use crate::parse::{is_flat, placement};
 use crate::words::{numbers, with_words, without_exponents};
-use crate::{Change, Colour, Document, Edit, HeaderField, Line, LineId, Point};
+use crate::{Change, Colour, Document, Edit, HeaderField, Line, LineId, Place, Point, TextureLine};
 
 /// The words of a line with the colour and with the name of a file.
 const COLOUR: RangeInclusive<usize> = 1..=1;
@@ -90,6 +90,7 @@ fn repair(issue: &Issue, subject: &Subject<'_>) -> Edit {
         | IssueKind::SamePoints
         | IssueKind::CornersInLine
         | IssueKind::InvertsNothing
+        | IssueKind::Unbegun
         | IssueKind::Copy
         | IssueKind::NeverSeen
         | IssueKind::InliningTrace
@@ -102,6 +103,7 @@ fn repair(issue: &Issue, subject: &Subject<'_>) -> Edit {
             let first = if line.meaning().is_for_next() { position } else { document.start_of(position) };
             return document.splice(first..position + 1, &[]);
         }
+        IssueKind::Unended => return Change::Insert(Place::End, vec![TextureLine::End.to_string()]).into(),
         IssueKind::InvertsFlat => return mirrored(line, document, &issue.detail),
         IssueKind::Constant => return written_out(line, document),
         IssueKind::SameControls

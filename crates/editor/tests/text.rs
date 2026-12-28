@@ -382,7 +382,11 @@ fn every_line_can_be_composed() {
     }
     // What is offered as a whole line is understood as one.
     for line in suggestions(&editor, "").1 {
-        let line = if line.starts_with("0 !TEXMAP") && line.ends_with(' ') { line + "a.png" } else { line };
+        let line = if ["0 !TEXMAP", "0 !LPE PNG"].iter().any(|begin| line.starts_with(begin)) && line.ends_with(' ') {
+            line + "a.png"
+        } else {
+            line
+        };
         let line = if line.starts_with("1 ") { line + "a.dat" } else { line };
         let document = Document::parse(&line);
         assert!(!matches!(document.line_at(0).unwrap().meaning(), ldraw::Meaning::Faulty(_)), "{line}");

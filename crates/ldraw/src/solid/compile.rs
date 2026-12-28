@@ -137,7 +137,7 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
                 continue;
             }
             Solid::Body { form, name, colour, placement } => {
-                let own = Origin { colour: *colour, line: line.id() };
+                let own = Origin { colour: colour.unwrap_or(Colour::MAIN), line: line.id() };
                 let segments =
                     if detail == Detail::Draft { accuracy.segments.min(DRAFT_SEGMENTS) } else { accuracy.segments };
                 let body = match form {
@@ -185,7 +185,11 @@ pub fn compile(document: &Document, detail: Detail) -> Vec<Compiled> {
                 let copy = body.placed(&fine(placement, 1.0));
                 let copy = copy.map(|copy| {
                     copy.marked(|origin| Origin {
-                        colour: if origin.colour == Colour::MAIN { *colour } else { origin.colour },
+                        colour: if origin.colour == Colour::MAIN {
+                            colour.unwrap_or(Colour::MAIN)
+                        } else {
+                            origin.colour
+                        },
                         line: line.id(),
                     })
                 });

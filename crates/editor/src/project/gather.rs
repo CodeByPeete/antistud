@@ -96,7 +96,7 @@ impl<S: Store> Shelves<S> {
         for (file, document) in &needed.files {
             files.entry(self.home(file).usual_path()).or_insert_with(|| file_content(document));
         }
-        for picture in needed.textures.iter().chain(&needed.backdrops) {
+        for picture in &needed.pictures {
             match self.picture(picture).await {
                 Some((path, content)) => drop(files.insert(path, content)),
                 None => drop(needed.missing.insert(picture.clone(), home.name().to_owned())),

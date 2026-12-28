@@ -7,7 +7,8 @@ use std::task::{Context, Poll, Waker};
 
 use editor::{
     Command, Editor, Group, Home, News, OwnColours, Owner, Part, Preference, Problem, Recent, Request, Settings,
-    Shelves, Step, Viewing, WrongName, commands, extract, file_content, needed_files, read_stl, shortcut_target, users,
+    Shelves, Step, Viewing, WrongName, WrongStl, commands, extract, file_content, needed_files, read_stl,
+    shortcut_target, users,
 };
 use ldraw::{
     Author, Colour, Document, FileKey, Kind, LICENCES, Layer, Library, LineId, Pattern, Spread, flatten, spread,
@@ -72,7 +73,7 @@ fn files_are_read_and_written_like_the_original() -> Outcome {
 #[test]
 fn stl_files_become_the_same_triangles() -> Outcome {
     for name in ["text", "numbers"] {
-        let imported = read_stl(&case(&format!("{name}.stl"))?, &format!("{name}.dat"), &ann());
+        let imported = read_stl(&case(&format!("{name}.stl"))?, &format!("{name}.dat"), &ann())?;
         let original = Document::read(&case(&format!("original/{name}.stl.dat"))?);
         let triangles = |document: &Document| -> Vec<Vec<f32>> {
             let words = |line: &str| line.split(' ').map(str::parse).collect::<Result<_, _>>().unwrap_or_default();
@@ -94,12 +95,32 @@ fn stl_files_become_the_same_triangles() -> Outcome {
 
 /// proves: GEB-140
 #[test]
-fn a_damaged_facet_is_left_out_and_counted() {
+fn an_stl_file_that_holds_less_than_it_says_is_refused() -> Outcome {
+    let read = |bytes: &[u8]| read_stl(bytes, "a.dat", &ann());
     let text = "solid a\nfacet\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendfacet\nfacet\nvertex 0 0\nvertex 1 0 0\nendfacet\nendsolid";
-    let imported = read_stl(text.as_bytes(), "a.dat", &ann());
-    assert_eq!((imported.facets, imported.faulty), (1, 1));
-    let short = read_stl(&[0; 84 + 70], "a.dat", &ann());
-    assert_eq!((short.facets, short.faulty), (1, 1));
+    assert_eq!(read(text.as_bytes())?.summary(), "1 triangle, 1 more couldn't be read");
+    let numbers = |begin: &[u8], said: u32, facets: &[[f32; 3]]| {
+        let mut file = begin.to_vec();
+        file.resize(80, b' ');
+        file.extend(said.to_le_bytes());
+        for corner in facets {
+            let numbers = [[0.0; 3], *corner, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+            file.extend(numbers.as_flattened().iter().flat_map(|number| number.to_le_bytes()).chain([0; 2]));
+        }
+        file
+    };
+    let two = numbers(b"solid, but numbers", 2, &[[0.0; 3], [f32::NAN; 3]]);
+    assert_eq!(read(&two)?.summary(), "1 triangle, 1 more couldn't be read");
+    assert_eq!(read(&[&*two, b"\n"].concat())?.facets, 1, "what comes behind means nothing");
+    assert_eq!(read(&numbers(b"", 0, &[[0.0; 3]; 3]))?.facets, 3, "some don't say how many");
+    let wrong = |bytes: &[u8]| read(bytes).err();
+    assert_eq!(wrong(&two[..two.len() - 1]), Some(WrongStl::CutOff { said: 2, there: 1 }));
+    let letters = "hello, I am not a model\n".repeat(20);
+    assert!(matches!(wrong(letters.as_bytes()), Some(WrongStl::CutOff { .. })));
+    for empty in [&b""[..], b"solid", b"\x89PNG", &numbers(b"", 0, &[])] {
+        assert_eq!(wrong(empty), Some(WrongStl::Empty));
+    }
+    Ok(())
 }
 
 /// proves: GEB-059 DLG-110
@@ -452,8 +473,7 @@ fn everything_a_part_needs_is_found() {
     let needed = needed_files("p.dat", &Document::parse(part), editor.library(), |layer| layer == Layer::Project);
     let paths: Vec<&str> = needed.files.keys().map(|file| &*file.path).collect();
     assert_eq!(paths, ["parts/b.dat", "parts/s/a.dat"]);
-    assert_eq!(needed.textures.into_iter().collect::<Vec<_>>(), ["face.png", "shine.png"]);
-    assert_eq!(needed.backdrops.into_iter().collect::<Vec<_>>(), ["sketch.png"]);
+    assert_eq!(needed.pictures.into_iter().collect::<Vec<_>>(), ["face.png", "shine.png", "sketch.png"]);
     // Each missing file is named once, with a file that needs it.
     assert_eq!(needed.missing.into_iter().collect::<Vec<_>>(), [("gone.dat".into(), "parts/s/a.dat".into())]);
     let used_by = users(editor.library(), Layer::Project, &FileKey::new(Layer::Project, "parts/s/a.dat"));
@@ -1022,7 +1042,7 @@ fn stl_files_begin_as_their_programs_like() {
     let facet = "facet\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendfacet";
     for begin in ["\u{FEFF}solid a", "  SOLID a", "Solid"] {
         let imported = read_stl(format!("{begin}\n{facet}\nendsolid").as_bytes(), "a.dat", &ann());
-        assert_eq!((imported.facets, imported.faulty), (1, 0), "{begin}");
+        assert_eq!(imported.map(|imported| (imported.facets, imported.faulty)), Ok((1, 0)), "{begin}");
     }
 }
 

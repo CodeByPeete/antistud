@@ -9,7 +9,7 @@ async (page, url, pictures, start) => {
   const lines = () => page.locator('.cm-line').allTextContents();
   const place = () => page.locator('.place').innerText().then((text) => text.replace(/\s+/g, ' ').trim());
 
-  await openFile('faulty.dat', ['0 Faulty', '0 Name: other.dat', '0 BFC CERTIFY CCW', '4 16 0 0 0 10 0 0 0 10 0 10 10 0', '2 4 0 0 0 10 0 0', '2 4 0 0 0 0 10 0', '1 16 0 0 0 1 0 0 0 1 0 0 0 1 s/3001s01.dat', '1 16 0 0 0 1 0 0 0 1 0 0 0 1 nowhere.dat', '0 !LPE TODO holes', '3 16 0 0 0 10 0 0 0 10 0', '3 16 0 0 0 10 0 0 0 10 0'].join('\n')); await settle(); await page.waitForTimeout(300);
+  await openFile('faulty.dat', ['0 Faulty', '0 Name: faulty.dat', '0 BFC CERTIFY CCW', '4 16 0 0 0 10 0 0 0 10 0 10 10 0', '2 4 0 0 0 10 0 0', '2 4 0 0 0 0 10 0', '1 16 0 0 0 1 0 0 0 1 0 0 0 1 s/3001s01.dat', '1 16 0 0 0 1 0 0 0 1 0 0 0 1 nowhere.dat', '0 !LPE TODO holes', '3 16 0 0 0 10 0 0 0 10 0', '3 16 0 0 0 10 0 0 0 10 0'].join('\n')); await settle(); await page.waitForTimeout(300);
 
   // Marks in the lines. proves: TXT-156 TXT-157 TXT-158 TXT-164 TXT-165
   const mark = (n) => page.evaluate((n) => [...document.querySelectorAll('.cm-line')[n - 1].querySelectorAll('.token-error, .token-warning, .token-hint')].map((found) => found.textContent).join(''), n);
@@ -24,7 +24,7 @@ async (page, url, pictures, start) => {
   await press('Shift+Enter'); is('from the first to the last', await place(), '11 : 25');
   await press('Enter'); await page.getByLabel('Replace with').fill('20 0'); await button('Replace and next'); is('one replaced', (await lines())[3], '4 16 0 0 0 20 0 0 0 10 0 10 10 0'); is('and on', await place(), '4 : 25');
   await button('Replace all'); is('all replaced', (await lines()).filter((line) => line.includes('10 0')), []); await button('Undo', page.locator('.toast')); is('all are one step', (await lines())[3], '4 16 0 0 0 20 0 0 0 10 0 10 10 0');
-  await press('Control+z'); await page.getByLabel('Find', { exact: true }).fill('FAULTY'); await settle(); is('any case', await page.locator('.finder small').innerText(), '1 found'); await button('Aa'); is('the same case', await page.locator('.finder small').innerText(), 'Nothing found');
+  await press('Control+z'); await page.getByLabel('Find', { exact: true }).fill('FAULTY'); await settle(); is('any case', await page.locator('.finder small').innerText(), '2 found'); await button('Aa'); is('the same case', await page.locator('.finder small').innerText(), 'Nothing found');
   await button('Aa'); await page.getByLabel('Find', { exact: true }).fill('10 0'); await settle();
   await page.locator('.cm-line').nth(4).click(); await press('Home'); await press('Shift+ArrowDown'); await press('Shift+End'); await button('In selection'); is('only in the selected lines', await page.locator('.finder small').innerText(), '2 found');
   await page.getByLabel('Find', { exact: true }).focus(); await press('Escape'); is('closed', await page.locator('.finder').count(), 0); is('the text has the keys', await page.evaluate(() => document.activeElement.className.includes('cm-content')), true);
@@ -49,14 +49,14 @@ async (page, url, pictures, start) => {
   await tab(/^Problems/); await button('Uncross', row('Its edges cross')); is('repaired', await row('Its edges cross').count(), 0); is('one less', await count(), '10');
   await row('Edges have colour 24').getByRole('button', { name: 'Select' }).click(); await tab('Text'); is('all of a kind are selected', await page.locator('.line-held').count(), 2);
   await tab(/^Problems/); await button('Use 24, all 2', row('Edges have colour 24')); is('all of a kind are repaired', await count(), '8');
-  await button('Copy'); await page.waitForTimeout(100); is('copied', (await pasted()).includes('line 8     : This file doesn\'t exist'), true);
-  await button('Fix all'); await shot('fixed'); is('the rest is for people', await page.locator('.problem span').allInnerTexts(), ["This file doesn't exist", "Other programs don't know this command", 'To do: holes']);
+  await button('Copy'); await page.waitForTimeout(100); is('copied', (await pasted()).includes('line 8     : This file is neither in the project'), true);
+  await button('Fix all'); await shot('fixed'); is('the rest is for people', await page.locator('.problem span').allInnerTexts(), ['This file is neither in the project nor in the library', "Other programs don't know this command", 'To do: holes']);
   await button('Remove', row('This file')); await button('Done', row('To do')); is('nothing left', await page.locator('.text-panel').innerText(), 'No problems'); await shot('none');
   await button('Show or hide the text'); is('hidden', await page.locator('.app.no-text').count(), 1); await tab('Header'); is('shown again', await page.locator('.app.no-text').count(), 0);
 
   // The header.
   const field = (label) => page.getByLabel(label, { exact: true });
-  is('says what the file says', [await field('Description').inputValue(), await field('File name').inputValue(), await field('Kind').inputValue(), await field('Corner direction').inputValue()], ['Faulty', 'other.dat', 'Unofficial_Part', 'CERTIFY CCW']); await shot('header');
+  is('says what the file says', [await field('Description').inputValue(), await field('File name').inputValue(), await field('Kind').inputValue(), await field('Corner direction').inputValue()], ['Faulty', 'faulty.dat', 'Unofficial_Part', 'CERTIFY CCW']); await shot('header');
   await field('Description').fill('Brick  1 x  1'); await press('Enter'); 
   // proves: WRK-039: any other licence can be written
   const own = page.getByRole('textbox', { name: 'Licence, own text' }), licence = async () => (await field('Licence').evaluate((list) => list.selectedOptions[0].label));
@@ -68,7 +68,7 @@ async (page, url, pictures, start) => {
   // What is typed counts for the commands by keys, even before the field is left.
   await field('Description').fill('Plate'); await press('Control+z'); is('undo takes back what is typed', await field('Description').inputValue(), 'Brick  1 x  1');
   await field('Author').fill(' Ann [ann1] '); await press('Tab'); is('shown as it is written', await field('Author').inputValue(), 'Ann [ann1]');
-  await tab('Text'); is('written into the part', (await lines()).slice(0, 13), ['0 Brick  1 x  1', '0 Name: other.dat', '0 Author: Ann [ann1]', '0 !LDRAW_ORG Unofficial_Part', '0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt', '', '0 BFC CERTIFY CCW', '', '0 !CATEGORY Brick', '0 !KEYWORDS one, two', '0 !KEYWORDS three', '', '4 16 10 0 0 0 0 0 0 10 0 10 10 0']);
+  await tab('Text'); is('written into the part', (await lines()).slice(0, 13), ['0 Brick  1 x  1', '0 Name: faulty.dat', '0 Author: Ann [ann1]', '0 !LDRAW_ORG Unofficial_Part', '0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt', '', '0 BFC CERTIFY CCW', '', '0 !CATEGORY Brick', '0 !KEYWORDS one, two', '0 !KEYWORDS three', '', '4 16 10 0 0 0 0 0 0 10 0 10 10 0']);
   is('still no problems', await page.locator('.tabs sup').count(), 0);
   return done();
 }

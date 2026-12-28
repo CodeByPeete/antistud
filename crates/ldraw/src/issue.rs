@@ -59,7 +59,8 @@ table! {
     Slash "File names have \\ and not /", "E05", Error, Safe("Use \\");
     Circular "This file uses itself", "E01", Error, Loses("Remove");
     Flattened "The matrix leaves nothing of the subpart", "E02", Error, Safe("Restore the lost axis");
-    MissingFile "This file doesn't exist", "E01", Error, Loses("Remove");
+    MissingFile "This file is neither in the project nor in the library", "E01", Error, Loses("Remove");
+    MissingInside "It needs the file {}, which is neither in the project nor in the library", "", Error, Nothing;
     Moved "This file has moved", "E2A", Error, Safe("Use the new file");
     SamePoints "Two of its points are the same", "E0D", Error, Safe("Remove");
     SameControls "Both control points are the same, so it always shows", "E05", Error, Safe("Make it an edge");
@@ -72,10 +73,16 @@ table! {
     InvertsNothing "No subpart follows that it could turn inside out", "E0D", Error, Safe("Remove");
     InvertsFlat "A flat subpart can't be turned inside out", "E0A E0B E0C", Error, Safe("Mirror it instead");
     Texture "The texture command has a mistake", "E99", Error, Nothing;
+    Unended "This has no end. What follows isn't as it should be", "", Error, Safe("End it");
+    Unbegun "Nothing began that this could end", "", Error, Safe("Remove");
+    Command "The command has a mistake", "", Error, Nothing;
+    UnknownSolid "There is no solid {} above", "", Error, Nothing;
     UnnamedPicture "The picture has no name", "E99", Error, Nothing;
     Copy "The same is already on line {}", "E01", Error, Safe("Remove copy");
     NeverSeen "Its control points are on opposite sides, so it never shows", "E01", Error, Safe("Remove");
     InliningTrace "A trace of inlining", "W01", Warning, Safe("Remove");
+    MissingPicture "There is no picture {} here", "", Warning, Nothing;
+    BrokenPicture "The picture {} can't be shown. Only simple PNG files can", "", Warning, Nothing;
     NameWithSpace "The file name has a space", "W01", Warning, Nothing;
     OwnCommand "Other programs don't know this command", "W0D", Warning, Loses("Remove");
     ToDo "To do: {}", "WFF", Warning, Loses("Done");
@@ -102,6 +109,7 @@ table! {
     ReleasedUnofficial "An unofficial part belongs to no release", "H32", Hint, Safe("Take it out");
     KindUnlikeName "The kind doesn't go with the file name", "H33", Hint, Safe("Change the kind");
     NameUnlikeKind "The file name doesn't go with the kind", "H34", Hint, Safe("Change the name");
+    NameUnlikeFile "The file has another name, {}", "", Hint, Safe("Use it");
     Tilde "The title of a subpart begins with one ~", "HD3", Hint, Safe("Use one ~");
     Misplaced "The {} stands in the wrong place", "H12 H22 H34 H42 H52 H62 H72 H82 H92 H94 HA2 HB2", Hint,
         Safe("Put in order");

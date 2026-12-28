@@ -79,6 +79,12 @@ pub enum Problem {
     Tool(Refusal),
     /// A file or a project can't have this name.
     Name(WrongName),
+    /// Neither the project nor a library has this file.
+    NoFile(String),
+    /// This file is still on its way.
+    NotLoaded(String),
+    /// This file is a part of itself.
+    UsesItself(String),
     /// There is a file with this name already.
     NameTaken(String),
     /// Only the capitals of the name would be others.
@@ -111,6 +117,9 @@ impl fmt::Display for Problem {
             Self::NoName => out.write_str("Enter your name in the settings first"),
             Self::Tool(refusal) => refusal.fmt(out),
             Self::Name(wrong) => wrong.fmt(out),
+            Self::NoFile(name) => write!(out, "{name} is neither in the project nor in the library"),
+            Self::NotLoaded(name) => write!(out, "{name} is still being fetched. Try again in a moment"),
+            Self::UsesItself(name) => write!(out, "{name} uses itself, so it has no end"),
             Self::NameTaken(name) => write!(out, "There is a file with the name {name} already"),
             Self::OnlyCapitals => {
                 out.write_str("Many computers take names that differ only in capitals for the same. Choose another one")

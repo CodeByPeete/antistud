@@ -139,7 +139,7 @@ fn zeros_of_any_scale_change_nothing() {
 }
 
 #[test]
-fn gives_the_nearest_short_float() {
+fn gives_the_nearest_floats() {
     let mut state = 1_u64;
     let mut random = || {
         state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
@@ -153,6 +153,14 @@ fn gives_the_nearest_short_float() {
         let long = Decimal::new(i128::from(random()) * i128::from(random()), (random() % 60) as i32 - 5);
         for number in [middle, middle + trace, middle - trace, long, -long] {
             assert_eq!(number.to_f32(), number.to_string().parse().unwrap(), "{number}");
+            assert_eq!(number.to_f64(), number.to_string().parse().unwrap(), "{number}");
+        }
+        // The same for long floats. Those that are this large have a middle that is exact with 38 digits.
+        let low = f64::from_bits((random() % (60 << 52)) + (1063 << 52));
+        let middle = Decimal::from_f64(low) + Decimal::from_f64((low.next_up() - low) / 2.0);
+        let trace = Decimal::new(1, 36 - low.log10() as i32);
+        for number in [middle, middle + trace, middle - trace, -middle - trace] {
+            assert_eq!(number.to_f64(), number.to_string().parse().unwrap(), "{number}");
         }
     }
 }

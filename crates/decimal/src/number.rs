@@ -113,7 +113,21 @@ impl Decimal {
                 return if self.scale >= 0 { mantissa / power } else { mantissa * power };
             }
         }
-        self.reparsed()
+        self.divided().unwrap_or_else(|| self.reparsed())
+    }
+
+    /// The nearest 64-bit float, unless that takes more than a division with twice the digits of a float.
+    fn divided(self) -> Option<f64> {
+        // Everything is calculated to at least 100 bits.
+        const DOUBT: f64 = 1.0 / (1u128 << 98) as f64;
+        let (above, above_rest) = split(self.mantissa);
+        let (below, below_rest) = *SPLIT_POWERS.get(usize::try_from(self.scale).ok()?)?;
+        let near = above / below;
+        let (product, product_rest) = exact_product(near, below);
+        let rest = (above - product) - product_rest + (above_rest - near * below_rest);
+        let (rest, doubt) = (rest / below, near.abs() * DOUBT);
+        let [least, most] = [near + (rest - doubt), near + (rest + doubt)];
+        (least == most).then_some(near + rest)
     }
 
     /// The nearest 32-bit float.
@@ -304,6 +318,34 @@ const FLOAT_POWERS: [f64; CAPACITY as usize + 1] = [
     1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20,
     1e21, 1e22, 1e23, 1e24, 1e25, 1e26, 1e27, 1e28, 1e29, 1e30, 1e31, 1e32, 1e33, 1e34, 1e35, 1e36, 1e37, 1e38,
 ];
+
+/// The nearest float, and the one nearest to what it lacks.
+const fn split(number: i128) -> (f64, f64) {
+    let near = number as f64;
+    (near, (number - near as i128) as f64)
+}
+
+/// The powers of ten, each in two floats.
+const SPLIT_POWERS: [(f64, f64); POWERS_OF_TEN.len()] = {
+    let mut powers = [(0.0, 0.0); POWERS_OF_TEN.len()];
+    let mut at = 0;
+    while at < powers.len() {
+        powers[at] = split(POWERS_OF_TEN[at]);
+        at += 1;
+    }
+    powers
+};
+
+/// A product of two floats and what it lacks, as Veltkamp and Dekker found.
+fn exact_product(a: f64, b: f64) -> (f64, f64) {
+    let halves = |number: f64| {
+        let wide = number * ((1u32 << 27) + 1) as f64;
+        let high = wide - (wide - number);
+        (high, number - high)
+    };
+    let (product, (a_high, a_low), (b_high, b_low)) = (a * b, halves(a), halves(b));
+    (product, a_low * b_low - (((product - a_high * b_high) - a_low * b_high) - a_high * b_low))
+}
 
 fn power_of_ten(exponent: u32) -> Option<i128> {
     POWERS_OF_TEN.get(exponent as usize).copied()

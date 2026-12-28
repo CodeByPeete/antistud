@@ -272,6 +272,11 @@ fn is_valid(field: HeaderField, value: &str) -> bool {
     }
 }
 
+/// The name at the end of a path.
+fn bare(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or_default()
+}
+
 /// Finds what is wrong with the header.
 pub(crate) fn check(subject: &Subject<'_>) -> Vec<Issue> {
     let header = Header::read(subject.document);
@@ -304,6 +309,12 @@ pub(crate) fn check(subject: &Subject<'_>) -> Vec<Issue> {
             add(IssueKind::HistoryOrder, Detail::None);
         }
         last = last.max(Some(field));
+    }
+    if let Some(name) = header.main(HeaderField::Name).filter(|name| is_valid(HeaderField::Name, &name.value)) {
+        let file = bare(subject.name).to_lowercase();
+        if !file.is_empty() && bare(&name.value).to_lowercase() != file {
+            issues.push(Issue::at(name.line, IssueKind::NameUnlikeFile, Detail::Text(file)));
+        }
     }
     let Some((entry, kind)) = header.main(HeaderField::Kind).and_then(|entry| Some((entry, Kind::read(&entry.value)?)))
     else {
@@ -340,14 +351,13 @@ pub(crate) fn repair(issue: &Issue, subject: &Subject<'_>) -> Edit {
     let kind = value(HeaderField::Kind);
     let folder = Kind::read(kind).map_or("", |kind| kind.base.folder());
     let named = || Base::of_name(value(HeaderField::Name), subject.file).unwrap_or(Base::Part).words();
-    let bare = |path: &str| path.rsplit(['/', '\\']).next().unwrap_or_default().to_owned();
     let (field, text) = match (issue.kind, &issue.detail) {
         (IssueKind::Missing | IssueKind::Invalid, Detail::Field(field)) => {
             let author = subject.author;
             let usual = match field {
                 HeaderField::Name => {
                     let name = bare(subject.name);
-                    let stem = name.rsplit_once('.').map_or(&*name, |(stem, _)| stem).to_lowercase();
+                    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem).to_lowercase();
                     format!("{folder}{}.dat", if stem.is_empty() { "new" } else { &stem })
                 }
                 HeaderField::Author if author.to_string().is_empty() => return Edit::default(),
@@ -368,6 +378,10 @@ pub(crate) fn repair(issue: &Issue, subject: &Subject<'_>) -> Edit {
         (IssueKind::KindUnlikeName, _) => {
             let word = kind.strip_prefix(UNOFFICIAL).unwrap_or(kind).split(' ').next().unwrap_or_default();
             (HeaderField::Kind, kind.replacen(word, named(), 1))
+        }
+        (IssueKind::NameUnlikeFile, Detail::Text(file)) => {
+            let written = value(HeaderField::Name);
+            (HeaderField::Name, format!("{}{file}", written.strip_suffix(bare(written)).unwrap_or_default()))
         }
         (IssueKind::NameUnlikeKind, _) => (HeaderField::Name, format!("{folder}{}", bare(value(HeaderField::Name)))),
         (IssueKind::Tilde, _) => {

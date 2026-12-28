@@ -12,10 +12,18 @@ pub struct Home {
     pub path: String,
 }
 
+/// The folder of picture files in a layer.
+const PICTURES: &str = "parts/textures";
+
 impl Home {
     /// The place of a file with this name and kind.
     pub fn new(layer: Layer, kind: Kind, name: &str) -> Self {
         Self { layer, path: kind.path(name) }
+    }
+
+    /// The place of a picture file with this name.
+    pub fn picture(layer: Layer, name: &str) -> Self {
+        Self { layer, path: format!("{PICTURES}/{name}") }
     }
 
     /// How others find it.

@@ -18,7 +18,9 @@ fn code(issue: &Issue, document: &Document) -> Option<String> {
         Detail::Axis(axis) => codes[axis],
         _ => codes[0],
     };
-    let is_recorded = issue.kind.severity() != Severity::Hint
+    // The original doesn't look for what has no code.
+    let is_recorded = !code.is_empty()
+        && issue.kind.severity() != Severity::Hint
         && !matches!(
             issue.kind,
             IssueKind::Copy | IssueKind::InvertsNothing | IssueKind::InvertsFlat | IssueKind::NeverSeen
@@ -73,6 +75,10 @@ struct Bench {
     limits: Limits,
 }
 
+/// One red point.
+const PICTURE: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x02\0\0\0\x90wS\xde\0\0\0\x0c\
+    IDATx\x9cc\xf8\xcf\xc0\0\0\x03\x01\x01\0\xc9\xfe\x92\xef\0\0\0\0IEND\xaeB`\x82";
+
 const HEADER: &str = "0 Title\n0 Name: a.dat\n0 Author: Me [me]\n0 !LDRAW_ORG Unofficial_Part
 0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt\n\n0 BFC CERTIFY CCW\n";
 
@@ -87,10 +93,15 @@ impl Bench {
             ("parts/uses-old.dat", "0 Uses\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 old.dat"),
             ("parts/old.dat", "0 ~Moved to older\n1 16 1 0 0 0 0 1 0 1 0 -1 0 0 older.dat"),
             ("parts/older.dat", "0 ~Moved to box\n1 4 0 2 0 1 0 0 0 1 0 0 0 1 box.dat"),
+            ("parts/lacks.dat", "0 Lacks\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 lacking.dat"),
+            ("parts/lacking.dat", "0 Lacks\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 gone.dat"),
             ("parts/ring.dat", "0 Ring\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 ring2.dat"),
             ("parts/ring2.dat", "0 Ring\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 ring.dat"),
         ] {
             library.insert(FileKey::new(Layer::Official, name), Document::parse(text));
+        }
+        for (name, bytes) in [("a.png", PICTURE), ("broken.png", b"\x89PNG")] {
+            library.fill(FileKey::new(Layer::Project, name), bytes);
         }
         let colour = |name, code, value| format!("0 !COLOUR {name} CODE {code} VALUE #{value} EDGE #000000\n");
         let colours = [
@@ -203,6 +214,11 @@ const LINES: &[(&str, &[IssueKind], &str)] = {
             "1 16 0 0 0 1 0 0 0 -1 0 0 0 1 flat.dat"),
         ("0 !TEXMAP START PLANAR 0 0", &[Texture], "0 !TEXMAP START PLANAR 0 0"),
         ("0 !DATA", &[UnnamedPicture], "0 !DATA"),
+        ("0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 1 0 broken.png GLOSSMAP none.png\n3 16 0 0 0 1 0 0 0 1 0",
+            &[MissingPicture, BrokenPicture],
+            "0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 1 0 broken.png GLOSSMAP none.png\n3 16 0 0 0 1 0 0 0 1 0"),
+        ("0 !LPE PNG 0 0 0 0 0 0 1 1 none.png\n0 !LPE PNG 0 0 0 0 0 0 1 1 C:\\x\\a.png",
+            &[MissingPicture, OwnCommand, OwnCommand], ""),
         // TXT-200 TXT-201 FMT-043 TXT-212
         ("0 // Inlined: a.dat", &[InliningTrace], ""),
         ("1 16 0 0 0 1 0 0 0 1 0 0 0 1 box 2.dat", &[MissingFile, NameWithSpace], ""),
@@ -220,14 +236,27 @@ const LINES: &[(&str, &[IssueKind], &str)] = {
         ("0 / a note", &[CommentStroke], "0 // a note"),
         ("2 0 1 0 0 1 0 1", &[EdgeColour], "2 24 1 0 0 1 0 1"),
         ("3 24 0 0 0 1 0 0 0 1 0", &[FaceColour], "3 16 0 0 0 1 0 0 0 1 0"),
-        ("0 !LPE CSG_COMPILE a", &[OwnCommand, UnfinishedSolid], ""),
+        ("0 !LPE CSG_CUBOID a 16 0 0 0 1 0 0 0 1 0 0 0 1\n0 !LPE CSG_COMPILE a",
+            &[OwnCommand, OwnCommand, UnfinishedSolid], ""),
+        ("0 !LPE CSG_CUBOID a red 0 0 0 1 0 0 0 1 0 0 0 1\n0 !LPE CSG_UNIOM a a b",
+            &[Colour, OwnCommand, Command, OwnCommand], ""),
+        ("0 !LPE CSG_QUAD a 4 0 0 0 1 0 0 0 1 0 0 0 1\n0 !LPE CSG_UNION a none b\n0 !LPE CSG_COMPILE b",
+            &[OwnCommand, UnknownSolid, OwnCommand, OwnCommand, UnfinishedSolid], ""),
         // FMT-086 TXT-238: what draws the same, in any turn but not in the other direction.
         ("2 24 0 0 0 1 0 0\n2 4 1 0 0 0 0 0", &[Copy, EdgeColour], "2 24 0 0 0 1 0 0"),
         ("3 16 0 0 0 1 0 0 0 1 0\n3 16 1 0 0 0 1 0 0 0 0\n3 16 0 1 0 1 0 0 0 0 0", &[Copy],
             "3 16 0 0 0 1 0 0 0 1 0\n3 16 0 1 0 1 0 0 0 0 0"),
         ("1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat\n1 4 0 0 0 1.0 0 0 0 1 0 0 0 1 box.dat", &[Copy],
             "1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat"),
-        ("0 !TEXMAP END\n0 // same\n0 !TEXMAP END", &[Copy], "0 !TEXMAP END\n0 // same"),
+        ("0 !TEXMAP FALLBACK\n0 // same\n0 !TEXMAP FALLBACK", &[Unbegun, Unbegun, Copy], "0 // same"),
+        // A picture for several lines ends somewhere, and nothing else can be ended.
+        ("0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 a.png\n3 16 0 0 0 1 0 0 0 1 0", &[Unended],
+            "0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 a.png\n3 16 0 0 0 1 0 0 0 1 0\n0 !TEXMAP END"),
+        ("0 !TEXMAP START PLANAR 0 0\n0 !TEXMAP END", &[Texture], "0 !TEXMAP START PLANAR 0 0\n0 !TEXMAP END"),
+        // Pictures inside of a part are official.
+        ("0 !DATA a\n0 !: aGVsbG8=", &[], "0 !DATA a\n0 !: aGVsbG8="),
+        // What a file lacks, the part lacks too.
+        ("1 16 0 0 0 1 0 0 0 1 0 0 0 1 lacks.dat", &[MissingInside], "1 16 0 0 0 1 0 0 0 1 0 0 0 1 lacks.dat"),
         // What was only for a line goes with it, so that it doesn't change the next one.
         ("0 BFC INVERTNEXT\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 none.dat\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat",
             &[MissingFile], "1 16 0 0 0 1 0 0 0 1 0 0 0 1 box.dat"),
@@ -383,25 +412,37 @@ const HEADERS: &[(&str, &[IssueKind], &str)] = {
 0 !LDRAW_ORG Unofficial_Part
 0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt
 0 BFC CERTIFY CCW"),
+        // The name of the file counts, wherever it is.
+        ("0 Side
+0 Name: 8\\b.dat
+0 Author: Ann
+0 !LDRAW_ORG Unofficial_8_Primitive
+0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt
+0 BFC NOCERTIFY", &[NameUnlikeFile], "0 Side
+0 Name: 8\\a.dat
+0 Author: Ann
+0 !LDRAW_ORG Unofficial_8_Primitive
+0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt
+0 BFC NOCERTIFY"),
         // Kind, name and title of a subpart have to agree, and an unofficial file has no release.
         ("0 ~~Side
-0 Name: s\\3001s01.dat
+0 Name: s\\a.dat
 0 Author: Ann
 0 !LDRAW_ORG Part Flexible_Section UPDATE 2024-01
 0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt
 0 BFC NOCERTIFY", &[NameUnlikeKind, NotUnofficial, KindUnlikeName], "0 ~~Side
-0 Name: s\\3001s01.dat
+0 Name: s\\a.dat
 0 Author: Ann
 0 !LDRAW_ORG Unofficial_Subpart Flexible_Section
 0 !LICENSE Marked with CC0 1.0 : see CAreadme.txt
 0 BFC NOCERTIFY"),
         ("0 ~~Side
-0 Name: s\\3001s01.dat
+0 Name: s\\a.dat
 0 Author: Ann
 0 !LDRAW_ORG Unofficial_Subpart
 0 !LICENSE Not redistributable : see NonCAreadme.txt
 0 BFC NOCERTIFY", &[Tilde], "0 ~Side
-0 Name: s\\3001s01.dat
+0 Name: s\\a.dat
 0 Author: Ann
 0 !LDRAW_ORG Unofficial_Subpart
 0 !LICENSE Not redistributable : see NonCAreadme.txt

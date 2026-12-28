@@ -1,13 +1,15 @@
 //! Pictures behind the part to draw over. A picture is a line of the part, so the one that is worked on is the one
 //! that is selected.
 
+use std::sync::Arc;
+
 use decimal::Decimal;
-use ldraw::{Backdrop, Change, FileKey, Layer, LineId, Meaning, Place, Point, ShapeKind};
+use ldraw::{Backdrop, Change, Content, LineId, Meaning, Picture, Place, Point, ShapeKind};
 use mesh::{Matrix, Vector};
 use tools::{Kinds, Select, Selection, measure};
 use viewport::Camera;
 
-use crate::{Act, Aim, Editor, Problem, Step, Viewing};
+use crate::{Act, Aim, Editor, Home, Problem, Step, Viewing};
 
 /// A line that shows how long something on a picture really is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -76,9 +78,10 @@ impl Editor {
         self.rewrite(id, &picture.to_string(), step)
     }
 
-    /// Shows a picture file: in the picture that is worked on, or in a new one.
-    pub fn use_picture(&mut self, name: &str, content: &[u8]) -> Result<(), Problem> {
-        self.update_library(|library| library.fill(FileKey::new(Layer::Beside, name), content));
+    /// Shows a picture that is in a file: in the picture that is worked on, or in a new one.
+    pub fn use_picture(&mut self, home: &Home, picture: Picture) -> Result<(), Problem> {
+        let name = home.name();
+        self.update_library(|library| library.insert(home.key(), Content::Picture(Some(Arc::new(picture)))));
         if self.picture().is_some() {
             self.change_picture(Step::New, |picture| name.clone_into(&mut picture.path))
         } else {
@@ -129,7 +132,7 @@ impl Viewing {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, reason = "a test may stop")]
 mod tests {
-    use ldraw::Document;
+    use ldraw::{Document, Layer};
     use viewport::{Area, Frame};
 
     use super::*;
@@ -164,13 +167,19 @@ mod tests {
         let (mut editor, mut viewing) = (Editor::new(), Viewing::default());
         editor.open("a.dat", None, Document::parse("0 A"));
         assert_eq!(editor.run(&mut viewing, "choose-picture").unwrap().request, Some(Request::ChoosePicture));
-        editor.use_picture("Side view.png", &[]).unwrap();
+        let [side, top] = ["Side view.png", "Top.png"].map(|name| Home::picture(Layer::Project, name));
+        let picture = || Picture { width: 1, height: 1, pixels: vec![0; 4] };
+        editor.use_picture(&side, picture()).unwrap();
         assert_eq!(text(&editor), "0 A\n0 !LPE PNG 0 0 0 0 0 0 1 1 Side view.png");
-        editor.use_picture("Top.png", &[]).unwrap();
+        editor.use_picture(&top, picture()).unwrap();
         assert_eq!(editor.picture().unwrap().1.path, "Top.png");
         editor.run(&mut viewing, "undo").unwrap();
         assert_eq!(editor.picture().unwrap().1.path, "Side view.png");
-        assert_eq!(editor.library().pictures.files().count(), 2);
+        assert!(
+            ["Side view.png", "Top.png"]
+                .iter()
+                .all(|name| { matches!(editor.library().pictures.find(name), ldraw::FoundPicture::Here(_)) })
+        );
     }
 
     /// proves: INT-099

@@ -216,6 +216,22 @@ fn a_name_says_where_something_goes_and_replaces_nothing() -> Outcome {
 }
 
 #[test]
+fn files_beside_a_part_are_found_as_in_a_library() -> Outcome {
+    let folder = Folder::with_files("beside")?;
+    let check = |path: &str| {
+        let words = ["check", path, "--library", "library"];
+        let answer = Command::new(env!("CARGO_BIN_EXE_cli")).current_dir(&folder.0).args(words).output()?;
+        Ok::<_, Box<dyn Error>>(String::from_utf8(answer.stdout)?)
+    };
+    for path in ["project/parts/own.dat", "project/parts/s/piece.dat"] {
+        assert!(!check(path)?.contains("neither in the project"), "{path}");
+    }
+    folder.write("project/parts/own.dat", "0 Own\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 s\\gone.dat\n")?;
+    assert!(check("project/parts/own.dat")?.contains("neither in the project"));
+    Ok(())
+}
+
+#[test]
 fn a_pack_says_the_same_as_its_library() -> Outcome {
     let folder = Folder::with_files("pack")?;
     let packs = folder.ask("pack packs")?;
@@ -226,8 +242,10 @@ fn a_pack_says_the_same_as_its_library() -> Outcome {
     assert_eq!(found[0]["file"], "parts/brick.dat");
     // Folders have no list of titles, but are found as well.
     assert_eq!(folder.ask("find brick 2 x 4")?[0], found[0]);
+    // The files beside a part would be found without any library.
+    fs::copy(folder.0.join("library/parts/brick.dat"), folder.0.join("brick.dat"))?;
     let read = |library: &str| {
-        let words = ["run", "export", "library/parts/brick.dat", "--out", "brick.zip", "--library", library];
+        let words = ["run", "export", "brick.dat", "--out", "brick.zip", "--library", library];
         let answer = Command::new(env!("CARGO_BIN_EXE_cli")).current_dir(&folder.0).args(words).output()?;
         Ok::<_, Box<dyn Error>>((answer.status.success(), fs::read(folder.0.join("brick.zip"))?))
     };

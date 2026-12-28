@@ -4,6 +4,21 @@ use std::path::{Path, PathBuf};
 
 use store::{Packs, Store, StoreError, is_inside};
 
+/// The folders in which a library has its files.
+const USUAL: [&str; 6] = ["parts", "p", "s", "8", "48", "textures"];
+
+/// The folder that has all files of a part: the one that it is in, or the one around those that a library has. Also gives
+/// the path of the part from there.
+pub fn root(part: &Path) -> io::Result<(PathBuf, String)> {
+    let part = std::path::absolute(part)?;
+    let is_usual = |folder: &&Path| {
+        folder.file_name().is_some_and(|name| USUAL.iter().any(|usual| name.eq_ignore_ascii_case(usual)))
+    };
+    let folder = part.ancestors().skip(1).find(|folder| !is_usual(folder)).unwrap_or(Path::new("/"));
+    let path = part.strip_prefix(folder).unwrap_or(&part).to_string_lossy().replace('\\', "/");
+    Ok((folder.to_owned(), path))
+}
+
 /// A folder on the disk.
 pub struct Disk {
     folder: PathBuf,
@@ -16,7 +31,7 @@ impl Disk {
         Self { folder: folder.into(), is_deep: true }
     }
 
-    /// Only the files right in a folder, and its pictures.
+    /// Only the files right in a folder and those that are where a library has them.
     pub fn flat(folder: impl Into<PathBuf>) -> Self {
         Self { folder: folder.into(), is_deep: false }
     }
@@ -27,7 +42,7 @@ impl Disk {
             let path = below.join(entry.file_name());
             // A link may lead to a file elsewhere, but not to a folder, which could be one above.
             if entry.file_type()?.is_dir() {
-                if self.is_deep || path.as_os_str().eq_ignore_ascii_case("textures") {
+                if self.is_deep || USUAL.iter().any(|name| entry.file_name().eq_ignore_ascii_case(name)) {
                     self.walk(&path, files)?;
                 }
             } else if entry.path().is_file() {

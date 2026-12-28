@@ -279,7 +279,7 @@ impl<'a> Writer<'a> {
                 let copy = Solid::Copy {
                     source: std::mem::replace(name, coloured.clone()),
                     name: coloured,
-                    colour: outside.context.colour,
+                    colour: Some(outside.context.colour),
                     placement: Placement::IDENTITY,
                 };
                 self.push(copy.to_string());

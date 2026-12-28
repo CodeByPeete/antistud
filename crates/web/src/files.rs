@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use dioxus::prelude::{ReadableExt, WritableExt};
 use editor::{
-    Copying, Editor, Errand, Home, News, Part, PartId, Recent, Saved, Saving, Shelves, command, file_content, read_stl,
-    shortcut_target, uses,
+    Copying, Editor, Errand, Home, News, Part, PartId, Problem, Recent, Saved, Saving, Shelves, command, file_content,
+    read_stl, shortcut_target, uses,
 };
 use ldraw::{Document, FileKey, Found, Kind, Layer, Library};
 use store::{LARGEST, StoreError, entries};
@@ -21,6 +21,11 @@ use crate::window;
 
 /// The files that can be opened.
 pub const ENDINGS: &str = ".dat,.zip,.stl,.lnk";
+
+/// The lines of a file that somebody opens.
+fn text(content: &[u8]) -> Result<Document, StoreError> {
+    Document::open(content).ok_or_else(|| StoreError::Failed("This is no text file".into()))
+}
 
 impl App {
     /// The name of a part that is open.
@@ -65,13 +70,10 @@ impl App {
             "stl" => {
                 let name = format!("{stem}.dat");
                 let imported = read_stl(&file.content, &name, &self.settings.peek().author);
-                if imported.facets == 0 {
-                    return Err(StoreError::Failed("There is no surface in this file".into()));
-                }
+                let imported = imported.map_err(|wrong| StoreError::Failed(wrong.to_string()))?;
+                let summary = imported.summary();
                 self.editor.write().create(Home::new(Layer::Project, Kind::Part, &name), imported.document)?;
-                let faulty =
-                    if imported.faulty > 0 { format!(", {} were unreadable", imported.faulty) } else { String::new() };
-                self.say(format!("{} triangles{faulty}", imported.facets));
+                self.say(summary);
                 Ok(())
             }
             "zip" => self.open_archive(&file.content).await,
@@ -86,7 +88,7 @@ impl App {
     }
 
     async fn open_part(self, file: Chosen) -> Result<(), StoreError> {
-        let document = Document::read(&file.content);
+        let document = text(&file.content)?;
         let home = match file.handle {
             Some(handle) => match self.place_of(&handle).await {
                 Some(home) => home,
@@ -161,10 +163,11 @@ impl App {
             let (path, name) = (entry.path.to_lowercase(), entry.path.rsplit('/').next().unwrap_or(&entry.path));
             if path.ends_with(".dat") {
                 let content = entry.content()?;
-                let kind = Kind::of_path(&path).unwrap_or_else(|| kind_of(&Document::read(&content)));
+                let document = text(&content).map_err(|wrong| StoreError::Failed(format!("{name}: {wrong}")))?;
+                let kind = Kind::of_path(&path).unwrap_or_else(|| kind_of(&document));
                 files.push((Home::new(Layer::Project, kind, name), content));
             } else if path.ends_with(".png") {
-                files.push((Home { layer: Layer::Project, path: format!("parts/textures/{name}") }, entry.content()?));
+                files.push((Home::picture(Layer::Project, name), entry.content()?));
             }
         }
         if files.is_empty() {
@@ -197,8 +200,9 @@ impl App {
         }
         let shelves = self.places().await;
         let name = file.path.rsplit('/').next().unwrap_or_default();
-        if let Some(content) = self.report_as(name, shelves.read(&file).await) {
-            self.show_file(shelves.home(&file), Document::read(&content));
+        let document = shelves.read(&file).await.and_then(|content| text(&content));
+        if let Some(document) = self.report_as(name, document) {
+            self.show_file(shelves.home(&file), document);
         }
     }
 
@@ -224,8 +228,8 @@ impl App {
             }
             _ => shelves.read(&home.key()).await,
         };
-        match content {
-            Ok(content) => self.show_file(home, Document::read(&content)),
+        match content.and_then(|content| text(&content)) {
+            Ok(document) => self.show_file(home, document),
             Err(StoreError::Missing(_)) => {
                 self.say(format!("{} isn't there any more", home.label()));
                 self.settings.write().forget_recent(&Recent::File(project, home));
@@ -240,7 +244,7 @@ impl App {
         let found = self.editor.peek().library().find(&name);
         match found {
             Found::Here(file, _) | Found::NotLoaded(file) => self.open_file(file).await,
-            Found::Missing => self.say(format!("{name} doesn't exist")),
+            Found::Missing => self.say(Problem::NoFile(name).to_string()),
         }
     }
 

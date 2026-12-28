@@ -24,8 +24,8 @@ pub enum Solid {
         form: Form,
         /// What it is called from here on.
         name: String,
-        /// Its colour.
-        colour: Colour,
+        /// Its colour. Nothing if the line names none, which counts as the main one.
+        colour: Option<Colour>,
         /// Where it is put.
         placement: Placement<Decimal>,
     },
@@ -35,8 +35,8 @@ pub enum Solid {
         source: String,
         /// What the copy is called.
         name: String,
-        /// Replaces the main colour in the copy.
-        colour: Colour,
+        /// Replaces the main colour in the copy. Nothing if the line names none, which leaves it.
+        colour: Option<Colour>,
         /// Where it is put. In the line, rows and columns of its matrix are swapped.
         placement: Placement<Decimal>,
     },
@@ -122,7 +122,7 @@ impl Solid {
     /// Every line that there is, with usual values, to begin with.
     pub fn usual() -> Vec<Self> {
         let [name, first, second] = ["name", "a", "b"].map(str::to_owned);
-        let (colour, placement) = (Colour::MAIN, Placement::default());
+        let (colour, placement) = (Some(Colour::MAIN), Placement::default());
         let mut lines: Vec<_> =
             Form::ALL.into_iter().map(|(form, _)| Self::Body { form, name: name.clone(), colour, placement }).collect();
         lines.push(Self::Copy { source: first.clone(), name: name.clone(), colour, placement });
@@ -149,6 +149,15 @@ impl Solid {
         match self {
             Self::Body { name, .. } | Self::Copy { name, .. } | Self::Combine { name, .. } => Some(name),
             Self::Compile(_) | Self::Setting(_) => None,
+        }
+    }
+
+    /// The bodies that a line works with, which lines before it have to make.
+    pub fn sources(&self) -> Vec<&str> {
+        match self {
+            Self::Copy { source, .. } | Self::Compile(source) => vec![source],
+            Self::Combine { sources, .. } => sources.iter().map(String::as_str).collect(),
+            Self::Body { .. } | Self::Setting(_) => Vec::new(),
         }
     }
 
@@ -216,10 +225,10 @@ fn placed(
     colour: &str,
     numbers: &[&str],
     number: &impl Fn(&str) -> Option<Decimal>,
-) -> Option<(Colour, Placement<Decimal>)> {
+) -> Option<(Option<Colour>, Placement<Decimal>)> {
     let placement = crate::parse::placement(numbers, number)?;
     let colour = Colour::parse(colour).or_else(|| Colour::parse(&spelled(colour, number)?));
-    (!crate::is_flat(&placement.matrix)).then_some((colour.unwrap_or(Colour::MAIN), placement))
+    (!crate::is_flat(&placement.matrix)).then_some((colour, placement))
 }
 
 /// The number that a word stands for, as text: itself or what a constant with this name says.
@@ -247,9 +256,11 @@ impl fmt::Display for Solid {
         f.write_str("0 !LPE CSG_")?;
         match self {
             Self::Body { form, name, colour, placement } => {
+                let colour = colour.unwrap_or(Colour::MAIN);
                 write!(f, "{} {name} {colour}{}", form.word(), Written(placement))
             }
             Self::Copy { source, name, colour, placement } => {
+                let colour = colour.unwrap_or(Colour::MAIN);
                 let written = Placement { matrix: placement.matrix.transposed(), ..*placement };
                 write!(f, "TRANSFORM {source} {name} {colour}{}", Written(&written))
             }

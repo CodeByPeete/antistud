@@ -59,8 +59,8 @@ pub use picking::{Combine, Zone};
 pub use pictures::Measured;
 pub use project::{
     Archive, Errand, Extracted, Filed, Home, Imported, Mirror, Needed, News, Safety, Saved, Saving, Shelves, Splice,
-    Unsaved, Word, WrongName, check_name, extract, file_content, needed_files, new_part, read_stl, shortcut_target,
-    spliced, splices, users, uses,
+    Unsaved, Word, WrongName, WrongStl, check_name, extract, file_content, needed_files, new_part, read_stl,
+    shortcut_target, spliced, splices, users, uses,
 };
 pub use search::{Mark, Query, Span};
 pub use settings::{

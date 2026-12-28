@@ -80,7 +80,7 @@ fn pictures_are_found_where_the_original_looks() {
     let red = |found: FoundPicture| match found {
         FoundPicture::Here(picture) => Some(picture.pixels[0] == 255),
         FoundPicture::NotLoaded(file) => panic!("{file:?}"),
-        FoundPicture::Missing => None,
+        FoundPicture::Broken | FoundPicture::Missing => None,
     };
     assert_eq!(red(library.pictures.find("a.png")), None);
     // Every place is asked before those that already have the other picture.

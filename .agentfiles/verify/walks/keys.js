@@ -1,5 +1,5 @@
 // Keys on every keyboard, the menu of the views without a mouse, and more open parts than there is room for.
-// proves: INT-331b
+// proves: INT-331 INT-331a
 async (page, url, pictures, start) => {
   const { check, same, until, find, run, soon, text, box, shot, write, press, done } = await start();
   const free = () => page.evaluate(() => document.activeElement?.blur());

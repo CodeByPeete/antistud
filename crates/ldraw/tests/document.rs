@@ -18,19 +18,30 @@ fn constants_of(text: &str, at: usize) -> String {
 }
 
 #[test]
-fn files_come_back_byte_for_byte() {
-    let files: [&[u8]; 8] = [
-        b"",
-        b"\n",
-        b"0 Title\r\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 a.dat\r\n",
-        b"0 Mixed\n0 endings\r\n0 here\r\r\n0 end",
-        b"\xEF\xBB\xBF0 Marked\r\n",
-        b"0 Old \xE9 encoding\r\n",
-        b"  \t2   24 1.000 0 0   +2 0 0  \n\n\n",
-        "0 Ünïcode \u{2028} 部品".as_bytes(),
-    ];
-    for file in files {
-        assert_eq!(Document::read(file).write(), file, "{:?}", String::from_utf8_lossy(file));
+fn every_character_of_a_file_stays() {
+    for text in [
+        "",
+        "\n",
+        "0 Title\r\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 a.dat\r\n",
+        "0 Mixed\n0 endings\r\n0 here\r\r\n0 end",
+        "  \t2   24 1.000 0 0   +2 0 0  \n\n\n",
+        "0 Ünïcode \u{2028} 部品",
+    ] {
+        assert_eq!(Document::read(text.as_bytes()).text(), text);
+    }
+}
+
+#[test]
+fn only_text_can_be_opened() {
+    let first = |bytes: &[u8]| Document::open(bytes).map(|document| document.line_at(0).unwrap().text().to_owned());
+    for text in
+        [&b"0 \xC3\xA9\n"[..], b"\xEF\xBB\xBF0 \xC3\xA9", b"0 \xE9", b"\xFF\xFE0\0 \0\xE9\0", b"\xFE\xFF\x000\0 \0\xE9"]
+    {
+        assert_eq!(first(text).as_deref(), Some("0 é"), "{text:?}");
+    }
+    assert_eq!(first(b"").as_deref(), Some(""));
+    for other in [&b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"[..], b"\xFF\xFE0\0 ", b"0\0 \0"] {
+        assert_eq!(first(other), None, "{other:?}");
     }
 }
 
@@ -183,7 +194,7 @@ fn any_text_is_accepted() {
         state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         text.push('\n');
     }
-    assert_eq!(Document::read(text.as_bytes()).write(), text.as_bytes());
+    assert_eq!(Document::read(text.as_bytes()).text(), text);
 }
 
 #[test]

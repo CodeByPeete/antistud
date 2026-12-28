@@ -11,6 +11,7 @@ use crate::meaning::write_point;
 use crate::words::with_words;
 
 pub use data::{DataLimit, read_data, write_data};
+pub(crate) use picture::picture_files;
 pub use picture::{FoundPicture, Picture, Pictures};
 
 /// Pictures with a side shorter than this have no direction.

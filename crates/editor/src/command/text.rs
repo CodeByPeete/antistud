@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use ldraw::{Change, Edit, Inlining, LineId, inline, restore};
+use ldraw::{Change, Edit, Found, Inlining, LineId, Meaning, inline, restore};
 use tools::{Select, counted};
 
 use super::Action::{Do, Page};
@@ -214,9 +214,21 @@ fn change(
 }
 
 fn put_in(editor: &mut Editor, how: Inlining) -> Result<Option<&'static str>, Problem> {
-    change(editor, "Put the text cursor on a line with a file first", |editor, part, lines| {
+    let message = change(editor, "Put the text cursor on a line with a file first", |editor, part, lines| {
         inline(part.document(), part.file(), editor.library(), lines, how)
-    })
+    })?;
+    let part = editor.shown()?;
+    let mut lines = part.marked().iter().filter_map(|line| part.document().line(*line));
+    let named =
+        lines.find_map(|line| if let Meaning::Reference(file) = line.meaning() { Some(&file.name) } else { None });
+    match (message, named) {
+        (Some(_), Some(name)) => Err(match editor.library().find(name) {
+            Found::Missing => Problem::NoFile(name.clone()),
+            Found::NotLoaded(_) => Problem::NotLoaded(name.clone()),
+            Found::Here(..) => Problem::UsesItself(name.clone()),
+        }),
+        (message, _) => Ok(message),
+    }
 }
 
 /// Puts all selected lines below the first one.
