@@ -99,9 +99,16 @@ fn matches(query: &str) -> bool {
     web_sys::window().and_then(|window| window.match_media(query).ok()?).is_some_and(|query| query.matches())
 }
 
+const DARK: &str = "(prefers-color-scheme: dark)";
+
+/// Which of [`Viewing::themes`] fits the page as it is now.
+pub fn theme_in_use() -> usize {
+    usize::from(matches(DARK))
+}
+
 /// The colours for the page as it is now.
-pub fn theme(viewing: &Viewing) -> Theme {
-    viewing.themes[usize::from(matches("(prefers-color-scheme: dark)"))]
+fn theme(viewing: &Viewing) -> Theme {
+    viewing.themes[theme_in_use()]
 }
 
 impl Canvas {
@@ -138,6 +145,14 @@ impl Canvas {
             move || {
                 drop((app.viewing.read(), canvas.room.read(), canvas.pointer.read()));
                 canvas.redraw();
+            }
+        });
+        use_hook(|| {
+            let canvas = canvas.clone();
+            let redraw = Closure::<dyn Fn()>::new(move || canvas.redraw()).into_js_value();
+            if let Some(dark) = web_sys::window().and_then(|window| window.match_media(DARK).ok()?) {
+                // It only fails for things that are no functions.
+                let _ = dark.add_event_listener_with_callback("change", redraw.unchecked_ref());
             }
         });
         canvas

@@ -9,8 +9,9 @@ use wasm_bindgen::JsCast;
 use web_sys::HtmlCanvasElement;
 
 use super::canvas::{Canvas, Sample};
-use crate::app::{use_app, use_viewing};
+use crate::app::{Overlay, use_app, use_viewing};
 use crate::controls::{Icon, IconButton, Number, Row, Switch};
+use crate::popover::Menu;
 
 fn command(id: &str) -> Option<Command> {
     editor::commands().find(|command| command.id == id)
@@ -181,6 +182,15 @@ pub fn DisplayMenu() -> Element {
                     app.viewing.with_mut(|viewing| viewing.eye_mut().display.grid_scale = scale.max(0.1));
                 },
             }
+        }
+        Row {
+            icon: "colour",
+            text: "Colours of the views",
+            onclick: move |()| app.overlay.with_mut(|overlay| {
+                if let Some(Overlay::Popover(popover)) = overlay {
+                    *popover = popover.then(Menu::Tones);
+                }
+            }),
         }
     }
 }

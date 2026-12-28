@@ -1,10 +1,10 @@
 use decimal::Decimal;
 use dioxus::prelude::*;
-use editor::{Editor, Measured, Part, Problem, kind_name, selected};
+use editor::{Editor, Measured, NarrowPlace, Part, Problem, kind_name, selected};
 use ldraw::{Backdrop, Colour, LineId, Meaning, Point, Reference, Shape, ShapeKind};
 use tools::{Selection, measure};
 
-use crate::app::{use_app, use_viewing};
+use crate::app::{App, Shelf, use_app, use_viewing};
 use crate::controls::{Given, Icon, IconButton, Input, Number, Row, Switch, number};
 use crate::views::Canvas;
 
@@ -146,6 +146,11 @@ fn colours(part: &Part) -> Vec<Colour> {
     found
 }
 
+fn show_colours(mut app: App) {
+    app.shelf.set(Shelf::Colours);
+    app.viewing.with_mut(|viewing| (viewing.places.left, viewing.places.narrow) = (true, NarrowPlace::Library));
+}
+
 /// Which colour the selection has.
 #[component]
 fn ColourRow(colours: Vec<Colour>) -> Element {
@@ -156,7 +161,7 @@ fn ColourRow(colours: Vec<Colour>) -> Element {
         return if colours.is_empty() {
             rsx! {}
         } else {
-            rsx! { div { class: "row", span { "Several colours" } } }
+            rsx! { button { class: "row", title: "Show all colours", onclick: move |_| show_colours(app), span { "Several colours" } } }
         };
     };
     let palette = editor.palette();
@@ -175,7 +180,7 @@ fn ColourRow(colours: Vec<Colour>) -> Element {
     };
     let [red, green, blue, _] = shown.unwrap_or([128; 4]);
     rsx! {
-        div { class: "row",
+        button { class: "row", title: "Show all colours", onclick: move |_| show_colours(app),
             i { class: "chip", style: "background: rgb({red} {green} {blue})" }
             span { "{name}" }
             if let Colour::Code(code) = colour {
@@ -517,6 +522,7 @@ fn Picture(picture: Backdrop) -> Element {
                 }
             }
         }
+        Row { icon: "open", text: "Choose its file", onclick: move |()| app.run("choose-picture") }
         Row { icon: "eye", text: "Look straight at it", onclick: move |()| app.run("face-picture") }
         Row { icon: "distance", text: "Set its size by a length", onclick: move |()| app.run("measure-picture") }
         if count > 1 {

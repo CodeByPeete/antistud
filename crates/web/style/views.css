@@ -12,6 +12,7 @@
   width: 100%;
   height: 100%;
   touch-action: none;
+  background: var(--view);
 }
 
 .view-name {
@@ -221,7 +222,7 @@
 }
 
 .sketches .ink {
-  color: var(--ink);
+  color: var(--view-ink);
 }
 
 .sketches .quiet {
@@ -243,7 +244,7 @@
 /* Numbers have to be read on any colour of the part. */
 .sketches text:not(.on-colour) {
   paint-order: stroke;
-  stroke: var(--panel);
+  stroke: var(--view);
   stroke-width: 3px;
   stroke-linejoin: round;
 }

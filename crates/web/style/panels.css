@@ -137,7 +137,7 @@
   opacity: 0.22;
 }
 
-.shares i:nth-child(5) {
+.shares i:nth-child(n + 5) {
   opacity: 0.14;
 }
 
@@ -146,6 +146,14 @@
   height: 8px;
   border-radius: 3px;
   background: var(--ink);
+}
+
+.dot[class*=" o"] {
+  opacity: 0.14;
+}
+
+.dot.o0 {
+  opacity: 1;
 }
 
 .dot.o1 {
@@ -158,10 +166,6 @@
 
 .dot.o3 {
   opacity: 0.22;
-}
-
-.dot.o4 {
-  opacity: 0.14;
 }
 
 .hinge {

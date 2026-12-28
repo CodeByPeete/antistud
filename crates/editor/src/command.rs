@@ -88,6 +88,8 @@ pub enum Request {
     Save(PartId),
     /// Give this text to other programs.
     Copy(String),
+    /// Let the user choose a picture file and give it to [`Editor::use_picture`].
+    ChoosePicture,
     /// Let the user see a length in every unit.
     ConvertUnits,
     /// Keep the arrangement of the page under a name.

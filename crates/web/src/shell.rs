@@ -4,7 +4,7 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 use web_sys::{ClipboardEvent, KeyboardEvent as Press};
 
-use crate::app::{App, Overlay, use_viewing};
+use crate::app::{App, Overlay, Shelf, use_viewing};
 use crate::controls::{Icon, IconButton, Splitter, Tabs};
 use crate::overlays::{Ask, Notice, Search};
 use crate::panels::{Colours, Parts, SelectionPanel, Tools};
@@ -372,13 +372,20 @@ fn Top() -> Element {
 
 #[component]
 fn LeftSide() -> Element {
-    let mut chosen = use_signal(|| 0);
+    let mut app = crate::app::use_app();
+    const SHELVES: [(Shelf, &str); 2] = [(Shelf::Parts, "Parts"), (Shelf::Colours, "Colours")];
+    let shown = *app.shelf.read();
     rsx! {
-        Tabs { label: "Take from", names: vec!["Parts".into(), "Colours".into()], chosen: chosen(), onchoose: move |at| chosen.set(at) }
+        Tabs {
+            label: "Take from",
+            names: SHELVES.map(|(_, name)| name.to_owned()).to_vec(),
+            chosen: SHELVES.iter().position(|(shelf, _)| *shelf == shown).unwrap_or_default(),
+            onchoose: move |at: usize| app.shelf.set(SHELVES[at].0),
+        }
         div { class: "panel",
-            match chosen() {
-                0 => rsx! { Parts {} },
-                _ => rsx! { Colours {} },
+            match shown {
+                Shelf::Parts => rsx! { Parts {} },
+                Shelf::Colours => rsx! { Colours {} },
             }
         }
     }

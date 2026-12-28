@@ -6,6 +6,7 @@ mod menus;
 mod over;
 mod pointer;
 mod status;
+mod tones;
 
 use dioxus::prelude::*;
 use editor::{Layout, Viewing, Viewpoint};
@@ -20,6 +21,7 @@ pub use menus::{AddMenu, DisplayMenu, HandlesMenu, LayoutMenu, SelectMenu, SnapM
 use over::Over;
 use pointer::{Handlers, use_pointer};
 use status::Status;
+pub use tones::TonesMenu;
 
 /// The part from one or several sides.
 #[component]
@@ -36,8 +38,9 @@ pub fn Views() -> Element {
             canvas.resize(Area { x: 0.0, y: 0.0, width: size.width, height: size.height });
         }
     };
+    let themes = use_viewing(|viewing| viewing.themes);
     rsx! {
-        section { class: "views",
+        section { class: "views", style: tones::style(&themes.read()),
             canvas {
                 class: "scene",
                 aria_label: "The part in 3D",
