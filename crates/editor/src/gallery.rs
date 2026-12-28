@@ -1,12 +1,13 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
-use ldraw::{Colour, Definition, FileKey, Found, Palette};
-use mesh::{Matrix, Placement, Vector};
+use ldraw::{Colour, DataLimit, Definition, FileKey, Found, Palette};
+use mesh::{Bounds, Matrix, Placement, Vector};
 use tools::Selection;
 use viewport::{Frame, Instance, Scene};
 
-use crate::{Editor, Painter, Subject};
+use crate::Editor;
+use crate::painter::{Needs, Painter, Setup, Subject};
 
 /// Small pictures of many files side by side, all seen from the same direction.
 #[derive(Default)]
@@ -89,31 +90,30 @@ impl Picture {
         file: &FileKey,
         definition: Arc<Definition>,
     ) -> Result<Self, BTreeSet<FileKey>> {
-        let nothing = BTreeSet::new();
+        let nothing = Selection::default();
         let painting = painter.paint(&Subject {
             document: definition.document(),
             file: Some(file),
-            library: editor.library(),
-            palette: editor.palette(),
-            main,
-            selection: &Selection::default(),
+            selection: &nothing,
             hidden: &nothing,
-            preview: &nothing,
-            borders: false,
+            preview: &BTreeSet::new(),
+            bodies: &BTreeMap::new(),
+            carry: None,
+            setup: &Setup {
+                library: Arc::clone(editor.library()),
+                palette: Arc::clone(editor.palette()),
+                main,
+                limit: DataLimit::default(),
+                dims: false,
+                needs: Needs::default(),
+            },
         });
         if !painting.not_loaded.is_empty() {
             return Err(painting.not_loaded);
         }
         let scene = painting.scene;
-        let (mut low, mut high) = (Vector([f64::INFINITY; 3]), Vector([f64::NEG_INFINITY; 3]));
-        for point in scene.points() {
-            for axis in 0..3 {
-                (low[axis], high[axis]) = (low[axis].min(point[axis]), high[axis].max(point[axis]));
-            }
-        }
-        let is_empty = low[0] > high[0];
-        let centre = if is_empty { Vector::ZERO } else { (low + high) * 0.5 };
-        let radius = scene.points().map(|point| (point - centre).length()).fold(0.0, f64::max).max(1e-6);
+        let centre = painting.range.map_or(Vector::ZERO, Bounds::middle);
+        let radius = scene.points(&Scene::SHAPES).map(|point| (point - centre).length()).fold(0.0, f64::max).max(1e-6);
         Ok(Self { definition, instances: scene.instances, centre, radius })
     }
 

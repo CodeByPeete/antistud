@@ -1,5 +1,5 @@
 // Looking at somebody's part that waits for its release, and back to the own work.
-// proves: INT-214 INT-214a INT-215 WRK-096 WRK-099 ADD-011
+// proves: INT-214 INT-214a INT-215 WRK-096 WRK-099 ADD-011 WRK-097
 async (page, url, pictures, start) => {
   const { check, same, until, shot, find, text, stored, done } = await start();
   const tabs = () => page.locator('.open-part button[role=tab]').allInnerTexts();
@@ -33,11 +33,12 @@ async (page, url, pictures, start) => {
   const files = await stored(); same('kept as a project', Object.keys(files).filter((path) => path.startsWith('projects/Review of 9001/')).sort(), ['p/new-form.dat', 'parts/9001.dat', 'parts/s/9001s01.dat'].map((path) => 'projects/Review of 9001/' + path));
   same('as it was at LDraw.org', files['projects/Review of 9001/parts/9001.dat'], theirs['parts/9001.dat']);
   check('the own work is saved', files['projects/My parts/parts/mine.dat'].includes('0 // mine')); await page.waitForTimeout(500); await shot('review');
+  same('four views side by side', await page.locator('.view-name').allInnerTexts(), ['Three quarters', 'Front', 'Front', 'Front']);
 
   // Back, without a question, whatever was tried in it.
   await page.locator('.cm-content').click(); await page.keyboard.type('x'); await page.getByRole('button', { name: 'End the review' }).click();
   await project('My parts'); same('the files of the review are closed', await tabs(), []); same('no button any more', await page.getByRole('button', { name: 'End the review' }).count(), 0);
-  check('the places are as before', await page.locator('.app').evaluate((app) => app.classList.contains('no-right')));
+  same('one view as before', await page.locator('.view-name').count(), 1); check('the places are as before', await page.locator('.app').evaluate((app) => app.classList.contains('no-right')));
   await page.keyboard.press('Alt+o'); await page.getByRole('dialog').getByRole('button', { name: /^Review of 9001/ }).first().waitFor(); await page.keyboard.press('Escape');
 
   // Another look at it finds what was corrected meanwhile, unless the user wants the files of LDraw.org. An own part stays.

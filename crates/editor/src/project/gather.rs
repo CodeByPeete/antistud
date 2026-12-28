@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use ldraw::{Document, FileKey, Layer, Library, title};
+use ldraw::{Content, Document, FileKey, Layer, Library, title};
 
 use super::{Home, Shelves, file_content, needed_files, users};
 use crate::{Copying, Store, StoreError, all, zip};
@@ -29,11 +29,19 @@ impl<S: Store> Shelves<S> {
 
     /// Reads many files at once. One that is gone comes without a content, and one that can't be read not at all.
     pub async fn documents(&self, files: impl IntoIterator<Item = FileKey>) -> Vec<(FileKey, Option<Document>)> {
+        self.contents(files, |_, bytes| Document::read(bytes)).await
+    }
+
+    async fn contents<C>(
+        &self,
+        files: impl IntoIterator<Item = FileKey>,
+        read: fn(&FileKey, &[u8]) -> C,
+    ) -> Vec<(FileKey, Option<C>)> {
         all(files.into_iter().map(async |file| {
             let content = self.read(&file).await;
             let content = content.inspect_err(|error| tracing::warn!(%error, path = %file.path, "can't read a file"));
             match content {
-                Ok(content) => Some((file, Some(Document::read(&content)))),
+                Ok(content) => Some((file.clone(), Some(read(&file, &content)))),
                 Err(StoreError::Missing(_)) => Some((file, None)),
                 Err(_) => None,
             }
@@ -56,13 +64,17 @@ impl<S: Store> Shelves<S> {
     }
 
     /// Reads files, and all that they need and a library doesn't have yet, for [`Library::complete`].
-    pub async fn load(&self, library: &Library, mut wanted: BTreeSet<FileKey>) -> Vec<(FileKey, Option<Document>)> {
+    pub async fn load(&self, library: &Library, mut wanted: BTreeSet<FileKey>) -> Vec<(FileKey, Option<Content>)> {
         let mut library = library.clone();
         let mut loaded = Vec::new();
         while !wanted.is_empty() {
-            let new = self.documents(wanted).await;
+            let new = self.contents(wanted, Content::read).await;
             library.complete(new.iter().cloned());
-            wanted = new.iter().filter_map(|(_, part)| Some(library.wanted_by(part.as_ref()?))).flatten().collect();
+            let parts = new.iter().filter_map(|(_, content)| match content {
+                Some(Content::Part(part)) => Some(library.wanted_by(part)),
+                _ => None,
+            });
+            wanted = parts.flatten().collect();
             loaded.extend(new);
         }
         loaded

@@ -2,6 +2,8 @@
 
 #![allow(clippy::unwrap_used, clippy::panic, reason = "a test may stop")]
 
+use std::sync::Arc;
+
 use ldraw::{Change, Colour, Document, Edit, Fault, Meaning, Place, ShapeKind};
 
 fn meaning(line: &str) -> Meaning {
@@ -182,6 +184,24 @@ fn any_text_is_accepted() {
         text.push('\n');
     }
     assert_eq!(Document::read(text.as_bytes()).write(), text.as_bytes());
+}
+
+#[test]
+fn a_reshaped_line_says_the_same_as_a_written_one() {
+    let document = Document::read(b"3 4 0 0 0 1 0 0 0 1 0\r\n0 !LPE CONST a = 5\n2 24 a 0 0 0 0 0");
+    let Meaning::Shape(shape) = meaning("4 1 0 0 0 1.50 0 0 1 1 0 0 1 0") else { panic!("not a shape") };
+    let ids: Vec<_> = document.lines().map(|line| line.id()).collect();
+    let reshaped = |at: usize| {
+        let mut line = document.line_at(at).unwrap().clone();
+        *Arc::make_mut(&mut line).shape_mut().unwrap() = (*shape).clone();
+        Change::Reshape(line)
+    };
+    let lone = document.apply(&[reshaped(0)].into_iter().collect()).unwrap().document;
+    assert_eq!(lone.text(), "4 1 0 0 0 1.5 0 0 1 1 0 0 1 0\r\n0 !LPE CONST a = 5\n2 24 a 0 0 0 0 0");
+    assert_eq!(lone.difference(&document).changed, [ids[0]]);
+    let mixed = [reshaped(2), Change::Remove(ids[1])].into_iter().collect();
+    let mixed = document.apply(&mixed).unwrap().document;
+    assert_eq!(mixed.text(), "3 4 0 0 0 1 0 0 0 1 0\r\n4 1 0 0 0 1.5 0 0 1 1 0 0 1 0");
 }
 
 /// What the text on the page changes, so that its cursor and its place stay.

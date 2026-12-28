@@ -1,18 +1,5 @@
 # Tracker
 
-## Finding what is under the pointer takes longer than a frame on big parts
-
-Every shape is compared with the pointer: 55 ms for a press on the largest part, where a frame has 16 ms.
-
-- **Tags:** bottleneck
-- **Class:** work follows the size of the file instead of what is asked
-- **Priority:** high
-- **Status:** open
-- **Area:** `crates/viewport/src/pick.rs`
-- **Opened:** 2026-12-27 at 608ac96
-- **Evidence:** `.agentfiles/verify/walks/speed.js`, row "press"
-- **Fix:** look up in a tree of the shapes; given to the owner `view`
-
 ## Background workers pile up and a dead one goes unnoticed
 
 After every answer the busy worker becomes the spare one, and the spare one that was already waiting is dropped without being ended. A worker that dies never answers, so the tool seems to run forever.
@@ -25,20 +12,11 @@ After every answer the busy worker becomes the spare one, and the spare one that
 - **Cause:** `own.spare = own.busy.take()` replaces a live worker; no `onerror` is set
 - **Fix:** end what is replaced, and report and replace a worker that fails; given to the owner `tools`
 
-## Undo takes longer than a frame on the largest part
-
-Measured 16 to 25 ms, where a frame has 16 ms.
-
-- **Tags:** bottleneck
-- **Priority:** medium
-- **Status:** open
-- **Area:** `crates/editor`
-- **Opened:** 2026-12-28 at dd37e9a
-- **Evidence:** `.agentfiles/verify/walks/speed.js`, row "undo"
-
 ## Some modules are over their line budget
 
-`cli` has 892 lines of 600, `editor` 6,632 of 6,000, and styles, scripts and shaders 3,039 of 2,000.
+Without empty lines, comments and tests `cli` has 826 lines of 600, `editor` 9,541 of 6,000 (with the files side and the
+views merged), and styles, scripts and shaders 3,108 of 2,000. Drawing a part (`painter`, `stage`) is the largest piece of
+`editor` and needs nothing of its commands or files, so it could be a crate of its own.
 
 - **Tags:** debt
 - **Priority:** medium
@@ -79,6 +57,36 @@ A repair can bring up the next problem, for example a copy that only became one,
 - **Area:** `crates/web`
 - **Opened:** 2026-12-28 at d0376f7
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, row "open"
+
+## Finding what is under the pointer took longer than a frame on big parts
+
+Every shape was compared with the pointer: 55 ms for a press on the largest part, where a frame has 16 ms.
+
+- **Tags:** bottleneck
+- **Class:** work follows the size of the file instead of what is asked
+- **Priority:** high
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/viewport/src/pick.rs`
+- **Opened:** 2026-12-27 at 608ac96
+- **Evidence:** `.agentfiles/verify/walks/speed.js`, row "press"
+- **Fix:** every model has a tree of its shapes (`pick/tree.rs`), made with the first question; a press takes 6 to 10 ms
+
+## Every change of the largest part cost more than a frame
+
+Undo took 16 to 25 ms and moving everything 25 to 30 ms, where a frame has 16 ms.
+
+- **Tags:** bottleneck
+- **Class:** work follows the size of the file instead of what changed
+- **Priority:** medium
+- **Status:** fixed: 2026-12-28
+- **Area:** `crates/editor/src/project/rescue.rs`, `crates/web/src/panels/parts.rs`
+- **Opened:** 2026-12-28 at dd37e9a
+- **Evidence:** `.agentfiles/verify/walks/speed.js`, rows "undo" and "move everything"
+- **Cause:** the safety copy was written for every step of a movement, and the list of used files went through all lines
+- **Fix:** what is held is copied once it is let go, the list takes the counts that the editor has, and
+  the painter compares lines without copying them. Undo now takes 13.6 ms, typing 13.1 and moving everything 14.0 (medians;
+  12 to 16.4 depending on which core of the processor the browser gets).
+  A second window still hears every step, so it is slower while everything of such a part moves.
 
 ## Two cursors in one line tell the editor two overlapping changes
 

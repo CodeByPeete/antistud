@@ -60,12 +60,16 @@ async (page, url, pictures, start) => {
 
   // Pasted text is free of what it touches, if that is set. One typed letter is no paste.
   await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('one'); await page.keyboard.press('Enter');
-  const neighbours = page.getByRole('switch', { name: 'Move neighbours too' });
+  const neighbours = async (act = (field) => field.getAttribute('aria-checked')) => {
+    const menu = page.getByRole('button', { name: 'Place of the handles' }); await menu.click();
+    const found = await act(page.getByRole('switch', { name: 'Neighbours follow' })); await menu.click(); return found;
+  };
+  await neighbours((field) => field.click());
   await find('Neither does pasted text'); if (await dialog.getByRole('switch').getAttribute('aria-checked') === 'false') await dialog.getByRole('switch').click(); await page.keyboard.press('Escape');
   await page.locator('.cm-content').click(); await page.keyboard.press('Control+End'); await page.keyboard.type('\n0 // x');
-  same('typed', await neighbours.getAttribute('aria-checked'), 'true');
+  same('typed', await neighbours(), 'true'); await page.locator('.cm-content').click();
   await page.keyboard.press('Control+a'); await page.keyboard.press('Control+c'); await page.keyboard.press('Control+End'); await page.keyboard.press('Control+v');
-  await until('pasted', () => neighbours.getAttribute('aria-checked'), 'false');
+  await until('pasted', neighbours, 'false');
 
   // Changed blocks go to files that exist, if that is set.
   await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('two'); await page.keyboard.press('Enter');

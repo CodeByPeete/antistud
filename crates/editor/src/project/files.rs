@@ -85,7 +85,10 @@ impl Editor {
     pub(crate) fn publish(&mut self, id: PartId) {
         if let Some(part) = self.get(id) {
             let (file, document) = (part.home().key(), part.document().clone());
-            self.update_library(|library| library.insert(file, document));
+            // Views paint everything again after the library has changed.
+            if self.library().content(&file) != Some(&document) {
+                self.update_library(|library| library.insert(file, document));
+            }
         }
     }
 
@@ -114,9 +117,10 @@ impl Editor {
         }
         let part = self.get_mut(id)?;
         let document = part.document().apply(edit).map_or_else(|_| part.document().clone(), |new| new.document);
-        let selection = part.selection().clone();
+        part.let_go();
+        let (selection, hidden) = (part.selection().clone(), part.hidden().clone());
         part.move_to(home);
-        part.change(Moment { document, selection }, Step::New);
+        part.change(Moment { document, selection, hidden }, Step::New);
         self.note_moved(id, &old);
         Ok(())
     }
@@ -213,7 +217,8 @@ impl Editor {
     /// Closes a part, with everything in it that isn't saved. [`Editor::reopen`] brings it back.
     pub fn close(&mut self, id: PartId) {
         let Some(at) = self.parts.iter().position(|part| part.id() == id) else { return };
-        let part = self.parts.remove(at);
+        let mut part = self.parts.remove(at);
+        part.let_go();
         // What isn't saved is gone, so others don't see it any more either.
         let (file, saved) = (part.home().key(), part.saved().map(Home::key));
         let document = part.saved_document().cloned();

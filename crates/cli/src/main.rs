@@ -12,11 +12,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use desk::{Desk, read_settings, write};
-use editor::{FaceStyle, PREFERENCES, Preference, Request as Asked, Stage, Theme, Viewing, commands};
-use ldraw::{IssueKind, Kind, Layer};
+use editor::{PREFERENCES, Preference, Request as Asked, Stage, Theme, Viewing, commands};
+use ldraw::{Document, IssueKind, Kind, Layer, Library, LineId, flatten_lines};
 use serde_json::{Value, json};
 use tools::{Field, Selection, Setup};
-use viewport::{Area, Camera, Frame, Renderer};
+use viewport::{Area, Camera, Frame, Renderer, Shot};
 
 const HELP: &str = "\
 Usage:
@@ -37,12 +37,17 @@ Options:
   --project FOLDER     the project, in which new files are made
   --settings FILE      stored settings, for example the name for headers (part-editor/settings.json where this
                        computer keeps settings); `settings --from FILE` reads others, also the original program's
-  --lines 9,13-20      selects lines before the command
+  --lines LINES        what is selected before: 3,7-9 are lines, and 12#0 is the first shape that comes with line 12
   --out FILE           write the shown part, archive or settings here instead
   --replace            files with other content may be replaced
   --size PIXELS        width and height of the picture (1024)
   --view YAW,PITCH     from where the part is seen, in degrees (30,25)
-  --wireframe          only edges and borders of surfaces
+  --faces STYLE        how surfaces look: own, random, sides, marked-back, fronts, flatness, bulges, wireframe,
+                       random-subparts or real (own)
+  --edges STYLE        which edges are drawn: as-seen, all, edges, conditional, black or none (as-seen)
+  --theme THEME        light or dark, for the background it is shown on (light)
+  --toggle COMMANDS    commands that show or hide something, such as show-points,show-floor. Axes, rulers and numbers
+                       are written over a view by the page and never in the picture
   --port NUMBER        where `serve` listens (any free one)";
 
 /// Pixels that a picture can be wide and high; every graphics chip can draw these.
@@ -68,13 +73,27 @@ struct Request<'a> {
 
 impl<'a> Request<'a> {
     fn read(given: &'a [String]) -> Result<Self, Failure> {
-        const WITH_VALUE: [&str; 10] =
-            ["library", "unofficial", "project", "settings", "from", "lines", "out", "size", "view", "port"];
+        const WITH_VALUE: [&str; 14] = [
+            "library",
+            "unofficial",
+            "project",
+            "settings",
+            "from",
+            "lines",
+            "out",
+            "size",
+            "view",
+            "port",
+            "faces",
+            "edges",
+            "theme",
+            "toggle",
+        ];
         let mut request = Self { words: Vec::new(), options: Vec::new() };
         let mut given = given.iter().map(String::as_str);
         while let Some(word) = given.next() {
             match word.strip_prefix("--") {
-                Some(name @ ("wireframe" | "replace")) => request.options.push((name, "")),
+                Some("replace") => request.options.push(("replace", "")),
                 Some(name) if WITH_VALUE.contains(&name) => {
                     request.options.push((name, given.next().ok_or(format!("--{name} needs a value"))?));
                 }
@@ -132,10 +151,10 @@ async fn answer(words: &[String]) -> Result<Value, Failure> {
 }
 
 fn list() -> Value {
-    let editor = editor::Editor::new();
+    let (editor, viewing) = (editor::Editor::new(), Viewing::default());
     commands()
         .map(|command| {
-            let usual = command.usual_setup(&editor);
+            let usual = command.usual_setup(&editor, &viewing);
             let fields: Vec<Value> = command.fields().iter().map(|field| describe(field, &usual[field.id])).collect();
             json!({ "command": command.id, "title": command.title, "formerly": command.formerly,
                 "keys": command.keys, "settings": fields })
@@ -146,6 +165,11 @@ fn list() -> Value {
 fn describe(field: &Field, usual: &str) -> Value {
     let values = match field.kind {
         tools::Kind::Number { least, most, .. } => json!([least.to_string(), most.to_string()]),
+        tools::Kind::Whole { least, most } => json!([least, most]),
+        tools::Kind::Point => json!("X Y Z"),
+        tools::Kind::Axes => json!("some of XYZ"),
+        tools::Kind::Frame => json!("where the origin is, then where x, y and z point to: 12 numbers"),
+        tools::Kind::Colour => json!("a colour code or 0x2RRGGBB"),
         tools::Kind::Switch => json!(["false", "true"]),
         tools::Kind::Choice(choices) => choices.iter().map(|choice| choice.id).collect(),
         tools::Kind::Text => Value::Null,
@@ -162,15 +186,6 @@ fn read_setup(words: &[&str]) -> Result<Setup, Failure> {
     words.iter().map(pair).collect()
 }
 
-/// The numbers of lines, for example `9,13-20`. The first line of a file is 1.
-fn read_lines(text: &str) -> Result<Vec<RangeInclusive<usize>>, Failure> {
-    let range = |part: &str| {
-        let (from, to) = part.split_once('-').unwrap_or((part, part));
-        Ok(from.trim().parse()?..=to.trim().parse()?)
-    };
-    text.split(',').map(range).collect()
-}
-
 async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Value, Failure> {
     let (part, words) = match words {
         [part, rest @ ..] if !part.contains('=') || Path::new(part).is_file() => (Some(*part), rest),
@@ -181,12 +196,8 @@ async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Val
         desk.open(Path::new(part)).await?;
     }
     if let (Some(lines), Some(part)) = (request.option("lines"), desk.editor.part()) {
-        let document = part.document();
-        let wanted = read_lines(lines)?;
-        let numbered =
-            (1..).zip(document.lines()).filter(|(number, _)| wanted.iter().any(|range| range.contains(number)));
-        let lines: BTreeSet<_> = numbered.map(|(_, line)| line.id()).collect();
-        desk.editor.select(Selection { lines, ..Selection::default() })?;
+        let selection = read_selection(part.document(), desk.editor.library(), lines);
+        desk.editor.select(selection.ok_or("--lines needs lines of the part, like 3,7-9,12#0")?)?;
     }
     let done = desk.editor.run_with(&mut Viewing::default(), command, &read_setup(words)?)?;
     let mut counts = Vec::new();
@@ -241,7 +252,12 @@ async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Val
     }
     let (changed, files) = desk.finish(out).await?;
     written.extend(files);
-    Ok(json!({ "changed": changed, "message": done.message, "result": counts, "files": written }))
+    let selected = desk.editor.part().map(|part| {
+        let points: Vec<_> = part.selection().points.values().map(tools::SettingValue::write).collect();
+        json!({ "lines": write_selection(part.document(), part.selection()), "points": points })
+    });
+    Ok(json!({ "changed": changed, "message": done.message, "result": counts, "files": written,
+        "selected": selected }))
 }
 
 /// A path that nobody has yet.
@@ -316,6 +332,42 @@ async fn find(request: &Request<'_>, words: &str) -> Result<Value, Failure> {
     Ok(found.iter().map(file).collect())
 }
 
+/// The lines, and single shapes that come with them, that something like `3,7-9,12#0` means. Nothing if the part doesn't
+/// have them all.
+fn read_selection(document: &Document, library: &Library, text: &str) -> Option<Selection> {
+    let position = |number: &str| number.parse::<usize>().ok()?.checked_sub(1);
+    let mut selection = Selection::default();
+    for word in text.split(',') {
+        let mut next = Selection::default();
+        if let Some((number, place)) = word.split_once('#') {
+            let line = document.line_at(position(number)?)?.id();
+            let place = Some(place.parse().ok()?);
+            let shapes = flatten_lines(document, None, library, &|other| other == line).shapes;
+            next.inside.insert((line, shapes.iter().find(|placed| placed.inside == place)?.inside?));
+        } else {
+            let (first, last) = word.split_once('-').unwrap_or((word, word));
+            let (first, last) = (position(first)?, position(last)?);
+            next.lines = (first..=last).map(|at| Some(document.line_at(at)?.id())).collect::<Option<_>>()?;
+            next.lines.first()?;
+        }
+        selection.add(next);
+    }
+    Some(selection)
+}
+
+/// Selected lines and shapes, as [`read_selection`] reads them.
+fn write_selection(document: &Document, selection: &Selection) -> String {
+    let number = |line: &LineId| document.position(*line).map(|at| at + 1);
+    let mut lines: Vec<usize> = selection.lines.iter().filter_map(number).collect();
+    lines.sort_unstable();
+    let ranges = lines.chunk_by(|a, b| a + 1 == *b).map(|range| match range {
+        [first, .., last] => format!("{first}-{last}"),
+        _ => range.iter().map(ToString::to_string).collect(),
+    });
+    let inside = selection.inside.iter().filter_map(|(line, place)| Some(format!("{}#{place}", number(line)?)));
+    ranges.chain(inside).collect::<Vec<_>>().join(",")
+}
+
 /// Shows or changes what is stored.
 async fn settings(request: &Request<'_>, changes: &[&str]) -> Result<Value, Failure> {
     // Only the own ones may not be there yet.
@@ -348,21 +400,65 @@ async fn draw(request: &Request<'_>, path: &Path, picture: &Path) -> Result<Valu
     if !SIZES.contains(&size) {
         return Err(format!("--size goes from {} to {}", SIZES.start(), SIZES.end()).into());
     }
+    let pixels = size as u32;
     let (yaw, pitch) = request.option("view").unwrap_or("30,25").split_once(',').ok_or("--view needs YAW,PITCH")?;
     let mut stage = Stage::default();
-    if request.option("wireframe").is_some() {
-        stage.display.faces = FaceStyle::Wireframe;
+    let mut viewing = Viewing::default();
+    for (kind, commands) in [("faces", "faces"), ("edges", "lines")] {
+        let Some(style) = request.option(kind) else { continue };
+        let command = format!("{commands}-{style}");
+        desk.editor.run(&mut viewing, &command).map_err(|_| format!("There is no --{kind} {style}\n{HELP}"))?;
     }
-    stage.refresh(&desk.editor);
+    let theme = match request.option("theme") {
+        None | Some("light") => Theme::LIGHT,
+        Some("dark") => Theme::DARK,
+        Some(other) => return Err(format!("There is no theme {other}").into()),
+    };
+    for command in request.option("toggle").into_iter().flat_map(|commands| commands.split(',')) {
+        desk.editor.run(&mut viewing, command)?;
+    }
+    let mut asked = BTreeSet::new();
+    loop {
+        let missing: BTreeSet<_> = stage.refresh(&desk.editor, &viewing).difference(&asked).cloned().collect();
+        if missing.is_empty() {
+            break;
+        }
+        asked.extend(missing.iter().cloned());
+        desk.fetch(missing).await;
+    }
     let camera = stage.fitting(Camera::turned(yaw.parse()?, pitch.parse()?), size, size);
     let area = Area { width: size, height: size, ..Area::default() };
-    let theme = Theme { ink: [0.1, 0.1, 0.12], held: [0.98, 0.78, 0.04], on_held: [0.1, 0.1, 0.12] };
-    let view = stage.view(Frame { camera, area }, &theme);
-    let drawn = Renderer::new().await?.picture(stage.scene(), &view).await.ok_or("The graphics chip went away")?;
+    let view = stage.view(Frame { camera, area }, viewing.active, &viewing, &theme);
+    let shot = Shot { scene: stage.scene(), view: &view };
+    let drawn = Renderer::new().await?.picture([pixels; 2], &[shot]).await;
+    let drawn = drawn.ok_or_else(|| format!("The graphics chip can't make a picture of {pixels} pixels"))?;
 
     let mut encoder = png::Encoder::new(std::fs::File::create(picture)?, drawn.width, drawn.height);
     encoder.set_color(png::ColorType::Rgba);
     let pixels: Vec<u8> = drawn.straight().collect();
     encoder.write_header()?.write_image_data(&pixels)?;
     Ok(json!({ "picture": picture, "width": drawn.width, "height": drawn.height }))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "a test may stop")]
+mod tests {
+    use ldraw::{FileKey, Layer};
+
+    use super::*;
+
+    #[test]
+    fn a_selection_is_read_only_if_the_part_has_all_of_it() {
+        let mut library = Library::default();
+        library.insert(FileKey::new(Layer::Beside, "two.dat"), Document::parse("2 24 0 0 0 1 0 0\n2 24 0 0 0 2 0 0"));
+        let line = "2 24 0 0 0 1 0 0";
+        let document = Document::parse(&format!("{line}\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 two.dat\n{line}"));
+        let read = |text: &str| Some(write_selection(&document, &read_selection(&document, &library, text)?));
+        for (text, same) in [("3", "3"), ("1-3", "1-3"), ("2#1,1", "1,2#1"), ("2,2#0", "2"), ("2#0,1-2", "1-2")] {
+            assert_eq!(read(text).as_deref(), Some(same), "{text}");
+        }
+        for text in ["", "0", "4", "3-1", "1-4", "1-99999999999", "2#2", "1#0", "a", "1,"] {
+            assert_eq!(read(text), None, "{text}");
+        }
+    }
 }

@@ -1,5 +1,55 @@
+/// Commands of a group. Each one is a row: its name, its title, what it was called in the original program, its keys,
+/// when it can be used, and its [`Action`].
+macro_rules! table {
+    ($group:ident; $($id:literal $title:literal $formerly:tt $keys:tt $ready:expr, $action:expr;)*) => {
+        pub(super) const COMMANDS: &[Command] =
+            &[$(Command::new(Group::$group, $id, $title, $action).was(&$formerly).on(&$keys).when($ready),)*];
+    };
+}
+
+/// Chooses one of several things: `|viewing| place => value`. Without a value it changes whether something is so.
+macro_rules! choose {
+    (|$viewing:ident| $place:expr) => {
+        choose!(@ |$viewing| $place, $place = !$place)
+    };
+    (|$viewing:ident| $place:expr => $value:expr) => {
+        choose!(@ |$viewing| $place == $value, $place = $value)
+    };
+    (@ |$viewing:ident| $is_on:expr, $change:expr) => {
+        Choose {
+            is_on: |$viewing| $is_on,
+            choose: |_, $viewing| {
+                $change;
+                Ok(())
+            },
+        }
+    };
+}
+
+/// What a command can be told, as settings of some type: what they say at first, and what is done with them.
+macro_rules! form {
+    ($settings:ty, $usual:expr, $run:expr) => {
+        Form {
+            fields: <$settings>::FIELDS,
+            usual: |_, viewing| {
+                let usual: fn(&Viewing) -> $settings = $usual;
+                usual(viewing).write()
+            },
+            run: |editor, viewing, setup| {
+                let run: fn(&mut Editor, &mut Viewing, $settings) -> Result<Done, Problem> = $run;
+                run(editor, viewing, <$settings>::read(setup)?)
+            },
+        }
+    };
+}
+
+mod add;
+mod clipboard;
 mod edit;
 mod file;
+mod handles;
+mod moving;
+mod pictures;
 mod select;
 mod text;
 mod view;
@@ -41,6 +91,12 @@ pub enum Group {
     Edit,
     /// What is selected.
     Select,
+    /// New shapes.
+    Add,
+    /// The handles, and moving with them.
+    Handles,
+    /// What is moved at the moment. The keys of these count only while something is, and there before all others.
+    Moving,
     /// What is shown, and how.
     View,
     /// Tools that change the part.
@@ -50,18 +106,31 @@ pub enum Group {
 #[derive(Clone, Copy, Debug)]
 enum Action {
     Do(fn(&mut Editor, &mut Viewing) -> Result<Done, Problem>),
+    /// Has nothing to tell, as one sees what it did.
+    Edit(fn(&mut Editor, &mut Viewing) -> Result<(), Problem>),
+    /// Only changes how the user looks at parts.
+    Look(fn(&mut Viewing)),
+    /// Chooses or switches something. See [`choose!`].
+    Choose {
+        is_on: fn(&Viewing) -> bool,
+        choose: fn(&mut Editor, &mut Viewing) -> Result<(), Problem>,
+    },
     /// Something that only the program around the editor can do.
     Page(&'static Request),
+    /// Asks first.
     Ask(Form),
+    /// Does it at once, but can be told more.
+    With(Form),
     Try(&'static Tool),
 }
 
-/// A command that needs to know something first.
+/// What a command can be told before it does something. Made by [`form!`] from [`tools::settings!`].
 #[derive(Clone, Copy, Debug)]
 struct Form {
     fields: &'static [Field],
-    /// What is filled in for the user.
-    usual: fn(&Editor) -> Setup,
+    /// What the fields say at first.
+    usual: fn(&Editor, &Viewing) -> Setup,
+    /// Gets a value for every field.
     run: fn(&mut Editor, &mut Viewing, &Setup) -> Result<Done, Problem>,
 }
 
@@ -85,6 +154,14 @@ pub enum Request {
     Open,
     /// Write parts to their files.
     Save(Vec<PartId>),
+    /// Give this text to other programs.
+    Copy(String),
+    /// Let the user choose a picture file and give it to [`Editor::use_picture`].
+    ChoosePicture,
+    /// Let the user see a length in every unit.
+    ConvertUnits,
+    /// Keep the arrangement of the page under a name.
+    SaveLayout,
     /// Close a part, after asking about what isn't saved.
     Close(PartId),
     /// Give away a part with all files it needs, as an archive.
@@ -182,13 +259,36 @@ impl Done {
     }
 }
 
+const fn always(_: &Editor) -> bool {
+    true
+}
+
+fn has_part(editor: &Editor) -> bool {
+    editor.part().is_some()
+}
+
+fn has_selection(editor: &Editor) -> bool {
+    editor.part().is_some_and(|part| !part.selection().is_empty())
+}
+
 /// Everything the user can do.
 pub fn commands() -> impl Iterator<Item = Command> {
     let tool = |tool: &'static Tool| {
         let command = Command::new(Group::Tool, tool.id, tool.title, Action::Try(tool));
         command.was(tool.formerly).when(|editor| editor.part().is_some())
     };
-    let groups = [file::COMMANDS, edit::COMMANDS, text::COMMANDS, select::COMMANDS, view::COMMANDS];
+    let groups = [
+        file::COMMANDS,
+        edit::COMMANDS,
+        text::COMMANDS,
+        clipboard::COMMANDS,
+        select::COMMANDS,
+        add::COMMANDS,
+        handles::COMMANDS,
+        moving::COMMANDS,
+        pictures::COMMANDS,
+        view::COMMANDS,
+    ];
     groups.into_iter().flatten().copied().chain(TOOLS.iter().map(tool))
 }
 
@@ -209,24 +309,6 @@ impl Command {
         Self { ready, ..self }
     }
 
-    /// What it needs to know: the settings of a tool, or a few questions.
-    pub const fn fields(&self) -> &'static [Field] {
-        match self.action {
-            Action::Do(_) | Action::Page(_) => &[],
-            Action::Ask(form) => form.fields,
-            Action::Try(tool) => tool.fields,
-        }
-    }
-
-    /// What is filled in for the user.
-    pub fn usual_setup(&self, editor: &Editor) -> Setup {
-        match self.action {
-            Action::Do(_) | Action::Page(_) => Setup::default(),
-            Action::Ask(form) => (form.usual)(editor),
-            Action::Try(tool) => tool.usual_setup(),
-        }
-    }
-
     /// Whether only the window that has the files and the past can do it, see [`Mirror`](crate::Mirror).
     pub fn needs_first_window(&self) -> bool {
         self.group == Group::File || matches!(self.id, "undo" | "redo")
@@ -236,35 +318,73 @@ impl Command {
     pub fn is_ready(&self, editor: &Editor) -> bool {
         (self.ready)(editor)
     }
+
+    /// Whether what it switches or chooses is so, if it does that.
+    pub fn is_on(&self, viewing: &Viewing) -> Option<bool> {
+        if let Action::Choose { is_on, .. } = self.action { Some(is_on(viewing)) } else { None }
+    }
+
+    /// Whether it wants to know something before it does anything.
+    pub const fn asks(&self) -> bool {
+        matches!(self.action, Action::Ask(_))
+    }
+
+    /// The values it can be given.
+    pub const fn fields(&self) -> &'static [Field] {
+        match &self.action {
+            Action::Do(_) | Action::Edit(_) | Action::Look(_) | Action::Choose { .. } | Action::Page(_) => &[],
+            Action::Ask(form) | Action::With(form) => form.fields,
+            Action::Try(tool) => tool.fields,
+        }
+    }
+
+    /// The values it takes where it is given none.
+    pub fn usual_setup(&self, editor: &Editor, viewing: &Viewing) -> Setup {
+        match &self.action {
+            Action::Ask(form) | Action::With(form) => (form.usual)(editor, viewing),
+            Action::Try(tool) => tool.usual_setup(),
+            _ => Setup::new(),
+        }
+    }
 }
 
 impl Editor {
     /// Does what a command says. A tool only shows what it would do, see [`Editor::apply_tool`]. A command that has to
     /// know something asks for it, see [`Request::Ask`].
     pub fn run(&mut self, viewing: &mut Viewing, id: &str) -> Result<Done, Problem> {
-        tracing::debug!(id, "command");
-        match named(id)?.action {
-            Action::Do(action) => action(self, viewing),
-            Action::Page(request) => Ok(Done::asked(request.clone())),
-            Action::Ask(_) => Ok(Done::asked(Request::Ask(named(id)?.id))),
-            Action::Try(tool) => self.try_tool(tool).map(|()| Done::default()),
+        let command = named(id)?;
+        if command.asks() {
+            return Ok(Done::asked(Request::Ask(command.id)));
         }
+        self.run_with(viewing, id, &Setup::new())
     }
 
-    /// Does what a command says, with everything it has to know. What is missing in `setup` has its usual value.
-    pub fn run_with(&mut self, viewing: &mut Viewing, id: &str, setup: &Setup) -> Result<Done, Problem> {
+    /// Does what a command says, with everything it has to know. What is missing in `values` has its usual value.
+    pub fn run_with(&mut self, viewing: &mut Viewing, id: &str, values: &Setup) -> Result<Done, Problem> {
+        tracing::debug!(id, "command");
         let command = named(id)?;
-        if let Some(unknown) = setup.keys().find(|id| !command.fields().iter().any(|field| field.id == **id)) {
-            return Err(WrongSetting { id: unknown.clone() }.into());
+        if let Some(id) = values.keys().find(|id| !command.fields().iter().any(|field| field.id == *id)) {
+            return Err(WrongSetting { id: id.clone() }.into());
         }
-        if let Action::Ask(form) = command.action {
-            let mut all = (form.usual)(self);
-            all.extend(setup.clone());
-            return (form.run)(self, viewing, &all);
+        match command.action {
+            Action::Do(run) => run(self, viewing),
+            Action::Edit(run) | Action::Choose { choose: run, .. } => run(self, viewing).map(|()| Done::default()),
+            Action::Look(look) => {
+                look(viewing);
+                Ok(Done::default())
+            }
+            Action::Page(request) => Ok(Done::asked(request.clone())),
+            Action::Ask(form) | Action::With(form) => {
+                let mut setup = (form.usual)(self, viewing);
+                setup.extend(values.clone());
+                (form.run)(self, viewing, &setup)
+            }
+            Action::Try(tool) => {
+                self.try_tool(tool)?;
+                values.iter().try_for_each(|(field, value)| self.set(field, value))?;
+                Ok(Done::default())
+            }
         }
-        let done = self.run(viewing, id)?;
-        setup.iter().try_for_each(|(field, value)| self.set(field, value))?;
-        Ok(done)
     }
 }
 

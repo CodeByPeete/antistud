@@ -19,40 +19,72 @@
   }
 }
 
-.popover[hidden] {
-  display: none;
+.popover:focus {
+  outline: none;
 }
 
-.popover.show {
-  width: 388px;
+.popover hr {
+  border: 0;
+  height: 1px;
+  margin: 5px 10px;
+  background: var(--line);
+}
+
+.row.saved button:first-child {
+  flex: 1;
+}
+
+.row.colour input {
+  appearance: none;
+  width: 28px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+
+.row.colour input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.row.colour input::-webkit-color-swatch,
+.row.colour input::-moz-color-swatch {
+  border: 0;
+  border-radius: 4px;
+}
+
+/* The menu with small pictures has more room around them. */
+.popover:has(.modes) {
   padding: 10px 12px;
+
+  h3 {
+    padding: 0;
+    margin: 12px 0 6px;
+  }
+
+  h3:first-child {
+    margin-top: 0;
+  }
+
+  .switch {
+    padding: 0;
+  }
 }
 
-.popover.show h3 {
-  padding: 0;
-  margin: 12px 0 6px;
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 0 6px;
 }
 
-.popover.show h3:first-child {
-  margin-top: 0;
+.steps .field {
+  padding: 4px;
 }
 
-.popover.show .switch {
-  padding: 0;
-}
-
-.popover.add {
-  width: 300px;
-}
-
-.popover.snap,
-.popover[class*="view"] {
-  width: 176px;
-}
-
-.popover.lay,
-.popover.menu {
-  width: 284px;
+.steps .field:last-child {
+  grid-column: 1 / -1;
 }
 
 .modes {

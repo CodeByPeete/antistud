@@ -545,7 +545,7 @@ fn a_key_does_only_one_thing() -> Outcome {
     let mut settings = Settings::default();
     let (save, open) = (command("save")?, command("open")?);
     assert!(settings.set_keys(&save, vec!["Ctrl+O".into()]).is_err_and(|error| error.to_string().contains("Open")));
-    assert_eq!(settings.command("Ctrl+O").map(|command| command.id), Some("open"));
+    assert_eq!(settings.command("Ctrl+O", &Editor::new()).map(|command| command.id), Some("open"));
     for fixed in ["Num5", "ArrowUp", "Alt+ArrowLeft", "Ctrl+C"] {
         assert!(settings.set_keys(&save, vec![fixed.into()]).is_err(), "{fixed}");
     }
@@ -553,26 +553,27 @@ fn a_key_does_only_one_thing() -> Outcome {
     let comment = command("toggle-comment")?;
     settings.set_keys(&comment, vec!["Ctrl+O".into()])?;
     assert_eq!(settings.text_command("Ctrl+O").map(|command| command.id), Some("toggle-comment"));
-    assert_eq!(settings.command("Ctrl+O").map(|command| command.id), Some("open"));
+    assert_eq!(settings.command("Ctrl+O", &Editor::new()).map(|command| command.id), Some("open"));
     for fixed in ["a", "Shift+ArrowUp", "Enter", "Ctrl+V", "Alt+F"] {
         assert!(settings.set_keys(&comment, vec![fixed.into()]).is_err(), "{fixed}");
     }
-    settings.set_keys(&open, vec!["F9".into()])?;
+    settings.set_keys(&open, vec!["Ctrl+F9".into()])?;
     settings.set_keys(&save, vec!["Ctrl+O".into()])?;
-    assert_eq!(settings.command("Ctrl+O").map(|command| command.id), Some("save"));
-    assert!(settings.command("Ctrl+S").is_none());
+    assert_eq!(settings.command("Ctrl+O", &Editor::new()).map(|command| command.id), Some("save"));
+    assert!(settings.command("Ctrl+S", &Editor::new()).is_none());
     // The usual keys come back, also when another command has them now.
     settings.reset_keys(&open);
-    assert_eq!(settings.command("Ctrl+O").map(|command| command.id), Some("open"));
+    assert_eq!(settings.command("Ctrl+O", &Editor::new()).map(|command| command.id), Some("open"));
 
     // Stored keys that collide go back to the usual ones, and unknown commands are forgotten.
     settings.keys.insert("save".into(), vec!["Ctrl+Z".into()]);
     settings.keys.insert("gone".into(), vec!["F8".into()]);
     let settings = Settings::read(settings.write().as_bytes()).ok_or("unreadable")?;
-    assert_eq!(settings.command("Ctrl+Z").map(|command| command.id), Some("undo"));
-    assert_eq!(settings.command("Ctrl+S").map(|command| command.id), Some("save"));
-    // Commands for the text have keys of their own.
-    let own = |command: Command| command.keys.iter().map(move |key| (command.group == Group::Text, *key));
+    assert_eq!(settings.command("Ctrl+Z", &Editor::new()).map(|command| command.id), Some("undo"));
+    assert_eq!(settings.command("Ctrl+S", &Editor::new()).map(|command| command.id), Some("save"));
+    // Commands for the text have keys of their own, and so have those for what is moved.
+    let place = |group| [Group::Text, Group::Moving].into_iter().position(|alone| alone == group);
+    let own = |command: Command| command.keys.iter().map(move |key| (place(command.group), *key));
     let all: Vec<_> = commands().flat_map(own).collect();
     assert_eq!(all.iter().collect::<BTreeSet<_>>().len(), all.len());
     Ok(())
@@ -602,7 +603,7 @@ fn settings_of_the_original_are_taken_over() -> Outcome {
     }
     assert!(settings.is_set_up);
     // The program that wrote the file had another key for undo.
-    assert_eq!(settings.command("Ctrl+Shift+X").map(|command| command.id), Some("undo"));
+    assert_eq!(settings.command("Ctrl+Shift+X", &Editor::new()).map(|command| command.id), Some("undo"));
     // What only that program has is left out: the places of its windows and buttons, its cache of basic forms, and a
     // choice that nothing ever looked at.
     let own = settings.write();
@@ -936,10 +937,10 @@ fn what_somebody_else_does_meanwhile_ends_carrying_and_moving() -> Outcome {
 
     let lines = at(editor.part().ok_or("no part")?.document(), &[1]);
     editor.select(Selection { lines, ..Selection::default() })?;
-    editor.grab()?;
+    editor.grab(&Viewing::default())?;
     editor.drag(&mesh::Placement::at(to))?;
     editor.write(&[(0..1, vec!["0 theirs"])], Step::New)?;
-    assert_eq!(editor.drag(&mesh::Placement::at(to)), Err(Problem::NothingSelected));
+    assert_eq!(editor.drag(&mesh::Placement::at(to)), Err(Problem::NothingMoves));
     assert_eq!(texts(editor.part().ok_or("no part")?.document()), ["0 theirs", "2 24 1 0 0 2 0 0"]);
     Ok(())
 }

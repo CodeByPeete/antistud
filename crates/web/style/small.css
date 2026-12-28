@@ -4,7 +4,6 @@
     --l: 200px;
     --r: 228px;
   }
-  .status .hint,
   .dock .optional,
   .view-tools .optional {
     display: none;
@@ -12,8 +11,29 @@
   .dock button {
     padding: 0 7px;
   }
+}
+
+/* Without room beside the tools of the hand, what is told stands above them, and higher if they take two rows. */
+@container views (max-width: 780px) {
   .status {
     bottom: 60px;
+    max-width: calc(100% - 32px);
+  }
+  .guide {
+    bottom: 82px;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+@container views (max-width: 350px) {
+  .status {
+    bottom: 94px;
+  }
+  .guide {
+    bottom: 116px;
   }
 }
 
@@ -47,8 +67,14 @@
   .app.no-text .work {
     grid-template-rows: minmax(0, 1fr) 0 !important;
   }
+  .app .work {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
   .app.shows-text .work {
     grid-template-rows: 0 minmax(0, 1fr) !important;
+  }
+  .app .text {
+    order: 0 !important;
   }
   .modes {
     grid-template-columns: repeat(3, 1fr);
@@ -74,14 +100,15 @@
     background: var(--fill2);
   }
   .dock button {
-    min-width: 31px;
-    padding: 0 6px;
+    min-width: 29px;
+    padding: 0 5px;
   }
   .dock .separator {
     margin: 0 1px;
   }
   .dock {
     bottom: 8px;
+    gap: 0;
   }
   .status {
     bottom: 54px;
@@ -93,11 +120,5 @@
   * {
     animation: none !important;
     transition: none !important;
-  }
-}
-
-@media (max-width: 1000px) {
-  .dock .optional {
-    display: none;
   }
 }

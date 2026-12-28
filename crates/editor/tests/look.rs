@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use editor::{Cell, Editor, Gallery, Problem, Settings, TypedColour, Viewing, colour_table, read_colour};
 use ldraw::{Colour, Document, FileKey, Layer, Palette};
 use tools::Selection;
-use viewport::{Area, Camera, Frame};
+use viewport::{Area, Camera, Frame, Scene};
 
 const COLOURS: &str = "\
 0 !COLOUR Black CODE 0 VALUE #1B2A34 EDGE #808080
@@ -129,7 +129,7 @@ fn every_picture_stays_in_its_cell_however_it_is_turned() {
         let frame = Frame { camera: Camera::turned(turn[0], turn[1]), area };
         let missing = gallery.refresh(&cells, &frame, &editor, Colour::Code(4));
         assert_eq!(missing, BTreeSet::from([file("later.dat")]));
-        let seen: Vec<_> = gallery.scene().points().map(|point| frame.project(point)).collect();
+        let seen: Vec<_> = gallery.scene().points(&Scene::SHAPES).map(|point| frame.project(point)).collect();
         assert_eq!(seen.len(), 8);
         for (at, points) in seen.chunks(4).enumerate() {
             let middle = 50.0 + 100.0 * at as f64;

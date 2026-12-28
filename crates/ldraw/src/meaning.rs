@@ -1,7 +1,9 @@
-use std::fmt;
+use std::fmt::{self, Write as _};
+use std::sync::Arc;
 
 use decimal::{Decimal, Tidy};
 use mesh::{Matrix, Placement, Vector};
+use serde::{Deserialize, Serialize};
 
 use crate::{Colour, solid::Solid, texture::TextureLine};
 
@@ -20,7 +22,7 @@ pub enum Meaning {
     /// Another file is put here (type 1).
     Reference(Box<Reference>),
     /// Something made of points (types 2 to 5, and this program's own measuring lines).
-    Shape(Box<Shape>),
+    Shape(Arc<Shape>),
     /// Which side of the following surfaces is the front, and whether that is known (`0 BFC`).
     Facing(Facing),
     /// The next reference is turned inside out.
@@ -39,6 +41,34 @@ pub enum Meaning {
     Solid(Box<Solid>),
     /// The line can't be used.
     Faulty(Fault),
+}
+
+impl Meaning {
+    /// The shape that is drawn, also by a `0 !:` line.
+    pub fn shape(&self) -> Option<&Arc<Shape>> {
+        match self {
+            Self::Shape(shape) => Some(shape),
+            Self::Textured(inner) => inner.shape(),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn shape_mut(&mut self) -> Option<&mut Arc<Shape>> {
+        match self {
+            Self::Shape(shape) => Some(shape),
+            Self::Textured(inner) => inner.shape_mut(),
+            _ => None,
+        }
+    }
+
+    /// What a line with this [`shape`](Self::shape) says.
+    pub(crate) fn drawing(&self) -> String {
+        match self {
+            Self::Shape(shape) => shape.to_string(),
+            Self::Textured(inner) => format!("0 !: {}", inner.drawing()),
+            _ => String::new(),
+        }
+    }
 }
 
 /// Why a line can't be used.
@@ -83,14 +113,19 @@ pub struct Reference {
 }
 
 impl Reference {
-    /// The same file after a movement. An axis that would get lost keeps its length, as the file would be flat then.
+    /// The same file after a movement.
     pub fn moved(&self, by: &Placement<Decimal>) -> Self {
-        let mut placement = *by * self.placement;
-        for (axis, _) in lost_axes(&placement.matrix).into_iter().enumerate().filter(|(_, is_lost)| *is_lost) {
-            placement.matrix.0[axis].0[axis] = Decimal::ONE;
-        }
-        Self { placement, ..self.clone() }
+        Self { placement: with_all_axes(*by * self.placement), ..self.clone() }
     }
+}
+
+/// The place of a file so that nothing gets lost: an axis that has no length once it is written gets the length of one,
+/// as the file would be flat otherwise.
+pub fn with_all_axes(mut placement: Placement<Decimal>) -> Placement<Decimal> {
+    for (axis, _) in lost_axes(&placement.matrix).into_iter().enumerate().filter(|(_, is_lost)| *is_lost) {
+        placement.matrix.0[axis].0[axis] = Decimal::ONE;
+    }
+    placement
 }
 
 /// Which axes a matrix leaves nothing of once it is written.
@@ -102,7 +137,7 @@ pub(crate) fn lost_axes(matrix: &Matrix<Decimal>) -> [bool; 3] {
 }
 
 /// What the points of a [`Shape`] make.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ShapeKind {
     /// An edge between two points (type 2).
     Line,
@@ -150,7 +185,7 @@ impl ShapeKind {
 }
 
 /// Something made of one to four points.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Shape {
     kind: ShapeKind,
     /// Its colour. A single vertex has none and keeps the main colour here.
@@ -211,14 +246,32 @@ impl Shape {
         self
     }
 
+    /// Its points without the controls of a conditional line, which only tell when it is seen.
+    pub fn ends(&self) -> &[Point] {
+        if self.kind == ShapeKind::Conditional { &self.points[..2] } else { self.points() }
+    }
+
+    /// The edges around it, or the edge it is.
+    pub fn sides(&self) -> impl Iterator<Item = [Point; 2]> {
+        let ends = self.ends();
+        let count = if ends.len() > 2 { ends.len() } else { ends.len() - 1 };
+        (0..count).map(|at| [ends[at], ends[(at + 1) % ends.len()]])
+    }
+
     /// The same surface seen from the other side. Everything else stays.
-    pub fn flipped(mut self) -> Self {
+    pub fn flipped(&self) -> Self {
+        let mut other = self.clone();
+        other.flip();
+        other
+    }
+
+    /// Turns the front of a surface to the other side.
+    pub fn flip(&mut self) {
         match self.kind {
             ShapeKind::Triangle => self.points.swap(0, 1),
             ShapeKind::Quad => self.points.swap(1, 3),
             _ => {}
         }
-        self
     }
 }
 
@@ -236,14 +289,25 @@ pub struct Facing {
 /// `0 !LPE PNG …`: a picture to draw over.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Backdrop {
-    /// The middle of the picture.
+    /// The middle of the picture, measured along its own axes, see [`Backdrop::placement`].
     pub origin: Point,
-    /// Turned in degrees around the first, the second and the third axis.
+    /// Turned in degrees around y, then around x, then around z.
     pub angles: Vector<Decimal>,
     /// Half its width and half its height.
     pub scale: [Decimal; 2],
     /// Its file.
     pub path: String,
+}
+
+impl Backdrop {
+    /// Where the picture is in the part: x points to its right, y down, and z away from who looks at its front. Its
+    /// size is left out.
+    pub fn placement(&self) -> Placement<f64> {
+        let [a, b, c] = self.angles.real().0;
+        let [x, y, z] = Vector::AXES;
+        let matrix = Matrix::rotation(z, c) * Matrix::rotation(x, b) * Matrix::rotation(y, a);
+        Placement { matrix, offset: matrix * self.origin.real() }
+    }
 }
 
 /// `0 !LPE CONST name = value`
@@ -260,19 +324,24 @@ pub(crate) fn tidy(value: Decimal) -> Decimal {
     value.tidy(Tidy::Usual)
 }
 
-fn write_point(f: &mut fmt::Formatter<'_>, point: &Vector<Decimal>) -> fmt::Result {
-    let [x, y, z] = point.0;
-    write!(f, " {x} {y} {z}")
+pub(crate) fn write_point(text: &mut impl fmt::Write, point: &Vector<Decimal>) -> fmt::Result {
+    point.0.iter().try_for_each(|value| {
+        text.write_str(" ")?;
+        value.write_to(text)
+    })
 }
 
 impl fmt::Display for Shape {
     /// The line that says this.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.kind.words())?;
+        // Most lines fit, so the text rarely has to grow. Thousands may be written at once.
+        let mut text = String::with_capacity(128);
+        text.push_str(self.kind.words());
         if self.kind != ShapeKind::Vertex {
-            write!(f, " {}", self.colour)?;
+            write!(text, " {}", self.colour)?;
         }
-        self.points().iter().try_for_each(|point| write_point(f, point))
+        self.points().iter().try_for_each(|point| write_point(&mut text, point))?;
+        f.write_str(&text)
     }
 }
 

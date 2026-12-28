@@ -129,7 +129,7 @@ fn walk(
             }
             Some(Drawn::Reference(reference)) if path.len() < DEEPEST => match library.find(&reference.name) {
                 Found::Here(file, definition) if !path.contains(&file.path) => {
-                    let below = context.below(reference, item.inverted, item.clipped);
+                    let below = context.below(reference, item.inverted.is_some(), item.clipped);
                     path.push(file.path);
                     let items = &mut definition.outline().items.iter();
                     walk(definition.document(), items, library, &below, Some((line, start)), path, result);

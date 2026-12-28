@@ -14,6 +14,7 @@ use dioxus::prelude::*;
 use editor::Screen;
 
 use crate::app::{Overlay, use_app};
+use crate::popover::OpenPopover;
 
 use dialog::{Dialog, Modal};
 
@@ -53,6 +54,7 @@ pub fn Over() -> Element {
     match overlay {
         None => rsx! {},
         Some(Overlay::Search) => rsx! { search::Search {} },
+        Some(Overlay::Popover(popover)) => rsx! { OpenPopover { popover } },
         Some(Overlay::Menu) => rsx! { menu::Menu {} },
         Some(Overlay::Question(question)) => rsx! { dialog::Ask { question } },
         Some(Overlay::Form(command, reply)) => rsx! { form::Form { key: "{command}", command, reply } },

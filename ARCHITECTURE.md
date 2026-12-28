@@ -28,10 +28,10 @@ Arrows only point down.
 | Crate | Owns | Knows nothing of |
 |---|---|---|
 | `decimal` | exact numbers with the original's rules, formulas | everything else |
-| `mesh` | points, planes, placements, `VertexKey`, geometry | LDraw |
+| `mesh` | points, planes, placements, `VertexKey`, geometry, how faces fold and bulge beside each other | LDraw |
 | `ldraw` | the file language, colours, the library, drawing context, `flatten`, inlining, checks and repairs | screens |
-| `tools` | Operations, `Selection`, moving what is selected | screens |
-| `viewport` | drawing models and finding what is under a point | LDraw, this app |
+| `tools` | Operations, `Selection`, copying what is selected, moving it and in which steps | screens |
+| `viewport` | drawing models, finding what is under a point, how views share the screen and are steered | LDraw, this app |
 | `editor` | open parts, history, commands, settings, `Stage` (parts to models), jobs, `Store` | pages, files |
 | `web` | the page, browser files, workers | |
 | `cli` | files on disk, JSON answers, pictures | |
@@ -62,11 +62,33 @@ Arrows only point down.
 - **One selection.** The lines of the text cursor are the selection of the part. Commands for lines work on the same
   lines whether they were chosen in the text or in the picture. If a change takes the line of the cursor away, the part
   itself moves the cursor to where the text shows it.
-- **One row for each kind.** Kinds of issues, statements of the header and commands for the text are rows of a table with
-  everything that belongs to them, so a new one is a row and can't be forgotten anywhere.
+- **One row for each kind.** Kinds of issues, statements of the header and commands are rows of a table with everything
+  that belongs to them, so a new one is a row and can't be forgotten anywhere. A menu says only which rows it has.
 - **Files of the official library can only be looked at**, as in the original; they change on `library.ldraw.org`.
 - **Drawing caches by chunk**: `Painter` cuts a part where the ids of its lines say so, so that a change draws one chunk
-  again, wherever it happens.
+  again, wherever it happens. What only changes its place while it is held (`Carried`) keeps the models it had when it
+  was grabbed and is drawn through the placement of their uses, so that a step sends nothing of it to the chip.
+- **What is begun by hand ends with what it was begun in.** The `Hand` changes nothing itself but answers with deeds, and
+  drops what it does once the views lie differently. A part lets go of what is held before anything else changes it, and
+  a shape that is added loses its points in another part. So no half-done gesture can reach the wrong place.
+- **Dragging starts over from where it was grabbed** at every step, so long drags gather no rounding. A `Grip` holds
+  each different point once. It also keeps the lines it moves and changes them in place once nobody shows the place
+  before anymore, as making new ones took a quarter of each step.
+- **A `Part` keeps what is known about it**, like what it consists of, and follows its changes line by line. While very
+  much is dragged, the text and the checks wait until it is let go, so that the picture keeps up.
+- **Pointing reads the same scene that is drawn**: every `Model` makes one tree of its own when it is first asked, which
+  all its uses share. So a change costs only the tree of its chunk, and nothing is found that can't be seen.
+- **What is hidden belongs to the history, not to the Document**, so undo brings it back and no file ever says it.
+- **One scene serves all views.** A model holds what any view may need; the `Look` of a view chooses from it (`Occasion`,
+  `Layer`, modes of faces and strokes). So a change is painted once, however many views show it differently. A use of a
+  file gets a model of its own only where single shapes of it are held or hidden, or where it bulges differently.
+- **Views draw from front to back**, layer by layer, and mix each layer under what is there. That makes transparency right
+  whatever the order of lines, without sorting or lists on the chip, which WebGL2 doesn't have.
+- **A stroke is hidden by what covers its axis**, not by what covers its pixels. Otherwise a surface cuts the half of
+  each line that lies on it, and curved ones look dashed.
+- **Points and lines that crowd get thinner**, by how many there are for the space they have, so that a small picture of
+  a big part stays readable.
+- **Numbers, axes and rulers are `Sketch`es** in the page's own letters, not drawn by the chip.
 - **Colours are mixed as they are written**, without gamma, like in every other LDraw program.
 - **Content reaches the graphics chip through the queue**, as mapping memory fails if the chip went away. The page then
   gets it ready again.
@@ -77,7 +99,8 @@ Arrows only point down.
   unasked. No clock or date is trusted.
 - **Every change has a copy at once** (`Safety`): all of a part, then each change as a file of its own. Files are only
   added, and removed in an order in which whatever is left fits together, so an end at any moment loses nothing. A copy
-  knows its project, as a part can only come back where its file is.
+  knows its project, as a part can only come back where its file is. What is held isn't a change yet: it is copied once
+  it is let go, so that moving a large part doesn't write all of it at every step.
 - **Every window has its own project**: the Editor holds it, the stored settings only say which one to begin with. So
   windows don't change the project of each other.
 - **The library is a pack**: an index with titles and references, and compressed blocks, which never change under their

@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 use editor::{Command, PREFERENCES, commands};
 use ldraw::{FileKey, Layer};
 use wasm_bindgen_futures::spawn_local;
+use web_sys::{ScrollIntoViewOptions, ScrollLogicalPosition};
 
 use super::Modal;
 use crate::app::{App, Overlay, use_app};
@@ -38,8 +39,11 @@ fn find(app: App, words: &str) -> Vec<Found> {
     };
     let is_wanted_command = |command: &Command| is_wanted(command.title, &command.formerly.join(" "));
     let mut commands: Vec<Command> = commands().filter(is_wanted_command).collect();
-    // What was typed as it is called comes before what only has the same words.
-    commands.sort_by_key(|command| !said(command.title).to_lowercase().starts_with(&words));
+    // What is called just so comes first, then what begins with the words, and last what only has them.
+    commands.sort_by_key(|command| {
+        let title = said(command.title).to_lowercase();
+        (title != words, !title.starts_with(&words))
+    });
     let commands = commands.into_iter().map(|command| Found {
         goal: Goal::Command(command.id),
         icon: command.id,
@@ -75,6 +79,10 @@ pub fn Search() -> Element {
     let mut words = use_signal(String::new);
     let mut chosen = use_signal(|| 0_usize);
     let found = use_memo(move || find(app, &words.read()));
+    use_effect(move || {
+        chosen.read();
+        show_chosen();
+    });
     let mut run = move |found: &Found| {
         if !found.is_ready {
             return;
@@ -102,7 +110,7 @@ pub fn Search() -> Element {
         event.prevent_default();
     };
     rsx! {
-        Modal { class: "box finder", label: "Search", is_fleeting: true,
+        Modal { class: "box commands", label: "Search", is_fleeting: true,
             input {
                 placeholder: "What do you want to do?",
                 aria_label: "Search",
@@ -128,4 +136,13 @@ pub fn Search() -> Element {
             }
         }
     }
+}
+
+/// Scrolls the list to the row that Enter would take.
+fn show_chosen() -> Option<()> {
+    let row = web_sys::window()?.document()?.query_selector(".commands .row.on").ok()??;
+    let options = ScrollIntoViewOptions::new();
+    options.set_block(ScrollLogicalPosition::Nearest);
+    row.scroll_into_view_with_scroll_into_view_options(&options);
+    Some(())
 }

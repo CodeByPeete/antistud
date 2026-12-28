@@ -23,7 +23,7 @@ stop() {
 case ${1:-} in
   start)
     stop
-    [ -e "$root/.reference/library/files.txt" ] || (cd "$root/.reference/library" && find -L parts p -iname '*.dat' | sort > files.txt)
+    [ -e "$root/.reference/library/files.txt" ] || (cd "$root/.reference/library" && find -L parts p -iname '*.dat' -o -iname '*.png' | sort > files.txt)
     [ -e "$root/dist/library" ] || ln -s "$root/.reference/library" "$root/dist/library"
     ln -sfn "$root/crates/editor/tests/files" "$root/dist/cases"
     [ -e "$root/dist/packs" ] || (cd "$root" && cargo run --release -q -j 5 -p cli -- pack dist/packs --library .reference/library)
@@ -49,9 +49,10 @@ PY
     echo $! > "$state/sway.pid"
     timeout 10 bash -c "until [ -s '$state/port' ] && [ -S '$state/run/wayland-1' ]; do sleep 0.1; done"
     # Chrome shows only the graphics mode it draws its own window with, so each mode needs other settings.
+    # Without `--disable-accelerated-2d-canvas`, 2D canvases stay empty while Chrome draws with Vulkan.
     chrome='"browserName":"chromium","launchOptions":{"channel":"chrome","args":["--ozone-platform=wayland","--ignore-gpu-blocklist",'
     case ${2:-webgpu} in
-      webgpu) browser=$chrome'"--enable-unsafe-webgpu","--enable-features=Vulkan"],' ;;
+      webgpu) browser=$chrome'"--enable-unsafe-webgpu","--enable-features=Vulkan","--disable-accelerated-2d-canvas"],' ;;
       webgl) browser=$chrome'"--disable-features=WebGPU"],' ;;
       firefox) browser='"browserName":"firefox","launchOptions":{' ;;
     esac

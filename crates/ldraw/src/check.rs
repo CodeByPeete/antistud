@@ -123,6 +123,11 @@ struct Seen {
 }
 
 impl Checks {
+    /// What was found the last time.
+    pub fn last(&self) -> Arc<[Issue]> {
+        self.issues.clone()
+    }
+
     /// Brings everything up to date and lists it in the order of the lines. What is missing comes first.
     pub fn follow(&mut self, subject: &Subject<'_>) -> Arc<[Issue]> {
         let Subject { document, library, palette, limits, .. } = *subject;

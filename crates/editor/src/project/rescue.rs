@@ -172,12 +172,12 @@ async fn rescue_round<S: Store>(store: &S, changes: &BTreeMap<u32, String>) -> R
 }
 
 impl Editor {
-    /// All parts with something that isn't in a file, for [`Safety::keep`].
+    /// All parts with something that isn't in a file, for [`Safety::keep`]. What is held counts once it is let go.
     pub fn unsaved(&self) -> Vec<(PartId, Unsaved)> {
         let unsaved = |part: &Part| Unsaved {
             project: self.project.clone(),
             home: part.home().clone(),
-            document: part.document().clone(),
+            document: part.settled().clone(),
         };
         self.changed().map(|part| (part.id(), unsaved(part))).collect()
     }

@@ -1,6 +1,6 @@
 // How the text looks: colours by meaning, the current line, what is selected; light, dark and in a small window.
 async (page, url, pictures, start) => {
-  const { same: is, openFile, done } = await start();
+  const { same: is, openFile, run, done } = await start();
   const shot = (name) => page.screenshot({ path: `${pictures}/looks-${name}.png` });
   const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const line = (number) => page.locator('.cm-line').nth(number - 1);
@@ -30,6 +30,12 @@ async (page, url, pictures, start) => {
   await page.locator('.cm-content').focus(); await page.keyboard.type('!'); await settle();
   is('typing lets go of them', await page.locator('.line-held').count(), 0); await page.keyboard.press('Control+z'); await settle();
   await line(5).click(); await settle();
+
+  // Hidden lines are pale but keep the swatch of their colour, and look as usual while they are selected. proves: TXT-152
+  await run('Hide'); await line(6).click(); await settle(); const pale = '.line-hidden .token-type';
+  is('a hidden line', await page.locator('.line-hidden').allTextContents().then((all) => all.map((text) => text[0])), ['3']);
+  is('is pale', [await painted(pale), await painted(pale) === await painted('.token-type')], [await painted('.line-hidden .token-point'), false]); is('with its swatch', await chips(5), ['rgb(180, 0, 0)']); await shot('hidden');
+  await line(5).click(); await settle(); is('not while it is selected', await painted(pale), await painted('.token-type')); await run('Show everything'); is('shown again', await page.locator('.line-hidden').count(), 0);
 
   // proves: TXT-150 TXT-151 TXT-153
   for (const colorScheme of ['light', 'dark']) {

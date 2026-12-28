@@ -9,6 +9,7 @@ mod folder;
 mod library;
 mod overlays;
 mod panels;
+mod popover;
 mod projects;
 mod review;
 mod safety;

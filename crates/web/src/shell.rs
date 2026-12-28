@@ -2,21 +2,29 @@ use std::cell::RefCell;
 
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
-use editor::{Editor, Home, PartId, TypedColour};
+use editor::{Editor, Home, NarrowPlace, Part, PartId, Places, TextSide, TypedColour};
 use ldraw::{Colour, Document, Layer};
+use tools::Clip;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{HtmlElement, KeyboardEvent as Press};
+use web_sys::{ClipboardEvent, Event, HtmlElement, KeyboardEvent as Press, MouseEvent};
 
-use crate::app::{App, Overlay, use_viewing};
-use crate::controls::{Icon, IconButton, Tabs};
+use crate::app::{App, Overlay, Shelf, use_viewing};
+use crate::controls::{Icon, IconButton, Splitter, Tabs};
 use crate::device;
 use crate::overlays::{Notice, Over};
 use crate::panels::{Colours, Parts, Primitives, SelectionPanel, Tools};
 use crate::text::TextPlace;
-use crate::views::Views;
+use crate::views::{Canvas, Views};
 use crate::welcome::Welcome;
 use crate::{safety, settings, window, work};
+
+/// How wide a side can be, in pixels.
+const SIDES: [f64; 2] = [180.0, 420.0];
+/// How much of the room the text can have beside the views.
+const TEXT_SHARES: [f64; 2] = [0.05, 0.95];
+/// Up to this width of the page only one side is open at first, but not where there is room for a single place anyway.
+const NARROW: [f64; 2] = [640.0, 1000.0];
 
 /// The whole page.
 #[component]
@@ -25,22 +33,37 @@ pub fn Shell() -> Element {
     use_hook(|| {
         spawn_local(app.start());
         listen(app);
+        close_left_side(app);
     });
     safety::use_safety(app);
     use_live_subfiles(app);
     window::use_link(app);
     work::use_worker(app);
     settings::use_kept(app);
+    use_followed_parts(app);
+    Canvas::provide(app);
     let places = use_viewing(|viewing| viewing.places)();
     let is_empty = use_memo(move || app.editor.read().part().is_none());
+    let is_beside = places.text && places.views && places.text_side != TextSide::Below;
     let class = [
         ("app", true),
         ("no-left", !places.left),
         ("no-right", !places.right),
         ("no-text", !places.text),
+        ("no-views", !places.views),
+        ("text-beside", is_beside),
+        ("text-first", is_beside && places.text_side == TextSide::Left),
+        ("shows-left", places.narrow == NarrowPlace::Library),
+        ("shows-text", places.narrow == NarrowPlace::Text),
         ("empty", is_empty()),
     ];
     let class = class.iter().filter(|(_, on)| *on).map(|(name, _)| *name).collect::<Vec<_>>().join(" ");
+    // The usual widths depend on the width of the page.
+    let usual = Places::default();
+    let width =
+        |name: &str, now: f64, usual: f64| if now == usual { String::new() } else { format!("{name}: {now}px;") };
+    let left = width("--l", places.left_width, usual.left_width);
+    let right = width("--r", places.right_width, usual.right_width);
     let mut carried = app.carried;
     let drop_files = move |event: DragEvent| {
         event.prevent_default();
@@ -53,6 +76,8 @@ pub fn Shell() -> Element {
     };
     rsx! {
         div {
+            style: "{left}{right}",
+            onpointerdown: move |event| close_popover(app, &event),
             class: if carried.read().is_some() { "{class} carrying" } else { "{class}" },
             ondragover: |event| event.prevent_default(),
             ondrop: drop_files,
@@ -61,17 +86,157 @@ pub fn Shell() -> Element {
             onpointercancel: move |_| if carried.peek().is_some() { carried.set(None) },
             Top {}
             aside { class: "side left", LeftSide {} }
-            main { class: "work",
+            Work { places, is_empty: is_empty() }
+            aside { class: "side right", RightSide {} }
+            SideDividers { places }
+            Narrow { place: places.narrow }
+            Over {}
+        }
+    }
+}
+
+/// Lets the views show the part that is worked on, whenever another one is.
+fn use_followed_parts(mut app: App) {
+    let open = use_memo(move || {
+        let editor = app.editor.read();
+        (editor.part().map(Part::id), editor.parts().iter().map(Part::id).collect::<Vec<_>>())
+    });
+    use_effect(move || {
+        drop(open.read());
+        app.viewing.with_mut(|viewing| viewing.follow(&app.editor.peek()));
+    });
+}
+
+fn close_left_side(mut app: App) {
+    let width = web_sys::window().and_then(|window| window.inner_width().ok()?.as_f64()).unwrap_or_default();
+    if NARROW[0] < width && width <= NARROW[1] {
+        app.viewing.with_mut(|viewing| viewing.places.left = false);
+    }
+}
+
+/// Closes the open menu when something else is pressed. Its own button closes it itself.
+fn close_popover(mut app: App, event: &PointerEvent) {
+    if app.overlay.peek().as_ref().is_none_or(|overlay| overlay.menu().is_none()) {
+        return;
+    }
+    let target = event.data().downcast::<web_sys::PointerEvent>().and_then(|event| event.target());
+    let element = target.and_then(|target| target.dyn_into::<web_sys::Element>().ok());
+    let is_inside = |element: web_sys::Element| element.closest(".popover, [aria-haspopup]").ok().flatten().is_some();
+    if !element.is_some_and(is_inside) {
+        app.overlay.set(None);
+    }
+}
+
+/// The views and the text, with a line between them.
+#[component]
+fn Work(places: Places, is_empty: bool) -> Element {
+    let mut app = crate::app::use_app();
+    let mut room = use_signal(|| [0.0, 0.0]);
+    let is_beside = places.text_side != TextSide::Below;
+    let size = room()[usize::from(!is_beside)];
+    let share = places.text_share;
+    let style = match places.text_side {
+        TextSide::Below => "left: 0; right: 0; bottom: calc(var(--t) - 8px)",
+        TextSide::Left => "top: 0; bottom: 0; left: calc(var(--t) - 8px)",
+        TextSide::Right => "top: 0; bottom: 0; right: calc(var(--t) - 8px)",
+    };
+    rsx! {
+        main {
+            class: "work",
+            style: "--t: {share * 100.0}%",
+            onresize: move |event| {
+                if let Ok(size) = event.get_content_box_size() {
+                    room.set([size.width, size.height]);
+                }
+            },
+            if places.views {
                 Views {
-                    if is_empty() {
+                    if is_empty {
                         Welcome {}
                     }
                     Notice {}
                 }
-                TextPlace {}
+            } else {
+                section { class: "views-closed",
+                    if is_empty {
+                        Welcome {}
+                    } else {
+                        button { class: "apply", onclick: move |_| app.run("open-views"), "Show the part" }
+                    }
+                    Notice {}
+                }
             }
-            aside { class: "side right", RightSide {} }
-            Over {}
+            TextPlace {}
+            if places.text && places.views {
+                Splitter {
+                    label: "Size of the text",
+                    upright: is_beside,
+                    style,
+                    value: size * share,
+                    reversed: places.text_side != TextSide::Left,
+                    onchange: move |pixels: f64| {
+                        let [least, most] = TEXT_SHARES;
+                        let share = (pixels / size.max(1.0)).clamp(least, most);
+                        app.viewing.with_mut(|viewing| viewing.places.text_share = share);
+                    },
+                }
+            }
+        }
+    }
+}
+
+/// The lines beside the views that change how wide the sides are.
+#[component]
+fn SideDividers(places: Places) -> Element {
+    let mut app = crate::app::use_app();
+    let [least, most] = SIDES;
+    rsx! {
+        if places.left {
+            Splitter {
+                label: "Width of the left side",
+                upright: true,
+                style: "top: 44px; bottom: 8px; left: calc(var(--l) - 4px)",
+                value: places.left_width,
+                onchange: move |width: f64| {
+                    app.viewing.with_mut(|viewing| viewing.places.left_width = width.clamp(least, most));
+                },
+            }
+        }
+        if places.right {
+            Splitter {
+                label: "Width of the right side",
+                upright: true,
+                style: "top: 44px; bottom: 8px; right: calc(var(--r) - 4px)",
+                value: places.right_width,
+                reversed: true,
+                onchange: move |width: f64| {
+                    app.viewing.with_mut(|viewing| viewing.places.right_width = width.clamp(least, most));
+                },
+            }
+        }
+    }
+}
+
+/// Chooses the place below the views where there is only room for one.
+#[component]
+fn Narrow(place: NarrowPlace) -> Element {
+    let mut app = crate::app::use_app();
+    let places = [
+        (NarrowPlace::Library, "subpart", "Library"),
+        (NarrowPlace::Change, "face", "Change"),
+        (NarrowPlace::Text, "text", "Text"),
+    ];
+    rsx! {
+        nav { class: "places",
+            for (this, icon, name) in places {
+                button {
+                    class: if this == place { "on" },
+                    aria_pressed: this == place,
+                    onclick: move |_| app.viewing.with_mut(|viewing| viewing.places.narrow = this),
+                    Icon { name: icon }
+                    "{name}"
+                }
+            }
         }
     }
 }
@@ -94,28 +259,41 @@ fn use_live_subfiles(mut app: App) {
 fn listen(app: App) {
     let typed = RefCell::default();
     device::hear("keydown", move |event| press(app, &event, &typed));
+    device::hear("paste", move |event: ClipboardEvent| paste(app, &event));
+    device::hear("focusin", move |_: Event| begin_writing(app));
+    // On Linux the middle button pastes what was selected last. That is meant for texts, not for turning a view.
+    for name in ["mouseup", "auxclick"] {
+        device::hear(name, |event: MouseEvent| {
+            if event.button() == 1 && !is_text(event.target()) {
+                event.prevent_default();
+            }
+        });
+    }
 }
 
-/// Keys that every place to type in has a use for.
-const KEYS_FOR_TYPING: [&str; 4] = ["Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X"];
+/// Commands that every place to type in does by itself.
+const FOR_TEXTS: [&str; 4] = ["select-all", "copy", "cut", "paste"];
 
 /// The keys of an event as commands name them, for example `Ctrl+Shift+S`.
 pub fn keys_of(event: &Press) -> String {
     let mut keys = String::new();
     let control = event.ctrl_key() || event.meta_key();
     let key = event.key();
-    let is_letter = key.chars().count() == 1;
-    // A sign that needs Shift says so itself.
-    let shift = event.shift_key() && (!is_letter || key.chars().all(char::is_alphabetic));
-    for (is_held, name) in [(control, "Ctrl+"), (event.alt_key(), "Alt+"), (shift, "Shift+")] {
+    // The number block has arrows instead of digits while Shift is held.
+    let digit = event.code().strip_prefix("Numpad").and_then(|digit| digit.parse::<u8>().ok());
+    let key = match digit.filter(|_| control || event.alt_key() || key.parse::<u8>().is_ok()) {
+        Some(digit) => format!("{NUMBER_BLOCK}{digit}"),
+        None if key.chars().count() == 1 => key.to_uppercase(),
+        None => key,
+    };
+    // A sign like + needs Shift on some keyboards and not on others.
+    let is_sign = key.chars().count() == 1 && !key.chars().all(char::is_alphanumeric);
+    for (is_held, name) in [(control, "Ctrl+"), (event.alt_key(), "Alt+"), (event.shift_key() && !is_sign, "Shift+")] {
         if is_held {
             keys.push_str(name);
         }
     }
-    if event.location() == Press::DOM_KEY_LOCATION_NUMPAD && key.chars().all(|sign| sign.is_ascii_digit()) {
-        keys.push_str(NUMBER_BLOCK);
-    }
-    keys + &if is_letter { key.to_uppercase() } else { key }
+    keys + &key
 }
 
 /// What stands before a key of the number block.
@@ -138,7 +316,16 @@ fn type_colour(mut app: App, keys: &str, typed: &RefCell<TypedColour>) -> bool {
 
 /// Runs the command that belongs to the pressed keys, if there is one.
 fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
-    if app.overlay.peek().is_some() || event.default_prevented() {
+    let (is_open, has_menu) = {
+        let overlay = app.overlay.peek();
+        (overlay.is_some(), overlay.as_ref().is_some_and(|overlay| overlay.menu().is_some()))
+    };
+    if is_open && !has_menu || event.default_prevented() {
+        return;
+    }
+    if has_menu && event.key() == "Escape" {
+        app.overlay.set(None);
+        focus("[aria-haspopup][aria-expanded=true]");
         return;
     }
     let keys = keys_of(event);
@@ -147,11 +334,8 @@ fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
         app.overlay.set(Some(Overlay::Search));
         return;
     }
-    let field = web_sys::window()
-        .and_then(|window| window.document()?.active_element())
-        .filter(|element| element.matches("input, textarea, select, [contenteditable=true]").unwrap_or(false));
-    let is_typed = !(event.ctrl_key() || event.meta_key() || event.alt_key()) || KEYS_FOR_TYPING.contains(&&*keys);
-    if field.is_some() && is_typed {
+    let field = focused().filter(|element| element.matches(TEXTS).unwrap_or(false));
+    if field.is_some() && !(event.ctrl_key() || event.meta_key() || event.alt_key()) {
         return;
     }
     if keys == "Escape" && app.carried.peek().is_some() {
@@ -161,7 +345,12 @@ fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
     if type_colour(app, &keys, typed) {
         return event.prevent_default();
     }
-    if let Some(command) = app.settings.peek().command(&keys) {
+    let command = app.settings.peek().command(&keys, &app.editor.peek());
+    if let Some(command) = command {
+        // What other programs copied only comes with its own event.
+        if keys == PASTE || field.is_some() && FOR_TEXTS.contains(&command.id) {
+            return;
+        }
         event.prevent_default();
         // What is typed in a field counts only once it is left. The text is no field.
         let is_field = |field: &HtmlElement| !field.is_content_editable();
@@ -169,6 +358,61 @@ fn press(mut app: App, event: &Press, typed: &RefCell<TypedColour>) {
             let _ = field.blur().and_then(|()| field.focus());
         }
         app.run(command.id);
+    }
+}
+
+/// Ends adding shapes by hand as soon as somebody goes on in the text.
+fn begin_writing(mut app: App) {
+    if is_in("[contenteditable=true]") && app.viewing.peek().adding.is_some() {
+        app.viewing.write().adding = None;
+    }
+}
+
+/// The keys with which browsers paste.
+const PASTE: &str = "Ctrl+V";
+
+/// Puts what was copied into the part: lines from any program, or else what was copied last here.
+fn paste(mut app: App, event: &ClipboardEvent) {
+    if is_typing() || event.default_prevented() {
+        return;
+    }
+    let text = event.clipboard_data().and_then(|data| data.get_data("text/plain").ok());
+    match text.and_then(|text| Clip::read(&text)) {
+        Some(clip) => {
+            app.change(|editor| editor.paste(&clip, &mut app.viewing.write()));
+        }
+        None => app.run("paste"),
+    }
+}
+
+/// Whether somebody can write in what an event happened to.
+fn is_text(target: Option<web_sys::EventTarget>) -> bool {
+    let element = target.and_then(|target| target.dyn_into::<web_sys::Element>().ok());
+    element.is_some_and(|element| element.closest(TEXTS).is_ok_and(|text| text.is_some()))
+}
+
+/// Everything that keys go into.
+const TEXTS: &str = "input, textarea, select, [contenteditable=true]";
+
+/// Whether keys go into some text.
+pub fn is_typing() -> bool {
+    is_in(TEXTS)
+}
+
+/// Whether the focus is on something that a selector matches.
+fn is_in(selector: &str) -> bool {
+    focused().is_some_and(|element| element.matches(selector).unwrap_or(false))
+}
+
+fn focused() -> Option<web_sys::Element> {
+    web_sys::window()?.document()?.active_element()
+}
+
+fn focus(selector: &str) {
+    let element = web_sys::window().and_then(|window| window.document()?.query_selector(selector).ok()?);
+    if let Some(element) = element.and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok()) {
+        // Without it, the next Tab starts from the top of the page.
+        let _ = element.focus();
     }
 }
 
@@ -285,14 +529,22 @@ fn OpenParts() -> Element {
 
 #[component]
 fn LeftSide() -> Element {
-    let mut chosen = use_signal(|| 0);
+    let mut app = crate::app::use_app();
+    const SHELVES: [(Shelf, &str); 3] =
+        [(Shelf::Parts, "Parts"), (Shelf::Primitives, "Primitives"), (Shelf::Colours, "Colours")];
+    let shown = *app.shelf.read();
     rsx! {
-        Tabs { label: "Take from", names: vec!["Parts".into(), "Primitives".into(), "Colours".into()], chosen: chosen(), onchoose: move |at| chosen.set(at) }
+        Tabs {
+            label: "Take from",
+            names: SHELVES.map(|(_, name)| name.to_owned()).to_vec(),
+            chosen: SHELVES.iter().position(|(shelf, _)| *shelf == shown).unwrap_or_default(),
+            onchoose: move |at: usize| app.shelf.set(SHELVES[at].0),
+        }
         div { class: "panel",
-            match chosen() {
-                0 => rsx! { Parts {} },
-                1 => rsx! { Primitives {} },
-                _ => rsx! { Colours {} },
+            match shown {
+                Shelf::Parts => rsx! { Parts {} },
+                Shelf::Primitives => rsx! { Primitives {} },
+                Shelf::Colours => rsx! { Colours {} },
             }
         }
     }

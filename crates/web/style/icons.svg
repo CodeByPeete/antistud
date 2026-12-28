@@ -35,6 +35,8 @@
   <symbol id="panel-bottom" viewBox="0 0 20 20"><path d="M3 4h14v12H3zM3 11h14"/></symbol>
   <symbol id="panel-left" viewBox="0 0 20 20"><path d="M3 4h14v12H3zM8 4v12"/></symbol>
   <symbol id="panel-right" viewBox="0 0 20 20"><path d="M3 4h14v12H3zM12 4v12"/></symbol>
+  <symbol id="next" viewBox="0 0 20 20"><path d="M5 8l5 5 5-5"/></symbol>
+  <symbol id="previous" viewBox="0 0 20 20"><path d="M5 12l5-5 5 5"/></symbol>
   <symbol id="pattern" viewBox="0 0 20 20"><path d="M3 4h14v12H3zM6 13l3-6 2 4 3-4" opacity=".42"/><path d="M6 13l3-6 2 4 3-4"/></symbol>
   <symbol id="picture" viewBox="0 0 20 20"><path d="M3 4h14v12H3zM4 14l4-4 3 3 2-2 3 3M13 7v0"/></symbol>
   <symbol id="plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>

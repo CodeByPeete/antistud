@@ -16,7 +16,7 @@ impl Disk {
         Self { folder: folder.into(), is_deep: true }
     }
 
-    /// Only the files right in a folder.
+    /// Only the files right in a folder, and its pictures.
     pub fn flat(folder: impl Into<PathBuf>) -> Self {
         Self { folder: folder.into(), is_deep: false }
     }
@@ -27,7 +27,7 @@ impl Disk {
             let path = below.join(entry.file_name());
             // A link may lead to a file elsewhere, but not to a folder, which could be one above.
             if entry.file_type()?.is_dir() {
-                if self.is_deep {
+                if self.is_deep || path.as_os_str().eq_ignore_ascii_case("textures") {
                     self.walk(&path, files)?;
                 }
             } else if entry.path().is_file() {

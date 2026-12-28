@@ -2,7 +2,7 @@
 
 use dioxus::prelude::{ReadableExt, WritableExt};
 use editor::{Editor, Errand, Memory, News, Part, PartId, Recent, Settings, Shelves, Store, StoreError};
-use ldraw::{Document, FileKey, Layer, Library};
+use ldraw::{Content, Document, FileKey, Layer, Library};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::FileSystemDirectoryHandle;
 
@@ -138,13 +138,16 @@ impl App {
     }
 
     /// Reads something for the library. If the places are others by then, it is read from those.
-    pub async fn read(mut self, read: impl AsyncFn(&Shelves<Place>, &Library) -> Vec<(FileKey, Option<Document>)>) {
+    pub async fn read<C: Into<Content>>(
+        mut self,
+        read: impl AsyncFn(&Shelves<Place>, &Library) -> Vec<(FileKey, Option<C>)>,
+    ) {
         loop {
             let (shelves, library) = (self.shelves.peek().clone(), self.editor.peek().library().clone());
-            let documents = read(&shelves, &library).await;
+            let contents = read(&shelves, &library).await;
             if self.shelves.peek().is_same(&shelves) {
-                if !documents.is_empty() {
-                    self.editor.write().update_library(|library| library.complete(documents));
+                if !contents.is_empty() {
+                    self.editor.write().update_library(|library| library.complete(contents));
                 }
                 return;
             }

@@ -5,7 +5,7 @@ mod looks;
 mod problems;
 
 use dioxus::prelude::*;
-use editor::{Keys, Show, Span, Tab, counted};
+use editor::{Keys, Show, Span, Tab, Writing, counted};
 
 use crate::app::{App, SAVE_A_COPY, use_app, use_viewing};
 use crate::controls::{IconButton, Tabs};
@@ -24,15 +24,21 @@ pub fn TextPlace() -> Element {
     let issues = use_memo(move || app.editor.read().issues());
     let writing = use_viewing(|viewing| viewing.writing);
     let size = use_viewing(|viewing| viewing.places.text_size);
-    let main = use_viewing(|viewing| viewing.display.main);
+    let main = use_viewing(|viewing| viewing.main);
     use_effect(move || {
         // Both change how the lines look.
         size.read();
         main.read();
         writer.follow(&app.editor.read(), &issues.read());
-        if let Some(show) = writing.read().show {
+        let Writing { show, reveal, .. } = *writing.read();
+        if let Some(show) = show {
             writer.show(show);
-            app.viewing.write().writing.show = None;
+        }
+        if let Some(line) = reveal {
+            writer.reveal(line);
+        }
+        if show.is_some() || reveal.is_some() {
+            app.viewing.with_mut(|viewing| (viewing.writing.show, viewing.writing.reveal) = (None, None));
         }
     });
     let mount = move |event: Event<MountedData>| {
@@ -91,8 +97,8 @@ pub fn TextPlace() -> Element {
                     }
                 },
                 onpaste: move |_| {
-                    if app.settings.peek().pasted_text_is_free && app.editor.peek().moves_neighbours {
-                        app.editor.write().moves_neighbours = false;
+                    if app.settings.peek().pasted_text_is_free && app.viewing.peek().handling.takes_neighbours {
+                        app.viewing.write().handling.takes_neighbours = false;
                     }
                 },
             }

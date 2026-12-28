@@ -263,8 +263,8 @@ fn library_files_can_only_be_looked_at() {
     assert_eq!(editor.replace(&query, Span::within(0, 2..4)), Err(Problem::ReadOnly));
     assert_eq!(editor.write(&[(0..1, vec!["0"])], Step::New), Err(Problem::ReadOnly));
     editor.put_cursor(0..1, 6).unwrap();
-    assert_eq!(editor.grab(), Err(Problem::ReadOnly));
     let mut viewing = Viewing::default();
+    assert_eq!(editor.grab(&viewing), Err(Problem::ReadOnly));
     let writes = ["toggle-comment", "insert-history", "tie-point", "fix-all", "delete"];
     writes.iter().for_each(|id| {
         let _ = editor.run(&mut viewing, id);
@@ -377,14 +377,15 @@ fn text_lines_are_selected_in_the_part_and_can_be_moved() {
     let mut editor = editor(&["0 a", EDGE, FACE, "0 !LPE VERTEX 5 5 5", BOX].join("\n"));
     editor.put_cursor(0..4, 0).unwrap();
     assert_eq!(editor.part().unwrap().selection().lines.len(), 3);
-    editor.moves_neighbours = false;
+    let viewing = Viewing::default();
+    assert!(!viewing.handling.takes_neighbours);
     editor.put_cursor(1..2, 0).unwrap();
     let ten = Decimal::new(10, 0);
-    editor.grab().unwrap();
+    editor.grab(&viewing).unwrap();
     editor.drag(&Placement::at(Vector([ten, Decimal::ZERO, Decimal::ZERO]))).unwrap();
     editor.release();
     assert_eq!(text(&editor).lines().nth(1), Some("2 24 10 0 0 11 0 0"));
-    editor.grab().unwrap();
+    editor.grab(&viewing).unwrap();
     let turn = Matrix([[0, -1, 0], [1, 0, 0], [0, 0, 1]].map(|row| Vector(row.map(|value| Decimal::new(value, 0)))));
     editor.drag(&Placement { matrix: turn, offset: Vector::ZERO }).unwrap();
     editor.release();
@@ -402,6 +403,17 @@ fn commands_follow_lines_that_a_tool_moved() {
     editor.apply_tool().unwrap();
     editor.run(&mut Viewing::default(), "toggle-comment").unwrap();
     assert_eq!(text(&editor), [&format!("0 // {EDGE}"), FACE, "3 4 5 5 5 6 6 6 9 9 1"].join("\n"));
+}
+
+#[test]
+fn a_tool_that_refused_is_only_asked_again_once_something_changed() {
+    let mut editor = editor(EDGE);
+    editor.run(&mut Viewing::default(), "round").unwrap();
+    let job = editor.job().unwrap();
+    assert!(editor.answer(job.run(&|_| {})).is_err(), "nothing is selected");
+    assert!(editor.job().is_none());
+    editor.put_cursor(0..1, 0).unwrap();
+    assert!(editor.job().is_some());
 }
 
 /// proves: INT-151 TXT-079 TXT-083 INT-329 TXT-101

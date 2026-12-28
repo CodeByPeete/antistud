@@ -1,13 +1,17 @@
-use std::cell::RefCell;
+use std::cell::{Cell, Ref, RefCell};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use ldraw::{Checks, Document, Drawn, FileKey, Layer, Line, LineId};
+use decimal::Decimal;
+use ldraw::{Checks, Document, Drawn, FileKey, Item, Layer, Line, LineId, Point};
+use mesh::Placement;
 use serde::{Deserialize, Serialize};
-use tools::{Grip, Output, Select, Selection, Setup, Tool};
+use tools::{Carried, Grip, Output, Select, Selection, Setup, Tool, pivot};
 
 use crate::Home;
 use crate::history::{History, Moment, Step};
+use crate::text::uses;
+use crate::{Contents, Handle};
 
 /// Names an open part for as long as the program runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -22,9 +26,16 @@ pub struct Part {
     pub(crate) history: History,
     /// Goes up with every change, so that late answers can be told from fitting ones.
     pub(crate) version: u64,
-    pub(crate) hidden: BTreeSet<LineId>,
     pub(crate) trial: Option<Trial>,
     pub(crate) drag: Option<Drag>,
+    /// Where the handles are and which way they point, if they don't follow what is selected.
+    pub(crate) pivot: Option<Placement<Decimal>>,
+    /// The middle of what is selected, and for which version of the part that was calculated.
+    pub(crate) middle: Cell<Option<(u64, Point)>>,
+    /// What it is made of, and the lines where that was found.
+    contents: RefCell<(Document, Contents)>,
+    /// What is selected in words, and for which version of the part.
+    selected: RefCell<(Option<u64>, Option<String>)>,
     /// What it said before the file that is carried over it.
     pub(crate) carried: Option<Document>,
     /// Whether it can go back and forward, if another window has its past.
@@ -86,11 +97,45 @@ pub struct Answer {
 
 /// Something that is being moved.
 #[derive(Clone, Debug)]
-pub(crate) struct Drag {
+pub struct Drag {
     pub grip: Grip,
     pub start: Moment,
-    /// Whether it is somewhere else already, so that all of it is one step for undo.
+    /// Where the handles were.
+    pub pivot: Placement<Decimal>,
+    /// The middle of what is selected at that time, if it was known and all of it moves.
+    pub middle: Option<Point>,
+    /// The lines that aren't selected and move along.
+    pub followers: BTreeSet<LineId>,
+    /// What only changes its place.
+    pub carried: Arc<Carried>,
+    /// The version of the part when it was grabbed.
+    pub version: u64,
+    /// Where it is now, seen from where it was.
+    pub by: Placement<Decimal>,
+    /// Whether it was somewhere else since it was grabbed.
     pub has_moved: bool,
+    /// The handle by which it follows the pointer without a pressed button.
+    pub instant: Option<Handle>,
+}
+
+impl Drag {
+    /// Where the handles are now.
+    pub fn pivot(&self) -> Placement<Decimal> {
+        pivot::carried(&self.pivot, &self.by)
+    }
+
+    /// The same if what only changes its place can be drawn as it was before, but there. Not before it moves, as then
+    /// all is there already, and not if it is mirrored or flat, as that changes the form.
+    pub fn carries(&self) -> Option<&Self> {
+        let is_form_kept = self.has_moved && self.by.to::<f64>().matrix.determinant() > 0.0;
+        is_form_kept.then_some(self)
+    }
+
+    /// Whether this line only changes its place. A picture that stays where it is moves over a file, so that both can't
+    /// be drawn as one.
+    pub fn takes(&self, item: &Item) -> bool {
+        self.carried.lines.contains(&item.line) && (item.texture.is_none() || !self.carried.files.contains(&item.line))
+    }
 }
 
 impl Part {
@@ -101,9 +146,12 @@ impl Part {
             history: History::new(document.clone(), home.clone()),
             filing: Filing { saved: is_saved.then(|| home.clone()), home, begun: document },
             version: 0,
-            hidden: BTreeSet::new(),
             trial: None,
             drag: None,
+            pivot: None,
+            middle: Cell::new(None),
+            contents: RefCell::default(),
+            selected: RefCell::default(),
             carried: None,
             travels: None,
             marked: Vec::new(),
@@ -194,14 +242,36 @@ impl Part {
         &self.together
     }
 
+    /// The position of the first line that is selected, or that has something that is.
+    pub fn first_selected(&self) -> Option<usize> {
+        let lines = self.marked.iter().chain(self.together.iter().map(|(line, _)| line));
+        let lines = lines.chain(self.selection().inside.iter().map(|(line, _)| line));
+        lines.filter_map(|line| self.document().position(*line)).min()
+    }
+
     /// The part as it is now.
     pub const fn document(&self) -> &Document {
         &self.history.now().document
     }
 
+    /// The part without what is held right now, as nobody knows yet where that ends up.
+    pub(crate) fn settled(&self) -> &Document {
+        self.drag.as_ref().map_or_else(|| self.document(), |drag| &drag.start.document)
+    }
+
     /// What is selected.
     pub const fn selection(&self) -> &Selection {
         &self.history.now().selection
+    }
+
+    /// The middle of what is selected, if it was calculated since the part changed last.
+    pub(crate) fn known_middle(&self) -> Option<Point> {
+        self.middle.get().filter(|(version, _)| *version == self.version).map(|(_, middle)| middle)
+    }
+
+    /// What isn't shown and can't be selected in the views.
+    pub const fn hidden(&self) -> &Selection {
+        &self.history.now().hidden
     }
 
     /// Whether its file is missing, has another name or says something else.
@@ -218,6 +288,47 @@ impl Part {
     /// The answer of that tool, if it fits the part as it is now.
     pub fn answer(&self) -> Option<&Answer> {
         self.trial.as_ref().filter(|trial| trial.answered == Some(self.version))?.answer.as_ref()
+    }
+
+    /// The part as the user sees it: as it is now, or as the tool would make it.
+    pub fn shown(&self) -> &Document {
+        self.answer().map_or(self.document(), |answer| &answer.document)
+    }
+
+    /// What the shown part is made of.
+    pub fn contents(&self) -> Ref<'_, Contents> {
+        // Nothing that moves becomes something else.
+        let now = self.drag.as_ref().map_or_else(|| self.shown(), |drag| &drag.start.document);
+        if !self.contents.borrow().0.is_same(now) {
+            let (before, contents) = &mut *self.contents.borrow_mut();
+            contents.follow(before, now);
+            *before = now.clone();
+        }
+        Ref::map(self.contents.borrow(), |(_, contents)| contents)
+    }
+
+    /// What is selected in words, by kind.
+    pub fn selected(&self) -> Option<String> {
+        // Nothing that moves becomes something else.
+        let version = self.drag.as_ref().map_or(self.version, |drag| drag.version);
+        let mut known = self.selected.borrow_mut();
+        if known.0 != Some(version) {
+            *known = (Some(version), crate::status::selected(self));
+        }
+        known.1.clone()
+    }
+
+    /// Whether so much of it is on its way to another place that writing and checking it can't keep up. Both wait until
+    /// it is there.
+    pub fn moves_many(&self) -> bool {
+        const AT_ONCE: usize = 2_000;
+        self.drag.as_ref().is_some_and(|drag| drag.grip.len() > AT_ONCE)
+    }
+
+    /// The lines that would be different if the user let go or accepted what a tool shows.
+    pub fn preview(&self) -> Option<&BTreeSet<LineId>> {
+        let dragged = self.drag.as_ref().filter(|drag| drag.by != Placement::IDENTITY).map(|drag| &drag.followers);
+        dragged.or_else(|| self.answer().map(|answer| &answer.changed))
     }
 
     /// Notes that there is a file with this content.
@@ -254,23 +365,44 @@ impl Part {
                 selection
             }
         };
-        self.change(Moment { document, selection }, step);
+        self.change(Moment { document, selection, hidden: self.hidden().clone() }, step);
     }
 
     /// The one way in which a part changes. Whoever is moving something in it takes hold again.
     pub(crate) fn change(&mut self, mut next: Moment, step: Step) {
-        let Moment { document, selection } = &mut next;
-        selection.lines.retain(|id| document.position(*id).is_some());
-        selection.inside.retain(|(id, _)| document.position(*id).is_some());
-        (self.drag, self.carried) = (None, None);
+        self.let_go();
+        self.carried = None;
+        next.selection.keep_to(&next.document, self.document());
+        next.hidden.keep_to(&next.document, self.document());
         let before = self.document().clone();
         self.history.change(next, self.filing.home.clone(), step);
         self.settle(&before);
     }
 
+    /// Ends a movement: what is held stays where it is now, in one step for undo. Nothing else may change the part while
+    /// something is held, as going on to move it would undo that.
+    pub(crate) fn let_go(&mut self) {
+        if let Some(drag) = self.drag.take().filter(|drag| drag.by != Placement::IDENTITY) {
+            self.pivot = self.pivot.map(|_| drag.pivot());
+            self.history.remember(drag.start);
+            self.check_tie();
+        }
+    }
+
+    /// Lets commands for lines, and the text, work on what is selected now.
+    pub(crate) fn follow_selection(&mut self) {
+        let selection = self.selection();
+        let marked = selection.lines.iter().copied().collect();
+        // A single point can be changed in the text at once.
+        let alone = selection.lines.is_empty() && selection.inside.is_empty() && !self.is_read_only();
+        let point = selection.points.keys().next().filter(|_| alone && selection.points.len() == 1);
+        (self.together, self.marked) = (point.map(|point| uses(self.document(), *point)).unwrap_or_default(), marked);
+    }
+
     /// Goes to another moment that was there before, also with its file.
     pub(crate) fn travel(&mut self, go: impl FnOnce(&mut History) -> bool) -> bool {
-        (self.drag, self.carried) = (None, None);
+        self.let_go();
+        self.carried = None;
         let before = self.document().clone();
         let went = go(&mut self.history);
         if went {

@@ -1,7 +1,7 @@
 use std::fmt;
 
 use super::Settings;
-use crate::{Command, Group, commands};
+use crate::{Command, Editor, Group, commands};
 
 /// These keys already do something else.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,9 +41,11 @@ fn is_for_writing(keys: &str) -> bool {
     ["Tab", "Enter", "Space", " ", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown"].contains(&keys)
 }
 
-/// Whether two commands would hear the same keys. In the text, those of its own commands count first.
+/// Whether two commands would hear the same keys. In the text and while something is moved, those of the commands for
+/// that count first.
 fn compete(one: &Command, other: &Command) -> bool {
-    one.id != other.id && (one.group == Group::Text) == (other.group == Group::Text)
+    let is_alone = |command: &Command| matches!(command.group, Group::Text | Group::Moving);
+    one.id != other.id && (one.group == other.group || !is_alone(one) && !is_alone(other))
 }
 
 impl Settings {
@@ -56,8 +58,10 @@ impl Settings {
     }
 
     /// Which command these keys stand for outside of the text.
-    pub fn command(&self, keys: &str) -> Option<Command> {
-        self.commands(keys).find(|command| command.group != Group::Text)
+    pub fn command(&self, keys: &str, editor: &Editor) -> Option<Command> {
+        let moving = self.commands(keys).find(|command| command.group == Group::Moving);
+        let usual = || self.commands(keys).find(|command| !matches!(command.group, Group::Text | Group::Moving));
+        moving.filter(|_| editor.is_dragging()).or_else(usual)
     }
 
     /// Which command for the text these keys stand for.

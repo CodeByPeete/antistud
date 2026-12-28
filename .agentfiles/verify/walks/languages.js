@@ -5,6 +5,7 @@ async (page, url, pictures, start) => {
     'New part': 'Neues Teil', 'Search': 'Suchen', 'Number or name': 'Nummer oder Name', 'My parts': 'Meine Teile', 'Undo': 'Zurück',
     'File name': 'Dateiname', 'Close {}': '{} schließen', 'Official parts': 'Offizielle Teile', '{} doesn\'t exist': '{} gibt es nicht',
     'Save changes to {}?': 'Änderungen an {} speichern?', 'Settings': 'Einstellungen', 'Language': 'Sprache', 'Setting': 'Einstellung', 'Theme': 'Aussehen',
+    'Quad, line {}': 'Viereck, Zeile {}', '1 quad': '1 Viereck',
   };
   await page.route('**/languages/de.json', (route) => route.fulfill({ json: words }));
   const { check, same, until, ready, text, done } = await start();
@@ -23,7 +24,11 @@ async (page, url, pictures, start) => {
   await page.getByRole('tab', { name: 'Undo.dat', exact: true }).waitFor();
   check('the title of the part', (await text()).startsWith('0 Search')); await page.locator('.row.file small').getByText('Search', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Undo.dat schließen' }).waitFor();
-  await page.locator('.cm-content').click(); await page.keyboard.press('Control+End'); await page.keyboard.type('\n0 // x'); await page.getByRole('button', { name: 'Undo.dat schließen' }).click();
+  await page.locator('.cm-content').click(); await page.keyboard.press('Control+End'); await page.keyboard.type('\n4 16 0 0 0 20 0 0 20 20 0 0 20 0');
+  // Around the views too.
+  await page.getByRole('heading', { name: /^Viereck, Zeile \d+$/ }).waitFor();
+  await page.locator('.status .notes').getByText('1 Viereck', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Undo.dat schließen' }).click();
   await page.getByRole('dialog').getByText('Änderungen an Undo.dat speichern?').waitFor(); await page.screenshot({ path: pictures + '/languages.png' });
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 

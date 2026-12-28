@@ -143,7 +143,7 @@ impl Reader<'_> {
             }
         }
         let shape = Shape::new(kind, colour, &points).ok_or(Fault::Number)?;
-        Ok(Meaning::Shape(Box::new(shape)))
+        Ok(Meaning::Shape(Arc::new(shape)))
     }
 
     fn comment(&self, words: &[&str]) -> Meaning {
@@ -154,6 +154,8 @@ impl Reader<'_> {
             ("!LPE", rest) => self.own(rest),
             ("!TEXMAP", rest) => TextureLine::parse(rest, self.line)
                 .map_or(Meaning::Faulty(Fault::Texture), |line| Meaning::Texture(Box::new(line))),
+            // Once is enough: nothing can be meant for those with pictures twice.
+            ("!:", ["0", "!:", ..]) => Meaning::Comment,
             ("!:", [_, ..]) => {
                 let content = self.line.split_once("!:").map_or("", |(_, content)| content);
                 Meaning::Textured(Box::new(parse(content, &Constants::default())))
@@ -171,7 +173,7 @@ impl Reader<'_> {
             "VERTEX" => {
                 let vertex = points(rest, |word| self.number(word))
                     .and_then(|points| Shape::new(ShapeKind::Vertex, Colour::MAIN, &points));
-                vertex.map_or(Meaning::Faulty(Fault::Number), |vertex| Meaning::Shape(Box::new(vertex)))
+                vertex.map_or(Meaning::Faulty(Fault::Number), |vertex| Meaning::Shape(Arc::new(vertex)))
             }
             "DISTANCE" | "PROTRACTOR" => {
                 let kind = if *command == "DISTANCE" { ShapeKind::Distance } else { ShapeKind::Protractor };

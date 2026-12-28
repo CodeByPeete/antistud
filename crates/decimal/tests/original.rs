@@ -91,3 +91,65 @@ fn far_apart_numbers_add_up() {
     assert!(large - small <= large);
     assert_eq!(small * small * small * small, Decimal::ZERO);
 }
+
+#[test]
+fn zeros_of_any_scale_change_nothing() {
+    let numbers = ["0", "1", "-.24253562503633297351890646211612", "1e300", "-1e-300"];
+    for value in numbers.map(|text| text.parse::<Decimal>().unwrap()) {
+        for scale in [-1000, -62, -39, -31, 0, 31, 39, 62, 1000] {
+            let zero = Decimal::new(0, scale);
+            assert_eq!(
+                [zero + value, value + zero, value - zero, -(zero - value)],
+                [value; 4],
+                "{value} and 0e{scale}"
+            );
+            assert_eq!(
+                zero.cmp(&value),
+                0.cmp(&(value.to_f64().partial_cmp(&0.0).unwrap() as i32)),
+                "{value} and 0e{scale}"
+            );
+        }
+    }
+}
+
+#[test]
+fn gives_the_nearest_short_float() {
+    let mut state = 1_u64;
+    let mut random = || {
+        state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        state >> 20
+    };
+    for _ in 0..100_000 {
+        // Exactly between two floats, and a trace beside that, which only an exact calculation sees.
+        let low = f32::from_bits((random() as u32 % 0x2000_0000) + 0x3000_0000);
+        let middle = Decimal::from_f64((f64::from(low) + f64::from(low.next_up())) / 2.0);
+        let trace = Decimal::new(1, middle.scale().max(20) + 3);
+        let long = Decimal::new(i128::from(random()) * i128::from(random()), (random() % 60) as i32 - 5);
+        for number in [middle, middle + trace, middle - trace, long, -long] {
+            assert_eq!(number.to_f32(), number.to_string().parse().unwrap(), "{number}");
+        }
+    }
+}
+
+#[test]
+fn writes_every_digit() {
+    let mut state = 1_u128;
+    for at in 0..200_000 {
+        state = state.wrapping_mul(0x2360_ED05_1FC6_5DA4_4385_DF64_9FCC_F645).wrapping_add(0x5851_F42D_4C95_7F2D);
+        // All lengths, with and without zeros at the end.
+        let digits = (state >> 1) as i128 / 10_i128.pow(at % 39);
+        let digits = if at % 3 == 0 { digits / 1000 * 1000 } else { digits };
+        let (mantissa, scale) = (if at % 2 == 0 { digits } else { -digits }, (at / 39 % 50) as i32 - 5);
+        let all = format!("{digits}{}", "0".repeat(scale.min(0).unsigned_abs() as usize));
+        let all = format!("{all:0>60}");
+        let (whole, places) = all.split_at(all.len() - scale.max(0) as usize);
+        let (whole, places) = (whole.trim_start_matches('0'), places.trim_end_matches('0'));
+        let sign = if mantissa < 0 { "-" } else { "" };
+        let expected = match (whole, places) {
+            ("", "") => "0".to_owned(),
+            (_, "") => format!("{sign}{whole}"),
+            _ => format!("{sign}{whole}.{places}"),
+        };
+        assert_eq!(Decimal::new(mantissa, scale).to_string(), expected);
+    }
+}

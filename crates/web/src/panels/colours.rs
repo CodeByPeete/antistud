@@ -23,7 +23,7 @@ pub fn Colours() -> Element {
     // Which place of the own colours gets the next colour that is pressed.
     let mut changed = use_signal(|| None::<usize>);
     let editor = app.editor.read();
-    let main = app.viewing.read().display.main;
+    let main = app.viewing.read().main;
     let own = app.settings.read().palette.0.clone();
     let is_held = editor.part().is_some_and(|part| !part.selection().lines.is_empty());
     let mut groups: [(&str, Vec<(u32, &Paint)>); 4] =

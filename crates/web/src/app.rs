@@ -6,14 +6,15 @@ use std::sync::Arc;
 
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
-use editor::{Done, Editor, Problem, Request, Screen, Settings, Shelves, Viewing};
+use editor::{Done, Editor, NarrowPlace, Problem, Request, Screen, Settings, Shelves, Viewing};
 use futures_channel::oneshot;
 use ldraw::{Colour, FileKey};
 use tools::Setup;
-use wasm_bindgen_futures::spawn_local;
+use wasm_bindgen_futures::{JsFuture, spawn_local};
 
 use crate::device;
 use crate::folder::Place;
+use crate::popover::{Menu, Popover};
 use crate::review::Review;
 use crate::{safety, settings, window};
 
@@ -42,6 +43,8 @@ pub struct App {
     pub failures: Signal<Vec<String>>,
     /// What lies over the page.
     pub overlay: Signal<Option<Overlay>>,
+    /// What the left side shows.
+    pub shelf: Signal<Shelf>,
     /// Where files are.
     pub shelves: Signal<Shelves<Place>>,
     /// Files of the library that are on their way.
@@ -60,6 +63,18 @@ pub struct App {
     pub is_blind: Signal<bool>,
     /// The way to the other window.
     pub link: Signal<window::Shared>,
+}
+
+/// What can be taken from the left side.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Shelf {
+    /// Files.
+    #[default]
+    Parts,
+    /// Files that parts are made of.
+    Primitives,
+    /// Colours.
+    Colours,
 }
 
 /// Something to tell the user for a moment.
@@ -82,6 +97,8 @@ pub const SAVE_A_COPY: Offer = ("save-as", "Save a copy");
 pub enum Overlay {
     /// The search for commands.
     Search,
+    /// A menu beside its button.
+    Popover(Popover),
     /// What can be done with files.
     Menu,
     /// One of the screens that commands show.
@@ -94,6 +111,16 @@ pub enum Overlay {
     Question(Question),
     /// The settings of a command that has to know something first.
     Form(&'static str, Reply<Done>),
+}
+
+impl Overlay {
+    /// The menu beside a button that is open, if this is one.
+    pub const fn menu(&self) -> Option<Menu> {
+        match self {
+            Self::Popover(popover) => Some(popover.menu),
+            _ => None,
+        }
+    }
 }
 
 /// Something that only the user can decide.
@@ -148,11 +175,12 @@ impl App {
             (editor.today, editor.project) = (device::today, settings.project.clone());
             Self {
                 editor: Signal::new(editor),
-                viewing: Signal::new(Viewing { places: settings.places, ..Viewing::default() }),
+                viewing: Signal::new(settings.viewing.clone()),
                 settings: Signal::new(settings),
                 message: Signal::new(None),
                 failures: Signal::new(settings::load_failures()),
                 overlay: Signal::new(None),
+                shelf: Signal::new(Shelf::default()),
                 shelves: Signal::new(Shelves::default()),
                 asked: Signal::new(BTreeSet::new()),
                 review: Signal::new(None),
@@ -215,7 +243,7 @@ impl App {
         if is_held {
             self.change(|editor| editor.colour_selection(colour));
         } else {
-            self.viewing.with_mut(|viewing| viewing.display.main = colour);
+            self.viewing.with_mut(|viewing| viewing.main = colour);
         }
     }
 
@@ -234,17 +262,14 @@ impl App {
         told.await.ok()
     }
 
-    /// Does what a command says, and what it asks the page for.
-    pub fn run(mut self, id: &str) {
+    /// Does what a command says, after asking for what it wants to know.
+    pub fn run(self, id: &str) {
         if window::asks_for(self, id) {
             return;
         }
         let mut viewing = self.viewing.peek().clone();
         let Some(done) = self.change(|editor| editor.run(&mut viewing, id)) else { return };
-        if self.editor.peek().part().is_some_and(|part| part.trial().is_some()) {
-            (viewing.places.right, viewing.places.tools) = (true, true);
-        }
-        self.viewing.set(viewing);
+        self.look(viewing);
         // Whoever refused knows it.
         spawn_local(async move {
             self.finish(done).await;
@@ -258,8 +283,27 @@ impl App {
         }
         let mut viewing = self.viewing.peek().clone();
         let done = self.editor.write().run_with(&mut viewing, id, setup)?;
-        self.viewing.set(viewing);
+        self.look(viewing);
         Ok(done)
+    }
+
+    /// The same for what is known already. Tells the user why it couldn't be done.
+    pub fn run_at_once(self, id: &str, setup: &Setup) {
+        match self.run_with(id, setup) {
+            Ok(done) => spawn_local(async move {
+                self.finish(done).await;
+            }),
+            Err(problem) => self.say(problem.to_string()),
+        }
+    }
+
+    /// Looks at the parts like this after a command. A tool that waits for its settings is shown.
+    fn look(mut self, mut viewing: Viewing) {
+        if self.editor.peek().part().is_some_and(|part| part.trial().is_some()) {
+            (viewing.places.right, viewing.places.tools) = (true, true);
+            viewing.places.narrow = NarrowPlace::Change;
+        }
+        self.viewing.set(viewing);
     }
 
     /// Does what a command asks the page for. Says whether that was possible.
@@ -277,6 +321,13 @@ impl App {
             Request::Open => self.open().await,
             Request::Save(parts) => return self.save(parts).await,
             Request::Close(part) => return self.close(part).await,
+            Request::Copy(text) => self.give(&text).await,
+            Request::ChoosePicture => self.choose_picture().await,
+            Request::ConvertUnits => self.overlay.set(Popover::over(Menu::Units, ".status").map(Overlay::Popover)),
+            Request::SaveLayout => {
+                let viewing = self.viewing.peek().clone();
+                self.settings.with_mut(|settings| settings.save_layout(&viewing));
+            }
             Request::Export { part, name } => self.export(part, name).await,
             Request::CopyToUnofficial(part, with) => self.copy_to_unofficial(part, with).await,
             Request::NewProject(name) => self.new_project(name).await,
@@ -307,6 +358,21 @@ impl App {
             }
         }
         true
+    }
+
+    /// Gives a text to other programs.
+    async fn give(self, text: &str) {
+        let Some(window) = web_sys::window() else { return };
+        if JsFuture::from(window.navigator().clipboard().write_text(text)).await.is_err() {
+            self.say("Copied here, but the browser keeps it from other programs.");
+        }
+    }
+
+    /// Lets the user choose a picture and shows it behind the part.
+    async fn choose_picture(self) {
+        if let Some(file) = self.choose(".png").await {
+            self.change(|editor| editor.use_picture(&file.name, &file.content));
+        }
     }
 }
 

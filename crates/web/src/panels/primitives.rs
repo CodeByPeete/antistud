@@ -8,14 +8,14 @@ use dioxus::prelude::*;
 use editor::{Cell, Gallery, commands};
 use ldraw::{Category, Colour, FileKey, Pattern, primitive_categories, reference_name};
 use mesh::Vector;
-use viewport::{Area, Camera, Frame, Renderer, Screen};
+use viewport::{Area, Camera, Frame, Renderer, Screen, Shot};
 use wasm_bindgen::JsCast;
 use web_sys::{Element as Node, HtmlCanvasElement};
 
 use crate::app::{App, Same, use_app};
 use crate::controls::{Icon, IconButton, Row, SearchField, Slider};
 use crate::library;
-use crate::views::{keep_graphics, next_frame, small_view};
+use crate::views::{density, keep_graphics, next_frame, small_view};
 
 /// What most parts are made of: the name behind the part of a circle, or the whole name, and how people call it.
 const COMMON: [(&str, &str); 10] = [
@@ -198,7 +198,12 @@ fn redraw(wall: &Shared) {
         return;
     }
     let wall = Rc::clone(wall);
-    next_frame(move || wall.borrow_mut().draw());
+    next_frame(move |_| {
+        let is_shown = wall.borrow_mut().draw();
+        if !is_shown {
+            redraw(&wall);
+        }
+    });
 }
 
 impl Wall {
@@ -223,12 +228,13 @@ impl Wall {
         (0..places.length()).filter_map(cell).collect()
     }
 
-    fn draw(&mut self) {
+    /// Answers whether everything there is to show is shown.
+    fn draw(&mut self) -> bool {
         self.is_waiting = false;
-        let Some(canvas) = self.canvas.clone() else { return };
+        let Some(canvas) = self.canvas.clone() else { return true };
         let (width, height) = (f64::from(canvas.client_width()), f64::from(canvas.client_height()));
         if width * height <= 0.0 {
-            return;
+            return true;
         }
         let cells = self.cells(&canvas);
         let [across, up] = self.app.settings.peek().thumbnail_turn;
@@ -236,13 +242,14 @@ impl Wall {
             camera: Camera { scale: ratio, centre: Vector::ZERO, ..Camera::turned(across, up) },
             area: Area { width: width * ratio, height: height * ratio, ..Area::default() },
         };
-        let main: Colour = self.app.viewing.peek().display.main;
+        let main: Colour = self.app.viewing.peek().main;
         let missing = self.gallery.refresh(&cells, &frame(1.0), &self.app.editor.peek(), main);
         library::load(self.app, missing);
-        let ratio = web_sys::window().map_or(1.0, |window| window.device_pixel_ratio());
-        let Some((renderer, screen)) = &mut self.graphics else { return };
+        let ratio = density(self.app);
+        let Some((renderer, screen)) = &mut self.graphics else { return true };
         let size = [width * ratio, height * ratio].map(|size| size.round() as u32);
-        renderer.show(screen, size, self.gallery.scene(), &[small_view(self.app, frame(ratio))]);
+        let view = small_view(self.app, frame(ratio));
+        renderer.show(screen, size, &[Shot { scene: self.gallery.scene(), view: &view }])
     }
 }
 
@@ -261,7 +268,7 @@ fn Pictures(
     let distance = use_memo(move || app.settings.read().thumbnail_distance());
     let shown = use_memo(move || {
         let editor = app.editor.read();
-        (Same(Arc::clone(editor.library())), Same(Arc::clone(editor.palette())), app.viewing.read().display.main)
+        (Same(Arc::clone(editor.library())), Same(Arc::clone(editor.palette())), app.viewing.read().main)
     });
     let wall = use_hook(|| {
         let (canvas, graphics, names) = (None, None, Vec::new());
@@ -301,15 +308,22 @@ fn Pictures(
     };
     let named = pointed.read().clone().or_else(|| marked.read().clone());
     let named = named.and_then(|name| tiles.iter().find(|tile| tile.name == name));
+    let is_file = named.is_some_and(|tile| tile.unfolded.is_none());
     let note =
         named.map_or_else(|| "Drag one into the view".to_owned(), |tile| format!("{} - {}", tile.name, tile.title));
     let can_put = marked.read().is_some() && app.editor.read().part().is_some();
     rsx! {
         div {
             class: "pictures",
-            onpointerdown: move |event| {
+            // Or the browser scrolls with this button. Without its `pointerdown` there would be no `mouseup` either, where
+            // the page stops the browser from pasting.
+            onmousedown: move |event| {
                 if event.trigger_button() == Some(MouseButton::Auxiliary) {
                     event.prevent_default();
+                }
+            },
+            onpointerdown: move |event| {
+                if event.trigger_button() == Some(MouseButton::Auxiliary) {
                     let point = event.client_coordinates();
                     turned_from.set(Some((point.x, point.y)));
                 }
@@ -375,7 +389,7 @@ fn Pictures(
         }
         div { class: "below",
             Axes {}
-            p { class: "note", role: "status", "{note}" }
+            p { class: "note", role: "status", translate: is_file.then_some("no"), "{note}" }
             if can_put {
                 button {
                     class: "push",

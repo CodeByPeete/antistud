@@ -10,7 +10,7 @@ use crate::panels::Setting;
 pub fn Form(command: &'static str, reply: Reply<Done>) -> Element {
     let mut app = use_app();
     let Some(command) = commands().find(|known| known.id == command) else { return rsx! {} };
-    let mut setup = use_signal(|| command.usual_setup(&app.editor.peek()));
+    let mut setup = use_signal(|| command.usual_setup(&app.editor.peek(), &app.viewing.peek()));
     let mut problem = use_signal(String::new);
     let run = move |event: FormEvent| {
         event.prevent_default();

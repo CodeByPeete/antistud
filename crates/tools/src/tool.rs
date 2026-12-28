@@ -1,11 +1,12 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use ldraw::{Document, Edit, FileKey, Flattened, Library, Palette, Place, Placed, flatten};
+use decimal::Tidy;
+use ldraw::{Document, Edit, FileKey, Flattened, Library, LineId, Meaning, Palette, Place, Placed, Shape, flatten};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{Field, Settings, Setup, WrongSetting};
-use crate::{Scope, Selection};
+use crate::{Grip, Scope, Selection};
 
 /// What a tool works on.
 #[derive(Clone, Copy)]
@@ -32,15 +33,34 @@ impl Input<'_> {
         flatten(self.document, self.file, self.library)
     }
 
+    /// Takes hold of what is selected, with everything that shares a point with it if `neighbours` move too.
+    pub fn grip(&self, neighbours: bool, tidy: Tidy) -> Grip {
+        if neighbours {
+            Grip::with_neighbours(self.document, self.file, self.library, self.selection, tidy)
+        } else {
+            Grip::new(self.document, self.selection, tidy)
+        }
+    }
+
+    /// The part's own shapes that are selected.
+    pub fn selected_shapes(&self) -> impl Iterator<Item = (LineId, &Shape)> {
+        self.own_shapes().filter(|(line, _)| self.selection.lines.contains(line))
+    }
+
+    /// The part's own shapes.
+    pub fn own_shapes(&self) -> impl Iterator<Item = (LineId, &Shape)> {
+        self.document.lines().filter_map(|line| match line.meaning() {
+            Meaning::Shape(shape) => Some((line.id(), &**shape)),
+            _ => None,
+        })
+    }
+
     /// Whether a scope includes a shape.
     pub fn is_in(&self, scope: Scope, placed: &Placed) -> bool {
         match (scope, placed.inside) {
             (Scope::Everything, _) | (Scope::OwnLines, None) => true,
             (Scope::OwnLines, Some(_)) => false,
-            (Scope::Selection, inside) => {
-                self.selection.lines.contains(&placed.line)
-                    || inside.is_some_and(|at| self.selection.inside.contains(&(placed.line, at)))
-            }
+            (Scope::Selection, _) => self.selection.holds(placed),
         }
     }
 }
@@ -97,6 +117,8 @@ pub enum Refusal {
     NeedsSelection(Cow<'static, str>),
     /// A setting is wrong.
     Setting(WrongSetting),
+    /// It can't be done with this part; this says why, as a sentence without its full stop.
+    Impossible(Cow<'static, str>),
 }
 
 impl fmt::Display for Refusal {
@@ -104,6 +126,7 @@ impl fmt::Display for Refusal {
         match self {
             Self::NeedsSelection(what) => write!(out, "Select {what} first"),
             Self::Setting(wrong) => wrong.fmt(out),
+            Self::Impossible(why) => out.write_str(why),
         }
     }
 }

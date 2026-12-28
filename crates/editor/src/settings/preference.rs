@@ -69,7 +69,7 @@ impl Preference {
                 let at = choices.iter().position(|choice| choice.id == now).map_or(0, |at| at + 1);
                 choices[at % choices.len()].id.to_owned()
             }
-            Kind::Number { .. } | Kind::Text => return,
+            _ => return,
         };
         // It is one of its own values.
         let _ = self.write(settings, &next);
@@ -85,7 +85,7 @@ macro_rules! preferences {
     ($($section:ident, $($place:ident).+, $id:literal, $label:literal, $kind:expr, $help:literal, $formerly:literal;)*) => {
         &[$(Preference {
             formerly: $formerly,
-            field: Field { id: $id, label: $label, help: $help, kind: $kind },
+            field: Field::new($id, $label, $help, $kind),
             section: Section::$section,
             read: |settings| settings.$($place).+.write(),
             write: |settings, value, kind| {

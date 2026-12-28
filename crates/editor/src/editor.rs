@@ -6,11 +6,10 @@ use std::sync::Arc;
 use decimal::Decimal;
 use ldraw::{Author, Change, Colour, Document, Edit, FileKey, Layer, Library, Limits, LineId, Palette, Reference};
 use mesh::{Placement, Vector};
-use tools::{Grip, Refusal, Select, Selection, Tool, WrongSetting};
+use tools::{Clip, Refusal, Select, Selection, Tool, WrongSetting};
 
 use crate::history::{History, Moment, Step};
-use crate::part::{Answer, Drag, Part, PartId, Trial};
-use crate::text::uses;
+use crate::part::{Answer, Part, PartId, Trial};
 use crate::{Home, Job, JobResult, WrongName};
 
 /// All open parts and what they need: the whole app without a screen. Pages, the command line and agents only call it.
@@ -23,8 +22,8 @@ pub struct Editor {
     pub(crate) opened: u32,
     library: Arc<Library>,
     palette: Arc<Palette>,
-    /// Whether shapes follow when a point they share is moved.
-    pub moves_neighbours: bool,
+    /// What was copied last, from any part.
+    pub(crate) clip: Clip,
     /// Whether new lines go below the text cursor and not to the end.
     pub inserts_at_cursor: bool,
     /// How much a quad may be bent before it is an issue.
@@ -35,6 +34,8 @@ pub struct Editor {
     pub today: fn() -> String,
     /// The colour that was used last, for what is added next.
     pub colour: Colour,
+    /// Whether shapes that are pasted don't pull on what they touch.
+    pub pasted_is_free: bool,
     /// The project whose files are at hand.
     pub project: String,
 }
@@ -50,6 +51,12 @@ pub enum Problem {
     NoPoint,
     /// A command that has to do with what is selected, while nothing is.
     NothingSelected,
+    /// What is selected can't be moved, for example a corner of a used file.
+    NothingMoves,
+    /// Nothing was copied that could be pasted.
+    NothingCopied,
+    /// There is no point, edge or surface to go to.
+    NothingNear,
     /// There is no such command.
     UnknownCommand(String),
     /// The header needs an author, and nobody said who that is.
@@ -71,6 +78,9 @@ impl fmt::Display for Problem {
             Self::ReadOnly => out.write_str("Files of the library can't be changed. Save a copy first"),
             Self::NoPoint => out.write_str("Put the text cursor into the numbers of a point first"),
             Self::NothingSelected => out.write_str("Select something first"),
+            Self::NothingMoves => out.write_str("Nothing of this can be moved alone. “Move neighbours too” helps"),
+            Self::NothingCopied => out.write_str("Copy something first"),
+            Self::NothingNear => out.write_str("There is nothing to go to"),
             Self::UnknownCommand(id) => write!(out, "There is no command {id}"),
             Self::NoName => out.write_str("Enter your name in the settings first"),
             Self::Tool(refusal) => refusal.fmt(out),
@@ -110,12 +120,13 @@ impl Default for Editor {
             opened: 0,
             library: Arc::default(),
             palette: Arc::default(),
-            moves_neighbours: true,
+            clip: Clip::default(),
             inserts_at_cursor: false,
             limits: Limits::default(),
             author: Author::default(),
             today: String::new,
             colour: Colour::MAIN,
+            pasted_is_free: true,
             project: String::new(),
         }
     }
@@ -135,6 +146,8 @@ impl Editor {
     /// Changes which files parts can use, or adds contents.
     pub fn update_library(&mut self, change: impl FnOnce(&mut Library)) {
         change(Arc::make_mut(&mut self.library));
+        // What is selected may be in the files.
+        self.parts.iter().for_each(|part| part.middle.set(None));
     }
 
     /// The colours.
@@ -191,6 +204,8 @@ impl Editor {
 
     /// Works on another open part.
     pub fn show(&mut self, id: PartId) {
+        // Nobody could let go of what is held in a part that isn't worked on.
+        self.release();
         // Other parts may use the one that was worked on until now, so they get to know what it says.
         if let Some(part) = self.part() {
             self.publish(part.id());
@@ -203,14 +218,9 @@ impl Editor {
     /// Selects something else.
     pub fn select(&mut self, selection: Selection) -> Result<(), Problem> {
         let part = self.part_mut()?;
-        part.marked = selection.lines.iter().copied().collect();
-        // A single point can be changed in the text at once.
-        let alone = selection.lines.is_empty() && selection.inside.is_empty() && !part.is_read_only();
-        part.together = match selection.points.keys().next() {
-            Some(point) if alone && selection.points.len() == 1 => uses(part.document(), *point),
-            _ => Vec::new(),
-        };
+        part.let_go();
         part.history.select(selection);
+        part.follow_selection();
         // A tool may look at the selection.
         part.version += 1;
         Ok(())
@@ -230,8 +240,8 @@ impl Editor {
     }
 
     /// Lets a line say something else.
-    pub fn rewrite(&mut self, line: LineId, text: &str) -> Result<(), Problem> {
-        self.edit(&std::iter::once(Change::Replace(line, text.to_owned())).collect(), Select::Same, Step::New)
+    pub fn rewrite(&mut self, line: LineId, text: &str, step: Step) -> Result<(), Problem> {
+        self.edit(&Change::Replace(line, text.to_owned()).into(), Select::Same, step)
     }
 
     /// Changes the part.
@@ -239,7 +249,12 @@ impl Editor {
         let inserts_at_cursor = self.inserts_at_cursor;
         let part = self.writable()?;
         let says = |line: LineId, text: &str| part.document().line(line).is_some_and(|line| line.text() == text);
-        if edit.changes.iter().all(|change| matches!(change, Change::Replace(line, text) if says(*line, text))) {
+        let is_known = |change: &Change| match change {
+            Change::Replace(line, text) => says(*line, text),
+            Change::Reshape(line) => says(line.id(), line.text()),
+            _ => false,
+        };
+        if edit.is_empty() || edit.changes.iter().all(is_known) {
             return Ok(());
         }
         // Edits are made from the part as it is now, so they always fit.
@@ -252,54 +267,22 @@ impl Editor {
         Ok(())
     }
 
-    /// Takes hold of what is selected, to move it.
-    pub fn grab(&mut self) -> Result<(), Problem> {
-        let neighbours = self.moves_neighbours;
-        let part = self.writable()?;
-        let grip = Grip::new(part.document(), part.selection(), neighbours);
-        if grip.is_empty() {
-            return Err(Problem::NothingSelected);
-        }
-        part.drag = Some(Drag { grip, start: part.history.now().clone(), has_moved: false });
-        Ok(())
-    }
-
-    /// Puts what is held somewhere else, seen from where it was when it was grabbed.
-    pub fn drag(&mut self, by: &Placement<Decimal>) -> Result<(), Problem> {
-        let part = self.part_mut()?;
-        let Some(mut drag) = part.drag.take() else { return Err(Problem::NothingSelected) };
-        let step = if drag.has_moved { Step::Same } else { Step::New };
-        if let Ok(applied) = drag.start.document.apply(&drag.grip.moved(by)) {
-            drag.has_moved = true;
-            let selection = Grip::moved_selection(&drag.start.selection, by);
-            part.change(Moment { document: applied.document, selection }, step);
-        }
-        part.drag = Some(drag);
-        Ok(())
-    }
-
-    /// Lets go of what is held.
-    pub fn release(&mut self) {
-        if let Ok(part) = self.part_mut() {
-            part.drag = None;
-        }
-    }
-
     /// Shows a file of the library in the part while somebody carries it over a view. Everything until
     /// [`Editor::put_down`] is one step for undo.
     pub fn carry(&mut self, name: &str, to: Vector<Decimal>) -> Result<(), Problem> {
-        let place = self.place();
+        let (place, colour) = (self.place(), self.colour);
         let part = self.writable()?;
         let step = if part.carried.is_none() { Step::New } else { Step::Same };
         let start = part.carried.take().unwrap_or_else(|| part.document().clone());
         let placement = Placement { offset: to, ..Placement::IDENTITY };
-        let reference = Reference { colour: Colour::MAIN, placement, name: name.to_owned() };
+        let reference = Reference { colour, placement, name: name.to_owned() };
         let Ok(applied) = start.apply(&std::iter::once(Change::Insert(place, vec![reference.to_string()])).collect())
         else {
             return Ok(());
         };
         let selection = Selection { lines: applied.inserted.into_iter().collect(), ..Selection::default() };
-        part.change(Moment { document: applied.document, selection }, step);
+        let hidden = part.hidden().clone();
+        part.change(Moment { document: applied.document, selection, hidden }, step);
         part.carried = Some(start);
         Ok(())
     }
@@ -385,10 +368,5 @@ impl Editor {
             part.change_to(answer.document.clone(), &answer.added, answer.output.select.clone(), Step::New);
         }
         Ok(answer)
-    }
-
-    /// Lines that aren't shown.
-    pub fn hidden(&self) -> Option<&BTreeSet<LineId>> {
-        self.part().map(|part| &part.hidden)
     }
 }

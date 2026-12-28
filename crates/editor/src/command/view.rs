@@ -1,40 +1,136 @@
-use super::{Action, Command, Done, Group};
+use mesh::Vector;
+use viewport::{Direction, FaceMode, USUAL_SCALE, ViewCount, Viewpoint};
 
-pub(super) const COMMANDS: &[Command] = &[
-    Command {
-        id: "left-side",
-        title: "Left side",
-        formerly: &[],
-        group: Group::View,
-        keys: &[],
-        ready: |_| true,
-        action: Action::Do(|_, viewing| {
-            viewing.places.left = !viewing.places.left;
-            Ok(Done::default())
-        }),
-    },
-    Command {
-        id: "right-side",
-        title: "Right side",
-        formerly: &[],
-        group: Group::View,
-        keys: &[],
-        ready: |_| true,
-        action: Action::Do(|_, viewing| {
-            viewing.places.right = !viewing.places.right;
-            Ok(Done::default())
-        }),
-    },
-    Command {
-        id: "text",
-        title: "Text",
-        formerly: &[],
-        group: Group::View,
-        keys: &[],
-        ready: |_| true,
-        action: Action::Do(|_, viewing| {
-            viewing.places.text = !viewing.places.text;
-            Ok(Done::default())
-        }),
-    },
-];
+use super::Action::{Choose, Do, Look};
+use super::{Command, Done, Group, Request, always};
+use crate::{LineStyle, TextSide, Viewing};
+
+/// How far a key moves the picture, in pixels.
+const PAN: f64 = 100.0;
+
+/// Shows something in the view that was used last or not, or shows it in one of several ways.
+macro_rules! display {
+    ($what:ident $($style:expr)?) => {
+        choose!(|viewing| viewing.eyes[viewing.active].display.$what $(=> $style)?)
+    };
+}
+
+table! {
+    View;
+    "view-front" "Look from the front" ["Front", "Viewing Angles"] ["Ctrl+Num2"] always,
+        Look(|viewing| viewing.look_from(Viewpoint::Front));
+    "view-back" "Look from the back" ["Back", "Viewing Angles"] ["Ctrl+Num8"] always,
+        Look(|viewing| viewing.look_from(Viewpoint::Back));
+    "view-left" "Look from the left" ["Left", "Viewing Angles"] ["Ctrl+Num4"] always,
+        Look(|viewing| viewing.look_from(Viewpoint::Left));
+    "view-right" "Look from the right" ["Right", "Viewing Angles"] ["Ctrl+Num6"] always,
+        Look(|viewing| viewing.look_from(Viewpoint::Right));
+    "view-top" "Look from above" ["Top", "Viewing Angles"] ["Ctrl+Num5"] always,
+        Look(|viewing| viewing.look_from(Viewpoint::Top));
+    "view-bottom" "Look from below" ["Bottom", "Viewing Angles"] ["Ctrl+Num0"] always,
+        Look(|viewing| viewing.look_from(Viewpoint::Bottom));
+    "view-corner" "Look from the next corner" ["2/3", "Camera 2/3-Perspective", "Viewing Angles"] ["Ctrl+Num3"]
+        always, Look(|viewing| viewing.look_from(Viewpoint::next_corner(Viewpoint::of(&viewing.eye().camera))));
+    "zoom-in" "Larger" ["Zoom-In"] ["+", "="] always, Look(|viewing| viewing.zoom(viewing.active, 1.0));
+    "zoom-out" "Smaller" ["Zoom-Out"] ["-"] always, Look(|viewing| viewing.zoom(viewing.active, -1.0));
+    "fit-view" "Show the whole part" ["Zoom to Fit"] ["Home"] always,
+        Look(|viewing| viewing.eye_mut().needs_fit = true);
+    "reset-view" "Back to the origin at the usual size" ["Reset View"] ["Ctrl+R"] always, Look(|viewing| {
+        let mut camera = viewing.eye().camera;
+        (camera.centre, camera.scale) = (Vector::ZERO, USUAL_SCALE);
+        viewing.look(viewing.active, camera);
+    });
+    "pan-left" "Move the picture left" ["Translate"] ["Alt+ArrowLeft"] always, Look(|viewing| pan(viewing, -1.0, 0.0));
+    "pan-right" "Move the picture right" ["Translate"] ["Alt+ArrowRight"] always,
+        Look(|viewing| pan(viewing, 1.0, 0.0));
+    "pan-up" "Move the picture up" ["Translate"] ["Alt+ArrowUp"] always, Look(|viewing| pan(viewing, 0.0, -1.0));
+    "pan-down" "Move the picture down" ["Translate"] ["Alt+ArrowDown"] always, Look(|viewing| pan(viewing, 0.0, 1.0));
+    "one-view" "One view" [] [] always, Look(|viewing| viewing.arrange(ViewCount::One));
+    "two-views" "Two views" [] [] always, Look(|viewing| viewing.arrange(ViewCount::Two));
+    "four-views" "Four views" [] [] always, Look(|viewing| viewing.arrange(ViewCount::Four));
+    "four-views-text-beside" "Four views, text beside" [] [] always, Look(|viewing| {
+        viewing.arrange(ViewCount::Four);
+        viewing.places.put_text(TextSide::Right);
+    });
+    "split-below" "New view below" ["Split horizontally", "View Actions"] [] always,
+        Look(|viewing| viewing.split(Direction::Down));
+    "split-beside" "New view beside" ["Split vertically", "View Actions"] [] always,
+        Look(|viewing| viewing.split(Direction::Across));
+    "turn-split" "Turn this view and its neighbour" ["Rotate clockwise", "View Actions"] [] always,
+        Look(|viewing| viewing.layout.turn(viewing.active));
+    "close-view" "Close the view" ["Close View"] ["Q"] always, Look(Viewing::close);
+    "open-views" "Show the part" ["Open a new 3D view"] [] always, Look(|viewing| viewing.places.views = true);
+    "next-unit" "Change the unit" [] [] always, Look(|viewing| viewing.unit = viewing.unit.next());
+    "text-below" "Text below" [] [] always, Look(|viewing| viewing.places.put_text(TextSide::Below));
+    "text-left" "Text on the left" ["Text and 3D editor arrangement"] [] always,
+        Look(|viewing| viewing.places.put_text(TextSide::Left));
+    "text-right" "Text on the right" ["Text and 3D editor arrangement"] [] always,
+        Look(|viewing| viewing.places.put_text(TextSide::Right));
+    "more-views" "More room for the views" ["Expand Area"] [] always, Look(|viewing| viewing.places.share_text(0.05));
+    "more-text" "More room for the text" ["Expand Area"] [] always, Look(|viewing| viewing.places.share_text(0.95));
+    "same-room" "Same room for views and text" ["Reset Area"] [] always,
+        Look(|viewing| viewing.places.share_text(0.5));
+    "save-layout" "Save this layout" [] [] always, Do(|_, _| Ok(Done::asked(Request::SaveLayout)));
+    "convert-units" "Unit converter" ["Unit Converter"] [] always, Do(|_, _| Ok(Done::asked(Request::ConvertUnits)));
+    "faces-own" "Faces: own colours" ["No Backface Culling"] [] always, display!(faces FaceMode::Own);
+    "faces-random" "Faces: random colours" ["Random Colours"] [] always, display!(faces FaceMode::RandomShapes);
+    "faces-sides" "Faces: front and back" ["Green Frontfaces / Red Backfaces"] [] always,
+        display!(faces FaceMode::Sides);
+    "faces-marked-back" "Faces: back in red" ["Red Backfaces"] [] always, display!(faces FaceMode::MarkedBack);
+    "faces-fronts" "Faces: fronts only" ["Real Backface Culling"] [] always, display!(faces FaceMode::FrontOnly);
+    "faces-flatness" "Faces: flatness" ["Coplanarity Heatmap"] [] always, display!(faces FaceMode::Flatness);
+    "faces-bulges" "Faces: bends" ["Convexity Heatmap"] [] always, display!(faces FaceMode::Bulges);
+    "faces-wireframe" "Faces: wireframe" ["Wireframe"] [] always, display!(faces FaceMode::Hidden);
+    "faces-random-subparts" "Faces: random colours for subparts" ["Random Colours"] [] always,
+        display!(faces FaceMode::RandomInstances);
+    "faces-real" "Faces: as in reality" ["BFC + TEXMAP / Materials (LDraw Standard)", "Real Preview"] [] always,
+        display!(faces FaceMode::Real);
+    "lines-as-seen" "Lines: as seen" ["Show Lines [Type 2]"] [] always, display!(lines LineStyle::AsSeen);
+    "lines-all" "Lines: all" ["Show All"] [] always, display!(lines LineStyle::All);
+    "lines-edges" "Lines: no conditional lines" ["Show Lines [Type 2]"] [] always, display!(lines LineStyle::Edges);
+    "lines-conditional" "Lines: how conditional lines were seen" ["Special Cond. Line Mode"] [] always,
+        display!(lines LineStyle::Conditional);
+    "lines-black" "Lines: black" ["Use Always Black Lines"] [] always, display!(lines LineStyle::Black);
+    "lines-none" "Lines: none" ["Hide All"] [] always, display!(lines LineStyle::Hidden);
+    "left-side" "Left side" [] [] always, choose!(|viewing| viewing.places.left);
+    "right-side" "Right side" [] [] always, choose!(|viewing| viewing.places.right);
+    "text" "Text" [] [] always, choose!(|viewing| viewing.places.text);
+    "lock-direction" "Lock the direction" ["Lock Rotation"] [] always,
+        choose!(|viewing| viewing.eyes[viewing.active].is_locked);
+    "keep-part" "Keep this part in the view" ["Lock File on View"] [] always,
+        choose!(|viewing| viewing.eyes[viewing.active].stays);
+    "share-position" "Move all views together" ["Synchronise...", "Viewport Translation"] [] always,
+        choose!(|viewing| viewing.shared.position);
+    "share-zoom" "Zoom all views together" ["Synchronise...", "Zoom"] [] always, choose!(|viewing| viewing.shared.zoom);
+    "swap-mouse-buttons" "Turn with the right mouse button" ["Mouse button layout"] [] always,
+        choose!(|viewing| viewing.mouse.swaps_buttons);
+    "invert-wheel" "Zoom in by turning the wheel away" ["Invert Wheel Zoom Direction"] [] always,
+        choose!(|viewing| viewing.mouse.inverts_wheel);
+    "scroll-at-borders" "Move the picture at the borders"
+        ["Translate the 3D view by moving the cursor to the view border"] [] always,
+        choose!(|viewing| viewing.mouse.scrolls_at_borders);
+    "show-points" "Points" ["Vertices"] [] always, display!(points);
+    "show-covered-points" "Hidden points" ["Hidden Vertices"] [] always, display!(covered_points);
+    "show-control-points" "Control points" ["Conditional Control Point Vertices"] [] always, display!(control_points);
+    "show-light" "Light" ["Lights"] [] always, display!(lit);
+    "show-smooth" "Smooth shading" ["Smooth Shading"] [] always, display!(smooth);
+    "show-borders" "Mesh lines" ["Mesh Lines"] [] always, display!(borders);
+    "show-inner-borders" "Mesh lines of subparts" ["Subfile Mesh Lines"] [] always, display!(inner_borders);
+    "show-logos" "Stud logo" ["Stud Logo"] [] always, display!(logos);
+    "show-empty-subparts" "Subparts that can't be found" ["Empty Subfiles"] [] always, display!(empty_subparts);
+    "show-pictures" "Pictures" ["Background Image"] [] always, display!(pictures);
+    "show-floor" "Baseplate" [] [] always, display!(floor);
+    "show-grid" "Grid" ["Toggle Grid"] ["Ctrl+G"] always, display!(grid);
+    "show-space-grid" "Grid in space" ["Toggle Grid (3D)"] ["Ctrl+Shift+G"] always, display!(space_grid);
+    "show-origin" "Origin" ["Origin"] [] always, display!(origin);
+    "show-axes" "Axes" ["XYZ-Axis"] [] always, display!(axes);
+    "show-axes-in-middle" "Axes in the middle" ["Center Axis"] [] always, display!(axes_in_middle);
+    "show-axis-letters" "Letters at the axes" ["Axis Label"] [] always, display!(axis_letters);
+    "show-rulers" "Rulers" ["Toggle Ruler"] ["Ctrl+L"] always, display!(rulers);
+    "show-stereo" "For glasses in red and cyan" ["Anaglyph 3D"] [] always, display!(stereo);
+}
+
+fn pan(viewing: &mut Viewing, right: f64, down: f64) {
+    let camera = viewing.eye().camera.panned(right * PAN, down * PAN);
+    viewing.look(viewing.active, camera);
+}

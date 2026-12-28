@@ -12,6 +12,7 @@ mod library;
 mod meaning;
 mod outline;
 mod parse;
+mod positions;
 mod repair;
 mod solid;
 mod table;
@@ -26,11 +27,14 @@ pub use header::{Header, HeaderField, LICENCES, categories};
 pub use inline::{Inlining, inline, restore};
 pub use issue::{Detail, Issue, IssueKind, Repair, Severity};
 pub use library::{
-    Category, Definition, FileKey, Found, Kind, Layer, Library, Pattern, primitive_categories, reference_name, title,
+    Category, Content, Definition, FileKey, Found, Kind, Layer, Library, Pattern, primitive_categories, reference_name,
+    title,
 };
-pub use meaning::{Backdrop, Constant, Facing, Fault, Meaning, Point, Reference, Shape, ShapeKind};
+pub use meaning::{Backdrop, Constant, Facing, Fault, Meaning, Point, Reference, Shape, ShapeKind, with_all_axes};
 pub use outline::{Audience, Drawn, Item, Outline};
 pub use repair::fix;
 pub use solid::{Extrusion, Form, Operation as SolidOperation, Setting as SolidSetting, Solid};
-pub use texture::{Method, Projection, TextureLine};
+pub use texture::{
+    DataLimit, FoundPicture, Method, Picture, Pictures, Projection, TextureLine, read_data, textured, write_data,
+};
 pub use words::calculated;

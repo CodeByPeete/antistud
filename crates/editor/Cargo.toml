@@ -22,5 +22,6 @@ tracing.workspace = true
 viewport.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 oracle.workspace = true
 pollster.workspace = true

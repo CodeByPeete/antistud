@@ -35,6 +35,8 @@ extern "C" {
     #[wasm_bindgen(method)]
     fn select(this: &Text, from_line: usize, from_column: usize, to_line: usize, to_column: usize);
     #[wasm_bindgen(method)]
+    fn reveal(this: &Text, line: usize);
+    #[wasm_bindgen(method)]
     fn focus(this: &Text, suggests: bool);
     #[wasm_bindgen(method, js_name = lineAt)]
     fn line_at(this: &Text, x: f64, y: f64) -> usize;
@@ -96,10 +98,11 @@ impl Writer {
             text.restore(&state);
         }
         let answer = part.and_then(|part| part.answer());
-        let document = answer.map(|answer| &answer.document).or(part.map(|part| part.document()));
+        let document = part.map(|part| part.shown());
+        let waits = part.is_some_and(|part| part.moves_many());
         let changes = Array::new();
         self.shown.with_mut(|shown| {
-            if let Some(document) = document.filter(|document| !document.is_same(&shown.document)) {
+            if let Some(document) = document.filter(|document| !waits && !document.is_same(&shown.document)) {
                 for (old, new) in document.changed_ranges(&shown.document) {
                     let texts: Vec<&str> =
                         document.lines().skip(new.start).take(new.len()).map(|line| line.text()).collect();
@@ -126,16 +129,27 @@ impl Writer {
     pub fn show(self, show: Show) {
         let Some(text) = self.text.cloned() else { return };
         let [start, end] = [show.span.start, show.span.end].map(|mark| {
-            let shown = self.shown.read();
-            let line = self.app.editor.peek().part().and_then(|part| part.document().line_at(mark.line)?.id().into());
-            let position = line.and_then(|line| shown.document.position(line)).unwrap_or(mark.line);
-            let column = shown.document.line_at(position).map_or(0, |line| units(line.text(), mark.column));
+            let position = self.shown_at(mark.line);
+            let column = self.line(position as u32).map_or(0, |line| units(line.text(), mark.column));
             (position, column)
         });
         text.select(start.0, start.1, end.0, end.1);
         if show.keys != Keys::Stay {
             text.focus(show.keys == Keys::Suggestions);
         }
+    }
+
+    /// Scrolls to a line if it isn't seen. The cursor stays where it is.
+    pub fn reveal(self, line: usize) {
+        if let Some(text) = self.text.cloned() {
+            text.reveal(self.shown_at(line));
+        }
+    }
+
+    /// Where a line of the part is shown.
+    fn shown_at(self, position: usize) -> usize {
+        let line = self.app.editor.peek().part().and_then(|part| part.document().line_at(position)?.id().into());
+        line.and_then(|line| self.shown.read().document.position(line)).unwrap_or(position)
     }
 
     /// Lets the keys go to the text.
@@ -274,7 +288,7 @@ impl Listener {
         let classes = [
             (part.selection().lines.contains(&id), "line-held "),
             (is_new, "line-new "),
-            (editor.hidden().is_some_and(|hidden| hidden.contains(&id)), "line-hidden "),
+            (part.hidden().lines.contains(&id), "line-hidden "),
         ];
         let classes: String = classes.into_iter().filter(|(has_it, _)| *has_it).map(|(_, class)| class).collect();
         let token = worst.map(|kind| format!("token-{}", looks::level(kind.severity())));
@@ -300,7 +314,7 @@ impl Listener {
 
     /// The CSS colour of a colour number, if there is one.
     fn colour(&self, editor: &Editor, word: &str) -> Option<String> {
-        let main = self.0.app.viewing.peek().display.main;
+        let main = self.0.app.viewing.peek().main;
         let [red, green, blue] = match Colour::parse(word)? {
             Colour::EDGE => editor.palette().edge(main),
             Colour::MAIN => editor.palette().surface(main)?.first_chunk().copied()?,

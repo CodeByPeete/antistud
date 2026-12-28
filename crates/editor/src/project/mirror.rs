@@ -282,13 +282,15 @@ impl Editor {
             inside: change.inside.into_iter().filter_map(|(at, inside)| Some((name(at)?, inside))).collect(),
             ..change.points
         };
-        (part.drag, part.carried) = (None, None);
+        part.let_go();
+        part.carried = None;
         if change.splices.is_empty() {
             part.history.select(selection);
             part.version += 1;
         } else {
             let step = if change.is_step { Step::New } else { Step::Same };
-            part.change(Moment { document, selection }, step);
+            let hidden = part.hidden().clone();
+            part.change(Moment { document, selection, hidden }, step);
         }
         if !owns_past {
             part.travels = Some(change.travels);

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Document;
 use crate::outline::Outline;
+use crate::texture::{Picture, Pictures};
 
 pub use categories::{Category, primitive_categories, reference_name};
 pub use kind::Kind;
@@ -67,9 +68,14 @@ impl FileKey {
     pub fn new(layer: Layer, path: &str) -> Self {
         Self { layer, path: normalized(path).into() }
     }
+
+    /// Whether it is a picture and not a part.
+    pub fn is_picture(&self) -> bool {
+        self.path.ends_with(".png")
+    }
 }
 
-fn normalized(path: &str) -> String {
+pub(crate) fn normalized(path: &str) -> String {
     path.trim().to_lowercase().replace('\\', "/")
 }
 
@@ -90,6 +96,8 @@ pub enum Found {
 #[serde(from = "Sent", into = "Sent")]
 pub struct Library {
     files: OrdMap<FileKey, File>,
+    /// The pictures that textures refer to. Jobs don't get them.
+    pub pictures: Pictures,
 }
 
 /// What is known about a file.
@@ -102,6 +110,32 @@ struct File {
 impl From<Document> for File {
     fn from(document: Document) -> Self {
         Self { title: title(&document).into(), content: Some(Arc::new(document.into())) }
+    }
+}
+
+/// What a file of a [`Library`] holds.
+#[derive(Clone, Debug)]
+pub enum Content {
+    /// Lines.
+    Part(Document),
+    /// A picture. Nothing if it can't be read.
+    Picture(Option<Arc<Picture>>),
+}
+
+impl Content {
+    /// Reads a file.
+    pub fn read(file: &FileKey, bytes: &[u8]) -> Self {
+        if file.is_picture() {
+            Self::Picture(Picture::read(bytes).map(Arc::new))
+        } else {
+            Self::Part(Document::read(bytes))
+        }
+    }
+}
+
+impl From<Document> for Content {
+    fn from(document: Document) -> Self {
+        Self::Part(document)
     }
 }
 
@@ -124,7 +158,7 @@ impl From<Library> for Sent {
 impl From<Sent> for Library {
     fn from(sent: Sent) -> Self {
         let file = |document: Option<Document>| document.map(File::from).unwrap_or_default();
-        Self { files: sent.into_iter().map(|(key, document)| (key, file(document))).collect() }
+        Self { files: sent.into_iter().map(|(key, document)| (key, file(document))).collect(), ..Self::default() }
     }
 }
 
@@ -132,13 +166,16 @@ impl Library {
     /// The folders of a layer in which references are looked up.
     const FOLDERS: [&str; 3] = ["", "parts/", "p/"];
 
-    /// Notes that a file exists.
+    /// Notes that a file or a picture exists.
     pub fn list(&mut self, file: FileKey) {
-        self.files.entry(file).or_default();
+        self.list_titled(file, Arc::default());
     }
 
-    /// Notes that a file exists and what its title is. A title and a content that are known already stay.
+    /// Notes that a file or a picture exists and what its title is. A title and a content that are known already stay.
     pub fn list_titled(&mut self, file: FileKey, title: Arc<str>) {
+        if file.is_picture() {
+            return self.pictures.list(file);
+        }
         let known = &mut self.files.entry(file).or_default().title;
         if known.is_empty() {
             *known = title;
@@ -161,17 +198,27 @@ impl Library {
     }
 
     /// Adds or replaces the content of a file.
-    pub fn insert(&mut self, file: FileKey, document: Document) {
-        self.files.insert(file, document.into());
+    pub fn insert(&mut self, file: FileKey, content: impl Into<Content>) {
+        match content.into() {
+            Content::Part(document) => drop(self.files.insert(file, document.into())),
+            Content::Picture(picture) => self.pictures.insert(file, picture),
+        }
+    }
+
+    /// Adds or replaces a file or a picture as it was read.
+    pub fn fill(&mut self, file: FileKey, bytes: &[u8]) {
+        let content = Content::read(&file, bytes);
+        self.insert(file, content);
     }
 
     /// Adds the contents of files that were only listed until now, and forgets those that have none. Whatever else
     /// happened to a file meanwhile stays.
-    pub fn complete(&mut self, loaded: impl IntoIterator<Item = (FileKey, Option<Document>)>) {
-        for (file, document) in loaded {
-            if self.files.get(&file).is_some_and(|known| known.content.is_none()) {
-                match document {
-                    Some(document) => self.insert(file, document),
+    pub fn complete<C: Into<Content>>(&mut self, loaded: impl IntoIterator<Item = (FileKey, Option<C>)>) {
+        for (file, content) in loaded {
+            let is_waiting = self.files.get(&file).is_some_and(|known| known.content.is_none());
+            if is_waiting || self.pictures.is_waiting(&file) {
+                match content {
+                    Some(content) => self.insert(file, content),
                     None => self.remove(&file),
                 }
             }
@@ -181,11 +228,13 @@ impl Library {
     /// Forgets a file.
     pub fn remove(&mut self, file: &FileKey) {
         self.files.remove(file);
+        self.pictures.remove(file);
     }
 
     /// Forgets all files of a layer.
     pub fn clear(&mut self, layer: Layer) {
         self.files = std::mem::take(&mut self.files).into_iter().filter(|(file, _)| file.layer != layer).collect();
+        self.pictures.clear(layer);
     }
 
     /// The same with only those files that a part and its files refer to.
@@ -209,13 +258,23 @@ impl Library {
 
     /// The files whose content has to be loaded before a part is complete, as far as that is known already.
     pub fn wanted_by(&self, document: &Document) -> BTreeSet<FileKey> {
-        let used = self.used_by(document).files.into_iter();
-        used.filter_map(|(file, known)| known.content.is_none().then_some(file)).collect()
+        let used = self.used_by(document);
+        let inside = used.files.values().filter_map(|known| known.content.as_ref());
+        let inside = inside.flat_map(|file| self.pictures.wanted_by(file.document(), file.outline()));
+        let mut pictures: BTreeSet<_> = inside.collect();
+        pictures.extend(self.pictures.wanted_by(document, &Outline::new(document)));
+        let files = used.files.into_iter().filter_map(|(file, known)| known.content.is_none().then_some(file));
+        files.chain(pictures).collect()
     }
 
     /// All files that exist, by layer and path.
     pub fn files(&self) -> impl Iterator<Item = &FileKey> {
         self.files.keys()
+    }
+
+    /// What a file says, if that is loaded.
+    pub fn content(&self, file: &FileKey) -> Option<&Document> {
+        self.files.get(file)?.content.as_deref().map(Definition::document)
     }
 
     /// The files with their titles in whose name or title a [`Pattern`] occurs. What is no pattern counts as words. The

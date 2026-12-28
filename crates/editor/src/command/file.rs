@@ -18,31 +18,27 @@ const KINDS: &[Choice] = &[
 ];
 const OWN_COLOURS: tools::Kind = whole(1, OwnColours::MOST as i128);
 
-const fn field(id: &'static str, label: &'static str, help: &'static str, kind: tools::Kind) -> Field {
-    Field { id, label, help, kind }
-}
-
 const fn text(id: &'static str, label: &'static str, help: &'static str) -> Field {
-    field(id, label, help, tools::Kind::Text)
+    Field::new(id, label, help, tools::Kind::Text)
 }
 
 const KIND: Field =
-    field("kind", "What it is", "It decides the folder and what the header says.", tools::Kind::Choice(KINDS));
+    Field::new("kind", "What it is", "It decides the folder and what the header says.", tools::Kind::Choice(KINDS));
 const NAME: Field = text("name", "File name", "");
 const TITLE: Field = text("title", "What people call it", "The first line, for example “Brick 2 x 4”.");
 const PROJECT: Field = text("name", "Name of the project", "");
-const CUT: Field = field("cut", "Use it in place of the selection", "", tools::Kind::Switch);
-const WITH: Field = field("with", "Together with", "", Copying::KIND);
+const CUT: Field = Field::new("cut", "Use it in place of the selection", "", tools::Kind::Switch);
+const WITH: Field = Field::new("with", "Together with", "", Copying::KIND);
 const WAITING: Field =
     text("name", "Name of the part", "It is taken from the parts that wait for their release at LDraw.org.");
-const KEEP: Field = field("keep", "Keep its files as a project", "", tools::Kind::Switch);
+const KEEP: Field = Field::new("keep", "Keep its files as a project", "", tools::Kind::Switch);
 const COLOUR: Field =
     text("colour", "Colour", "A number of the colour table, or 0x2 and six digits for red, green and blue.");
-const SIZE: Field = field("size", "How many", "", OWN_COLOURS);
+const SIZE: Field = Field::new("size", "How many", "", OWN_COLOURS);
 
 const fn ask(
     fields: &'static [Field],
-    usual: fn(&Editor) -> Setup,
+    usual: fn(&Editor, &Viewing) -> Setup,
     run: fn(&mut Editor, &mut Viewing, &Setup) -> Outcome,
 ) -> Action {
     Action::Ask(Form { fields, usual, run })
@@ -58,9 +54,13 @@ const fn program(id: &'static str, title: &'static str, action: Action) -> Comma
 }
 
 pub(super) const COMMANDS: &[Command] = &[
-    file("new", "New part", ask(&[KIND, NAME, TITLE], |_| setup([("kind", "part"), ("name", ""), ("title", "")]), new))
-        .was(&["New Part File"])
-        .on(&["Ctrl+N", "Alt+N"]),
+    file(
+        "new",
+        "New part",
+        ask(&[KIND, NAME, TITLE], |_, _| setup([("kind", "part"), ("name", ""), ("title", "")]), new),
+    )
+    .was(&["New Part File"])
+    .on(&["Ctrl+N", "Alt+N"]),
     file("draft", "New draft", Do(draft)).was(&["New Draft"]).on(&["Alt+Shift+N"]),
     program("open", "Open", Page(&Request::Open)).was(&["Open Part File", "Open DAT File"]).on(&["Ctrl+O"]),
     program("import", "Import an STL file", Page(&Request::Open)).was(&["Open STL"]),
@@ -118,27 +118,35 @@ pub(super) const COMMANDS: &[Command] = &[
     file("compile-subfiles", "Blocks of subfiles to their files", Do(compile_subfiles))
         .was(&["Update/Compile Subfile Data"])
         .when(has_part),
-    file("copy-to-unofficial", "Copy to the unofficial library", ask(&[WITH], |_| setup([("with", "needed")]), copy))
-        .was(&["Copy To Unofficial Library"])
-        .when(has_part),
+    file(
+        "copy-to-unofficial",
+        "Copy to the unofficial library",
+        ask(&[WITH], |_, _| setup([("with", "needed")]), copy),
+    )
+    .was(&["Copy To Unofficial Library"])
+    .when(has_part),
     file(
         "new-project",
         "New project",
-        ask(&[PROJECT], |_| setup([("name", "")]), |_, _, setup| page(Request::NewProject(project_name(setup)?))),
+        ask(&[PROJECT], |_, _| setup([("name", "")]), |_, _, setup| page(Request::NewProject(project_name(setup)?))),
     )
     .was(&["New Project"]),
     program("open-project", "Open a project", Page(&Request::Show(Screen::Recent))).was(&["Open Project"]),
     file(
         "rename-project",
         "Rename the project",
-        ask(&[PROJECT], |_| setup([("name", "")]), |_, _, setup| page(Request::RenameProject(project_name(setup)?))),
+        ask(&[PROJECT], |_, _| setup([("name", "")]), |_, _, setup| page(Request::RenameProject(project_name(setup)?))),
     )
     .was(&["Rename / Move"]),
     file("synchronise", "Look for changed files", Page(&Request::Synchronise))
         .was(&["Synchronise Folders / Editor Content"])
         .on(&["Alt+R"]),
-    file("review", "Review someone's part", ask(&[WAITING, KEEP], |_| setup([("name", ""), ("keep", "true")]), review))
-        .was(&["Part Review"]),
+    file(
+        "review",
+        "Review someone's part",
+        ask(&[WAITING, KEEP], |_, _| setup([("name", ""), ("keep", "true")]), review),
+    )
+    .was(&["Part Review"]),
     file("end-review", "End the review", Page(&Request::EndReview)).was(&["End Review"]),
     program("theme", "Light or dark", Page(&Request::Toggle("theme"))).was(&["Theme"]),
     program("settings", "Settings", Page(&Request::Show(Screen::Settings))).was(&["Options"]).on(&["Ctrl+,"]),
@@ -163,7 +171,7 @@ pub(super) const COMMANDS: &[Command] = &[
         "Number of own colours",
         ask(
             &[SIZE],
-            |_| setup([("size", "17")]),
+            |_, _| setup([("size", "17")]),
             |_, _, setup| {
                 page(Request::ResizePalette(
                     SettingValue::read(&setup["size"], &OWN_COLOURS).ok_or_else(|| wrong("size"))?,
@@ -242,18 +250,18 @@ fn read_home(setup: &Setup) -> Result<Home, Problem> {
 }
 
 /// The name and the kind that a part has now.
-fn present_home(editor: &Editor) -> Setup {
+fn present_home(editor: &Editor, _: &Viewing) -> Setup {
     let (kind, name) = editor.part().map_or((Kind::Part, ""), |part| (part.home().kind(), part.name()));
     setup([("kind", KINDS[kind as usize].id), ("name", name)])
 }
 
-fn subfile_home(editor: &Editor) -> Setup {
+fn subfile_home(editor: &Editor, _: &Viewing) -> Setup {
     let name = editor.part().map_or("", Part::name);
     let name = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     setup([("kind", "subpart"), ("name", &format!("{name}s01.dat")), ("cut", "true")])
 }
 
-fn last_colour(editor: &Editor) -> Setup {
+fn last_colour(editor: &Editor, _: &Viewing) -> Setup {
     setup([("colour", &editor.colour.to_string())])
 }
 

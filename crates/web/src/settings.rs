@@ -44,7 +44,7 @@ pub fn load_failures() -> Vec<String> {
 
 /// Keeps the settings whenever they change, and lets the page look like them.
 pub fn use_kept(mut app: App) {
-    // Windows have the same settings, but each has its own places.
+    // Windows have the same settings, but each looks at the parts in its own way.
     use_hook(|| {
         device::hear("storage", move |event: web_sys::StorageEvent| {
             if event.key().as_deref() == Some(NAME) {
@@ -52,23 +52,27 @@ pub fn use_kept(mut app: App) {
             }
         });
     });
-    use_effect(move || {
-        let places = app.viewing.read().places;
-        if !app.is_second && app.settings.peek().places != places {
-            app.settings.write().places = places;
+    // Most changes only move a camera, which isn't stored. Then the text stays the same.
+    let text = use_memo(move || {
+        let settings = app.settings.read();
+        if app.is_second {
+            return settings.write();
         }
+        Settings { viewing: app.viewing.read().clone(), ..settings.clone() }.write()
+    });
+    use_effect(move || {
+        write_text(NAME, &text.read());
+    });
+    let told = use_memo(move || {
+        let settings = app.settings.read();
+        (settings.author.clone(), settings.limits, settings.pasted_is_free)
+    });
+    use_effect(move || {
+        let mut editor = app.editor.write();
+        (editor.author, editor.limits, editor.pasted_is_free) = told();
     });
     use_effect(move || {
         let settings = app.settings.read();
-        write_text(NAME, &settings.write());
-        let is_known = {
-            let editor = app.editor.peek();
-            editor.author == settings.author && editor.limits == settings.limits
-        };
-        if !is_known {
-            let mut editor = app.editor.write();
-            (editor.author, editor.limits) = (settings.author.clone(), settings.limits);
-        }
         if let Some(root) = web_sys::window().and_then(|window| window.document()?.document_element()) {
             let theme = tools::SettingValue::write(&settings.appearance);
             // These names and values are always allowed.
@@ -89,7 +93,7 @@ pub fn use_kept(mut app: App) {
 fn follow(mut app: App) {
     let mut settings = load();
     if !app.is_second {
-        settings.places = app.viewing.peek().places;
+        settings.viewing.clone_from(&app.settings.peek().viewing);
     }
     if *app.settings.peek() != settings {
         app.settings.set(settings);
@@ -107,6 +111,9 @@ fn replace(mut app: App, settings: Settings) {
         let own = app.settings.peek();
         (own.project.clone(), own.recent.clone())
     };
+    let mut viewing = settings.viewing.clone();
+    viewing.follow(&app.editor.peek());
+    app.viewing.set(viewing);
     app.settings.set(Settings { project, recent, ..settings });
 }
 

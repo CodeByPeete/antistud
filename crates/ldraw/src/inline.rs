@@ -58,8 +58,8 @@ pub fn inline(
         let Meaning::Reference(reference) = line.meaning() else { continue };
         let Some(definition) = writer.enter(reference) else { continue };
         let outside = Outside {
-            context: Context::OUTERMOST.below(reference, item.inverted, item.clipped),
-            is_inverted: item.inverted,
+            context: Context::OUTERMOST.below(reference, item.inverted.is_some(), item.clipped),
+            is_inverted: item.inverted.is_some(),
             clockwise: item.clockwise,
             has_texture: item.texture.is_some(),
         };
@@ -241,13 +241,13 @@ impl Writer<'_> {
             }
             Some(Drawn::Reference(reference)) => {
                 self.clip(item.clipped && context.clipped, outside);
-                let is_inverted = outside.is_inverted ^ item.inverted;
+                let is_inverted = outside.is_inverted ^ item.inverted.is_some();
                 if self.how == Inlining::Deep
                     && !is_textured
                     && let Some(definition) = self.enter(reference)
                 {
                     let inside = Outside {
-                        context: context.below(reference, item.inverted, item.clipped),
+                        context: context.below(reference, item.inverted.is_some(), item.clipped),
                         is_inverted,
                         clockwise: outside.clockwise,
                         has_texture: outside.has_texture || item.texture.is_some(),

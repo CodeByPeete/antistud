@@ -1,5 +1,72 @@
 # Where our result differs from the original on purpose: name of the job, the difference, the reason.
 symsplitter.edger2	only theirs: 2 24 122.5 -48 35.1164 120 -48 36.3664	the surfaces are flat there; three corners of one lie on a line, whose missing angle counted as sharp
+head-near-touching.select-grown	only theirs: point -3.9691902 8.845125 -12.21004466	of three points in a row the middle one is close to both others, but only counts as one with the first
+head-near-touching.select-grown	only theirs: point -2.3672986 9.521625 -12.52911638	of three points in a row the middle one is close to both others, but only counts as one with the first
+head-near-touching.select-grown	only theirs: point -2.3672986 10.478375 -12.52911638	of three points in a row the middle one is close to both others, but only counts as one with the first
+head-near-touching.select-grown	only theirs: point 3.0308098 8.845125 -12.39695534	of three points in a row the middle one is close to both others, but only counts as one with the first
+cw.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+fulltest.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+3001.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+surface.xz.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+cw.local.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+cw.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+fulltest.copy.swap	fronts	swapping two axes mirrors, which the original forgets for surfaces
+3001.line2.hand	only theirs: 2 24 1 2 3 1 2 3	an edge between two equal points is nothing
+3001.line2-colour.hand	only theirs: 2 2 1 2 3 1 2 3	an edge between two equal points is nothing
+cw.triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.quad.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+4070.like-point.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+4070.like-edge.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+4070.like-face.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+4070.chosen-like-face.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+surface_intersection.like-point.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+2654a.like-point.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+2654a.like-edge.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+2654a.like-face.hand	direction	the direction of a surface in a turned or stretched file is turned and stretched with it, which the original forgets
+cw.like-point.hand	fronts	the handles point to the back of the surface, in clockwise files as well
+cw.like-edge.hand	fronts	the handles point to the back of the surface, in clockwise files as well
+cw.like-face.hand	fronts	the handles point to the back of the surface, in clockwise files as well
+cw.press1-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.press2-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.press5-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+cw.press7-triangle.hand	fronts	new surfaces show their front to the viewer in clockwise files, too
+views.texture-places	corner 1 of 3 16 -4 -2 0 -3 5 0 6 -1 0	before the first corner of a flat picture its border goes on; the original shows it mirrored there
+views.texture-places	corner 2 of 3 16 -4 -2 0 -3 5 0 6 -1 0	before the first corner of a flat picture its border goes on; the original shows it mirrored there
+views.texture-places	corner 3 of 3 16 -4 -2 0 -3 5 0 6 -1 0	before the first corner of a flat picture its border goes on; the original shows it mirrored there
+views.texture-problems	only ours: 0 !TEXMAP	it does nothing; the original takes it for a comment and says nothing
+views.texture-problems	only theirs: 0 !TEXMAP NEXT CYLINDRICAL 15 10 0 15 0 0 15 10 -5 720 a.png	720 degrees are the largest angle that is meant to be allowed; a rounding error refuses them
+views.measures	2.0001 instead of 2.0000 in line 111	2.00005 is rounded up as everywhere else; Java rounds halves to the even digit
+views.conditionals	line 121	a control point on the line itself is on neither side, so the other one decides nothing; the original divides by zero there
+views.conditionals	line 120	seen from exactly behind, a control point lies on the line; the original shows it from the front, but hides it here by a rounding error
+empty-subparts-more.select-pick	only theirs: line 17	a file that was picked once more is let go, though it has only one point
+3001.quad4.hand	only ours:   3 16 2 2 0 0 10 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4.hand	only ours:   3 16 2 2 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4.hand	only theirs: 3 16 10 0 0 2 2 0 0 10 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4.hand	only theirs: 3 16 0 10 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-side.hand	only ours:   3 4 2 2 0 0 10 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-side.hand	only ours:   3 4 2 2 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-side.hand	only theirs: 3 4 10 0 0 2 2 0 0 10 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-side.hand	only theirs: 3 4 0 10 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-turned.hand	only ours:   3 16 0 10 0 2 2 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-turned.hand	only ours:   3 16 0 0 0 2 2 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-turned.hand	only theirs: 3 16 10 0 0 0 0 0 0 10 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-turned.hand	only theirs: 3 16 0 10 0 2 2 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-invalid.hand	only ours:   3 16 2 2 0 0 10 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-invalid.hand	only ours:   3 16 2 2 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-invalid.hand	only theirs: 3 16 10 0 0 2 2 0 0 10 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad4-invalid.hand	only theirs: 3 16 0 10 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5.hand	only ours:   3 16 0 10 0 2 2 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5.hand	only ours:   3 16 10 0 0 2 2 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5.hand	only theirs: 3 16 2 2 0 0 10 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5.hand	only theirs: 3 16 10 0 0 0 0 0 2 2 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-turned.hand	only ours:   3 16 2 2 0 0 10 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-turned.hand	only ours:   3 16 2 2 0 10 0 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-turned.hand	only theirs: 3 16 2 2 0 0 0 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-turned.hand	only theirs: 3 16 10 0 0 0 10 0 2 2 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-invalid.hand	only ours:   3 16 0 10 0 2 2 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-invalid.hand	only ours:   3 16 10 0 0 2 2 0 0 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-invalid.hand	only theirs: 3 16 2 2 0 0 10 0 10 0 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
+3001.quad5-invalid.hand	only theirs: 3 16 10 0 0 0 0 0 2 2 0	a quad with a dent is cut at the dent; elsewhere the halves lie on each other
 empty_subfiles.problems	only theirs: 19 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
 fulltest.problems	only theirs: 89 WEF	a missing file isn't empty too; the line says already that the file doesn't exist
 fulltest.problems	only theirs: 89 W03	a missing file isn't empty too; the line says already that the file doesn't exist

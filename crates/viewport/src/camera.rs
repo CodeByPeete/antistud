@@ -30,8 +30,12 @@ impl Camera {
     /// The same, turned around the middle of the picture by degrees around the screen's upright and level axes.
     pub fn orbited(self, across: f64, along: f64) -> Self {
         let [right, up, _] = self.orientation.0;
-        let turn = Matrix::rotation(up, across) * Matrix::rotation(right, along);
-        let [_, up, away] = self.orientation.0.map(|axis| turn * axis);
+        self.rotated(Matrix::rotation(up, across) * Matrix::rotation(right, along))
+    }
+
+    /// The same, turned around the middle of the picture by a rotation.
+    pub fn rotated(self, turn: Matrix<f64>) -> Self {
+        let [right, up, away] = self.orientation.0.map(|axis| turn * axis);
         // Rounding errors must not add up over thousands of small turns.
         let away = away.unit().unwrap_or(Self::FRONT.orientation[2]);
         let right = away.cross(up).unit().unwrap_or(right);
@@ -87,6 +91,12 @@ impl Frame {
         let [right, up, away] = (self.camera.orientation * (point - self.camera.centre)).0;
         let (scale, area) = (self.camera.scale, self.area);
         Vector([area.width / 2.0 + right * scale, area.height / 2.0 - up * scale, away])
+    }
+
+    /// The same without how far away it is.
+    pub fn place(&self, point: Vector<f64>) -> [f64; 2] {
+        let [x, y, _] = self.project(point).0;
+        [x, y]
     }
 
     /// The point of the part at a position of the picture, on the plane through the middle of the picture.

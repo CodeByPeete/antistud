@@ -1,39 +1,23 @@
-use ldraw::Change;
-use tools::{Select, Selection};
+use tools::{Axes, Kinds, Selection};
 
-use super::{Action, Command, Done, Group};
+use super::Action::{Do, Edit};
+use super::{Command, Done, Group, always, has_selection};
 use crate::history::History;
-use crate::{Editor, Problem, Step, Viewing};
+use crate::{Adding, Editor, Part, Problem, Viewing};
 
-pub(super) const COMMANDS: &[Command] = &[
-    Command {
-        id: "undo",
-        title: "Undo",
-        formerly: &[],
-        group: Group::Edit,
-        keys: &["Ctrl+Z"],
-        ready: |editor| editor.part().is_some_and(|part| part.can_undo()),
-        action: Action::Do(|editor, _| travel(editor, true)),
-    },
-    Command {
-        id: "redo",
-        title: "Redo",
-        formerly: &[],
-        group: Group::Edit,
-        keys: &["Ctrl+Y", "Ctrl+Shift+Z"],
-        ready: |editor| editor.part().is_some_and(|part| part.can_redo()),
-        action: Action::Do(|editor, _| travel(editor, false)),
-    },
-    Command {
-        id: "delete",
-        title: "Delete",
-        formerly: &["Delete Selection"],
-        group: Group::Edit,
-        keys: &["Delete"],
-        ready: |editor| editor.part().is_some_and(|part| !part.selection().lines.is_empty()),
-        action: Action::Do(delete),
-    },
-];
+table! {
+    Edit;
+    "undo" "Undo" [] ["Ctrl+Z"] |editor| can_travel(editor, Part::can_undo), Do(|editor, _| travel(editor, true));
+    "redo" "Redo" [] ["Ctrl+Y", "Ctrl+Shift+Z"] |editor| can_travel(editor, Part::can_redo),
+        Do(|editor, _| travel(editor, false));
+    "delete" "Delete" ["Delete Selection"] ["Delete"] has_selection, Edit(|editor, viewing| editor.delete(viewing));
+    "cancel" "Cancel" [] ["Escape"] always, Edit(cancel);
+}
+
+/// Whether there is a step to go to, while nothing is held.
+fn can_travel(editor: &Editor, can: fn(&Part) -> bool) -> bool {
+    editor.part().is_some_and(|part| can(part) && part.drag.is_none())
+}
 
 fn travel(editor: &mut Editor, back: bool) -> Result<Done, Problem> {
     let went = editor.travel(if back { History::undo } else { History::redo })?;
@@ -41,13 +25,16 @@ fn travel(editor: &mut Editor, back: bool) -> Result<Done, Problem> {
     Ok(if went { Done::default() } else { Done::said(nothing) })
 }
 
-fn delete(editor: &mut Editor, _: &mut Viewing) -> Result<Done, Problem> {
-    let part = editor.part().ok_or(Problem::NoPart)?;
-    let lines = &part.selection().lines;
-    if lines.is_empty() {
-        return Err(Problem::NothingSelected);
+/// Ends what is going on, and first what was begun last. Limits that could be forgotten are gone then too.
+fn cancel(editor: &mut Editor, viewing: &mut Viewing) -> Result<(), Problem> {
+    viewing.kinds = Kinds::ALL;
+    (viewing.handling.axes, viewing.handling.touched) = (Axes::NONE, None);
+    viewing.snap.length = None;
+    let was_moving = editor.put_back();
+    if let Some(adding) = viewing.adding.take() {
+        viewing.adding = adding.has_begun().then(|| Adding::new(adding.what));
+    } else if !was_moving && editor.part().is_some() {
+        editor.select(Selection::default())?;
     }
-    let edit = lines.iter().map(|id| Change::Remove(*id)).collect();
-    editor.edit(&edit, Select::These(Selection::default()), Step::New)?;
-    Ok(Done::default())
+    Ok(())
 }

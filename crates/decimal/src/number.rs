@@ -19,6 +19,9 @@ const LARGEST_SCALE: i32 = 1_000;
 /// Trailing zeros are kept, as `1.50` is a different spelling of `1.5`; comparing ignores them.
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
+// Without gaps it takes 24 bytes instead of 32. Parts hold hundreds of thousands of these, and moving them all is mostly
+// a matter of reaching the memory.
+#[repr(Rust, packed(8))]
 pub struct Decimal {
     mantissa: i128,
     scale: i32,
@@ -107,14 +110,11 @@ impl Decimal {
 
     /// The nearest 64-bit float.
     pub fn to_f64(self) -> f64 {
-        const EXACT: [f64; 23] = [
-            1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18,
-            1e19, 1e20, 1e21, 1e22,
-        ];
         if self.mantissa.unsigned_abs() < 1 << 53 {
-            // Both sides are exact floats, so one operation rounds once and correctly.
-            let mantissa = self.mantissa as f64;
-            if let Some(power) = EXACT.get(self.scale.unsigned_abs() as usize) {
+            // Both sides are exact floats, so one operation rounds once and correctly. Processors turn 64 bits into a
+            // float much quicker than 128.
+            let mantissa = self.mantissa as i64 as f64;
+            if let Some(power) = FLOAT_POWERS[..=22].get(self.scale.unsigned_abs() as usize) {
                 return if self.scale >= 0 { mantissa / power } else { mantissa * power };
             }
         }
@@ -122,15 +122,24 @@ impl Decimal {
     }
 
     /// The nearest 32-bit float.
+    #[inline]
     pub fn to_f32(self) -> f32 {
         const HALFWAY: u64 = 1 << 28;
-        let near = self.to_f64();
-        // Rounding twice only goes wrong when the first step lands exactly between two 32-bit floats.
-        if near.to_bits() & (2 * HALFWAY - 1) == HALFWAY { self.reparsed() } else { near as f32 }
+        // The mantissa, the power and the division are each rounded once, so together they are off by less.
+        const DOUBT: u64 = 4;
+        let Some(power) = FLOAT_POWERS.get(self.scale.unsigned_abs() as usize) else { return self.reparsed() };
+        let mantissa = i64::try_from(self.mantissa).map_or(self.mantissa as f64, |short| short as f64);
+        let near = if self.scale >= 0 { mantissa / power } else { mantissa * power };
+        // Rounding again only goes wrong next to the middle between two 32-bit floats. The smallest ones have fewer
+        // digits, and their middles are elsewhere.
+        let is_clear = (near.to_bits() & (2 * HALFWAY - 1)).abs_diff(HALFWAY) > DOUBT;
+        let is_usual = near == 0.0 || near.abs() >= f64::from(f32::MIN_POSITIVE);
+        if is_clear && is_usual { near as f32 } else { self.reparsed() }
     }
 
+    #[cold]
     fn reparsed<F: FromStr + Default>(self) -> F {
-        format!("{}e{}", self.mantissa, -self.scale).parse().unwrap_or_default()
+        format!("{}e{}", { self.mantissa }, -self.scale).parse().unwrap_or_default()
     }
 
     /// Rounded to this many digits behind the point, halves away from zero.
@@ -154,6 +163,31 @@ impl Decimal {
             result = Self::new(result.mantissa / 10, result.scale - 1);
         }
         result
+    }
+
+    /// Adds the shortest plain spelling to a text: no exponent, no trailing zeros, no zero before the point.
+    pub fn write_to<W: fmt::Write>(self, text: &mut W) -> fmt::Result {
+        let mut memory = [0; MOST_DIGITS];
+        let all = written(self.mantissa.unsigned_abs(), &mut memory);
+        let digits = all.trim_end_matches('0');
+        if digits.is_empty() {
+            return text.write_str("0");
+        }
+        if self.mantissa < 0 {
+            text.write_str("-")?;
+        }
+        let zeros = |text: &mut W, count| (0..count).try_for_each(|_| text.write_str("0"));
+        let scale = self.scale - (all.len() - digits.len()) as i32;
+        let places = scale.unsigned_abs() as usize;
+        if scale <= 0 {
+            text.write_str(digits)?;
+            return zeros(text, places);
+        }
+        let (whole, rest) = digits.split_at(digits.len().saturating_sub(places));
+        text.write_str(whole)?;
+        text.write_str(".")?;
+        zeros(text, places - rest.len())?;
+        text.write_str(rest)
     }
 
     /// The quotient, or nothing when dividing by zero.
@@ -214,10 +248,26 @@ impl Decimal {
         Some(self - whole * divisor)
     }
 
-    /// The usual case of [`Decimal::rounded`]: nothing to round.
-    fn short(mantissa: i128, scale: i32) -> Option<Self> {
-        let fits = mantissa.unsigned_abs() < POWERS_OF_TEN[DIGITS as usize].unsigned_abs();
-        (fits && scale.abs() <= LARGEST_SCALE).then_some(Self::new(mantissa, scale))
+    /// [`Decimal::rounded`] to [`DIGITS`] for digits that are not too many already, which is much quicker.
+    fn fitted(mantissa: i128, scale: i32) -> Self {
+        const LIMIT: u128 = POWERS_OF_TEN[DIGITS as usize].unsigned_abs();
+        let value = mantissa.unsigned_abs();
+        if value < LIMIT && scale.abs() <= LARGEST_SCALE {
+            return Self::new(mantissa, scale);
+        }
+        let surplus = digits(value).saturating_sub(DIGITS);
+        let power = POWERS_OF_TEN[surplus as usize].unsigned_abs();
+        let mut rounded = (value + power / 2) / power;
+        let mut scale = scale.saturating_sub(surplus as i32);
+        if rounded >= LIMIT {
+            rounded /= 10;
+            scale -= 1;
+        }
+        if scale > LARGEST_SCALE {
+            return Self::ZERO;
+        }
+        let rounded = rounded as i128;
+        Self::new(if mantissa < 0 { -rounded } else { rounded }, scale.max(-LARGEST_SCALE))
     }
 
     /// The number the digits stand for, rounded to at most `limit` of them.
@@ -254,8 +304,38 @@ const POWERS_OF_TEN: [i128; CAPACITY as usize + 1] = {
     powers
 };
 
+/// The nearest floats, which are exact up to 1e22.
+const FLOAT_POWERS: [f64; CAPACITY as usize + 1] = [
+    1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20,
+    1e21, 1e22, 1e23, 1e24, 1e25, 1e26, 1e27, 1e28, 1e29, 1e30, 1e31, 1e32, 1e33, 1e34, 1e35, 1e36, 1e37, 1e38,
+];
+
 fn power_of_ten(exponent: u32) -> Option<i128> {
     POWERS_OF_TEN.get(exponent as usize).copied()
+}
+
+/// As many digits as a mantissa can have.
+const MOST_DIGITS: usize = 39;
+
+/// The digits of a number as text, nothing for zero. Parts hold hundreds of thousands of numbers, and the usual
+/// formatting takes twice as long.
+fn written(mut value: u128, memory: &mut [u8; MOST_DIGITS]) -> &str {
+    let mut start = MOST_DIGITS;
+    // Processors divide 64 bits much quicker than 128, so the last digits are cut off in groups.
+    const GROUP: usize = 19;
+    const POWER: u128 = 10_u128.pow(GROUP as u32);
+    while value > 0 {
+        let rest = if value > u128::from(u64::MAX) { value / POWER } else { 0 };
+        let mut group = (value - rest * POWER) as u64;
+        value = rest;
+        let end = if value > 0 { start - GROUP } else { 0 };
+        while start > end && (group > 0 || value > 0) {
+            start -= 1;
+            memory[start] = b'0' + (group % 10) as u8;
+            group /= 10;
+        }
+    }
+    std::str::from_utf8(&memory[start..]).unwrap_or_default()
 }
 
 fn digits(value: u128) -> u32 {
@@ -287,15 +367,15 @@ impl Add for Decimal {
     fn add(self, other: Self) -> Self {
         let (fine, coarse) = if self.scale >= other.scale { (self, other) } else { (other, self) };
         let distance = (fine.scale - coarse.scale) as u32;
-        let sum = power_of_ten(distance)
-            .and_then(|power| coarse.mantissa.checked_mul(power))
-            .and_then(|aligned| aligned.checked_add(fine.mantissa));
+        // A zero can have any scale, however coarse, and is still nothing.
+        let aligned = if coarse.is_zero() {
+            Some(0)
+        } else {
+            power_of_ten(distance).and_then(|power| coarse.mantissa.checked_mul(power))
+        };
+        let sum = aligned.and_then(|aligned| aligned.checked_add(fine.mantissa));
         if let Some(sum) = sum {
-            if let Some(result) = Self::short(sum, fine.scale) {
-                return result;
-            }
-            let result = Self::rounded(U256::from(sum.unsigned_abs()), fine.scale, DIGITS);
-            return if sum < 0 { -result } else { result };
+            return Self::fitted(sum, fine.scale);
         }
         // Too far apart to align in full: what is far below the last digit only counts as a trace.
         let room = (DIGITS + 4).min(distance);
@@ -322,8 +402,8 @@ impl Mul for Decimal {
     fn mul(self, other: Self) -> Self {
         let product = self.mantissa.checked_mul(other.mantissa);
         let scale = self.scale.saturating_add(other.scale);
-        if let Some(result) = product.and_then(|product| Self::short(product, scale)) {
-            return result;
+        if let Some(product) = product {
+            return Self::fitted(product, scale);
         }
         let product = U256::from(self.mantissa.unsigned_abs()) * U256::from(other.mantissa.unsigned_abs());
         let result = Self::rounded(product, scale, DIGITS);
@@ -334,9 +414,9 @@ impl Mul for Decimal {
 impl Ord for Decimal {
     fn cmp(&self, other: &Self) -> Ordering {
         if self.scale == other.scale {
-            return self.mantissa.cmp(&other.mantissa);
+            return { self.mantissa }.cmp(&{ other.mantissa });
         }
-        (*self - *other).mantissa.cmp(&0)
+        { (*self - *other).mantissa }.cmp(&0)
     }
 }
 
@@ -436,19 +516,9 @@ impl From<Decimal> for String {
 }
 
 impl fmt::Display for Decimal {
-    /// The shortest plain spelling: no exponent, no trailing zeros, no zero before the point.
+    /// See [`Decimal::write_to`].
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let short = self.stripped();
-        let digits = short.mantissa.unsigned_abs().to_string();
-        let sign = if short.mantissa < 0 { "-" } else { "" };
-        if short.scale <= 0 {
-            return write!(f, "{sign}{digits}{:0<1$}", "", short.scale.unsigned_abs() as usize);
-        }
-        let places = short.scale as usize;
-        match digits.len().checked_sub(places) {
-            Some(whole) => write!(f, "{sign}{}.{}", &digits[..whole], &digits[whole..]),
-            None => write!(f, "{sign}.{digits:0>places$}"),
-        }
+        self.write_to(f)
     }
 }
 

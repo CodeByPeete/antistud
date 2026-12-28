@@ -59,7 +59,7 @@ fn finds_what_the_original_finds() {
         let theirs: BTreeSet<String> = theirs.collect();
         let only_ours = ours.difference(&theirs).map(|line| format!("only ours: {line}"));
         let only_theirs = theirs.difference(&ours).map(|line| format!("only theirs: {line}"));
-        let different = job.unexplained(only_ours.chain(only_theirs).collect());
+        let different = job.unexpected(only_ours.chain(only_theirs).collect());
         all.extend(different.iter().map(|line| format!("{}\t{line}", job.name)));
     }
     assert!(all.is_empty(), "{:#?}", all);

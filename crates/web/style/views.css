@@ -1,17 +1,19 @@
 /* The part in 3D and what lies over it. */
 .views {
+  container: views / inline-size;
   position: relative;
   overflow: hidden;
   min-height: 0;
   min-width: 0;
 }
 
-canvas {
+.scene {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   touch-action: none;
+  background: var(--view);
 }
 
 .view-name {
@@ -23,14 +25,22 @@ canvas {
   transition: 0.12s;
 }
 
+.view-name.on,
 .view-name:hover {
   color: var(--ink);
+}
+
+.view-name:hover {
   background: var(--fill);
 }
 
 .view-divider {
   position: absolute;
   background: var(--line);
+}
+
+.views .divider path {
+  display: none;
 }
 
 .view-tools {
@@ -61,10 +71,13 @@ canvas {
 .dock {
   position: absolute;
   bottom: 14px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 2px;
   padding: 4px;
   border-radius: 12px;
@@ -90,10 +103,7 @@ canvas {
   z-index: 0;
 }
 
-.dock button:hover {
-  color: var(--ink);
-}
-
+.dock button:hover,
 .dock button.on {
   color: var(--ink);
 }
@@ -119,11 +129,24 @@ canvas {
   left: 16px;
   bottom: 18px;
   display: flex;
-  gap: 12px;
+  /* What doesn't fit beside the place stands above it. */
+  flex-wrap: wrap-reverse;
+  gap: 2px 12px;
   font-size: 12px;
   color: var(--soft);
   pointer-events: none;
+  align-items: end;
   white-space: nowrap;
+  max-width: calc(50% - 230px);
+}
+
+.status .notes {
+  white-space: normal;
+  text-wrap: balance;
+}
+
+:is(.notes, .guide) span + span::before {
+  content: " · ";
 }
 
 .status b {
@@ -159,7 +182,7 @@ canvas {
   color: var(--ink);
 }
 
-.hint {
+.guide {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -170,36 +193,95 @@ canvas {
   pointer-events: none;
 }
 
-.handles {
+.sketches {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  overflow: hidden;
   pointer-events: none;
 }
 
-.handles .handle {
-  pointer-events: auto;
-  cursor: grab;
+.sketches .line {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.handles .handle:hover {
-  filter: brightness(1.2);
+.sketches .area {
+  fill: currentColor;
 }
 
-.handles text {
+.sketches polygon {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.sketches .x {
+  color: var(--ax);
+}
+
+.sketches .y {
+  color: var(--ay);
+}
+
+.sketches .z {
+  color: var(--az);
+}
+
+.sketches .ink {
+  color: var(--view-ink);
+}
+
+.sketches .quiet {
+  color: color-mix(in srgb, var(--soft) 55%, transparent);
+}
+
+.sketches .held {
+  color: var(--hold);
+}
+
+.sketches .on-colour {
+  color: #fff;
+}
+
+.sketches .held + .on-colour {
+  color: var(--on);
+}
+
+/* Numbers have to be read on any colour of the part. */
+.sketches text:not(.on-colour) {
+  paint-order: stroke;
+  stroke: var(--view);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.sketches text {
   font:
     600 11px "Inter Variable",
     sans-serif;
-  fill: #fff;
+  text-anchor: middle;
+  dominant-baseline: central;
 }
 
-.handles .measure {
-  font-weight: 500;
+.band {
+  position: absolute;
+  border: 1.5px solid var(--hold);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--hold) 14%, transparent);
+  pointer-events: none;
+}
+
+.motion {
+  position: absolute;
+  transform: translate(16px, 16px);
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--menu);
+  box-shadow: var(--shadow);
   font-size: 12px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-}
-
-.dock .optional {
-  display: inline;
+  white-space: nowrap;
+  pointer-events: none;
 }

@@ -10,11 +10,11 @@ mod thumbnails;
 use std::collections::BTreeMap;
 
 use ldraw::{Author, Limits};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 use tools::WrongSetting;
 
-use crate::{Home, Places, Request, check_name};
+use crate::{Home, Request, Viewing, check_name};
 
 pub use appearance::Appearance;
 pub use keys::KeyInUse;
@@ -29,8 +29,13 @@ pub use preference::{PREFERENCES, Preference, Section};
 pub struct Settings {
     /// The keys of commands by their id, where they differ from the usual ones.
     pub keys: BTreeMap<String, Vec<String>>,
-    /// Which places of the page are open.
-    pub places: Places,
+    /// How the user looks at parts and works on them.
+    #[serde(deserialize_with = "repaired")]
+    pub viewing: Viewing,
+    /// Arrangements of the page that have a name.
+    pub layouts: Vec<SavedLayout>,
+    /// Whether the user was told what the look of the LDraw standard needs.
+    pub knows_standard: bool,
     /// Who makes the parts.
     pub author: Author,
     /// How much a quad may be bent.
@@ -87,7 +92,9 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             keys: BTreeMap::new(),
-            places: Places::default(),
+            viewing: Viewing::default(),
+            layouts: Vec::new(),
+            knows_standard: false,
             author: Author::default(),
             limits: Limits::default(),
             is_set_up: false,
@@ -110,7 +117,33 @@ impl Default for Settings {
     }
 }
 
+/// An arrangement of the page that was kept.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SavedLayout {
+    /// What it is called.
+    pub name: String,
+    /// The views and places. The rest of it isn't used.
+    #[serde(deserialize_with = "repaired")]
+    pub viewing: Viewing,
+}
+
+/// Reads a name, or takes what is usual if this version doesn't know it, so that all the rest is still there.
+pub(crate) fn known<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(from: D) -> Result<T, D::Error> {
+    Ok(T::deserialize(from).unwrap_or_default())
+}
+
+fn repaired<'de, D: Deserializer<'de>>(from: D) -> Result<Viewing, D::Error> {
+    Viewing::deserialize(from).map(Viewing::repaired)
+}
+
 impl Settings {
+    /// Keeps an arrangement under the first name that is free.
+    pub fn save_layout(&mut self, viewing: &Viewing) {
+        let is_free = |name: &String| self.layouts.iter().all(|layout| layout.name != *name);
+        let name = (1..).map(|number| format!("My layout {number}")).find(is_free).unwrap_or_default();
+        self.layouts.push(SavedLayout { name, viewing: viewing.clone() });
+    }
+
     /// Reads stored settings, or a file from the original program. Nothing if it is neither. Whatever doesn't fit in
     /// stored ones gets its usual value.
     pub fn read(bytes: &[u8]) -> Option<Self> {

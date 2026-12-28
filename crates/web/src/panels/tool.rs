@@ -4,7 +4,7 @@ use editor::{Editor, Group, Trial};
 use tools::{Field, Kind, Unit};
 
 use crate::app::use_app;
-use crate::controls::{Input, Row, Select, Slider, Switch};
+use crate::controls::{Given, Input, Row, Select, Slider, Switch};
 
 /// All tools, or the one that shows what it would do.
 #[component]
@@ -80,10 +80,10 @@ fn Trying(trial: Shown) -> Element {
     }
 }
 
-/// A setting of a tool, or anything else that has a name and a kind.
+/// A value that a tool or a command asks for, with its name.
 #[component]
 pub fn Setting(field: Field, value: String, onchange: EventHandler<String>) -> Element {
-    let set = move |value: String| onchange.call(value);
+    let set = move |value| onchange.call(value);
     match field.kind {
         Kind::Switch => rsx! {
             Switch { label: field.label, on: value == "true", onchange: move |on: bool| set(on.to_string()) }
@@ -112,10 +112,10 @@ pub fn Setting(field: Field, value: String, onchange: EventHandler<String>) -> E
                 onchange: move |value: f64| set(Decimal::from_f64(value).round_places(3).to_string()),
             }
         },
-        Kind::Number { .. } | Kind::Text => rsx! {
+        _ => rsx! {
             div { class: "field",
                 label { "{field.label}" }
-                Input { label: field.label, value, onchange: set }
+                Input { label: field.label, value, onchange: move |given: Given| set(given.text) }
             }
         },
     }

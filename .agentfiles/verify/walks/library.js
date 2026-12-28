@@ -47,7 +47,7 @@ async (page, url, pictures, start) => {
   await page.mouse.move(from.x + 20, from.y + 20, { steps: 4 }); await until('gone again', lines, []);
   await page.mouse.move(view.x + 400, view.y + 300, { steps: 4 }); await page.mouse.up();
   await until('it stays', async () => (await lines()).length, 1);
-  check('at a place of the grid', /^1 16 -?\d+ -?\d+ -?\d+ 1 0 0 0 1 0 0 0 1 1-4disc\.dat$/.test((await lines())[0]));
+  check('at a place of the grid', /^1 16( -?(\d+|\d*\.\d\d?)){3} 1 0 0 0 1 0 0 0 1 1-4disc\.dat$/.test((await lines())[0]));
   await page.mouse.move(view.x + 200, view.y + 200); same('nothing is carried any more', (await lines()).length, 1);
   await tab('Parts'); await tree.getByRole('button', { name: '1-4disc.dat', exact: true }).focus(); await page.keyboard.press('ArrowDown');
   check('down from a line with two buttons', (await page.evaluate(() => document.activeElement.innerText)).startsWith('Unofficial parts')); await tab('Primitives');
@@ -82,8 +82,11 @@ async (page, url, pictures, start) => {
   await page.mouse.wheel(0, -100000); await until('and back', () => scroll.evaluate((box) => box.scrollTop), 0);
   await page.waitForTimeout(600);
   const tile = await forms.first().boundingBox(), seen = await picture(tile);
+  // On Linux the middle button also pastes what was selected last.
+  await page.locator('.cm-line').first().click(); await page.keyboard.press('Shift+End'); await page.waitForTimeout(200); const written = await text();
   await page.mouse.move(panel.x + 60, panel.y + 200); await page.mouse.down({ button: 'middle' }); await page.mouse.move(panel.x + 100, panel.y + 220, { steps: 4 }); await page.mouse.up({ button: 'middle' });
   await page.waitForTimeout(200); await shot('library-turned');
+  same('nothing is pasted', await text(), written);
   const turned = await picture(tile); check('the pictures are turned', turned !== seen);
   await forms.first().focus(); await page.keyboard.press('Shift+ArrowLeft'); await page.waitForTimeout(200); check('also by keys', await picture(tile) !== turned);
 
@@ -110,7 +113,7 @@ async (page, url, pictures, start) => {
   await own.nth(2).click({ modifiers: ['Control'] }); await page.getByText('Press the colour that goes there').waitFor();
   await page.getByRole('button', { name: /^Dark Pink, 5/ }).last().click();
   await until('the button has it', () => own.nth(2).getAttribute('aria-label'), 'Dark Pink, 5'); same('the line stays', await last(), '4 10 0 0 0 20 0 0 20 20 0 0 20 0');
-  await page.reload(); await tab('Colours');
+  await page.reload(); await page.getByRole('button', { name: 'Throw them away' }).click(); await tab('Colours');
   await until('also the next time', () => own.nth(2).getAttribute('aria-label'), 'Dark Pink, 5');
   return done();
 }

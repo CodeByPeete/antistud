@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -129,8 +130,12 @@ impl Desk {
     /// Gets all files that the shown part needs.
     pub async fn load(&mut self) {
         let Some(document) = self.editor.part().map(|part| part.document().clone()) else { return };
-        let library = self.editor.library();
-        let loaded = self.shelves.load(library, library.wanted_by(&document)).await;
+        self.fetch(self.editor.library().wanted_by(&document)).await;
+    }
+
+    /// Gets files and all that they need.
+    pub async fn fetch(&mut self, wanted: BTreeSet<FileKey>) {
+        let loaded = self.shelves.load(self.editor.library(), wanted).await;
         self.editor.update_library(|library| library.complete(loaded));
     }
 
