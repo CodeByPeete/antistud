@@ -3,7 +3,7 @@
 
 use decimal::Decimal;
 use editor::{Editor, Keys, Problem, Query, Span, Step, Tab, Viewing};
-use ldraw::{Document, FileKey, HeaderField, IssueKind, Layer, Palette};
+use ldraw::{Author, Document, FileKey, HeaderField, IssueKind, Layer, Palette};
 use mesh::{Matrix, Placement, Vector};
 use tools::{Selection, keyed};
 
@@ -355,6 +355,20 @@ fn issues_are_told_shown_and_fixed() {
     assert_eq!(left, [IssueKind::MissingFile]);
     editor.run(&mut Viewing::default(), "undo").unwrap();
     assert!(!text(&editor).contains("0 Title"), "one step takes back all of them");
+}
+
+/// Nobody is made up: without a name the line of the author stays missing until there is one.
+#[test]
+fn signs_only_with_a_real_name() {
+    let mut editor = editor(FACE);
+    editor.author = Author::default();
+    let fix_all = |editor: &mut Editor| editor.run(&mut Viewing::default(), "fix-all").map(|_| ());
+    assert_eq!(fix_all(&mut editor), Ok(()));
+    assert!(text(&editor).contains("0 !LICENSE") && !text(&editor).contains("0 Author:"), "{}", text(&editor));
+    assert_eq!(fix_all(&mut editor), Err(Problem::NoName));
+    editor.author.name = "Ann".into();
+    assert_eq!(fix_all(&mut editor), Ok(()));
+    assert!(text(&editor).contains("0 Author: Ann\n"), "{}", text(&editor));
 }
 
 /// proves: GEA-040 TXT-074 TXT-075

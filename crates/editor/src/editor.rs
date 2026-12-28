@@ -52,6 +52,8 @@ pub enum Problem {
     NothingSelected,
     /// There is no such command.
     UnknownCommand(String),
+    /// The header needs an author, and nobody said who that is.
+    NoName,
     /// The tool refused.
     Tool(Refusal),
     /// A file or a project can't have this name.
@@ -70,6 +72,7 @@ impl fmt::Display for Problem {
             Self::NoPoint => out.write_str("Put the text cursor into the numbers of a point first"),
             Self::NothingSelected => out.write_str("Select something first"),
             Self::UnknownCommand(id) => write!(out, "There is no command {id}"),
+            Self::NoName => out.write_str("Enter your name in the settings first"),
             Self::Tool(refusal) => refusal.fmt(out),
             Self::Name(wrong) => wrong.fmt(out),
             Self::NameTaken(name) => write!(out, "There is a file with the name {name} already"),

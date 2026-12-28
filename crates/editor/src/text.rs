@@ -3,7 +3,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use ldraw::{
-    Change, Document, Drawn, Edit, Header, HeaderField, Issue, LineId, Meaning, Place, Point, Repair, Subject,
+    Change, Detail, Document, Drawn, Edit, Header, HeaderField, Issue, LineId, Meaning, Place, Point, Repair, Subject,
     calculated, fix,
 };
 use mesh::VertexKey;
@@ -37,6 +37,10 @@ impl Editor {
     /// Repairs issues, all as one step for undo. Says how many are gone.
     pub fn fix(&mut self, issues: &[Issue]) -> Result<usize, Problem> {
         let edit = fix(&self.subject(self.part().ok_or(Problem::NoPart)?), issues);
+        let is_unsigned = |issue: &Issue| issue.detail == Detail::Field(HeaderField::Author);
+        if edit.is_empty() && self.author.to_string().is_empty() && issues.iter().any(is_unsigned) {
+            return Err(Problem::NoName);
+        }
         self.edit(&edit, Select::Same, Step::New)?;
         let left = self.issues();
         let left: HashSet<&Issue> = left.iter().collect();

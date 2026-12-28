@@ -333,7 +333,7 @@ pub(crate) fn check(subject: &Subject<'_>) -> Vec<Issue> {
     issues
 }
 
-/// The Edit that repairs something [`check`] found.
+/// The Edit that repairs something [`check`] found. Nothing for the author if nobody said who that is.
 pub(crate) fn repair(issue: &Issue, subject: &Subject<'_>) -> Edit {
     let header = Header::read(subject.document);
     let value = |field| header.main(field).map_or("", |entry| &entry.value);
@@ -350,7 +350,7 @@ pub(crate) fn repair(issue: &Issue, subject: &Subject<'_>) -> Edit {
                     let stem = name.rsplit_once('.').map_or(&*name, |(stem, _)| stem).to_lowercase();
                     format!("{folder}{}.dat", if stem.is_empty() { "new" } else { &stem })
                 }
-                HeaderField::Author if author.to_string().is_empty() => "Your Name [your-name]".to_owned(),
+                HeaderField::Author if author.to_string().is_empty() => return Edit::default(),
                 HeaderField::Author => author.to_string(),
                 HeaderField::Kind => format!("{UNOFFICIAL}{}", named()),
                 HeaderField::Licence if author.licence.is_empty() => LICENCES[0].to_owned(),
