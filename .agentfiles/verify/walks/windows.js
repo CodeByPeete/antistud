@@ -38,9 +38,10 @@ async (page, url, pictures, start) => {
   // They look the same, but each has its own places.
   await second.keyboard.press('Control+,'); await second.getByRole('dialog').getByLabel('Colours', { exact: true }).selectOption('dracula'); await second.keyboard.press('Escape');
   await until('the first window looks like it', () => page.evaluate(() => document.documentElement.dataset.theme), 'dracula');
-  await second.getByRole('button', { name: 'Left side' }).click();
   const hidden = (window) => window.locator('.app').evaluate((app) => app.classList.contains('no-left'));
-  await until('own places', async () => [await hidden(page), await hidden(second)], [false, true]);
+  // A narrow window begins without its left side.
+  const was = await hidden(second); await second.getByRole('button', { name: 'Left side' }).click();
+  await until('own places', async () => [await hidden(page), await hidden(second)], [false, !was]);
 
   // The system opens a file with the program.
   await page.evaluate(async () => {

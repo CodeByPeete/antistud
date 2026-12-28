@@ -99,7 +99,10 @@
     // Looks from the front, with room around the part, and answers with a function that finds whole numbers x and y of the
     // part on the page.
     async front() {
-      await helpers.run('Front'); await soon(400); await page.mouse.move(700, 200); await page.mouse.wheel(0, -400); await soon(200);
+      const isFitted = () => helpers.notes().then((notes) => !/(^| )1 %/.test(notes));
+      // Files of the library may come late, and only then the part is fitted into the view.
+      await until('fitted', isFitted, true); await helpers.run('Front'); await helpers.run('Show the whole part'); await soon(400);
+      await page.mouse.move(700, 200); await page.mouse.wheel(0, -550); await soon(200);
       const { x, y, width, height } = await helpers.box('.scene');
       const read = async (px, py) => { await page.mouse.move(px, py); await soon(60); return helpers.position(); };
       const [px, py, qx, qy] = [x + 60, y + 60, x + width - 60, y + height / 2];

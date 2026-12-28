@@ -59,7 +59,11 @@ async (page, url, pictures, start) => {
   // 1000 and 640 pixels
   await page.setViewportSize({ width: 900, height: 700 }); await page.goto(url); await page.waitForTimeout(900); await shot('900');
   check('the left side is closed', (await box('.side.left')).width <= 8, await box('.side.left'));
-  await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(600); await shot('390');
+  // Every tool of the hand can be reached, however little room there is.
+  const reached = () => page.evaluate(() => { const [dock, views] = ['.dock', '.views'].map((name) => document.querySelector(name).getBoundingClientRect()), inside = (a, b) => a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom; return inside(dock, views) && [...document.querySelectorAll('.dock button')].every((button) => inside(button.getBoundingClientRect(), dock)); });
+  if (await page.locator('.app.no-left').count()) await page.getByRole('button', { name: 'Left side' }).click();
+  for (const width of [900, 660, 390]) { await page.setViewportSize({ width, height: 800 }); await page.waitForTimeout(600); check(`tools at ${width}`, await reached()); }
+  await shot('390');
   for (const name of ['Library', 'Text', 'Change']) { await page.locator('.places').getByRole('button', { name }).click(); await page.waitForTimeout(250); await shot(`390-${name}`); }
   await page.locator('.view-tools button').nth(1).click(); await page.waitForTimeout(500); await shot('390-display');
   await page.setViewportSize({ width: 1440, height: 900 });
