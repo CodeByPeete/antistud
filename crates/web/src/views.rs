@@ -39,7 +39,8 @@ const MOST_LOSSES: usize = 10;
 
 /// Gets the graphics chip ready, and again whenever it went away, for example because the machine slept.
 pub fn keep_graphics(mut app: App, element: HtmlCanvasElement, take: impl Fn(Option<(Renderer, Screen)>) + 'static) {
-    spawn_local(async move {
+    // It ends with the canvas.
+    spawn(async move {
         for _ in 0..MOST_LOSSES {
             match Renderer::for_screen(SurfaceTarget::Canvas(element.clone())).await {
                 Ok((renderer, screen, lost)) => {

@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use ldraw::{Document, FileKey, Found, Layer, Library, Meaning, Reference, TextureLine};
+use ldraw::{Document, FileKey, Found, Layer, Library, Meaning, TextureLine};
 
 /// What a part needs besides itself.
 #[derive(Clone, Debug, Default)]
@@ -28,12 +28,11 @@ pub fn needed_files(name: &str, part: &Document, library: &Library, wanted: impl
                         needed.textures.extend(std::iter::once(on.picture.clone()).chain(on.gloss.clone()));
                     }
                 }
-                Meaning::Backdrop(backdrop) => {
-                    needed.backdrops.insert(backdrop.path.clone());
-                }
+                Meaning::Backdrop(backdrop) => drop(needed.backdrops.insert(backdrop.path.clone())),
                 _ => {}
             }
-            let Some(reference) = reference(line.meaning()) else { continue };
+        }
+        for reference in document.references() {
             match library.find(&reference.name) {
                 Found::Here(file, definition) if wanted(file.layer) && !needed.files.contains_key(&file) => {
                     open.push((file.path.to_string(), definition.document().clone()));
@@ -50,21 +49,17 @@ pub fn needed_files(name: &str, part: &Document, library: &Library, wanted: impl
     needed
 }
 
-fn reference(meaning: &Meaning) -> Option<&Reference> {
-    match ldraw::Drawn::of(meaning)? {
-        ldraw::Drawn::Reference(reference) => Some(reference),
-        ldraw::Drawn::Shape(_) => None,
-    }
+/// The files that a part refers to and that exist.
+pub fn uses(library: &Library, part: &Document) -> impl Iterator<Item = FileKey> {
+    part.references().filter_map(|reference| match library.find(&reference.name) {
+        Found::Here(file, _) | Found::NotLoaded(file) => Some(file),
+        Found::Missing => None,
+    })
 }
 
 /// The loaded files of a layer that refer to one.
 pub fn users(library: &Library, layer: Layer, used: &FileKey) -> Vec<(FileKey, Document)> {
     let in_layer = library.contents().filter(|(file, _)| file.layer == layer && *file != used);
-    let uses = |document: &Document| {
-        document.lines().filter_map(|line| reference(line.meaning())).any(|reference| {
-            matches!(library.find(&reference.name), Found::Here(file, _) | Found::NotLoaded(file) if file == *used)
-        })
-    };
-    let users = in_layer.filter(|(_, definition)| uses(definition.document()));
+    let users = in_layer.filter(|(_, definition)| uses(library, definition.document()).any(|file| file == *used));
     users.map(|(file, definition)| (file.clone(), definition.document().clone())).collect()
 }

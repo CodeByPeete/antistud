@@ -193,37 +193,35 @@ async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Val
         None | Some(Asked::Save(_)) => {}
         // Saving under a new name was asked for with everything it needs, and opening has happened.
         Some(Asked::Open) if part.is_some() => {}
-        Some(Asked::Export { .. }) => {
+        Some(Asked::Export { name, .. }) => {
             let part = desk.editor.part().ok_or("Name a part")?;
             let archive = desk.shelves.archive(desk.editor.library(), part.home(), part.document()).await;
-            let to = out.take().ok_or("Name the archive: --out FILE.zip")?;
+            let to = out.take().or(name.as_deref().map(Path::new)).ok_or("Name the archive: --out FILE.zip")?;
             write(to, &archive.content).await?;
             return Ok(json!({ "files": [to], "missing": archive.missing }));
         }
         Some(Asked::CopyToUnofficial(_, with)) => {
             let part = desk.editor.part().ok_or("Name a part")?;
-            let copies = desk.shelves.copies(desk.editor.library(), part.home(), part.document(), *with).await;
-            let replaced: Vec<&str> = copies.iter().filter(|copy| copy.replaces).map(|copy| &*copy.home.path).collect();
+            let files = desk.shelves.copies(desk.editor.library(), part.home(), part.document(), *with).await;
+            let replaced: Vec<&str> = desk.shelves.replaced(&files).await.iter().map(|home| &*home.path).collect();
             if !replaced.is_empty() && request.option("replace").is_none() {
                 return Err(format!("These exist with other content, see --replace: {}", replaced.join(", ")).into());
             }
-            for copy in copies {
-                desk.shelves.write(&copy.home, &editor::file_content(&copy.document)).await?;
-                written.push(copy.home.path);
+            for (home, content) in files {
+                desk.shelves.write(&home, &content).await?;
+                written.push(home.path);
             }
         }
         Some(Asked::NewProject(name)) => {
+            let project = free(name.into())?;
             for folder in Kind::ALL.map(Kind::folder).into_iter().chain(["parts/textures"]) {
-                std::fs::create_dir_all(Path::new(name).join(folder))?;
+                std::fs::create_dir_all(project.join(folder))?;
             }
-            return Ok(json!({ "project": name }));
+            return Ok(json!({ "project": project }));
         }
         Some(Asked::RenameProject(name)) => {
             let project = desk.project.ok_or("Name the folder of the project: --project FOLDER")?;
-            let to = project.with_file_name(name);
-            if to.exists() {
-                return Err(format!("There is another {}", to.display()).into());
-            }
+            let to = free(project.with_file_name(name))?;
             std::fs::rename(&project, &to)?;
             return Ok(json!({ "project": to }));
         }
@@ -241,11 +239,14 @@ async fn run(request: &Request<'_>, command: &str, words: &[&str]) -> Result<Val
     Ok(json!({ "changed": changed, "message": done.message, "result": counts, "files": written }))
 }
 
+/// A path that nobody has yet.
+fn free(path: PathBuf) -> Result<PathBuf, Failure> {
+    if path.exists() { Err(format!("There is another {}", path.display()).into()) } else { Ok(path) }
+}
+
 async fn find(request: &Request<'_>, words: &str) -> Result<Value, Failure> {
     let mut desk = Desk::new(request).await?;
-    let library = desk.editor.library();
-    let unknown = library.files().filter(|file| library.title(file).is_some_and(str::is_empty)).cloned();
-    let titles = desk.shelves.titles(unknown.collect::<Vec<_>>()).await;
+    let titles = desk.shelves.titles(desk.editor.library().untitled().cloned()).await;
     desk.editor.update_library(|library| titles.into_iter().for_each(|(file, title)| library.list_titled(file, title)));
     let found = desk.editor.library().search(words);
     let file = |(file, title): &(&ldraw::FileKey, &str)| json!({ "file": file.path, "title": title, "in": file.layer });
@@ -254,12 +255,14 @@ async fn find(request: &Request<'_>, words: &str) -> Result<Value, Failure> {
 
 /// Shows or changes what is stored.
 async fn settings(request: &Request<'_>, changes: &[&str]) -> Result<Value, Failure> {
-    let from = request.option("from").map(PathBuf::from).unwrap_or(request.settings()?);
-    let mut settings = read_settings(&from)?;
+    // Only the own ones may not be there yet.
+    let from = request.option("from").map(std::fs::canonicalize).transpose()?;
+    let is_other = from.is_some();
+    let mut settings = read_settings(&from.map_or_else(|| request.settings(), Ok)?)?;
     for (name, value) in read_setup(changes)? {
         Preference::named(&name)?.write(&mut settings, &value)?;
     }
-    if !changes.is_empty() || request.option("from").is_some() || request.out().is_some() {
+    if !changes.is_empty() || is_other || request.out().is_some() {
         return keep(request, &settings).await;
     }
     Ok(show(&settings))

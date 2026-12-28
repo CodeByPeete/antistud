@@ -13,7 +13,7 @@ pub fn About() -> Element {
     let mut app = use_app();
     let packs = read_text("packs").and_then(|list| serde_json::from_str::<Vec<Shelf>>(&list).ok()).unwrap_or_default();
     rsx! {
-        Dialog { title: web_sys::window().and_then(|window| window.document()).map(|page| page.title()).unwrap_or_default(), onclose: move |()| app.overlay.set(None),
+        Dialog { title: web_sys::window().and_then(|window| window.document()).map(|page| page.title()).unwrap_or_default(),
             div { class: "words",
                 p { "Version {env!(\"CARGO_PKG_VERSION\")}. Makes and corrects parts for the LDraw library." }
                 p {
@@ -45,7 +45,7 @@ pub fn About() -> Element {
 /// A text of the library.
 #[component]
 pub fn LibraryText(title: &'static str, name: &'static str) -> Element {
-    let mut app = use_app();
+    let app = use_app();
     let text = use_resource(move || async move {
         let shelves = app.shelves.peek().clone();
         match shelves.read(&ldraw::FileKey::new(ldraw::Layer::Official, name)).await {
@@ -54,7 +54,7 @@ pub fn LibraryText(title: &'static str, name: &'static str) -> Element {
         }
     });
     rsx! {
-        Dialog { title, is_wide: true, onclose: move |()| app.overlay.set(None),
+        Dialog { title, is_wide: true,
             pre { class: "words", tabindex: "0", {text.read().clone().unwrap_or_default()} }
         }
     }
@@ -66,7 +66,7 @@ pub fn Messages() -> Element {
     let mut app = use_app();
     let failures = app.failures.read();
     rsx! {
-        Dialog { title: "What went wrong", onclose: move |()| app.overlay.set(None),
+        Dialog { title: "What went wrong",
             div { class: "words",
                 if failures.is_empty() {
                     p { "Nothing until now." }
@@ -116,7 +116,7 @@ pub fn Help() -> Element {
         Some((settings.keys(&command).first()?.replace('+', " "), command.title))
     };
     rsx! {
-        Dialog { title: "The most important keys", is_wide: true, onclose: move |()| app.overlay.set(None),
+        Dialog { title: "The most important keys", is_wide: true,
             div { class: "two cheats",
                 for (title , ids , others) in CHEATS {
                     section { key: "{title}",
@@ -131,7 +131,7 @@ pub fn Help() -> Element {
                 button { class: "push", onclick: move |_| app.overlay.set(Some(Overlay::Screen(Screen::Keys))), "All keys" }
                 button {
                     class: "push",
-                    onclick: move |_| async { drop(device::print().await) },
+                    onclick: move |_| device::print(),
                     "Print or save as PDF"
                 }
             }

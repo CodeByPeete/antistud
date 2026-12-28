@@ -2,35 +2,33 @@ use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-use editor::{Packs, Shelf, Store, StoreError, is_inside};
+use editor::{Packs, Store, StoreError, is_inside};
 
 /// A folder on the disk.
 pub struct Disk {
     folder: PathBuf,
+    /// Whether folders in it belong to it as well.
+    is_deep: bool,
 }
 
 impl Disk {
     pub fn new(folder: impl Into<PathBuf>) -> Self {
-        Self { folder: folder.into() }
+        Self { folder: folder.into(), is_deep: true }
     }
 
-    /// The files right in the folder, without those in folders below it.
-    pub fn top(&self) -> Result<Vec<String>, StoreError> {
-        let mut files = Vec::new();
-        self.walk(Path::new(""), false, &mut files)?;
-        Ok(files)
+    /// Only the files right in a folder.
+    pub fn flat(folder: impl Into<PathBuf>) -> Self {
+        Self { folder: folder.into(), is_deep: false }
     }
 
-    fn walk(&self, below: &Path, deep: bool, files: &mut Vec<String>) -> Result<(), StoreError> {
-        let name = below.to_string_lossy();
-        for entry in fs::read_dir(self.folder.join(below)).map_err(|error| failure(&name, &error))? {
-            let entry = entry.map_err(|error| failure(&name, &error))?;
+    fn walk(&self, below: &Path, files: &mut Vec<String>) -> io::Result<()> {
+        for entry in fs::read_dir(self.folder.join(below))? {
+            let entry = entry?;
             let path = below.join(entry.file_name());
-            let kind = entry.file_type().map_err(|error| failure(&name, &error))?;
             // A link may lead to a file elsewhere, but not to a folder, which could be one above.
-            if kind.is_dir() {
-                if deep {
-                    self.walk(&path, deep, files)?;
+            if entry.file_type()?.is_dir() {
+                if self.is_deep {
+                    self.walk(&path, files)?;
                 }
             } else if entry.path().is_file() {
                 files.push(path.to_string_lossy().replace('\\', "/"));
@@ -47,7 +45,8 @@ impl Disk {
 impl Store for Disk {
     async fn list(&self) -> Result<Vec<String>, StoreError> {
         let mut files = Vec::new();
-        self.walk(Path::new(""), true, &mut files)?;
+        let folder = self.folder.to_string_lossy();
+        self.walk(Path::new(""), &mut files).map_err(|error| failure(&folder, &error))?;
         files.sort_unstable();
         Ok(files)
     }
@@ -99,56 +98,15 @@ fn failure(path: &str, error: &io::Error) -> StoreError {
     }
 }
 
-/// Where the command line finds files: a folder with them, or one with packs.
-pub enum Place {
-    Disk(Disk),
-    Packs(Packs<Disk>),
-}
-
 /// The name of the list of packs in their folder.
 pub const PACKS: &str = "packs.json";
 
-impl Place {
-    /// All places of a folder. It has several if it holds packs.
-    pub async fn all(folder: &Path) -> Result<Vec<(Option<ldraw::Layer>, Self)>, StoreError> {
-        let disk = Disk::new(folder);
-        let Ok(list) = disk.read(PACKS).await else { return Ok(vec![(None, Self::Disk(disk))]) };
-        let shelves: Vec<Shelf> = serde_json::from_slice(&list).map_err(|_| StoreError::Damaged(PACKS.into()))?;
-        let disk = std::rc::Rc::new(disk);
-        let mut places = Vec::new();
-        for shelf in shelves {
-            places.push((Some(shelf.layer), Self::Packs(Packs::open(disk.clone(), &shelf.folder).await?)));
-        }
-        Ok(places)
-    }
-}
-
-impl Store for Place {
-    async fn list(&self) -> Result<Vec<String>, StoreError> {
-        match self {
-            Self::Disk(disk) => disk.list().await,
-            Self::Packs(packs) => packs.list().await,
-        }
-    }
-
-    async fn read(&self, path: &str) -> Result<Vec<u8>, StoreError> {
-        match self {
-            Self::Disk(disk) => disk.read(path).await,
-            Self::Packs(packs) => packs.read(path).await,
-        }
-    }
-
-    async fn write(&self, path: &str, content: &[u8]) -> Result<(), StoreError> {
-        match self {
-            Self::Disk(disk) => disk.write(path, content).await,
-            Self::Packs(packs) => packs.write(path, content).await,
-        }
-    }
-
-    async fn remove(&self, path: &str) -> Result<(), StoreError> {
-        match self {
-            Self::Disk(disk) => disk.remove(path).await,
-            Self::Packs(packs) => packs.remove(path).await,
-        }
+editor::stores! {
+    /// Where the command line finds files.
+    pub enum Place {
+        /// A folder with them.
+        Disk(Disk),
+        /// One with packs.
+        Packs(Packs<Disk>),
     }
 }

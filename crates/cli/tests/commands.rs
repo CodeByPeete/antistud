@@ -131,7 +131,7 @@ fn an_archive_has_everything_that_is_not_released() -> Outcome {
     let answer = folder.ask("run export parts/own.dat --out own.zip")?;
     assert_eq!(answer["missing"], serde_json::json!({ "gone.dat": "own.dat" }));
     let archive = fs::read(folder.0.join("own.zip"))?;
-    let entries = editor::entries(&archive)?;
+    let entries = editor::entries(&archive, 10_000)?;
     let paths: Vec<&str> = entries.iter().map(|entry| &*entry.path).collect();
     assert_eq!(paths, ["parts/own.dat", "parts/s/piece.dat", "parts/textures/face.png"]);
     Ok(())
@@ -143,6 +143,11 @@ fn an_stl_file_becomes_a_part() -> Outcome {
     fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../editor/tests/files/text.stl"), folder.0.join("shape.stl"))?;
     folder.ask("run import shape.stl")?;
     assert!(folder.text("shape.dat")?.contains("\r\n3 16 "));
+    // In a folder of the project it becomes a part of that, whatever the folder is called.
+    fs::create_dir_all(folder.0.join("project/scans"))?;
+    fs::copy(folder.0.join("shape.stl"), folder.0.join("project/scans/Shape.STL"))?;
+    folder.ask("run import project/scans/Shape.STL")?;
+    assert!(folder.text("project/parts/Shape.dat")?.contains("0 Name: Shape.dat"));
     Ok(())
 }
 
@@ -163,6 +168,40 @@ fn settings_are_shown_changed_and_taken_over() -> Outcome {
     fs::copy(original, folder.0.join("settings.gz"))?;
     let taken = folder.ask("settings --from settings.gz")?;
     assert_eq!(value(&taken["settings"], "theme").as_deref(), Some("dracula"));
+    // A name with a mistake in it doesn't put everything back to what is usual.
+    folder.refusal("settings --from missing.json")?;
+    assert_eq!(value(&folder.ask("settings")?, "theme").as_deref(), Some("dracula"));
+    Ok(())
+}
+
+#[test]
+fn a_shortcut_is_followed_from_where_it_is() -> Outcome {
+    let folder = Folder::with_files("shortcut")?;
+    let link = |target: &str| {
+        let mut bytes = vec![0_u8; 0x4C];
+        (bytes[0], bytes[20]) = (0x4C, 1 << 7 | 1 << 3);
+        bytes.extend((target.encode_utf16().count() as u16).to_le_bytes());
+        bytes.extend(target.encode_utf16().flat_map(u16::to_le_bytes));
+        bytes
+    };
+    folder.write("links/own.lnk", link("..\\project\\parts\\own.dat"))?;
+    folder.write("links/itself.lnk", link("itself.lnk"))?;
+    folder.ask("run save-as links/own.lnk name=second")?;
+    assert!(folder.text("project/parts/second.dat")?.starts_with("0 Own"));
+    let itself = folder.command().args(["run", "save", "links/itself.lnk"]).output()?;
+    assert!(itself.status.code().is_some(), "it never ends: {itself:?}");
+    Ok(())
+}
+
+#[test]
+fn a_name_says_where_something_goes_and_replaces_nothing() -> Outcome {
+    let folder = Folder::with_files("names")?;
+    let answer = folder.ask("run save-as parts/own.dat name=given.zip")?;
+    assert_eq!(answer["files"], serde_json::json!(["given.zip"]));
+    assert!(folder.has("given.zip"));
+    folder.ask("run new-project name=Wheels")?;
+    assert!(folder.has("Wheels/parts/s"));
+    assert!(folder.refusal("run new-project name=Wheels")?.contains("Wheels"));
     Ok(())
 }
 

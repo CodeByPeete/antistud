@@ -19,12 +19,12 @@ pub struct Saving {
     pub part: PartId,
     /// Where it goes.
     pub home: Home,
-    /// Where it was before, if it got another name since.
-    pub old: Option<Home>,
     /// What is written.
     pub document: Document,
-    /// What the file said the last time somebody looked.
-    pub(crate) known: Option<Document>,
+    /// Its file until now if that is in the same layer, and what it said the last time somebody looked.
+    pub(crate) known: Option<(Home, Document)>,
+    /// What other programs wrote and may be replaced.
+    pub(crate) replaced: Vec<Document>,
 }
 
 /// What came of a [`Saving`].
@@ -32,43 +32,61 @@ pub struct Saving {
 pub enum Saved {
     /// The file has the part now.
     Written,
-    /// Another program has written the file. It says this, and nothing was changed.
-    Changed(Document),
+    /// Another program has written this file. It says this, and nothing was changed.
+    Changed(Home, Document),
 }
 
 impl Saving {
     /// Writes the file, unless another program has changed it. If the part had another name, the old file goes only
     /// after the new one is there.
-    pub async fn run<S: Store>(&self, to: &S, from: Option<&S>) -> Result<Saved, StoreError> {
+    pub async fn run<S: Store>(&self, to: &S) -> Result<Saved, StoreError> {
         let content = file_content(&self.document);
-        match to.read(&self.home.path).await {
-            Ok(there) if there == content => {}
-            Ok(there) if !self.is_known(&there) => return Ok(Saved::Changed(Document::read(&there))),
-            Ok(_) | Err(StoreError::Missing(_)) => to.write(&self.home.path, &content).await?,
-            Err(error) => return Err(error),
-        }
-        if let (Some(old), Some(from)) = (&self.old, from) {
-            match from.remove(&old.path).await {
-                Ok(()) | Err(StoreError::Missing(_)) => {}
+        let mut is_written = false;
+        for home in std::iter::once(&self.home).chain(self.old()) {
+            match to.read(&home.path).await {
+                Ok(there) if there == content => is_written |= *home == self.home,
+                Ok(there) => {
+                    let there = Document::read(&there);
+                    if !self.may_replace(home, &there) {
+                        return Ok(Saved::Changed(home.clone(), there));
+                    }
+                }
+                Err(StoreError::Missing(_)) => {}
                 Err(error) => return Err(error),
             }
         }
-        Ok(Saved::Written)
+        if !is_written {
+            to.write(&self.home.path, &content).await?;
+        }
+        match self.old() {
+            Some(old) => match to.remove(&old.path).await {
+                Ok(()) | Err(StoreError::Missing(_)) => Ok(Saved::Written),
+                Err(error) => Err(error),
+            },
+            None => Ok(Saved::Written),
+        }
     }
 
-    /// Whether a file says what it said the last time, whatever its lines end with.
-    fn is_known(&self, there: &[u8]) -> bool {
-        self.known.as_ref().is_some_and(|known| file_content(known) == file_content(&Document::read(there)))
+    /// Where the part was before in the same layer, if it got another name since.
+    pub fn old(&self) -> Option<&Home> {
+        self.known.as_ref().map(|(home, _)| home).filter(|home| **home != self.home)
     }
 
-    /// Whether nothing is known about the file there.
-    pub const fn is_first(&self) -> bool {
-        self.known.is_none()
+    /// Whether a file is the one of the part. Any other one only has the name that the part got.
+    pub fn is_own(&self, home: &Home) -> bool {
+        self.known.as_ref().is_some_and(|(known, _)| known == home)
     }
 
-    /// The same, but whatever another program wrote is replaced.
-    pub fn anyway(mut self, there: Document) -> Self {
-        self.known = Some(there);
+    /// Whether what a file says is known, whatever its lines end with.
+    pub fn may_replace(&self, home: &Home, there: &Document) -> bool {
+        let own = self.known.iter().filter(|(known, _)| known == home).map(|(_, document)| document);
+        own.chain(&self.replaced).any(|known| file_content(known) == file_content(there))
+    }
+
+    /// The same, but what another program wrote is replaced.
+    #[must_use]
+    pub fn anyway(mut self, there: impl IntoIterator<Item = Document>) -> Self {
+        self.replaced.extend(there);
         self
     }
 }

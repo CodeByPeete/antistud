@@ -15,8 +15,9 @@ use editor::Screen;
 
 use crate::app::{Overlay, use_app};
 
-use dialog::Dialog;
+use dialog::{Dialog, Modal};
 
+pub use recent::RecentFiles;
 pub use settings::Choose;
 
 /// The last message, for a moment.
@@ -29,7 +30,7 @@ pub fn Notice() -> Element {
         // The browser ends it by itself: a message that nobody touches fades and is taken away.
         div {
             key: "{message.text}",
-            class: "toast on",
+            class: "toast",
             role: "status",
             onanimationend: move |event| {
                 if event.animation_name() == "stay" {

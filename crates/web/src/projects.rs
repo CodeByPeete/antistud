@@ -1,19 +1,20 @@
 //! Which folder is worked in, what is in it, and what changed there meanwhile.
 
 use dioxus::prelude::{ReadableExt, WritableExt};
-use editor::{Errand, Home, Memory, News, Part, PartId, Recent, Store, StoreError};
-use ldraw::{Document, FileKey, Layer};
-use std::rc::Rc;
-use wasm_bindgen::{JsCast, JsValue};
+use editor::{Editor, Errand, Memory, News, Part, PartId, Recent, Settings, Shelves, Store, StoreError};
+use ldraw::{Document, FileKey, Layer, Library};
+use wasm_bindgen_futures::spawn_local;
 use web_sys::FileSystemDirectoryHandle;
 
 use crate::app::App;
-use crate::device::{self, failure};
-use crate::folder::{Folder, Place};
+use crate::device::{self, remembered_folder};
+use crate::folder::{Folder, Picked, Place};
 use crate::{library, safety, window};
 
 /// Where the browser's own storage has the projects.
 const PROJECTS: &str = "projects";
+/// What the names begin with under which it remembers folders of the device that are projects.
+const PROJECT: &str = "project:";
 /// Where it has own files of the unofficial library, which hide those of the pack.
 const UNOFFICIAL: &str = "unofficial";
 /// So many titles are read at once.
@@ -21,37 +22,36 @@ const MANY: usize = 1000;
 
 impl App {
     /// Gets everything ready that needs time. The page can be used meanwhile.
-    pub async fn start(self) {
-        let mut app = self;
-        let picked = Place::Picked(self.picked.peek().clone());
-        app.shelves.write().put(Layer::Beside, &Rc::new(picked), true, Vec::new());
-        let libraries = async {
-            for layer in [Layer::Unofficial, Layer::Official] {
-                if let Some(folder) = remembered_folder(library_name(layer)).await
-                    && (is_allowed(&folder).await || self.allow_folder(&folder).await)
-                {
-                    self.use_library(layer, folder).await;
-                } else if layer == Layer::Unofficial {
-                    self.use_own_unofficial().await;
-                }
+    pub async fn start(mut self) {
+        if let Ok(picked) = Shelves::with(Layer::Beside, Place::Picked(Picked), true).await {
+            // Nobody finds them by their names unless they are open.
+            self.shelves.write().append(&picked);
+        }
+        let mut usual = Vec::new();
+        for layer in [Layer::Unofficial, Layer::Official] {
+            let folder = remembered_folder(library_name(layer)).await;
+            let is_there = match folder {
+                Some(folder) => self.allow_folder(&folder).await && self.use_library(layer, folder).await,
+                None => false,
+            };
+            if !is_there {
+                usual.push(layer);
             }
-            library::open(self).await;
-        };
-        libraries.await;
-        let project = self.settings.peek().project.clone();
-        if !self.use_project(&project).await {
-            let first = editor::Settings::default().project;
-            self.use_project(&first).await;
         }
-        if self.is_second {
-            return;
+        self.use_usual(&usual).await;
+        let project = self.editor.peek().project.clone();
+        self.use_project(&project).await;
+        if self.shelves.peek().writable(Layer::Project).is_none() {
+            self.use_project(&Settings::default().project).await;
         }
-        safety::offer(self).await;
-        self.open_address().await;
-        let opened = wasm_bindgen::prelude::Closure::<dyn Fn(JsValue)>::new(move |files: JsValue| {
-            wasm_bindgen_futures::spawn_local(async move { self.open_given(&files).await });
-        });
-        device::on_opened(&opened.into_js_value());
+        if !self.is_second {
+            safety::offer(self).await;
+            self.open_address().await;
+            device::hear("opened", move |event: web_sys::CustomEvent| {
+                spawn_local(async move { self.open_given(&event.detail()).await });
+            });
+            device::take_opened();
+        }
     }
 
     /// Opens the file that the address names, for example `?open=parts/3001.dat`.
@@ -63,16 +63,10 @@ impl App {
         }
     }
 
-    fn report<T>(self, result: Result<T, StoreError>) -> Option<T> {
-        result.map_err(|error| self.fail(error)).ok()
-    }
-
-    /// Adds a place and lists its files.
-    async fn put(mut self, layer: Layer, place: Place, is_writable: bool) -> Result<(), StoreError> {
-        let paths = place.list().await?;
-        let news = self.shelves.write().put(layer, &Rc::new(place), is_writable, paths);
-        self.editor.write().note_news(&news, &[layer]);
-        Ok(())
+    /// Puts places behind those that are there already.
+    pub fn add(mut self, places: &Shelves<Place>) {
+        let news = self.shelves.write().append(places);
+        self.editor.write().note_news(&news);
     }
 
     /// Takes everything away from a layer.
@@ -83,110 +77,129 @@ impl App {
 
     /// The names of all projects.
     pub async fn projects(self) -> Vec<String> {
-        let own = match Folder::own(PROJECTS).await {
-            Ok(folder) => folder.folders().await.unwrap_or_default(),
-            Err(_) => Vec::new(),
-        };
-        let remembered = device::all_remembered().await.map(|names| device::texts(&names)).unwrap_or_default();
-        let folders = remembered.iter().filter_map(|name| Some(name.strip_prefix("project:")?.to_owned()));
-        let mut names: Vec<String> = own.into_iter().chain(folders).collect();
+        let mut names = device::all_remembered(PROJECT).await;
+        if let Ok(own) = Folder::own(PROJECTS).await {
+            names.extend(device::folders(&own.0).await.unwrap_or_default());
+        }
         names.sort_unstable();
         names.dedup();
         names
     }
 
-    /// Works in a project from now on. Its files are read, as somebody will want them.
-    pub async fn use_project(mut self, name: &str) -> bool {
-        let place = match remembered_folder(&format!("project:{name}")).await {
-            Some(folder) if is_allowed(&folder).await || self.allow_folder(&folder).await => {
-                watch(self, &folder).await;
-                Place::Folder(Folder::new(folder))
-            }
-            Some(_) => return false,
-            None => Folder::own(&format!("{PROJECTS}/{name}")).await.map_or_else(
-                |error| {
-                    self.fail(format!("This browser keeps no files here, so save copies of your parts: {error}"));
+    /// Works in a project from now on. Its files are read, as somebody will want them. If it can't be used, everything
+    /// stays as it is.
+    pub async fn use_project(mut self, name: &str) {
+        let folder = remembered_folder(&format!("{PROJECT}{name}")).await;
+        let place = match &folder {
+            Some(folder) if self.allow_folder(folder).await => Place::Folder(Folder(folder.clone())),
+            Some(_) => return,
+            // What the first window doesn't keep isn't kept here either.
+            None => match device::own(&format!("{PROJECTS}/{name}"), !self.is_second).await {
+                Ok(folder) => Place::Folder(Folder(folder)),
+                Err(error) => {
+                    if !self.is_second {
+                        self.fail(format!(
+                            "This browser keeps no files here, so save copies of your parts: {}",
+                            error.0
+                        ));
+                    }
                     memory()
-                },
-                Place::Folder,
-            ),
+                }
+            },
         };
-        self.show_project(name, place).await;
-        self.settings.with_mut(|settings| {
-            name.clone_into(&mut settings.project);
-            settings.note_recent(Recent::Project(name.to_owned()));
-        });
-        true
-    }
-
-    /// Shows the files of a place as the project.
-    pub async fn show_project(self, name: &str, place: Place) {
-        self.empty(Layer::Project);
-        let put = self.put(Layer::Project, place, true).await;
-        self.report(put.map_err(|error| StoreError::Failed(format!("The project {name} can't be read: {error}"))));
+        if !self.show_project(name, place).await {
+            return;
+        }
+        if !self.is_second {
+            self.settings.with_mut(|settings| {
+                name.clone_into(&mut settings.project);
+                settings.note_recent(Recent::Project(name.to_owned()));
+            });
+        }
+        // Elsewhere, and where the browser doesn't tell, it is looked when the window is used again.
+        let _ = device::watch(folder.as_ref()).await;
         self.read_all(Layer::Project).await;
     }
 
-    /// Reads all parts of a layer that aren't read yet.
-    async fn read_all(mut self, layer: Layer) {
-        let shelves = self.shelves.peek().clone();
-        let files = self.parts_of(layer, |library, file| library.document(file).is_none());
-        let documents = shelves.documents(files).await;
-        self.editor.write().update_library(|library| library.complete(documents));
+    /// Lets the files of a place be the project. Says whether they are: it may be unreadable, or the user has chosen
+    /// another project meanwhile.
+    pub async fn show_project(mut self, name: &str, place: Place) -> bool {
+        let before = self.editor.peek().project.clone();
+        let place = Shelves::with(Layer::Project, place, true).await;
+        let place = place.map_err(|error| format!("The project {name} can't be read: {error}"));
+        let Some(place) = self.report(place) else { return false };
+        if self.editor.peek().project != before {
+            return false;
+        }
+        self.empty(Layer::Project);
+        name.clone_into(&mut self.editor.write().project);
+        self.add(&place);
+        true
     }
 
-    fn parts_of(self, layer: Layer, wanted: impl Fn(&ldraw::Library, &FileKey) -> bool) -> Vec<FileKey> {
-        let editor = self.editor.peek();
-        let library = editor.library();
-        let files = library.files().filter(|file| file.layer == layer && file.path.ends_with(".dat"));
-        files.filter(|file| wanted(library, file)).cloned().collect()
+    /// Reads something for the library. If the places are others by then, it is read from those.
+    pub async fn read(mut self, read: impl AsyncFn(&Shelves<Place>, &Library) -> Vec<(FileKey, Option<Document>)>) {
+        loop {
+            let (shelves, library) = (self.shelves.peek().clone(), self.editor.peek().library().clone());
+            let documents = read(&shelves, &library).await;
+            if self.shelves.peek().is_same(&shelves) {
+                if !documents.is_empty() {
+                    self.editor.write().update_library(|library| library.complete(documents));
+                }
+                return;
+            }
+        }
+    }
+
+    /// Reads all parts of a layer that aren't read yet.
+    async fn read_all(self, layer: Layer) {
+        self.read(async |shelves, library| shelves.unread(library, layer).await).await;
     }
 
     /// Lets go of the project after asking about everything in it. Says whether to go on.
     async fn leave_project(mut self) -> bool {
         let in_project: Vec<PartId> = {
             let editor = self.editor.peek();
-            editor.parts().iter().filter(|part| part.home().layer == Layer::Project).map(Part::id).collect()
+            let parts = editor.parts().iter().filter(|part| part.home().layer == Layer::Project);
+            parts.map(Part::id).filter(|part| !self.is_reviewed(*part)).collect()
         };
         if in_project.is_empty() {
             return true;
         }
-        if !self.settle(in_project.clone()).await {
+        if !self.settle(&in_project).await {
             return false;
         }
         let text = "Parts that stay open go into the other project when you save them.";
-        match self.ask("Close your parts?", text, &["Close them", "Keep them open", "Cancel"]).await {
-            Some(0) => self.editor.with_mut(|editor| in_project.into_iter().for_each(|part| editor.close(part))),
-            Some(1) => {
-                for part in in_project {
-                    self.change(|editor| editor.note_file(part, None));
-                }
-            }
-            _ => return false,
-        }
+        let leave: fn(&mut Editor, PartId) =
+            match self.ask("Close your parts?", text, &["Close them", "Keep them open", "Cancel"]).await {
+                Some(0) => Editor::close,
+                Some(1) => Editor::note_gone,
+                _ => return false,
+            };
+        self.editor.with_mut(|editor| in_project.into_iter().for_each(|part| leave(editor, part)));
         true
     }
 
     /// Works in another project, after asking about this one.
     pub async fn switch_project(self, name: String) {
-        if window::asks(self, || Errand::Project(name.clone())) {
+        if window::asks(self, || Errand::Project(name.clone())) || !self.leave_project().await {
             return;
         }
-        // Files of somebody else are nothing to ask about.
-        let is_free = self.leave_review().is_some() || self.leave_project().await;
-        if is_free && self.use_project(&name).await {
+        let before = self.leave_review();
+        self.use_project(&name).await;
+        if self.editor.peek().project == name {
             self.say(format!("This is the project {name}"));
+        } else if let Some(before) = before {
+            self.use_project(&before).await;
         }
     }
 
     /// Begins a project. One that is there already can be used as well.
     pub async fn new_project(self, name: String) {
         if self.projects().await.contains(&name) {
+            let title = format!("There is a project {name} already");
             let text = "Its files stay. You can go on in it or choose another name.";
-            match self
-                .ask(&format!("There is a project {name} already"), text, &["Use it", "Another name", "Cancel"])
-                .await
-            {
+            match self.ask(&title, text, &["Use it", "Another name", "Cancel"]).await {
                 Some(0) => {}
                 Some(1) => return self.run("new-project"),
                 _ => return,
@@ -197,38 +210,41 @@ impl App {
 
     /// Gives the project another name. All files are copied before the old ones go.
     pub async fn rename_project(mut self, name: String) {
-        let old = self.settings.peek().project.clone();
+        let old = self.editor.peek().project.clone();
         if self.projects().await.contains(&name) {
             return self.fail(format!("There is a project {name} already"));
         }
-        if remembered_folder(&format!("project:{old}")).await.is_some() {
+        if self.review.peek().is_some() {
+            return self.fail("End the review first");
+        }
+        if remembered_folder(&format!("{PROJECT}{old}")).await.is_some() {
             return self.fail("Rename the folder on your device and choose it again");
         }
+        let Some(projects) = self.report(Folder::own(PROJECTS).await) else { return };
         let copied = async {
-            let (from, to) =
-                (Folder::own(&format!("{PROJECTS}/{old}")).await?, Folder::own(&format!("{PROJECTS}/{name}")).await?);
-            for path in from.list().await? {
-                to.write(&path, &from.read(&path).await?).await?;
+            let to = Folder::own(&format!("{PROJECTS}/{name}")).await?;
+            for path in Folder::own(&format!("{PROJECTS}/{old}")).await?.list().await? {
+                match projects.read(&format!("{old}/{path}")).await {
+                    // Nobody wrote into it yet.
+                    Err(StoreError::Missing(_)) => {}
+                    content => to.write(&path, &content?).await?,
+                }
             }
-            Ok::<_, StoreError>(to)
+            Shelves::with(Layer::Project, Place::Folder(to), true).await
         };
-        let to = match copied.await {
-            Ok(to) => to,
-            Err(error) => return self.fail(format!("The project can't be renamed: {error}")),
-        };
-        self.shelves.write().clear(Layer::Project);
-        if self.report(self.put(Layer::Project, Place::Folder(to), true).await).is_none() {
-            return;
+        let copied = copied.await;
+        let gone = if copied.is_ok() { &old } else { &name };
+        if let Some(copied) = self.report(copied.map_err(|error| format!("The project can't be renamed: {error}"))) {
+            self.shelves.write().clear(Layer::Project);
+            name.clone_into(&mut self.editor.write().project);
+            self.add(&copied);
+            self.settings.with_mut(|settings| {
+                settings.rename_project(&old, &name);
+                settings.project.clone_from(&name);
+            });
+            self.say(format!("The project is {name} now"));
         }
-        self.settings.with_mut(|settings| {
-            settings.recent.retain(|recent| *recent != Recent::Project(old.clone()));
-            settings.note_recent(Recent::Project(name.clone()));
-            settings.project.clone_from(&name);
-        });
-        if let Ok(projects) = Folder::own(PROJECTS).await {
-            self.report(projects.remove_folder(&old).await);
-        }
-        self.say(format!("The project is {name} now"));
+        self.report(projects.remove(gone).await);
     }
 
     /// Lets the user choose a folder of the device for a layer.
@@ -236,157 +252,116 @@ impl App {
         if !device::can_pick_folders() {
             return self.fail("This browser can't use folders of your device. Your files are in its own storage");
         }
-        let folder: FileSystemDirectoryHandle = match device::pick_folder().await {
-            Ok(folder) if folder.is_null() => return,
-            Ok(folder) => folder.unchecked_into(),
-            Err(error) => return self.fail(failure(&error)),
-        };
+        let Some(Some(folder)) = self.report(device::pick_folder().await) else { return };
         if layer == Layer::Project {
             let mut name = folder.name();
-            let known = self.projects().await;
-            if known.contains(&name) && remembered_folder(&format!("project:{name}")).await.is_none() {
+            if self.projects().await.contains(&name) && remembered_folder(&format!("{PROJECT}{name}")).await.is_none() {
                 name = format!("{name} (folder)");
             }
-            // Without it the folder only has to be chosen again.
-            let _ = device::remember(&format!("project:{name}"), &folder).await;
+            device::remember(&format!("{PROJECT}{name}"), &folder).await;
             return self.switch_project(name).await;
         }
         if device::folder_in(&folder, "parts", false).await.is_err() {
             return self.fail(format!("There is no folder “parts” in “{}”", folder.name()));
         }
-        let _ = device::remember(library_name(layer), &folder).await;
-        self.empty(layer);
+        device::remember(library_name(layer), &folder).await;
         self.use_library(layer, folder.clone()).await;
         // The unofficial library is usually a folder in the official one.
         if layer == Layer::Official
             && remembered_folder(library_name(Layer::Unofficial)).await.is_none()
             && let Ok(inner) = device::folder_in(&folder, "Unofficial", true).await
         {
-            let _ = device::remember(library_name(Layer::Unofficial), &inner).await;
-            self.empty(Layer::Unofficial);
-            self.use_library(Layer::Unofficial, inner.unchecked_into()).await;
+            device::remember(library_name(Layer::Unofficial), &inner).await;
+            self.use_library(Layer::Unofficial, inner).await;
         }
     }
 
     /// Uses the libraries that come with the page again.
-    pub async fn usual_folder(self, _: Layer) {
-        for layer in [Layer::Official, Layer::Unofficial] {
-            let _ = device::forget(library_name(layer)).await;
+    pub async fn usual_libraries(self) {
+        let layers = [Layer::Official, Layer::Unofficial];
+        for layer in layers {
+            device::forget(library_name(layer)).await;
             self.empty(layer);
         }
-        self.use_own_unofficial().await;
-        library::open(self).await;
+        self.use_usual(&layers).await;
     }
 
-    /// Own files of the unofficial library, in front of those that come with the page.
-    async fn use_own_unofficial(self) {
-        let own = Folder::own(UNOFFICIAL).await.map_or_else(|_| memory(), Place::Folder);
-        self.report(self.put(Layer::Unofficial, own, true).await);
-        self.read_all(Layer::Unofficial).await;
-    }
-
-    /// Uses a folder as a library, and reads the titles while somebody works already.
-    async fn use_library(mut self, layer: Layer, folder: FileSystemDirectoryHandle) {
-        if self.report(self.put(layer, Place::Folder(Folder::new(folder)), layer == Layer::Unofficial).await).is_none()
-        {
-            return;
+    /// Uses what comes with the page for some layers, and own files of the unofficial library in front of it.
+    async fn use_usual(self, layers: &[Layer]) {
+        if layers.contains(&Layer::Unofficial) {
+            let own = Folder::own(UNOFFICIAL).await.map_or_else(|_| memory(), Place::Folder);
+            if let Some(own) = self.report(Shelves::with(Layer::Unofficial, own, true).await) {
+                self.add(&own);
+                self.read_all(Layer::Unofficial).await;
+            }
         }
+        if !layers.is_empty() {
+            library::open(self, layers).await;
+        }
+    }
+
+    /// Uses a folder as a library, and reads the titles while somebody works already. Says whether it can be read.
+    async fn use_library(mut self, layer: Layer, folder: FileSystemDirectoryHandle) -> bool {
+        let folder = Shelves::with(layer, Place::Folder(Folder(folder)), layer == Layer::Unofficial).await;
+        let Some(folder) = self.report(folder) else { return false };
+        self.empty(layer);
+        self.add(&folder);
         if layer == Layer::Official {
             library::use_colours(self).await;
         }
-        let shelves = self.shelves.peek().clone();
-        for files in self.parts_of(layer, |library, file| library.title(file) == Some("")).chunks(MANY) {
-            let titles = shelves.titles(files.to_vec()).await;
+        let library = self.editor.peek().library().clone();
+        let files = library.untitled().filter(|file| file.layer == layer && file.path.ends_with(".dat"));
+        let files: Vec<FileKey> = files.cloned().collect();
+        for files in files.chunks(MANY) {
+            let titles = folder.titles(files.to_vec()).await;
             self.editor.write().update_library(|library| {
-                let known: Vec<_> = titles.into_iter().filter(|(file, _)| library.title(file) == Some("")).collect();
-                known.into_iter().for_each(|(file, title)| library.list_titled(file, title));
+                for (file, title) in titles {
+                    // It may be gone by now.
+                    if library.title(&file).is_some() {
+                        library.list_titled(file, title);
+                    }
+                }
             });
         }
+        true
     }
 
-    /// Looks what other programs did with the files.
-    pub async fn synchronise(mut self, says: bool) {
-        let mut all = News::default();
-        let mut layers = Vec::new();
-        let shelves = self.shelves.peek().clone();
-        for (layer, store) in shelves.changing().into_iter().filter(|(layer, _)| *layer != Layer::Beside) {
-            match store.list().await {
-                Ok(paths) => {
-                    let news = self.shelves.write().put(layer, &store, true, paths);
-                    all.new.extend(news.new);
-                    all.gone.extend(news.gone);
-                    layers.push(layer);
-                }
-                Err(error) => tracing::debug!(%error, "can't look into a folder"),
-            }
-        }
-        if says || !all.new.is_empty() || !all.gone.is_empty() {
-            self.editor.write().note_news(&all, &layers);
+    /// Looks what other programs did with the files, and with `rereads` also with those that nobody has opened. Says
+    /// what it found, unless the places are others by then.
+    pub async fn synchronise(mut self, rereads: bool) -> Option<String> {
+        let (shelves, library) = (self.shelves.peek().clone(), self.editor.peek().library().clone());
+        let news = shelves.look(rereads.then_some(&*library)).await;
+        let unsaved = self.follow(&shelves).await?;
+        if news != News::default() {
+            self.editor.write().note_news(&news);
             self.read_all(Layer::Project).await;
         }
+        let [new, gone] = [news.new.len(), news.gone.len()];
+        Some(format!("{new} new, {gone} gone, {unsaved} open with changes that aren't saved"))
+    }
+
+    /// Lets the open parts say what their files say. Says how many have changes that aren't saved instead, or nothing
+    /// if the places are others by then.
+    pub async fn follow(self, shelves: &Shelves<Place>) -> Option<usize> {
         // The first window has the files of the open parts.
-        if self.is_second {
-            return;
-        }
-        let open: Vec<(PartId, Home)> = {
-            let editor = self.editor.peek();
-            let saved = editor.parts().iter().filter(|part| !part.is_new() && part.home().layer != Layer::Official);
-            saved.map(|part| (part.id(), part.home().clone())).collect()
-        };
-        let mut unsaved = 0;
-        for (part, home) in open {
-            let there = match shelves.read(&home.key()).await {
-                Ok(content) => Some(Document::read(&content)),
-                Err(StoreError::Missing(_)) => None,
-                Err(_) => continue,
-            };
-            // Saving looks again, so nothing gets lost if this is old by now.
-            let known = self.editor.peek().parts().iter().find(|open| open.id() == part).map(|part| {
-                part.saved_document().is_some_and(|known| there.as_ref().is_some_and(|there| *there == *known))
-            });
-            if known == Some(false) {
-                let is_unsaved = self.change(|editor| editor.note_file(part, there.as_ref()));
-                unsaved += usize::from(is_unsaved == Some(true));
-            }
-        }
-        if says {
-            let text = format!(
-                "{} new, {} gone, {unsaved} open with changes that aren't saved",
-                all.new.len(),
-                all.gone.len()
-            );
-            self.say(text);
-        }
+        let files = if self.is_second { Vec::new() } else { self.editor.peek().filed() };
+        let changed = shelves.changed(files).await;
+        self.shelves.peek().is_same(shelves).then(|| {
+            let is_unsaved = |file, there: Option<&Document>| self.change(|editor| editor.note_file(file, there));
+            changed.iter().filter(|(file, there)| is_unsaved(file, there.as_ref()) == Some(true)).count()
+        })
     }
 }
 
 /// Under which name the folder of a library is remembered.
-pub const fn library_name(layer: Layer) -> &'static str {
+const fn library_name(layer: Layer) -> &'static str {
     match layer {
         Layer::Official => "official",
         _ => "unofficial",
     }
 }
 
-fn memory() -> Place {
+/// Files that are there until the page is closed.
+pub fn memory() -> Place {
     Place::Memory(Memory::default())
-}
-
-/// A folder that the user allowed before.
-pub async fn remembered_folder(name: &str) -> Option<FileSystemDirectoryHandle> {
-    let handle = device::remembered(name).await.ok()?;
-    (!handle.is_undefined()).then(|| handle.unchecked_into())
-}
-
-async fn is_allowed(folder: &FileSystemDirectoryHandle) -> bool {
-    device::is_allowed(folder, false).await.is_ok_and(|is_allowed| is_allowed.is_truthy())
-}
-
-/// Hears about changes by other programs, where the browser tells. Elsewhere it is looked when the window is used again.
-async fn watch(app: App, folder: &FileSystemDirectoryHandle) {
-    let changed = wasm_bindgen::prelude::Closure::<dyn Fn()>::new(move || {
-        wasm_bindgen_futures::spawn_local(app.synchronise(false));
-    });
-    // It only means looking later.
-    let _ = device::watch(folder, &changed.into_js_value()).await;
 }

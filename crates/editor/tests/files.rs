@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::Path;
+use std::task::{Context, Poll, Waker};
 
 use editor::{
     Author, Editor, Entry, Home, LICENCES, Memory, News, OwnColours, Packs, Part, Preference, Problem, Recent, Request,
@@ -293,14 +294,16 @@ fn a_new_part_has_a_header_and_no_file() -> Outcome {
 fn a_part_whose_file_is_gone_is_worth_saving() -> Outcome {
     let mut editor = Editor::new();
     let notes = editor.open_at(home(Layer::Project, "parts/notes.dat"), Document::parse("0 // nothing to see"));
-    assert!(editor.note_file(notes, None)?);
+    let filed = editor.filed();
+    assert!(editor.note_file(&filed[0], None)?);
     let part = editor.part().ok_or("no part")?;
     assert!(part.is_new() && part.is_changed() && !part.is_untouched());
     // One that never had a file has nothing to lose.
     let mut viewing = Viewing::default();
     editor.run_with(&mut viewing, "new", &setup([("name", "empty")]))?;
     let new = editor.part().ok_or("no part")?.id();
-    editor.note_file(new, None)?;
+    assert!(editor.filed().is_empty());
+    editor.note_gone(new);
     assert!(editor.part().is_some_and(Part::is_untouched));
     assert_eq!(editor.run(&mut viewing, "save-all")?.request, Some(Request::Save(vec![notes])));
     Ok(())
@@ -422,7 +425,7 @@ fn an_archive_holds_what_was_put_in() -> Outcome {
     let files = [("parts/ä.dat".to_owned(), b"0 a\r\n".repeat(500)), ("p/48/b.dat".to_owned(), Vec::new())];
     let archive = zip(&files);
     assert!(archive.len() < 400);
-    let read: Vec<(String, Vec<u8>)> = entries(&archive)?
+    let read: Vec<(String, Vec<u8>)> = entries(&archive, 5_000)?
         .iter()
         .map(|entry| Ok((entry.path.clone(), entry.content()?)))
         .collect::<Result<_, StoreError>>()?;
@@ -443,16 +446,18 @@ fn a_damaged_or_hostile_archive_does_no_harm() -> Outcome {
         ("/root.dat".into(), b"x".to_vec()),
         ("good.dat".into(), b"fine".to_vec()),
     ]);
-    let found = entries(&archive)?;
+    let found = entries(&archive, 100)?;
     assert_eq!(found.iter().map(|entry| &*entry.path).collect::<Vec<_>>(), ["good.dat"]);
+    // Nobody unpacks more than they want to.
+    assert!(entries(&archive, 3).is_err());
     for length in 0..archive.len() {
-        assert!(entries(&archive[..length]).is_err(), "{length}");
+        assert!(entries(&archive[..length], 100).is_err(), "{length}");
     }
     for at in 0..archive.len() {
         let mut damaged = archive.clone();
         damaged[at] ^= 0xFF;
         // It may be read or refused, but it always ends and never gives more than it says.
-        for entry in entries(&damaged).unwrap_or_default() {
+        for entry in entries(&damaged, usize::MAX).unwrap_or_default() {
             assert!(
                 entry.content().is_err() || Entry::content(&entry).is_ok_and(|content| content.len() == entry.size())
             );
@@ -464,29 +469,34 @@ fn a_damaged_or_hostile_archive_does_no_harm() -> Outcome {
 /// proves: INT-322
 #[test]
 fn looking_again_tells_what_is_new_and_what_is_gone() -> Outcome {
-    let store =
-        std::rc::Rc::new(Memory::from_iter([("parts/a.dat", "0 a"), ("parts/B.dat", "0 b"), ("parts/c.dat", "0 c")]));
-    let mut shelves = Shelves::default();
+    let store = Memory::from_iter([("parts/a.dat", "0 a"), ("parts/B.dat", "0 b"), ("parts/c.dat", "0 c")]);
     pollster::block_on(async {
         let mut editor = Editor::new();
-        let first = shelves.put(Layer::Project, &store, true, store.list().await?);
-        editor.note_news(&first, &[Layer::Project]);
+        let mut shelves = Shelves::default();
+        let first = shelves.append(&Shelves::with(Layer::Project, store, true).await?);
+        let store = shelves.writable(Layer::Project).ok_or("not there")?;
+        editor.note_news(&first);
         assert_eq!((first.new.len(), first.gone.len()), (3, 0));
         // Names are found in any spelling and read as they are spelled.
         let file = FileKey::new(Layer::Project, "PARTS\\b.dat");
         let (from, path) = shelves.find(&file).ok_or(StoreError::Missing("b".into()))?;
-        let known = Document::read(&from.read(path).await?);
-        let open = editor.open_at(home(Layer::Project, path), known);
+        let known = Document::read(&from.read(&path).await?);
+        editor.open_at(home(Layer::Project, &path), known);
         editor.write(0..1, &["0 mine"], Step::New).map_err(|error| StoreError::Failed(error.to_string()))?;
 
         store.write("parts/d.dat", b"0 d").await?;
         store.remove("parts/B.dat").await?;
         store.remove("parts/c.dat").await?;
-        let news = shelves.put(Layer::Project, &store, true, store.list().await?);
+        let news = shelves.look(None).await;
         let key = |path| FileKey::new(Layer::Project, path);
-        assert_eq!(news, News { new: vec![key("parts/d.dat")], gone: vec![key("parts/b.dat"), key("parts/c.dat")] });
-        editor.note_news(&news, &[Layer::Project]);
-        editor.note_file(open, None).map_err(|error| StoreError::Failed(error.to_string()))?;
+        assert_eq!(news.new.keys().collect::<Vec<_>>(), [&key("parts/d.dat")]);
+        assert_eq!(news.gone, [key("parts/b.dat"), key("parts/c.dat")]);
+        editor.note_news(&news);
+        let changed = shelves.changed(editor.filed()).await;
+        assert!(matches!(&changed[..], [(_, None)]));
+        for (file, there) in &changed {
+            editor.note_file(file, there.as_ref())?;
+        }
         // The open part is still there, but in no file.
         assert!(editor.part().is_some_and(|part| part.is_new() && part.document().text().starts_with("0 mine")));
         assert!(editor.library().title(&key("parts/b.dat")).is_some());
@@ -716,4 +726,326 @@ fn a_pack_holds_a_whole_library() -> Outcome {
         assert!(packs.write("parts/brick.dat", b"").await.is_err());
         Ok(())
     })
+}
+
+/// proves: INT-322
+#[test]
+fn a_file_is_there_as_long_as_somebody_has_it() -> Outcome {
+    pollster::block_on(async {
+        let mut editor = Editor::new();
+        let own = Memory::from_iter([("parts/a.dat", "0 own"), ("parts/b.dat", "0 b")]);
+        let usual = Memory::from_iter([("parts/a.dat", "0 usual")]);
+        let mut shelves = Shelves::with(Layer::Unofficial, own, true).await?;
+        shelves.append(&Shelves::with(Layer::Unofficial, usual, false).await?);
+        let key = |path| FileKey::new(Layer::Unofficial, path);
+        shelves.writable(Layer::Unofficial).ok_or("not there")?.remove("parts/a.dat").await?;
+        // The files that copies write are there for all of them.
+        shelves.clone().write(&home(Layer::Unofficial, "parts/New.dat"), b"0 new").await?;
+        assert_eq!(shelves.look(None).await, News::default());
+        // Whoever writes a file that is there does so under its name.
+        shelves.write(&home(Layer::Unofficial, "parts/NEW.dat"), b"0 newer").await?;
+        assert_eq!(shelves.read(&key("parts/a.dat")).await?, b"0 usual");
+        assert_eq!(shelves.home(&key("parts/new.dat")).path, "parts/New.dat");
+
+        // Files that somebody has loaded are read again if they want that.
+        editor.update_library(|library| library.insert(key("parts/b.dat"), Document::parse("0 b")));
+        assert_eq!(shelves.look(Some(editor.library())).await, News::default());
+        shelves.writable(Layer::Unofficial).ok_or("not there")?.write("parts/b.dat", b"0 theirs").await?;
+        editor.note_news(&shelves.look(Some(editor.library())).await);
+        let known = editor.library().document(&key("parts/b.dat")).map(Document::text);
+        assert_eq!(known.as_deref(), Some("0 theirs"));
+        Ok(())
+    })
+}
+
+/// A store that is slow to tell which files it has, and whose files can't be read right now, as without a net.
+struct Away(Memory);
+
+impl Store for Away {
+    async fn list(&self) -> Result<Vec<String>, StoreError> {
+        let files = self.0.list().await;
+        let mut is_new = true;
+        std::future::poll_fn(|_| if std::mem::take(&mut is_new) { Poll::Pending } else { Poll::Ready(()) }).await;
+        files
+    }
+
+    async fn read(&self, path: &str) -> Result<Vec<u8>, StoreError> {
+        Err(StoreError::Failed(path.into()))
+    }
+
+    async fn write(&self, path: &str, content: &[u8]) -> Result<(), StoreError> {
+        self.0.write(path, content).await
+    }
+}
+
+/// Waits for something, and does something else as soon as it has begun.
+fn meanwhile<T>(waiting: impl Future<Output = T>, act: impl FnOnce()) -> T {
+    let mut waiting = std::pin::pin!(waiting);
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(waiting.as_mut().poll(&mut context).is_pending());
+    act();
+    loop {
+        if let Poll::Ready(done) = waiting.as_mut().poll(&mut context) {
+            return done;
+        }
+    }
+}
+
+#[test]
+fn a_file_that_cannot_be_read_now_is_not_gone() -> Outcome {
+    let store = Away(Memory::from_iter([("parts/a.dat", "0 a")]));
+    let mut editor = Editor::new();
+    let mut shelves = Shelves::default();
+    let first = meanwhile(Shelves::with(Layer::Project, store, true), || ())?;
+    editor.note_news(&shelves.append(&first));
+    let file = FileKey::new(Layer::Project, "parts/a.dat");
+    let loaded = pollster::block_on(shelves.load(editor.library(), [file.clone()].into()));
+    assert!(loaded.is_empty());
+    editor.update_library(|library| library.complete(loaded));
+    assert!(editor.library().title(&file).is_some());
+    Ok(())
+}
+
+#[test]
+fn a_file_that_is_written_while_somebody_looks_is_there() -> Outcome {
+    let mut shelves = meanwhile(Shelves::with(Layer::Project, Away(Memory::default()), true), || ())?;
+    shelves.append(&Shelves::default());
+    let late = home(Layer::Project, "parts/late.dat");
+    let written = shelves.clone();
+    let news =
+        meanwhile(shelves.look(None), || pollster::block_on(written.write(&late, b"0 late")).unwrap_or_default());
+    assert!(news.gone.is_empty());
+    assert!(shelves.find(&late.key()).is_some());
+    Ok(())
+}
+
+#[test]
+fn parts_that_use_an_open_one_see_what_it_says_now() -> Outcome {
+    let mut editor = Editor::new();
+    let used = editor.open_at(home(Layer::Project, "parts/used.dat"), Document::parse("0 old"));
+    editor.open_at(home(Layer::Project, "parts/shown.dat"), Document::parse("0 shown"));
+    let file = editor.filed().swap_remove(0);
+    editor.note_file(&file, Some(&Document::parse("0 new")))?;
+    let known = editor.library().document(&FileKey::new(Layer::Project, "parts/used.dat"));
+    assert_eq!(known.map(Document::text).as_deref(), Some("0 new"));
+    assert!(editor.get(used).is_some_and(|part| !part.is_changed()));
+    Ok(())
+}
+
+/// proves: INT-341 WRK-044
+#[test]
+fn a_name_goes_back_and_forward_with_the_text() -> Outcome {
+    let mut editor = Editor::new();
+    let mut viewing = Viewing::default();
+    let part = editor.open_at(home(Layer::Project, "parts/a.dat"), Document::parse("0 a\n0 Name: a.dat"));
+    let names = |editor: &Editor| {
+        let part = editor.part().map(|part| (part.name().to_owned(), texts(part.document())[1].to_owned()));
+        let files: Vec<String> = editor.library().files().map(|file| file.path.to_string()).collect();
+        (part.unwrap_or_default(), files)
+    };
+    let named = |name: &str| ((name.to_owned(), format!("0 Name: {name}")), vec![format!("parts/{name}")]);
+    editor.run_with(&mut viewing, "rename", &setup([("name", "b")]))?;
+    assert_eq!(names(&editor), named("b.dat"));
+    editor.run(&mut viewing, "undo")?;
+    assert_eq!(names(&editor), named("a.dat"));
+    assert!(!editor.parts()[0].is_changed());
+    editor.run(&mut viewing, "redo")?;
+    assert_eq!(names(&editor), named("b.dat"));
+    // Two names that differ only in capitals are the same file for some systems.
+    let refused = editor.run_with(&mut viewing, "rename", &setup([("name", "B.dat")]));
+    assert_eq!(refused, Err(Problem::NameTaken("B.dat".into())));
+
+    // Somebody else has the old name now, so the part keeps the new one.
+    editor.create(home(Layer::Project, "parts/a.dat"), Document::parse("0 other"))?;
+    editor.show(part);
+    editor.run(&mut viewing, "undo")?;
+    assert_eq!(editor.part().map(Part::name), Some("b.dat"));
+    Ok(())
+}
+
+/// proves: INT-341
+#[test]
+fn a_renamed_library_file_can_go_back() -> Outcome {
+    let mut editor = Editor::new();
+    let mut viewing = Viewing::default();
+    editor.open_at(home(Layer::Official, "parts/3001.dat"), Document::parse("0 Brick\n0 Name: 3001.dat"));
+    for name in ["3001x", "3001y"] {
+        editor.run_with(&mut viewing, "rename", &setup([("name", name)]))?;
+    }
+    let files: Vec<_> = editor.library().files().map(|file| (file.layer, &*file.path)).collect();
+    assert_eq!(files, [(Layer::Project, "parts/3001y.dat"), (Layer::Official, "parts/3001.dat")]);
+    editor.run(&mut viewing, "revert")?;
+    let part = editor.part().ok_or("no part")?;
+    assert_eq!((part.home(), part.is_changed()), (&home(Layer::Official, "parts/3001.dat"), false));
+    Ok(())
+}
+
+#[test]
+fn a_part_without_a_saved_version_has_nothing_to_go_back_to() -> Outcome {
+    let mut editor = Editor::new();
+    let revert = commands().find(|command| command.id == "revert").ok_or("no such command")?;
+    editor.create(home(Layer::Project, "parts/a.dat"), Document::parse("0 a"))?;
+    assert!(editor.part().is_some_and(Part::is_changed) && !revert.is_ready(&editor));
+    // A file with another usual ending keeps it.
+    editor.run_with(&mut Viewing::default(), "rename", &setup([("name", "model.LDR")]))?;
+    assert_eq!(editor.part().map(Part::name), Some("model.LDR"));
+    Ok(())
+}
+
+#[test]
+fn a_command_takes_no_settings_that_it_does_not_have() -> Outcome {
+    let mut editor = Editor::new();
+    let mut viewing = Viewing::default();
+    editor.open_at(home(Layer::Project, "parts/a.dat"), Document::parse("0 a"));
+    for command in ["draft", "undo", "add-edges", "rename"] {
+        let refused = editor.run_with(&mut viewing, command, &setup([("nonsense", "1")]));
+        assert!(matches!(refused, Err(Problem::Tool(_))), "{command}");
+    }
+    assert!(editor.parts().len() == 1 && editor.part().is_some_and(|part| part.trial().is_none()));
+    Ok(())
+}
+
+/// proves: INT-328
+#[test]
+fn what_somebody_else_does_meanwhile_ends_carrying_and_moving() -> Outcome {
+    let mut editor = Editor::new();
+    let mut viewing = Viewing::default();
+    editor.open_at(home(Layer::Project, "parts/a.dat"), Document::parse("0 a\n2 24 0 0 0 1 0 0"));
+    let to = mesh::Vector(["1".parse()?, "0".parse()?, "0".parse()?]);
+    editor.carry("box.dat", to)?;
+    editor.write(0..1, &["0 theirs"], Step::New)?;
+    editor.put_down(false);
+    assert_eq!(texts(editor.part().ok_or("no part")?.document())[0], "0 theirs");
+    editor.run(&mut viewing, "undo")?;
+    editor.run(&mut viewing, "undo")?;
+
+    let lines = at(editor.part().ok_or("no part")?.document(), &[1]);
+    editor.select(Selection { lines, ..Selection::default() })?;
+    editor.grab()?;
+    editor.drag(&mesh::Placement::at(to))?;
+    editor.write(0..1, &["0 theirs"], Step::New)?;
+    assert_eq!(editor.drag(&mesh::Placement::at(to)), Err(Problem::NothingSelected));
+    assert_eq!(texts(editor.part().ok_or("no part")?.document()), ["0 theirs", "2 24 1 0 0 2 0 0"]);
+    Ok(())
+}
+
+#[test]
+fn a_tool_that_refuses_is_not_asked_again() -> Outcome {
+    let mut editor = Editor::new();
+    let mut viewing = Viewing::default();
+    editor.open_at(home(Layer::Project, "parts/a.dat"), Document::parse("0 a"));
+    editor.run_with(&mut viewing, "add-edges", &setup([("scope", "selection")]))?;
+    let job = editor.job().ok_or("no job")?;
+    assert!(matches!(editor.answer(job.run(&|_| {})), Err(Problem::Tool(_))));
+    assert!(editor.job().is_none() && editor.part().is_some_and(|part| part.answer().is_none()));
+    // Something else is selected, so it may be possible now.
+    editor.select(Selection::default())?;
+    assert!(editor.job().is_some());
+    Ok(())
+}
+
+/// proves: GEB-059
+#[test]
+fn what_turns_a_line_inside_out_goes_with_it() -> Outcome {
+    let use_of = |name: &str| format!("1 16 0 0 0 1 0 0 0 1 0 0 0 1 {name}");
+    let (a, b, c) = (use_of("a.dat"), use_of("b.dat"), use_of("c.dat"));
+    let turn = "0 BFC INVERTNEXT";
+    let part = Document::parse(&[&*a, turn, &b, turn, &c].join("\n"));
+    let extracted = extract(&part, &at(&part, &[0, 4]), &ann(), Kind::Subpart, "x.dat").ok_or("nothing")?;
+    let made = extracted.document.text();
+    assert_eq!(made.lines().skip(8).collect::<Vec<_>>(), [&*a, turn, &c]);
+    let left = part.apply(&extracted.edit)?.document;
+    assert_eq!(texts(&left)[1..], [turn, &b]);
+    Ok(())
+}
+
+/// proves: INT-140
+#[test]
+fn a_block_that_cannot_be_read_ends_with_its_own_end() {
+    let line = "2 24 0 0 0 1 0 0";
+    let open = |name: &str| format!("0 !LPE INLINE 1 16 0 0 0 1 0 0 0 1 0 0 0 1 {name}");
+    let end = "0 !LPE INLINE_END";
+    let wrong = "0 !LPE INLINE 1 16 x 0 0 1 0 0 0 1 0 0 0 1 c.dat";
+    let part = [&*open("a.dat"), wrong, line, end, line, end, &open("b.dat"), line, end].join("\n");
+    let (files, lines) = spread(&Document::parse(&part));
+    // The file around it would lose a piece.
+    assert_eq!(lines, [2]);
+    assert_eq!(files.iter().map(|(path, _)| &**path).collect::<Vec<_>>(), ["parts/b.dat"]);
+    // Lines for programs with textures are put back into place like any other.
+    let moved = open("a.dat").replacen("16 0 0 0", "4 10 0 0", 1);
+    let (files, _) = spread(&Document::parse(&format!("{moved}\n0 !: 3 4 10 0 0 11 0 0 10 1 0\n{end}")));
+    assert_eq!(texts(&files[0].1), ["0 !: 3 16 0 0 0 1 0 0 0 1 0"]);
+}
+
+#[test]
+fn a_line_with_a_texture_takes_a_colour() -> Outcome {
+    let mut editor = Editor::new();
+    let part = Document::parse("0 a\n0 !: 3 16 0 0 0 1 0 0 0 1 0\n 4  16 0 0 0 1 0 0 1 1 0 0 1 0");
+    let lines = at(&part, &[1, 2]);
+    editor.open_at(home(Layer::Project, "parts/a.dat"), part);
+    editor.select(Selection { lines, ..Selection::default() })?;
+    editor.colour_selection(Colour::Code(4))?;
+    let now = texts(editor.parts()[0].document());
+    assert_eq!(now[1..], ["0 !: 3 4 0 0 0 1 0 0 0 1 0", " 4  4 0 0 0 1 0 0 1 1 0 0 1 0"]);
+    Ok(())
+}
+
+/// proves: GEB-140
+#[test]
+fn stl_files_begin_as_their_programs_like() {
+    let facet = "facet\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendfacet";
+    for begin in ["\u{FEFF}solid a", "  SOLID a", "Solid"] {
+        let imported = read_stl(format!("{begin}\n{facet}\nendsolid").as_bytes(), "a.dat", &ann());
+        assert_eq!((imported.facets, imported.faulty), (1, 0), "{begin}");
+    }
+}
+
+#[test]
+fn what_does_not_fit_in_stored_settings_costs_nothing_else() -> Outcome {
+    let stored = br#"{"icon_size": "large", "thumbnail_zoom": 90, "project": "../x", "sharpness": 2.0, "recent": [{"Project": "a"}]}"#;
+    let settings = Settings::read(stored).ok_or("unreadable")?;
+    let usual = Settings::default();
+    assert_eq!((settings.icon_size, settings.sharpness), (usual.icon_size, 2.0));
+    assert_eq!((settings.thumbnail_zoom, settings.project), (20, usual.project));
+    assert_eq!(settings.recent, [Recent::Project("a".into())]);
+    let many = Settings { palette: OwnColours(vec![Colour::MAIN; 1000]), ..Settings::default() };
+    assert_eq!(Settings::read(many.write().as_bytes()).ok_or("unreadable")?.palette.0.len(), 100);
+    // Anything else isn't settings, and a name is one line of a header.
+    for other in ["{}", "[1]", r#"{"name": "a package"}"#] {
+        assert_eq!(Settings::read(other.as_bytes()), None, "{other}");
+    }
+    assert!(Preference::named("name")?.write(&mut Settings::default(), "Ann\n0 Name: x").is_err());
+    Ok(())
+}
+
+/// proves: INT-313
+#[test]
+fn a_renamed_project_is_still_among_what_was_open() {
+    let mut settings = Settings::default();
+    let part = home(Layer::Project, "parts/a.dat");
+    settings.note_recent(Recent::File("old".into(), part.clone()));
+    settings.note_recent(Recent::Project("old".into()));
+    settings.rename_project("old", "new");
+    assert_eq!(settings.recent, [Recent::Project("new".into()), Recent::File("new".into(), part.clone())]);
+    assert_eq!(settings.recent_files().collect::<Vec<_>>(), [(&"new".to_owned(), &part)]);
+}
+
+/// Classes that extend each other without end, lists in lists and things that refer to themselves.
+#[test]
+fn hostile_settings_do_no_harm() {
+    let string = |text: &str| [&(text.len() as u16).to_be_bytes()[..], text.as_bytes()].concat();
+    let class = |name: &str, parent: &[u8]| [&[0x72][..], &string(name), &[0; 8], &[2, 0, 0, 0x78], parent].concat();
+    let refer = |at: u32| [&[0x71][..], &(0x7E_0000 + at).to_be_bytes()].concat();
+    let gzip = |stream: &[u8]| {
+        let stream = [b"\xAC\xED\x00\x05", stream].concat();
+        [b"\x1F\x8B\x08\0\0\0\0\0\0\0", &*miniz_oxide::deflate::compress_to_vec(&stream, 6), &[0; 8]].concat()
+    };
+    // A list of objects, the class of the second one extends that of the first one and so on.
+    let list = [&[0x75][..], &class("[L", &[0x70]), &100_000_u32.to_be_bytes()].concat();
+    let object = |at: u32| [&[0x73][..], &class("A", &if at == 0 { vec![0x70] } else { refer(2 * at) })].concat();
+    let chain: Vec<u8> = list.into_iter().chain((0..100_000).flat_map(object)).collect();
+    let nested = [&[0x73][..], &class("A", &[]).repeat(200_000), &[0x70]].concat();
+    for stream in [vec![0x73; 1 << 20], nested, chain, [&[0x73][..], &class("A", &refer(0))].concat()] {
+        assert_eq!(Settings::read(&gzip(&stream)), None);
+    }
 }

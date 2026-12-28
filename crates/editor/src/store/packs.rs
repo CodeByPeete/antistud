@@ -1,10 +1,12 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 
 use futures_channel::oneshot;
+use ldraw::Layer;
 
-use super::{Pack, Store, StoreError, inflate};
+use super::{Pack, Shelf, Store, StoreError, all, inflate};
 
 /// The files of a [`Pack`], whose blocks are read from another place when they are needed.
 #[derive(Debug)]
@@ -27,6 +29,13 @@ const MOST_RECENT: usize = 48;
 const LIMIT: usize = 256 << 20;
 
 impl<S: Store> Packs<S> {
+    /// Opens some packs at once. The first one that can't be opened ends it.
+    pub async fn all(from: S, shelves: impl IntoIterator<Item = Shelf>) -> Result<Vec<(Layer, Self)>, StoreError> {
+        let from = Rc::new(from);
+        let open = async |shelf: Shelf| Ok((shelf.layer, Self::open(Rc::clone(&from), &shelf.folder).await?));
+        all(shelves.into_iter().map(open)).await.into_iter().collect()
+    }
+
     /// Opens the pack in a folder.
     pub async fn open(from: Rc<S>, folder: &str) -> Result<Self, StoreError> {
         let pack = Rc::new(Pack::read(&from.read(&format!("{folder}/index")).await?)?);
@@ -80,11 +89,7 @@ impl<S: Store> Store for Packs<S> {
         file.cut(&self.block(file.block).await?)
     }
 
-    async fn write(&self, path: &str, _: &[u8]) -> Result<(), StoreError> {
-        Err(StoreError::Forbidden(path.to_owned()))
-    }
-
-    async fn remove(&self, path: &str) -> Result<(), StoreError> {
-        Err(StoreError::Forbidden(path.to_owned()))
+    fn title(&self, path: &str) -> Option<Arc<str>> {
+        self.pack.file(path).map(|file| Arc::clone(&file.title))
     }
 }

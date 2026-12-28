@@ -9,7 +9,7 @@ use imbl::OrdMap;
 use serde::{Deserialize, Serialize};
 
 use crate::Document;
-use crate::outline::{Drawn, Outline};
+use crate::outline::Outline;
 
 pub use categories::{Category, categories, reference_name};
 pub use kind::Kind;
@@ -137,9 +137,17 @@ impl Library {
         self.files.entry(file).or_default();
     }
 
-    /// Notes that a file exists and what its title is. Content that is there already stays.
+    /// Notes that a file exists and what its title is. A title and a content that are known already stay.
     pub fn list_titled(&mut self, file: FileKey, title: Arc<str>) {
-        self.files.entry(file).or_default().title = title;
+        let known = &mut self.files.entry(file).or_default().title;
+        if known.is_empty() {
+            *known = title;
+        }
+    }
+
+    /// The files whose titles aren't known.
+    pub fn untitled(&self) -> impl Iterator<Item = &FileKey> {
+        self.files.iter().filter(|(_, known)| known.title.is_empty()).map(|(file, _)| file)
     }
 
     /// The title of a file, empty if it isn't known. Nothing if there is no such file.
@@ -150,13 +158,6 @@ impl Library {
     /// What a file says, if its content is loaded.
     pub fn document(&self, file: &FileKey) -> Option<&Document> {
         self.files.get(file)?.content.as_ref().map(|definition| &definition.document)
-    }
-
-    /// Forgets the content of a file, but not that it exists, so that it is loaded again when somebody needs it.
-    pub fn unload(&mut self, file: &FileKey) {
-        if let Some(file) = self.files.get_mut(file) {
-            file.content = None;
-        }
     }
 
     /// Adds or replaces the content of a file.
@@ -192,8 +193,7 @@ impl Library {
         let mut used = Self::default();
         let mut open = vec![document.clone()];
         while let Some(document) = open.pop() {
-            for line in document.lines() {
-                let Some(Drawn::Reference(reference)) = Drawn::of(line.meaning()) else { continue };
+            for reference in document.references() {
                 match self.find(&reference.name) {
                     Found::Here(file, definition) if !used.files.contains_key(&file) => {
                         open.push(definition.document.clone());

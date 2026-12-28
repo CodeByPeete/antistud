@@ -23,7 +23,7 @@ pub fn Form(command: &'static str, reply: Reply<Done>) -> Element {
         }
     };
     rsx! {
-        Dialog { title: command.title, onclose: move |()| app.overlay.set(None),
+        Dialog { title: command.title,
             form { onsubmit: run,
                 for field in command.fields() {
                     Setting {

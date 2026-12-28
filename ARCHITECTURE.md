@@ -41,8 +41,8 @@ Arrows only point down.
 ## Seams
 
 - `Store`: where files are (disk, a folder in the browser, the browser's own storage, a pack, memory). A write replaces
-  a file whole or not at all; everything about lost files rests on that one promise. `Shelves` says which Store has the
-  files of which layer.
+  a file whole or not at all; everything about lost files rests on that one promise. `Shelves` says which Stores have the
+  files of which layer, and is the only one that reads, saves and looks for changed files.
 - `Job`: work that may happen elsewhere. The page gives it to a worker, others do it at once. A worker is a second copy
   of the program without shared memory, so stable Rust is enough and cancelling always works: the worker ends.
 - `SurfaceTarget`: where drawing goes. Pictures and tests draw off-screen with the same code.
@@ -59,12 +59,15 @@ Arrows only point down.
 - **Content reaches the graphics chip through the queue**, as mapping memory fails if the chip went away. The page then
   gets it ready again.
 - **The editor never waits.** Whatever takes time is prepared by it, done with a Store, and noted by it again
-  (`saving` → `Saving::run` → `note_written`). What only the program around it can do, a Command asks for with a
+  (`saving` → `Shelves::save` → `note_written`). What only the program around it can do, a Command asks for with a
   `Request`.
 - **Saving looks before it writes**, and compares with what the file said last, so that nobody's work is replaced
   unasked. No clock or date is trusted.
 - **Every change has a copy at once** (`Safety`): all of a part, then each change as a file of its own. Files are only
-  added, and removed in an order in which whatever is left fits together, so an end at any moment loses nothing.
+  added, and removed in an order in which whatever is left fits together, so an end at any moment loses nothing. A copy
+  knows its project, as a part can only come back where its file is.
+- **Every window has its own project**: the Editor holds it, the stored settings only say which one to begin with. So
+  windows don't change the project of each other.
 - **The library is a pack**: an index with titles and references, and compressed blocks, which never change under their
   name. A part loads the index and the few blocks it needs. The command line makes packs.
 - **One window owns the parts**, their past and their files. A second one is a `Mirror`: it gets every change as an Edit,
@@ -73,7 +76,7 @@ Arrows only point down.
 - **English is the key of every text.** A language is one table (`languages/<code>.json`) laid over the finished page, so
   no code knows about languages. What people wrote themselves carries `translate="no"`.
 - **The page works without a net**: `sw.js` keeps the page as one version and never mixes two. It is registered after the
-  start, so that it can't stop one; a new version counts from the next visit.
+  start, so that it can't stop one. A new version waits until no page of the old one is open, which still needs its worker.
 - **The page talks to its own address only**, and the browser enforces it. Parts under review come through `relay/`, a
   small program for whoever hosts the page, as LDraw.org doesn't let pages of others read its files.
 - **What stops the program until somebody answers** (`print`, new windows) starts in JavaScript, outside of the program's

@@ -1,54 +1,61 @@
 //! Opening, saving and closing parts, wherever their files are.
 
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
 use dioxus::prelude::{ReadableExt, WritableExt};
 use editor::{
-    Copying, Errand, Home, Part, PartId, Problem, Recent, Saved, Saving, StoreError, entries, file_content, read_stl,
-    shortcut_target,
+    Copying, Errand, Home, News, Part, PartId, Recent, Saved, StoreError, entries, file_content, read_stl,
+    shortcut_target, uses,
 };
-use js_sys::Uint8Array;
-use ldraw::{Document, FileKey, Found, Kind, Layer};
-use wasm_bindgen::{JsCast, JsValue};
+use ldraw::{Document, FileKey, Found, Kind, Layer, Library};
+use wasm_bindgen::JsValue;
+use web_sys::{FileSystemDirectoryHandle, FileSystemFileHandle};
 
 use crate::app::App;
-use crate::device::{self, Chosen, failure};
-use crate::folder::Place;
+use crate::device::{self, Chosen};
+use crate::folder::{Folder, Picked, Place};
 use crate::window;
 
 /// The files that can be opened.
 pub const ENDINGS: &str = ".dat,.zip,.stl,.lnk";
+/// So many bytes may be in an archive.
+const LARGEST: usize = 256 << 20;
 
 impl App {
     /// The name of a part that is open.
     fn name(self, part: PartId) -> String {
-        self.editor.peek().parts().iter().find(|open| open.id() == part).map_or("", Part::name).to_owned()
+        self.editor.peek().get(part).map_or("", Part::name).to_owned()
     }
 
     /// Lets the user choose files and opens them.
     pub async fn open(self) {
-        match device::pick(ENDINGS, true).await {
-            Ok(files) => self.open_given(&files).await,
-            Err(error) => self.fail(failure(&error)),
+        if let Some(files) = self.report(device::pick(ENDINGS, true).await) {
+            self.open_given(&files).await;
         }
+    }
+
+    /// Lets the user choose one file.
+    pub async fn choose(self, endings: &str) -> Option<Chosen> {
+        Chosen::read(&self.report(device::pick(endings, false).await)?).pop()
     }
 
     /// Opens files that the user chose, dropped or opened with this program, as the browser gives them.
     pub async fn open_given(self, files: &JsValue) {
-        if !window::gives(self, files) {
-            self.open_chosen(Chosen::read(files).unwrap_or_default()).await;
+        if window::gives(self, files) {
+            return;
+        }
+        for file in Chosen::read(files) {
+            self.open_chosen(file).await;
         }
     }
 
-    async fn open_chosen(self, files: Vec<Chosen>) {
-        for file in files {
-            let name = file.name.clone();
-            if let Err(error) = self.open_one(file).await {
-                self.fail(format!("{name}: {error}"));
-            }
-        }
+    async fn open_chosen(self, file: Chosen) {
+        let name = file.name.clone();
+        self.report(self.open_one(file).await.map_err(|error| format!("{name}: {error}")));
     }
 
-    async fn open_one(self, file: Chosen) -> Result<(), StoreError> {
-        let problem = |problem: Problem| StoreError::Failed(problem.to_string());
+    async fn open_one(mut self, file: Chosen) -> Result<(), StoreError> {
         let (stem, ending) = file.name.rsplit_once('.').unwrap_or((&file.name, ""));
         match ending.to_ascii_lowercase().as_str() {
             "stl" => {
@@ -57,9 +64,7 @@ impl App {
                 if imported.facets == 0 {
                     return Err(StoreError::Failed("There is no surface in this file".into()));
                 }
-                let mut app = self;
-                let home = Home::new(Layer::Project, Kind::Part, &name);
-                app.editor.write().create(home, imported.document).map_err(problem)?;
+                self.editor.write().create(Home::new(Layer::Project, Kind::Part, &name), imported.document)?;
                 let faulty =
                     if imported.faulty > 0 { format!(", {} were unreadable", imported.faulty) } else { String::new() };
                 self.say(format!("{} triangles{faulty}", imported.facets));
@@ -76,41 +81,33 @@ impl App {
         }
     }
 
-    async fn open_part(mut self, file: Chosen) -> Result<(), StoreError> {
+    async fn open_part(self, file: Chosen) -> Result<(), StoreError> {
         let document = Document::read(&file.content);
         let home = match file.handle {
             Some(handle) => match self.place_of(&handle).await {
                 Some(home) => home,
-                None => {
-                    let picked = self.picked.peek().clone();
-                    let path = picked.add(&file.name, handle.clone()).await;
-                    // It is only missing among the files to open again.
-                    let _ = device::remember(&format!("file:{path}"), &handle).await;
-                    let home = Home { layer: Layer::Beside, path };
-                    self.shelves.write().note_written(&home);
-                    home
-                }
+                None => Home { layer: Layer::Beside, path: Picked::add(&file.name, &handle).await },
             },
             // This browser can't write into it, so the project gets a copy.
-            None => match self
-                .take_in(vec![(Home::new(Layer::Project, kind_of(&document), &file.name), file.content)])
-                .await?
-            {
-                Some(homes) => homes.into_iter().next().ok_or(StoreError::Missing(file.name))?,
-                None => return Ok(()),
-            },
+            None => {
+                let home = Home::new(Layer::Project, kind_of(&document), &file.name);
+                if !self.write_files(&[(home.clone(), file.content)], "The project").await? {
+                    return Ok(());
+                }
+                home
+            }
         };
+        self.shelves.peek().note(&home);
         self.show_file(home, document);
         Ok(())
     }
 
     /// The place of a chosen file, if it is in one of the folders.
-    async fn place_of(self, handle: &web_sys::FileSystemFileHandle) -> Option<Home> {
+    async fn place_of(self, file: &FileSystemFileHandle) -> Option<Home> {
         let shelves = self.shelves.peek().clone();
-        for (layer, store) in shelves.all() {
-            if let Place::Folder(folder) = &*store
-                && let Ok(path) = device::path_in(folder.handle(), handle).await
-                && let Some(path) = path.as_string()
+        for (layer, place) in shelves.all() {
+            if let Place::Folder(Folder(folder)) = place
+                && let Ok(Some(path)) = device::path_in(folder, file).await
             {
                 return Some(Home { layer, path });
             }
@@ -120,123 +117,108 @@ impl App {
 
     /// Shows a part that is in a file and notes that it was open.
     fn show_file(mut self, home: Home, document: Document) {
-        let project = self.settings.peek().project.clone();
-        self.settings.write().note_recent(Recent::File(project, home.clone()));
+        self.note_recent(&home);
         self.editor.write().open_at(home, document);
     }
 
-    /// Copies files into the project, after asking about those that are there with other content. Nothing if the user
-    /// doesn't want to.
-    async fn take_in(mut self, files: Vec<(Home, Vec<u8>)>) -> Result<Option<Vec<Home>>, StoreError> {
+    fn note_recent(mut self, home: &Home) {
+        // What goes when the page is closed can't be opened again.
+        if !matches!(self.shelves.peek().writable(home.layer), Some(Place::Memory(_))) {
+            let project = self.editor.peek().project.clone();
+            self.settings.write().note_recent(Recent::File(project, home.clone()));
+        }
+    }
+
+    /// Writes files after asking about those that are there with other content. Says whether the user wants that.
+    pub async fn write_files(mut self, files: &[(Home, Vec<u8>)], place: &str) -> Result<bool, StoreError> {
         let shelves = self.shelves.peek().clone();
-        let mut replaced = Vec::new();
-        for (home, content) in &files {
-            if shelves.read(&home.key()).await.is_ok_and(|there| there != *content) {
-                replaced.push(home.name().to_owned());
-            }
-        }
+        let replaced: Vec<&str> = shelves.replaced(files).await.into_iter().map(Home::name).collect();
         if !replaced.is_empty() {
-            let text = format!("The project has these with other content: {}", replaced.join(", "));
+            let text = format!("{place} has these with other content: {}", replaced.join(", "));
             if self.ask("Replace files?", text, &["Replace", "Cancel"]).await != Some(0) {
-                return Ok(None);
+                return Ok(false);
             }
         }
-        for (home, content) in &files {
+        for (home, content) in files {
             shelves.write(home, content).await?;
-            self.shelves.write().note_written(home);
-            if home.path.to_lowercase().ends_with(".dat") {
-                self.editor.write().update_library(|library| library.insert(home.key(), Document::read(content)));
-            }
         }
-        Ok(Some(files.into_iter().map(|(home, _)| home).collect()))
+        let parts = files.iter().map(|(home, content)| (home.key(), content));
+        let parts = parts.filter(|(file, _)| file.path.ends_with(".dat"));
+        let rewritten = parts.map(|(file, content)| (file, Document::read(content))).collect();
+        self.editor.write().note_news(&News { rewritten, ..News::default() });
+        self.follow(&shelves).await;
+        Ok(true)
     }
 
     /// Takes an archive into the project and opens what no other file in it needs.
     async fn open_archive(self, archive: &[u8]) -> Result<(), StoreError> {
         let mut files = Vec::new();
-        for entry in entries(archive)?.iter().filter(|entry| !entry.path.ends_with('/')) {
-            let path = entry.path.to_lowercase();
+        for entry in entries(archive, LARGEST)? {
+            let (path, name) = (entry.path.to_lowercase(), entry.path.rsplit('/').next().unwrap_or(&entry.path));
             if path.ends_with(".dat") {
                 let content = entry.content()?;
-                let name = entry.path.rsplit('/').next().unwrap_or(&entry.path);
                 let kind = Kind::of_path(&path).unwrap_or_else(|| kind_of(&Document::read(&content)));
                 files.push((Home::new(Layer::Project, kind, name), content));
             } else if path.ends_with(".png") {
-                let name = entry.path.rsplit('/').next().unwrap_or(&entry.path);
                 files.push((Home { layer: Layer::Project, path: format!("parts/textures/{name}") }, entry.content()?));
             }
         }
         if files.is_empty() {
             return Err(StoreError::Failed("There are no parts in this archive".into()));
         }
-        let Some(homes) = self.take_in(files).await? else { return Ok(()) };
-        let parts: Vec<(Home, Document)> = {
-            let editor = self.editor.peek();
-            let library = editor.library();
-            let known = homes.iter().filter_map(|home| Some((home.clone(), library.document(&home.key())?.clone())));
-            let known: Vec<_> = known.collect();
-            let is_used = |home: &Home| {
-                let users = editor::users(library, Layer::Project, &home.key());
-                users.iter().any(|(file, _)| known.iter().any(|(other, _)| other.key() == *file))
-            };
-            known.iter().filter(|(home, _)| !is_used(home)).cloned().collect()
+        if !self.write_files(&files, "The project").await? {
+            return Ok(());
+        }
+        let library = self.editor.peek().library().clone();
+        let parts = files.into_iter().filter_map(|(home, _)| Some((library.document(&home.key())?.clone(), home)));
+        let parts: Vec<(Document, Home)> = parts.collect();
+        let used = |(document, home): &(Document, Home)| {
+            let own = home.key();
+            uses(&library, document).filter(|file| *file != own).collect::<Vec<_>>()
         };
-        parts.into_iter().for_each(|(home, document)| self.show_file(home, document));
+        let used: BTreeSet<FileKey> = parts.iter().flat_map(used).collect();
+        let shown = parts.into_iter().filter(|(_, home)| !used.contains(&home.key()));
+        shown.for_each(|(document, home)| self.show_file(home, document));
         Ok(())
     }
 
     /// Opens a file of a project or a library.
-    pub async fn open_file(self, file: FileKey) {
-        let open = self.editor.peek().parts().iter().find(|part| part.file() == Some(&file)).map(Part::id);
+    pub async fn open_file(mut self, file: FileKey) {
+        let open = self.editor.peek().find_open(&file);
         if let Some(open) = open {
-            let mut app = self;
-            return app.editor.write().show(open);
+            return self.editor.write().show(open);
         }
         if window::asks(self, || Errand::Open(file.clone())) {
             return;
         }
         let shelves = self.shelves.peek().clone();
-        let path = shelves.find(&file).map(|(_, path)| path.to_owned());
-        match (path, shelves.read(&file).await) {
-            (Some(path), Ok(content)) => {
-                self.show_file(Home { layer: file.layer, path }, Document::read(&content));
-            }
-            (_, Err(error)) => self.fail(error),
-            (None, _) => self.fail(StoreError::Missing(file.path.to_string())),
+        if let Some(content) = self.report(shelves.read(&file).await) {
+            self.show_file(shelves.home(&file), Document::read(&content));
         }
     }
 
-    /// Opens a file again, in its project.
-    pub async fn open_recent(self, project: String, home: Home) {
+    /// Opens a file again that was open before, wherever it was. One of a project is opened there.
+    pub async fn open_again(self, project: String, home: Home) {
         if window::asks(self, || Errand::OpenAgain(project.clone(), home.clone())) {
             return;
         }
-        if home.layer == Layer::Project && project != self.settings.peek().project {
+        if home.layer == Layer::Project && project != self.editor.peek().project {
             self.switch_project(project.clone()).await;
-            if self.settings.peek().project != project {
+            if self.editor.peek().project != project {
                 return;
             }
         }
-        self.open_again(home).await;
-    }
-
-    /// Opens a file that was open before, wherever it was.
-    pub async fn open_again(self, home: Home) {
         if home.layer != Layer::Beside {
             return self.open_file(home.key()).await;
         }
-        let Some(handle) = remembered_file(&home.path).await else {
+        let Some(file) = Picked::file(&home.path).await else {
             return self.fail(format!("The browser has forgotten where {} is. Open it again", home.name()));
         };
         // The press that led here lets the browser ask.
-        let is_allowed = device::is_allowed(&handle, true).await.is_ok_and(|is_allowed| is_allowed.is_truthy());
-        match device::read(&handle).await {
-            Ok(content) if is_allowed => {
-                let content = Uint8Array::new(&content).to_vec();
-                self.open_chosen(vec![Chosen { name: home.name().to_owned(), content, handle: Some(handle) }]).await;
-            }
-            Ok(_) => {}
-            Err(error) => self.fail(failure(&error)),
+        if device::is_allowed(&file, true).await
+            && let Some(content) = self.report(device::read(&file).await)
+        {
+            self.open_chosen(Chosen { name: home.name().to_owned(), content, handle: Some(file) }).await;
         }
     }
 
@@ -252,79 +234,77 @@ impl App {
     /// Writes parts to their files, with a question wherever something could get lost. Says whether all of them are
     /// saved.
     pub async fn save(mut self, parts: Vec<PartId>) -> bool {
-        let count = parts.len();
-        let mut saved = 0;
-        for part in parts {
-            let is_draft = self.editor.peek().parts().iter().any(|open| open.id() == part && open.is_draft());
-            if is_draft {
+        for part in &parts {
+            let is_draft = self.editor.peek().get(*part).is_some_and(Part::is_draft);
+            let is_saved = if is_draft {
                 // Nobody has chosen its name yet.
-                self.editor.write().show(part);
-                let done = self.fill("save-as").await;
-                let Some(done) = done else { return false };
-                if !Box::pin(self.finish(done)).await {
-                    return false;
+                self.editor.write().show(*part);
+                match self.fill("save-as").await {
+                    Some(done) => Box::pin(self.finish(done)).await,
+                    None => false,
                 }
-                continue;
-            }
-            match self.save_one(part).await {
-                Ok(true) => saved += 1,
-                Ok(false) => return false,
-                Err(error) => {
-                    self.fail(format!("{} isn't saved: {error}", self.name(part)));
-                    return false;
-                }
+            } else {
+                let saved = self.save_one(*part).await;
+                self.report(saved.map_err(|error| format!("{} isn't saved: {error}", self.name(*part)))) == Some(true)
+            };
+            if !is_saved {
+                return false;
             }
         }
-        match (count, saved) {
-            (1, 1) => self.say("Saved"),
-            (_, 0) => {}
-            (_, saved) => self.say(format!("Saved {saved} parts")),
+        match parts.len() {
+            0 => {}
+            1 => self.say("Saved"),
+            count => self.say(format!("Saved {count} parts")),
         }
         true
     }
 
     async fn save_one(mut self, part: PartId) -> Result<bool, StoreError> {
-        let mut answered: Option<Document> = None;
+        let mut replaced = Vec::new();
         loop {
-            let Some(mut saving) = self.editor.peek().saving(part) else { return Ok(true) };
-            let Some(to) = self.shelves.peek().writable(saving.home.layer) else {
+            let Some(saving) = self.editor.peek().saving(part) else { return Ok(true) };
+            let saving = saving.anyway(replaced.iter().cloned());
+            let shelves = self.shelves.peek().clone();
+            if shelves.writable(saving.home.layer).is_none() {
+                if saving.home.layer == Layer::Project {
+                    return Err(StoreError::Failed("There is no project yet".into()));
+                }
                 let text = "Files of the library stay as they are. The project gets a version of its own.";
                 if self.ask("Take it into the project?", text, &["Take it", "Cancel"]).await != Some(0) {
                     return Ok(false);
                 }
-                let home = Home { layer: Layer::Project, path: saving.home.path };
-                self.editor.write().rename(part, home).map_err(|problem| StoreError::Failed(problem.to_string()))?;
+                self.editor.write().rename(part, Home { layer: Layer::Project, path: saving.home.path })?;
                 continue;
-            };
-            if let Some(there) = answered.take() {
-                saving = saving.anyway(there);
             }
-            let there = match saving.run(&*to, Some(&*to)).await {
+            let (home, there) = match shelves.save(&saving).await {
                 Ok(Saved::Written) => {
-                    self.note_written(&saving);
+                    self.editor.write().note_written(&saving);
+                    self.note_recent(&saving.home);
                     return Ok(true);
                 }
-                Ok(Saved::Changed(there)) => there,
+                Ok(Saved::Changed(home, there)) => (home, there),
                 // The allowance for a folder ends with the page. Another press can renew it.
-                Err(StoreError::Forbidden(_)) if self.allow(saving.home.layer).await => continue,
+                Err(StoreError::Forbidden(_)) if self.allow(shelves.writable(saving.home.layer)).await => continue,
                 Err(error) => return Err(error),
             };
-            let name = saving.home.name();
-            let is_new = saving.is_first();
-            let (title, text) = if is_new {
-                (format!("Replace {name}?"), "There is a file with this name and other content.")
+            // It may have been saved by itself meanwhile.
+            if self.editor.peek().saving(part).is_some_and(|saving| saving.may_replace(&home, &there)) {
+                continue;
+            }
+            let (name, is_own) = (home.name(), saving.is_own(&home));
+            let (title, text, answers): (_, _, &[&str]) = if is_own {
+                let text = "Another program has written the file since you opened it.";
+                (format!("{name} was changed elsewhere"), text, &["Keep mine", "Take the other version", "Cancel"])
             } else {
-                (format!("{name} was changed elsewhere"), "Another program has written the file since you opened it.")
+                let text = "There is a file with this name and other content.";
+                (format!("Replace {name}?"), text, &["Replace", "Cancel"])
             };
-            let answers: &[&str] =
-                if is_new { &["Replace", "Cancel"] } else { &["Keep mine", "Take the other version", "Cancel"] };
             match self.ask(&title, text, answers).await {
-                Some(0) => answered = Some(there),
-                Some(1) if !is_new => {
+                Some(0) => replaced.push(there),
+                Some(1) if is_own => {
                     let taken = self.change(|editor| {
-                        editor.replace(part, &there)?;
-                        editor.note_saved(part, there);
-                        Ok(())
+                        editor.note_saved(part, home, there);
+                        editor.revert(part)
                     });
                     self.say_done("This is the other version");
                     return Ok(taken.is_some());
@@ -334,62 +314,32 @@ impl App {
         }
     }
 
-    fn note_written(mut self, saving: &Saving) {
-        self.shelves.with_mut(|shelves| {
-            if let Some(old) = &saving.old {
-                shelves.note_removed(old);
-            }
-            shelves.note_written(&saving.home);
-        });
-        self.editor.write().note_written(saving);
-        let project = self.settings.peek().project.clone();
-        self.settings.write().note_recent(Recent::File(project, saving.home.clone()));
-        if saving.home.layer == Layer::Beside
-            && let Some(handle) = self.picked.peek().handle(&saving.home.path)
-        {
-            let name = format!("file:{}", saving.home.path);
-            wasm_bindgen_futures::spawn_local(async move { drop(device::remember(&name, &handle).await) });
-        }
+    /// Asks the browser to let this program use a folder again. Says no if it isn't about that.
+    async fn allow(self, place: Option<&Place>) -> bool {
+        let Some(Place::Folder(Folder(folder))) = place else { return false };
+        !device::is_allowed(folder, false).await && self.allow_folder(folder).await
     }
 
-    /// Asks the browser to let this program use a folder again. The press on the answer is what it wants to see.
-    async fn allow(self, layer: Layer) -> bool {
-        let Some(store) = self.shelves.peek().writable(layer) else { return false };
-        let Place::Folder(folder) = &*store else { return false };
-        let handle = folder.handle().clone();
-        self.allow_folder(&handle).await
-    }
-
-    /// The same for a folder that isn't in use yet.
-    pub async fn allow_folder(self, folder: &web_sys::FileSystemDirectoryHandle) -> bool {
-        if device::is_allowed(folder, false).await.is_ok_and(|is_allowed| is_allowed.is_truthy()) {
-            // It isn't about the allowance.
-            return false;
-        }
-        let text = "The browser forgets it when the page is closed.";
+    /// Whether a folder may be used, after asking if it was allowed before. The press on the answer is what the browser
+    /// wants to see.
+    pub async fn allow_folder(self, folder: &FileSystemDirectoryHandle) -> bool {
         let title = format!("Use the folder “{}” again?", folder.name());
-        self.ask(&title, text, &["Allow", "Cancel"]).await == Some(0)
-            && device::is_allowed(folder, true).await.is_ok_and(|is_allowed| is_allowed.is_truthy())
+        let text = "The browser forgets it when the page is closed.";
+        device::is_allowed(folder, false).await
+            || self.ask(&title, text, &["Allow", "Cancel"]).await == Some(0) && device::is_allowed(folder, true).await
     }
 
-    /// Asks what to do with parts that aren't saved, one after the other. Says whether to go on.
-    pub async fn settle(self, parts: Vec<PartId>) -> bool {
+    /// Asks what to do with parts that aren't saved, one after the other. The files of a review go without a question.
+    /// Says whether to go on.
+    pub async fn settle(self, parts: &[PartId]) -> bool {
         for part in parts {
-            let is_changed = {
-                let editor = self.editor.peek();
-                let part = editor.parts().iter().find(|open| open.id() == part);
-                part.is_some_and(|part| part.is_changed() && !part.is_untouched())
-            };
-            if !is_changed {
+            let is_changed = self.editor.peek().changed().any(|changed| changed.id() == *part);
+            if !is_changed || self.is_reviewed(*part) {
                 continue;
             }
-            let title = format!("Save changes to {}?", self.name(part));
+            let title = format!("Save changes to {}?", self.name(*part));
             match self.ask(&title, "Without saving they are gone.", &["Save", "Don't save", "Cancel"]).await {
-                Some(0) => {
-                    if !Box::pin(self.save(vec![part])).await {
-                        return false;
-                    }
-                }
+                Some(0) if Box::pin(self.save(vec![*part])).await => {}
                 Some(1) => {}
                 _ => return false,
             }
@@ -397,35 +347,37 @@ impl App {
         true
     }
 
-    /// Closes a part, after asking about what isn't saved. The files of a review go without a question.
+    /// Closes a part, after asking about what isn't saved.
     pub async fn close(mut self, part: PartId) -> bool {
         if window::asks(self, || Errand::Close(part)) {
             return true;
         }
-        let is_reviewed = self.review.peek().is_some();
-        let may_close = is_reviewed || self.settle(vec![part]).await;
+        let may_close = self.settle(&[part]).await;
         if may_close {
             self.editor.write().close(part);
         }
         may_close
     }
 
+    /// A part to give away, and the files around it.
+    fn given(self, part: PartId) -> Option<(Home, Document, Arc<Library>)> {
+        let editor = self.editor.peek();
+        let part = editor.get(part)?;
+        Some((part.home().clone(), part.document().clone(), Arc::clone(editor.library())))
+    }
+
     /// Gives the user a part with everything it needs, in an archive with this name. Without one, a part that needs
     /// nothing else stays a single file.
     pub async fn export(self, part: PartId, name: Option<String>) {
+        let Some((home, document, library)) = self.given(part) else { return };
         let shelves = self.shelves.peek().clone();
-        let (home, document, library) = {
-            let editor = self.editor.peek();
-            let Some(part) = editor.parts().iter().find(|open| open.id() == part) else { return };
-            (part.home().clone(), part.document().clone(), editor.library().clone())
-        };
         let archive = shelves.archive(&library, &home, &document).await;
         let (name, content) = match name {
             Some(name) => (name, archive.content),
             None if archive.files == 1 => (home.name().to_owned(), file_content(&document)),
             None => (format!("{}.zip", home.name().trim_end_matches(".dat")), archive.content),
         };
-        device::download(&name, Uint8Array::from(&content[..]));
+        device::download(&name, &content);
         let missing: Vec<&str> = archive.missing.keys().map(String::as_str).collect();
         if missing.is_empty() {
             self.say(format!("{name} is with your downloads"));
@@ -435,40 +387,18 @@ impl App {
     }
 
     /// Copies a part to the unofficial library.
-    pub async fn copy_to_unofficial(mut self, part: PartId, with: Copying) {
+    pub async fn copy_to_unofficial(self, part: PartId, with: Copying) {
+        let Some((home, document, library)) = self.given(part) else { return };
         let shelves = self.shelves.peek().clone();
-        let (home, document, library) = {
-            let editor = self.editor.peek();
-            let Some(part) = editor.parts().iter().find(|open| open.id() == part) else { return };
-            (part.home().clone(), part.document().clone(), editor.library().clone())
-        };
         let copies = shelves.copies(&library, &home, &document, with).await;
-        let replaced: Vec<&str> = copies.iter().filter(|copy| copy.replaces).map(|copy| copy.home.name()).collect();
-        if !replaced.is_empty() {
-            let text = format!("The unofficial library has these with other content: {}", replaced.join(", "));
-            if self.ask("Replace files?", text, &["Replace", "Cancel"]).await != Some(0) {
-                return;
-            }
+        if self.report(self.write_files(&copies, "The unofficial library").await) == Some(true) {
+            let count = copies.len();
+            self.say(format!("{count} file{} copied to the unofficial library", if count == 1 { "" } else { "s" }));
         }
-        let count = copies.len();
-        for copy in copies {
-            if let Err(error) = shelves.write(&copy.home, &file_content(&copy.document)).await {
-                return self.fail(error);
-            }
-            self.shelves.write().note_written(&copy.home);
-            self.editor.write().update_library(|library| library.insert(copy.home.key(), copy.document));
-        }
-        self.say(format!("{count} file{} copied to the unofficial library", if count == 1 { "" } else { "s" }));
     }
 }
 
 /// What the header of a part says it is.
 fn kind_of(document: &Document) -> Kind {
     document.lines().take(10).find_map(|line| Kind::of_header(line.text())).unwrap_or(Kind::Part)
-}
-
-/// The handle of a file that was opened alone before.
-pub async fn remembered_file(path: &str) -> Option<web_sys::FileSystemFileHandle> {
-    let handle = device::remembered(&format!("file:{path}")).await.ok()?;
-    (!handle.is_undefined()).then(|| handle.unchecked_into())
 }

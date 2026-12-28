@@ -7,7 +7,7 @@ async (page, url, pictures, start) => {
   await page.goto(url + 'icon.svg'); await page.evaluate(async () => { for (const each of await navigator.serviceWorker.getRegistrations()) await each.unregister(); });
   await page.route('**/web_bg.wasm', async (route) => { await held; await route.continue(); });
   const visit = start(); await page.getByRole('status').getByText('Starting…').waitFor(); await page.screenshot({ path: pictures + '/offline-start.png' });
-  go(); const { check, same, until, ready, text, stored, done } = await visit; await page.unroute('**/web_bg.wasm');
+  go(); const { check, same, until, ready, find, text, stored, done } = await visit; await page.unroute('**/web_bg.wasm');
   check('the start text is gone', await page.locator('#start').count() === 0);
   await page.evaluate(() => navigator.serviceWorker.ready);
 
@@ -29,6 +29,9 @@ async (page, url, pictures, start) => {
   }), []);
   await page.context().setOffline(false);
 
+  // Nothing is promised that the device has no space for.
+  await page.evaluate(() => (Cache.prototype.put = () => Promise.reject(new DOMException('no space', 'QuotaExceededError'))));
+  await find('Keep the whole library'); await page.getByRole('status').getByText("The library isn't complete yet: There is no space left on this device").waitFor();
   check('nothing got lost', 'projects/My parts/parts/wall.dat' in await stored());
 
   // It can be installed: a manifest with everything a browser wants.

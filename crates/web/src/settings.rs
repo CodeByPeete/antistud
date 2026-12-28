@@ -2,12 +2,11 @@
 
 use dioxus::prelude::*;
 use editor::{OwnColours, Settings};
-use js_sys::Uint8Array;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::Storage;
 
 use crate::app::App;
-use crate::device::{self, Chosen, failure};
+use crate::device;
 use crate::words;
 
 /// The name under which the browser keeps the settings.
@@ -84,61 +83,46 @@ pub fn use_kept(mut app: App) {
 /// Takes over what was chosen in another window.
 fn follow(mut app: App) {
     let mut settings = load();
-    let (places, project) = (app.viewing.peek().places, app.settings.peek().project.clone());
     if !app.is_second {
-        settings.places = places;
+        settings.places = app.viewing.peek().places;
     }
-    if *app.settings.peek() == settings {
-        return;
-    }
-    let other = settings.project.clone();
-    app.settings.set(settings);
-    if app.is_second && other != project {
-        spawn_local(async move {
-            app.use_project(&other).await;
-        });
+    if *app.settings.peek() != settings {
+        app.settings.set(settings);
     }
 }
 
 /// Gives the settings to the user as a file.
 pub fn save_file(app: App) {
-    let content = app.settings.peek().write();
-    device::download("part-editor-settings.json", Uint8Array::from(content.as_bytes()));
+    device::download("part-editor-settings.json", app.settings.peek().write().as_bytes());
 }
 
-async fn choose(app: App, endings: &str) -> Option<Chosen> {
-    match device::pick(endings, false).await {
-        Ok(files) => Chosen::read(&files)?.into_iter().next(),
-        Err(error) => {
-            app.fail(failure(&error));
-            None
-        }
-    }
-}
-
-/// Takes settings from a file, also from one of the original program.
-pub async fn load_file(mut app: App) {
-    let Some(file) = choose(app, ".json,.gz").await else { return };
-    let Some(settings) = Settings::read(&file.content) else {
-        return app.fail(format!("There are no settings in {}", file.name));
-    };
-    // The files that are open and where they are belong to this device.
+/// Uses other settings, except for what belongs to this device: the last project and files.
+fn replace(mut app: App, settings: Settings) {
     let (project, recent) = {
         let own = app.settings.peek();
         (own.project.clone(), own.recent.clone())
     };
-    app.settings.set(Settings { project, recent, is_set_up: true, ..settings });
+    app.settings.set(Settings { project, recent, ..settings });
+}
+
+/// Takes settings from a file, also from one of the original program.
+pub async fn load_file(app: App) {
+    let Some(file) = app.choose(".json,.gz").await else { return };
+    let Some(settings) = Settings::read(&file.content) else {
+        return app.fail(format!("There are no settings in {}", file.name));
+    };
+    replace(app, Settings { is_set_up: true, ..settings });
     app.say(format!("The settings of {} are in use", file.name));
 }
 
 /// Gives the own colours to the user as a file.
 pub fn save_palette(app: App) {
-    device::download("colours.dat", Uint8Array::from(&app.settings.peek().palette.to_file()[..]));
+    device::download("colours.dat", &app.settings.peek().palette.to_file());
 }
 
 /// Takes own colours from a file.
 pub async fn load_palette(mut app: App) {
-    let Some(file) = choose(app, ".dat").await else { return };
+    let Some(file) = app.choose(".dat").await else { return };
     let palette = OwnColours::from_file(&file.content);
     if palette == OwnColours::from_file(&[]) {
         return app.fail(format!("There are no colours in {}", file.name));
@@ -147,10 +131,9 @@ pub async fn load_palette(mut app: App) {
 }
 
 /// Gives everything its usual value again, after asking. Parts and projects stay.
-pub async fn reset(mut app: App) {
+pub async fn reset(app: App) {
     let text = "Your name, keys, colours and look are asked for or chosen again. Parts and projects stay.";
     if app.ask("Reset all settings?", text, &["Reset", "Cancel"]).await == Some(0) {
-        let project = app.settings.peek().project.clone();
-        app.settings.set(Settings { project, ..Settings::default() });
+        replace(app, Settings::default());
     }
 }

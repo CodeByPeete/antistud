@@ -68,7 +68,27 @@ async (page, url, pictures, start) => {
   await find('Save everything'); await until('in the new project', async () => Object.keys(await stored()).filter((path) => path.startsWith('projects/Stations/')), ['projects/Stations/parts/engine.dat']);
   await find('Rename the project'); await fill({ 'Name of the project': 'Stops' }); await project('Stops');
   await until('all files have moved', async () => Object.keys(await stored()).filter((path) => path.startsWith('projects/St')), ['projects/Stops/parts/engine.dat']);
+  await page.keyboard.press('Alt+o'); const engine = page.getByRole('dialog').getByRole('button', { name: /^engine\.dat/ });
+  await until('what was open in it is there by its new name', async () => (await engine.allInnerTexts()).map((text) => text.split('\n').pop()), ['Stops', 'Trains']);
+  await page.keyboard.press('Escape');
+
+  // A library whose folder is gone gives way to the usual one.
+  await page.evaluate(async () => (await (await navigator.storage.getDirectory()).getDirectoryHandle('device')).removeEntry('ldraw', { recursive: true }));
+  await page.reload(); await ready(); await until('the usual library in its place', async () => await count('Official parts') > 30000, true);
   await find('Use the usual libraries again'); await ready(); await until('the library of the page', async () => await count('Official parts') > 30000, true);
+
+  // Two files with the same name are told apart, also the next time.
+  await put({ 'device/a/bolt.dat': '0 Bolt of A\n', 'device/b/bolt.dat': '0 Bolt of B\n' });
+  for (const folder of ['a', 'b']) {
+    await page.reload(); await project('Stops'); await ready();
+    await page.evaluate((folder) => { window.showOpenFilePicker = async () => { let at = await navigator.storage.getDirectory(); for (const name of ['device', folder]) at = await at.getDirectoryHandle(name); return [await at.getFileHandle('bolt.dat')]; }; }, folder);
+    await page.keyboard.press('Control+o'); await until('open from ' + folder, tabs, ['bolt.dat']);
+  }
+  await page.keyboard.press('Alt+o'); await page.getByRole('dialog').getByRole('button', { name: /^bolt\.dat/ }).nth(1).click();
+  await until('both are open', tabs, ['bolt.dat', 'bolt.dat']); await until('the first one again', text, '0 Bolt of A\n');
+
+  // Any name can be the one of a project.
+  await find('New project'); await fill({ 'Name of the project': 'Library' }); await until('beside the library itself', () => page.getByRole('heading', { name: 'Library', exact: true }).count(), 2);
 
   // Files that are dropped on the page: parts are opened, an STL file becomes one, others are named.
   for (const name of await tabs()) { await page.keyboard.press('Alt+w'); if (await page.getByRole('dialog').isVisible()) await answer("Don't save"); }

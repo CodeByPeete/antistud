@@ -53,9 +53,9 @@ pub fn Choose(id: &'static str) -> Element {
 #[component]
 pub fn AllSettings() -> Element {
     let mut app = use_app();
-    let project = app.settings.read().project.clone();
+    let project = app.editor.read().project.clone();
     rsx! {
-        Dialog { title: "Settings", is_wide: true, onclose: move |()| app.overlay.set(None),
+        Dialog { title: "Settings", is_wide: true,
             div { class: "two",
                 for section in Section::ALL {
                     section { key: "{section.title()}",
@@ -94,7 +94,7 @@ pub fn AllSettings() -> Element {
 pub fn OneSetting(id: &'static str) -> Element {
     let mut app = use_app();
     rsx! {
-        Dialog { title: "Setting", onclose: move |()| app.overlay.set(None),
+        Dialog { title: "Setting",
             Choose { id }
             footer {
                 button {

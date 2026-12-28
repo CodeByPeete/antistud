@@ -97,5 +97,16 @@ async (page, url, pictures, start) => {
   await crash(); await page.waitForTimeout(300);
   check('nothing is offered', await page.getByRole('dialog').count() === 0);
   await until('and no copy stays', async () => Object.keys(await stored()).filter((path) => path.startsWith('safety/')), []);
+
+  // Two windows work in two projects. After a crash, a part goes back into the one it was in.
+  const heading = (window, name) => window.getByRole('heading', { name, exact: true }).waitFor();
+  await page.getByRole('button', { name: /^one\.dat/ }).first().click(); await type('0 // at home'); await kept('at home');
+  const other = await page.context().newPage(); await other.goto(url); await heading(other, 'My parts'); await other.getByRole('button', { name: /^Official parts [1-9]/ }).waitFor();
+  await other.keyboard.press('Control+k'); await other.keyboard.type('New project'); await other.keyboard.press('Enter');
+  await other.getByLabel('Name of the project').fill('Boats'); await other.keyboard.press('Enter'); await heading(other, 'Boats');
+  await heading(page, 'My parts'); await page.keyboard.press('Control+z'); await type('0 // still at home'); await kept('still at home');
+  await page.goto(url + 'icon.svg'); await other.close(); await page.goto(url); await heading(page, 'Boats');
+  await page.getByRole('dialog').getByText('Changes to one.dat in the project My parts are still here.').waitFor(); await answer('Bring them back');
+  await heading(page, 'My parts'); await until('back in its project', async () => (await text()).includes('0 // still at home'), true);
   return done();
 }

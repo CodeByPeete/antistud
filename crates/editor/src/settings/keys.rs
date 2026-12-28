@@ -3,31 +3,6 @@ use std::fmt;
 use super::Settings;
 use crate::{Command, commands};
 
-/// Keys that always do the same: they move what is selected, type a colour number or leave a place.
-const RESERVED: &[&str] = &[
-    "ArrowUp",
-    "ArrowDown",
-    "ArrowLeft",
-    "ArrowRight",
-    "Num0",
-    "Num1",
-    "Num2",
-    "Num3",
-    "Num4",
-    "Num5",
-    "Num6",
-    "Num7",
-    "Num8",
-    "Num9",
-    "Escape",
-    "Tab",
-    "Enter",
-    "Ctrl+K",
-    "Ctrl+C",
-    "Ctrl+X",
-    "Ctrl+V",
-];
-
 /// These keys already do something else.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyInUse {
@@ -48,8 +23,11 @@ impl fmt::Display for KeyInUse {
 
 impl std::error::Error for KeyInUse {}
 
+/// Whether these keys always do the same: they move what is selected, type a colour number or leave a place.
 fn is_reserved(keys: &str) -> bool {
-    RESERVED.contains(&keys) || keys.strip_prefix("Alt+").is_some_and(|key| key.starts_with("Arrow"))
+    keys.strip_prefix("Alt+").unwrap_or(keys).starts_with("Arrow")
+        || keys.strip_prefix("Num").is_some_and(|key| matches!(key.as_bytes(), [b'0'..=b'9']))
+        || ["Escape", "Tab", "Enter", "Ctrl+K", "Ctrl+C", "Ctrl+X", "Ctrl+V"].contains(&keys)
 }
 
 impl Settings {

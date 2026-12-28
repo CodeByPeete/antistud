@@ -1,12 +1,12 @@
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 
 use editor::{
-    Editor, Home, News, PartId, Saved, Settings, Shelves, Store, StoreError, file_content, read_stl, shortcut_target,
+    Editor, Home, Packs, PartId, Saved, Settings, Shelf, Shelves, Store, StoreError, file_content, read_stl,
+    shortcut_target,
 };
 use ldraw::{Document, FileKey, Kind, Layer, Palette};
 
-use crate::disk::{Disk, Place};
+use crate::disk::{Disk, PACKS, Place};
 use crate::{Failure, Request};
 
 /// An editor and the files it works with.
@@ -23,24 +23,25 @@ impl Desk {
         let settings = read_settings(&request.settings()?)?;
         let mut editor = Editor::new();
         editor.author = settings.author.clone();
-        let project = request.option("project").map(PathBuf::from);
-        let mut desk = Self { editor, settings, shelves: Shelves::default(), project };
-        let library = request.option("library").map(PathBuf::from);
-        let library = library.or_else(|| std::env::var_os("LDRAWDIR").map(Into::into));
-        let unofficial = request.option("unofficial").map(PathBuf::from);
-        for (layer, folder) in [(Layer::Official, library), (Layer::Unofficial, unofficial)] {
-            let Some(folder) = folder else { continue };
-            for (own, place) in Place::all(&folder).await? {
-                // A folder with packs may have both libraries.
-                desk.put(own.unwrap_or(layer), place, layer == Layer::Unofficial && own.is_none()).await?;
+        let place = |name: &str| request.option(name).map(PathBuf::from);
+        let mut desk = Self { editor, settings, shelves: Shelves::default(), project: place("project") };
+        let library = place("library").or_else(|| std::env::var_os("LDRAWDIR").map(Into::into));
+        for (layer, folder) in [(Layer::Official, library), (Layer::Unofficial, place("unofficial"))] {
+            let Some(disk) = folder.map(Disk::new) else { continue };
+            let Ok(list) = disk.read(PACKS).await else {
+                desk.put(layer, Place::Disk(disk), layer == Layer::Unofficial).await?;
+                continue;
+            };
+            // A folder with packs may have both libraries.
+            let list: Vec<Shelf> = serde_json::from_slice(&list).map_err(|_| StoreError::Damaged(PACKS.into()))?;
+            for (layer, packs) in Packs::all(disk, list).await? {
+                desk.put(layer, Place::Packs(packs), false).await?;
             }
         }
-        if let Some(project) = &desk.project.clone() {
+        if let Some(project) = desk.project.clone() {
             desk.put(Layer::Project, Place::Disk(Disk::new(project)), true).await?;
-            let files: Vec<FileKey> = desk.editor.library().files().cloned().collect();
-            let files = files.into_iter().filter(|file| file.layer == Layer::Project && file.path.ends_with(".dat"));
-            let documents = desk.shelves.documents(files).await;
-            desk.editor.update_library(|library| library.complete(documents));
+            let parts = desk.shelves.unread(desk.editor.library(), Layer::Project).await;
+            desk.editor.update_library(|library| library.complete(parts));
         }
         let colours = desk.shelves.read(&FileKey::new(Layer::Official, "ldconfig.ldr")).await;
         if let Ok(colours) = colours {
@@ -50,53 +51,35 @@ impl Desk {
     }
 
     async fn put(&mut self, layer: Layer, place: Place, is_writable: bool) -> Result<(), StoreError> {
-        let files = place.list().await?;
-        if let Place::Packs(packs) = &place {
-            let known = packs.pack().files().iter();
-            let known = known.map(|file| (FileKey::new(layer, &file.path), file.title.clone()));
-            self.editor.update_library(|library| known.for_each(|(file, title)| library.list_titled(file, title)));
-        }
-        let news = self.shelves.put(layer, &Rc::new(place), is_writable, files);
-        self.note(&news);
+        let news = self.shelves.append(&Shelves::with(layer, place, is_writable).await?);
+        self.editor.note_news(&news);
         Ok(())
-    }
-
-    fn note(&mut self, news: &News) {
-        self.editor.update_library(|library| news.new.iter().for_each(|file| library.list(file.clone())));
     }
 
     /// Opens a part with everything it needs. A shortcut leads to its file, and an STL file becomes a new part.
     pub async fn open(&mut self, path: &Path) -> Result<PartId, Failure> {
-        let ending = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
-        if ending == "lnk" {
-            let target = shortcut_target(&std::fs::read(path)?).ok_or("The shortcut leads nowhere")?;
-            return Box::pin(self.open(Path::new(&target))).await;
+        let mut path = path.to_owned();
+        if has_ending(&path, "lnk") {
+            let target = shortcut_target(&std::fs::read(&path)?).ok_or("The shortcut leads nowhere")?;
+            path.set_file_name(target.replace('\\', "/"));
         }
-        let known = self.project.as_deref().and_then(|project| inside(project, path));
-        let home = match known {
+        let home = match self.project.as_deref().and_then(|project| inside(project, &path)) {
             Some(path) => Home { layer: Layer::Project, path },
             None => {
-                let folder = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
-                let disk = Disk::new(folder);
-                let files = disk.top()?;
-                let news = self.shelves.put(Layer::Beside, &Rc::new(Place::Disk(disk)), true, files);
-                self.note(&news);
-                let name = path.file_name().ok_or("Name a part file")?.to_string_lossy();
-                Home { layer: Layer::Beside, path: name.into_owned() }
+                let (folder, name) = split(&path)?;
+                self.put(Layer::Beside, Place::Disk(Disk::flat(folder)), true).await?;
+                Home { layer: Layer::Beside, path: name }
             }
         };
         let content = self.shelves.read(&home.key()).await?;
-        let part = if ending == "stl" {
-            let name = Path::new(&home.path).with_extension("dat").to_string_lossy().into_owned();
+        let part = if has_ending(&path, "stl") {
+            let name = Path::new(home.name()).with_extension("dat").to_string_lossy().into_owned();
             let imported = read_stl(&content, &name, &self.editor.author);
             if imported.facets == 0 {
                 return Err(format!("There is no surface in {}", path.display()).into());
             }
-            let home = if home.layer == Layer::Project {
-                Home::new(Layer::Project, Kind::Part, &name)
-            } else {
-                Home { path: name, ..home }
-            };
+            let is_beside = home.layer == Layer::Beside;
+            let home = if is_beside { Home { path: name, ..home } } else { Home::new(home.layer, Kind::Part, &name) };
             self.editor.create(home, imported.document)?
         } else {
             self.editor.open_at(home, Document::read(&content))
@@ -125,15 +108,10 @@ impl Desk {
             self.editor.parts().iter().filter(|part| part.is_changed()).map(|part| part.id()).collect();
         for part in changed.into_iter().filter(|part| out.is_none() || Some(*part) != shown) {
             let Some(saving) = self.editor.saving(part) else { continue };
-            let to =
-                self.shelves.writable(saving.home.layer).ok_or("Name the folder of the project: --project FOLDER")?;
-            if let Saved::Changed(_) = saving.run(&*to, Some(&*to)).await? {
-                return Err(format!("There is another {} already", saving.home.path).into());
+            self.shelves.writable(saving.home.layer).ok_or("Name the folder of the project: --project FOLDER")?;
+            if let Saved::Changed(home, _) = self.shelves.save(&saving).await? {
+                return Err(format!("There is another {} already", home.path).into());
             }
-            if let Some(old) = &saving.old {
-                self.shelves.note_removed(old);
-            }
-            self.shelves.note_written(&saving.home);
             self.editor.note_written(&saving);
             written.push(saving.home.path);
         }
@@ -149,10 +127,19 @@ fn inside(folder: &Path, path: &Path) -> Option<String> {
     Some(path.strip_prefix(folder).ok()?.to_string_lossy().replace('\\', "/"))
 }
 
+fn has_ending(path: &Path, ending: &str) -> bool {
+    path.extension().is_some_and(|known| known.eq_ignore_ascii_case(ending))
+}
+
+/// The folder and the name of a file.
+fn split(path: &Path) -> Result<(&Path, String), Failure> {
+    let folder = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    Ok((folder, path.file_name().ok_or("Name a file")?.to_string_lossy().into_owned()))
+}
+
 /// Writes a file anywhere, whole or not at all.
 pub async fn write(path: &Path, content: &[u8]) -> Result<(), Failure> {
-    let folder = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    let name = path.file_name().ok_or("Name a file")?.to_string_lossy();
+    let (folder, name) = split(path)?;
     Ok(Disk::new(folder).write(&name, content).await?)
 }
 

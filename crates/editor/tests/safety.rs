@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 
 use editor::{
-    Editor, Home, Memory, PartId, Problem, Safety, Saved, Step, Store, StoreError, Viewing, file_content, sessions,
+    Editor, Home, Memory, PartId, Problem, Safety, Saved, Step, Store, StoreError, Unsaved, Viewing, file_content,
 };
 use ldraw::{Document, Layer};
 use pollster::block_on;
@@ -88,7 +88,7 @@ fn a_renamed_part_is_always_in_one_of_both_files() -> Outcome {
     let (mut editor, part) = edited("parts/a.dat", old, new)?;
     editor.rename(part, home("parts/b.dat"))?;
     let saving = editor.saving(part).ok_or("nothing to save")?;
-    let act = |store: &Dying| block_on(saving.run(store, Some(store))).is_ok();
+    let act = |store: &Dying| block_on(saving.run(store)).is_ok();
     at_every_step(&[("parts/a.dat", old), ("parts/other.dat", "0")], act, |store, steps| {
         let read = |path| block_on(store.read(path)).ok();
         let (a, b) = (read("parts/a.dat"), read("parts/b.dat"));
@@ -100,7 +100,7 @@ fn a_renamed_part_is_always_in_one_of_both_files() -> Outcome {
     assert!(!editor.parts()[0].is_changed());
     // Doing it twice does no harm.
     let store: Memory = [("parts/b.dat", content(new))].into_iter().collect();
-    assert!(matches!(block_on(saving.run(&store, Some(&store)))?, Saved::Written));
+    assert!(matches!(block_on(saving.run(&store))?, Saved::Written));
     Ok(())
 }
 
@@ -110,28 +110,28 @@ fn a_file_that_another_program_wrote_is_not_replaced_unasked() -> Outcome {
     let (editor, part) = edited("parts/a.dat", "0 old", "0 mine")?;
     let store: Memory = [("parts/a.dat", "0 theirs\r\n")].into_iter().collect();
     let saving = editor.saving(part).ok_or("nothing to save")?;
-    let Saved::Changed(theirs) = block_on(saving.run(&store, None))? else { return Err("replaced".into()) };
+    let Saved::Changed(_, theirs) = block_on(saving.run(&store))? else { return Err("replaced".into()) };
     assert_eq!(block_on(store.read("parts/a.dat"))?, b"0 theirs\r\n");
 
     // One way: theirs, and undo brings back mine.
     let mut first = editor;
     first.replace(part, &theirs)?;
-    first.note_saved(part, theirs.clone());
+    first.note_saved(part, home("parts/a.dat"), theirs.clone());
     assert!(!first.parts()[0].is_changed());
     first.run(&mut Viewing::default(), "undo")?;
     assert_eq!(first.parts()[0].document().text(), "0 mine");
 
     // The other way: mine.
-    assert!(matches!(block_on(saving.anyway(theirs).run(&store, None))?, Saved::Written));
+    assert!(matches!(block_on(saving.anyway([theirs]).run(&store))?, Saved::Written));
     assert_eq!(block_on(store.read("parts/a.dat"))?, content("0 mine"));
 
     // Other line ends are no change, and a new part doesn't take the place of a file either.
     let (editor, part) = edited("parts/a.dat", "0 old\r\n", "0 mine")?;
     let store: Memory = [("parts/a.dat", "0 old\n")].into_iter().collect();
-    assert!(matches!(block_on(editor.saving(part).ok_or("nothing")?.run(&store, None))?, Saved::Written));
+    assert!(matches!(block_on(editor.saving(part).ok_or("nothing")?.run(&store))?, Saved::Written));
     let mut editor = Editor::new();
     let new = editor.create(home("parts/a.dat"), Document::parse("0 new"))?;
-    assert!(matches!(block_on(editor.saving(new).ok_or("nothing")?.run(&store, None))?, Saved::Changed(_)));
+    assert!(matches!(block_on(editor.saving(new).ok_or("nothing")?.run(&store))?, Saved::Changed(..)));
     Ok(())
 }
 
@@ -139,18 +139,29 @@ fn a_file_that_another_program_wrote_is_not_replaced_unasked() -> Outcome {
 #[test]
 fn an_unchanged_part_follows_its_file() -> Outcome {
     let mut editor = Editor::new();
-    let part = editor.open_at(home("parts/a.dat"), Document::parse("0 a\n0 b\n0 c\n0 d"));
+    editor.open_at(home("parts/a.dat"), Document::parse("0 a\n0 b\n0 c\n0 d"));
     let lines: Vec<_> = editor.parts()[0].document().lines().map(|line| line.id()).collect();
-    assert!(!editor.note_file(part, Some(&Document::parse("0 a\n0 b\n0 new\n0 c\n0 d\n")))?);
+    let seen = editor.filed();
+    assert!(!editor.note_file(&seen[0], Some(&Document::parse("0 a\n0 b\n0 new\n0 c\n0 d\n")))?);
     let now = &editor.parts()[0];
     assert!(!now.is_changed());
     // Lines that say the same are the same ones, so that what is selected stays.
     let kept = lines.iter().filter(|line| now.document().position(**line).is_some()).count();
     assert_eq!((now.document().len(), kept), (6, 4));
     editor.write(0..1, &["0 mine"], Step::New)?;
-    assert!(editor.note_file(part, Some(&Document::parse("0 theirs")))?);
+    // What was read before the file changed says nothing about it now.
+    assert!(!editor.note_file(&seen[0], None)?);
+    assert!(!editor.parts()[0].is_new());
+    let seen = editor.filed();
+    assert!(editor.note_file(&seen[0], Some(&Document::parse("0 theirs")))?);
     assert_eq!(editor.parts()[0].document().text().lines().next(), Some("0 mine"));
     Ok(())
+}
+
+/// What was left behind.
+fn found(store: &Memory) -> Vec<Unsaved> {
+    let found = block_on(Safety::rescue(store, |_| false)).unwrap_or_default();
+    found.into_iter().filter_map(|(_, part)| part).collect()
 }
 
 /// What parts say, by their names in the program.
@@ -207,8 +218,7 @@ fn whatever_was_written_is_there_after_a_crash() -> Outcome {
         Ok(kept)
     };
     let rescued = |store: &Memory| -> Vec<String> {
-        let found = block_on(Safety::rescue(store, "me")).unwrap_or_default();
-        found.iter().map(|part| format!("{} {:?}", part.home.path, part.document.text())).collect()
+        found(store).iter().map(|part| format!("{} {:?}", part.home.path, part.document.text())).collect()
     };
     for finishes in [false, true] {
         for steps in 1.. {
@@ -247,18 +257,89 @@ fn copies_of_saved_and_closed_parts_go_away() -> Outcome {
     }
     // Old changes are put together now and then.
     assert!(block_on(store.list())?.len() <= 402);
-    let found = block_on(Safety::rescue(&store, "one"))?;
-    assert_eq!(found[0].document.text(), "0 999");
-    assert_eq!(sessions(&block_on(store.list())?), ["one"]);
+    assert_eq!(found(&store)[0].document.text(), "0 999");
+    // A window that still runs keeps its own.
+    assert!(block_on(Safety::rescue(&store, |session| session == "one"))?.is_empty());
 
     // A damaged change ends the row, but what came before it counts.
     let last = block_on(store.list())?.pop().ok_or("no copy")?;
     let damaged: Memory = [(last, "[[0,")].into_iter().collect();
-    assert!(block_on(Safety::rescue(&damaged, "one"))?.is_empty());
+    let damaged = block_on(Safety::rescue(&damaged, |_| false))?;
+    assert!(matches!(&damaged[..], [(_, None)]), "it is known, so that it can be thrown away");
 
     let saving = editor.saving(part).ok_or("nothing to save")?;
     editor.note_written(&saving);
     block_on(safety.keep(&editor.unsaved(), &store))?;
     assert!(block_on(store.list())?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn every_part_that_was_left_behind_is_its_own_matter() -> Outcome {
+    let store = Memory::default();
+    for (session, project, old) in [("one", "Hinges", "0 a"), ("two", "Wheels", "0 b")] {
+        let (mut editor, _) = edited("parts/new.dat", old, session)?;
+        editor.project = project.into();
+        editor.create(home("parts/other.dat"), Document::parse("0 other\n2 24 0 0 0 1 0 0"))?;
+        block_on(Safety::new(session).keep(&editor.unsaved(), &store))?;
+    }
+    let left = block_on(Safety::rescue(&store, |_| false))?;
+    let about = left.iter().filter_map(|(_, part)| Some((&*part.as_ref()?.project, part.as_ref()?.home.name())));
+    let names = [("Hinges", "new.dat"), ("Hinges", "other.dat"), ("Wheels", "new.dat"), ("Wheels", "other.dat")];
+    assert_eq!(about.collect::<Vec<_>>(), names);
+    // One of them is thrown away, and the others stay.
+    block_on(Safety::discard(&store, &left[1].0))?;
+    assert_eq!(found(&store).len(), 3);
+    Ok(())
+}
+
+/// A browser makes a file before it writes the first content, so an empty one can be left behind.
+#[test]
+fn a_change_that_was_never_written_ends_the_row() -> Outcome {
+    struct Browser(Memory);
+    impl Store for Browser {
+        async fn list(&self) -> Result<Vec<String>, StoreError> {
+            self.0.list().await
+        }
+        async fn read(&self, path: &str) -> Result<Vec<u8>, StoreError> {
+            let content = self.0.read(path).await?;
+            if content.is_empty() { Err(StoreError::Missing(path.into())) } else { Ok(content) }
+        }
+    }
+    let store = Memory::default();
+    let mut safety = Safety::new("one");
+    let (mut editor, _) = edited("parts/a.dat", "0 a", "0 b")?;
+    block_on(safety.keep(&editor.unsaved(), &store))?;
+    editor.write(0..1, &["0 c"], Step::New)?;
+    block_on(safety.keep(&editor.unsaved(), &store))?;
+    block_on(store.write("one/1-0-2", b""))?;
+    block_on(store.write("one/7-0-0", b""))?;
+    let left = block_on(Safety::rescue(&Browser(store), |_| false))?;
+    let texts: Vec<_> = left.iter().map(|(_, part)| part.as_ref().map(|part| part.document.text())).collect();
+    assert_eq!(texts, [Some("0 c".to_owned()), None]);
+    Ok(())
+}
+
+/// proves: INT-314 INT-314a
+#[test]
+fn a_renamed_part_leaves_a_file_that_somebody_else_wrote() -> Outcome {
+    let (mut editor, part) = edited("parts/a.dat", "0 old", "0 mine")?;
+    editor.rename(part, home("parts/b.dat"))?;
+    let store: Memory = [("parts/a.dat", "0 theirs\r\n")].into_iter().collect();
+    let saving = editor.saving(part).ok_or("nothing to save")?;
+    let Saved::Changed(place, theirs) = block_on(saving.run(&store))? else { return Err("it is gone".into()) };
+    assert_eq!((place, theirs.text()), (home("parts/a.dat"), "0 theirs\r\n".into()));
+    assert_eq!(block_on(store.list())?, ["parts/a.dat"]);
+    // Theirs: the part is that file again.
+    editor.note_saved(part, home("parts/a.dat"), theirs.clone());
+    editor.revert(part)?;
+    let now = &editor.parts()[0];
+    assert_eq!(
+        (now.name(), now.is_changed(), now.document().text().lines().next()),
+        ("a.dat", false, Some("0 theirs"))
+    );
+    // Mine: it goes to the new place.
+    assert!(matches!(block_on(saving.anyway([theirs]).run(&store))?, Saved::Written));
+    assert_eq!(block_on(store.list())?, ["parts/b.dat"]);
     Ok(())
 }

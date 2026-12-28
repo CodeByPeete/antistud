@@ -8,6 +8,9 @@ use serde_json::{Value, json};
 use crate::Failure;
 use crate::disk::{Disk, PACKS};
 
+/// More than any library has.
+const LARGEST: usize = 2 << 30;
+
 /// Makes packs from libraries, each a folder or a ZIP archive as LDraw.org gives them out, and their list.
 pub async fn make(out: &Path, sources: &[(Layer, &str)]) -> Result<Value, Failure> {
     let disk = Disk::new(out);
@@ -52,7 +55,7 @@ async fn read(source: &Path) -> Result<Vec<(String, Vec<u8>)>, Failure> {
         return Ok(files);
     }
     let archive = fs::read(source)?;
-    for entry in entries(&archive)? {
+    for entry in entries(&archive, LARGEST)? {
         let path = entry.path.strip_prefix("ldraw/").unwrap_or(&entry.path);
         if is_wanted(path) && !path.ends_with('/') {
             files.push((path.to_owned(), entry.content()?));

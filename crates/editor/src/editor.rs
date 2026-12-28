@@ -26,6 +26,8 @@ pub struct Editor {
     pub author: Author,
     /// The colour that was used last, for what is added next.
     pub colour: Colour,
+    /// The project whose files are at hand.
+    pub project: String,
 }
 
 /// Why something can't be done.
@@ -126,6 +128,20 @@ impl Editor {
         self.parts.get(self.active)
     }
 
+    /// An open part by its id.
+    pub fn get(&self, id: PartId) -> Option<&Part> {
+        self.parts.iter().find(|part| part.id() == id)
+    }
+
+    pub(crate) fn shown(&self) -> Result<&Part, Problem> {
+        self.part().ok_or(Problem::NoPart)
+    }
+
+    /// All parts with something that isn't in a file, except for new ones that say nothing yet.
+    pub fn changed(&self) -> impl Iterator<Item = &Part> {
+        self.parts.iter().filter(|part| part.is_changed() && !part.is_untouched())
+    }
+
     pub(crate) fn part_mut(&mut self) -> Result<&mut Part, Problem> {
         self.parts.get_mut(self.active).ok_or(Problem::NoPart)
     }
@@ -134,8 +150,7 @@ impl Editor {
     pub fn show(&mut self, id: PartId) {
         // Other parts may use the one that was worked on until now, so they get to know what it says.
         if let Some(part) = self.part() {
-            let (file, document) = (part.home().key(), part.document().clone());
-            self.update_library(|library| library.insert(file, document));
+            self.publish(part.id());
         }
         if let Some(at) = self.parts.iter().position(|part| part.id() == id) {
             self.active = at;
@@ -195,12 +210,14 @@ impl Editor {
     /// Puts what is held somewhere else, seen from where it was when it was grabbed.
     pub fn drag(&mut self, by: &Placement<Decimal>) -> Result<(), Problem> {
         let part = self.part_mut()?;
-        let Some(drag) = &mut part.drag else { return Err(Problem::NothingSelected) };
+        let Some(mut drag) = part.drag.take() else { return Err(Problem::NothingSelected) };
         let step = if drag.has_moved { Step::Same } else { Step::New };
-        drag.has_moved = true;
-        let Ok(applied) = drag.start.document.apply(&drag.grip.moved(by)) else { return Ok(()) };
-        let selection = Grip::moved_selection(&drag.start.selection, by);
-        part.change(Moment { document: applied.document, selection }, step);
+        if let Ok(applied) = drag.start.document.apply(&drag.grip.moved(by)) {
+            drag.has_moved = true;
+            let selection = Grip::moved_selection(&drag.start.selection, by);
+            part.change(Moment { document: applied.document, selection }, step);
+        }
+        part.drag = Some(drag);
         Ok(())
     }
 
@@ -217,7 +234,7 @@ impl Editor {
         let place = self.place();
         let part = self.part_mut()?;
         let step = if part.carried.is_none() { Step::New } else { Step::Same };
-        let start = part.carried.get_or_insert_with(|| part.history.now().clone()).document.clone();
+        let start = part.carried.take().unwrap_or_else(|| part.document().clone());
         let placement = Placement { offset: to, ..Placement::IDENTITY };
         let reference = Reference { colour: Colour::MAIN, placement, name: name.to_owned() };
         let Ok(applied) = start.apply(&std::iter::once(Change::Insert(place, vec![reference.to_string()])).collect())
@@ -226,6 +243,7 @@ impl Editor {
         };
         let selection = Selection { lines: applied.inserted.into_iter().collect(), ..Selection::default() };
         part.change(Moment { document: applied.document, selection }, step);
+        part.carried = Some(start);
         Ok(())
     }
 
@@ -242,7 +260,7 @@ impl Editor {
     /// Shows what a tool would do.
     pub fn try_tool(&mut self, tool: &'static Tool) -> Result<(), Problem> {
         let part = self.part_mut()?;
-        part.trial = Some(Trial { tool, setup: tool.usual_setup(), answer: None });
+        part.trial = Some(Trial { tool, setup: tool.usual_setup(), answer: None, answered: None });
         part.version += 1;
         Ok(())
     }
@@ -266,10 +284,10 @@ impl Editor {
         }
     }
 
-    /// The work that is needed to know what the tool would do now. Nothing if no tool is tried or it is known.
+    /// The work that is needed to know what the tool would do now. Nothing if no tool is tried or it has answered.
     pub fn job(&self) -> Option<Job> {
         let part = self.part()?;
-        let trial = part.trial().filter(|_| part.answer().is_none())?;
+        let trial = part.trial().filter(|trial| trial.answered != Some(part.version))?;
         Some(Job {
             part: part.id(),
             version: part.version,
@@ -286,17 +304,18 @@ impl Editor {
 
     /// Takes the result of a [`Job`]. One that comes too late is left out.
     pub fn answer(&mut self, result: JobResult) -> Result<(), Problem> {
-        let Some(part) = self.parts.iter_mut().find(|part| part.id() == result.part) else { return Ok(()) };
+        let Ok(part) = self.get_mut(result.part) else { return Ok(()) };
         let version = part.version;
         let before = part.document().clone();
         let Some(trial) = part.trial.as_mut().filter(|_| version == result.version) else {
             tracing::debug!("a result came too late");
             return Ok(());
         };
+        (trial.answer, trial.answered) = (None, Some(version));
         let output = result.output?;
         let Ok(applied) = before.apply(&output.edit) else { return Ok(()) };
         let changed: BTreeSet<LineId> = applied.document.difference(&before).changed.into_iter().collect();
-        trial.answer = Some(Answer { version, output, document: applied.document, changed, added: applied.inserted });
+        trial.answer = Some(Answer { output, document: applied.document, changed, added: applied.inserted });
         Ok(())
     }
 

@@ -3,8 +3,6 @@ mod file;
 mod select;
 mod view;
 
-use std::collections::BTreeSet;
-
 use ldraw::Layer;
 use tools::{Field, Setup, TOOLS, Tool, WrongSetting};
 
@@ -48,6 +46,8 @@ pub enum Group {
 #[derive(Clone, Copy, Debug)]
 enum Action {
     Do(fn(&mut Editor, &mut Viewing) -> Result<Done, Problem>),
+    /// Something that only the program around the editor can do.
+    Page(&'static Request),
     Ask(Form),
     Try(&'static Tool),
 }
@@ -96,8 +96,6 @@ pub enum Request {
     NewProject(String),
     /// Give the project another name.
     RenameProject(String),
-    /// Work on another project.
-    OpenProject,
     /// Look again what is in the folders.
     Synchronise,
     /// Take a part that waits for its release, with all its files, to look at it.
@@ -131,8 +129,8 @@ pub enum Request {
     UsualColours,
     /// Let the user choose a folder for a layer, in place of what is there usually.
     ChooseFolder(Layer),
-    /// Use what is there usually again.
-    UsualFolder(Layer),
+    /// Use the libraries that are there usually again.
+    UsualLibraries,
     /// Keep the whole library on the device.
     KeepLibrary,
     /// Show the same parts in a second window.
@@ -158,15 +156,16 @@ pub enum Screen {
     Colours,
 }
 
-/// What goes to the unofficial library together with a part.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Copying {
-    /// Nothing.
-    Alone,
-    /// All files it needs.
-    WithNeeded,
-    /// All files it needs, and all that need it.
-    WithRelated,
+tools::choice! {
+    /// What goes to the unofficial library together with a part.
+    pub enum Copying {
+        /// Nothing.
+        Alone = "nothing", "nothing else";
+        /// All files it needs.
+        WithNeeded = "needed", "the files it needs";
+        /// All files it needs, and all that need it.
+        WithRelated = "related", "the files it needs and those that need it";
+    }
 }
 
 impl Done {
@@ -181,24 +180,35 @@ impl Done {
 
 /// Everything the user can do.
 pub fn commands() -> impl Iterator<Item = Command> {
-    let tool = |tool: &'static Tool| Command {
-        id: tool.id,
-        title: tool.title,
-        formerly: tool.formerly,
-        group: Group::Tool,
-        keys: &[],
-        ready: |editor| editor.part().is_some(),
-        action: Action::Try(tool),
+    let tool = |tool: &'static Tool| {
+        let command = Command::new(Group::Tool, tool.id, tool.title, Action::Try(tool));
+        command.was(tool.formerly).when(|editor| editor.part().is_some())
     };
     let groups = [file::COMMANDS, edit::COMMANDS, select::COMMANDS, view::COMMANDS];
     groups.into_iter().flatten().copied().chain(TOOLS.iter().map(tool))
 }
 
 impl Command {
+    const fn new(group: Group, id: &'static str, title: &'static str, action: Action) -> Self {
+        Self { id, title, formerly: &[], group, keys: &[], ready: |_| true, action }
+    }
+
+    const fn was(self, formerly: &'static [&'static str]) -> Self {
+        Self { formerly, ..self }
+    }
+
+    const fn on(self, keys: &'static [&'static str]) -> Self {
+        Self { keys, ..self }
+    }
+
+    const fn when(self, ready: fn(&Editor) -> bool) -> Self {
+        Self { ready, ..self }
+    }
+
     /// What it needs to know: the settings of a tool, or a few questions.
     pub const fn fields(&self) -> &'static [Field] {
         match self.action {
-            Action::Do(_) => &[],
+            Action::Do(_) | Action::Page(_) => &[],
             Action::Ask(form) => form.fields,
             Action::Try(tool) => tool.fields,
         }
@@ -207,7 +217,7 @@ impl Command {
     /// What is filled in for the user.
     pub fn usual_setup(&self, editor: &Editor) -> Setup {
         match self.action {
-            Action::Do(_) => Setup::default(),
+            Action::Do(_) | Action::Page(_) => Setup::default(),
             Action::Ask(form) => (form.usual)(editor),
             Action::Try(tool) => tool.usual_setup(),
         }
@@ -231,6 +241,7 @@ impl Editor {
         tracing::debug!(id, "command");
         match named(id)?.action {
             Action::Do(action) => action(self, viewing),
+            Action::Page(request) => Ok(Done::asked(request.clone())),
             Action::Ask(_) => Ok(Done::asked(Request::Ask(named(id)?.id))),
             Action::Try(tool) => self.try_tool(tool).map(|()| Done::default()),
         }
@@ -239,18 +250,17 @@ impl Editor {
     /// Does what a command says, with everything it has to know. What is missing in `setup` has its usual value.
     pub fn run_with(&mut self, viewing: &mut Viewing, id: &str, setup: &Setup) -> Result<Done, Problem> {
         let command = named(id)?;
-        let Action::Ask(form) = command.action else {
-            let done = self.run(viewing, id)?;
-            setup.iter().try_for_each(|(field, value)| self.set(field, value))?;
-            return Ok(done);
-        };
-        let known: BTreeSet<&str> = form.fields.iter().map(|field| field.id).collect();
-        if let Some(unknown) = setup.keys().find(|field| !known.contains(field.as_str())) {
+        if let Some(unknown) = setup.keys().find(|id| !command.fields().iter().any(|field| field.id == **id)) {
             return Err(WrongSetting { id: unknown.clone() }.into());
         }
-        let mut all = (form.usual)(self);
-        all.extend(setup.clone());
-        (form.run)(self, viewing, &all)
+        if let Action::Ask(form) = command.action {
+            let mut all = (form.usual)(self);
+            all.extend(setup.clone());
+            return (form.run)(self, viewing, &all);
+        }
+        let done = self.run(viewing, id)?;
+        setup.iter().try_for_each(|(field, value)| self.set(field, value))?;
+        Ok(done)
     }
 }
 

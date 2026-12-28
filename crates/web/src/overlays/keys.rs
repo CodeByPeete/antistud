@@ -4,14 +4,14 @@ use wasm_bindgen::JsCast;
 
 use super::Dialog;
 use crate::app::use_app;
-use crate::controls::{Icon, IconButton};
+use crate::controls::{IconButton, SearchField};
 use crate::shell::keys_of;
 
 /// All commands with their keys. Press a command and then its new keys.
 #[component]
 pub fn Keys() -> Element {
     let mut app = use_app();
-    let mut words = use_signal(String::new);
+    let words = use_signal(String::new);
     let mut waiting = use_signal(|| None::<&'static str>);
     let wanted = words.read().to_lowercase();
     let settings = app.settings.read();
@@ -41,11 +41,8 @@ pub fn Keys() -> Element {
         }
     };
     rsx! {
-        Dialog { title: "Keys", is_wide: true, onclose: move |()| app.overlay.set(None),
-            div { class: "input wide",
-                Icon { name: "search" }
-                input { aria_label: "Search", placeholder: "What it does, or its keys", value: "{words}", oninput: move |event| words.set(event.value()) }
-            }
+        Dialog { title: "Keys", is_wide: true,
+            SearchField { hint: "What it does, or its keys", words }
             div { class: "list",
                 for command in commands().filter(is_wanted) {
                     div { key: "{command.id}", class: "key-row",

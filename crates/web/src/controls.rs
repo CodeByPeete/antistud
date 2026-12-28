@@ -164,31 +164,54 @@ pub fn Select(label: String, options: Vec<[String; 2]>, value: String, onchange:
     }
 }
 
-/// Moves the focus to the element before or after the one that has it, over everything that can't have it.
-pub fn focus_beside(step: Beside) {
-    let mut element = web_sys::window().and_then(|window| window.document()?.active_element());
-    while let Some(next) = element.and_then(|element| match step {
-        Beside::Before => element.previous_element_sibling(),
-        Beside::After => element.next_element_sibling(),
-    }) {
-        if next.matches("button:not(:disabled)").unwrap_or(false)
-            && let Some(next) = next.dyn_ref::<web_sys::HtmlElement>()
-        {
-            // It only fails for things that aren't on the page.
-            let _ = next.focus();
-            return;
+/// A field that finds something in a list.
+#[component]
+pub fn SearchField(
+    #[props(default = "Search".into())] label: String,
+    hint: String,
+    /// What is typed.
+    words: Signal<String>,
+    #[props(default)] takes_focus: bool,
+) -> Element {
+    rsx! {
+        div { class: "input wide find",
+            Icon { name: "search" }
+            input {
+                aria_label: label,
+                placeholder: hint,
+                r#type: "search",
+                value: "{words}",
+                onmounted: move |event| async move {
+                    if takes_focus {
+                        drop(event.set_focus(true).await);
+                    }
+                },
+                oninput: move |event| words.set(event.value()),
+            }
         }
-        element = Some(next);
     }
 }
 
-/// Which way the focus goes in a list.
-#[derive(Clone, Copy, Debug)]
-pub enum Beside {
-    /// Up.
-    Before,
-    /// Down.
-    After,
+/// Lets the arrows up and down go through the rows of a list.
+pub fn walk_rows(event: KeyboardEvent) {
+    let (is_up, is_down) = (event.key() == Key::ArrowUp, event.key() == Key::ArrowDown);
+    if !is_up && !is_down {
+        return;
+    }
+    event.prevent_default();
+    event.stop_propagation();
+    let focused = web_sys::window().and_then(|window| window.document()?.active_element());
+    let Some(focused) = focused.and_then(|focused| focused.closest(".row, .with-button").ok()?) else { return };
+    let rows = focused.closest("[role=group], [role=menu]").ok().flatten();
+    let rows = rows.and_then(|list| list.query_selector_all(".row:not(:disabled)").ok());
+    let rows: Vec<web_sys::HtmlElement> =
+        rows.iter().flat_map(|rows| (0..rows.length()).filter_map(|at| rows.item(at)?.dyn_into().ok())).collect();
+    let Some(at) = rows.iter().position(|row| focused.contains(Some(row))) else { return };
+    let next = if is_down { rows.get(at + 1) } else { at.checked_sub(1).and_then(|at| rows.get(at)) };
+    if let Some(next) = next {
+        // It only fails for things that aren't on the page.
+        let _ = next.focus();
+    }
 }
 
 /// Lets a pointer that was pressed on an element reach others.

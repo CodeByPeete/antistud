@@ -44,17 +44,15 @@ pub async fn open(app: App) {
         begin(app, Mirror::first());
     }
     let address = format!("?{WITH}={session}");
-    if !device::open_window(&address, &session).await.is_ok_and(|opened| opened.is_truthy()) {
+    if !device::open_window(&address, &session).await {
         app.fail("The browser doesn't allow a second window. Let it open windows for this page");
     }
 }
 
 /// Begins to listen to the other window.
 fn begin(app: App, mirror: Mirror) {
-    let channel = match BroadcastChannel::new(&app.session.peek()) {
-        Ok(channel) => channel,
-        Err(error) => return app.fail(device::failure(&error)),
-    };
+    let channel = BroadcastChannel::new(&app.session.peek()).map_err(device::Failed::from);
+    let Some(channel) = app.report(channel) else { return };
     let heard = Closure::<dyn Fn(MessageEvent)>::new(move |event: MessageEvent| {
         let message = event.data();
         match message.as_string() {
@@ -140,7 +138,8 @@ fn tell(app: App) {
 
 fn hear(mut app: App, word: Word) {
     tell(app);
-    let is_parts = matches!(word, Word::Parts(..));
+    let is_parts = matches!(word, Word::Parts { .. });
+    let before = app.editor.peek().project.clone();
     let link = app.link.peek().clone();
     let left = match &mut *link.borrow_mut() {
         Some(link) => link.mirror.hear(&mut app.editor.write(), word),
@@ -154,8 +153,15 @@ fn hear(mut app: App, word: Word) {
             spawn_local(run(app, errand));
         }
         Some(Word::Say(text)) => app.say(text),
-        // There may be a file that wasn't there before.
-        _ if is_parts => spawn_local(app.synchronise(false)),
+        _ if is_parts => spawn_local(async move {
+            let project = app.editor.peek().project.clone();
+            if project == before {
+                // There may be a file that wasn't there before.
+                app.synchronise(false).await;
+            } else {
+                app.use_project(&project).await;
+            }
+        }),
         _ => {}
     }
 }
@@ -178,7 +184,7 @@ async fn run(app: App, errand: Errand) {
             app.finish(done).await;
         }
         Errand::Open(file) => app.open_file(file).await,
-        Errand::OpenAgain(project, home) => app.open_recent(project, home).await,
+        Errand::OpenAgain(project, home) => app.open_again(project, home).await,
         Errand::Project(name) => app.switch_project(name).await,
         Errand::Close(part) => drop(app.close(part).await),
     }

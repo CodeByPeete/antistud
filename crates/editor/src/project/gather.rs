@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ldraw::{Document, FileKey, Layer, Library, title};
 
-use super::{Home, Needed, Shelves, file_content, needed_files, users};
+use super::{Home, Shelves, file_content, needed_files, users};
 use crate::{Copying, Store, StoreError, all, zip};
 
 /// A part and all files it needs in one file.
@@ -17,41 +17,31 @@ pub struct Archive {
     pub missing: BTreeMap<String, String>,
 }
 
-/// A file that is about to be copied to another place.
-#[derive(Clone, Debug)]
-pub struct Copied {
-    /// Where it goes.
-    pub home: Home,
-    /// What it says.
-    pub document: Document,
-    /// Whether there is a file with other content already.
-    pub replaces: bool,
-}
-
 /// Where pictures are in a layer.
 const PICTURES: [&str; 4] = ["parts/textures", "p/textures", "textures", ""];
 
 impl<S: Store> Shelves<S> {
-    /// The content of a file.
-    pub async fn read(&self, file: &FileKey) -> Result<Vec<u8>, StoreError> {
-        let (store, path) = self.find(file).ok_or_else(|| StoreError::Missing(file.path.to_string()))?;
-        store.read(path).await
+    /// Reads the parts of a layer that a library only lists until now.
+    pub async fn unread(&self, library: &Library, layer: Layer) -> Vec<(FileKey, Option<Document>)> {
+        let files = library.files().filter(|file| file.layer == layer && file.path.ends_with(".dat"));
+        self.documents(files.filter(|file| library.document(file).is_none()).cloned()).await
     }
 
-    /// Creates or replaces a file of a layer.
-    pub async fn write(&self, home: &Home, content: &[u8]) -> Result<(), StoreError> {
-        let store = self.writable(home.layer).ok_or_else(|| StoreError::Forbidden(home.path.clone()))?;
-        store.write(&home.path, content).await
-    }
-
-    /// Reads many files at once. One that can't be read comes without a content.
+    /// Reads many files at once. One that is gone comes without a content, and one that can't be read not at all.
     pub async fn documents(&self, files: impl IntoIterator<Item = FileKey>) -> Vec<(FileKey, Option<Document>)> {
         all(files.into_iter().map(async |file| {
             let content = self.read(&file).await;
             let content = content.inspect_err(|error| tracing::warn!(%error, path = %file.path, "can't read a file"));
-            (file, content.ok().map(|content| Document::read(&content)))
+            match content {
+                Ok(content) => Some((file, Some(Document::read(&content)))),
+                Err(StoreError::Missing(_)) => Some((file, None)),
+                Err(_) => None,
+            }
         }))
         .await
+        .into_iter()
+        .flatten()
+        .collect()
     }
 
     /// The titles of many files, for [`Library::list_titled`]. One that can't be read has an empty one.
@@ -91,8 +81,7 @@ impl<S: Store> Shelves<S> {
         let mut needed = needed_files(home.name(), part, &library, |layer| layer != Layer::Official);
         let mut files = BTreeMap::from([(home.usual_path(), file_content(part))]);
         for (file, document) in &needed.files {
-            let home = Home { layer: file.layer, path: self.spelled(file).into() };
-            files.entry(home.usual_path()).or_insert_with(|| file_content(document));
+            files.entry(self.home(file).usual_path()).or_insert_with(|| file_content(document));
         }
         for picture in needed.textures.iter().chain(&needed.backdrops) {
             match self.picture(picture).await {
@@ -118,29 +107,33 @@ impl<S: Store> Shelves<S> {
     }
 
     /// What has to be written to copy a part of the project to the unofficial library.
-    pub async fn copies(&self, library: &Library, home: &Home, part: &Document, with: Copying) -> Vec<Copied> {
+    pub async fn copies(&self, library: &Library, home: &Home, part: &Document, with: Copying) -> Vec<(Home, Vec<u8>)> {
         let library = self.completed(library, part).await;
         let in_project = |layer| matches!(layer, Layer::Project | Layer::Beside);
         let mut files = BTreeMap::from([(home.key(), part.clone())]);
         if with != Copying::Alone {
-            let Needed { files: needed, .. } = needed_files(home.name(), part, &library, in_project);
-            files.extend(needed);
+            files.extend(needed_files(home.name(), part, &library, in_project).files);
         }
         if with == Copying::WithRelated {
             files.extend(users(&library, home.layer, &home.key()));
         }
-        all(files.into_iter().map(async |(file, document)| {
-            let from = if file == home.key() { home.path.as_str() } else { self.spelled(&file) };
-            let home =
-                Home { layer: Layer::Unofficial, path: Home { layer: file.layer, path: from.into() }.usual_path() };
-            let there = self.read(&home.key()).await;
-            let replaces = there.is_ok_and(|there| there != file_content(&document));
-            Copied { home, document, replaces }
-        }))
-        .await
+        let copy = |(file, document): (FileKey, Document)| {
+            let from = if file == home.key() { home.clone() } else { self.home(&file) };
+            (Home { layer: Layer::Unofficial, path: from.usual_path() }, file_content(&document))
+        };
+        files.into_iter().map(copy).collect()
     }
 
-    fn spelled<'a>(&'a self, file: &'a FileKey) -> &'a str {
-        self.find(file).map_or(&file.path, |(_, path)| path)
+    /// Those of some files that are there with other content.
+    pub async fn replaced<'a>(&self, files: &'a [(Home, Vec<u8>)]) -> Vec<&'a Home> {
+        let there = all(files
+            .iter()
+            .map(async |(home, content)| self.read(&home.key()).await.is_ok_and(|there| there != *content)));
+        files.iter().zip(there.await).filter_map(|((home, _), is_other)| is_other.then_some(home)).collect()
+    }
+
+    /// The place of a file as it is spelled there.
+    pub fn home(&self, file: &FileKey) -> Home {
+        Home { layer: file.layer, path: self.find(file).map_or_else(|| file.path.to_string(), |(_, path)| path) }
     }
 }

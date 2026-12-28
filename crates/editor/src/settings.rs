@@ -10,10 +10,10 @@ mod thumbnails;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-
+use serde_json::{Map, Value};
 use tools::WrongSetting;
 
-use crate::{Author, Home, Places, Request};
+use crate::{Author, Home, Places, Request, check_name};
 
 pub use appearance::Appearance;
 pub use keys::KeyInUse;
@@ -60,7 +60,7 @@ pub struct Settings {
     pub thumbnail_zoom: u8,
     /// How far these pictures are turned: to the side and up, in degrees.
     pub thumbnail_turn: [f64; 2],
-    /// The project that is open.
+    /// The project that was open last.
     pub project: String,
     /// What was open last, the newest first.
     pub recent: Vec<Recent>,
@@ -107,12 +107,30 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// Reads stored settings, or a file from the original program. Nothing if it is neither.
+    /// Reads stored settings, or a file from the original program. Nothing if it is neither. Whatever doesn't fit in
+    /// stored ones gets its usual value.
     pub fn read(bytes: &[u8]) -> Option<Self> {
-        let own = serde_json::from_slice(bytes).inspect_err(|error| tracing::debug!(%error, "not our settings")).ok();
-        let mut settings: Self = own.or_else(|| original::read(bytes))?;
+        let mut settings = Self::own(bytes).or_else(|| original::read(bytes))?;
         settings.repair();
         Some(settings)
+    }
+
+    fn own(bytes: &[u8]) -> Option<Self> {
+        let stored: Map<String, Value> = serde_json::from_slice(bytes).ok()?;
+        let Ok(Value::Object(mut fields)) = serde_json::to_value(Self::default()) else { return None };
+        let mut settings = None;
+        for (name, value) in stored {
+            let Some(field) = fields.get_mut(&name) else { continue };
+            let usual = std::mem::replace(field, value);
+            match Self::deserialize(&fields) {
+                Ok(read) => settings = Some(read),
+                Err(error) => {
+                    tracing::debug!(%error, name, "a stored setting doesn't fit");
+                    fields.insert(name, usual);
+                }
+            }
+        }
+        settings
     }
 
     /// The settings as they are stored.
@@ -129,6 +147,11 @@ impl Settings {
                 let _ = preference.write(self, &preference.read(&usual));
             }
         }
+        if check_name(&self.project).is_err() {
+            self.project = usual.project;
+        }
+        self.palette.0.truncate(OwnColours::MOST.into());
+        self.thumbnail_zoom = self.thumbnail_zoom.clamp(3, 20);
         self.recent.truncate(MOST_RECENT);
         self.repair_keys();
     }
@@ -143,6 +166,24 @@ impl Settings {
             _ => return Ok(false),
         }
         Ok(true)
+    }
+
+    /// The files among what was open last, each with its project.
+    pub fn recent_files(&self) -> impl Iterator<Item = (&String, &Home)> {
+        self.recent.iter().filter_map(|recent| match recent {
+            Recent::File(project, home) => Some((project, home)),
+            Recent::Project(_) => None,
+        })
+    }
+
+    /// Lets everything that was open in a project be in it under its new name.
+    pub fn rename_project(&mut self, old: &str, new: &str) {
+        for recent in &mut self.recent {
+            let (Recent::Project(project) | Recent::File(project, _)) = recent;
+            if project == old {
+                new.clone_into(project);
+            }
+        }
     }
 
     /// Notes that something was opened or saved.

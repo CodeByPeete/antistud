@@ -18,9 +18,15 @@ const END: &[u8] = b"PK\x05\x06";
 const FILE: &[u8] = b"PK\x01\x02";
 const CONTENT: &[u8] = b"PK\x03\x04";
 
-/// The files in a ZIP archive. Folders, and paths that lead out of it, are left out.
-pub fn entries(archive: &[u8]) -> Result<Vec<Entry<'_>>, StoreError> {
-    read(archive).ok_or_else(|| StoreError::Damaged("The archive".into()))
+/// The files in a ZIP archive, which may have so many bytes together. Folders, and paths that lead out of it, are left
+/// out.
+pub fn entries(archive: &[u8], most: usize) -> Result<Vec<Entry<'_>>, StoreError> {
+    let entries = read(archive).ok_or_else(|| StoreError::Damaged("The archive".into()))?;
+    let size = entries.iter().try_fold(0_usize, |sum, entry| sum.checked_add(entry.size));
+    if size.is_none_or(|size| size > most) {
+        return Err(StoreError::Failed("The archive is too large".into()));
+    }
+    Ok(entries)
 }
 
 fn number(bytes: &[u8], at: Range<usize>) -> Option<usize> {

@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::collections::BTreeSet;
 use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -7,11 +8,11 @@ use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
 use editor::{Done, Editor, Problem, Request, Screen, Settings, Shelves, Viewing};
 use futures_channel::oneshot;
-use ldraw::Colour;
+use ldraw::{Colour, FileKey};
 use tools::Setup;
 use wasm_bindgen_futures::spawn_local;
 
-use crate::folder::{Picked, Place};
+use crate::folder::Place;
 use crate::review::Review;
 use crate::{safety, settings, window};
 
@@ -42,8 +43,8 @@ pub struct App {
     pub overlay: Signal<Option<Overlay>>,
     /// Where files are.
     pub shelves: Signal<Shelves<Place>>,
-    /// The files that were opened alone.
-    pub picked: Signal<Rc<Picked>>,
+    /// Files of the library that are on their way.
+    pub asked: Signal<BTreeSet<FileKey>>,
     /// The part of somebody else that is looked at.
     pub review: Signal<Option<Review>>,
     /// A file that somebody carries from the left side to a view.
@@ -97,7 +98,8 @@ pub struct Question {
     pub text: String,
     /// The answers. The first one is what most people want.
     pub answers: Vec<&'static str>,
-    reply: Reply<usize>,
+    /// Which of them it is.
+    pub reply: Reply<usize>,
 }
 
 /// Where an answer goes. It can be given once; without one, whoever asked knows that nobody wants to answer.
@@ -129,12 +131,6 @@ impl<T> PartialEq for Reply<T> {
     }
 }
 
-impl Question {
-    pub fn answer(&self, at: usize) {
-        self.reply.give(at);
-    }
-}
-
 impl App {
     /// Creates the state. Only for the outermost component.
     pub fn provide() -> Self {
@@ -142,7 +138,7 @@ impl App {
             let settings = settings::load();
             let mut editor = Editor::new();
             let first = window::first();
-            editor.author = settings.author.clone();
+            (editor.author, editor.project) = (settings.author.clone(), settings.project.clone());
             Self {
                 editor: Signal::new(editor),
                 viewing: Signal::new(Viewing { places: settings.places, ..Viewing::default() }),
@@ -151,7 +147,7 @@ impl App {
                 failures: Signal::new(settings::load_failures()),
                 overlay: Signal::new(None),
                 shelves: Signal::new(Shelves::default()),
-                picked: Signal::new(Rc::default()),
+                asked: Signal::new(BTreeSet::new()),
                 review: Signal::new(None),
                 carried: Signal::new(None),
                 keeper: Signal::new(Rc::default()),
@@ -185,6 +181,11 @@ impl App {
         tracing::warn!(text, "failed");
         self.failures.write().push(text.clone());
         self.say(text);
+    }
+
+    /// The same for something that may have worked.
+    pub fn report<T>(self, result: Result<T, impl ToString>) -> Option<T> {
+        result.map_err(|error| self.fail(error)).ok()
     }
 
     /// Begins to carry a file. The next view under the pointer shows it.
@@ -223,11 +224,20 @@ impl App {
     }
 
     /// Does what a command says, and what it asks the page for.
-    pub fn run(self, id: &str) {
+    pub fn run(mut self, id: &str) {
         if window::asks_for(self, id) {
             return;
         }
-        self.run_as(|editor, viewing| editor.run(viewing, id));
+        let mut viewing = self.viewing.peek().clone();
+        let Some(done) = self.change(|editor| editor.run(&mut viewing, id)) else { return };
+        if self.editor.peek().part().is_some_and(|part| part.trial().is_some()) {
+            (viewing.places.right, viewing.places.tools) = (true, true);
+        }
+        self.viewing.set(viewing);
+        // Whoever refused knows it.
+        spawn_local(async move {
+            self.finish(done).await;
+        });
     }
 
     /// The same with what the command has to know. Says why it couldn't be done.
@@ -239,19 +249,6 @@ impl App {
         let done = self.editor.write().run_with(&mut viewing, id, setup)?;
         self.viewing.set(viewing);
         Ok(done)
-    }
-
-    fn run_as(mut self, run: impl FnOnce(&mut Editor, &mut Viewing) -> Result<Done, Problem>) {
-        let mut viewing = self.viewing.peek().clone();
-        let Some(done) = self.change(|editor| run(editor, &mut viewing)) else { return };
-        if self.editor.peek().part().is_some_and(|part| part.trial().is_some()) {
-            (viewing.places.right, viewing.places.tools) = (true, true);
-        }
-        self.viewing.set(viewing);
-        spawn_local(async move {
-            // Whoever refused knows it.
-            self.finish(done).await;
-        });
     }
 
     /// Does what a command asks the page for. Says whether that was possible.
@@ -273,8 +270,11 @@ impl App {
             Request::CopyToUnofficial(part, with) => self.copy_to_unofficial(part, with).await,
             Request::NewProject(name) => self.new_project(name).await,
             Request::RenameProject(name) => self.rename_project(name).await,
-            Request::OpenProject => self.overlay.set(Some(Overlay::Screen(Screen::Recent))),
-            Request::Synchronise => self.synchronise(true).await,
+            Request::Synchronise => {
+                if let Some(found) = self.synchronise(true).await {
+                    self.say(found);
+                }
+            }
             Request::Review { name, is_kept } => self.review(name, is_kept).await,
             Request::EndReview => self.end_review().await,
             Request::SaveSettings => settings::save_file(self),
@@ -284,7 +284,7 @@ impl App {
             Request::ChooseColours => self.choose_colours().await,
             Request::UsualColours => self.usual_colours().await,
             Request::ChooseFolder(layer) => self.choose_folder(layer).await,
-            Request::UsualFolder(layer) => self.usual_folder(layer).await,
+            Request::UsualLibraries => self.usual_libraries().await,
             Request::KeepLibrary => self.keep_library().await,
             Request::SecondWindow => window::open(self).await,
             Request::ResetSettings => settings::reset(self).await,

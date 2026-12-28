@@ -13,7 +13,7 @@ use wasm_bindgen::JsCast;
 use web_sys::{Element as Node, HtmlCanvasElement};
 
 use crate::app::{App, Same, use_app};
-use crate::controls::{Icon, IconButton, Row, Slider};
+use crate::controls::{Icon, IconButton, Row, SearchField, Slider};
 use crate::library;
 use crate::views::{keep_graphics, next_frame, small_view};
 
@@ -92,8 +92,12 @@ pub fn Primitives() -> Element {
 #[component]
 fn Browser(library: Memo<Same<ldraw::Library>>, onclose: EventHandler) -> Element {
     let mut app = use_app();
-    let mut words = use_signal(String::new);
+    let words = use_signal(String::new);
     let mut unfolded = use_signal(BTreeSet::<Vec<String>>::new);
+    use_effect(move || {
+        words.read();
+        unfolded.write().clear();
+    });
     // Titles are there from the beginning, so the categories change only when files come or go.
     let known = use_memo(move || library.read().0.files().count());
     let categories = use_memo(move || {
@@ -113,19 +117,7 @@ fn Browser(library: Memo<Same<ldraw::Library>>, onclose: EventHandler) -> Elemen
         div { class: "stacked",
             div { class: "find",
                 IconButton { icon: "back", label: "The most common primitives", onclick: move |()| onclose.call(()) }
-                div { class: "input wide",
-                    input {
-                        aria_label: "Search the primitives",
-                        placeholder: "Number or name",
-                        r#type: "search",
-                        value: "{words}",
-                        onmounted: move |event| async move { drop(event.set_focus(true).await) },
-                        oninput: move |event| {
-                            unfolded.write().clear();
-                            words.set(event.value());
-                        },
-                    }
-                }
+                SearchField { label: "Search the primitives", hint: "Number or name", words, takes_focus: true }
                 IconButton { icon: "minus", label: "Smaller pictures", disabled: zoom <= 3, onclick: move |()| app.settings.write().zoom_thumbnails(-1) }
                 IconButton { icon: "plus", label: "Larger pictures", disabled: zoom >= 20, onclick: move |()| app.settings.write().zoom_thumbnails(1) }
             }
@@ -278,16 +270,13 @@ fn Pictures(
     // Other tiles have other places, which the page knows by the next frame.
     wall.borrow_mut().names = tiles.iter().map(|tile| tile.name.clone()).collect();
     redraw(&wall);
-    let again = {
+    let again = use_callback({
         let wall = Rc::clone(&wall);
-        move || redraw(&wall)
-    };
-    use_effect({
-        let again = again.clone();
-        move || {
-            drop((shown.read(), app.settings.read()));
-            again();
-        }
+        move |()| redraw(&wall)
+    });
+    use_effect(move || {
+        drop((shown.read(), app.settings.read()));
+        again(());
     });
     let mount = move |event: Event<MountedData>| {
         let Some(canvas) = event.downcast::<Node>().and_then(|node| node.dyn_ref::<HtmlCanvasElement>()) else {
@@ -350,9 +339,9 @@ fn Pictures(
                     app.settings.write().zoom_thumbnails(if event.delta().strip_units().y > 0.0 { 1 } else { -1 });
                 }
             },
-            onresize: { let again = again.clone(); move |_| again() },
+            onresize: move |_| again(()),
             canvas { aria_hidden: "true", onmounted: mount }
-            div { class: "scroll", onscroll: move |_| again(),
+            div { class: "scroll", onscroll: move |_| again(()),
                 div {
                     class: "thumbnails",
                     style: if is_zoomed { format!("--cell: {:.0}px", distance() * 20.0 / 22.0) },

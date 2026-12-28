@@ -14,14 +14,15 @@ mod splice;
 mod stl;
 mod subfile;
 
-pub use export::{Needed, needed_files, users};
+pub use export::{Needed, needed_files, users, uses};
+pub use files::Filed;
 pub(crate) use files::is_draft;
-pub use gather::{Archive, Copied};
+pub use gather::Archive;
 use header::renamed;
 pub use header::{Author, LICENCES, new_part};
 pub use home::{Home, WrongName, check_name};
 pub use mirror::{Errand, Mirror, Word};
-pub use rescue::{Rescued, Safety, Unsaved, sessions};
+pub use rescue::{Safety, Unsaved};
 pub use saving::{Saved, Saving, file_content};
 pub use shelves::{News, Shelves};
 pub use shortcut::shortcut_target;

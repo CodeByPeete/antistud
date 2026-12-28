@@ -1,11 +1,10 @@
-use std::sync::Arc;
-
 use dioxus::prelude::*;
-use editor::{Command, PREFERENCES, Preference};
+use editor::{Command, PREFERENCES, commands};
 use ldraw::{FileKey, Layer};
 use wasm_bindgen_futures::spawn_local;
 
-use crate::app::{Overlay, Same, use_app};
+use super::Modal;
+use crate::app::{App, Overlay, use_app};
 use crate::controls::Icon;
 use crate::words::said;
 
@@ -13,11 +12,60 @@ use crate::words::said;
 const MOST_FILES: usize = 30;
 
 /// Something the search finds.
-#[derive(Clone)]
-enum Found {
-    Command(Command),
-    Preference(&'static Preference),
-    File(FileKey, String),
+#[derive(Clone, PartialEq)]
+struct Found {
+    goal: Goal,
+    icon: &'static str,
+    name: String,
+    note: String,
+    is_ready: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Goal {
+    Command(&'static str),
+    Setting(&'static str),
+    File(FileKey),
+}
+
+/// What has all the words in one of its names. Without any words, only commands.
+fn find(app: App, words: &str) -> Vec<Found> {
+    let (editor, settings) = (app.editor.peek(), app.settings.peek());
+    let words = words.to_lowercase();
+    let is_wanted = |title: &str, others: &str| {
+        let names = format!("{} {title} {others}", said(title)).to_lowercase();
+        words.split_whitespace().all(|word| names.contains(word))
+    };
+    let is_wanted_command = |command: &Command| is_wanted(command.title, &command.formerly.join(" "));
+    let mut commands: Vec<Command> = commands().filter(is_wanted_command).collect();
+    // What was typed as it is called comes before what only has the same words.
+    commands.sort_by_key(|command| !said(command.title).to_lowercase().starts_with(&words));
+    let commands = commands.into_iter().map(|command| Found {
+        goal: Goal::Command(command.id),
+        icon: command.id,
+        name: command.title.to_owned(),
+        note: settings.keys(&command).first().copied().unwrap_or_default().to_owned(),
+        is_ready: command.is_ready(&editor),
+    });
+    if words.trim().is_empty() {
+        return commands.collect();
+    }
+    let preferences = PREFERENCES.iter().filter(|known| is_wanted(known.field.label, known.formerly));
+    let preferences = preferences.map(|known| Found {
+        goal: Goal::Setting(known.field.id),
+        icon: "settings",
+        name: known.field.label.to_owned(),
+        note: "Setting".into(),
+        is_ready: true,
+    });
+    let files = editor.library().search(&words).into_iter().take(MOST_FILES).map(|(file, title)| Found {
+        goal: Goal::File(file.clone()),
+        icon: "subpart",
+        name: format!("{title}{}", if file.layer == Layer::Unofficial { ", unofficial" } else { "" }),
+        note: file.path.rsplit('/').next().unwrap_or_default().to_owned(),
+        is_ready: true,
+    });
+    commands.chain(preferences).chain(files).collect()
 }
 
 /// Finds every command and setting by its new and its old name, and every file by its number and title.
@@ -26,55 +74,22 @@ pub fn Search() -> Element {
     let mut app = use_app();
     let mut words = use_signal(String::new);
     let mut chosen = use_signal(|| 0_usize);
-    let found = use_memo(move || {
-        let words = words.read();
-        let wanted = words.to_lowercase();
-        let is_wanted = |names: &str| {
-            let names = names.to_lowercase();
-            wanted.split_whitespace().all(|word| names.contains(word))
-        };
-        let commands = editor::commands().filter(|command| {
-            is_wanted(&format!("{} {} {}", said(command.title), command.title, command.formerly.join(" ")))
-        });
-        let mut commands: Vec<Command> = commands.collect();
-        // What was typed as it is called comes before what only has the same words.
-        commands.sort_by_key(|command| !said(command.title).to_lowercase().starts_with(&wanted));
-        let mut found: Vec<Found> = commands.into_iter().map(Found::Command).collect();
-        if !wanted.trim().is_empty() {
-            let preferences = PREFERENCES.iter();
-            let preferences = preferences.filter(|known| {
-                let label = known.field.label;
-                is_wanted(&format!("{} {label} {}", said(label), known.formerly))
-            });
-            found.extend(preferences.map(Found::Preference));
-            let editor = app.editor.peek();
-            let files = editor.library().search(&words);
-            let files = files.into_iter().take(MOST_FILES);
-            found.extend(files.map(|(file, title)| Found::File(file.clone(), title.to_owned())));
-        }
-        Same(Arc::new(found))
-    });
-    let is_ready = move |found: &Found| match found {
-        Found::Command(command) => command.is_ready(&app.editor.peek()),
-        Found::Preference(_) | Found::File(..) => true,
-    };
+    let found = use_memo(move || find(app, &words.read()));
     let mut run = move |found: &Found| {
-        if !is_ready(found) {
+        if !found.is_ready {
             return;
         }
         app.overlay.set(None);
-        match found {
-            Found::Command(command) => app.run(command.id),
-            Found::Preference(preference) => app.overlay.set(Some(Overlay::Setting(preference.field.id))),
-            Found::File(file, _) => spawn_local(app.open_file(file.clone())),
+        match &found.goal {
+            Goal::Command(id) => app.run(id),
+            Goal::Setting(id) => app.overlay.set(Some(Overlay::Setting(id))),
+            Goal::File(file) => spawn_local(app.open_file(file.clone())),
         }
     };
     let press = move |event: KeyboardEvent| {
-        event.stop_propagation();
-        let found = &found.read().0;
+        let found = found.read();
         let count = found.len().max(1);
         match event.key() {
-            Key::Escape => app.overlay.set(None),
             Key::ArrowDown => chosen.set((chosen() + 1) % count),
             Key::ArrowUp => chosen.set((chosen() + count - 1) % count),
             Key::Enter => {
@@ -86,56 +101,28 @@ pub fn Search() -> Element {
         }
         event.prevent_default();
     };
-    let settings = app.settings.read();
     rsx! {
-        div { class: "palette on", onclick: move |_| app.overlay.set(None),
-            div { class: "palette-box", role: "dialog", aria_label: "Search", onclick: |event| event.stop_propagation(),
-                input {
-                    placeholder: "What do you want to do?",
-                    aria_label: "Search",
-                    value: "{words}",
-                    onmounted: move |event| async move { drop(event.set_focus(true).await) },
-                    oninput: move |event| {
-                        words.set(event.value());
-                        chosen.set(0);
-                    },
-                    onkeydown: press,
-                }
-                div { class: "list",
-                    for (at, found) in found.read().0.iter().cloned().enumerate() {
-                        {
-                            let is_file = matches!(found, Found::File(..));
-                            let (key, icon, name, note) = match &found {
-                                Found::Command(command) => {
-                                    let keys = settings.keys(command).first().copied().unwrap_or_default().to_owned();
-                                    (command.id.to_owned(), command.id, command.title.to_owned(), keys)
-                                }
-                                Found::Preference(preference) => {
-                                    let field = preference.field;
-                                    (format!("setting {}", field.id), "settings", field.label.to_owned(), "Setting".into())
-                                }
-                                Found::File(file, title) => {
-                                    let place = match file.layer {
-                                        Layer::Beside | Layer::Project => "",
-                                        Layer::Unofficial => ", unofficial",
-                                        Layer::Official => "",
-                                    };
-                                    let name = file.path.rsplit('/').next().unwrap_or_default();
-                                    (format!("{file:?}"), "subpart", format!("{title}{place}"), name.to_owned())
-                                }
-                            };
-                            rsx! {
-                                button {
-                                    key: "{key}",
-                                    class: if at == chosen() { "row on" } else { "row" },
-                                    disabled: !is_ready(&found),
-                                    onclick: move |_| run(&found),
-                                    Icon { name: icon }
-                                    span { translate: is_file.then_some("no"), "{name}" }
-                                    small { "{note}" }
-                                }
-                            }
-                        }
+        Modal { class: "box finder", label: "Search", is_fleeting: true,
+            input {
+                placeholder: "What do you want to do?",
+                aria_label: "Search",
+                value: "{words}",
+                oninput: move |event| {
+                    words.set(event.value());
+                    chosen.set(0);
+                },
+                onkeydown: press,
+            }
+            div { class: "list",
+                for (at , found) in found().into_iter().enumerate() {
+                    button {
+                        key: "{found.goal:?}",
+                        class: if at == chosen() { "row on" } else { "row" },
+                        disabled: !found.is_ready,
+                        onclick: { let found = found.clone(); move |_| run(&found) },
+                        Icon { name: found.icon }
+                        span { translate: matches!(found.goal, Goal::File(_)).then_some("no"), "{found.name}" }
+                        small { "{found.note}" }
                     }
                 }
             }

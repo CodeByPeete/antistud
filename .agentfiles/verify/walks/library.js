@@ -49,6 +49,8 @@ async (page, url, pictures, start) => {
   await until('it stays', async () => (await lines()).length, 1);
   check('at a place of the grid', /^1 16 -?\d+ -?\d+ -?\d+ 1 0 0 0 1 0 0 0 1 1-4disc\.dat$/.test((await lines())[0]));
   await page.mouse.move(view.x + 200, view.y + 200); same('nothing is carried any more', (await lines()).length, 1);
+  await tab('Parts'); await tree.getByRole('button', { name: '1-4disc.dat', exact: true }).focus(); await page.keyboard.press('ArrowDown');
+  check('down from a line with two buttons', (await page.evaluate(() => document.activeElement.innerText)).startsWith('Unofficial parts')); await tab('Primitives');
   await page.keyboard.press('Control+z'); await until('one step back', lines, []);
 
   // All forms: categories unfold, and fold again.

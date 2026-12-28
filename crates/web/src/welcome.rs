@@ -1,10 +1,9 @@
 use dioxus::prelude::*;
-use editor::{Recent, Screen};
-use wasm_bindgen_futures::spawn_local;
+use editor::Screen;
 
 use crate::app::{Overlay, use_app};
 use crate::controls::Row;
-use crate::overlays::Choose;
+use crate::overlays::{Choose, RecentFiles};
 
 /// So many of the last files are offered.
 const FEW: usize = 5;
@@ -14,11 +13,6 @@ const FEW: usize = 5;
 pub fn Welcome() -> Element {
     let mut app = use_app();
     let settings = app.settings.read();
-    let files = settings.recent.iter().filter_map(|recent| match recent {
-        Recent::File(project, home) => Some((project.clone(), home.clone())),
-        Recent::Project(_) => None,
-    });
-    let files: Vec<_> = files.take(FEW).collect();
     let is_named = !settings.author.name.trim().is_empty();
     rsx! {
         div { class: "welcome",
@@ -46,18 +40,10 @@ pub fn Welcome() -> Element {
             Row { icon: "new", text: "New part", onclick: move |()| app.run("new") }
             Row { icon: "open", text: "Open a file", onclick: move |()| app.run("open") }
             Row { icon: "import", text: "Settings of LDPartEditor", onclick: move |()| app.run("load-settings") }
-            if !files.is_empty() {
+            if settings.recent_files().next().is_some() {
                 h3 { "Open again" }
             }
-            for (project , home) in files {
-                Row {
-                    key: "{project} {home:?}",
-                    icon: "file",
-                    text: home.name(),
-                    note: project.clone(),
-                    onclick: move |()| spawn_local(app.open_recent(project.clone(), home.clone())),
-                }
-            }
+            RecentFiles { most: FEW }
             if !settings.recent.is_empty() {
                 Row { icon: "recent", text: "All projects and files", onclick: move |()| app.overlay.set(Some(Overlay::Screen(Screen::Recent))) }
             }

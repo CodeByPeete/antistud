@@ -1,23 +1,24 @@
 //! Looking at a part of somebody else that waits for its release.
 
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use dioxus::prelude::{ReadableExt, WritableExt};
-use editor::{Home, Memory, PartId, StoreError, Viewing, file_content};
-use js_sys::Uint8Array;
-use ldraw::{Document, Drawn, FileKey, Found, Kind, Layer};
+use editor::{Home, Part, PartId, Viewing, all, is_inside};
+use ldraw::{Document, FileKey, Found, Kind, Layer, reference_name};
 
 use crate::app::App;
 use crate::device;
-use crate::folder::Place;
+use crate::projects::memory;
 
-/// What comes back after a review.
+/// What is looked at, and what comes back after it.
 #[derive(Clone, Debug)]
 pub struct Review {
     /// The project from before.
     project: String,
     /// How the user looked at parts.
     viewing: Viewing,
+    /// The files of somebody else.
+    files: BTreeSet<FileKey>,
 }
 
 /// Where the relay to LDraw.org is, seen from the page. Whoever serves the page may have none.
@@ -25,114 +26,115 @@ const RELAY: &str = "relay";
 /// No part needs more files.
 const MOST_FILES: usize = 2000;
 
-/// What is at LDraw.org under a path, or else what the unofficial library of the page has there.
-async fn fetch(app: App, path: &str) -> Option<Vec<u8>> {
-    if let Ok(content) = device::fetched(&format!("{RELAY}/{path}"), false).await {
-        return Some(Uint8Array::new(&content).to_vec());
-    }
+/// The first of some paths that is at LDraw.org, or else in the unofficial library of the page.
+async fn fetch(app: App, paths: impl IntoIterator<Item = String>) -> Option<(Home, Vec<u8>)> {
     let shelves = app.shelves.peek().clone();
-    shelves.read(&FileKey::new(Layer::Unofficial, path)).await.ok()
+    for path in paths.into_iter().filter(|path| is_inside(path)) {
+        let content = match device::fetched(&format!("{RELAY}/{path}"), false).await {
+            Ok(content) => Ok(content),
+            Err(_) => shelves.read(&FileKey::new(Layer::Unofficial, &path)).await,
+        };
+        if let Ok(content) = content {
+            return Some((Home { layer: Layer::Project, path }, content));
+        }
+    }
+    None
 }
 
 impl App {
     /// Takes a part with everything it needs that isn't released, and shows it alone.
     pub async fn review(mut self, name: String, is_kept: bool) {
         self.say(format!("Looking for {name}"));
-        let mut main = None;
-        for kind in Kind::ALL {
-            let path = kind.path(&name);
-            if let Some(content) = fetch(self, &path).await {
-                main = Some((path, content));
-                break;
-            }
-        }
-        let Some((path, content)) = main else {
+        let Some(main) = fetch(self, Kind::ALL.map(|kind| kind.path(&name))).await else {
             return self.fail(format!(
                 "{name} isn't among the parts that wait for their release, or LDraw.org can't be reached"
             ));
         };
-        let files = self.with_needed(path.clone(), Document::read(&content)).await;
-        let open: Vec<PartId> = self.editor.peek().parts().iter().map(editor::Part::id).collect();
-        if !self.settle(open.clone()).await {
+        let mut files = self.with_needed(main).await;
+        let open: Vec<PartId> = self.editor.peek().parts().iter().map(Part::id).collect();
+        if !self.settle(&open).await {
             return;
         }
+        self.editor.with_mut(|editor| open.into_iter().for_each(|part| editor.close(part)));
         // A review of a part in a review ends the first one.
         let before = self.review.peek().clone().unwrap_or_else(|| Review {
-            project: self.settings.peek().project.clone(),
+            project: self.editor.peek().project.clone(),
             viewing: self.viewing.peek().clone(),
+            files: BTreeSet::new(),
         });
-        self.review.set(None);
-        self.editor.with_mut(|editor| open.into_iter().for_each(|part| editor.close(part)));
+        let project = format!("Review of {}", name.trim_end_matches(".dat"));
         if is_kept {
-            let project = format!("Review of {}", name.trim_end_matches(".dat"));
-            if !self.use_project(&project).await {
-                return self.fail("The files can't be kept on this device");
-            }
+            self.use_project(&project).await;
         } else {
-            self.show_project("review", Place::Memory(Memory::default())).await;
+            self.show_project(&project, memory()).await;
         }
-        let shelves = self.shelves.peek().clone();
-        for (path, document) in &files {
-            let home = Home { layer: Layer::Project, path: path.clone() };
-            if let Err(error) = shelves.write(&home, &file_content(document)).await {
-                return self.fail(StoreError::Failed(format!("{path} can't be kept: {error}")));
+        if self.editor.peek().project != project {
+            return;
+        }
+        self.review.set(Some(Review { files: files.iter().map(|(home, _)| home.key()).collect(), ..before }));
+        let mut written = self.write_files(&files, "The project").await;
+        if matches!(written, Ok(false)) {
+            // It is looked at as it was left the last time.
+            let shelves = self.shelves.peek().clone();
+            for (home, content) in &mut files {
+                *content = shelves.read(&home.key()).await.unwrap_or(std::mem::take(content));
             }
-            self.shelves.write().note_written(&home);
+            written = self.write_files(&files, "The project").await;
         }
-        let mut editor = self.editor.write();
-        editor.update_library(|library| {
-            for (path, document) in &files {
-                library.insert(FileKey::new(Layer::Project, path), document.clone());
-            }
-        });
-        let count = files.len();
-        // What is opened last is shown.
-        let (main, others): (Vec<_>, Vec<_>) = files.into_iter().partition(|(file, _)| *file == path);
-        for (path, document) in others.into_iter().chain(main) {
-            editor.open_at(Home { layer: Layer::Project, path }, document);
+        if self.report(written.map_err(|error| format!("The files can't be kept: {error}"))).is_none() {
+            return;
         }
-        drop(editor);
-        self.review.set(Some(before));
-        let others = count - 1;
+        let others = files.len() - 1;
+        for (home, content) in files {
+            self.editor.write().open_at(home, Document::read(&content));
+        }
         self.say(format!("{name} with {others} other file{}", if others == 1 { "" } else { "s" }));
     }
 
-    /// A part and all files that it needs and that aren't released.
-    async fn with_needed(self, path: String, part: Document) -> BTreeMap<String, Document> {
-        let mut files = BTreeMap::from([(path, part.clone())]);
-        let mut open = vec![part];
-        let mut asked = std::collections::BTreeSet::new();
-        while let Some(part) = open.pop() {
-            for line in part.lines() {
-                let Some(Drawn::Reference(reference)) = Drawn::of(line.meaning()) else { continue };
-                let name = reference.name.to_lowercase().replace('\\', "/");
-                let is_official = match self.editor.peek().library().find(&name) {
-                    Found::Here(file, _) | Found::NotLoaded(file) => file.layer == Layer::Official,
-                    Found::Missing => false,
-                };
-                if is_official || files.len() >= MOST_FILES || !asked.insert(name.clone()) {
-                    continue;
-                }
-                for folder in ["parts", "p"] {
-                    let path = format!("{folder}/{name}");
-                    if let Some(content) = fetch(self, &path).await {
-                        let document = Document::read(&content);
-                        open.push(document.clone());
-                        files.insert(path, document);
-                        break;
-                    }
-                }
-            }
+    /// A part and all files that it needs and that aren't released. The part itself comes last.
+    async fn with_needed(self, main: (Home, Vec<u8>)) -> Vec<(Home, Vec<u8>)> {
+        let general = |name: &str| name.to_lowercase().replace('\\', "/");
+        let mut asked = BTreeSet::from([general(&reference_name(&main.0.path))]);
+        let mut files = vec![main];
+        let mut read = 0;
+        while read < files.len() {
+            let documents: Vec<Document> = files[read..].iter().map(|(_, content)| Document::read(content)).collect();
+            read = files.len();
+            let library = self.editor.peek().library().clone();
+            let is_released = |name: &str| match library.find(name) {
+                Found::Here(file, _) | Found::NotLoaded(file) => file.layer == Layer::Official,
+                Found::Missing => false,
+            };
+            let names = documents.iter().flat_map(Document::references).map(|reference| general(&reference.name));
+            let new: Vec<String> = names.filter(|name| !is_released(name) && asked.insert(name.clone())).collect();
+            let new = new.iter().take(MOST_FILES - read);
+            let found =
+                all(new.map(async |name| fetch(self, ["parts", "p"].map(|folder| format!("{folder}/{name}"))).await));
+            files.extend(found.await.into_iter().flatten());
         }
+        files.reverse();
         files
     }
 
-    /// Closes everything of the review without a question. Gives the project from before, if there was a review.
+    /// Whether a part is one that somebody else made.
+    pub fn is_reviewed(self, part: PartId) -> bool {
+        let (review, editor) = (self.review.peek(), self.editor.peek());
+        let file = editor.get(part).map(|part| part.home().key());
+        review.as_ref().zip(file).is_some_and(|(review, file)| review.files.contains(&file))
+    }
+
+    /// Closes the files of the review without a question. Own parts stay open, and have no file any more in the project
+    /// that comes next. Gives the project from before, if there was a review.
     pub fn leave_review(mut self) -> Option<String> {
-        let Review { project, viewing } = self.review.take()?;
+        let (reviewed, own): (Vec<_>, Vec<_>) = {
+            let editor = self.editor.peek();
+            let in_project = editor.parts().iter().filter(|part| part.home().layer == Layer::Project).map(Part::id);
+            in_project.partition(|part| self.is_reviewed(*part))
+        };
+        let Review { project, viewing, .. } = self.review.take()?;
         self.editor.with_mut(|editor| {
-            let open: Vec<PartId> = editor.parts().iter().map(editor::Part::id).collect();
-            open.into_iter().for_each(|part| editor.close(part));
+            reviewed.into_iter().for_each(|part| editor.close(part));
+            own.into_iter().for_each(|part| editor.note_gone(part));
         });
         self.viewing.set(viewing);
         Some(project)
@@ -142,6 +144,8 @@ impl App {
     pub async fn end_review(self) {
         let Some(project) = self.leave_review() else { return self.say("There is no review") };
         self.use_project(&project).await;
-        self.say(format!("Back in the project {project}"));
+        if self.editor.peek().project == project {
+            self.say(format!("Back in the project {project}"));
+        }
     }
 }

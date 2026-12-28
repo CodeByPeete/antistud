@@ -3,6 +3,8 @@ use std::collections::VecDeque;
 use ldraw::Document;
 use tools::Selection;
 
+use crate::Home;
+
 /// A part at one moment: what it says and what was selected.
 #[derive(Clone, Debug, Default)]
 pub struct Moment {
@@ -24,25 +26,31 @@ pub enum Step {
 /// How many steps can be undone. Moments share all lines that are equal, so each one is small.
 const DEEPEST: usize = 5_000;
 
-/// All moments of a part since it was opened.
-#[derive(Clone, Debug, Default)]
+/// All moments of a part since it was opened, each with the place that its file had.
+#[derive(Clone, Debug)]
 pub struct History {
-    past: VecDeque<Moment>,
-    now: Moment,
-    future: Vec<Moment>,
+    past: VecDeque<(Moment, Home)>,
+    now: (Moment, Home),
+    future: Vec<(Moment, Home)>,
     /// How many steps were made at all.
     steps: u64,
 }
 
 impl History {
     /// Starts with a document.
-    pub fn new(document: Document) -> Self {
-        Self { now: Moment { document, ..Moment::default() }, ..Self::default() }
+    pub fn new(document: Document, home: Home) -> Self {
+        let now = (Moment { document, ..Moment::default() }, home);
+        Self { past: VecDeque::new(), now, future: Vec::new(), steps: 0 }
     }
 
     /// The present.
     pub const fn now(&self) -> &Moment {
-        &self.now
+        &self.now.0
+    }
+
+    /// Where the file is at present.
+    pub const fn home(&self) -> &Home {
+        &self.now.1
     }
 
     /// How many steps were made since the part was opened, also those that were undone.
@@ -52,12 +60,12 @@ impl History {
 
     /// Selects something else, which is no step of its own.
     pub fn select(&mut self, selection: Selection) {
-        self.now.selection = selection;
+        self.now.0.selection = selection;
     }
 
     /// Goes on to another moment.
-    pub fn change(&mut self, next: Moment, step: Step) {
-        let before = std::mem::replace(&mut self.now, next);
+    pub fn change(&mut self, next: Moment, home: Home, step: Step) {
+        let before = std::mem::replace(&mut self.now, (next, home));
         self.future.clear();
         if step == Step::New {
             self.steps += 1;

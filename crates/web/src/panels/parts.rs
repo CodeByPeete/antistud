@@ -7,7 +7,7 @@ use tools::Selection;
 use wasm_bindgen_futures::spawn_local;
 
 use crate::app::{App, Same, use_app};
-use crate::controls::{Beside, Icon, IconButton, focus_beside};
+use crate::controls::{Icon, IconButton, SearchField, walk_rows};
 
 /// How high every line of the tree is, in pixels.
 const HEIGHT: f64 = 28.0;
@@ -20,7 +20,8 @@ type Group = (Layer, Option<Kind>);
 /// A line of the tree.
 #[derive(Clone, PartialEq)]
 enum Entry {
-    Heading(String),
+    Project(String),
+    Heading(&'static str),
     Group(Group, usize),
     File(FileKey),
     /// A file that the part uses, and the lines that do.
@@ -32,9 +33,9 @@ enum Entry {
 pub fn Parts() -> Element {
     let app = use_app();
     let library = use_memo(move || Same(Arc::clone(app.editor.read().library())));
-    let project = use_memo(move || app.settings.read().project.clone());
+    let project = use_memo(move || app.editor.read().project.clone());
     let used = use_memo(move || used(app));
-    let mut words = use_signal(String::new);
+    let words = use_signal(String::new);
     let unfolded = use_signal(BTreeSet::<Group>::new);
     let mut seen = use_signal(|| (0.0, 900.0));
     let entries = use_memo(move || {
@@ -50,28 +51,9 @@ pub fn Parts() -> Element {
     let (top, height) = seen();
     let first = ((top / HEIGHT) as usize).saturating_sub(SPARE);
     let count = (height / HEIGHT) as usize + 2 * SPARE;
-    let press = move |event: KeyboardEvent| {
-        let step = match event.key() {
-            Key::ArrowDown => Beside::After,
-            Key::ArrowUp => Beside::Before,
-            _ => return,
-        };
-        event.prevent_default();
-        event.stop_propagation();
-        focus_beside(step);
-    };
     rsx! {
         div { class: "stacked",
-            div { class: "input wide find",
-                Icon { name: "search" }
-                input {
-                    aria_label: "Search the parts",
-                    placeholder: "Number or name",
-                    r#type: "search",
-                    value: "{words}",
-                    oninput: move |event| words.set(event.value()),
-                }
-            }
+            SearchField { label: "Search the parts", hint: "Number or name", words }
             div {
                 class: "tree",
                 role: "group",
@@ -83,14 +65,15 @@ pub fn Parts() -> Element {
                         seen.set((top, size.height));
                     }
                 },
-                onkeydown: press,
+                onkeydown: walk_rows,
                 if entries.is_empty() {
                     p { class: "note", "Nothing has this number or name." }
                 }
                 div { style: "height: {entries.len() as f64 * HEIGHT}px",
                     div { style: "transform: translateY({first as f64 * HEIGHT}px)",
-                        for entry in entries.iter().skip(first).take(count) {
-                            Line { key: "{key(entry)}", entry: entry.clone(), unfolded }
+                        // A line belongs to its place: names may be the same.
+                        for (at , entry) in entries.iter().enumerate().skip(first).take(count) {
+                            Line { key: "{at}", entry: entry.clone(), unfolded }
                         }
                     }
                 }
@@ -111,15 +94,6 @@ fn used(app: App) -> Vec<(String, Vec<LineId>)> {
     used.into_iter().collect()
 }
 
-fn key(entry: &Entry) -> String {
-    match entry {
-        Entry::Heading(title) => format!("heading {title}"),
-        Entry::Group(group, _) => format!("group {group:?}"),
-        Entry::File(file) => format!("file {file:?}"),
-        Entry::Used(name, _) => format!("used {name}"),
-    }
-}
-
 fn tree(library: &Library, project: &str, used: &[(String, Vec<LineId>)], unfolded: &BTreeSet<Group>) -> Vec<Entry> {
     let mut files: BTreeMap<Group, Vec<&FileKey>> = BTreeMap::new();
     let mut counts: BTreeMap<Layer, usize> = BTreeMap::new();
@@ -129,17 +103,17 @@ fn tree(library: &Library, project: &str, used: &[(String, Vec<LineId>)], unfold
         files.entry((file.layer, Some(kind))).or_default().push(file);
         *counts.entry(file.layer).or_default() += 1;
     }
-    let mut entries = vec![Entry::Heading(project.to_owned())];
+    let mut entries = vec![Entry::Project(project.to_owned())];
     let kinds = |layer| Kind::ALL.into_iter().map(move |kind| (layer, Some(kind)));
     let entry = |file: &&FileKey| Entry::File((*file).clone());
     for group in kinds(Layer::Project) {
         entries.extend(files.get(&group).into_iter().flatten().map(entry));
     }
     if !used.is_empty() {
-        entries.push(Entry::Heading("Used in this part".into()));
+        entries.push(Entry::Heading("Used in this part"));
         entries.extend(used.iter().map(|(name, lines)| Entry::Used(name.clone(), lines.clone())));
     }
-    entries.push(Entry::Heading("Library".into()));
+    entries.push(Entry::Heading("Library"));
     for layer in [Layer::Unofficial, Layer::Official] {
         entries.push(Entry::Group((layer, None), counts.get(&layer).copied().unwrap_or_default()));
         for group in kinds(layer).filter(|_| unfolded.contains(&(layer, None))) {
@@ -157,6 +131,7 @@ fn tree(library: &Library, project: &str, used: &[(String, Vec<LineId>)], unfold
 fn Line(entry: Entry, unfolded: Signal<BTreeSet<Group>>) -> Element {
     let app = use_app();
     match entry {
+        Entry::Project(name) => rsx! { h3 { translate: "no", "{name}" } },
         Entry::Heading(title) => rsx! { h3 { "{title}" } },
         Entry::Group(group, count) => {
             let (layer, kind) = group;

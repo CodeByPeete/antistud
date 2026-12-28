@@ -11,10 +11,10 @@ async (page, url, pictures, start) => {
   await page.keyboard.press('Control+,'); await page.getByRole('dialog').getByLabel('Language', { exact: true }).waitFor();
   same('the languages that are there', await page.getByRole('dialog').getByLabel('Language', { exact: true }).locator('option').allTextContents(), ['English']);
   await page.keyboard.press('Escape');
-  await page.evaluate(() => localStorage.setItem('settings', JSON.stringify({ ...JSON.parse(localStorage.settings), language: 'de' })));
+  await page.evaluate(() => localStorage.setItem('settings', JSON.stringify({ ...JSON.parse(localStorage.settings), language: 'de', project: 'Search' })));
   await page.reload(); await page.getByRole('button', { name: /^Offizielle Teile/ }).waitFor();
   same('the page says so', await page.evaluate(() => [document.documentElement.lang, document.documentElement.dir]), ['de', 'ltr']);
-  await page.getByPlaceholder('Nummer oder Name').waitFor();
+  await page.getByPlaceholder('Nummer oder Name').waitFor(); await page.getByRole('heading', { name: 'Search', exact: true }).waitFor();
 
   // Commands are found by their names in the language.
   await page.keyboard.press('Control+k'); await page.getByRole('textbox', { name: 'Suchen' }).fill('neues'); await page.keyboard.press('Enter');

@@ -1,7 +1,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
-use ldraw::{Document, Drawn, FileKey, Found, Layer, Library, title};
+use ldraw::{Document, FileKey, Found, Layer, Library, title};
 use miniz_oxide::inflate::decompress_to_vec_with_limit;
 use serde::{Deserialize, Serialize};
 
@@ -85,10 +85,8 @@ pub fn build(release: &str, mut files: Vec<(String, Vec<u8>)>) -> Built {
         let is_part = path.to_ascii_lowercase().ends_with(".dat");
         let document = if is_part { Document::read(content) } else { Document::default() };
         let mut uses = BTreeSet::<usize>::new();
-        for line in document.lines() {
-            if let Some(Drawn::Reference(reference)) = Drawn::of(line.meaning())
-                && let Found::NotLoaded(file) = library.find(&reference.name)
-            {
+        for reference in document.references() {
+            if let Found::NotLoaded(file) = library.find(&reference.name) {
                 uses.extend(positions.get(&file));
             }
         }

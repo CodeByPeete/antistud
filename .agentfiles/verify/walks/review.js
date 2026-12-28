@@ -40,6 +40,18 @@ async (page, url, pictures, start) => {
   check('the places are as before', await page.locator('.app').evaluate((app) => app.classList.contains('no-right')));
   await page.keyboard.press('Alt+o'); await page.getByRole('dialog').getByRole('button', { name: /^Review of 9001/ }).first().waitFor(); await page.keyboard.press('Escape');
 
+  // Another look at it finds what was corrected meanwhile, unless the user wants the files of LDraw.org. An own part stays.
+  await page.evaluate(async () => {
+    let at = await navigator.storage.getDirectory(); for (const name of ['projects', 'Review of 9001', 'parts']) at = await at.getDirectoryHandle(name);
+    const stream = await (await at.getFileHandle('9001.dat')).createWritable(); await stream.write('0 Wing, corrected\r\n'); await stream.close();
+  });
+  await review('9001', true); await page.getByRole('dialog').getByText('The project has these with other content: 9001.dat').waitFor(); await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+  await until('as it was corrected', async () => (await text()).split('\n')[0], '0 Wing, corrected');
+  await page.keyboard.press('Control+n'); await page.getByLabel('File name').fill('own'); await page.keyboard.press('Enter'); await page.getByRole('tab', { name: 'own.dat', exact: true }).waitFor();
+  await page.locator('.cm-content').click(); await page.keyboard.press('Control+End'); await page.keyboard.type('\n0 // own');
+  await page.getByRole('button', { name: 'End the review' }).click(); await project('My parts'); await until('the own part is still open', tabs, ['own.dat']);
+  await page.keyboard.press('Alt+w'); await page.getByRole('dialog').getByRole('button', { name: "Don't save" }).click(); await until('closed', tabs, []);
+
   // Without keeping it, nothing of it stays. Beginning a project ends it, too.
   await review('9001.dat', false); await until('open again', async () => (await tabs()).length, 3);
   same('no files of it', Object.keys(await stored()).filter((path) => path.includes('9001') && !path.startsWith('projects/Review of 9001/') && !path.startsWith('safety/')), []);

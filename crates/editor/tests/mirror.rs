@@ -73,8 +73,13 @@ fn selected(window: &Window) -> Vec<usize> {
 #[test]
 fn both_windows_have_the_same_parts() -> Outcome {
     let mut both = windows()?;
+    both[0].editor.project = "Hinges".into();
     talk(&mut both)?;
     assert_eq!(both[1].text(), both[0].text());
+    assert_eq!(both[1].editor.project, "Hinges");
+    both[0].editor.project = "Wheels".into();
+    talk(&mut both)?;
+    assert_eq!(both[1].editor.project, "Wheels");
     both[1].write(1, "0 // from the second")?;
     talk(&mut both)?;
     both[0].write(1, "0 // from the first")?;
@@ -109,7 +114,7 @@ fn the_first_window_has_the_past_and_the_files() -> Outcome {
     talk(&mut both)?;
     let id = both[0].editor.part().ok_or("no part")?.id();
     let document = both[0].editor.part().ok_or("no part")?.document().clone();
-    both[0].editor.note_saved(id, document);
+    both[0].editor.note_saved(id, Home::new(Layer::Project, Kind::Part, "one.dat"), document);
     both[0].editor.create(Home::new(Layer::Project, Kind::Part, "two.dat"), Document::parse("0 Two"))?;
     talk(&mut both)?;
     let names = |window: &Window| -> Vec<(String, bool)> {

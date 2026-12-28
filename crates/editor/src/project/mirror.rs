@@ -6,6 +6,7 @@ use tools::{Selection, Setup};
 
 use super::{Home, Splice, spliced, splices};
 use crate::history::{Moment, Step};
+use crate::part::Filing;
 use crate::{Editor, Part, PartId};
 
 /// Lets a second window work on the same parts as the first one.
@@ -19,6 +20,7 @@ pub struct Mirror {
     /// What the other window knows by now.
     known: HashMap<PartId, Known>,
     order: Vec<PartId>,
+    project: String,
     /// Goes up whenever everything is told again. Changes from before mean nothing then.
     round: u32,
     /// How many changes were told and heard in this round.
@@ -28,9 +30,7 @@ pub struct Mirror {
 
 #[derive(Debug)]
 struct Known {
-    home: Home,
-    saved: Option<Home>,
-    begun: Document,
+    filing: Filing,
     document: Document,
     selection: Selection,
     steps: u64,
@@ -41,8 +41,17 @@ struct Known {
 pub enum Word {
     /// The second window is there and knows nothing.
     Hello,
-    /// The open parts in their order, and the one that was opened last if there is a new one.
-    Parts(u32, Vec<Copy>, Option<PartId>),
+    /// The project, the open parts in their order, and the one that was opened last if there is a new one.
+    Parts {
+        /// Goes up whenever everything is told again.
+        round: u32,
+        /// The project.
+        project: String,
+        /// The parts.
+        copies: Vec<Copy>,
+        /// The new one.
+        shown: Option<PartId>,
+    },
     /// A part says something else now, or something else is selected in it.
     Change(Change),
     /// Something that only the first window can do.
@@ -55,9 +64,7 @@ pub enum Word {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Copy {
     part: PartId,
-    home: Home,
-    saved: Option<Home>,
-    begun: Option<Document>,
+    filing: Option<Filing>,
     document: Option<Document>,
 }
 
@@ -96,9 +103,7 @@ pub enum Errand {
 impl Known {
     fn of(part: &Part) -> Self {
         Self {
-            home: part.home().clone(),
-            saved: part.saved().cloned(),
-            begun: part.begun().clone(),
+            filing: part.filing().clone(),
             document: part.document().clone(),
             selection: part.selection().clone(),
             steps: part.history.steps(),
@@ -118,7 +123,7 @@ impl Mirror {
     }
 
     fn new(is_first: bool) -> Self {
-        Self { is_first, known: HashMap::new(), order: Vec::new(), round: 0, told: 0, heard: 0 }
+        Self { is_first, known: HashMap::new(), order: Vec::new(), project: String::new(), round: 0, told: 0, heard: 0 }
     }
 
     /// Everything that the other window doesn't know yet, in this order.
@@ -136,20 +141,16 @@ impl Mirror {
     fn tell_parts(&mut self, editor: &Editor) -> Option<Word> {
         let order: Vec<PartId> = editor.parts().iter().map(Part::id).collect();
         let shown = editor.part().map(Part::id).filter(|id| !self.known.contains_key(id));
-        let mut is_news = order != self.order;
+        let mut is_news = order != self.order || editor.project != self.project;
         let copy = |part: &Part| {
             let known = self.known.get(&part.id());
-            let begun = part.begun();
-            let copy = Copy {
+            let is_known = known.is_some_and(|known| known.filing.is_same(part.filing()));
+            is_news |= !is_known;
+            Copy {
                 part: part.id(),
-                home: part.home().clone(),
-                saved: part.saved().cloned(),
-                begun: known.is_none_or(|known| !known.begun.is_same(begun)).then(|| begun.clone()),
+                filing: (!is_known).then(|| part.filing().clone()),
                 document: known.is_none().then(|| part.document().clone()),
-            };
-            is_news |=
-                copy.begun.is_some() || known.is_some_and(|known| known.home != copy.home || known.saved != copy.saved);
-            copy
+            }
         };
         let copies: Vec<Copy> = editor.parts().iter().map(copy).collect();
         if !is_news {
@@ -157,15 +158,13 @@ impl Mirror {
         }
         self.known.retain(|id, _| order.contains(id));
         for part in editor.parts() {
-            let known = Known::of(part);
-            match self.known.get_mut(&part.id()) {
-                Some(old) => (old.home, old.saved, old.begun) = (known.home, known.saved, known.begun),
-                // Nobody has heard what is selected in it.
-                None => drop(self.known.insert(part.id(), Known { selection: Selection::default(), ..known })),
-            }
+            // Nobody has heard what is selected in a new one.
+            let new = || Known { selection: Selection::default(), ..Known::of(part) };
+            self.known.entry(part.id()).or_insert_with(new).filing = part.filing().clone();
         }
         self.order = order;
-        Some(Word::Parts(self.round, copies, shown))
+        self.project.clone_from(&editor.project);
+        Some(Word::Parts { round: self.round, project: self.project.clone(), copies, shown })
     }
 
     fn tell_change(&mut self, part: &Part) -> Option<Change> {
@@ -196,7 +195,10 @@ impl Mirror {
     pub fn hear(&mut self, editor: &mut Editor, word: Word) -> Option<Word> {
         match word {
             Word::Hello => self.begin_again(self.round + 1),
-            Word::Parts(round, copies, shown) => self.take_parts(editor, round, copies, shown),
+            Word::Parts { round, project, copies, shown } => {
+                editor.project = project;
+                self.take_parts(editor, round, copies, shown);
+            }
             Word::Change(change) => self.take_change(editor, change),
             Word::Please(_) | Word::Say(_) => return Some(word),
         }
@@ -220,7 +222,7 @@ impl Mirror {
             editor.mirror(copy);
             editor.move_part(id, at);
             // What was changed here meanwhile is told as usual.
-            if let Some(part) = editor.parts().iter().find(|part| part.id() == id && is_whole) {
+            if let Some(part) = editor.get(id).filter(|_| is_whole) {
                 self.known.insert(id, Known::of(part));
             }
         }
@@ -244,7 +246,7 @@ impl Mirror {
         self.heard = change.told;
         let id = change.part;
         editor.follow(change, self.is_first);
-        if let Some(part) = editor.parts().iter().find(|part| part.id() == id) {
+        if let Some(part) = editor.get(id) {
             self.known.insert(id, Known::of(part));
         }
     }
@@ -253,31 +255,25 @@ impl Mirror {
 impl Editor {
     /// Takes a part as the first window has it.
     fn mirror(&mut self, copy: Copy) {
-        let Copy { part: id, home, saved, begun, document } = copy;
-        let old = self.parts.iter().position(|part| part.id() == id);
+        let Copy { part: id, filing: Some(filing), document } = copy else { return };
         if let Some(document) = document {
-            let part = Part::new(id, home.clone(), false, document);
-            match old {
+            let part = Part::new(id, filing.home.clone(), false, document);
+            match self.parts.iter().position(|part| part.id() == id) {
                 Some(at) => self.parts[at] = part,
                 None => self.parts.push(part),
             }
         }
-        let Some(part) = self.parts.iter_mut().find(|part| part.id() == id) else { return };
+        let Ok(part) = self.get_mut(id) else { return };
         let old = part.home().key();
-        part.mirror(home, saved, begun);
-        let (file, document) = (part.home().key(), part.document().clone());
-        self.update_library(|library| {
-            if old != file {
-                library.remove(&old);
-            }
-            library.insert(file, document);
-        });
+        part.file_as(filing);
+        self.update_library(|library| library.remove(&old));
+        self.publish(id);
     }
 
     /// Changes a part as the other window did.
     fn follow(&mut self, change: Change, owns_past: bool) {
         let shown = self.part().map(Part::id);
-        let Some(part) = self.parts.iter_mut().find(|part| part.id() == change.part) else { return };
+        let Ok(part) = self.get_mut(change.part) else { return };
         let Ok(applied) = part.document().apply(&spliced(part.document(), &change.splices)) else { return };
         let document = applied.document;
         let name = |at: usize| document.line_at(at).map(|line| line.id());
@@ -286,7 +282,7 @@ impl Editor {
             inside: change.inside.into_iter().filter_map(|(at, inside)| Some((name(at)?, inside))).collect(),
             ..change.points
         };
-        part.drag = None;
+        (part.drag, part.carried) = (None, None);
         if change.splices.is_empty() {
             part.history.select(selection);
             part.version += 1;
@@ -299,8 +295,7 @@ impl Editor {
         }
         // The parts that use it have to see what it says.
         if shown != Some(change.part) {
-            let (file, document) = (part.home().key(), part.document().clone());
-            self.update_library(|library| library.insert(file, document));
+            self.publish(change.part);
         }
     }
 }

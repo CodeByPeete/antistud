@@ -2,6 +2,7 @@ use ldraw::Change;
 use tools::{Select, Selection};
 
 use super::{Action, Command, Done, Group};
+use crate::history::History;
 use crate::{Editor, Problem, Step, Viewing};
 
 pub(super) const COMMANDS: &[Command] = &[
@@ -35,7 +36,7 @@ pub(super) const COMMANDS: &[Command] = &[
 ];
 
 fn travel(editor: &mut Editor, back: bool) -> Result<Done, Problem> {
-    let went = editor.part_mut()?.travel(|history| if back { history.undo() } else { history.redo() });
+    let went = editor.travel(if back { History::undo } else { History::redo })?;
     let nothing = if back { "Nothing to undo" } else { "Nothing to redo" };
     Ok(if went { Done::default() } else { Done::said(nothing) })
 }

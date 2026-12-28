@@ -1,4 +1,4 @@
-use ldraw::{Change, Colour, Document, LineId, Paint, Palette};
+use ldraw::{Change, Colour, Document, LineId, Meaning, Paint, Palette};
 use tools::Select;
 
 use crate::{Editor, Problem, Step};
@@ -54,8 +54,10 @@ impl Editor {
 
 /// The text of a line with another colour. Nothing if it has none or that one already.
 fn coloured(document: &Document, line: LineId, colour: Colour) -> Option<String> {
-    let text = document.line(line)?.text();
-    let start = text.find(|c: char| !c.is_whitespace())?;
+    let line = document.line(line)?;
+    let text = line.text();
+    let before = if matches!(line.meaning(), Meaning::Textured(_)) { text.find("!:")? + 2 } else { 0 };
+    let start = before + text[before..].find(|c: char| !c.is_whitespace())?;
     let after =
         &text[start..].strip_prefix(['1', '2', '3', '4', '5']).filter(|rest| rest.starts_with(char::is_whitespace))?;
     let from = text.len() - after.trim_start().len();

@@ -4,7 +4,16 @@ use ldraw::{Document, Edit, FileKey, Kind, Layer};
 use tools::Select;
 
 use super::{Home, News, Saving, check_name, difference, file_content, renamed, spread};
+use crate::history::{History, Moment};
 use crate::{Editor, Part, PartId, Problem, Step};
+
+/// The file of an open part, and what it said the last time somebody looked.
+#[derive(Clone, Debug)]
+pub struct Filed {
+    pub(crate) part: PartId,
+    pub(crate) home: Home,
+    pub(crate) known: Document,
+}
 
 /// What drafts are called: `draft-1.dat`, `draft-2.dat` and so on.
 const DRAFT: &str = "draft-";
@@ -23,10 +32,12 @@ impl Editor {
         tracing::debug!(?id, lines = document.len(), is_saved, "opened a part");
         self.parts.push(Part::new(id, home, is_saved, document));
         self.show(id);
+        self.publish(id);
         id
     }
 
-    fn find_open(&self, file: &FileKey) -> Option<PartId> {
+    /// The open part of a file.
+    pub fn find_open(&self, file: &FileKey) -> Option<PartId> {
         self.parts.iter().find(|part| part.file() == Some(file)).map(Part::id)
     }
 
@@ -41,20 +52,18 @@ impl Editor {
 
     /// Adds a part that isn't in a file yet and shows it.
     pub fn create(&mut self, home: Home, document: Document) -> Result<PartId, Problem> {
-        self.check_free(&home)?;
-        let file = home.key();
-        self.update_library(|library| library.insert(file, document.clone()));
+        self.check_free(&home, None)?;
         Ok(self.add(home, false, document))
     }
 
-    /// Whether no file of a library or a project has this name.
-    fn check_free(&self, home: &Home) -> Result<(), Problem> {
+    /// Whether no file of a library or a project has this name, except for a part's own one.
+    fn check_free(&self, home: &Home, own: Option<&Home>) -> Result<(), Problem> {
         check_name(home.name())?;
-        let path = home.key().path;
+        let (path, own) = (home.key().path, own.map(Home::key));
         let layers = [Layer::Project, Layer::Unofficial, Layer::Official];
         let is_taken = layers.iter().any(|layer| {
             let file = FileKey { layer: *layer, path: Arc::clone(&path) };
-            self.library().title(&file).is_some() || self.find_open(&file).is_some()
+            self.find_open(&file).is_some() || own.as_ref() != Some(&file) && self.library().title(&file).is_some()
         });
         if is_taken { Err(Problem::NameTaken(home.name().to_owned())) } else { Ok(()) }
     }
@@ -62,45 +71,85 @@ impl Editor {
     /// The first draft name that nobody uses.
     pub(crate) fn free_draft(&self) -> Option<Home> {
         let homes = (1..=1000).map(|number| Home::new(Layer::Project, Kind::Part, &format!("{DRAFT}{number}.dat")));
-        homes.into_iter().find(|home| self.check_free(home).is_ok())
+        homes.into_iter().find(|home| self.check_free(home, None).is_ok())
     }
 
-    fn open_part(&mut self, id: PartId) -> Result<&mut Part, Problem> {
+    pub(crate) fn get_mut(&mut self, id: PartId) -> Result<&mut Part, Problem> {
         self.parts.iter_mut().find(|part| part.id() == id).ok_or(Problem::NoPart)
     }
 
-    /// Gives a part another name or place. Its header follows, and its file as soon as it is saved.
+    /// Lets the parts that use another one see what it says.
+    pub(crate) fn publish(&mut self, id: PartId) {
+        if let Some(part) = self.get(id) {
+            let (file, document) = (part.home().key(), part.document().clone());
+            self.update_library(|library| library.insert(file, document));
+        }
+    }
+
+    /// Gives a part another name or place, as a step that can be undone. Its header follows, and its file as soon as it
+    /// is saved.
     pub fn rename(&mut self, id: PartId, home: Home) -> Result<(), Problem> {
-        let part = self.open_part(id)?;
-        let (old, file) = (part.home().key(), home.key());
-        // Some systems take names that differ only in capitals for the same file.
-        if file == old {
+        let part = self.get(id).ok_or(Problem::NoPart)?;
+        if home == *part.home() {
             return Ok(());
         }
-        // An own version of a library's file may have its name.
-        if file.path != old.path {
-            self.check_free(&home)?;
+        let (old, new) = (part.home().key(), home.key());
+        // Some systems take names that differ only in capitals for the same file.
+        if new == old {
+            return Err(Problem::NameTaken(home.name().to_owned()));
         }
-        let part = self.open_part(id)?;
+        // An own version of a library's file may have its name.
+        if new.path != old.path {
+            self.check_free(&home, part.saved())?;
+        }
+        let part = self.get_mut(id)?;
         let edit = renamed(part.document(), home.kind(), home.name());
+        let document = part.document().apply(&edit).map_or_else(|_| part.document().clone(), |new| new.document);
+        let selection = part.selection().clone();
         part.move_to(home);
-        // The file of another layer stays there and says what it said.
-        let left = part.saved().filter(|saved| saved.layer != file.layer).and_then(|_| part.saved_document()).cloned();
-        self.edit_part(id, &edit, Step::New)?;
-        let document = self.open_part(id)?.document().clone();
-        self.update_library(|library| {
-            match left {
-                Some(document) => library.insert(old, document),
-                None => library.remove(&old),
-            }
-            library.insert(file, document);
-        });
+        part.change(Moment { document, selection }, Step::New);
+        self.note_moved(id, &old);
         Ok(())
+    }
+
+    /// Lets others find a part where it is now, and no longer where it was.
+    fn note_moved(&mut self, id: PartId, old: &FileKey) {
+        let Some(part) = self.get(id).filter(|part| part.file() != Some(old)) else { return };
+        // The file of another layer stays there and says what it said.
+        let left = part.saved().filter(|saved| saved.key() == *old && saved.layer != part.home().layer);
+        let left = left.and_then(|_| part.saved_document()).cloned();
+        self.update_library(|library| match left {
+            Some(document) => library.insert(old.clone(), document),
+            None => library.remove(old),
+        });
+        self.publish(id);
+    }
+
+    /// Takes back the last step of the shown part, or makes it again. Says whether there was one.
+    pub(crate) fn travel(&mut self, go: fn(&mut History) -> bool) -> Result<bool, Problem> {
+        let part = self.part_mut()?;
+        let (id, old, went) = (part.id(), part.home().key(), part.travel(go));
+        let home = part.history.home().clone();
+        // Somebody else may have the name that it had then.
+        if home.key() != old && self.check_free(&home, self.shown()?.saved()).is_ok() {
+            self.part_mut()?.move_to(home);
+            self.note_moved(id, &old);
+        }
+        Ok(went)
+    }
+
+    /// Lets a part be as its file, which can be undone.
+    pub fn revert(&mut self, id: PartId) -> Result<(), Problem> {
+        let part = self.get(id).ok_or(Problem::NoPart)?;
+        let saved = part.saved().cloned().zip(part.saved_document().cloned());
+        let (home, document) = saved.ok_or(Problem::Nothing("saved version"))?;
+        self.rename(id, home)?;
+        self.replace(id, &document)
     }
 
     /// Opens a copy of a part under another name. The part itself stays as it is.
     pub fn copy_as(&mut self, id: PartId, home: Home) -> Result<PartId, Problem> {
-        let document = self.open_part(id)?.document().clone();
+        let document = self.get_mut(id)?.document().clone();
         let edit = renamed(&document, home.kind(), home.name());
         let document = document.apply(&edit).map(|applied| applied.document).unwrap_or(document);
         self.create(home, document)
@@ -111,13 +160,16 @@ impl Editor {
         let active = self.active;
         self.active = self.parts.iter().position(|part| part.id() == id).ok_or(Problem::NoPart)?;
         let result = self.edit(edit, Select::Same, step);
+        if self.active != active {
+            self.publish(id);
+        }
         self.active = active;
         result
     }
 
     /// Lets a part say what another document says, as one step that can be undone.
     pub fn replace(&mut self, id: PartId, document: &Document) -> Result<(), Problem> {
-        let edit = difference(self.open_part(id)?.document(), document);
+        let edit = difference(self.get_mut(id)?.document(), document);
         self.edit_part(id, &edit, Step::New)
     }
 
@@ -138,16 +190,12 @@ impl Editor {
             if known.as_ref() == Some(&document) {
                 continue;
             }
-            match (self.find_open(&file), known) {
-                (Some(open), _) => self.replace(open, &document)?,
-                (None, Some(known)) => {
-                    let open = self.add(home, true, known);
-                    self.replace(open, &document)?;
-                }
-                (None, None) if makes_new => drop(self.add(home, false, document.clone())),
-                (None, None) => continue,
+            let open = self.find_open(&file);
+            match open.or_else(|| known.map(|known| self.add(home.clone(), true, known))) {
+                Some(open) => self.replace(open, &document)?,
+                None if makes_new => drop(self.add(home, false, document)),
+                None => continue,
             }
-            self.update_library(|library| library.insert(file, document));
             changed += 1;
         }
         self.show(id);
@@ -186,65 +234,80 @@ impl Editor {
 
     /// What has to be written so that the file of a part has what the part says now.
     pub fn saving(&self, id: PartId) -> Option<Saving> {
-        let part = self.parts.iter().find(|part| part.id() == id)?;
-        let saved = part.saved();
-        let is_there = saved == Some(part.home());
+        let part = self.get(id)?;
+        let known = part.saved().cloned().zip(part.saved_document().cloned());
         Some(Saving {
             part: id,
             home: part.home().clone(),
-            // In another layer it is a version of its own.
-            old: saved.filter(|old| !is_there && old.layer == part.home().layer).cloned(),
             document: part.document().clone(),
-            known: part.saved_document().filter(|_| is_there).cloned(),
+            // In another layer it is a version of its own.
+            known: known.filter(|(saved, _)| saved.layer == part.home().layer),
+            replaced: Vec::new(),
         })
     }
 
     /// Notes that a part was written.
     pub fn note_written(&mut self, saving: &Saving) {
-        if let Some(part) = self.parts.iter_mut().find(|part| part.id() == saving.part) {
-            part.note_saved(saving.home.clone(), saving.document.clone());
+        self.note_saved(saving.part, saving.home.clone(), saving.document.clone());
+    }
+
+    /// Notes which file a part has, and what it says.
+    pub fn note_saved(&mut self, id: PartId, home: Home, document: Document) {
+        if let Ok(part) = self.get_mut(id) {
+            part.note_saved(home, document);
         }
     }
 
-    /// Notes that the file of a part has this content now.
-    pub fn note_saved(&mut self, id: PartId, document: Document) {
-        if let Some(part) = self.parts.iter_mut().find(|part| part.id() == id) {
-            part.note_saved(part.home().clone(), document);
+    /// Notes that a part has no file any more, so that all of it has to be saved.
+    pub fn note_gone(&mut self, id: PartId) {
+        if let Ok(part) = self.get_mut(id) {
+            part.note_gone();
         }
+    }
+
+    /// The files of all open parts that anybody may change, for [`Shelves::changed`](super::Shelves::changed).
+    pub fn filed(&self) -> Vec<Filed> {
+        let filed = self.parts.iter().filter_map(|part| {
+            let home = part.saved().filter(|home| home.layer != Layer::Official)?.clone();
+            Some(Filed { part: part.id(), home, known: part.saved_document()?.clone() })
+        });
+        filed.collect()
     }
 
     /// Takes what the file of a part says now, after another program may have changed it. A part with changes of its own
-    /// keeps them, and saving asks what to do. Without a file it isn't saved any more. Says whether both changed.
-    pub fn note_file(&mut self, id: PartId, there: Option<&Document>) -> Result<bool, Problem> {
-        let part = self.open_part(id)?;
+    /// keeps them, and saving asks what to do. Without a file it isn't saved any more. Says whether something of the
+    /// part isn't in the file. If the part was saved since somebody looked, the news is old and means nothing.
+    pub fn note_file(&mut self, file: &Filed, there: Option<&Document>) -> Result<bool, Problem> {
+        let part = self.get_mut(file.part)?;
+        let is_same = part.saved_document().is_some_and(|known| known.is_same(&file.known));
+        if part.saved() != Some(&file.home) || !is_same {
+            return Ok(false);
+        }
         let Some(there) = there else {
             part.note_gone();
             return Ok(true);
         };
-        if part.saved_document().is_none_or(|known| file_content(known) == file_content(there)) {
+        if file_content(&file.known) == file_content(there) {
             return Ok(false);
         }
         if part.is_changed() {
             return Ok(true);
         }
-        self.replace(id, there)?;
-        let part = self.open_part(id)?;
-        part.note_saved(part.home().clone(), part.document().clone());
+        self.replace(file.part, there)?;
+        let part = self.get_mut(file.part)?;
+        part.note_saved(file.home.clone(), part.document().clone());
         Ok(false)
     }
 
-    /// Notes what is new and what is gone in the folders, and that the content of all files that anybody may write has
-    /// to be read again. Open parts keep what they say.
-    pub fn note_news(&mut self, news: &News, layers: &[Layer]) {
+    /// Notes what is new, gone or different in the folders. Open parts keep what they say.
+    pub fn note_news(&mut self, news: &News) {
         let open: Vec<(FileKey, Document)> =
             self.parts.iter().map(|part| (part.home().key(), part.document().clone())).collect();
         self.update_library(|library| {
             news.gone.iter().for_each(|file| library.remove(file));
-            news.new.iter().for_each(|file| library.list(file.clone()));
-            let old: Vec<FileKey> =
-                library.contents().map(|(file, _)| file).filter(|file| layers.contains(&file.layer)).cloned().collect();
-            old.iter().for_each(|file| library.unload(file));
-            open.into_iter().for_each(|(file, document)| library.insert(file, document));
+            news.new.iter().for_each(|(file, title)| library.list_titled(file.clone(), Arc::clone(title)));
+            let known = news.rewritten.iter().cloned().chain(open);
+            known.for_each(|(file, document)| library.insert(file, document));
         });
     }
 }

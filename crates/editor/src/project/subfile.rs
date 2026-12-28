@@ -39,6 +39,15 @@ pub fn extract(
     for at in chosen.iter().filter(|at| **at != last) {
         taken.extend((at + 1..last).take_while(|next| !draws(*next)));
     }
+    // What turns a line inside out goes wherever that line goes.
+    for at in (0..all.len()).filter(|at| matches!(all[*at].meaning(), Meaning::InvertNext)) {
+        let next = (at + 1..all.len()).find(|next| !matches!(all[*next].meaning(), Meaning::Blank));
+        match next.filter(|next| draws(*next)) {
+            Some(next) if chosen.contains(&next) => drop(taken.insert(at)),
+            Some(_) => drop(taken.remove(&at)),
+            None => {}
+        }
+    }
     let facing = all.iter().find_map(|line| match line.meaning() {
         Meaning::Facing(facing) => facing.clockwise.filter(|_| facing.certified != Some(false)),
         _ => None,
@@ -64,7 +73,8 @@ pub fn extract(
 
 /// A block that `0 !LPE INLINE` opened.
 struct Open {
-    reference: Reference,
+    /// What it is made from. Nothing if that can't be read, here or in a block inside of it.
+    reference: Option<Reference>,
     lines: Vec<String>,
     /// Whether it says that it is a basic form.
     is_form: bool,
@@ -72,12 +82,12 @@ struct Open {
 
 /// Turns every block between `0 !LPE INLINE` and `0 !LPE INLINE_END` back into the file it was made from. Blocks may
 /// be inside of others. The answer has the place in a library and the content of each; blocks whose first line can't
-/// be used are left out, and their numbers follow.
+/// be used are left out together with those around them, and the numbers of these lines follow.
 pub fn spread(part: &Document) -> (Vec<(String, Document)>, Vec<usize>) {
     let (mut files, mut wrong) = (Vec::new(), Vec::new());
     let mut open: Vec<Open> = Vec::new();
     let close = |open: &mut Vec<Open>, files: &mut Vec<(String, Document)>| {
-        let Some(Open { reference, lines, is_form }) = open.pop() else { return };
+        let Some(Open { reference: Some(reference), lines, is_form }) = open.pop() else { return };
         let name = reference.name.replace('\\', "/");
         let is_form = is_form || ["48/", "8/"].iter().any(|folder| name.starts_with(folder));
         let kind = if is_form { Kind::Primitive } else { Kind::Part };
@@ -88,25 +98,23 @@ pub fn spread(part: &Document) -> (Vec<(String, Document)>, Vec<usize>) {
         match &words[..] {
             ["0", "!LPE", "INLINE", "1", rest @ ..] => {
                 let line = Document::parse(&format!("1 {}", rest.join(" ")));
-                let Some(Meaning::Reference(reference)) = line.line_at(0).map(|line| line.meaning()) else {
+                let reference = line.references().next().cloned();
+                if reference.is_none() {
                     wrong.push(at + 1);
-                    continue;
-                };
-                if let Some(outer) = open.last_mut()
-                    && let Some(back) = outer.reference.placement.inverse()
+                    open.iter_mut().for_each(|outer| outer.reference = None);
+                } else if let Some(outer) = open.last_mut()
+                    && let Some(place) = &outer.reference
+                    && let Some(text) = line.line_at(0).and_then(|line| back_in_place(line.meaning(), place))
                 {
-                    let same = reference.colour == outer.reference.colour;
-                    let colour = if same { Colour::MAIN } else { reference.colour };
-                    let placement = back * reference.placement;
-                    outer.lines.push(Reference { colour, placement, name: reference.name.clone() }.to_string());
+                    outer.lines.push(text);
                 }
-                open.push(Open { reference: (**reference).clone(), lines: Vec::new(), is_form: false });
+                open.push(Open { reference, lines: Vec::new(), is_form: false });
             }
             ["0", "!LPE", "INLINE_END"] => close(&mut open, &mut files),
             _ => {
                 if let Some(block) = open.last_mut() {
                     block.is_form |= Kind::of_header(line.text()).is_some_and(Kind::is_primitive);
-                    let text = back_in_place(line.meaning(), &block.reference);
+                    let text = block.reference.as_ref().and_then(|place| back_in_place(line.meaning(), place));
                     block.lines.push(text.unwrap_or_else(|| line.text().to_owned()));
                 }
             }
@@ -136,6 +144,7 @@ fn back_in_place(meaning: &Meaning, reference: &Reference) -> Option<String> {
             let inner = Reference { colour: colour(inner.colour), placement, name: inner.name.clone() };
             Some(inner.to_string())
         }
+        Meaning::Textured(inner) => Some(format!("0 !: {}", back_in_place(inner, reference)?)),
         _ => None,
     }
 }

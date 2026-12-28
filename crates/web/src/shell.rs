@@ -46,9 +46,8 @@ pub fn Shell() -> Element {
         event.prevent_default();
         let Some(event) = event.downcast::<web_sys::DragEvent>().cloned() else { return };
         spawn_local(async move {
-            match device::dropped(&event).await {
-                Ok(files) => app.open_given(&files).await,
-                Err(error) => app.fail(device::failure(&error)),
+            if let Some(files) = app.report(device::dropped(&event).await) {
+                app.open_given(&files).await;
             }
         });
     };
@@ -193,7 +192,7 @@ fn Top() -> Element {
 fn whole_path(app: App, home: &Home) -> String {
     match home.layer {
         Layer::Beside => home.path.clone(),
-        Layer::Project => format!("{}/{}", app.settings.read().project, home.path),
+        Layer::Project => format!("{}/{}", app.editor.read().project, home.path),
         Layer::Unofficial => format!("Unofficial parts/{}", home.path),
         Layer::Official => format!("Official parts/{}", home.path),
     }

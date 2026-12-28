@@ -1,7 +1,8 @@
 use dioxus::prelude::*;
 
+use super::Modal;
 use crate::app::{Overlay, use_app};
-use crate::controls::{Beside, Icon, focus_beside};
+use crate::controls::{Icon, walk_rows};
 
 /// What can be done with files, and with the program itself. A gap is `""`.
 const ITEMS: &[&str] =
@@ -22,23 +23,8 @@ pub fn Menu() -> Element {
             (id, editor::commands().find(|command| command.id == id))
         })
         .collect();
-    let press = move |event: KeyboardEvent| {
-        let step = match event.key() {
-            Key::Escape => {
-                event.prevent_default();
-                return app.overlay.set(None);
-            }
-            Key::ArrowDown => Beside::After,
-            Key::ArrowUp => Beside::Before,
-            _ => return,
-        };
-        event.prevent_default();
-        event.stop_propagation();
-        focus_beside(step);
-    };
     rsx! {
-        div { class: "behind", onclick: move |_| app.overlay.set(None) }
-        div { class: "popover menu", role: "menu", aria_label: "Menu", onkeydown: press,
+        Modal { class: "popover menu", label: "Menu", role: "menu", is_fleeting: true,
             for (at , (id , command)) in items.into_iter().enumerate() {
                 if let Some(command) = command {
                     button {
@@ -46,11 +32,7 @@ pub fn Menu() -> Element {
                         class: "row",
                         role: "menuitem",
                         disabled: !command.is_ready(&editor),
-                        onmounted: move |event| async move {
-                            if at == 0 {
-                                drop(event.set_focus(true).await);
-                            }
-                        },
+                        onkeydown: walk_rows,
                         onclick: move |_| {
                             if app.overlay.peek().as_ref() == Some(&Overlay::Menu) {
                                 app.overlay.set(None);

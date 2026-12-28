@@ -1,8 +1,8 @@
 // Opens a file from the browser's own storage, types, selects, drags, adds edges, undoes and saves.
-async (page, url, pictures) => {
+async (page, url, pictures, start) => {
   const out = []; const shot = (name) => page.screenshot({ path: `${pictures}/${name}.png` });
   page.on('pageerror', (e) => out.push('ERR ' + e.message)); page.on('console', (m) => m.type() === 'error' && out.push('ERR ' + m.text().slice(0, 300)));
-  await page.goto(url); await page.waitForTimeout(1500);
+  await start();
   const cube = '0 Test cube\n0 Name: cube.dat\n0 BFC CERTIFY CCW\n4 4 -20 0 -20 20 0 -20 20 0 20 -20 0 20\n4 14 -20 0 20 20 0 20 20 24 20 -20 24 20\n4 1 20 0 20 20 0 -20 20 24 -20 20 24 20\n4 2 20 0 -20 -20 0 -20 -20 24 -20 20 24 -20\n4 16 -20 0 -20 -20 0 20 -20 24 20 -20 24 -20\n4 16 -20 24 20 20 24 20 20 24 -20 -20 24 -20';
   await page.evaluate(async (text) => {
     const root = await navigator.storage.getDirectory(); const file = await root.getFileHandle('cube.dat', { create: true });
