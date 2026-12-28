@@ -315,9 +315,15 @@ fn Pictures(
     rsx! {
         div {
             class: "pictures",
-            onpointerdown: move |event| {
+            // Or the browser scrolls with this button. Without its `pointerdown` there would be no `mouseup` either, where
+            // the page stops the browser from pasting.
+            onmousedown: move |event| {
                 if event.trigger_button() == Some(MouseButton::Auxiliary) {
                     event.prevent_default();
+                }
+            },
+            onpointerdown: move |event| {
+                if event.trigger_button() == Some(MouseButton::Auxiliary) {
                     let point = event.client_coordinates();
                     turned_from.set(Some((point.x, point.y)));
                 }
