@@ -1,0 +1,211 @@
+{
+  "version": "1",
+  "date": "2026-12-28T00:24:08+00:00",
+  "model": "claude-opus-5-6",
+  "sessionId": "7183c210-db41-4c8b-abc7-2355db6db3f1",
+  "references": [
+    "ARCHITECTURE.md",
+    ".agentfiles/building.md",
+    ".agentfiles/verify/README.md",
+    "commits af58c55..a0dc74e"
+  ],
+  "objective": "Clean pass over e98a2d9..af58c55, the text side of the editor: far fewer production lines and simpler designs with the same behaviour, and every real bug fixed.",
+  "changes": [
+    {
+      "path": ".agentfiles/verify/README.md",
+      "action": "modified"
+    },
+    {
+      "path": ".agentfiles/verify/walks/looks.js",
+      "action": "modified"
+    },
+    {
+      "path": ".agentfiles/verify/walks/problems.js",
+      "action": "modified"
+    },
+    {
+      "path": ".agentfiles/verify/walks/text.js",
+      "action": "modified"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "action": "modified"
+    },
+    {
+      "path": "crates/cli/src/desk.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/cli/src/main.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/cli/tests/files.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/editor/src/command.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/src/command/text.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/src/completion.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/src/editor.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/src/lib.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/src/part.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/src/search.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/src/text.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/editor/tests/text.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/check.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/document.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/facts.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/header.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/inline.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/issue.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/lib.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/parse.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/repair.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/solid.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/src/table.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/ldraw/src/words.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/tests/check.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/tests/document.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/ldraw/tests/inline.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/tools/src/sort.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/tools/tests/sort.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/js/text.js",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/shell.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/text.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/text/finder.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/text/header.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/text/lines.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/src/text/looks.rs",
+      "action": "added"
+    },
+    {
+      "path": "crates/web/src/text/problems.rs",
+      "action": "modified"
+    },
+    {
+      "path": "crates/web/style/text.css",
+      "action": "modified"
+    },
+    {
+      "path": ".agentfiles/reports/text-clean-pass/build.json",
+      "action": "added"
+    }
+  ],
+  "assumptions": [
+    "Lines are counted without blank lines and comments, over the files in scope and those of other owners that the changes touched.",
+    "After a change that takes the line of the text cursor away, commands work on the line where the text shows the cursor.",
+    "What a tool would write isn't checked yet, so lines that it changes carry no marks in the preview."
+  ],
+  "limitations": [
+    "7,265 lines became 6,750 (-7 %), fixes included. Both reviews saw about 10 % as the honest limit without packing code tighter.",
+    "Left: with several cursors, commands act on the main one.",
+    "Left: moving the cursor starts a tool that is tried out again.",
+    "Left: Ctrl+Z in a field that isn't part of the header undoes the part, not the typing.",
+    "Left: 'In selection' of the search keeps its line numbers when lines are added above.",
+    "Left: smaller gaps for screen readers in the text place.",
+    "Left: conditional lines with the same ends and other control points count as copies, as in the original.",
+    "Left: each repair of a constant or a header line reads the part again, which takes seconds only with thousands of them.",
+    "The toast of a single repair says '1 problem fixed' as the command does, not 'Problem fixed'.",
+    "A clean checkout needs `npm ci` in crates/web: node_modules is tracked in part, but @codemirror/autocomplete is ignored.",
+    "Not tried: Firefox, Safari, touch, input methods for other alphabets, a real screen reader."
+  ],
+  "status": "done",
+  "summary": "Kinds of issues, header fields and text commands are tables; the page asks Rust how a line looks; one rule for each line in an Edit. 42 bugs fixed, most with regression tests or walk checks. All tests pass with the ignored ones, both clippys without a warning, walks text (61), problems (46) and looks (33) answer only ok in WebGPU and WebGL. 693 recorded parts give the same results as before apart from the intended fixes. Page speed is unchanged; checks of repeated lines, of inverted references and typing in parts with direct colours are faster."
+}
