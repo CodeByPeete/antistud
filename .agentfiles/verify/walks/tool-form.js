@@ -2,7 +2,7 @@
 // selected.
 // proves: INT-358 DLG-004 DLG-006 GEA-160 GEB-036A GEB-047B
 async (page, url, pictures, start) => {
-  const { same: is, openFile, shot: picture, done } = await start(); const shot = (name) => picture(`form-${name}`);
+  const { same: is, openFile, pasted, shot: picture, done } = await start(); const shot = (name) => picture(`form-${name}`);
   const part = '0 Test\n2 4 0 0 0 1 0 0\n2 2 0 0 0 0 1 0\n4 16 -20 0 -20 -20 0 20 20 0 20 20 0 -20\n4 16 -20 0 -20 20 0 -20 20 20 -20 -20 20 -20';
   await openFile('form.dat', part);
   const tool = async (name) => { await page.getByRole('tab', { name: 'Tools' }).click(); const back = page.getByRole('button', { name: 'All tools' }); if (await back.count()) await back.click(); await page.locator('.right').getByRole('button', { name, exact: true }).click(); await page.waitForTimeout(400); };
@@ -28,12 +28,11 @@ async (page, url, pictures, start) => {
   await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
 
   // axes from the selected lines, and a text to take along
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.locator('.cm-line').nth(1).click(); await page.keyboard.press('Shift+ArrowDown'); await page.waitForTimeout(200);
   await tool('Slanted matrix'); await shot('slant');
   is('axes', [await page.locator('.xyz input').evaluateAll((all) => all.map((one) => one.value).join(' '))], ['0 0 0 1 0 0 0 0 0 0 1 0']);
   await page.getByRole('button', { name: 'Copy' }).click(); await page.waitForTimeout(200);
-  is('copied', await page.evaluate(() => navigator.clipboard.readText()), '1 16 .5 .5 0 .5 0 0 0 .5 0 0 0 1 ');
+  is('copied', await pasted(), '1 16 .5 .5 0 .5 0 0 0 .5 0 0 0 1 ');
 
   // a place, dragged by its letter, from the handles, and for the handles
   await page.locator('.cm-line').nth(3).click(); await page.waitForTimeout(200);

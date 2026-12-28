@@ -55,6 +55,12 @@
       }, [name, content]);
       await page.keyboard.press('Control+o'); await page.getByRole('tab', { name, exact: true }).waitFor();
     },
+    // Pastes lines over the whole text.
+    write: async (...lines) => {
+      await page.evaluate((text) => { const place = document.body.appendChild(Object.assign(document.createElement('textarea'), { id: 'copied', value: text })); place.select(); }, lines.join('\n'));
+      await page.keyboard.press('Control+c'); await page.evaluate(() => document.getElementById('copied').remove());
+      await page.locator('.cm-line').first().click(); await page.keyboard.press('Control+a'); await page.keyboard.press('Control+v');
+    },
     // What was copied, as somebody gets it who pastes it.
     pasted: async () => {
       await page.evaluate(() => document.body.appendChild(Object.assign(document.createElement('textarea'), { id: 'pasted' })).focus());

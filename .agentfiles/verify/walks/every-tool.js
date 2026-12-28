@@ -54,7 +54,7 @@ async (page, url, pictures, start) => {
   const right = page.locator('.right'); const line = (n) => page.locator('.cm-line').nth(n);
   for (const [tool, part, [first, last], settings, wanted, seen] of rows) {
     if (seen) await table.run(seen);
-    await line(0).click(); await page.keyboard.press('Control+a'); await page.keyboard.insertText(['0 Tools', ...part].join('\n')); await page.waitForTimeout(150);
+    await table.write('0 Tools', ...part); await page.waitForTimeout(150);
     await line(first).click(); for (let n = first; n < last; n++) await page.keyboard.press('Shift+ArrowDown'); await page.waitForTimeout(150);
     const back = page.getByRole('button', { name: 'All tools' }); if (await back.count()) await back.click();
     await right.getByRole('button', { name: tool, exact: true }).click(); await page.waitForTimeout(150);
@@ -71,7 +71,7 @@ async (page, url, pictures, start) => {
 
   // What a tool would do follows every value, and leaves the part alone.
   const shown = async () => (await line(1).innerText()).trim(); const choose = async (tool) => { await right.getByRole('button', { name: tool, exact: true }).click(); await table.soon(300); };
-  await line(0).click(); await page.keyboard.press('Control+a'); await page.keyboard.insertText(['0 Tools', ...rows.find(([tool]) => tool === 'Smooth')[1]].join('\n')); await table.soon(200); await page.keyboard.press('Control+a'); await table.soon();
+  await table.write('0 Tools', ...rows.find(([tool]) => tool === 'Smooth')[1]); await table.soon(200); await page.keyboard.press('Control+a'); await table.soon();
   await choose('Smooth'); const seenAs = [];
   for (const strength of ['1', '.25', '-1']) { await right.getByRole('textbox', { name: 'Strength', exact: true }).fill(strength); await table.soon(300); seenAs.push(await shown()); await table.shot(`smooth-${strength}`); }
   table.same('smoothed as strongly as the form says', seenAs, ['3 16 0 0 0 20 0 0 0 0 20', '3 16 0 -6 0 20 0 0 0 0 20', '3 16 0 -16 0 20 0 0 0 0 20']);
