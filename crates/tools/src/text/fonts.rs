@@ -2,7 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
 
-use mesh::plane::{Flat, bends, bounds, straighten};
+use mesh::Vector;
+use mesh::plane::{bends, bounds, straighten};
 use serde::{Deserialize, Serialize};
 use skrifa::font::name::NameId;
 use skrifa::{DrawMemory, Font, PathSink, ScaleError, ScalerFont};
@@ -61,12 +62,12 @@ impl Fonts {
     }
 }
 
+/// The font with this full name in a file, or the first one. Fonts without outlines, which only have pictures, don't count.
 fn read(name: &str, file: &Arc<[u8]>) -> Option<Font> {
     let file: Arc<dyn AsRef<[u8]> + Send + Sync> = Arc::new(file.clone());
-    let first = Font::new(file.clone(), 0).filter(|font| font.num_glyphs() > 0)?;
-    let mut others = (0..).map_while(|index| Font::new(file.clone(), index));
-    let is_wanted = |font: &Font| full_name(font).is_some_and(|full| full == name);
-    others.find(is_wanted).or(Some(first))
+    let can_draw = |font: &Font| ScalerFont::unhinted(font.clone(), None).outline_source().is_some();
+    let fonts = || (0..).map_while(|index| Font::new(file.clone(), index)).filter(can_draw);
+    fonts().find(|font| full_name(font).is_some_and(|full| full == name)).or_else(|| fonts().next())
 }
 
 fn full_name(font: &Font) -> Option<String> {
@@ -76,7 +77,7 @@ fn full_name(font: &Font) -> Option<String> {
 /// A letter at its place in a line of text that begins at 0. Y goes down.
 pub(super) struct Letter {
     /// Its closed outlines, which consist of straight lines. What they go around in sum is filled.
-    pub outlines: Vec<Vec<Flat>>,
+    pub outlines: Vec<Vec<Vector>>,
     /// How high it is, including the bends of its curves.
     pub height: f64,
 }
@@ -99,14 +100,8 @@ pub(super) fn letters(
         }
         // The original has whole steps between letters, as on a screen.
         from += f64::from(font.glyph_metrics().scaled_f32(size as f32).h_advance(glyph)).round();
-        let [[_, highest], [_, lowest]] = bounds(pen.outlines.iter().flatten().chain(&pen.bends));
-        for outline in &mut pen.outlines {
-            outline.dedup();
-            if outline.len() > 1 && outline.first() == outline.last() {
-                outline.pop();
-            }
-        }
-        Ok(Letter { outlines: pen.outlines, height: (lowest - highest).max(0.0) })
+        let [highest, lowest] = bounds(pen.outlines.iter().flatten().chain(&pen.bends));
+        Ok(Letter { outlines: pen.outlines, height: (lowest[1] - highest[1]).max(0.0) })
     })
 }
 
@@ -114,16 +109,16 @@ pub(super) fn letters(
 struct Pen {
     from: f64,
     flatness: f64,
-    outlines: Vec<Vec<Flat>>,
+    outlines: Vec<Vec<Vector>>,
     /// The place of the pen, then the points of the curve it draws.
-    curve: Vec<Flat>,
+    curve: Vec<Vector>,
     /// Where curves turn from up to down or back.
-    bends: Vec<Flat>,
+    bends: Vec<Vector>,
 }
 
 impl Pen {
     fn draw(&mut self, points: &[[f32; 2]]) {
-        self.curve.extend(points.iter().map(|[x, y]| [self.from + f64::from(*x), -f64::from(*y)]));
+        self.curve.extend(points.iter().map(|[x, y]| Vector([self.from + f64::from(*x), -f64::from(*y), 0.0])));
         self.bends.extend(bends(&self.curve));
         if let Some(outline) = self.outlines.last_mut() {
             straighten(&self.curve, self.flatness, outline);

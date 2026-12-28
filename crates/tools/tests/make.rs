@@ -610,7 +610,7 @@ impl Picture {
         let mut sides: BTreeMap<(String, [String; 2]), i32> = BTreeMap::new();
         for line in text.lines().filter(|line| line.starts_with('3')) {
             let words: Vec<&str> = line.split_whitespace().collect();
-            let corners = [2, 5, 8].map(|at| [words[at], words[at + 1]].map(|word| number(word).to_f64()));
+            let corners = [2, 5, 8].map(|at| Vector([words[at], words[at + 1], "0"].map(|word| number(word).to_f64())));
             assert!(mesh::plane::area(&corners) <= 0.0, "a triangle turns its back: {line}");
             for at in 0..3 {
                 let [from, to] =
@@ -703,7 +703,9 @@ fn texts() {
 fn a_text_needs_letters_and_a_font_that_is_there() {
     let built_in = "0 !LPE Font         : JetBrains Mono Regular";
     assert!(added("text", &[("text", " A ")], &[]).unwrap().0.text().contains(built_in));
-    assert!(matches!(added("text", &[("text", " ")], &[]), Err(Refusal::Impossible(_))));
+    for nothing in [[("text", " "), ("height", "100")], [("text", "A"), ("height", "0.0001")]] {
+        assert!(matches!(added("text", &nothing, &[]), Err(Refusal::Impossible(_))), "{nothing:?}");
+    }
     let wrong = |setup: &[(&str, &str)]| match added("text", setup, &[]) {
         Err(Refusal::Setting(wrong)) => wrong.id,
         other => panic!("{:?}", other.map(|_| ())),
@@ -729,14 +731,19 @@ fn triangles_of_crossing_outlines_have_an_area() {
     }
 }
 
-/// The finest curves of a long text would be tens of millions of corners. Nobody waits for them to be refused.
+/// The time to write a text grows with its corners, not with their square. The finest curves of a long text would be tens
+/// of millions of corners. Nobody waits for them to be refused.
 #[test]
 #[ignore = "needs a release build"]
-fn texts_that_are_too_fine_are_refused_quickly() {
-    let start = std::time::Instant::now();
-    let setup = [("text", &*"abcdefg@&%".repeat(100)), ("size", "1000"), ("flatness", "0")];
-    assert!(matches!(added("text", &setup, &[]), Err(Refusal::Impossible(_))));
-    assert!(start.elapsed() < std::time::Duration::from_millis(500), "{:?}", start.elapsed());
+fn fine_texts_are_written_or_refused_quickly() {
+    let within = |milliseconds, text: &str, size| {
+        let start = std::time::Instant::now();
+        let answer = added("text", &[("text", text), ("size", size), ("flatness", "0")], &[]);
+        assert!(start.elapsed() < std::time::Duration::from_millis(milliseconds), "{text:.5}: {:?}", start.elapsed());
+        answer
+    };
+    assert!(within(5000, "@@@@@", "32").is_ok());
+    assert!(matches!(within(500, &"abcdefg@&%".repeat(100), "1000"), Err(Refusal::Impossible(_))));
 }
 
 /// proves: DLG-135
@@ -748,6 +755,11 @@ fn fonts_are_added_by_name() {
     fonts.add("My font", &file[..]).unwrap();
     fonts.add("A font", &file[..]).unwrap();
     assert_eq!(fonts.add("Broken", &file[..100]), Err(Unreadable));
+    // Without its table of outlines a font has at most pictures.
+    let mut pictures = file.to_vec();
+    let table = pictures.windows(4).position(|name| name == b"glyf").unwrap();
+    pictures[table..table + 4].copy_from_slice(b"none");
+    assert_eq!(fonts.add("Pictures", pictures), Err(Unreadable));
     assert_eq!(fonts.names().collect::<Vec<_>>(), ["A font", Fonts::BUILT_IN, "My font"]);
     let input = Input {
         document: &Document::parse(""),

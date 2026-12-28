@@ -3,7 +3,7 @@ mod fonts;
 use decimal::Decimal;
 use ldraw::{Colour, Shape};
 use mesh::Vector;
-use mesh::plane::{Flat, area, bounds, divided, winding};
+use mesh::plane::{area, bounds, regions, winding};
 
 use crate::primitive::made;
 use crate::settings::{Kind, Unit, WrongSetting, choice, settings};
@@ -29,8 +29,6 @@ const BEHIND: Colour = Colour::Direct([0xF2, 0xF2, 0xE5]);
 const LEAST_AREA: f64 = 1e-5;
 /// Places of coordinates.
 const PLACES: i32 = 3;
-/// How many of the smallest steps between coordinates are 1.
-const STEPS: f64 = 1000.0;
 /// More characters or corners than this are refused.
 const CHARACTERS: usize = 1000;
 const CORNERS: usize = 200_000;
@@ -66,38 +64,36 @@ settings! {
 
 impl MakeText {
     /// The triangles of some letters and what is behind them, with the letters so many times larger. Their corners
-    /// count in the smallest steps between coordinates.
-    fn triangles(&self, letters: &[Letter], scale: f64) -> Vec<(Colour, [Flat; 3])> {
+    /// count in the smallest steps between coordinates. Nothing if the letters cross each other too often.
+    fn triangles(&self, letters: &[Letter], scale: f64) -> Option<Vec<(Colour, [Vector; 3])>> {
         let [least, most] = bounds(letters.iter().flat_map(|letter| &letter.outlines).flatten());
-        // Corners count in the smallest steps between coordinates from here on, where all of them are whole numbers.
-        let placed = |corner: Flat| corner.map(|value| (value * scale * STEPS).round());
-        let letters = letters.iter().map(|letter| -> Vec<Vec<Flat>> {
+        let placed = |corner: Vector| corner.map(|value| (value * scale * 10_f64.powi(PLACES)).round());
+        let letters = letters.iter().map(|letter| -> Vec<Vec<Vector>> {
             let outlines = letter.outlines.iter().filter(|outline| area(outline).abs() >= LEAST_AREA);
             outlines.map(|outline| outline.iter().copied().map(placed).collect()).collect()
         });
-        let letters: Vec<_> = letters.collect();
-        if letters.iter().all(Vec::is_empty) {
-            return Vec::new();
+        let letters: Vec<_> = letters.map(|outlines| (bounds(outlines.iter().flatten()), outlines)).collect();
+        if letters.iter().all(|(_, outlines)| outlines.is_empty()) {
+            return Some(Vec::new());
         }
         let margin = self.margin.to_f64() / 100.0;
-        let beyond =
-            |corner: Flat, other: Flat| placed([0, 1].map(|axis| corner[axis] + (corner[axis] - other[axis]) * margin));
-        let [low, high] = [beyond(least, most), beyond(most, least)];
-        let frame = [low, [high[0], low[1]], high, [low[0], high[1]]];
+        let [low, high] =
+            [[least, most], [most, least]].map(|[corner, other]| placed(corner + (corner - other) * margin));
+        let frame = [low, Vector([high[0], low[1], 0.0]), high, Vector([low[0], high[1], 0.0])];
         let behind = (self.background != Background::None).then_some(BEHIND);
-        let outlines = letters.iter().flatten().map(Vec::as_slice);
-        let triangles = divided(outlines.chain(behind.map(|_| &frame[..])));
-        let letters: Vec<_> = letters.iter().map(|outlines| (bounds(outlines.iter().flatten()), outlines)).collect();
-        let coloured = triangles.into_iter().filter_map(|triangle| {
-            let middle = [0, 1].map(|axis| triangle.iter().map(|corner| corner[axis]).sum::<f64>() / 3.0);
-            let is_in = |([least, most], outlines): &([Flat; 2], &Vec<Vec<Flat>>)| {
+        let outlines = letters.iter().flat_map(|(_, outlines)| outlines).map(Vec::as_slice);
+        let coloured = regions(outlines.chain(behind.map(|_| &frame[..])))?.into_iter().flat_map(|region| {
+            // Where outlines cross, only thin triangles can be on another side than they were before the crossing.
+            let largest = region.iter().max_by(|a, b| area(&a[..]).total_cmp(&area(&b[..])));
+            let middle = largest.map_or(Vector::ZERO, |[a, b, c]| (*a + *b + *c) * (1.0 / 3.0));
+            let is_in = |([least, most], outlines): &([Vector; 2], Vec<Vec<Vector>>)| {
                 (0..2).all(|axis| (least[axis]..=most[axis]).contains(&middle[axis]))
                     && outlines.iter().map(|outline| winding(outline, middle)).sum::<i32>() != 0
             };
             let colour = if letters.iter().any(is_in) { Some(self.colour) } else { behind };
-            Some((colour?, triangle))
+            region.into_iter().filter_map(move |triangle| Some((colour?, triangle)))
         });
-        coloured.collect()
+        Some(coloured.collect())
     }
 }
 
@@ -116,13 +112,14 @@ impl Operation for MakeText {
             return Err(WrongSetting { id: "text".into() }.into());
         }
         let font = input.fonts.get(&self.font).ok_or_else(|| WrongSetting { id: "font".into() })?;
+        let too_many = || Refusal::Impossible("The text gets too many triangles, make its curves coarser".into());
         let mut letters = Vec::new();
         let mut corners = 0;
         for letter in fonts::letters(&font, text, self.size, self.flatness.to_f64()) {
             let letter = letter.map_err(|_| Refusal::Impossible("The font can't draw this text".into()))?;
             corners += letter.outlines.iter().map(Vec::len).sum::<usize>();
             if corners > CORNERS {
-                return Err(Refusal::Impossible("The text gets too many triangles, make its curves coarser".into()));
+                return Err(too_many());
             }
             letters.push(letter);
         }
@@ -132,12 +129,15 @@ impl Operation for MakeText {
         }
         let groups = letters.chunks(if self.background == Background::One { letters.len() } else { 1 });
         let scale = self.height.to_f64() / highest;
-        let shape = |(colour, corners): (Colour, [Flat; 3])| {
-            let point = |[x, y]: Flat| Vector([x, y, 0.0]).to() * Decimal::new(1, PLACES);
+        let groups: Option<Vec<_>> = groups.map(|group| self.triangles(group, scale)).collect();
+        let shapes = groups.ok_or_else(too_many)?.into_iter().flatten().map(|(colour, corners)| {
             // The front is where the text can be read.
-            Shape::triangle(colour, corners.map(point)).flipped()
-        };
-        let shapes: Vec<Shape> = groups.flat_map(|group| self.triangles(group, scale)).map(shape).collect();
+            Shape::triangle(colour, corners.map(|corner| corner.to() * Decimal::new(1, PLACES))).flipped()
+        });
+        let shapes: Vec<Shape> = shapes.collect();
+        if shapes.is_empty() {
+            return Err(Refusal::Impossible("The text is too small, make it higher".into()));
+        }
         let about = vec![
             format!("0 !LPE Font         : {}", self.font),
             format!("0 !LPE Font size    : {}", self.size),
