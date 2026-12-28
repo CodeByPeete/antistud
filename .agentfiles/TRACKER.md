@@ -58,17 +58,6 @@ A repair can bring up the next problem, for example a copy that only became one,
 - **Opened:** 2026-12-28 at d0376f7
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, row "open"
 
-## Two builds with tests at once can use up the memory
-
-The system ended a builder at 05:15, as two full builds, two browsers and other programs ran together.
-
-- **Tags:** challenge
-- **Priority:** low
-- **Status:** open
-- **Area:** `crates/web/build`, how builders work together
-- **Opened:** 2026-12-28 at 388af60
-- **Fix:** builders take turns with full builds
-
 ## The picture stayed blank after the browser took WebGL away
 
 Browsers without WebGPU take the graphics chip away when they need it, most often on phones. Nothing was drawn anymore until the page was loaded again.
