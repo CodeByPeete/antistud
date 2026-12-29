@@ -11,17 +11,19 @@ The ignore rule came after the first commit of `crates/web`, so 223 files of `no
 - **Opened:** 2026-12-28 at ccc3f35
 - **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
 
-## Nobody is told that a new version of the page waits
+## Loading the page again keeps the old version
 
-A new version starts only once every tab of the old one is closed, and reloading isn't enough. The page doesn't say so, so people look for something new in the old version.
+A new version starts only once every tab of the old one is closed, and reloading isn't enough, so people look for something new in the old version.
 
-- **Tags:** behavior
-- **Priority:** medium
-- **Status:** open
+- **Tags:** bug, behavior
+- **Class:** what is kept on the device decides, not its source
+- **Priority:** high
+- **Status:** fixed: 2026-12-29
 - **Area:** `crates/web/js/sw.js`, `crates/web/js/page.js`
 - **Opened:** 2026-12-29 at dff64a1
 - **Evidence:** the user couldn't find "New controls"; the server's log shows the old page fetching the new version and staying
-- **Fix:** tell that it is ready, with a button that starts it in all tabs once their parts are kept
+- **Cause:** `sw.js` answered from the kept version first, and a newer one waited (76ae98a) so that open pages keep their worker
+- **Fix:** the host's `index.html` says which version opens, the kept one only without an answer; files of all open versions stay kept; walk `versions`
 
 ## The original's controls weren't quite the original's
 

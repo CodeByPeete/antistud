@@ -1,5 +1,5 @@
 // Without a net after the first visit, installing, and what is said if the program can't start. How a newer version
-// takes over can't be seen here: Chrome keeps the old worker as long as playwright watches it.
+// takes over is in `versions`.
 // proves: RND-106 RND-106a WRK-006 RND-104
 async (page, url, pictures, start) => {
   // The program takes its time here, so that the start can be seen.

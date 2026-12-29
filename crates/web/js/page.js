@@ -19,7 +19,7 @@ try {
   await start();
   start_page();
   place.remove();
-  // From now on the page opens without a net. A newer version counts from the next visit on.
+  // From now on the page opens without a net.
   navigator.serviceWorker?.register("sw.js").catch((error) => console.warn("The page can't be kept:", error.message));
 } catch (error) {
   console.error(error);

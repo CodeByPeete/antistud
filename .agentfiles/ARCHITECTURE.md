@@ -161,8 +161,9 @@ Arrows only point down.
   letters and small screens are one case.
 - **English is the key of every text.** A language is one table (`languages/<code>.json`) laid over the finished page, so
   no code knows about languages. What people wrote themselves carries `translate="no"`.
-- **The page works without a net**: `sw.js` keeps the page as one version and never mixes two. It is registered after the
-  start, so that it can't stop one. A new version waits until no page of the old one is open, which still needs its worker.
+- **The page works without a net**: `sw.js` keeps whole versions of it and is registered after the start, so that it can't
+  stop one. The host says which version opens, so loading the page again always gives the newest; what is kept only
+  opens if the host doesn't answer. A page that is open keeps its version, as older ones only go once no page is open.
 - **A version of the page is one folder**, named after its content, and only `index.html` says which. So a browser or host
   that keeps old files can't pair them with new ones. Code asks for its files with `beside`.
 - **The page talks to its own address only**, and the browser enforces it. Parts under review come through `relay/`, a

@@ -38,8 +38,8 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
   `Steer.java` gives the original's own mouse code what `samples/steering.txt` lists.
 - `walks/workers.js` counts the workers beside the page and makes them fail; `walks/tool-speed.js` measures the slowest
   tools with a full build.
-- A second visit gets the kept page: `start.js` removes it, a page opened by hand needs "Empty cache" after a build. The
-  change to a new version can't be walked, as the browser that is driven keeps the old service worker.
+- `walks/versions.js` puts a newer version of the page on the host, or silences it, with `POST /host/…` (see `browser`).
+  `waitForFunction` doesn't wait for promises: ask with `until`, or wait inside of `evaluate`.
 - `walks/graphics.js` takes the graphics chip away. A WebGL context that a page took away itself returns only by
   `restoreContext`, also with a correct page.
 - `walks/speed.js` measures the largest part (28,499 lines) with a full build. An action must stay below 16 ms,
