@@ -10,7 +10,7 @@ async (page, url, pictures, start) => {
   go(); const { check, same, until, ready, find, text, stored, done } = await visit; await page.unroute('**/web_bg.wasm');
   // Old files can't come together with new ones, as a folder with the name of their content has all of them.
   same('one version of everything', await page.evaluate(() => {
-    const files = performance.getEntriesByType('resource').map(({ name }) => name.slice(location.origin.length).split('#')[0]).filter((name) => /\.(js|css|wasm|woff2)$|icons\.svg$/.test(name) && name !== '/sw.js');
+    const files = performance.getEntriesByType('resource').map(({ name }) => name.replace(new URL('.', location.href).href, '/').split('#')[0]).filter((name) => /\.(js|css|wasm|woff2)$|icons\.svg$/.test(name) && name !== '/sw.js');
     return [...new Set(files.map((name) => name.replace(/^\/page-[0-9a-f]{16}\/.*/, 'its folder')))];
   }), ['its folder']);
   check('the start text is gone', await page.locator('#start').count() === 0);

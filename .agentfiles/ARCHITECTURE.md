@@ -164,6 +164,8 @@ Arrows only point down.
 - **The page works without a net**: `sw.js` keeps whole versions of it and is registered after the start, so that it can't
   stop one. The host says which version opens, so loading the page again always gives the newest; what is kept only
   opens if the host doesn't answer. A page that is open keeps its version, as older ones only go once no page is open.
+- **`.github/workflows/page.yml` puts every state of `main` online** at GitHub Pages, with the parts of LDraw.org as they
+  are then. There is no relay there, so parts under review come with the page as a library of their own.
 - **A version of the page is one folder**, named after its content, and only `index.html` says which. So a browser or host
   that keeps old files can't pair them with new ones. Code asks for its files with `beside`.
 - **The page talks to its own address only**, and the browser enforces it. Parts under review come through `relay/`, a
