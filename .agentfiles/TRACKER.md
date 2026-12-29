@@ -18,7 +18,7 @@ A new version starts only once every tab of the old one is closed, and reloading
 - **Tags:** behavior
 - **Priority:** medium
 - **Status:** open
-- **Area:** `crates/web/sw.js`, `crates/web/js/page.js`
+- **Area:** `crates/web/js/sw.js`, `crates/web/js/page.js`
 - **Opened:** 2026-12-29 at dff64a1
 - **Evidence:** the user couldn't find "New controls"; the server's log shows the old page fetching the new version and staying
 - **Fix:** tell that it is ready, with a button that starts it in all tabs once their parts are kept
