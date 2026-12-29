@@ -32,6 +32,16 @@ The address of the commits, `peete@users.noreply.github.com`, belongs to another
 - **Area:** settings of the repository, history
 - **Fix:** the whole history has the address of the right account, which begins with its number
 
+## The tests can't run at GitHub
+
+22 tests draw, and there is no graphics chip there. The settings of a release made them take over half an hour besides.
+
+- **Tags:** test, bottleneck
+- **Priority:** medium
+- **Status:** fixed: 2026-12-29
+- **Area:** `.github/workflows/page.yml`
+- **Fix:** a graphics chip in software (`mesa-vulkan-drivers`), and quick settings for everything but the page
+
 ## Three tests failed without the original program
 
 A fresh copy has no `.reference`, and three tests of solid bodies weren't marked as needing it.
