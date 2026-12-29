@@ -4,7 +4,7 @@ Make and correct parts for the [LDraw](https://www.ldraw.org) library, in the br
 
 **[Open Antistud](https://codebypeete.github.io/antistud/)**. There is nothing to install, and it also works offline after the first visit.
 
-![Antistud with a brick that says HI NILS, its text below, the library on the left and the tools on the right](.github/hi-nils.png)
+![Antistud with bricks that say HAPPY 2027!, its text below, the library on the left and the tools on the right](.github/antistud.png)
 
 An antistud is the hollow underside of a brick: the side nobody looks at, and the one that makes it hold.
 
