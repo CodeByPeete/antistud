@@ -1,15 +1,46 @@
 # Tracker
 
+## The unofficial library has a date in the future
+
+It is called "2028-01-28", as the name comes from the newest `!HISTORY` line and some parts have a wrong year there.
+
+- **Tags:** bug
+- **Priority:** low
+- **Status:** open
+- **Area:** `release` in `crates/cli/src/pack.rs`
+- **Opened:** 2026-12-29
+- **Evidence:** `parts/6234010m.dat`
+
 ## Downloaded packages were partly committed
 
-The ignore rule came after the first commit of `crates/web`, so 223 files of `node_modules` got in. They are still in the history and must leave it before the repository is published.
+The ignore rule came after the first commit of `crates/web`, so 223 files of `node_modules` got in. They had to leave the history before the repository is published.
 
 - **Tags:** bug
 - **Priority:** medium
-- **Status:** open
+- **Status:** fixed: 2026-12-29
 - **Area:** `.gitignore`, history
-- **Opened:** 2026-12-28 at ccc3f35
-- **Fix:** taken out of the current state; the history needs a rewrite, which the user decides at publishing
+- **Opened:** 2026-12-28 at fab2282
+- **Fix:** taken out of the whole history, together with paths of the computer they were made on
+
+## Every commit named the account of a stranger
+
+The address of the commits, `peete@users.noreply.github.com`, belongs to another person at GitHub, who would have been shown as the author of everything.
+
+- **Tags:** bug
+- **Priority:** high
+- **Status:** fixed: 2026-12-29
+- **Area:** settings of the repository, history
+- **Fix:** the whole history has the address of the right account, which begins with its number
+
+## Three tests failed without the original program
+
+A fresh copy has no `.reference`, and three tests of solid bodies weren't marked as needing it.
+
+- **Tags:** bug, test
+- **Priority:** medium
+- **Status:** fixed: 2026-12-29
+- **Area:** `crates/tools/tests/solids.rs`
+- **Fix:** they are marked, and `page.yml` runs the tests in a fresh copy with every change
 
 ## Loading the page again keeps the old version
 
@@ -20,9 +51,9 @@ A new version starts only once every tab of the old one is closed, and reloading
 - **Priority:** high
 - **Status:** fixed: 2026-12-29
 - **Area:** `crates/web/js/sw.js`, `crates/web/js/page.js`
-- **Opened:** 2026-12-29 at dff64a1
+- **Opened:** 2026-12-29 at 2700632
 - **Evidence:** the user couldn't find "New controls"; the server's log shows the old page fetching the new version and staying
-- **Cause:** `sw.js` answered from the kept version first, and a newer one waited (76ae98a) so that open pages keep their worker
+- **Cause:** `sw.js` answered from the kept version first, and a newer one waited (73ddbed) so that open pages keep their worker
 - **Fix:** the host's `index.html` says which version opens, the kept one only without an answer; files of all open versions stay kept; walk `versions`
 
 ## The original's controls weren't quite the original's
@@ -34,7 +65,7 @@ With "New controls" off, a view, the menu and handles waited for 4 pixels, turni
 - **Priority:** high
 - **Status:** fixed: 2026-12-29
 - **Area:** `crates/editor/src/hand.rs`, `crates/viewport/src/steering.rs`, `crates/web/src/views/pointer.rs`
-- **Opened:** 2026-12-29 at a551330
+- **Opened:** 2026-12-29 at 2e95c5a
 - **Evidence:** 392 of 568 steps of `oracle/samples/steering.txt` differed; walk `steering`
 - **Fix:** the original's own mouse code runs in the oracle (`oracle/java/Steer.java`), and a test compares every step with it; improvements only come with "New controls"
 
@@ -47,8 +78,8 @@ Focus gets lost after dialogs, forced colours and screen readers lack what they 
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: interface-6, interface-11, interface-13, interface-16 to interface-18, interface-20, interface-21, interface-24 to interface-28, views-5, views-9 to views-14
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: interface-6, interface-11, interface-13, interface-16 to interface-18, interface-20, interface-21, interface-24 to interface-28, views-5, views-9 to views-14
 
 ## Messages use names of the program or say nothing
 
@@ -59,8 +90,8 @@ Refusals name settings as the program does, hide behind dialogs, or don't come a
 - **Priority:** medium
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/editor/src/form.rs`, `crates/web/src/app.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: make-18, tools-14, interface-10, shapes-9, shapes-10, files-5, files-6, files-8, files-11 to files-19, whole-7 to whole-9, whole-11, whole-13, tools-10, tools-11, tools-13, tools-15, make-21, make-22, make-24 to make-27, text-7, text-9, views-4, views-6, views-8
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: make-18, tools-14, interface-10, shapes-9, shapes-10, files-5, files-6, files-8, files-11 to files-19, whole-7 to whole-9, whole-11, whole-13, tools-10, tools-11, tools-13, tools-15, make-21, make-22, make-24 to make-27, text-7, text-9, views-4, views-6, views-8
 
 ## Placing by hand misses what the user means
 
@@ -71,8 +102,8 @@ Points drawn on a face land in the middle of the part, a selected point can't be
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/editor/src/{adding,status,movement}.rs`, `crates/tools/src/grip.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: whole-3, whole-4, shapes-2, shapes-5 to shapes-7, shapes-11, views-1, views-3, views-7
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: whole-3, whole-4, shapes-2, shapes-5 to shapes-7, shapes-11, views-1, views-3, views-7
 
 ## Some tools make wrong shapes
 
@@ -82,8 +113,8 @@ Extruding across a plane, T-shaped lines, turning dented pairs, subdividing smal
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/tools/src/{extrude,diagonal,divide,primitive,rings,text}.rs`, `crates/ldraw/src/primitive.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: make-3, make-7 to make-16, tools-5, tools-6, tools-8, tools-9, tools-12, shapes-3
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: make-3, make-7 to make-16, tools-5, tools-6, tools-8, tools-9, tools-12, shapes-3
 
 ## Files that aren't what they claim are taken
 
@@ -94,8 +125,8 @@ Binary and UTF-16 text, any file as STL, broken pictures and a damaged library a
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/ldraw/src/document.rs`, `crates/editor/src/project/stl.rs`, `crates/web/src/library.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: files-9, files-10, make-4, make-6, make-20, whole-10, text-6
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: files-9, files-10, make-4, make-6, make-20, whole-10, text-6
 
 ## Checks miss or wrongly report problems
 
@@ -105,8 +136,8 @@ A missing file inside a subpart, a wrong name, wrong solids and unclosed blocks 
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/ldraw/src/check.rs`, `crates/cli/src/desk.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: text-5, text-8, whole-5, whole-6, make-19, files-7
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: text-5, text-8, whole-5, whole-6, make-19, files-7
 
 ## Texts and colours of the original's settings can't all be chosen
 
@@ -117,7 +148,7 @@ A missing file inside a subpart, a wrong name, wrong solids and unclosed blocks 
 - **Priority:** medium
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/editor/src/{theme,completion}.rs`, `crates/web/src/text/header.rs`
-- **Opened:** 2026-12-28 at 8199348
+- **Opened:** 2026-12-28 at c31d85a
 - **Evidence:** behaviours RND-101, WRK-039, TXT-129 to TXT-149
 - **Fix:** suggestions come from the parser's own list, so none can be forgotten
 
@@ -130,7 +161,7 @@ The original draws round primitives with more edges than the library has; here o
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/ldraw/src/primitive.rs` (`finer`), `crates/painter`
-- **Opened:** 2026-12-28 at 8199348
+- **Opened:** 2026-12-28 at c31d85a
 - **Evidence:** behaviour GEB-134; `finer` is only called by a test
 - **Cause:** the proof named a function that nothing uses
 - **Fix:** a switch and a quality among the settings, used by the painter; a proof counts only if the page can reach it
@@ -144,8 +175,8 @@ From 7 or 8 open parts the tabs run over the buttons, and tabbing to one of them
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/shell.rs`, its styles
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: interface-2, interface-3; also seen by four other testers
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: interface-2, interface-3; also seen by four other testers
 
 ## Keys depend on the keyboard and miss those of the original
 
@@ -155,8 +186,8 @@ Letters fail on Greek, Russian, French and Mac keyboards, `Ctrl+N` belongs to th
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/keyboard.rs`, `crates/editor/src/settings/keys.rs`, `crates/tools/src/lib.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: interface-4, interface-5, interface-7, interface-15, interface-22, interface-23; `KeyStateManager.java`
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: interface-4, interface-5, interface-7, interface-15, interface-22, interface-23; `KeyStateManager.java`
 - **Cause:** only the sign that a key writes is looked at
 - **Fix:** keys are known by sign and place; two commands can't have the same usual keys, checked by a test
 
@@ -169,8 +200,8 @@ Letters fail on Greek, Russian, French and Mac keyboards, `Ctrl+N` belongs to th
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/{inputs,controls}.rs`, `crates/decimal/src/formula.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: views-2, shapes-4, make-23, make-12, interface-14, interface-9
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: views-2, shapes-4, make-23, make-12, interface-14, interface-9
 - **Cause:** leaving a field drops what can't be read and keeps the last value that could
 - **Fix:** a comma is a decimal point, fields divide exactly, what can't be used stays and is marked
 
@@ -183,8 +214,8 @@ The button undoes the last step of whatever part is shown, not the step the mess
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/app.rs` (`say_done`)
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: tools-7, tools-12, whole-12
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: tools-7, tools-12, whole-12
 - **Cause:** it runs the command `undo`
 - **Fix:** the message names the part and the step, and goes as soon as that isn't the last one
 
@@ -197,8 +228,8 @@ The button undoes the last step of whatever part is shown, not the step the mess
 - **Priority:** critical
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/text/finder.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: text-1, text-2, text-4
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: text-1, text-2, text-4
 - **Cause:** the range is made of line numbers, and the key goes round the check of the buttons
 - **Fix:** the range is made of the ids of lines of one part; an empty search matches nothing
 
@@ -211,8 +242,8 @@ Writing a block back turns the header of the subfile into remarks, and surfaces 
 - **Priority:** critical
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/editor/src/project/subfile.rs`, `crates/ldraw/src/inline.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: make-1, make-2, make-5
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: make-1, make-2, make-5
 - **Cause:** inlining writes remarks and turns surfaces, `spread` knows of neither
 - **Fix:** linked blocks keep all lines as they are; an unchanged block writes no file; a test goes there and back over the whole library
 
@@ -225,8 +256,8 @@ Pictures on surfaces, picture blocks, steps and BFC INVERTNEXT get separated fro
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/tools/src/draft.rs`, `crates/editor/src/text.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: tools-2, tools-4; moving a reference leaves its INVERTNEXT
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: tools-2, tools-4; moving a reference leaves its INVERTNEXT
 - **Fix:** whatever replaces, joins or moves lines goes through one place that knows what a line belongs to
 
 ## Shapes disappear when points meet or move
@@ -238,8 +269,8 @@ A quad with three usable corners is deleted instead of becoming a triangle by ro
 - **Priority:** critical
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/tools/src/{sound,grip,draft,align}.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: shapes-1, tools-1, tools-3, text-3
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: shapes-1, tools-1, tools-3, text-3
 - **Cause:** `sound` alone decides, without knowing why a shape lost a corner
 - **Fix:** moving keeps every shape; joining and rounding make a triangle if an area stays; what is removed is told
 
@@ -252,8 +283,8 @@ Text and views show the result of a tool that isn't applied, but saving stores t
 - **Priority:** critical
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/editor/src/part.rs` (`Trial`), `crates/web/src/panels/tool.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: whole-1, whole-2, shapes-8, make-17
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: whole-1, whole-2, shapes-8, make-17
 - **Cause:** the text gets the document of the trial, saving that of the part
 - **Fix:** the text always shows the part; only the views show the trial, marked as such; one rule for saving, closing, typing and Escape
 
@@ -266,8 +297,8 @@ After a restart, with quick saves on a slow drive, without storage or with a for
 - **Priority:** critical
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/{files,safety,projects}.rs`, `crates/editor/src/project/{rescue,saving}.rs`
-- **Opened:** 2026-12-28 at 8199348
-- **Evidence:** `.agentfiles/findings/findings.jsonl` at b5bd38d: files-1 to files-5, interface-1, interface-8, interface-12, interface-19, files-14
+- **Opened:** 2026-12-28 at c31d85a
+- **Evidence:** `.agentfiles/findings/findings.jsonl` at ab20540: files-1 to files-5, interface-1, interface-8, interface-12, interface-19, files-14
 - **Cause:** the safety copy doesn't keep what the file last said nor count as unsaved, saves of one file have no order, every reading error counts as a missing file, storage that doesn't last counts as saved
 - **Fix:** a part keeps where its file is and what it last said everywhere, also in the copy; one queue for each file; errors stay told apart; only lasting places count as saved
 
@@ -280,7 +311,7 @@ After a restart, with quick saves on a slow drive, without storage or with a for
 - **Priority:** high
 - **Status:** fixed
 - **Area:** `crates/editor/src/command.rs`, `crates/web/src/panels/selection.rs`, `crates/web/src/overlays/about.rs`
-- **Opened:** 2026-12-28 at ce2c764
+- **Opened:** 2026-12-28 at 0e3e6aa
 - **Evidence:** the checks "a copy lies on top" in `walks/panel.js` and "the keys for selecting are there" in `walks/settings.js` failed
 - **Cause:** the page named commands by plain texts, and a wrong one was skipped or only failed when it was pressed
 - **Fix:** the page names them with `command!`, which doesn't compile if there is none; the command `duplicate` is there now, as the design has it, test `a_duplicate_lies_on_top_and_leaves_what_was_copied`
@@ -294,7 +325,7 @@ If somebody looked exactly while another program replaced the file of an open pa
 - **Priority:** high
 - **Status:** fixed
 - **Area:** `crates/editor/src/part.rs` (`File`), `crates/editor/src/project/files.rs` (`note_file`)
-- **Opened:** 2026-12-28 at fe2ec9c
+- **Opened:** 2026-12-28 at 7bbefed
 - **Evidence:** `walks/folders.js` failed about one run of ten; the recorded reads show `NotFoundError` at that moment
 - **Cause:** a missing file made the part forget where its file was
 - **Fix:** the part remembers it and follows the file as soon as it is back; test `a_part_whose_file_comes_back_follows_it_again`
@@ -308,10 +339,10 @@ After every answer the busy worker became the spare one, and the spare one that 
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/work.rs`, `crates/web/js/worker.js`
-- **Opened:** 2026-12-28 at dd37e9a
+- **Opened:** 2026-12-28 at 4ee1498
 - **Evidence:** `.agentfiles/verify/walks/workers.js`: 12 workers before, never more than two now
 - **Cause:** `own.spare = own.busy.take()` replaced a live worker; nobody listened to `onerror`, which doesn't hear rejected promises either
-- **Fix:** 19a616c: a worker ends when nobody holds it any more; one that fails ends its tool with a sentence and is replaced
+- **Fix:** a13370c: a worker ends when nobody holds it any more; one that fails ends its tool with a sentence and is replaced
 
 ## The picture stayed blank after the browser took WebGL away
 
@@ -322,7 +353,7 @@ Browsers without WebGPU take the graphics chip away when they need it, most ofte
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/src/views/canvas.rs`
-- **Opened:** 2026-12-28 at db72678
+- **Opened:** 2026-12-28 at 36b0d6b
 - **Evidence:** `.agentfiles/verify/walks/graphics.js`
 - **Cause:** `wgpu` tells a lost chip only with WebGPU; with WebGL only the canvas does, and it stays lost unless the page asks for it back
 - **Fix:** the page asks for it back and sets the graphics up again. The walk proves the same for WebGPU.
@@ -337,7 +368,7 @@ Every shape was compared with the pointer: 55 ms for a press on the largest part
 - **Priority:** high
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/viewport/src/pick.rs`
-- **Opened:** 2026-12-27 at 608ac96
+- **Opened:** 2026-12-27 at 23eb334
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, row "press"
 - **Fix:** every model has a tree of its shapes (`pick/tree.rs`), made with the first question; a press takes 6 to 10 ms
 
@@ -350,7 +381,7 @@ Sending new shapes to a lost chip ended the whole program; it should set the gra
 - **Priority:** high
 - **Status:** fixed: 2026-12-27
 - **Area:** `crates/viewport/src/gpu.rs`, `crates/web/src/views.rs`
-- **Opened:** 2026-12-27 at 6362c3d
+- **Opened:** 2026-12-27 at 5a84f0b
 - **Evidence:** `createBuffer failed … mappedAtCreation == true`
 - **Cause:** buffers were filled through mapped memory, which fails on a lost chip, and nobody waited for the loss
 - **Fix:** content goes through the queue; `keep_graphics` waits for `Lost` and starts again, ten times at most. `walks/graphics.js` proves it.
@@ -363,7 +394,7 @@ Sending new shapes to a lost chip ended the whole program; it should set the gra
 - **Priority:** high
 - **Status:** fixed: 2026-12-27
 - **Area:** `crates/web/build`
-- **Opened:** 2026-12-27 at 6362c3d
+- **Opened:** 2026-12-27 at 5a84f0b
 - **Evidence:** `Invalid import kind 127, enable with --wasm-compact-imports`
 - **Fix:** only the features that the Rust compiler names in the file
 
@@ -376,7 +407,7 @@ The key was stored as `Del`, which no browser sends. In other languages every ke
 - **Priority:** high
 - **Status:** fixed
 - **Area:** `crates/editor/src/settings/original.rs`
-- **Opened:** 2026-12-28 at 8aa76d3
+- **Opened:** 2026-12-28 at 8b2abbd
 - **Evidence:** the settings walk left `delete: Del` in the stored keys, and pressing Delete started no command
 - **Cause:** keys were taken from the names the original shows in the language of its user
 - **Fix:** they come from the numbers beside those names (`key3DKeys`, `keyTextKeys`); tests `settings_of_the_original_are_taken_over`, `keys_of_the_original_are_named_like_browsers_do`
@@ -390,7 +421,7 @@ The original turns a PNG into `!DATA` lines and writes such lines back as a PNG.
 - **Priority:** medium
 - **Status:** fixed
 - **Area:** `crates/ldraw/src/texture/data.rs`, `crates/editor/src/command.rs`
-- **Opened:** 2026-12-28 at 458d968
+- **Opened:** 2026-12-28 at 95a6e03
 - **Evidence:** TXT-043 and TXT-044 are proven only by `crates/ldraw/tests/texture.rs`; the search on the page finds no such command
 - **Fix:** the commands `embed-picture` and `save-embedded-pictures`, also on the command line, proven by what a user does; the size limit is the setting `picture-limit` now, which nothing could change before
 
@@ -403,9 +434,9 @@ The original turns a PNG into `!DATA` lines and writes such lines back as a PNG.
 - **Priority:** medium
 - **Status:** fixed
 - **Area:** `crates/web/src/overlays/search.rs`
-- **Opened:** 2026-12-28 at 458d968
+- **Opened:** 2026-12-28 at 95a6e03
 - **Evidence:** the check "the same name and title in other folders" in `walks/files.js` failed: 0 rows instead of 3
-- **Cause:** the rows were told apart by icon, name and note, since f9e1815
+- **Cause:** the rows were told apart by icon, name and note, since d1d3c54
 - **Fix:** they are told apart by where they lead
 
 ## The help for the mouse says what another button does
@@ -416,7 +447,7 @@ It says "Drag: Turn" and "Shift drag: Move the view". The left button draws a re
 - **Priority:** medium
 - **Status:** fixed
 - **Area:** `crates/web/src/overlays/about.rs` (`CHEATS`)
-- **Opened:** 2026-12-28 at ce2c764
+- **Opened:** 2026-12-28 at 0e3e6aa
 - **Fix:** the help says what the buttons do, also after they were swapped; `walks/settings.js` compares both
 
 ## Some modules are over their line budget
@@ -427,7 +458,7 @@ It says "Drag: Turn" and "Shift drag: Move the view". The left button draws a re
 - **Priority:** medium
 - **Status:** fixed
 - **Area:** `crates/editor`, `crates/painter`, `crates/store`
-- **Opened:** 2026-12-28 at dd37e9a
+- **Opened:** 2026-12-28 at 4ee1498
 - **Fix:** drawing and storing files are crates of their own now. The whole has 40,000 lines of the 42,000 that were planned; what is left in `editor` (9,058 of 6,000) is one topic, the abilities of the program
 
 ## Files could be opened before the page knew where they are
@@ -438,7 +469,7 @@ Right after the start, "Open again" said that a file doesn't exist.
 - **Priority:** medium
 - **Status:** fixed
 - **Area:** `crates/web/src/projects.rs` (`places`)
-- **Opened:** 2026-12-28 at fe2ec9c
+- **Opened:** 2026-12-28 at 7bbefed
 - **Fix:** whoever needs the places of files waits until they are there; checked by `walks/folders.js`
 
 ## Two windows can take back each other's settings
@@ -450,7 +481,7 @@ A setting that changes in one window, such as which project is open, is lost if 
 - **Priority:** medium
 - **Status:** fixed
 - **Area:** `crates/web/src/settings.rs` (`use_kept`, `follow`)
-- **Opened:** 2026-12-28 at eac4e88
+- **Opened:** 2026-12-28 at c7b757d
 - **Evidence:** `walks/safety.js`, last part, about one run of ten: the second window stores the project "Boats", and 20 ms later the first one stores its settings with "My parts"
 - **Cause:** each window writes all settings whenever its own text of them changes, also what it doesn't know the latest state of
 - **Fix:** every setting is stored under its own name, so a window writes only what it changed; checked by `walks/safety.js`
@@ -464,7 +495,7 @@ A setting that changes in one window, such as which project is open, is lost if 
 - **Priority:** medium
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/editor/src/naming.rs`, `crates/web/src/overlays/search.rs`
-- **Opened:** 2026-12-28 at db72678
+- **Opened:** 2026-12-28 at 36b0d6b
 - **Evidence:** test `commands_are_found_by_their_new_and_their_old_names`
 - **Cause:** only the title could match exactly or at the beginning
 - **Fix:** one rule ranks all names of commands and settings
@@ -478,7 +509,7 @@ Undo took 16 to 25 ms and moving everything 25 to 30 ms, where a frame has 16 ms
 - **Priority:** medium
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/editor/src/project/rescue.rs`, `crates/web/src/panels/parts.rs`
-- **Opened:** 2026-12-28 at dd37e9a
+- **Opened:** 2026-12-28 at 4ee1498
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, rows "undo" and "move everything"
 - **Cause:** the safety copy was written for every step of a movement, and the list of used files went through all lines
 - **Fix:** what is held is copied once it is let go, the list takes the counts that the editor has, and
@@ -494,7 +525,7 @@ Undo took 16 to 25 ms and moving everything 25 to 30 ms, where a frame has 16 ms
 - **Priority:** medium
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web/js/text.js`
-- **Opened:** 2026-12-27 at 608ac96
+- **Opened:** 2026-12-27 at 23eb334
 - **Fix:** whole changed lines are told as one change; proven in `walks/text.js`
 
 ## "Fix all" signed a part with a made-up author
@@ -506,10 +537,10 @@ Without a name in the settings it wrote "Your Name [your-name]" and then reporte
 - **Priority:** medium
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/ldraw/src/header.rs`, `crates/editor/src/text.rs`
-- **Opened:** 2026-12-28 at dd37e9a
+- **Opened:** 2026-12-28 at 4ee1498
 - **Evidence:** test `signs_only_with_a_real_name`
 - **Cause:** the repair of a missing author always gave a text, also when there was no name
-- **Fix:** 0b98841: it changes nothing then, and says that a name is needed
+- **Fix:** 6ba85a7: it changes nothing then, and says that a name is needed
 
 ## Messages put the browser's words where a file name belongs
 
@@ -520,7 +551,7 @@ Opening a file that is gone said "A requested file or directory could not be fou
 - **Priority:** medium
 - **Status:** fixed
 - **Area:** `crates/web/js/device.js`, `crates/web/src/device.rs`
-- **Opened:** 2026-12-28 at e68d395
+- **Opened:** 2026-12-28 at 9ad9f92
 - **Evidence:** picture of `walks/text.js`: "It is gone doesn't exist"
 - **Cause:** `StoreError::Missing` holds a path, and the message of the browser was put there
 - **Fix:** every error of a file says which one it is about (`about`); without that, the browser's own sentence stands alone
@@ -533,7 +564,7 @@ Opening a file that is gone said "A requested file or directory could not be fou
 - **Priority:** medium
 - **Status:** fixed
 - **Area:** `crates/web/build`
-- **Opened:** 2026-12-28 at e68d395
+- **Opened:** 2026-12-28 at 9ad9f92
 - **Cause:** a build only removed what it makes itself today, and the list for the time without a net has whatever is there
 - **Fix:** a build begins with nothing but the packs and what links in, and fails if the first visit gets larger than 3 MB
 
@@ -546,7 +577,7 @@ Delete did nothing and tools asked to select something, although a shape was sel
 - **Priority:** medium
 - **Status:** fixed
 - **Area:** `crates/editor/src/clipboard.rs`, `form.rs`, `movement.rs`
-- **Opened:** 2026-12-28 at 8aa76d3
+- **Opened:** 2026-12-28 at 8b2abbd
 - **Evidence:** seen in part 3001.dat
 - **Cause:** an edit without changes counted as done
 - **Fix:** `Refusal::InSubpart` and `Problem::OnlyPoints` say it; test `what_cannot_be_deleted_or_moved_says_why`
@@ -560,7 +591,7 @@ It went through three choices, of which two looked the same.
 - **Priority:** medium
 - **Status:** fixed
 - **Area:** `crates/web/src/app.rs`, `crates/editor/src/command/file.rs`
-- **Opened:** 2026-12-28 at 8aa76d3
+- **Opened:** 2026-12-28 at 8b2abbd
 - **Evidence:** `walks/settings.js` checks it for both schemes of the device
 - **Cause:** only the page knows what the device wants, but the editor chose
 - **Fix:** `Request::SwitchLight`: the page chooses the opposite of what is seen
@@ -574,7 +605,7 @@ The original does the same: it takes the one with the lowest coordinates.
 - **Priority:** medium
 - **Status:** fixed
 - **Area:** `crates/editor/src/adding.rs` (`press`)
-- **Opened:** 2026-12-28 at 8aa76d3
+- **Opened:** 2026-12-28 at 8b2abbd
 - **Evidence:** edges drawn over a box ended at its back
 - **Cause:** points that fall together on the screen were merged in the order of their keys
 - **Fix:** the nearest comes first; test `of_points_behind_each_other_the_one_in_front_is_taken`
@@ -588,7 +619,7 @@ With a main colour other than 16, the panel showed the edge colour of 16 for a l
 - **Priority:** low
 - **Status:** fixed
 - **Area:** `crates/ldraw/src/colour.rs`, `crates/web/src/panels/colours.rs`
-- **Opened:** 2026-12-28 at ce2c764
+- **Opened:** 2026-12-28 at 0e3e6aa
 - **Evidence:** the check "one edge colour" in `walks/panel.js` failed: `rgb(51 51 51)` instead of `rgb(128 128 128)`
 - **Cause:** the panel and the text each found the colour by themselves
 - **Fix:** both ask `Palette::seen`
@@ -601,7 +632,7 @@ With a main colour other than 16, the panel showed the edge colour of 16 for a l
 - **Priority:** low
 - **Status:** fixed
 - **Area:** `crates/web`
-- **Opened:** 2026-12-28 at d0376f7
+- **Opened:** 2026-12-28 at 8e1a560
 - **Evidence:** `.agentfiles/verify/walks/speed.js`, row "open"
 - **Fix:** it takes 200 to 230 ms since drawing works piece by piece; `walks/speed.js` opens the part five times in a new page and fails if the middle time is over 250 ms
 
@@ -613,7 +644,7 @@ A repair can bring up the next problem, for example a copy that only became one,
 - **Priority:** low
 - **Status:** fixed
 - **Area:** `crates/ldraw/src/repair.rs`
-- **Opened:** 2026-12-28 at 109f2f4
+- **Opened:** 2026-12-28 at 98e02f3
 - **Fix:** "Fix all" goes on with what a repair brings up, all as one step for undo; test `fixing_all_goes_on_with_what_a_repair_brings_up`
 
 ## Pasting right after copying can bring what was copied before
@@ -625,7 +656,7 @@ Ctrl+V within a few milliseconds of Ctrl+C, as a macro sends it, inserts the lin
 - **Priority:** low
 - **Status:** fixed
 - **Area:** `crates/web/src/app.rs` (`give`), `crates/web/src/shell.rs` (`press`, `paste`)
-- **Opened:** 2026-12-28 at 4b9cf3d
+- **Opened:** 2026-12-28 at a918a17
 - **Evidence:** `walks/moving.js` with both keys at once and LDraw lines in the clipboard: 2 of about 12 runs failed
 - **Cause:** `navigator.clipboard.writeText` ends some time after the key
 - **Fix:** the copy, cut and paste events of the browser are used, which are done at once; checked by `walks/moving.js`
@@ -636,7 +667,7 @@ Ctrl+V within a few milliseconds of Ctrl+C, as a macro sends it, inserts the lin
 - **Priority:** low
 - **Status:** fixed: 2026-12-27
 - **Area:** `crates/viewport/tests/picture.rs`
-- **Opened:** 2026-12-27 at 6362c3d
+- **Opened:** 2026-12-27 at 5a84f0b
 - **Cause:** NVIDIA's Vulkan driver blocks itself
 - **Fix:** all tests of a program share one `Renderer`
 
@@ -648,7 +679,7 @@ It draws on the processor and loses the chip after each picture, or leaves the g
 - **Priority:** low
 - **Status:** fixed: 2026-12-27
 - **Area:** `.agentfiles/verify/browser`
-- **Opened:** 2026-12-27 at 6362c3d
+- **Opened:** 2026-12-27 at 5a84f0b
 - **Fix:** a normal Chrome on an invisible screen (`sway`) with the real graphics chip
 
 ## The original could not be started after a worktree was removed
@@ -659,7 +690,7 @@ The list of its libraries pointed into the checkout in which `oracle/setup` had 
 - **Priority:** low
 - **Status:** fixed
 - **Area:** `oracle/setup`
-- **Opened:** 2026-12-28 at 2a62772
+- **Opened:** 2026-12-28 at 40475c3
 - **Cause:** paths were written as seen through the link `.reference`
 - **Fix:** they are written as where the files really are
 
@@ -672,7 +703,7 @@ Two corners were different directions, but both looked like and were named “Th
 - **Priority:** low
 - **Status:** fixed
 - **Area:** `crates/editor/src/viewing.rs` (`arrange`)
-- **Opened:** 2026-12-28 at 8aa76d3
+- **Opened:** 2026-12-28 at 8b2abbd
 - **Evidence:** seen after a corner view
 - **Cause:** directions were compared by themselves and not by their names
 - **Fix:** test `new_views_look_from_where_no_other_does`
@@ -686,7 +717,7 @@ A stray baseplate in the pictures of basic forms, coordinates and their unit und
 - **Priority:** low
 - **Status:** fixed
 - **Area:** `crates/editor/src/gallery.rs`, `crates/web/style/views.css`, `crates/web/src/overlays/search.rs`
-- **Opened:** 2026-12-28 at 8aa76d3
+- **Opened:** 2026-12-28 at 8b2abbd
 - **Evidence:** seen while making a part by hand
 - **Cause:** each its own
 - **Fix:** test `every_picture_stays_in_its_cell_however_it_is_turned` and the walks
@@ -700,7 +731,7 @@ A line that never should be seen was drawn where the surfaces beside it were see
 - **Priority:** low
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/viewport`: `strokes.wgsl`, `pick.rs`
-- **Opened:** 2026-12-28 at 5bcbd47
+- **Opened:** 2026-12-28 at 99315f1
 - **Evidence:** test `the_same_conditional_lines_are_seen`, line 118 of `oracle/samples/views.txt`
 - **Cause:** with both control points behind the line, the sides compared were rounding errors
 - **Fix:** then the place of the control points around the line decides, for drawing and pointing alike
@@ -713,7 +744,7 @@ A press on a point that belongs to no line or surface found nothing, even with a
 - **Priority:** low
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/editor/src/picking.rs`
-- **Opened:** 2026-12-28 at 5bcbd47
+- **Opened:** 2026-12-28 at 99315f1
 - **Fix:** where nothing meets in a point, whatever is nearest counts as everywhere else
 
 ## A question closes the dialog that is open
@@ -724,7 +755,7 @@ A file that the system opens while a dialog is up can bring a question, which ta
 - **Priority:** low
 - **Status:** fixed: 2026-12-28
 - **Area:** `crates/web`: `overlays/open.rs`
-- **Opened:** 2026-12-28 at 5bcbd47
+- **Opened:** 2026-12-28 at 99315f1
 - **Fix:** what is open over the page is a stack (`Overlays`), and a question goes on top of it
 
 ## Turning a view tips the part over
@@ -735,7 +766,7 @@ Dragging turns around the axes the screen had at the press, as in the original: 
 - **Priority:** high
 - **Status:** fixed: 2026-12-29
 - **Area:** `crates/viewport/src/steering.rs`
-- **Opened:** 2026-12-29 at 2599a32
+- **Opened:** 2026-12-29 at d832f82
 - **Evidence:** walk `steering`; `MouseActions.java:381-404`
 - **Fix:** "New controls" keep the part upright; the user chose that the original's stay the usual ones
 
@@ -748,7 +779,7 @@ A drag went on under another button or after the window lost the focus, Escape g
 - **Priority:** medium
 - **Status:** fixed: 2026-12-29
 - **Area:** `crates/editor/src/hand.rs`, `crates/web/src/views/pointer.rs`
-- **Opened:** 2026-12-29 at 2599a32
+- **Opened:** 2026-12-29 at d832f82
 - **Evidence:** walk `steering`, tests of `hand.rs`
 - **Fix:** every movement compares the pressed buttons, a new press ends a lost one, and with the new controls turning takes its depth from what is seen in the middle
 
@@ -760,5 +791,5 @@ Handles and axes were at the end of a turn before the part, a drag that met a na
 - **Priority:** low
 - **Status:** fixed: 2026-12-29
 - **Area:** `crates/web/src/views/canvas.rs`, `crates/web/style/views.css`
-- **Opened:** 2026-12-29 at 2599a32
+- **Opened:** 2026-12-29 at d832f82
 - **Fix:** only commands send cameras on journeys, the page draws everything from the same camera, and words have the background behind them
