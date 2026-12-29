@@ -15,7 +15,7 @@ const NOTCH: f64 = 100.0;
 #[component]
 pub fn Scene() -> Element {
     let canvas = use_context::<Canvas>();
-    let Canvas { mut room, mut pointer, mut pointer_id, app, .. } = canvas;
+    let Canvas { mut room, mut pointer, mut pointer_id, mut button, app, .. } = canvas;
     // Nothing is under a pointer that has nowhere to be, and nobody could let go of what it holds.
     use_drop(move || {
         pointer.set(None);
@@ -36,6 +36,7 @@ pub fn Scene() -> Element {
             onpointerdown: move |event| {
                 page::capture(&event);
                 app.dismiss();
+                button.set(event.trigger_button().filter(|_| event.pointer_type() == "mouse"));
                 canvas.act(|hand, sight| hand.press(sight, press_of(&event)));
             },
             onpointermove: move |event| {
@@ -45,13 +46,18 @@ pub fn Scene() -> Element {
                 if canvas.carry(at) {
                     return;
                 }
+                // Browsers only tell when the last of several buttons is let go.
+                let pressed = *button.peek();
+                if pressed.is_some_and(|pressed| !event.held_buttons().contains(pressed)) {
+                    canvas.let_go(&event);
+                }
                 canvas.act(|hand, sight| hand.moved(sight, event.pointer_id(), at, held(event.modifiers())));
                 // A finger hides what it is over, and only moves while it is pressed.
                 canvas.aim((event.pointer_type() != "touch").then_some(at));
             },
             onpointerup: move |event| {
                 canvas.put_down(true);
-                canvas.act(|hand, sight| hand.release(sight, event.pointer_id(), held(event.modifiers())));
+                canvas.let_go(&event);
             },
             onpointercancel: move |_| canvas.act(|hand, _| hand.cancel()),
             onpointerleave: move |_| {
@@ -66,7 +72,8 @@ pub fn Scene() -> Element {
             },
             onwheel: move |event| {
                 event.prevent_default();
-                canvas.turn_wheel(&event);
+                let (at, notches) = (event.element_coordinates(), page::rolled(&event) / NOTCH);
+                canvas.act(|hand, sight| hand.roll(sight, [at.x, at.y], notches, held(event.modifiers())));
             },
             oncontextmenu: move |event| event.prevent_default(),
             onkeydown: move |event| {
@@ -94,6 +101,12 @@ impl Canvas {
             deed.set(now);
         }
         deeds.into_iter().for_each(|deed| perform(self.app, deed));
+    }
+
+    /// The hand lets go of what it began with this pointer.
+    fn let_go(mut self, event: &PointerEvent) {
+        self.button.set(None);
+        self.act(|hand, sight| hand.release(sight, event.pointer_id(), held(event.modifiers())));
     }
 
     /// Shows what somebody carries from the left side in the view at a point of the canvas. Answers whether there is
@@ -145,27 +158,6 @@ impl Canvas {
         self.with_stages(|stages| then(&Sight { editor: &editor, viewing: &viewing, stages, room: *self.room.peek() }))
     }
 
-    /// Makes the view under the pointer larger or smaller. Two fingers on a touch pad arrive as a wheel with Control:
-    /// they mean what is between them, and outwards is always nearer.
-    fn turn_wheel(self, event: &WheelEvent) {
-        if self.deed.peek().is_busy {
-            return;
-        }
-        let point = event.element_coordinates();
-        let under = self.app.viewing.peek().frame_at(*self.room.peek(), [point.x, point.y]);
-        let Some((eye, frame)) = under else { return };
-        let notches = page::rolled(event) / NOTCH;
-        let mut viewing = self.app.viewing;
-        viewing.with_mut(|viewing| {
-            if event.modifiers().ctrl() {
-                let (x, y) = (point.x - frame.area.x, point.y - frame.area.y);
-                viewing.look(eye, frame.camera.zoomed((-notches).exp(), &frame, x, y));
-            } else {
-                viewing.zoom(eye, if viewing.mouse.inverts_wheel { -notches } else { notches });
-            }
-        });
-    }
-
     /// Opens the menu of the view that was used last, where the pointer is in it or else in its corner.
     fn open_menu(self) {
         let active = self.app.viewing.peek().active;
@@ -175,8 +167,25 @@ impl Canvas {
         self.app.show_menu(Popover::over_views(Menu::View(active), x, y));
     }
 
-    /// Lets keys act like the buttons of the mouse, for hands that can't press and move at once.
+    /// Lets keys act like the buttons of the mouse, for hands that can't press and move at once, and Escape give up what
+    /// was begun with the views.
     pub fn hear_keys(self) {
+        page::hear("keydown", move |event: web_sys::KeyboardEvent| {
+            let is_given_up = |hand: &mut Hand, _: &Sight<'_>| {
+                let deeds = hand.give_up();
+                deeds.is_some().then(|| event.prevent_default());
+                deeds.unwrap_or_default()
+            };
+            if event.key() == "Escape" && self.hand.peek().is_pressed() {
+                self.act(is_given_up);
+            }
+        });
+        // A page that isn't used doesn't hear what is let go.
+        page::hear("blur", move |_: web_sys::Event| {
+            if self.hand.peek().is_pressed() {
+                self.act(|hand, _| hand.cancel());
+            }
+        });
         let hear = move |event: web_sys::KeyboardEvent| {
             let Some((_, button)) = KEYS.into_iter().find(|(code, _)| *code == event.code()) else { return };
             let is_down = event.type_() == "keydown";

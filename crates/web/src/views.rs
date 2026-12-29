@@ -19,7 +19,7 @@ use crate::popover::{Menu, Popover};
 pub use canvas::{Canvas, density, keep_graphics, theme, theme_in_use};
 use dock::{Dock, ViewTools};
 pub use menus::{
-    AddMenu, DisplayMenu, HandlesMenu, LayoutMenu, LengthFields, SelectMenu, SnapMenu, UnitsMenu, ViewMenu,
+    AddMenu, Commands, DisplayMenu, HandlesMenu, LayoutMenu, LengthFields, SelectMenu, SnapMenu, UnitsMenu, ViewMenu,
 };
 use over::Over;
 use pointer::Scene;

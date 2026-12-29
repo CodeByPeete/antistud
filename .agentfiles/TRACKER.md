@@ -699,3 +699,39 @@ A file that the system opens while a dialog is up can bring a question, which ta
 - **Area:** `crates/web`: `overlays/open.rs`
 - **Opened:** 2026-12-28 at 5bcbd47
 - **Fix:** what is open over the page is a stack (`Overlays`), and a question goes on top of it
+
+## Turning a view tips the part over
+
+Dragging turns around the axes the screen had at the press, as in the original: the part leans after a sideways drag, tips to the side late in long drags, and turns faster up and down than sideways.
+
+- **Tags:** bug, behavior
+- **Priority:** high
+- **Status:** fixed: 2026-12-29
+- **Area:** `crates/viewport/src/steering.rs`
+- **Opened:** 2026-12-29 at 2599a32
+- **Evidence:** walk `steering`; `MouseActions.java:381-404`
+- **Fix:** "New controls" keep the part upright; the user chose that the original's stay the usual ones
+
+## What the pointer holds in a view got stuck or lost
+
+A drag went on under another button or after the window lost the focus, Escape gave nothing up, what was seen from near flew out of the view while it turned, and the wheel left another view the current one.
+
+- **Tags:** bug
+- **Class:** relying on being told that something ended
+- **Priority:** medium
+- **Status:** fixed: 2026-12-29
+- **Area:** `crates/editor/src/hand.rs`, `crates/web/src/views/pointer.rs`
+- **Opened:** 2026-12-29 at 2599a32
+- **Evidence:** walk `steering`, tests of `hand.rs`
+- **Fix:** every movement compares the pressed buttons, a new press ends a lost one, and turning takes its depth from what is seen in the middle
+
+## What lies over a view jumped ahead of the part and was hard to read on it
+
+Handles and axes were at the end of a turn before the part, a drag that met a named side was slowed down, and names and numbers vanished on dark parts.
+
+- **Tags:** bug
+- **Priority:** low
+- **Status:** fixed: 2026-12-29
+- **Area:** `crates/web/src/views/canvas.rs`, `crates/web/style/views.css`
+- **Opened:** 2026-12-29 at 2599a32
+- **Fix:** only commands send cameras on journeys, the page draws everything from the same camera, and words have the background behind them

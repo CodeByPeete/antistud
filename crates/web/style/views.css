@@ -25,14 +25,15 @@
   --fill2: color-mix(in srgb, var(--told) 9%, transparent);
 }
 
-/* The part may lie behind it. */
-:is(.view-name, .view-tools, .status, .guide) {
-  --around: 0 0 2px var(--view);
-  text-shadow: var(--around), var(--around), var(--around), var(--around);
+/* The part may lie behind it, in any colour. */
+:is(.view-name, .view-tools, .status, .guide > :not(:empty)) {
+  --plate: color-mix(in srgb, var(--view) 82%, transparent);
+  background: var(--plate);
+  border-radius: 0.4375rem;
 }
 
-.view-tools .icon {
-  filter: drop-shadow(var(--around)) drop-shadow(var(--around));
+:is(.view-tools, .status, .guide > :not(:empty)) {
+  box-shadow: 0 0 0 0.25rem var(--plate);
 }
 
 .view-name {
@@ -42,7 +43,7 @@
   white-space: nowrap;
   padding: 0.25rem 0.5rem;
   margin: 0.4375rem;
-  border-radius: 0.4375rem;
+  --fill: color-mix(in srgb, var(--told) 8%, var(--plate));
 }
 
 .view-divider {
@@ -143,6 +144,11 @@
   text-wrap: balance;
 }
 
+/* It has to be there before something is told, but takes no room. */
+.status .notes:empty {
+  margin-right: -0.5rem;
+}
+
 :is(.notes, .guide) span + span::before,
 .guide b + span:not(:empty)::before {
   content: " · ";
@@ -167,8 +173,9 @@
   gap: 0.3125rem;
 }
 
+/* Wide enough for most places, or what stands beside them would jump about with the pointer. */
 .position b {
-  min-width: 1.75rem;
+  min-width: 2.875rem;
 }
 
 .status button {

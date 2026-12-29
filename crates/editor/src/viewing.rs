@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use viewport::{
     Area, Camera, Direction, FaceMode, Frame, Layout, SteeringKind, USUAL_SCALE, ViewCount, Viewpoint, zoomed,
+    zoomed_at,
 };
 
 use ldraw::primitive::Quality;
@@ -84,6 +85,9 @@ pub struct Viewing {
     /// The part that all views were told to show last.
     #[serde(skip)]
     told: Option<PartId>,
+    /// How many journeys cameras made.
+    #[serde(skip)]
+    journeys: u32,
 }
 
 /// One view of a part.
@@ -111,6 +115,9 @@ pub struct Eye {
     /// part is fitted again when the size changes.
     #[serde(skip)]
     fitted: Option<(Camera, Area)>,
+    /// Which journey the camera is on or made last, if any. The way there can be shown, but never has to be.
+    #[serde(skip)]
+    pub journey: Option<u32>,
     /// How it showed the other open parts.
     #[serde(skip)]
     seen: BTreeMap<PartId, Self>,
@@ -126,13 +133,16 @@ pub struct Shared {
     pub zoom: bool,
 }
 
-/// How the mouse is used in the views.
+/// How the views are controlled.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Mouse {
+    /// Whether it isn't done as in the original: a part stays upright while it turns, the wheel zooms to the pointer and
+    /// nearer when it is turned away, and another side is seen without going to the origin.
+    pub is_new: bool,
     /// Whether the right button turns and the middle one moves, and not the other way round.
     pub swaps_buttons: bool,
-    /// Whether turning the wheel away makes everything larger, and not smaller.
+    /// Whether the wheel has the other direction.
     pub inverts_wheel: bool,
     /// Whether the picture moves while the pointer rests at a border.
     pub scrolls_at_borders: bool,
@@ -176,7 +186,18 @@ impl Unit {
 impl Mouse {
     /// What dragging with a button does to the camera: the middle one, or the right one.
     pub fn steering(self, is_middle: bool) -> SteeringKind {
-        if is_middle == self.swaps_buttons { SteeringKind::Pan } else { SteeringKind::Turn }
+        if is_middle == self.swaps_buttons { SteeringKind::Pan } else { self.turning() }
+    }
+
+    /// The camera after the wheel was turned towards the user by some notches, over this point of the picture.
+    pub fn rolled(self, frame: &Frame, at: [f64; 2], notches: f64) -> Camera {
+        let steps = if self.is_new == self.inverts_wheel { notches } else { -notches };
+        if self.is_new { zoomed_at(frame, steps, at) } else { zoomed(frame.camera, steps) }
+    }
+
+    /// How the camera is turned.
+    pub const fn turning(self) -> SteeringKind {
+        if self.is_new { SteeringKind::Orbit } else { SteeringKind::Turn }
     }
 }
 
@@ -364,6 +385,7 @@ impl From<Viewpoint> for Eye {
             stays: false,
             needs_fit: true,
             fitted: None,
+            journey: None,
             seen: BTreeMap::new(),
         }
     }
@@ -426,7 +448,8 @@ impl Eye {
         let mut seen = std::mem::take(&mut self.seen);
         let again = part.and_then(|part| seen.remove(&part));
         let next = again.unwrap_or_else(|| Self { is_locked: false, needs_fit: true, ..self.clone() });
-        let before = std::mem::replace(self, Self { part, stays: self.stays, seen: BTreeMap::new(), ..next });
+        let before =
+            std::mem::replace(self, Self { part, stays: self.stays, journey: None, seen: BTreeMap::new(), ..next });
         if let Some(id) = before.part {
             seen.insert(id, Self { needs_fit: false, ..before });
         }
@@ -514,11 +537,37 @@ impl Viewing {
         }
     }
 
-    /// Looks at the origin from somewhere else, unless the direction is locked.
-    pub fn look_from(&mut self, viewpoint: Viewpoint) {
-        if !self.eye().is_locked {
-            self.look(self.active, viewpoint.camera(self.eye().camera.scale));
+    /// Changes something. Every camera that is somewhere else then went on a journey, unless it now belongs to another
+    /// view or another part.
+    pub fn travel<T>(&mut self, change: impl FnOnce(&mut Self) -> T) -> T {
+        let (eyes, layout) = (self.eyes.clone(), self.layout.clone());
+        let done = change(self);
+        if layout == self.layout {
+            for (eye, before) in self.eyes.iter_mut().zip(eyes).filter(|(eye, before)| eye.part == before.part) {
+                if eye.camera != before.camera || eye.needs_fit && !before.needs_fit {
+                    self.journeys += 1;
+                    eye.journey = Some(self.journeys);
+                }
+            }
         }
+        done
+    }
+
+    /// Looks from somewhere else, unless the direction is locked: at the origin as in the original, or at the same place
+    /// as before. A part that was only turned since it was fitted into the view is fitted again then.
+    pub fn look_from(&mut self, viewpoint: Viewpoint) {
+        let Eye { camera, is_locked, fitted, .. } = *self.eye();
+        if is_locked {
+            return;
+        }
+        let from = viewpoint.camera(camera.scale);
+        if !self.mouse.is_new {
+            return self.look(self.active, from);
+        }
+        self.look(self.active, Camera { centre: camera.centre, ..from });
+        let is_only_turned =
+            fitted.is_some_and(|(fitted, _)| Camera { orientation: camera.orientation, ..fitted } == camera);
+        self.eye_mut().needs_fit |= is_only_turned;
     }
 
     /// Lets a view show the whole part, with the camera that does so in this area.
@@ -631,6 +680,7 @@ impl Viewing {
 #[allow(clippy::unwrap_used, reason = "a test may stop")]
 mod tests {
     use ldraw::Document;
+    use mesh::Vector;
 
     use super::*;
     use crate::Settings;
@@ -862,6 +912,60 @@ mod tests {
         viewing.follow(&editor);
         assert_eq!(viewing.measuring, None);
         assert!(!viewing.adding.unwrap().has_begun(), "it goes on without the points of the other part");
+    }
+
+    #[test]
+    fn commands_send_cameras_on_journeys() {
+        let (mut editor, ids) = opened(&["a", "b"]);
+        let mut viewing = Viewing::default();
+        viewing.follow(&editor);
+        let journeys = |viewing: &Viewing| viewing.eyes.iter().map(|eye| eye.journey).collect::<Vec<_>>();
+        run(&mut editor, &mut viewing, "split-beside");
+        assert_eq!(journeys(&viewing), [None, None], "a new view has come from nowhere");
+        run(&mut editor, &mut viewing, "view-back");
+        let own = viewing.active;
+        assert_eq!((viewing.eyes[own].journey, viewing.eyes[1 - own].journey), (Some(1), None));
+        run(&mut editor, &mut viewing, "zoom-in");
+        assert_eq!(viewing.eyes[own].journey, Some(2));
+        run(&mut editor, &mut viewing, "show-grid");
+        viewing.look(own, Viewpoint::Left.camera(3.0));
+        assert_eq!(viewing.eyes[own].journey, Some(2), "the hand takes the camera along");
+        editor.show(ids[0]);
+        viewing.follow(&editor);
+        assert_eq!(journeys(&viewing), [None, None], "another part is somewhere else");
+    }
+
+    /// proves: RND-051 RND-052 RND-044
+    #[test]
+    fn new_controls_zoom_to_the_pointer_and_keep_the_place() {
+        let mut viewing = Viewing::default();
+        let area = Area { x: 0.0, y: 0.0, width: 400.0, height: 300.0 };
+        let (at, middle) = ([300.0, 50.0], [200.0, 150.0]);
+        let frame = |viewing: &Viewing| Frame { camera: viewing.eye().camera, area };
+        for (is_new, inverts_wheel, is_nearer) in
+            [(false, false, true), (false, true, false), (true, false, false), (true, true, true)]
+        {
+            (viewing.mouse.is_new, viewing.mouse.inverts_wheel) = (is_new, inverts_wheel);
+            let before = frame(&viewing);
+            let after = Frame { camera: viewing.mouse.rolled(&before, at, 1.0), area };
+            assert_eq!(after.camera.scale > before.camera.scale, is_nearer);
+            let [x, y] = if is_new { at } else { middle };
+            assert_eq!(after.place(before.unproject(x, y)).map(f64::round), [x, y]);
+        }
+
+        let place = Vector([5.0, 6.0, 7.0]);
+        viewing.mouse.is_new = true;
+        viewing.look(0, Camera { centre: place, ..Viewpoint::Left.camera(30.0) });
+        viewing.eye_mut().needs_fit = false;
+        viewing.look_from(Viewpoint::Top);
+        assert_eq!((viewing.eye().camera.centre, viewing.eye().needs_fit), (place, false));
+        viewing.fit(0, viewing.eye().camera, area);
+        viewing.look(0, viewing.eye().camera.orbited(20.0, 5.0));
+        viewing.look_from(Viewpoint::Front);
+        assert!(viewing.eye().needs_fit, "it was only turned since then");
+        viewing.mouse.is_new = false;
+        viewing.look_from(Viewpoint::Left);
+        assert_eq!(viewing.eye().camera.centre, Vector::ZERO);
     }
 
     #[test]

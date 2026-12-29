@@ -55,8 +55,8 @@ async (page, url, pictures, start) => {
   same('all units', await Promise.all(['LDU', 'Millimetres', 'Inches'].map((name) => field(name).inputValue())), ['40', '16', '.625']); await page.keyboard.press('Escape');
   // proves: RND-052: the wheel turned round
   await page.mouse.move(700, 300); const first = await zoom(); await page.mouse.wheel(0, 100); await soon(200); const second = await zoom(); await page.mouse.wheel(0, -100); await soon(200);
-  await run('Zoom in by turning the wheel away'); await page.mouse.move(700, 300); await page.mouse.wheel(0, 100); await soon(200); const third = await zoom(); await page.mouse.wheel(0, -100); await soon(200);
-  check('the other direction', (second - first) * (third - first) < 0, { first, second, third }); await run('Zoom in by turning the wheel away');
+  await run('Other direction for the wheel'); await page.mouse.move(700, 300); await page.mouse.wheel(0, 100); await soon(200); const third = await zoom(); await page.mouse.wheel(0, -100); await soon(200);
+  check('the other direction', (second - first) * (third - first) < 0, { first, second, third }); await run('Other direction for the wheel');
   // proves: INT-035: k, m and l are the buttons of the mouse
   const spot = await table.front(); await page.keyboard.press('F3'); await page.mouse.move(...spot(10, 12)); await soon(100);
   await page.keyboard.press('k'); await soon(); check('k selects', /line-held/.test(await page.locator('.cm-line').nth(4).getAttribute('class')));

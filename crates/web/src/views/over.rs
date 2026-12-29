@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 use editor::{Form, Role, Sketch, Viewing};
-use viewport::Area;
+use viewport::{Area, Frame};
 
 use super::canvas::Canvas;
 use super::style;
@@ -15,7 +15,9 @@ pub fn Over() -> Element {
         let (editor, viewing) = (app.editor.read(), app.viewing.read());
         let Viewing { handling, .. } = &*viewing;
         let frames = viewing.frames(*canvas.room.read()).into_iter();
+        let under_way = canvas.under_way.read();
         let sketches = frames.map(|(eye, frame)| {
+            let frame = Frame { camera: under_way.get(&eye).copied().unwrap_or(frame.camera), ..frame };
             let handles = viewing.handles(&editor, eye, frame);
             let area = frame.area;
             // Nothing else follows the pointer, so it only counts here.

@@ -25,7 +25,7 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
   for, never read at once.
 - Each walk gets a new page. A page that would ask before it closes blocks `playwright-cli`; test that question with an
   event, as `walks/text.js` does.
-- What the hand does: `views` (arrangements), `selecting`, `moving`, `adding`, `panel` (typed values of what is selected),
+- What the hand does: `views` (arrangements), `steering` (turning, zooming, letting go, both kinds of controls), `selecting`, `moving`, `adding`, `panel` (typed values of what is selected),
   `choices` (looks, colours, mouse, units). `first-steps` goes from opening a file to saving it, `messages` meets what is
   refused and reads what is said, `foreign` opens what isn't what its name says, `keys` has other keyboards.
 - `access` is for everybody: the focus, screen readers, forced colours, small windows, large letters and long words. A

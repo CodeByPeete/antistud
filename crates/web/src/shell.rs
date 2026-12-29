@@ -25,6 +25,8 @@ const NARROW: &str = "(40em < width <= 62.5em) and (height > 30em)";
 #[component]
 pub fn Shell() -> Element {
     let app = App::provide();
+    // It hears keys first: Escape gives up what the pointer does before anything else.
+    Canvas::provide(app);
     use_hook(|| {
         soon(app.start());
         keyboard::listen(app);
@@ -37,7 +39,6 @@ pub fn Shell() -> Element {
     work::use_worker(app);
     settings::use_kept(app);
     use_followed_parts(app);
-    Canvas::provide(app);
     let places = use_viewing(|viewing| viewing.places)();
     let is_empty = use_memo(move || app.editor.read().part().is_none());
     let is_beside = places.text && places.views && places.text_side != TextSide::Below;

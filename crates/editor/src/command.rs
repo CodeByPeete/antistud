@@ -499,6 +499,10 @@ impl Editor {
         if let Some(id) = values.keys().find(|id| !command.fields().iter().any(|field| field.id == *id)) {
             return Err(WrongSetting::unknown(id).into());
         }
+        viewing.travel(|viewing| self.act(viewing, command, values))
+    }
+
+    fn act(&mut self, viewing: &mut Viewing, command: Command, values: &Setup) -> Result<Done, Problem> {
         match command.action {
             Action::Do(run) => run(self, viewing),
             Action::Choose { choose, .. } => choose(self, viewing).map(Done::from),

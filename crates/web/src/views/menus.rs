@@ -19,7 +19,7 @@ use crate::popover::Menu;
 /// Rows of commands in a menu. Those that switch something stay open and show whether it is on. `plain` is a part of
 /// their titles that goes without saying here.
 #[component]
-fn Commands(commands: Vec<Command>, #[props(default)] plain: &'static str) -> Element {
+pub fn Commands(commands: Vec<Command>, #[props(default)] plain: &'static str) -> Element {
     let title = |command: &Command| capital(&command.title.replacen(plain, "", 1));
     let app = use_app();
     let viewing = app.viewing.read();
@@ -60,7 +60,7 @@ pub fn ViewMenu(eye: usize) -> Element {
                 on: now() == Some(name),
                 onclick: move |()| {
                     app.dismiss();
-                    app.viewing.write().look_from(viewpoint);
+                    app.viewing.write().travel(|viewing| viewing.look_from(viewpoint));
                 },
             }
         }

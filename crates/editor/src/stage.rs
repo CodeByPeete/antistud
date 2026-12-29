@@ -7,7 +7,7 @@ use decimal::Decimal;
 use ldraw::{FileKey, SolidDetail};
 use mesh::{Bounds, Placement, Vector};
 use tools::Axes;
-use viewport::{Area, Camera, FaceMode, Layer, Look, Scene};
+use viewport::{Area, Camera, FaceMode, Frame, Layer, Look, Scene};
 
 use crate::part::Drag;
 use crate::{Editor, Handle, Part, PartId, Viewing};
@@ -113,6 +113,14 @@ impl Stage {
     /// How wide, high and deep it all is. Nothing if there is nothing.
     pub fn size(&self) -> Option<[f64; 3]> {
         self.range.map(|range| range.size().0)
+    }
+
+    /// Whether all of it is inside of a picture.
+    pub(crate) fn is_within(&self, frame: &Frame) -> bool {
+        let inner = Area { x: 0.0, y: 0.0, ..frame.area };
+        self.range.is_none_or(|range| {
+            range.edges().flatten().map(|corner| frame.place(corner)).all(|[x, y]| inner.contains(x, y))
+        })
     }
 
     /// The camera that shows the whole part in a picture of this size, looking in the same direction as another one.

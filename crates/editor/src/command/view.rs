@@ -106,7 +106,9 @@ table! {
     "share-zoom" "Zoom all views together" ["Synchronise...", "Zoom"] [] always, choose!(|viewing| viewing.shared.zoom);
     "swap-mouse-buttons" "Turn with the right mouse button" ["Mouse button layout"] [] always,
         choose!(|viewing| viewing.mouse.swaps_buttons);
-    "invert-wheel" "Zoom in by turning the wheel away" ["Invert Wheel Zoom Direction"] [] always,
+    "new-controls" "New controls" ["Turntable", "Level turning", "Zoom to the pointer"] [] always,
+        choose!(|viewing| viewing.mouse.is_new);
+    "invert-wheel" "Other direction for the wheel" ["Invert Wheel Zoom Direction"] [] always,
         choose!(|viewing| viewing.mouse.inverts_wheel);
     "scroll-at-borders" "Move the picture at the borders"
         ["Translate the 3D view by moving the cursor to the view border"] [] always,

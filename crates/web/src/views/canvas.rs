@@ -1,11 +1,13 @@
+use std::collections::BTreeMap;
 use std::future::{Future, poll_fn};
 use std::pin::Pin;
 use std::task::Poll;
 
-use viewport::{Area, Camera, Frame, Picture, Renderer, Screen, Shot, SurfaceTarget, View, Viewpoint, between, border};
+use viewport::{Area, Camera, Frame, Picture, Renderer, Screen, Shot, SurfaceTarget, View, between, border};
 
+use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
-use editor::{Appearance, Display, Hand, Hint, Stage, Stages, Theme, Viewing};
+use editor::{Appearance, Display, Eye, Hand, Hint, Stage, Stages, Theme, Viewing};
 use futures_channel::oneshot;
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{Clamped, JsCast, JsValue};
@@ -26,6 +28,10 @@ pub struct Canvas {
     pub pointer_id: CopyValue<i32>,
     /// What the hand does that can be seen.
     pub deed: Signal<Doing>,
+    /// Which button of the mouse holds something.
+    pub button: CopyValue<Option<MouseButton>>,
+    /// Where the views look from that are on a journey, as long as they are.
+    pub under_way: Signal<BTreeMap<usize, Camera>>,
     /// What a press would select now, and in which view.
     pub hint: Signal<Option<(usize, Hint)>>,
     /// Goes up whenever the pictures of the parts were made again.
@@ -59,7 +65,7 @@ struct Inner {
     is_complete: bool,
     /// Whether a frame is asked for already.
     is_waiting: bool,
-    /// Where each view looked from in the last picture, and the turn to another direction that it is in.
+    /// Where each view looked from in the last picture.
     seen: Vec<Seen>,
     /// When the last picture was made, in milliseconds.
     last: f64,
@@ -73,15 +79,10 @@ struct Inner {
 #[derive(Clone, Copy)]
 struct Seen {
     camera: Camera,
-    turn: Option<Turn>,
-}
-
-/// A turn from one direction to another, which takes a moment.
-#[derive(Clone, Copy)]
-struct Turn {
-    from: Camera,
-    /// When it began, in milliseconds.
-    start: Option<f64>,
+    /// The last journey of its camera.
+    journey: Option<u32>,
+    /// Where the camera came from, and when it left in milliseconds, as long as it is under way.
+    way: Option<(Camera, f64)>,
 }
 
 /// A small picture of the part that is worked on, seen like the view that was used last.
@@ -97,8 +98,8 @@ pub struct Sample {
 const MOST_LOSSES: usize = 10;
 /// A chip that worked for so many milliseconds hasn't gone away at once.
 const WORKED: f64 = 2_000.0;
-/// How long a turn to another direction takes, in milliseconds.
-const TURN: f64 = 220.0;
+/// How long a journey of a camera takes, in milliseconds.
+const JOURNEY: f64 = 220.0;
 /// How fast the picture moves while the pointer rests at a border, in pixels per millisecond.
 const DRIFT: f64 = 0.2;
 /// The longest time between two pictures that still counts as movement, in milliseconds.
@@ -186,6 +187,8 @@ impl Canvas {
             pointer: Signal::new(None),
             pointer_id: CopyValue::default(),
             deed: Signal::new(Doing::default()),
+            button: CopyValue::default(),
+            under_way: Signal::default(),
             hint: Signal::new(None),
             made: Signal::new(0),
             hand: CopyValue::default(),
@@ -279,17 +282,17 @@ impl Canvas {
         let is_drifting = self.drift(room, passed);
         let viewing = self.app.viewing.peek();
         let theme = theme(self.app);
-        inner.seen.truncate(viewing.eyes.len());
-        let mut is_turning = false;
-        let frames: Vec<_> = viewing
-            .frames(room)
-            .into_iter()
-            .map(|(eye, frame)| {
-                let camera = inner.seen(eye, frame.camera, now);
-                is_turning |= camera != frame.camera;
-                (eye, scaled(Frame { camera, ..frame }, ratio))
-            })
-            .collect();
+        inner.travel(&viewing.eyes, now);
+        let (frames, mut under_way) = (viewing.frames(room), self.under_way);
+        let away = frames.iter().map(|(eye, _)| (*eye, inner.seen[*eye])).filter(|(_, seen)| seen.way.is_some());
+        let away: BTreeMap<_, _> = away.map(|(eye, seen)| (eye, seen.camera)).collect();
+        let is_travelling = !away.is_empty();
+        if *under_way.peek() != away {
+            under_way.set(away);
+        }
+        let seen =
+            |(eye, frame): (usize, Frame)| (eye, scaled(Frame { camera: inner.seen[eye].camera, ..frame }, ratio));
+        let frames: Vec<_> = frames.into_iter().map(seen).collect();
         inner.stages.look_around(&viewing, &frames);
         let shown = frames.into_iter().filter_map(|(eye, frame)| inner.stages.show(&viewing, &theme, eye, frame));
         let mut shown: Vec<_> = shown.collect();
@@ -316,7 +319,7 @@ impl Canvas {
         }
         let shots: Vec<_> = shown.iter().map(|shown| Shot { scene: shown.stage.scene(), view: &shown.view }).collect();
         let is_shown = renderer.show(screen, size, &shots);
-        if is_turning || is_drifting || inner.is_reading || !is_shown {
+        if is_travelling || is_drifting || inner.is_reading || !is_shown {
             let canvas = *self;
             soon(async move { canvas.redraw() });
         }
@@ -367,28 +370,23 @@ impl Canvas {
 }
 
 impl Inner {
-    /// Where a view looks from now. A turn to a direction with a name takes a moment, so that one sees what turned.
-    fn seen(&mut self, eye: usize, wanted: Camera, now: f64) -> Camera {
-        while self.seen.len() <= eye {
-            self.seen.push(Seen { camera: wanted, turn: None });
-        }
-        let seen = &mut self.seen[eye];
-        let is_other = seen.turn.is_none() && seen.camera.orientation != wanted.orientation;
-        if is_other && Viewpoint::of(&wanted).is_some() && !page::matches("(prefers-reduced-motion: reduce)") {
-            seen.turn = Some(Turn { from: seen.camera, start: None });
-        }
-        seen.camera = match &mut seen.turn {
-            Some(turn) => {
-                let part = ((now - *turn.start.get_or_insert(now)) / TURN).clamp(0.0, 1.0);
-                let camera = between(&turn.from, &wanted, 1.0 - (1.0 - part).powi(3));
-                if part >= 1.0 {
-                    seen.turn = None;
-                }
-                camera
-            }
-            None => wanted,
+    /// Notes where every view looks from now. A new journey of a camera takes a moment, so that one sees where it went.
+    fn travel(&mut self, eyes: &[Eye], now: f64) {
+        let before = std::mem::take(&mut self.seen);
+        let is_new = |journey: Option<u32>| journey.is_some() && before.iter().all(|seen| seen.journey != journey);
+        let next = |(at, Eye { camera, journey, .. }): (usize, &Eye)| {
+            let last = before.get(at);
+            let way = if is_new(*journey) && !page::matches("(prefers-reduced-motion: reduce)") {
+                last.map(|last| (last.camera, now))
+            } else {
+                last.filter(|last| last.journey == *journey).and_then(|last| last.way)
+            };
+            let way = way.filter(|(_, start)| now - start < JOURNEY);
+            let part = |start: f64| 1.0 - (1.0 - ((now - start) / JOURNEY).clamp(0.0, 1.0)).powi(3);
+            let seen = way.map_or(*camera, |(from, start)| between(&from, camera, part(start)));
+            Seen { camera: seen, journey: *journey, way }
         };
-        seen.camera
+        self.seen = eyes.iter().enumerate().map(next).collect();
     }
 }
 

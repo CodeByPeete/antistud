@@ -54,7 +54,7 @@ async (page, url, pictures, start) => {
 
   // proves: RND-043 INT-354: layouts that are kept, and everything after a new start
   await menu(0, 'Two views'); await menu(0, 'Save this layout'); await menu(0, 'One view'); await menu(0, 'My layout 1'); check('a kept layout', (await names()).length === 2, await names());
-  await run('Zoom in by turning'); await page.goto(url); await ready(); await open();
+  await run('Other direction'); await page.goto(url); await ready(); await open();
   check('the next time', (await names()).length === 2 && near((await box('.side.left')).width, left.width + 60), await names());
 
   // 1000 and 640 pixels

@@ -6,6 +6,7 @@ use crate::app::{App, use_app};
 use crate::controls::Row;
 use crate::overlays::Overlay;
 use crate::panels::Setting;
+use crate::views::Commands;
 
 /// What else has to do with settings, by heading.
 const MORE: [(&str, &[Command]); 2] = [
@@ -65,6 +66,14 @@ pub fn AllSettings() -> Element {
                             Choose { key: "{preference.field.id}", id: preference.field.id }
                         }
                     }
+                }
+                section {
+                    h3 { "Moving the view" }
+                    Commands { commands: commands!["new-controls"].to_vec() }
+                    p { class: "note soft",
+                        "They keep a part upright while it turns, zoom to the pointer, and keep the place when you choose a side. Without them, all of that works like the original."
+                    }
+                    Commands { commands: commands!["swap-mouse-buttons", "invert-wheel", "scroll-at-borders"].to_vec() }
                 }
                 for (title , items) in MORE {
                     section { key: "{title}",

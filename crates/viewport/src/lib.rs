@@ -24,7 +24,7 @@ pub use scene::{
     Face, FaceMode, Ink, Instance, Layer, Look, Mark, Model, Occasion, Pattern, Scene, Shadow, Side, Stroke,
     StrokeColour, StrokeRule, StrokeStyle, Tag, View,
 };
-pub use steering::{Held, Steering, SteeringKind, USUAL_SCALE, between, border, zoomed};
+pub use steering::{Held, Steering, SteeringKind, USUAL_SCALE, between, border, steps_of, zoomed, zoomed_at};
 pub use surface::{Decal, Finish, Grain, Image, Projection};
 pub use viewpoint::Viewpoint;
 
