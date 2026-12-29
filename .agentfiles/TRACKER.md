@@ -23,6 +23,19 @@ A new version starts only once every tab of the old one is closed, and reloading
 - **Evidence:** the user couldn't find "New controls"; the server's log shows the old page fetching the new version and staying
 - **Fix:** tell that it is ready, with a button that starts it in all tabs once their parts are kept
 
+## The original's controls weren't quite the original's
+
+With "New controls" off, a view, the menu and handles waited for 4 pixels, turning up close went around another point, sides came with an animation, and the wheel did nothing during a drag, zoomed another way with Control and made 1.2 steps of a notch in Chrome on Linux. Control locked moving while a shape was added, the right button kept begun points after a drag, and a double click did nothing with the wheel button or while adding.
+
+- **Tags:** bug
+- **Class:** proven by reading, not by running the original
+- **Priority:** high
+- **Status:** fixed: 2026-12-29
+- **Area:** `crates/editor/src/hand.rs`, `crates/viewport/src/steering.rs`, `crates/web/src/views/pointer.rs`
+- **Opened:** 2026-12-29 at a551330
+- **Evidence:** 392 of 568 steps of `oracle/samples/steering.txt` differed; walk `steering`
+- **Fix:** the original's own mouse code runs in the oracle (`oracle/java/Steer.java`), and a test compares every step with it; improvements only come with "New controls"
+
 ## The interface isn't ready for every user
 
 Focus gets lost after dialogs, forced colours and screen readers lack what they need, very small windows hide the picture, and Firefox shows see-through dialogs.
@@ -735,7 +748,7 @@ A drag went on under another button or after the window lost the focus, Escape g
 - **Area:** `crates/editor/src/hand.rs`, `crates/web/src/views/pointer.rs`
 - **Opened:** 2026-12-29 at 2599a32
 - **Evidence:** walk `steering`, tests of `hand.rs`
-- **Fix:** every movement compares the pressed buttons, a new press ends a lost one, and turning takes its depth from what is seen in the middle
+- **Fix:** every movement compares the pressed buttons, a new press ends a lost one, and with the new controls turning takes its depth from what is seen in the middle
 
 ## What lies over a view jumped ahead of the part and was hard to read on it
 

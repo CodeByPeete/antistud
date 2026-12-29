@@ -138,7 +138,7 @@ pub struct Shared {
 #[serde(default)]
 pub struct Mouse {
     /// Whether it isn't done as in the original: a part stays upright while it turns, the wheel zooms to the pointer and
-    /// nearer when it is turned away, and another side is seen without going to the origin.
+    /// nearer when it is turned away, and another side is seen without going to the origin, with the way there.
     pub is_new: bool,
     /// Whether the right button turns and the middle one moves, and not the other way round.
     pub swaps_buttons: bool,
@@ -537,12 +537,12 @@ impl Viewing {
         }
     }
 
-    /// Changes something. Every camera that is somewhere else then went on a journey, unless it now belongs to another
-    /// view or another part.
+    /// Changes something. With the new controls, every camera that is somewhere else then went on a journey, unless it
+    /// now belongs to another view or another part. The others are there at once, as in the original.
     pub fn travel<T>(&mut self, change: impl FnOnce(&mut Self) -> T) -> T {
         let (eyes, layout) = (self.eyes.clone(), self.layout.clone());
         let done = change(self);
-        if layout == self.layout {
+        if self.mouse.is_new && layout == self.layout {
             for (eye, before) in self.eyes.iter_mut().zip(eyes).filter(|(eye, before)| eye.part == before.part) {
                 if eye.camera != before.camera || eye.needs_fit && !before.needs_fit {
                     self.journeys += 1;
@@ -922,6 +922,9 @@ mod tests {
         let journeys = |viewing: &Viewing| viewing.eyes.iter().map(|eye| eye.journey).collect::<Vec<_>>();
         run(&mut editor, &mut viewing, "split-beside");
         assert_eq!(journeys(&viewing), [None, None], "a new view has come from nowhere");
+        run(&mut editor, &mut viewing, "zoom-in");
+        assert_eq!(journeys(&viewing), [None, None], "in the original, it is there at once");
+        viewing.mouse.is_new = true;
         run(&mut editor, &mut viewing, "view-back");
         let own = viewing.active;
         assert_eq!((viewing.eyes[own].journey, viewing.eyes[1 - own].journey), (Some(1), None));

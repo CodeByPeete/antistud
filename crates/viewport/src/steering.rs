@@ -54,13 +54,14 @@ pub struct Held {
 }
 
 impl Steering {
-    /// The camera when the pointer is here. `step` is for turning around a single axis, in degrees.
-    pub fn camera(&self, [x, y]: [f64; 2], area: Area, held: Held, step: f64) -> Camera {
+    /// The camera when the pointer is here. What this kind of dragging doesn't change stays as it is `now`. `step` is
+    /// for turning around a single axis, in degrees.
+    pub fn camera(&self, now: Camera, [x, y]: [f64; 2], area: Area, held: Held, step: f64) -> Camera {
         let (right, down) = (x - self.start[0], y - self.start[1]);
         match self.kind {
             SteeringKind::Pan => {
                 let (right, down) = (if held.shift { 0.0 } else { right }, if held.control { 0.0 } else { down });
-                self.camera.panned(right, down)
+                Camera { centre: self.camera.centre, ..now }.panned(right, down)
             }
             SteeringKind::Turn | SteeringKind::Orbit => {
                 let [across, along, away] = self.camera.orientation.0;
@@ -77,7 +78,8 @@ impl Steering {
                 };
                 // The camera goes the other way than what it sees.
                 let turn = if held.control {
-                    let angle = |[x, y]: [f64; 2]| (y - area.height / 2.0).atan2(x - area.width / 2.0).to_degrees();
+                    // Counted from the left as in the original, because that decides where the steps are after a full turn.
+                    let angle = |[x, y]: [f64; 2]| (area.height / 2.0 - y).atan2(area.width / 2.0 - x).to_degrees();
                     Matrix::rotation(away, -snapped(angle([x, y]) - angle(self.start)))
                 } else if held.alt {
                     Matrix::rotation(upright, -snapped(sideways))
@@ -88,7 +90,7 @@ impl Steering {
                 } else {
                     Matrix::rotation(UP, -sideways) * Matrix::rotation(across, -forwards)
                 };
-                self.camera.rotated(turn)
+                Camera { orientation: self.camera.orientation, ..now }.rotated(turn)
             }
         }
     }
@@ -159,7 +161,7 @@ mod tests {
 
     fn dragged(kind: SteeringKind, to: [f64; 2], held: Held, step: f64) -> Frame {
         let start = Steering { camera: Camera::FRONT, start: [200.0, 100.0], kind };
-        Frame { camera: start.camera(to, AREA, held, step), area: AREA }
+        Frame { camera: start.camera(start.camera, to, AREA, held, step), area: AREA }
     }
 
     fn near(found: Vector<f64>, expected: [f64; 3]) {
@@ -188,7 +190,7 @@ mod tests {
         let from = Viewpoint::FrontTopRight.camera(1.0);
         let orbit = |camera, to: [f64; 2]| {
             let steering = Steering { camera, start: [0.0, 0.0], kind: SteeringKind::Orbit };
-            Frame { camera: steering.camera(to, AREA, NOTHING_HELD, 11.25), area: AREA }
+            Frame { camera: steering.camera(camera, to, AREA, NOTHING_HELD, 11.25), area: AREA }
         };
         for right in [-700.0, -90.0, 3.0, 200.0, 450.0] {
             let [x, y, _] = orbit(from, [right, 40.0]).project(UP).0;
@@ -216,7 +218,7 @@ mod tests {
         for pitch in [0.0, 90.0, 170.0] {
             let camera = Camera::turned(30.0, pitch);
             let steering = Steering { camera, start: [0.0, 0.0], kind: SteeringKind::Orbit };
-            let frame = Frame { camera: steering.camera([5.0, 0.0], AREA, NOTHING_HELD, 11.25), area: AREA };
+            let frame = Frame { camera: steering.camera(camera, [5.0, 0.0], AREA, NOTHING_HELD, 11.25), area: AREA };
             // Seen from straight above, what is below the middle is what follows.
             let near = if pitch == 90.0 { camera.orientation[1] * -1.0 } else { camera.orientation[2] * -1.0 };
             assert!(frame.project(near)[0] > 200.0, "at {pitch}");
@@ -249,7 +251,8 @@ mod tests {
         let expected = Camera::FRONT.rotated(Matrix::rotation(Vector([1.0, 0.0, 0.0]), -22.5)).orientation;
         assert_eq!(orientation([300.0, 140.0], held(true, false, false)), expected);
         let from = Steering { camera: Camera::FRONT, start: [300.0, 100.0], kind: SteeringKind::Turn };
-        let rolled = Frame { camera: from.camera([200.0, 150.0], AREA, held(true, true, true), 30.0), area: AREA };
+        let rolled =
+            Frame { camera: from.camera(from.camera, [200.0, 150.0], AREA, held(true, true, true), 30.0), area: AREA };
         near(rolled.project(Vector([1.0, 0.0, 0.0])), [200.0, 101.0, 0.0]);
     }
 

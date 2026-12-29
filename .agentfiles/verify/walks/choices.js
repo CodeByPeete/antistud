@@ -36,7 +36,7 @@ async (page, url, pictures, start) => {
   await page.locator('.modes button', { hasText: 'As in reality' }).click(); await soon(); same('and never again', await said(), 0); await page.locator('.modes button', { hasText: 'Own colours' }).click();
   // proves: RND-101 RND-100: every colour of the views, kept for the next time
   await row('Colours of the views and the text').click(); await soon(200); await shot('tones');
-  const back = async () => (await table.pixels(...at.exact(-60, -20), 1, 1))[0], stud = async () => (await table.pixels(...at.exact(0, -2), 1, 1))[0];
+  const back = async () => (await table.pixels(...at.exact(-60, -20), 1, 1))[0], stud = async () => (await table.pixels(...at.exact(0, -3), 1, 1))[0];
   const before = [await back(), await stud()];
   // The colours of the text are among them.
   const ink = () => page.evaluate(() => { const text = document.querySelector('.cm-content').closest('.text-panel, .text, .cm-editor'); return [getComputedStyle(text).backgroundColor, getComputedStyle(document.querySelector('.cm-line')).color]; });

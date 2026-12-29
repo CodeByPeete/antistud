@@ -100,10 +100,12 @@ Arrows only point down.
 - **What is drawn by hand lies on what is under the pointer** (`level`), or else as deep as the point before. The place
   that is told is the one that is taken.
 - **Views are controlled as in the original, or in the new way** (`Mouse::is_new`), as the user decided. The new way keeps
-  a part upright (`SteeringKind::Orbit`), zooms to the pointer and keeps the place when the side changes. One choice
-  covers all of it, so nobody has to put ways together that don't fit.
-- **The hand moves a camera at once, a command sends it on a journey** (`Viewing::travel`). A picture may show the way
-  there, and what lies over the view goes along; everything else already counts with where it ends.
+  a part upright (`SteeringKind::Orbit`), turns around what is seen, zooms to the pointer and keeps the place when the
+  side changes. One choice covers all of it, so nobody has to put ways together that don't fit, and every improvement
+  goes behind it: the way of the original is checked against the program itself (`crates/editor/tests/steering.rs`).
+- **The hand moves a camera at once, a command sends it on a journey** (`Viewing::travel`), with the new controls. A
+  picture may show the way there, and what lies over the view goes along; everything else already counts with where it
+  ends.
 - **What is held keeps its colour**: it is outlined and only lightly tinted.
 - **What is hidden belongs to the history, not to the Document**, so undo brings it back and no file ever says it.
 - **One scene serves all views.** A model holds what any view may need; the `Look` of a view chooses from it (`Occasion`,

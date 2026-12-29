@@ -34,7 +34,8 @@ Once per checkout: `oracle/setup` (fetches the original, a JDK and the official 
   a row. `tool-form` tries every kind of field, `make` what is made from nothing, `solids` solid bodies.
 - `walks/drawing.js` shows all that a view can draw. Do it with `webgpu` and with `webgl`: tests only draw with Vulkan.
 - `dist/cases` are the example files of the editor's tests.
-- Samples of our own for the original are in `oracle/samples/`; `oracle/java/Views.java` reports what views calculate.
+- Samples of our own for the original are in `oracle/samples/`; `oracle/java/Views.java` reports what views calculate, and
+  `Steer.java` gives the original's own mouse code what `samples/steering.txt` lists.
 - `walks/workers.js` counts the workers beside the page and makes them fail; `walks/tool-speed.js` measures the slowest
   tools with a full build.
 - A second visit gets the kept page: `start.js` removes it, a page opened by hand needs "Empty cache" after a build. The

@@ -71,7 +71,7 @@ pub fn AllSettings() -> Element {
                     h3 { "Moving the view" }
                     Commands { commands: commands!["new-controls"].to_vec() }
                     p { class: "note soft",
-                        "They keep a part upright while it turns, zoom to the pointer, and keep the place when you choose a side. Without them, all of that works like the original."
+                        "They keep a part upright while it turns, zoom to the pointer, keep the place when you choose a side, and show the way there. Without them, the mouse moves the view as in the original."
                     }
                     Commands { commands: commands!["swap-mouse-buttons", "invert-wheel", "scroll-at-borders"].to_vec() }
                 }

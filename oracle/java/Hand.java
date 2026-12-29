@@ -59,7 +59,7 @@ public final class Hand implements Oracle.Group {
         return java.util.Arrays.stream(text.trim().split("[ ;]+")).map(BigDecimal::new).toArray(BigDecimal[]::new);
     }
 
-    private static void set(Class<?> type, Object of, String name, Object value) throws Exception {
+    static void set(Class<?> type, Object of, String name, Object value) throws Exception {
         Field f = type.getDeclaredField(name);
         f.setAccessible(true);
         f.set(of, value);

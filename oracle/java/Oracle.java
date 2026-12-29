@@ -43,7 +43,7 @@ public final class Oracle {
         void addTo(Map<String, Tool> tools);
         default void addReports(Map<String, Report> reports) { }
     }
-    private static final String[] GROUPS = {"Place", "Repair", "Cut", "Make", "Solids", "Select", "Hand", "Views"};
+    private static final String[] GROUPS = {"Place", "Repair", "Cut", "Make", "Solids", "Select", "Hand", "Views", "Steer"};
     private static final Map<String, Tool> TOOLS = new HashMap<>();
     /** Reports about a file instead of changing it. */
     interface Report { String make(DatFile d) throws Exception; }
@@ -120,6 +120,7 @@ public final class Oracle {
         @Override public void updateTreeUnsavedEntries() { }
         @Override public void disableSelectionTab() { }
         @Override public void updateBgPictureTab() { }
+        @Override public void refreshLockedPerspectiveButton(org.nschmidt.ldparteditor.composite.Composite3D lastSelectedComposite) { }
         @Override public void updateInitialScale(BigDecimal length, BigDecimal factor, boolean keepsLength) { }
         @Override public org.eclipse.swt.widgets.Shell getShell() { return null; }
         @Override public org.nschmidt.ldparteditor.composite.Composite3D getCurrentCoposite3d() { return view; }
@@ -354,7 +355,7 @@ public final class Oracle {
             String failure = null;
             long t = System.nanoTime();
             String result = null;
-            if (report != null) try { result = report.make(d); } catch (Exception e) { failure = e.toString(); }
+            if (report != null) try { result = report.make(d); } catch (Exception e) { failure = e.toString(); e.printStackTrace(); }
             else try { look(d, keys); select(d, keys); failure = runOffThread(tool, d.getVertexManager(), keys); }
             catch (Exception e) { failure = e.toString(); }
             long ms = (System.nanoTime() - t) / 1_000_000;

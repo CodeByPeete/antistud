@@ -1619,6 +1619,7 @@ solid.wrong-lines.solids	ok	8
 spaces.txt2dat	ok	75	
 sphe.48.primitive	ok	2	
 sphe.primitive	ok	3	
+steering.steer	ok	2421	
 stud-grid.delete0-adjacent.hand	ok	0	
 stud-grid.delete0.hand	ok	1	
 stud-grid.delete1-adjacent.hand	ok	1	

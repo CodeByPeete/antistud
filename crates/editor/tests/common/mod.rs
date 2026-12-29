@@ -6,7 +6,7 @@ use editor::{Button, Deed, Done, Editor, Hand, Press, Settings, Sight, Stages, V
 use ldraw::{Document, FileKey, Layer, LineId, Point};
 use mesh::Vector;
 use tools::{Selection, keyed};
-use viewport::{Area, Held};
+use viewport::{Area, Frame, Held};
 
 pub struct Bench {
     pub editor: Editor,
@@ -88,20 +88,22 @@ pub struct Table {
     pub bench: Bench,
     pub stages: Stages,
     pub held: Held,
+    pub room: Area,
     hand: Hand,
 }
 
-const ROOM: Area = Area { x: 0.0, y: 0.0, width: 16_000.0, height: 16_000.0 };
-
 impl Table {
     pub fn new(bench: Bench) -> Self {
-        Self { bench, stages: Stages::default(), held: Held::default(), hand: Hand::default() }
+        let room = Area { width: 16_000.0, height: 16_000.0, ..Area::default() };
+        Self { bench, stages: Stages::default(), held: Held::default(), room, hand: Hand::default() }
     }
 
-    fn act(&mut self, act: impl FnOnce(&mut Hand, &Sight<'_>, Held) -> Vec<Deed>) {
-        let Self { bench: Bench { editor, viewing }, stages, hand, held } = self;
+    /// Lets the hand do something, and says whether that asked for the menu.
+    pub fn act(&mut self, act: impl FnOnce(&mut Hand, &Sight<'_>, Held) -> Vec<Deed>) -> bool {
+        let Self { bench: Bench { editor, viewing }, stages, hand, held, room } = self;
         stages.refresh(editor, viewing);
-        let deeds = act(hand, &Sight { editor, viewing, stages, room: ROOM }, *held);
+        let deeds = act(hand, &Sight { editor, viewing, stages, room: *room }, *held);
+        let asks = deeds.iter().any(|deed| matches!(deed, Deed::Menu(..)));
         for deed in deeds {
             match deed {
                 Deed::View(deed) => deed.apply(viewing),
@@ -109,16 +111,22 @@ impl Table {
                 _ => {}
             }
         }
+        asks
+    }
+
+    /// The view.
+    pub fn frame(&self) -> Frame {
+        self.bench.viewing.frames(self.room)[0].1
     }
 
     /// Presses the usual button in one place and lets go in another, in units to the right and down from the origin
     /// of the part.
     pub fn drag(&mut self, from: [f64; 2], to: [f64; 2]) {
-        let (_, frame) = self.bench.viewing.frames(ROOM)[0];
+        let frame = self.frame();
         let Vector([x, y, _]) = frame.project(Vector::ZERO);
         let scale = frame.camera.scale;
         let [from, to] = [from, to].map(|[right, down]| [x + right * scale, y + down * scale]);
-        self.act(|hand, sight, _| hand.press(sight, Press { pointer: 1, at: from, button: Button::Left }));
+        self.act(|hand, sight, held| hand.press(sight, Press { pointer: 1, at: from, button: Button::Left, held }));
         self.act(|hand, sight, held| hand.moved(sight, 1, to, held));
         self.act(|hand, sight, held| hand.release(sight, 1, held));
     }

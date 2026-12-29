@@ -30,6 +30,8 @@ pub struct Canvas {
     pub deed: Signal<Doing>,
     /// Which button of the mouse holds something.
     pub button: CopyValue<Option<MouseButton>>,
+    /// Whether the key Control is held.
+    pub holds_control: CopyValue<bool>,
     /// Where the views look from that are on a journey, as long as they are.
     pub under_way: Signal<BTreeMap<usize, Camera>>,
     /// What a press would select now, and in which view.
@@ -188,6 +190,7 @@ impl Canvas {
             pointer_id: CopyValue::default(),
             deed: Signal::new(Doing::default()),
             button: CopyValue::default(),
+            holds_control: CopyValue::default(),
             under_way: Signal::default(),
             hint: Signal::new(None),
             made: Signal::new(0),

@@ -81,14 +81,43 @@ pub fn mounted<T: JsCast>(event: &Event<MountedData>) -> Option<T> {
     event.try_as_web_event()?.dyn_into().ok()
 }
 
-/// How far a wheel turned down, in pixels. Some browsers count in lines or pages.
-pub fn rolled(event: &WheelEvent) -> f64 {
+/// How many pixels browsers usually give for one notch of a wheel.
+const NOTCH: f64 = 100.0;
+
+/// How far a wheel turned to the right and down, in pixels. Some browsers count in lines or pages.
+fn turned(event: &WheelEvent) -> [f64; 2] {
     let step = match event.delta() {
         WheelDelta::Pixels(_) => 1.0,
-        WheelDelta::Lines(_) => 100.0 / 3.0,
-        WheelDelta::Pages(_) => 100.0,
+        WheelDelta::Lines(_) => NOTCH / 3.0,
+        WheelDelta::Pages(_) => NOTCH,
     };
-    event.delta().strip_units().y * step
+    let delta = event.delta().strip_units();
+    [delta.x, delta.y].map(|delta| delta * step)
+}
+
+/// How far a wheel turned down, in pixels.
+pub fn rolled(event: &WheelEvent) -> f64 {
+    turned(event)[1]
+}
+
+/// How many notches a wheel turned towards the user. With Shift, some browsers say that it turned to the side.
+pub fn notches(event: &WheelEvent) -> f64 {
+    let (name, pixels) = match turned(event) {
+        [right, 0.0] if event.modifiers().shift() => ("wheelDeltaX", right),
+        [_, down] => ("wheelDeltaY", down),
+    };
+    // Every browser gives another number of pixels for a notch, but all say 120 here. For fingers it is three times the
+    // pixels instead.
+    let raw = event.try_as_web_event().and_then(|event| js_sys::Reflect::get(&event, &name.into()).ok()?.as_f64());
+    match raw {
+        Some(raw) if raw != 0.0 && (raw + 3.0 * pixels).abs() > 1.0 => -raw / 120.0,
+        _ => pixels / NOTCH,
+    }
+}
+
+/// How many times in a row a button was pressed at the same place, with this time.
+pub fn presses(event: &MouseEvent) -> i32 {
+    event.try_as_web_event().map_or(1, |event| event.detail())
 }
 
 /// Lets an element hear a pointer that is pressed on it even outside of it.

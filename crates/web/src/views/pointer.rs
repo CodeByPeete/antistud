@@ -8,9 +8,6 @@ use crate::app::App;
 use crate::page;
 use crate::popover::{Menu, Popover};
 
-/// How many pixels a wheel gives for one notch.
-const NOTCH: f64 = 100.0;
-
 /// The canvas on the page, with everything that a pointer does on it.
 #[component]
 pub fn Scene() -> Element {
@@ -66,14 +63,22 @@ pub fn Scene() -> Element {
                 pointer.set(None);
                 canvas.aim(None);
             },
-            ondoubleclick: move |event| {
-                let point = event.element_coordinates();
-                canvas.act(|hand, sight| hand.press_twice(sight, [point.x, point.y]));
+            ondoubleclick: move |event| canvas.press_twice(&event),
+            onmousedown: move |event| {
+                // Browsers only call it a double click if it was the left button.
+                if page::presses(&event) == 2 && event.trigger_button() == Some(MouseButton::Auxiliary) {
+                    canvas.press_twice(&event);
+                }
             },
             onwheel: move |event| {
                 event.prevent_default();
-                let (at, notches) = (event.element_coordinates(), page::rolled(&event) / NOTCH);
-                canvas.act(|hand, sight| hand.roll(sight, [at.x, at.y], notches, held(event.modifiers())));
+                let (at, notches) = (event.element_coordinates(), page::notches(&event));
+                // Two fingers on a touch pad arrive as a wheel with Control, which nobody holds then.
+                let is_stretched = event.modifiers().ctrl() && !*canvas.holds_control.peek();
+                canvas.act(|hand, sight| match is_stretched {
+                    true => hand.stretch(sight, [at.x, at.y], (-notches).exp()),
+                    false => hand.roll(sight, [at.x, at.y], notches),
+                });
             },
             oncontextmenu: move |event| event.prevent_default(),
             onkeydown: move |event| {
@@ -101,6 +106,11 @@ impl Canvas {
             deed.set(now);
         }
         deeds.into_iter().for_each(|deed| perform(self.app, deed));
+    }
+
+    fn press_twice(self, event: &MouseEvent) {
+        let point = event.element_coordinates();
+        self.act(|hand, sight| hand.press_twice(sight, [point.x, point.y]));
     }
 
     /// The hand lets go of what it began with this pointer.
@@ -170,6 +180,14 @@ impl Canvas {
     /// Lets keys act like the buttons of the mouse, for hands that can't press and move at once, and Escape give up what
     /// was begun with the views.
     pub fn hear_keys(self) {
+        for (name, is_held) in [("keydown", true), ("keyup", false)] {
+            page::hear(name, move |event: web_sys::KeyboardEvent| {
+                if event.key() == "Control" {
+                    let mut holds_control = self.holds_control;
+                    holds_control.set(is_held);
+                }
+            });
+        }
         page::hear("keydown", move |event: web_sys::KeyboardEvent| {
             let is_given_up = |hand: &mut Hand, _: &Sight<'_>| {
                 let deeds = hand.give_up();
@@ -182,6 +200,8 @@ impl Canvas {
         });
         // A page that isn't used doesn't hear what is let go.
         page::hear("blur", move |_: web_sys::Event| {
+            let mut holds_control = self.holds_control;
+            holds_control.set(false);
             if self.hand.peek().is_pressed() {
                 self.act(|hand, _| hand.cancel());
             }
@@ -196,7 +216,7 @@ impl Canvas {
             let (pointer, at) = (*self.pointer_id.read(), *self.pointer.peek());
             self.act(|hand, sight| match at {
                 _ if !is_down => hand.release(sight, pointer, Held::default()),
-                Some(at) => hand.press(sight, Press { pointer, at, button }),
+                Some(at) => hand.press(sight, Press { pointer, at, button, held: Held::default() }),
                 None => Vec::new(),
             });
         };
@@ -241,5 +261,5 @@ fn press_of(event: &PointerEvent) -> Press {
         Some(MouseButton::Secondary) => Button::Right,
         _ => Button::Left,
     };
-    Press { pointer: event.pointer_id(), at: place(event), button }
+    Press { pointer: event.pointer_id(), at: place(event), button, held: held(event.modifiers()) }
 }
